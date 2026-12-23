@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod";
+import type { JoinCheckResult } from "./join-check.js";
 
 // =============================================================================
 // git.status Types - Get git status
@@ -1292,6 +1293,62 @@ export const GitMergeProbeOutputSchema: z.ZodType<GitMergeProbeOutput> = z.discr
     conflicts: z.array(z.string()).describe("The files with conflicts"),
   }),
 ]);
+
+export const GitJoinCheckInputSchema: z.ZodObject<{
+  target: z.ZodString;
+  join: z.ZodOptional<z.ZodString>;
+  members: z.ZodArray<z.ZodObject<{ head: z.ZodString; base: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString> }>>;
+  exclude: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  limits: z.ZodOptional<z.ZodObject<{ share: z.ZodOptional<z.ZodNumber>; fileLines: z.ZodOptional<z.ZodNumber>; fileShare: z.ZodOptional<z.ZodNumber>; historyFiles: z.ZodOptional<z.ZodNumber>; removals: z.ZodOptional<z.ZodNumber> }>>;
+  cwd: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  target: z.string().min(1).describe("The commit or the ref whose files must have the lines, for example origin/main"),
+  join: z.string().min(1).optional().describe("The commit or the ref whose history must have the head of each member (default: the target). After a squash merge, give the head of the join"),
+  members: z
+    .array(
+      z.object({
+        head: z.string().min(1).describe("The commit or the ref of the head of the member"),
+        base: z.string().min(1).optional().describe("The branch that the member started from (default: the target). After a merge with a merge commit, give the base from before it"),
+        name: z.string().optional().describe("The name of the member in the answer (default: head)"),
+      }),
+    )
+    .min(1)
+    .describe("The branches that the join has"),
+  exclude: z.array(z.string().min(1)).optional().describe("The glob patterns of files that are no code, from the top of the repository, for example pnpm-lock.yaml"),
+  limits: z
+    .object({
+      share: z.number().min(0).max(1).optional().describe("The share of missing lines that gives a hold (default: 0.1)"),
+      fileLines: z.number().int().min(1).optional().describe("The fewest added lines of a file for the limit of one file (default: 20)"),
+      fileShare: z.number().min(0).max(1).optional().describe("The share of missing lines of one file that gives a hold (default: 0.5)"),
+      historyFiles: z.number().int().min(0).optional().describe("The count of the files whose history the check reads (default: 8)"),
+      removals: z.number().int().min(0).optional().describe("The most commits that the answer names for a member (default: 3)"),
+    })
+    .optional()
+    .describe("The limits of the check"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export type GitJoinCheckInput = z.infer<typeof GitJoinCheckInputSchema>;
+
+export type GitJoinCheckOutput = JoinCheckResult;
+
+export const GitJoinCheckOutputSchema: z.ZodType<GitJoinCheckOutput> = z.looseObject({
+  target: z.string().describe("The hash of the target"),
+  join: z.string().describe("The hash of the join"),
+  members: z.array(
+    z.looseObject({
+      name: z.string().describe("The name of the member"),
+      head: z.string().describe("The hash of the head"),
+      added: z.number().describe("The count of the added lines that the check compared"),
+      missing: z.number().describe("The count of the added lines that the target does not have"),
+      share: z.number().describe("The missing part of the added lines, from 0 to 1"),
+      files: z.array(z.looseObject({ path: z.string(), added: z.number(), missing: z.number(), onTarget: z.boolean().describe("True when the target has a file at this path") })).describe("The files with a missing line, the most first"),
+      removals: z.array(z.looseObject({ commit: z.string(), subject: z.string(), lines: z.number() })).describe("The commits after the head that took the missing lines out"),
+      holds: z.array(z.string()).describe("The reasons to keep the member open. With none, the target has its content"),
+    }),
+  ),
+  held: z.number().describe("The count of the members with a hold"),
+});
 
 // =============================================================================
 // git.rebase.* Types - A rebase that is not interactive (roadmap R40)

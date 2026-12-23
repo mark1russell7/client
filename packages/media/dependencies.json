@@ -3,6 +3,7 @@
   "dependencies": [
     "ts",
     "cue",
+    "node",
     "vitest",
     "test"
   ]

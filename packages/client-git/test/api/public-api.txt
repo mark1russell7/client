@@ -31,6 +31,7 @@ gitDiff: dist/procedures/git/diff.d.ts#gitDiff
 gitDirsOf: dist/procedures/git/files.d.ts#gitDirsOf
 gitFetch: dist/procedures/git/fetch.d.ts#gitFetch
 gitInit: dist/procedures/git/init.d.ts#gitInit
+gitJoinCheck: dist/procedures/git/join/check.d.ts#gitJoinCheck
 gitLog: dist/procedures/git/log.d.ts#gitLog
 gitMerge: dist/procedures/git/merge.d.ts#gitMerge
 gitMergeAbort: dist/procedures/git/merge/abort.d.ts#gitMergeAbort
@@ -127,6 +128,34 @@ probeMerge: dist/merge-probe.d.ts#probeMerge
 pullRef: dist/merge-probe.d.ts#pullRef
 reasonOf: dist/merge-probe.d.ts#reasonOf
 
+## ./join-check (dist/join-check.d.ts): names
+
+COMMIT_MARK: dist/join-check.d.ts#COMMIT_MARK
+JOIN_CHECK_ATTRIBUTES: dist/join-check.d.ts#JOIN_CHECK_ATTRIBUTES
+JOIN_CHECK_COUNTER: dist/join-check.d.ts#JOIN_CHECK_COUNTER
+JOIN_CHECK_LIMITS: dist/join-check.d.ts#JOIN_CHECK_LIMITS
+JOIN_CHECK_SCOPE: dist/join-check.d.ts#JOIN_CHECK_SCOPE
+JoinCheck: dist/join-check.d.ts#JoinCheck
+JoinCheckLimits: dist/join-check.d.ts#JoinCheckLimits
+JoinCheckResult: dist/join-check.d.ts#JoinCheckResult
+JoinComparison: dist/join-check.d.ts#JoinComparison
+JoinContent: dist/join-check.d.ts#JoinContent
+JoinFile: dist/join-check.d.ts#JoinFile
+JoinMember: dist/join-check.d.ts#JoinMember
+JoinMemberCheck: dist/join-check.d.ts#JoinMemberCheck
+JoinRemoval: dist/join-check.d.ts#JoinRemoval
+LINE_CHARS: dist/join-check.d.ts#LINE_CHARS
+PatchLines: dist/join-check.d.ts#PatchLines
+addedLines: dist/join-check.d.ts#addedLines
+checkJoin: dist/join-check.d.ts#checkJoin
+compareLines: dist/join-check.d.ts#compareLines
+contentHolds: dist/join-check.d.ts#contentHolds
+lineCounts: dist/join-check.d.ts#lineCounts
+lineKey: dist/join-check.d.ts#lineKey
+lineKeys: dist/join-check.d.ts#lineKeys
+lineRemovals: dist/join-check.d.ts#lineRemovals
+patchLines: dist/join-check.d.ts#patchLines
+
 ## ./network (dist/network.d.ts): names
 
 GH_CREDENTIAL_ARGS: dist/network.d.ts#GH_CREDENTIAL_ARGS
@@ -186,6 +215,135 @@ gitModule: dist/module.d.ts#gitModule
 registerGitProcedures: dist/module.d.ts#registerGitProcedures
 
 ## Declarations
+
+### dist/join-check.d.ts#COMMIT_MARK
+export declare const COMMIT_MARK = "\u0001commit ";
+
+### dist/join-check.d.ts#JOIN_CHECK_ATTRIBUTES
+export declare const JOIN_CHECK_ATTRIBUTES: {
+    readonly outcome: "procedure.git.join_check.outcome";
+    readonly members: "procedure.git.join_check.members";
+    readonly held: "procedure.git.join_check.held";
+    readonly added: "procedure.git.join_check.added";
+    readonly missing: "procedure.git.join_check.missing";
+    readonly errorType: "error.type";
+};
+
+### dist/join-check.d.ts#JOIN_CHECK_COUNTER
+export declare const JOIN_CHECK_COUNTER = "procedure.git.join_check.examined";
+
+### dist/join-check.d.ts#JOIN_CHECK_LIMITS
+export declare const JOIN_CHECK_LIMITS: JoinCheckLimits;
+
+### dist/join-check.d.ts#JOIN_CHECK_SCOPE
+export declare const JOIN_CHECK_SCOPE = "@procedures/git/join-check";
+
+### dist/join-check.d.ts#JoinCheck
+export interface JoinCheck {
+    readonly target: string;
+    readonly join?: string | undefined;
+    readonly members: readonly JoinMember[];
+    readonly exclude?: readonly string[] | undefined;
+    readonly limits?: {
+        readonly [Name in keyof JoinCheckLimits]?: JoinCheckLimits[Name] | undefined;
+    } | undefined;
+}
+
+### dist/join-check.d.ts#JoinCheckLimits
+export interface JoinCheckLimits {
+    readonly share: number;
+    readonly fileLines: number;
+    readonly fileShare: number;
+    readonly historyFiles: number;
+    readonly removals: number;
+}
+
+### dist/join-check.d.ts#JoinCheckResult
+export interface JoinCheckResult {
+    target: string;
+    join: string;
+    members: JoinMemberCheck[];
+    held: number;
+}
+
+### dist/join-check.d.ts#JoinComparison
+export interface JoinComparison extends JoinContent {
+    readonly missingLines: Map<string, Set<string>>;
+}
+
+### dist/join-check.d.ts#JoinContent
+export interface JoinContent {
+    added: number;
+    missing: number;
+    share: number;
+    files: JoinFile[];
+}
+
+### dist/join-check.d.ts#JoinFile
+export interface JoinFile {
+    path: string;
+    added: number;
+    missing: number;
+    onTarget: boolean;
+}
+
+### dist/join-check.d.ts#JoinMember
+export interface JoinMember {
+    readonly head: string;
+    readonly base?: string | undefined;
+    readonly name?: string | undefined;
+}
+
+### dist/join-check.d.ts#JoinMemberCheck
+export interface JoinMemberCheck extends JoinContent {
+    name: string;
+    head: string;
+    removals: JoinRemoval[];
+    holds: string[];
+}
+
+### dist/join-check.d.ts#JoinRemoval
+export interface JoinRemoval {
+    commit: string;
+    subject: string;
+    lines: number;
+}
+
+### dist/join-check.d.ts#LINE_CHARS
+export declare const LINE_CHARS = 6;
+
+### dist/join-check.d.ts#PatchLines
+export interface PatchLines {
+    readonly added: string[];
+    readonly removed: string[];
+}
+
+### dist/join-check.d.ts#addedLines
+export declare function addedLines(patch: string): Map<string, string[]>;
+
+### dist/join-check.d.ts#checkJoin
+export declare function checkJoin(check: JoinCheck, run?: GitRunOptions): Promise<JoinCheckResult>;
+
+### dist/join-check.d.ts#compareLines
+export declare function compareLines(lines: ReadonlyMap<string, readonly string[]>, targetFile: (path: string) => ReadonlySet<string> | null, elsewhere?: ReadonlySet<string>): JoinComparison;
+
+### dist/join-check.d.ts#contentHolds
+export declare function contentHolds(content: JoinContent, removals?: readonly JoinRemoval[], limits?: JoinCheckLimits): string[];
+
+### dist/join-check.d.ts#lineCounts
+export declare const lineCounts: (key: string) => boolean;
+
+### dist/join-check.d.ts#lineKey
+export declare const lineKey: (line: string) => string;
+
+### dist/join-check.d.ts#lineKeys
+export declare const lineKeys: (text: string) => Set<string>;
+
+### dist/join-check.d.ts#lineRemovals
+export declare function lineRemovals(log: string, missingLines: ReadonlyMap<string, ReadonlySet<string>>, most?: number): JoinRemoval[];
+
+### dist/join-check.d.ts#patchLines
+export declare function patchLines(patch: string): Map<string, PatchLines>;
 
 ### dist/merge-probe.d.ts#CacheFetch
 export type CacheFetch = {
@@ -477,6 +635,9 @@ export declare function readWorktrees(main: string): Promise<GitWorktreeInfo[]>;
 
 ### dist/procedures/git/init.d.ts#gitInit
 export declare function gitInit(input: GitInitInput, ctx?: GitContext): Promise<GitInitOutput>;
+
+### dist/procedures/git/join/check.d.ts#gitJoinCheck
+export declare function gitJoinCheck(input: GitJoinCheckInput, ctx?: GitContext): Promise<GitJoinCheckOutput>;
 
 ### dist/procedures/git/log.d.ts#gitLog
 export declare function gitLog(input: GitLogInput, ctx?: GitContext): Promise<GitLogOutput>;

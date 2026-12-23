@@ -8,7 +8,8 @@
 import * as z from "zod";
 import { isMediaId } from "./document.js";
 import { isMediaName, isOwnerToken } from "./media-store.js";
-import { isJsonPointer } from "./reference.js";
+import type { FileText } from "./media-text.js";
+import { isJsonPointer, MAX_REF_NAME } from "./reference.js";
 
 /** The most bytes of one chunk: 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so a client sends 512 KiB or fewer. */
 export const MAX_CHUNK_BYTES: number = 4 * 1024 * 1024;
@@ -33,6 +34,9 @@ const tokenSchema = z
   .describe("The owner token from the answer of media.put. A document with an owner needs it");
 
 const idsSchema = z.array(z.string()).describe("The ids of the files whose bytes the store does not have, in sorted order");
+
+/** The schema of the name of a file: it tells the kind of an office document and of an old text file. */
+const fileNameSchema = z.string().min(1).max(MAX_REF_NAME).describe("The name of the file, for example plan.docx. Its extension tells the kind of an office document");
 
 const rangeSchema = z.object({
   start: z.number().int().describe("The first byte"),
@@ -266,7 +270,8 @@ export interface MediaRefReadInput {
   length?: number | undefined;
 }
 
-export const MediaRefReadInputSchema: z.ZodType<MediaRefReadInput> = z.object({
+/** The fields that name a reference in a holding document. */
+const refShape = {
   kind: z
     .string()
     .refine(isHolderKind, { message: "A kind has 1 to 40 characters of a-z 0-9 -, with a letter first" })
@@ -278,6 +283,10 @@ export const MediaRefReadInputSchema: z.ZodType<MediaRefReadInput> = z.object({
     .refine(isJsonPointer, { message: 'A path is a JSON Pointer: "" or a text that starts with "/"' })
     .describe("The JSON Pointer of the reference value in the document, for example /blocks/hero/props/image"),
   file: idSchema.optional().describe("The id of the file that you expect at the path. Another file at the path gives NOT_FOUND"),
+};
+
+export const MediaRefReadInputSchema: z.ZodType<MediaRefReadInput> = z.object({
+  ...refShape,
   offset: z.number().int().min(0).optional().describe("The position of the first byte to read. The default is 0"),
   length: z
     .number()
@@ -310,5 +319,73 @@ export const MediaRefReadOutputSchema: z.ZodType<MediaRefReadOutput> = z.union([
     code: z
       .enum(["NOT_FOUND", "NOT_COMPLETE", "BAD_RANGE"])
       .describe("NOT_FOUND: no such document or reference, or no right to the document. NOT_COMPLETE: the store waits for bytes. BAD_RANGE: the range is not in the file"),
+  }),
+]);
+
+// =============================================================================
+// media.text and media.ref.text: the text of a file, for a search or a sort
+// =============================================================================
+
+/** The input of `media.text`. */
+export interface MediaTextInput {
+  id: string;
+  /** The name of the file. Its extension tells the kind of an office document. */
+  name?: string | undefined;
+}
+
+export const MediaTextInputSchema: z.ZodType<MediaTextInput> = z.object({ id: idSchema, name: fileNameSchema.optional() });
+
+const textSchema: z.ZodType<FileText> = z.union([
+  z.object({
+    state: z.literal("ready"),
+    text: z.string().describe("The text of the file"),
+    cut: z.boolean().describe("True when the file has more text than the limit of the host"),
+  }),
+  z.object({
+    state: z.enum(["none", "failed"]).describe("none: the file has no text to read. failed: the read of the file failed"),
+    why: z.string().describe("The cause, for a person"),
+  }),
+]);
+
+/** The output of `media.text`. */
+export interface MediaTextOutput {
+  id: string;
+  size: number;
+  text: FileText;
+}
+
+export const MediaTextOutputSchema: z.ZodType<MediaTextOutput> = z.object({
+  id: z.string().describe("The id of the file"),
+  size: z.number().int().describe("The number of bytes of the file"),
+  text: textSchema,
+});
+
+/** The input of `media.ref.text`. */
+export interface MediaRefTextInput {
+  /** The kind of the holding document, for example `page` or `board`. */
+  kind: string;
+  /** The id of the holding document. */
+  holder: string;
+  /** The JSON Pointer of the reference value in the holding document. */
+  path: string;
+  /** The id of the file that the caller expects. When the document references another file at the path, the answer is `NOT_FOUND`. */
+  file?: string | undefined;
+}
+
+export const MediaRefTextInputSchema: z.ZodType<MediaRefTextInput> = z.object(refShape);
+
+/** The output of `media.ref.text`. */
+export type MediaRefTextOutput = { ok: true; file: string; size: number; text: FileText } | { ok: false; code: Exclude<MediaRefReadCode, "BAD_RANGE"> };
+
+export const MediaRefTextOutputSchema: z.ZodType<MediaRefTextOutput> = z.union([
+  z.object({
+    ok: z.literal(true),
+    file: z.string().describe("The id of the file"),
+    size: z.number().int().describe("The number of bytes of the file"),
+    text: textSchema,
+  }),
+  z.object({
+    ok: z.literal(false),
+    code: z.enum(["NOT_FOUND", "NOT_COMPLETE"]).describe("NOT_FOUND: no such document or reference, or no right to the document. NOT_COMPLETE: the store waits for bytes"),
   }),
 ]);
