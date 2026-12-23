@@ -84,8 +84,9 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
         await runAll(definitionPlan(dialect, next, first).steps);
       } catch (error) {
         // Without a rollback, the first steps stay. The old tables come back as far as the store lets them, and the first error goes
-        // to the caller. The lock stays until then, so no other program uses a new table before it goes.
-        if (!dialect.rollsBack && before !== next) await stateNow().then((now) => runAll(undoSteps(dialect, { next, before, first, now }))).catch(() => undefined);
+        // to the caller. The lock stays until then, so no other program uses a new table before it goes. A lost connection gets no
+        // undo, because its last statement can still run. The next open continues the change.
+        if (!dialect.rollsBack && before !== next && !isLostBy(error)) await stateNow().then((now) => runAll(undoSteps(dialect, { next, before, first, now }))).catch(() => undefined);
         throw error;
       }
     });
