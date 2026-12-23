@@ -1,12 +1,12 @@
 /**
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`,
- * `datastore.catalog.toSchemas`, `datastore.data.get`, `datastore.explain`, `datastore.file.list`, `datastore.file.read`, `datastore.store.change` and `datastore.document.search`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
+ * `datastore.catalog.toSchemas`, `datastore.data.get`, `datastore.explain`, `datastore.file.list`, `datastore.file.read`, `datastore.store.change`, `datastore.document.search`, `datastore.document.query`, `datastore.document.map` and `datastore.document.unmap`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
  *
  * The calls of `datastore.capabilities`, `datastore.data.get` and `datastore.explain` reach the gate in the host function that gives the store. The calls of
  * `datastore.file.*` reach it in the host function that gives the row, and the calls of the last two reach it in the host function that
- * gives the open store. The procedures of the move are
+ * gives the open store. The procedures of the move and of the mapping are
  * pure and call no host function, so an interceptor reaches the gate in the context of their call. For each procedure, the
  * gate also reads the span that the procedure makes: it must be in the trace of the caller, with the context id.
  *
@@ -32,7 +32,7 @@ import { HttpTransport, WebSocketTransport } from "@procedures/client/client";
 import { HttpServerTransport, WebSocketServerTransport } from "@procedures/client/node";
 import { createMcpHost } from "@procedures/mcp-server";
 import { schemaAlgebra, type SchemaChange } from "./catalog/index.js";
-import { openDatastore } from "./contract/index.js";
+import { documentMapping, openDatastore, rowsOfDocument } from "./contract/index.js";
 import { graphAdapter, sqliteGraph } from "./graph/index.js";
 import { memoryAdapter } from "./memory/index.js";
 import { createDatastoreModule } from "./module.js";
@@ -55,6 +55,12 @@ const plants = garden();
 const [DOCUMENT] = await uploadCellFiles(plants.as("ada"), { cell: cellOf("r1"), files: [sourceFile("a.txt", "text/plain", "leaf")] });
 await plants.save("r1", [DOCUMENT]);
 
+/** A document with a list, and the mapping of its container to tables. */
+const LISTED = { title: "Fern", tags: ["green", "tall"] };
+const MAPPED = documentMapping(WORDS, DOCS);
+if (!MAPPED.ok) throw new Error(MAPPED.problems.join(". "));
+const MAPPING = MAPPED.mapping;
+
 /** The input of each procedure, and a part of its answer. */
 const CALLS = {
   "datastore.capabilities": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
@@ -66,6 +72,9 @@ const CALLS = {
   "datastore.file.read": { input: { ...cellOf("r1"), document: DOCUMENT! }, answer: { ok: true, size: 4, base64: "bGVhZg==" } },
   "datastore.store.change": { input: { store: STORE, changes: [{ op: "rename-record", record: DOCS, name: "papers" }] }, answer: { ok: true } },
   "datastore.document.search": { input: { store: STORE, container: "docs", text: "fern" }, answer: { ok: true, documents: [{ id: "a" }] } },
+  "datastore.document.query": { input: { store: STORE, container: "docs", query: { format: "document-query/1", select: [{ column: "doc.title" }] } }, answer: { ok: true, rows: [{ "doc.title": "Fern" }] } },
+  "datastore.document.map": { input: { catalog: WORDS, container: DOCS, documents: [{ id: "a", value: LISTED }] }, answer: { ok: true, documents: [{ id: "a" }] } },
+  "datastore.document.unmap": { input: { catalog: WORDS, container: DOCS, documents: [rowsOfDocument(MAPPING, "a", LISTED)] }, answer: { ok: true, documents: [{ id: "a", value: LISTED }] } },
   "datastore.graph.set": { input: { store: STORE, container: "family", part: "node", kind: "person", id: "a", value: { s_name: "Ada" } }, answer: { ok: true, changed: true } },
 } as const;
 type Method = keyof typeof CALLS;
@@ -122,7 +131,7 @@ const datastore = createDatastoreModule({
 const interceptors = [
   tracingInterceptor({ onSpan: () => {} }),
   async (invocation: { path: readonly string[] }, next: () => Promise<unknown>) => {
-    if (invocation.path.at(-1)?.endsWith("Schemas")) await reached();
+    if (/Schemas$|map$/.test(invocation.path.at(-1) ?? "")) await reached();
     return next();
   },
 ] as NonNullable<ConstructorParameters<typeof ProcedureServer>[0]>["interceptors"] & object;
@@ -237,7 +246,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(51);
+    expect(report.lines).toHaveLength(66);
     expect(report.ok).toBe(true);
   });
 });

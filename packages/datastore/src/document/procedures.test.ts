@@ -12,7 +12,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { describeRegistry } from "@procedures/client";
 import fc from "fast-check";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { DOCS, documentCatalog, documentCatalogs, documentsFor, fieldRecord, formIn, WORDS } from "../../test/documents.js";
+import { DOCS, documentCatalog, documentCatalogs, documentsFor, fieldRecord, formIn, NESTED, WORDS } from "../../test/documents.js";
 import { FakeServer, fakeClient } from "../../test/fake-mongo.js";
 import { callIn, makeAndRefuse, making, openStoreHost } from "../../test/open-store.js";
 import { schemaAlgebra, type Catalog, type SchemaChange } from "../catalog/index.js";
@@ -97,6 +97,7 @@ describe("the access to an open store", () => {
     "datastore.document.search": { store: "garden", container: "other", text: "x" },
     "datastore.document.span": { store: "garden", container: "other" },
     "datastore.document.indexes": { store: "garden", container: "other" },
+    "datastore.document.query": { store: "garden", container: "other", query: {} },
   };
 
   it("is a decision of the host for each use. A host with no such part opens no store", async () => {
@@ -104,13 +105,13 @@ describe("the access to an open store", () => {
       expect(await callIn(host, path, input)).toMatchObject(NOT_FOUND);
       expect(await callIn(openStoreHost(), path, input)).toMatchObject(NOT_FOUND);
     }
-    expect(uses).toEqual([{ store: "garden", use: "define" }, ...["search", "span", "indexes"].map(() => ({ store: "garden", container: "other", use: "read" }))]);
+    expect(uses).toEqual([{ store: "garden", use: "define" }, ...["search", "span", "indexes", "query"].map(() => ({ store: "garden", container: "other", use: "read" }))]);
     expect(store.catalog).toEqual(WORDS);
   });
 
   it("is a write for the change only", () => {
     const own = describeRegistry(host).procedures.filter(({ path }) => path.join(".") in INPUTS);
-    expect(Object.fromEntries(own.map(({ path, effects }) => [path.join("."), effects?.writes]))).toEqual({ "datastore.store.change": ["datastore"], "datastore.document.search": [], "datastore.document.span": [], "datastore.document.indexes": [] });
+    expect(Object.fromEntries(own.map(({ path, effects }) => [path.join("."), effects?.writes]))).toEqual({ "datastore.store.change": ["datastore"], "datastore.document.search": [], "datastore.document.span": [], "datastore.document.indexes": [], "datastore.document.query": [] });
     expect(own.find(({ path }) => path[1] === "store")?.effects).toMatchObject({ destructive: true, idempotent: false });
   });
 });
@@ -141,6 +142,25 @@ describe("datastore.document.search and datastore.document.span", () => {
   });
 });
 
+describe("datastore.document.query", () => {
+  it("gives the rows of nested fields and of a list, the problems of a bad query, and the refusal of a container that is not there", async () => {
+    const store = open(documentCatalog({ fields: NESTED.fields }));
+    const host = openStoreHost(() => store);
+    await store.documents("docs").set("a", { title: "one", buyer: { mail: "a@x" }, lines: [{ sku: "s", n: 2 }, { sku: "t" }] });
+    await store.documents("docs").set("b", { title: "two" });
+    const query = { format: "document-query/1", lists: [{ path: "doc.lines", as: "line" }], order: [{ column: "line.sku", direction: "desc" }], select: [{ column: "doc.buyer.mail", as: "mail" }, { column: "line.sku", as: "sku" }, { column: "line.n", as: "n" }] };
+    const ask = (container: string, value: unknown) => callIn(host, "datastore.document.query", { store: "garden", container, query: value });
+    expect(await ask("docs", query)).toEqual({
+      ok: true,
+      columns: [{ name: "mail", type: "text" }, { name: "sku", type: "text" }, { name: "n", type: "number" }],
+      rows: [{ mail: "a@x", sku: "t", n: null }, { mail: "a@x", sku: "s", n: 2 }],
+    });
+    expect(await ask("docs", { ...query, lists: [{ path: "doc.title", as: "line" }] })).toMatchObject({ ok: false, code: "PROBLEMS", problems: [{ path: "/lists/0/path", problem: expect.stringContaining("is not a list") }] });
+    expect(await ask("docs", undefined)).toMatchObject({ ok: false, code: "PROBLEMS" });
+    expect(await ask("none", query)).toMatchObject({ ok: false, code: "NO_TABLE" });
+  });
+});
+
 describe("the telemetry of the procedures of an open store", () => {
   const capture = captureTelemetry();
   const SECRET = "wasabi";
@@ -164,6 +184,8 @@ describe("the telemetry of the procedures of an open store", () => {
     await store.documents("docs").set(SECRET, { [SECRET]: SECRET });
     await rejects(() => store.documents("docs").set("b", { [SECRET]: 1 }), "a number in a field of text");
     await callIn(host, "datastore.document.search", { store: "garden", container: "docs", text: SECRET });
+    await callIn(host, "datastore.document.query", { store: "garden", container: "docs", query: { format: "document-query/1", select: [{ column: `doc.${SECRET}` }] } });
+    await callIn(host, "datastore.document.query", { store: "garden", container: "docs", query: { format: "document-query/1", select: [{ column: `${SECRET}.x` }] } });
     await callIn<OpenStoreRefusal>(host, "datastore.document.search", { store: SECRET, container: "docs", text: SECRET });
     await callIn(host, "datastore.store.change", { store: "garden", changes: making(catalog) });
 
@@ -172,6 +194,8 @@ describe("the telemetry of the procedures of an open store", () => {
     expect(own.map(({ name, attributes }) => [name, attributes[A.outcome], attributes[A.rows], attributes[A.problemCodes]])).toEqual([
       ["datastore.store.change", "ok", 3, undefined],
       ["datastore.document.search", "ok", 1, undefined],
+      ["datastore.document.query", "ok", 1, undefined],
+      ["datastore.document.query", "problems", undefined, ["PROBLEMS"]],
       ["datastore.document.search", "problems", undefined, ["NOT_FOUND"]],
       ["datastore.store.change", "problems", undefined, ["PROBLEMS"]],
     ]);

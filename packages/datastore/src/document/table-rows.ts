@@ -127,11 +127,15 @@ export function rowsOfDocument(mapping: DocumentMapping, id: string, document: D
 /** This function gives the hash of a document. Two documents with the same values have one hash, in each order of the names. */
 export const digestOf = (document: DocumentValue): string => canonicalHash(document);
 
+/** This function tells that a value is the content of a cell `rest`. A different program can write each value to the cell. */
+const isRest = (value: unknown): value is readonly Patch[] => Array.isArray(value) && value.every((patch) => Array.isArray(patch) && patch.length === 2 && Array.isArray(patch[0]) && patch[0].every((name) => typeof name === "string"));
+
 /** This function gives a value with a new value at a path. It makes each object on the way. A name such as `__proto__` is a plain name. */
 function withValue(target: unknown, path: readonly string[], value: unknown): unknown {
   const [name, ...next] = path;
   if (name === undefined) return value;
-  const owner = (target ?? {}) as Record<string, unknown>;
+  const owner = target ?? {};
+  if (!isRecord(owner)) throw new MappedRowsError("A cell of the rest has a path through a value that is not an object");
   Object.defineProperty(owner, name, { value: withValue(Object.hasOwn(owner, name) ? owner[name] : undefined, next, value), enumerable: true, configurable: true, writable: true });
   return owner;
 }
@@ -175,10 +179,12 @@ export function documentOfRows(mapping: DocumentMapping, tables: readonly Mapped
       const sorted = rows.toSorted((a, b) => Number(a.values[MAPPING_COLUMNS.place]) - Number(b.values[MAPPING_COLUMNS.place]));
       item = withValue(item, child.path, sorted.map((row) => itemOf(child, row)));
     }
-    for (const [path, value] of (values[MAPPING_COLUMNS.rest] ?? []) as readonly Patch[]) item = withValue(item, path, value);
+    const rest = values[MAPPING_COLUMNS.rest] ?? [];
+    if (!isRest(rest)) throw new MappedRowsError("A cell of the rest does not have the form of the mapping");
+    for (const [path, value] of rest) item = withValue(item, path, value);
     return item;
   };
-  const document = itemOf(root, first) as DocumentValue;
-  if (digestOf(document) !== first.values[MAPPING_COLUMNS.digest]) throw new MappedRowsError("The rows of the tables are not the rows of one version of the document");
+  const document = itemOf(root, first);
+  if (!isRecord(document) || digestOf(document) !== first.values[MAPPING_COLUMNS.digest]) throw new MappedRowsError("The rows of the tables are not the rows of one version of the document");
   return document;
 }

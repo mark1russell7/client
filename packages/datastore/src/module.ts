@@ -16,9 +16,11 @@
  * - `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` change the spelling of a saved query, over the
  *   catalog of a store. The logic is the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
  * - `datastore.explain` gives the plan of a query for a store of the host: the program that does each step. It reads no row.
- * - `datastore.store.change` changes the definitions of an open store with typed changes. 
+ * - `datastore.store.change` changes the definitions of an open store with typed changes.
  * - `datastore.document.search`, `datastore.document.span` and `datastore.document.indexes` read the documents of a container
- *   through its indexes, and the list of the indexes.
+ *   through its indexes, and the list of the indexes. `datastore.document.query` gives the rows of a query over nested fields and lists.
+ * - `datastore.document.map` gives the mapping of a container of documents to tables, with the rows of documents.
+ *   `datastore.document.unmap` gives the documents of the rows again. They are pure.
  * - `datastore.graph.get`, `list`, `find` and `indexes` read the nodes and the edges of a graph container. `datastore.graph.set`
  *   and `datastore.graph.delete` write one of them. Only these two and `datastore.store.change` write.
  *
@@ -33,6 +35,7 @@ import type { SchemaChange } from "./catalog/change.js";
 import type { Catalog } from "./catalog/records.js";
 import { applyChanges, applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
+import { mappingProcedures } from "./document/mapping-procedures.js";
 import { documentProcedures, openProcedures, type OpenStoreHost } from "./document/procedures.js";
 import { graphProcedures } from "./graph/procedures.js";
 import { catalogOfSchemas, schemasOfCatalog, type CatalogOfSchemas, type SchemasOfCatalog } from "./move/move.js";
@@ -469,7 +472,7 @@ const explainProcedure = (options: DatastoreHostOptions): AnyProcedure =>
 
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), ...documentProcedures(openProcedures(options.openStoreOf)), ...graphProcedures(openProcedures(options.openStoreOf))]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), ...documentProcedures(openProcedures(options.openStoreOf)), ...mappingProcedures, ...graphProcedures(openProcedures(options.openStoreOf))]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

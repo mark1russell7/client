@@ -18,6 +18,8 @@ import {
   DocumentIndexesOutputSchema,
   DocumentListOutputSchema,
   DocumentPlaceSchema,
+  DocumentQueryInputSchema,
+  DocumentQueryOutputSchema,
   DocumentSearchInputSchema,
   DocumentSpanInputSchema,
   OPEN_STORE_CODES,
@@ -26,6 +28,8 @@ import {
   type DocumentIndexesOutput,
   type DocumentListOutput,
   type DocumentPlace,
+  type DocumentQueryInput,
+  type DocumentQueryOutput,
   type DocumentSearchInput,
   type DocumentSpanInput,
   type OpenStoreRefusal,
@@ -62,7 +66,7 @@ function refusalOf(error: unknown): OpenStoreRefusal {
 }
 
 /** The answer of a procedure of an open store. */
-export type OpenAnswer = { readonly ok: true } | OpenStoreRefusal | Extract<StoreChangeOutput, { readonly ok: false }>;
+export type OpenAnswer = { readonly ok: true } | OpenStoreRefusal | { readonly ok: false; readonly code: "PROBLEMS"; readonly problems: readonly unknown[] };
 
 /** This function gives the report of an answer: counts and codes, and no name or value. The operation of the store gives the log record of a refusal. */
 function reportOf<O extends OpenAnswer>(answer: O | OpenStoreRefusal, count: (answer: Extract<O, { readonly ok: true }>) => number): CallReport {
@@ -107,7 +111,7 @@ export const openProcedures =
 /** This function makes `datastore.store.change` and the procedures `datastore.document.*`. */
 export function documentProcedures(make: MakeOpenProcedure): AnyProcedure[] {
   /** This function makes one read of the documents of a container. */
-  const onDocuments = <I extends DocumentPlace, O extends DocumentListOutput | DocumentIndexesOutput>(
+  const onDocuments = <I extends DocumentPlace, O extends DocumentListOutput | DocumentIndexesOutput | DocumentQueryOutput>(
     name: string,
     schemas: readonly [ZodType<I>, ZodType<O | OpenStoreRefusal>],
     args: string[],
@@ -157,6 +161,17 @@ export function documentProcedures(make: MakeOpenProcedure): AnyProcedure[] {
       "Give the documents of a span of time, in the order of their times. The container needs a field of the time",
       async (documents, { from, to, limit }) => ({ ok: true, documents: await documents.span({ from, to, limit }) }),
       ({ documents }) => documents.length,
+    ),
+    onDocuments<DocumentQueryInput, DocumentQueryOutput>(
+      "query",
+      [DocumentQueryInputSchema, DocumentQueryOutputSchema],
+      ["query"],
+      "Give the rows of a document-query/1 document over a container of documents. It reads nested fields by their paths, and each step over a list gives a row for each item. It also has filters, groups, an order and a limit",
+      async (documents, { query }) => {
+        const answer = await documents.query(query);
+        return answer.ok ? answer : { ok: false, code: "PROBLEMS", problems: answer.problems };
+      },
+      ({ rows }) => rows.length,
     ),
     onDocuments<DocumentPlace, DocumentIndexesOutput>(
       "indexes",

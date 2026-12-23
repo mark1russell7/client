@@ -1,5 +1,6 @@
 /** The schemas of `datastore.store.change` and of the procedures `datastore.document.*`. */
 
+import { QUERY_COLUMN_TYPES, type QueryCell, type QueryColumn, type QueryProblem } from "@mark1russell7/coeval/query";
 import * as z from "zod";
 import type { SchemaChange } from "../catalog/change.js";
 import type { Catalog } from "../catalog/records.js";
@@ -60,6 +61,18 @@ export type DocumentListOutput = { readonly ok: true; readonly documents: readon
 
 /** The output of `datastore.document.indexes`. */
 export type DocumentIndexesOutput = { readonly ok: true; readonly indexes: readonly StoreIndex[] } | OpenStoreRefusal;
+
+/** The input of `datastore.document.query`. */
+export interface DocumentQueryInput extends DocumentPlace {
+  /** A `document-query/1` document. The procedure checks its form, and a bad document is an answer with its problems. */
+  readonly query?: unknown;
+}
+
+/** The output of `datastore.document.query`: the rows, the problems of the query, or the reason of a refusal. */
+export type DocumentQueryOutput =
+  | { readonly ok: true; readonly columns: readonly QueryColumn[]; readonly rows: readonly Readonly<Record<string, QueryCell | null>>[] }
+  | { readonly ok: false; readonly code: "PROBLEMS"; readonly problems: readonly QueryProblem[] }
+  | OpenStoreRefusal;
 
 /** The schema of the answer of a refused call. */
 export const RefusedSchema: z.ZodType<OpenStoreRefusal> = z.object({
@@ -156,3 +169,24 @@ export const DocumentIndexesOutputSchema: z.ZodType<DocumentIndexesOutput> = z.u
   }),
   RefusedSchema,
 ]) as unknown as z.ZodType<DocumentIndexesOutput>;
+
+/** The input schema of `datastore.document.query`. */
+export const DocumentQueryInputSchema: z.ZodType<DocumentQueryInput> = z.strictObject({
+  ...PLACE,
+  query: z.unknown().describe("A document-query/1 document: the steps of query/1, paths into nested fields such as doc.buyer.city, and the steps over lists in the part lists"),
+});
+
+/** The output schema of `datastore.document.query`. */
+export const DocumentQueryOutputSchema: z.ZodType<DocumentQueryOutput> = z.union([
+  z.object({
+    ok: z.literal(true),
+    columns: z.array(z.object({ name: z.string(), type: z.enum(QUERY_COLUMN_TYPES) })).describe("The columns of the result"),
+    rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))).describe("The rows of the result, by the names of the columns"),
+  }),
+  z.object({
+    ok: z.literal(false),
+    code: z.literal("PROBLEMS").describe("The query does not fit the container, or it needs more rows than the core reads"),
+    problems: z.array(z.object({ path: z.string().describe("The JSON Pointer of the part in the query"), problem: z.string() })).describe("Each problem of the query"),
+  }),
+  RefusedSchema,
+]) as unknown as z.ZodType<DocumentQueryOutput>;

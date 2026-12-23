@@ -82,9 +82,9 @@ export const DATASTORE_ATTRIBUTES = {
   batchSize: "db.operation.batch.size",
   /** The capability that a refused call needs. Only the span and the log record have it. */
   capability: "procedures.datastore.capability",
-  /** The count of the schema documents of a move. Only the span and the log record have it, as each count of a move. */
+  /** The count of the schema documents of a move, or of the documents of a mapping. Only the span and the log record have it, as each count of a move. */
   documents: "procedures.datastore.move.documents",
-  /** The count of the tables of a move. */
+  /** The count of the tables of a move or of a mapping. */
   tables: "procedures.datastore.move.tables",
   /** The count of the columns of a move. */
   columns: "procedures.datastore.move.columns",

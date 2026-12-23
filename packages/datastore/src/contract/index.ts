@@ -41,6 +41,39 @@ export {
 export { compareNames } from "./order.js";
 export type { DocumentEntry, Documents, DocumentSpan, DocumentValue, DocumentWriteOptions, StoreDocuments, StoreDocumentWrite, StoreIndex } from "./documents.js";
 export type { DocumentField, DocumentForm, DocumentPart, DocumentPath, DocumentRule } from "../document/form.js";
+export {
+  documentMapping,
+  MAPPING_CASES,
+  MAPPING_CHOICES,
+  MAPPING_COLUMNS,
+  MAPPING_FORMAT,
+  mappingRecords,
+  withMappedTables,
+  type DocumentMapping,
+  type MappedColumn,
+  type MappedTable,
+  type MappedType,
+  type MappingAnswer,
+  type MappingCase,
+  type MappingChoice,
+  type MappingNote,
+  type MappingRecords,
+} from "../document/mapping.js";
+export { documentOfRows, MappedRowsError, rowsOfDocument, type AsideReason, type AsideValue, type DocumentRows, type MappedRows } from "../document/table-rows.js";
+export { mappedDocuments, type MappedDocuments } from "../document/mapped.js";
+export {
+  DOCUMENT_CELLS,
+  DOCUMENT_NAME,
+  DOCUMENT_QUERY_FORMAT,
+  finishDocuments,
+  prepareDocumentQuery,
+  type DocumentListStep,
+  type DocumentPlan,
+  type DocumentPlanAnswer,
+  type DocumentPlanCell,
+  type DocumentPlanList,
+  type DocumentQuery,
+} from "../document/query.js";
 export type { GraphForm, GraphKind, GraphPair } from "../graph/form.js";
 export type { EdgeEnd, EdgeEntry, EdgeInput, Edges, GraphData, GraphWriteOptions, NodeEntry, Nodes, StoreEnds, StoreGraph, StoreGraphEntry } from "./graphs.js";
 export * from "./datastore.js";
