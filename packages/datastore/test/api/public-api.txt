@@ -376,6 +376,27 @@ SchemasOfCatalog: dist/move/move.d.ts#SchemasOfCatalog
 catalogOfSchemas: dist/move/move.d.ts#catalogOfSchemas
 schemasOfCatalog: dist/move/move.d.ts#schemasOfCatalog
 
+## ./mysql (dist/mysql/index.d.ts): names
+
+MARIADB_CAPABILITIES: dist/mysql/index.d.ts#MARIADB_CAPABILITIES
+MARIADB_DIALECT: dist/mysql/dialect.d.ts#MARIADB_DIALECT
+MYSQL_CAPABILITIES: dist/mysql/index.d.ts#MYSQL_CAPABILITIES
+MYSQL_DIALECT: dist/mysql/dialect.d.ts#MYSQL_DIALECT
+MysqlAdapterOptions: dist/mysql/index.d.ts#MysqlAdapterOptions
+MysqlConnection: dist/mysql/index.d.ts#MysqlConnection
+MysqlPool: dist/mysql/index.d.ts#MysqlPool
+mysqlAdapter: dist/mysql/index.d.ts#mysqlAdapter
+
+## ./postgres (dist/postgres/index.d.ts): names
+
+POSTGRES_CAPABILITIES: dist/postgres/index.d.ts#POSTGRES_CAPABILITIES
+PostgresAdapterOptions: dist/postgres/index.d.ts#PostgresAdapterOptions
+type PostgresClient: dist/postgres/pool.d.ts#PostgresClient
+type PostgresDialectOptions: dist/postgres/dialect.d.ts#PostgresDialectOptions
+type PostgresPool: dist/postgres/pool.d.ts#PostgresPool
+postgresAdapter: dist/postgres/index.d.ts#postgresAdapter
+postgresDialect: dist/postgres/dialect.d.ts#postgresDialect
+
 ## ./register (dist/register.d.ts): names
 
 DATASTORE_MODULE_NAME: dist/module.d.ts#DATASTORE_MODULE_NAME
@@ -385,19 +406,76 @@ createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
 registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
 
+## ./sql (dist/sql/index.d.ts): names
+
+type DefinitionPlan: dist/sql/definitions.d.ts#DefinitionPlan
+ID_COLUMN: dist/sql/tables.d.ts#ID_COLUMN
+META_TABLE: dist/sql/definitions.d.ts#META_TABLE
+REST_COLUMN: dist/sql/tables.d.ts#REST_COLUMN
+type SqlAction: dist/sql/tables.d.ts#SqlAction
+type SqlAdapterOptions: dist/sql/adapter.d.ts#SqlAdapterOptions
+type SqlAnswer: dist/sql/program.d.ts#SqlAnswer
+type SqlCell: dist/sql/program.d.ts#SqlCell
+type SqlColumn: dist/sql/tables.d.ts#SqlColumn
+type SqlConnection: dist/sql/server.d.ts#SqlConnection
+type SqlConversions: dist/sql/dialect.d.ts#SqlConversions
+type SqlDialect: dist/sql/dialect.d.ts#SqlDialect
+type SqlDriver: dist/sql/adapter.d.ts#SqlDriver
+type SqlExpressions: dist/sql/dialect.d.ts#SqlExpressions
+type SqlFault: dist/sql/dialect.d.ts#SqlFault
+type SqlFrame: dist/sql/dialect.d.ts#SqlFrame
+type SqlIndex: dist/sql/tables.d.ts#SqlIndex
+type SqlKind: dist/sql/dialect.d.ts#SqlKind
+type SqlNote: dist/sql/adapter.d.ts#SqlNote
+type SqlObject: dist/sql/dialect.d.ts#SqlObject
+type SqlProgram: dist/sql/program.d.ts#SqlProgram
+type SqlQuery: dist/sql/query.d.ts#SqlQuery
+type SqlRecord: dist/sql/program.d.ts#SqlRecord
+type SqlReference: dist/sql/tables.d.ts#SqlReference
+type SqlSchema: dist/sql/tables.d.ts#SqlSchema
+type SqlState: dist/sql/definitions.d.ts#SqlState
+type SqlStatement: dist/sql/program.d.ts#SqlStatement
+type SqlTable: dist/sql/tables.d.ts#SqlTable
+type SqlType: dist/sql/dialect.d.ts#SqlType
+type SqlWords: dist/sql/capabilities.d.ts#SqlWords
+TRANSACTION_TRIES: dist/sql/server.d.ts#TRANSACTION_TRIES
+compileSql: dist/sql/query.d.ts#compileSql
+contractLine: dist/sql/capabilities.d.ts#contractLine
+decodeRow: dist/sql/tables.d.ts#decodeRow
+define: dist/sql/program.d.ts#define
+definitionPlan: dist/sql/definitions.d.ts#definitionPlan
+encodeRow: dist/sql/tables.d.ts#encodeRow
+kindOf: dist/sql/dialect.d.ts#kindOf
+literal: dist/sql/dialect.d.ts#literal
+metaTable: dist/sql/definitions.d.ts#metaTable
+openSqlAdapter: dist/sql/adapter.d.ts#openSqlAdapter
+quotedName: dist/sql/dialect.d.ts#quotedName
+read: dist/sql/program.d.ts#read
+readState: dist/sql/definitions.d.ts#readState
+refusalOf: dist/sql/adapter.d.ts#refusalOf
+runLater: dist/sql/program.d.ts#runLater
+runNow: dist/sql/program.d.ts#runNow
+serverDriver: dist/sql/server.d.ts#serverDriver
+sqlAdapter: dist/sql/adapter.d.ts#sqlAdapter
+sqlCapabilities: dist/sql/capabilities.d.ts#sqlCapabilities
+sqlSchema: dist/sql/tables.d.ts#sqlSchema
+tableName: dist/sql/dialect.d.ts#tableName
+write: dist/sql/program.d.ts#write
+
 ## ./sqlite (dist/sqlite/index.d.ts): names
 
-ID_COLUMN: dist/sqlite/tables.d.ts#ID_COLUMN
-META_TABLE: dist/sqlite/tables.d.ts#META_TABLE
-REST_COLUMN: dist/sqlite/tables.d.ts#REST_COLUMN
+ID_COLUMN: dist/sql/tables.d.ts#ID_COLUMN
+META_TABLE: dist/sql/definitions.d.ts#META_TABLE
+REST_COLUMN: dist/sql/tables.d.ts#REST_COLUMN
 SQLITE_CAPABILITIES: dist/sqlite/index.d.ts#SQLITE_CAPABILITIES
-type SqlColumn: dist/sqlite/tables.d.ts#SqlColumn
-type SqlIndex: dist/sqlite/tables.d.ts#SqlIndex
-type SqlTable: dist/sqlite/tables.d.ts#SqlTable
+SQLITE_DIALECT: dist/sqlite/dialect.d.ts#SQLITE_DIALECT
+type SqlColumn: dist/sql/tables.d.ts#SqlColumn
+type SqlIndex: dist/sql/tables.d.ts#SqlIndex
+type SqlTable: dist/sql/tables.d.ts#SqlTable
 SqliteAdapterOptions: dist/sqlite/index.d.ts#SqliteAdapterOptions
-decodeRow: dist/sqlite/tables.d.ts#decodeRow
-encodeRow: dist/sqlite/tables.d.ts#encodeRow
-sqlTables: dist/sqlite/tables.d.ts#sqlTables
+decodeRow: dist/sql/tables.d.ts#decodeRow
+encodeRow: dist/sql/tables.d.ts#encodeRow
+sqlTables: dist/sqlite/index.d.ts#sqlTables
 sqliteAdapter: dist/sqlite/index.d.ts#sqliteAdapter
 
 ## ./testing (dist/testing/index.d.ts): names
@@ -2258,6 +2336,385 @@ export declare function catalogOfSchemas(workspace: string, documents: readonly 
 ### dist/move/move.d.ts#schemasOfCatalog
 export declare function schemasOfCatalog(catalog: Catalog): SchemasOfCatalog;
 
+### dist/mysql/dialect.d.ts#MARIADB_DIALECT
+export declare const MARIADB_DIALECT: SqlDialect;
+
+### dist/mysql/dialect.d.ts#MYSQL_DIALECT
+export declare const MYSQL_DIALECT: SqlDialect;
+
+### dist/mysql/index.d.ts#MARIADB_CAPABILITIES
+export declare const MARIADB_CAPABILITIES: CapabilityList;
+
+### dist/mysql/index.d.ts#MYSQL_CAPABILITIES
+export declare const MYSQL_CAPABILITIES: CapabilityList;
+
+### dist/mysql/index.d.ts#MysqlAdapterOptions
+export interface MysqlAdapterOptions {
+    readonly catalog: Catalog;
+    readonly pool: MysqlPool;
+}
+
+### dist/mysql/index.d.ts#MysqlConnection
+export interface MysqlConnection {
+    query(sql: string): Promise<readonly [result: unknown, fields: unknown]>;
+    execute(sql: string, values: (string | number | null)[]): Promise<readonly [result: unknown, fields: unknown]>;
+    release(): void;
+    destroy(): void;
+}
+
+### dist/mysql/index.d.ts#MysqlPool
+export interface MysqlPool {
+    getConnection(): Promise<MysqlConnection>;
+}
+
+### dist/mysql/index.d.ts#mysqlAdapter
+export declare function mysqlAdapter({ catalog, pool }: MysqlAdapterOptions): Promise<StoreAdapter>;
+
+### dist/postgres/dialect.d.ts#PostgresDialectOptions
+export interface PostgresDialectOptions {
+    readonly schema: string;
+    readonly writer: string;
+}
+
+### dist/postgres/dialect.d.ts#postgresDialect
+export declare function postgresDialect({ schema, writer }: PostgresDialectOptions): SqlDialect;
+
+### dist/postgres/index.d.ts#POSTGRES_CAPABILITIES
+export declare const POSTGRES_CAPABILITIES: CapabilityList;
+
+### dist/postgres/index.d.ts#PostgresAdapterOptions
+export interface PostgresAdapterOptions {
+    readonly catalog: Catalog;
+    readonly pool: PostgresPool;
+    readonly schema?: string;
+    readonly clock?: Clock;
+}
+
+### dist/postgres/index.d.ts#postgresAdapter
+export declare function postgresAdapter({ catalog, pool, schema, clock }: PostgresAdapterOptions): Promise<StoreAdapter>;
+
+### dist/postgres/pool.d.ts#PostgresClient
+export interface PostgresClient {
+    readonly query: (query: {
+        readonly text: string;
+        readonly values?: unknown[];
+    }) => Promise<{
+        readonly rows: SqlRecord[];
+        readonly rowCount: number | null;
+    }>;
+    on(event: "notification", listener: (message: {
+        readonly payload?: string | undefined;
+    }) => void): unknown;
+    on(event: "error", listener: (error: Error) => void): unknown;
+    on(event: "end", listener: () => void): unknown;
+    removeListener(event: "error", listener: (error: Error) => void): unknown;
+    release(isBroken?: boolean): void;
+}
+
+### dist/postgres/pool.d.ts#PostgresPool
+export interface PostgresPool {
+    connect(): Promise<PostgresClient>;
+}
+
+### dist/sql/adapter.d.ts#SqlAdapterOptions
+export interface SqlAdapterOptions {
+    readonly dialect: SqlDialect;
+    readonly driver: SqlDriver;
+    readonly schema: SqlSchema;
+    readonly capabilities: CapabilityList;
+}
+
+### dist/sql/adapter.d.ts#SqlDriver
+export interface SqlDriver {
+    readonly read: <T>(program: () => SqlProgram<T>) => Promise<T>;
+    readonly write: <T>(program: () => SqlProgram<T>) => Promise<T>;
+    readonly follow: (next: SqlSchema, before: SqlSchema) => Promise<void>;
+    readonly watch?: (tell: (notes: readonly SqlNote[]) => void) => () => void;
+    readonly close: () => Promise<void>;
+}
+
+### dist/sql/adapter.d.ts#SqlNote
+export interface SqlNote {
+    readonly kind: "set" | "delete";
+    readonly collection: string;
+    readonly id: string;
+}
+
+### dist/sql/adapter.d.ts#openSqlAdapter
+export declare function openSqlAdapter({ catalog, ...options }: Omit<SqlAdapterOptions, "schema"> & {
+    readonly catalog: Catalog;
+}): Promise<StoreAdapter>;
+
+### dist/sql/adapter.d.ts#refusalOf
+export declare function refusalOf({ faultOf }: Pick<SqlDialect, "faultOf">, error: unknown): unknown;
+
+### dist/sql/adapter.d.ts#sqlAdapter
+export declare function sqlAdapter({ dialect, driver, schema: first, capabilities }: SqlAdapterOptions): StoreAdapter;
+
+### dist/sql/capabilities.d.ts#SqlWords
+export interface SqlWords {
+    readonly product: string;
+    readonly values: string;
+    readonly keys: string;
+    readonly container: string;
+    readonly type: string;
+    readonly feed: CapabilityLine;
+    readonly definitions?: string;
+}
+
+### dist/sql/capabilities.d.ts#contractLine
+export declare const contractLine: (level: CapabilityLine["level"], how: string) => CapabilityLine;
+
+### dist/sql/capabilities.d.ts#sqlCapabilities
+export declare function sqlCapabilities({ product, values, keys, container, type, feed, definitions }: SqlWords): CapabilityList;
+
+### dist/sql/definitions.d.ts#DefinitionPlan
+export interface DefinitionPlan {
+    readonly steps: readonly SqlStatement[];
+    readonly copies: boolean;
+}
+
+### dist/sql/definitions.d.ts#META_TABLE
+export declare const META_TABLE = "_datastore_tables";
+
+### dist/sql/definitions.d.ts#SqlState
+export interface SqlState {
+    readonly tables: ReadonlyMap<string, ReadonlyMap<string, string>>;
+    readonly objects: ReadonlyMap<string, ReadonlySet<string>>;
+    readonly known: ReadonlyMap<string, {
+        readonly ddl: string;
+        readonly columns: readonly string[];
+    }>;
+}
+
+### dist/sql/definitions.d.ts#definitionPlan
+export declare function definitionPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState): DefinitionPlan;
+
+### dist/sql/definitions.d.ts#metaTable
+export declare const metaTable: (dialect: SqlDialect) => SqlStatement;
+
+### dist/sql/definitions.d.ts#readState
+export declare function readState(dialect: SqlDialect): SqlProgram<SqlState>;
+
+### dist/sql/dialect.d.ts#SqlConversions
+export interface SqlConversions {
+    readonly jsonText: (sql: string) => string;
+    readonly toJson: (sql: string, from: SqlKind) => string;
+    readonly ofJson: (sql: string) => string;
+    readonly cast: (sql: string, to: SqlKind) => string;
+}
+
+### dist/sql/dialect.d.ts#SqlDialect
+export interface SqlDialect {
+    readonly system: string;
+    readonly quote: '"' | "`";
+    readonly schema?: string;
+    readonly mark: (index: number) => string;
+    readonly types: Readonly<Record<SqlKind, SqlType>>;
+    readonly idDefinition: string;
+    readonly place: {
+        readonly column: string;
+        readonly definition?: string;
+    };
+    readonly tableOptions: string;
+    readonly nameBytes?: number;
+    readonly parameters: number;
+    readonly references: {
+        readonly form: "inline" | "constraint";
+        readonly suffix: string;
+        readonly checkedAt: "commit" | "write";
+    };
+    readonly uniquePart: (sql: string, kind: SqlKind) => string;
+    readonly upsert: "conflict" | "row-first";
+    readonly retype: "copy" | "in-place" | "new-column";
+    readonly dropIndex: (table: string, index: string) => string;
+    readonly dropKey: "CONSTRAINT" | "FOREIGN KEY";
+    readonly rollsBack: boolean;
+    readonly state: string;
+    readonly objects: readonly SqlObject[];
+    readonly triggers: (table: string, stored: string) => readonly SqlObject[];
+    readonly expressions: SqlExpressions;
+    readonly conversions: SqlConversions;
+    readonly lock: string;
+    readonly writes: SqlFrame;
+    readonly definitions: SqlFrame;
+    readonly faultOf: (error: unknown) => SqlFault | undefined;
+}
+
+### dist/sql/dialect.d.ts#SqlExpressions
+export interface SqlExpressions {
+    readonly yes: string;
+    readonly no: string;
+    readonly same: (left: string, right: string) => string;
+    readonly typed: (mark: string, kind: "text" | "number" | "yes-no") => string;
+    readonly real: (sql: string) => string;
+    readonly finite: (sql: string) => string;
+    readonly divisor: (sql: string) => string;
+    readonly concat: (parts: readonly string[]) => string;
+    readonly asc: string;
+    readonly desc: string;
+    readonly limit: "mark" | "text";
+}
+
+### dist/sql/dialect.d.ts#SqlFault
+export type SqlFault = "link" | "unique" | "value" | "range" | "retry";
+
+### dist/sql/dialect.d.ts#SqlFrame
+export interface SqlFrame {
+    readonly begin: readonly SqlStatement[];
+    readonly end: readonly SqlStatement[];
+    readonly fail: readonly SqlStatement[];
+}
+
+### dist/sql/dialect.d.ts#SqlKind
+export type SqlKind = "id" | "text" | "number" | "yes-no" | "json";
+
+### dist/sql/dialect.d.ts#SqlObject
+export interface SqlObject {
+    readonly kind: "index" | "key" | "trigger" | "function" | "schema";
+    readonly name: string;
+    readonly sql: string;
+}
+
+### dist/sql/dialect.d.ts#SqlType
+export interface SqlType {
+    readonly definition: string;
+    readonly name?: string;
+}
+
+### dist/sql/dialect.d.ts#kindOf
+export declare const kindOf: (type: string) => SqlKind;
+
+### dist/sql/dialect.d.ts#literal
+export declare const literal: (text: string) => string;
+
+### dist/sql/dialect.d.ts#quotedName
+export declare const quotedName: ({ quote }: Pick<SqlDialect, "quote">, name: string) => string;
+
+### dist/sql/dialect.d.ts#tableName
+export declare const tableName: (dialect: Pick<SqlDialect, "quote" | "schema">, stored: string) => string;
+
+### dist/sql/program.d.ts#SqlAnswer
+export interface SqlAnswer {
+    readonly rows: readonly SqlRecord[];
+    readonly changes: number;
+}
+
+### dist/sql/program.d.ts#SqlCell
+export type SqlCell = string | number | null;
+
+### dist/sql/program.d.ts#SqlProgram
+export type SqlProgram<T> = Generator<SqlStatement, T, SqlAnswer>;
+
+### dist/sql/program.d.ts#SqlRecord
+export type SqlRecord = Readonly<Record<string, unknown>>;
+
+### dist/sql/program.d.ts#SqlStatement
+export interface SqlStatement {
+    readonly kind: "read" | "write" | "define";
+    readonly text: string;
+    readonly parameters: readonly SqlCell[];
+}
+
+### dist/sql/program.d.ts#define
+export declare const define: (text: string) => SqlStatement;
+
+### dist/sql/program.d.ts#read
+export declare const read: (text: string, parameters?: readonly SqlCell[]) => SqlStatement;
+
+### dist/sql/program.d.ts#runLater
+export declare function runLater<T>(program: SqlProgram<T>, run: (statement: SqlStatement) => Promise<SqlAnswer>): Promise<T>;
+
+### dist/sql/program.d.ts#runNow
+export declare function runNow<T>(program: SqlProgram<T>, run: (statement: SqlStatement) => SqlAnswer): T;
+
+### dist/sql/program.d.ts#write
+export declare const write: (text: string, parameters?: readonly SqlCell[]) => SqlStatement;
+
+### dist/sql/query.d.ts#SqlQuery
+export interface SqlQuery {
+    readonly text: string;
+    readonly parameters: readonly SqlCell[];
+    readonly columns: readonly (QueryColumn & {
+        readonly source: string;
+    })[];
+}
+
+### dist/sql/query.d.ts#compileSql
+export declare function compileSql(dialect: SqlDialect, { query, tables }: StorePlan): SqlQuery;
+
+### dist/sql/server.d.ts#SqlConnection
+export interface SqlConnection {
+    readonly run: (statement: SqlStatement) => Promise<SqlAnswer>;
+    readonly release: (isBroken: boolean) => void;
+}
+
+### dist/sql/server.d.ts#TRANSACTION_TRIES
+export declare const TRANSACTION_TRIES = 8;
+
+### dist/sql/server.d.ts#serverDriver
+export declare function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConnection>): Omit<SqlDriver, "watch" | "close">;
+
+### dist/sql/tables.d.ts#ID_COLUMN
+export declare const ID_COLUMN = "_id";
+
+### dist/sql/tables.d.ts#REST_COLUMN
+export declare const REST_COLUMN = "_rest";
+
+### dist/sql/tables.d.ts#SqlAction
+export type SqlAction = "NO ACTION" | "CASCADE" | "SET NULL";
+
+### dist/sql/tables.d.ts#SqlColumn
+export interface SqlColumn {
+    readonly stored: string;
+    readonly type: string;
+    readonly definition: string;
+}
+
+### dist/sql/tables.d.ts#SqlIndex
+export interface SqlIndex {
+    readonly name: string;
+    readonly sql: string;
+}
+
+### dist/sql/tables.d.ts#SqlReference
+export interface SqlReference {
+    readonly from: string;
+    readonly column: string;
+    readonly target: string;
+    readonly action: SqlAction;
+}
+
+### dist/sql/tables.d.ts#SqlSchema
+export interface SqlSchema {
+    readonly tables: ReadonlyMap<string, SqlTable>;
+    readonly incoming: ReadonlyMap<string, readonly SqlReference[]>;
+}
+
+### dist/sql/tables.d.ts#SqlTable
+export interface SqlTable {
+    readonly stored: string;
+    readonly columns: readonly SqlColumn[];
+    readonly references: readonly SqlReference[];
+    readonly indexes: readonly SqlIndex[];
+    readonly keys: readonly SqlIndex[];
+    readonly triggers: readonly SqlIndex[];
+    readonly create: string;
+    readonly createAs: (name: string) => string;
+}
+
+### dist/sql/tables.d.ts#decodeRow
+export declare function decodeRow(table: Pick<SqlTable, "columns">, stored: SqlRecord): DatastoreRow;
+
+### dist/sql/tables.d.ts#encodeRow
+export declare function encodeRow(table: Pick<SqlTable, "columns">, row: DatastoreRow): SqlCell[];
+
+### dist/sql/tables.d.ts#sqlSchema
+export declare function sqlSchema(dialect: SqlDialect, catalog: Catalog): SqlSchema;
+
+### dist/sqlite/dialect.d.ts#SQLITE_DIALECT
+export declare const SQLITE_DIALECT: SqlDialect;
+
 ### dist/sqlite/index.d.ts#SQLITE_CAPABILITIES
 export declare const SQLITE_CAPABILITIES: CapabilityList;
 
@@ -2268,48 +2725,11 @@ export interface SqliteAdapterOptions {
     readonly open?: OpenOptions;
 }
 
+### dist/sqlite/index.d.ts#sqlTables
+export declare const sqlTables: (catalog: Catalog) => ReadonlyMap<string, SqlTable>;
+
 ### dist/sqlite/index.d.ts#sqliteAdapter
 export declare function sqliteAdapter({ catalog, path, open }: SqliteAdapterOptions): StoreAdapter;
-
-### dist/sqlite/tables.d.ts#ID_COLUMN
-export declare const ID_COLUMN = "_id";
-
-### dist/sqlite/tables.d.ts#META_TABLE
-export declare const META_TABLE = "_datastore_tables";
-
-### dist/sqlite/tables.d.ts#REST_COLUMN
-export declare const REST_COLUMN = "_rest";
-
-### dist/sqlite/tables.d.ts#SqlColumn
-export interface SqlColumn {
-    readonly stored: string;
-    readonly type: string;
-    readonly definition: string;
-}
-
-### dist/sqlite/tables.d.ts#SqlIndex
-export interface SqlIndex {
-    readonly name: string;
-    readonly sql: string;
-}
-
-### dist/sqlite/tables.d.ts#SqlTable
-export interface SqlTable {
-    readonly stored: string;
-    readonly columns: readonly SqlColumn[];
-    readonly indexes: readonly SqlIndex[];
-    readonly create: string;
-    readonly createAs: (name: string) => string;
-}
-
-### dist/sqlite/tables.d.ts#decodeRow
-export declare function decodeRow(table: SqlTable, stored: Readonly<Record<string, unknown>>): DatastoreRow;
-
-### dist/sqlite/tables.d.ts#encodeRow
-export declare function encodeRow(table: SqlTable, row: DatastoreRow): SqlCell[];
-
-### dist/sqlite/tables.d.ts#sqlTables
-export declare function sqlTables(catalog: Catalog): ReadonlyMap<string, SqlTable>;
 
 ### dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
 export declare const DATASTORE_ATTRIBUTES: {

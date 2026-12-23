@@ -1,6 +1,6 @@
 /**
  * The entry `@procedures/datastore/sql`: one layer for each store that speaks SQL. An adapter gives the record of its dialect and a
- * driver, and the layer does the rest: the tables, the changes of the definitions, the reads, the writes, the queries and the feed.
+ * driver. The layer does the tables, the changes of the definitions, the reads, the writes, the queries and the feed.
  *
  * - `SqlDialect` has each difference between two products as data.
  * - `sqlAdapter` is the store adapter of a dialect and a driver.

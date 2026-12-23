@@ -13,6 +13,9 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./memory` | An adapter that keeps its rows in memory. |
 | `./mongo` | An adapter that keeps the tables of a catalog in one MongoDB database. It operates in Node.js, and it needs `@procedures/mongo` and `mongodb`. |
 | `./move` | The move from schema documents to a catalog, and back. |
+| `./mysql` | An adapter that keeps the tables of a catalog in one database of MySQL or MariaDB. The caller gives a pool of `mysql2`. |
+| `./postgres` | An adapter that keeps the tables of a catalog in one schema of Postgres. The caller gives a pool of `pg`. |
+| `./sql` | The SQL layer of the three SQL adapters, for an adapter of a different SQL store. |
 | `./sqlite` | An adapter that keeps the tables of a catalog in one SQLite file. It operates in Node.js, and it needs `@mark1russell7/sqlite`. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
 
@@ -313,13 +316,64 @@ const store = openDatastore({ catalog, adapter: sqliteAdapter({ catalog, path: "
 - Each table and join table is a STRICT table. Its key is `_id`, and each column has its stored name and a type of SQLite.
 - A live `ref` column is a foreign key with the delete rule of its link. SQLite checks it at the commit, so a batch can write a row and a link to it in each order.
 - A link from one to one and a join table have a unique index. Each live `ref` column has an index.
-- `compileSqlite` of `@mark1russell7/coeval/query` writes the SQL text of a query, and SQLite does the query.
+- The SQL layer writes the SQL text of a query, and SQLite does the query.
 - A rename writes only the records of the catalog. The tables have stored names only, so their SQL text does not change.
 - A new table or a new column changes the live file with `CREATE TABLE` or `ALTER TABLE ADD COLUMN`. A different foreign key or type copies the table to a new table in one transaction. A row that breaks a new foreign key or a new unique index refuses the change, and the file stays as it was.
 - The feed tells each changed row, also the rows that a delete rule changes.
 - A typed cell with the value `null` is an empty cell, so a read gives no key for it. A JSON cell keeps `null`.
 
 `SQLITE_CAPABILITIES` gives its list. The core checks the values. The store does the reads, the commit, the versions, the unique values, the links and the feed.
+
+## Postgres, MySQL and MariaDB
+
+```ts
+import pg from "pg";
+import { openDatastore } from "@procedures/datastore/contract";
+import { postgresAdapter } from "@procedures/datastore/postgres";
+
+const pool = new pg.Pool({ connectionString });
+const adapter = await postgresAdapter({ catalog, pool, schema: "garden" });
+const store = openDatastore({ catalog, adapter });
+```
+
+```ts
+import mysql from "mysql2/promise";
+import { mysqlAdapter } from "@procedures/datastore/mysql";
+
+const pool = mysql.createPool({ uri });
+const adapter = await mysqlAdapter({ catalog, pool });
+```
+
+The caller makes the pool, and closes it after the adapter. The package does not import `pg` or `mysql2`. `mysqlAdapter` finds MySQL or MariaDB from the version of the server.
+
+Each adapter is a dialect record and a driver on the SQL layer of `@procedures/datastore/sql`. The differences are data:
+
+| Difference | SQLite | Postgres | MySQL and MariaDB |
+| --- | --- | --- | --- |
+| Column types | `TEXT`, `REAL`, `INTEGER` | `text`, `double precision`, `boolean`, `jsonb` | `LONGTEXT`, `DOUBLE`, `TINYINT`, `JSON`, and `VARCHAR(255)` for an id |
+| A change of the definitions | One transaction | One transaction behind a lock | Each statement commits at once, behind a lock. There is no rollback. |
+| The check of a link | At the commit | At the commit | At each write |
+| The feed | The writes of the adapter | The writes of all programs, through a trigger and `NOTIFY` | None |
+
+These limits are in the products:
+
+- **A failed change on MySQL.** The adapter puts the old definitions back as far as the store lets it. The next open continues a change that stopped in the middle.
+- **A batch on MySQL.** The adapter makes the rows of a batch first, and tries a delete that a link stops again at the end. Two kinds of batches stay refused. In the first, a row links to a missing row that a later write deletes. In the second, a batch deletes a row with a link to it and makes the row again.
+- **An id on MySQL.** An id has at most 255 characters. The session must have a strict `sql_mode`.
+- **The feed of Postgres.** It holds one connection of the pool, and it needs a connection to the server, not to a pooler of transactions. The changes during a lost connection have no message, and a log record tells the new start.
+- **A number out of range.** An arithmetic of a query that leaves the range of a double is a refusal. The reference evaluator gives no value there.
+
+The contract tests pass on Postgres 14 and 18, MySQL 8.0 and 8.4, and MariaDB 10.5 and 11.4 in CI. `POSTGRES_CAPABILITIES`, `MYSQL_CAPABILITIES` and `MARIADB_CAPABILITIES` give the lists.
+
+### An adapter of a different SQL store
+
+`@procedures/datastore/sql` has the parts:
+
+- `SqlDialect` is the record of a store. It has the types, the quotes, the marks and the limits. It also has the form of an upsert, the time of a link check, and the statements around a change.
+- `serverDriver` makes the driver of a store with a server from a function that takes a connection. It starts a transaction again after a conflict.
+- `openSqlAdapter` makes the adapter from the dialect, the driver, the catalog and the capability list.
+
+A test of the package has a second dialect with different quotes, marks, types and link checks. It passes the contract tests with no change of the layer.
 
 ## A MongoDB database
 

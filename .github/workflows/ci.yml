@@ -447,6 +447,100 @@ jobs:
           GRAPH_TEST_URL: http://localhost:7474
         run: pnpm --filter @procedures/datastore exec vitest run src/graph
 
+  sql:
+    # The Postgres and MySQL adapters of @procedures/datastore against real servers: an old and a new version of each
+    # product. Each server is a service of one job, because the install and the build take longer than the tests.
+    name: SQL servers (the contract tests of the datastore)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres-old:
+        image: postgres:14
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5414:5432
+        options: --health-cmd "pg_isready -U postgres -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+      postgres-new:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5418:5432
+        options: --health-cmd "pg_isready -U postgres -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+      mysql-old:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - 3380:3306
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+      mysql-new:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - 3384:3306
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+      mariadb-old:
+        image: mariadb:10.5
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+        ports:
+          - 3305:3306
+        options: --health-cmd "mariadb-admin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+      mariadb-new:
+        image: mariadb:11.4
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+        ports:
+          - 3311:3306
+        options: --health-cmd "mariadb-admin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - run: pnpm --filter "@procedures/datastore^..." build
+      - name: The contract tests on Postgres 14
+        env:
+          POSTGRES_TEST_URL: postgres://postgres@127.0.0.1:5414/postgres
+        run: pnpm --filter @procedures/datastore exec vitest run src/postgres
+      - name: The contract tests on Postgres 18
+        if: ${{ !cancelled() }}
+        env:
+          POSTGRES_TEST_URL: postgres://postgres@127.0.0.1:5418/postgres
+        run: pnpm --filter @procedures/datastore exec vitest run src/postgres
+      - name: The contract tests on MySQL 8.0
+        if: ${{ !cancelled() }}
+        env:
+          MYSQL_TEST_URL: mysql://root@127.0.0.1:3380
+          MYSQL_TEST_PRODUCT: MySQL
+        run: pnpm --filter @procedures/datastore exec vitest run src/mysql
+      - name: The contract tests on MySQL 8.4
+        if: ${{ !cancelled() }}
+        env:
+          MYSQL_TEST_URL: mysql://root@127.0.0.1:3384
+          MYSQL_TEST_PRODUCT: MySQL
+        run: pnpm --filter @procedures/datastore exec vitest run src/mysql
+      - name: The contract tests on MariaDB 10.5
+        if: ${{ !cancelled() }}
+        env:
+          MYSQL_TEST_URL: mysql://root@127.0.0.1:3305
+          MYSQL_TEST_PRODUCT: MariaDB
+        run: pnpm --filter @procedures/datastore exec vitest run src/mysql
+      - name: The contract tests on MariaDB 11.4
+        if: ${{ !cancelled() }}
+        env:
+          MYSQL_TEST_URL: mysql://root@127.0.0.1:3311
+          MYSQL_TEST_PRODUCT: MariaDB
+        run: pnpm --filter @procedures/datastore exec vitest run src/mysql
+
   # The speed gate of the store (roadmap CLI-94). A pull request that changes the source of the store
   # compares the reads and the writes of its merge with its base on a real MongoDB, with an A/A beside
   # them. Two jobs take 12 rounds. A case with no outcome takes 12 more rounds in each job, and then the

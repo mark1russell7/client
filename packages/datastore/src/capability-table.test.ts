@@ -11,12 +11,17 @@ import { CAPABILITY_IDS, type CapabilityList } from "./contract/index.js";
 import { GRAPH_CAPABILITIES } from "./graph/index.js";
 import { MEMORY_CAPABILITIES } from "./memory/index.js";
 import { MONGO_REPLICA_CAPABILITIES, MONGO_SINGLE_CAPABILITIES } from "./mongo/index.js";
+import { MARIADB_CAPABILITIES, MYSQL_CAPABILITIES } from "./mysql/index.js";
+import { POSTGRES_CAPABILITIES } from "./postgres/index.js";
 import { SQLITE_CAPABILITIES } from "./sqlite/index.js";
 import { capabilityTable, readCapabilityTable } from "./testing/index.js";
 
 const LISTS: Readonly<Record<string, CapabilityList>> = {
   "Memory": MEMORY_CAPABILITIES,
   "SQLite": SQLITE_CAPABILITIES,
+  "Postgres": POSTGRES_CAPABILITIES,
+  "MySQL": MYSQL_CAPABILITIES,
+  "MariaDB": MARIADB_CAPABILITIES,
   "Graph": GRAPH_CAPABILITIES,
   "MongoDB, replica set": MONGO_REPLICA_CAPABILITIES,
   "MongoDB, single server": MONGO_SINGLE_CAPABILITIES,

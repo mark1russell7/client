@@ -26,7 +26,7 @@ export interface SqlDriver {
   readonly read: <T>(program: () => SqlProgram<T>) => Promise<T>;
   /** This function does a program in one transaction. After a conflict with a different transaction, it can start the program again. */
   readonly write: <T>(program: () => SqlProgram<T>) => Promise<T>;
-  /** This function makes the store follow the tables of a catalog. `before` has the tables that the store follows now. */
+  /** This function makes the store follow the tables of a catalog. `before` has the current tables of the store. */
   readonly follow: (next: SqlSchema, before: SqlSchema) => Promise<void>;
   /** This function tells the changes of other programs until the call of its result. A store with no messages does not have it. */
   readonly watch?: (tell: (notes: readonly SqlNote[]) => void) => () => void;
@@ -37,7 +37,7 @@ export interface SqlDriver {
 export interface SqlAdapterOptions {
   readonly dialect: SqlDialect;
   readonly driver: SqlDriver;
-  /** The tables that the store follows now. */
+  /** The current tables of the store. */
   readonly schema: SqlSchema;
   readonly capabilities: CapabilityList;
 }
@@ -97,7 +97,7 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
     };
   };
 
-  /** This function tells the changes of a different program, with the rows of now. */
+  /** This function tells the changes of a different program, with the current rows. */
   const tell = async (notes: readonly SqlNote[]): Promise<void> => {
     const last = new Map(notes.filter((note) => schema.tables.has(note.collection)).map((note) => [JSON.stringify([note.collection, note.id]), note]));
     const changes: StoreChange[] = [];

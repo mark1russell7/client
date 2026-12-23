@@ -1,6 +1,6 @@
 /**
- * The record of a dialect of SQL. It has each difference between two products as data: the types, the quotes, the limits, the
- * upsert form and the statements of a change of a definition. The layer reads the record, and it names no product.
+ * The record of a dialect of SQL. It has each difference between two products as data. The data are the types, the quotes,
+ * the limits, the upsert form and the statements of a change of a definition. The layer reads the record, and it names no product.
  *
  * An adapter of a product is one record and one driver. A new product needs no change of the layer.
  */

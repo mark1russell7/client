@@ -70,7 +70,7 @@ export function* countRows(dialect: SqlDialect, table: SqlTable): SqlProgram<num
   return Number(rows[0]!["n"]);
 }
 
-/** This function gives the statement of a full set of a row in one step: a new row, or each cell of the row before it. */
+/** This function gives the statement of a full set of a row in one step. It makes a new row, or it changes each cell of the row. */
 function upsertStatement(dialect: SqlDialect, table: SqlTable, row: DatastoreRow): SqlStatement {
   const names = cellColumns(table).map((name) => quotedName(dialect, name));
   const sets = names.slice(1).map((name) => `${name} = excluded.${name}`);
@@ -95,8 +95,8 @@ const deleteStatement = (dialect: SqlDialect, table: SqlTable, change: RemoveWri
   change.type === "clear" ? write(`DELETE FROM ${tableName(dialect, table.stored)}`) : write(`DELETE FROM ${tableName(dialect, table.stored)} WHERE ${quotedName(dialect, ID_COLUMN)} = ${dialect.mark(1)}`, [change.id]);
 
 /**
- * This function gives the statements that remove the links of a table to its own rows. A store that checks a key at each write
- * refuses a clear of a table with such links, because it removes one row after the other.
+ * This function gives the statements that remove the links of a table to its own rows. Some stores check a key at each write.
+ * They refuse a clear of a table with such links, because they remove one row after the other.
  */
 const unlinkStatements = (dialect: SqlDialect, { incoming }: SqlSchema, { stored }: SqlTable): SqlStatement[] =>
   (incoming.get(stored) ?? []).filter(({ from }) => from === stored).map(({ column }) => write(`UPDATE ${tableName(dialect, stored)} SET ${quotedName(dialect, column)} = NULL`));
@@ -216,8 +216,9 @@ function runOfSets(batch: readonly StoreWrite[], from: number): SetWrite[] {
  * This function does the writes of a batch in their order. The driver gives it one transaction.
  *
  * A store that checks a key at each write gets some help. First, the program makes the rows of the sets, so a link can point to a
- * later row. Then a delete that a link stops gets a new try after the other writes. Two batches stay refused in such a store: a link
- * to a missing row that a later write of the batch removes, and a delete of a linked row that a later write of the batch makes again.
+ * later row. Then a delete that a link stops gets a new try after the other writes. Two kinds of batches stay
+ * refused. In the first, a row links to a missing row that a later write removes. In the second, a later write makes a deleted
+ * and linked row again.
  *
  * @throws VersionConflictError when a row does not have its expected version
  * @throws DatastoreRefusal with the code `NO_TABLE` for a table that the catalog does not have

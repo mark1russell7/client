@@ -5,8 +5,9 @@
 
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { onePool, secondDialect, SECOND_CAPABILITIES } from "../../test/second-dialect.js";
-import type { StoreAdapter, StoreChange } from "../contract/index.js";
+import { onePool, secondAdapter, secondDialect, SECOND_CAPABILITIES } from "../../test/second-dialect.js";
+import type { Catalog } from "../catalog/records.js";
+import type { StoreAdapter, StoreChange, StoreWrite } from "../contract/index.js";
 import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row } from "../testing/fixtures.js";
 import { DATASTORE_ATTRIBUTES, DATASTORE_SQL_RETRIES, DATASTORE_WATCH_EVENT } from "../telemetry.js";
 import { openSqlAdapter, read, refusalOf, serverDriver, TRANSACTION_TRIES, type SqlConnection, type SqlDialect, type SqlDriver, type SqlFault, type SqlNote } from "./index.js";
@@ -145,6 +146,56 @@ describe("a change of the definitions", () => {
     expect(keys).toEqual({ n: 2 });
     await adapter.write([{ type: "set", collection: "s-people", id: "p1", row: PEOPLE[0]! }, { type: "set", collection: "s-tasks", id: "t1", row: row("t1", { owner: "p1" }) }]);
     await expect(adapter.write([{ type: "delete", collection: "s-people", id: "p1" }])).rejects.toMatchObject({ code: "BAD_ROWS" });
+    await adapter.close();
+  });
+});
+
+describe("a store with no rollback", () => {
+  it("gives the first error, also when the old definitions do not come back", async () => {
+    const { adapter, faults } = await open({ dialect: { ...dialect, rollsBack: false, definitions: { begin: [], end: [], fail: [] } } });
+    let isFirst = true;
+    faults.before = (text) => {
+      if (!isFirst) throw new Error("the connection is lost");
+      if (!text.startsWith("CREATE TABLE")) return;
+      isFirst = false;
+      throw new StoreError();
+    };
+    await expect(adapter.reshape!({ before: CONTRACT_CATALOG, after: NEXT_CATALOG })).rejects.toThrow("the store stopped the statement");
+    await adapter.close();
+  });
+});
+
+describe("a store that checks a key at each write", () => {
+  const early: SqlDialect = { ...secondDialect("early"), faultOf: dialect.faultOf };
+
+  it("gives an error that is not of a link, also when it comes with the second try of a delete", async () => {
+    const { adapter, faults } = await open({ dialect: early });
+    await adapter.write([{ type: "set", collection: "s-people", id: PEOPLE[0]!.id, row: PEOPLE[0]! }, { type: "set", collection: "s-tasks", id: "t1", row: row("t1", { owner: PEOPLE[0]!.id }) }]);
+    let deletes = 0;
+    faults.before = (text) => {
+      if (text.startsWith("DELETE FROM `s-people`") && ++deletes === 2) throw new StoreError();
+    };
+    const batch: StoreWrite[] = [{ type: "delete", collection: "s-people", id: PEOPLE[0]!.id }, { type: "delete", collection: "s-tasks", id: "t1" }];
+    await expect(adapter.write(batch)).rejects.toThrow("the store stopped the statement");
+    expect(deletes).toBe(2);
+    expect(await adapter.collection("s-people").getAll()).toHaveLength(1);
+    faults.before = () => undefined;
+    expect(await adapter.write(batch)).toEqual([true, true]);
+    await adapter.close();
+  });
+
+  it("clears a table with links to its own rows", async () => {
+    const people = CONTRACT_CATALOG.tables.find(({ name }) => name === "people")!;
+    const link = CONTRACT_CATALOG.links.find(({ id }) => id.startsWith("lnk-notes"))!;
+    const catalog: Catalog = {
+      ...CONTRACT_CATALOG,
+      columns: [...CONTRACT_CATALOG.columns, { id: "col-parent0000", table: people.id, name: "parent", stored: "s_parent", type: "ref", link: "lnk-parent0000", side: "left", order: 9 }],
+      links: [...CONTRACT_CATALOG.links, { ...link, id: "lnk-parent0000", left: { table: people.id, name: "parent" }, right: { table: people.id }, onDelete: "refuse" }],
+    };
+    const adapter = await secondAdapter(catalog, "early");
+    await adapter.write([0, 1, 2].map((n) => ({ type: "set", collection: "s-people", id: `p${n}`, row: row(`p${n}`, { name: "Ada", parent: `p${(n + 1) % 3}` }) })));
+    expect(await adapter.write([{ type: "clear", collection: "s-people" }])).toEqual([true]);
+    expect(await adapter.collection("s-people").getAll()).toEqual([]);
     await adapter.close();
   });
 });

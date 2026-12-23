@@ -1,4 +1,4 @@
-/** The dialect of SQLite for the SQL layer: STRICT tables, foreign keys that SQLite checks at the commit, and a copy of a table for a new type. */
+/** The dialect of SQLite for the SQL layer. It has STRICT tables, and SQLite checks a foreign key at the commit. A new type copies the table. */
 
 import type { SqlDialect, SqlFault, SqlFrame } from "../sql/dialect.js";
 

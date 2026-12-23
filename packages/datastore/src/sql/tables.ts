@@ -1,6 +1,6 @@
 /**
- * The tables of a store for a catalog, as data. This module has no store: it gives the SQL text of each table, index and
- * foreign key in a dialect, and the codec of the cells.
+ * The tables of a store for a catalog, as data. This module has no store. It gives the SQL text of each table, index and
+ * foreign key in a dialect. It also has the codec of the cells.
  *
  * - The key of each table is `_id`, and each column has its stored name. The column `_rest` keeps the cells that have no column.
  * - A live `ref` column is a foreign key with the delete rule of its link, and it has an index.

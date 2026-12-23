@@ -35,7 +35,7 @@ function noteOf(payload: string | undefined, writer: string): SqlNote | undefine
 /** This function listens to the messages of the triggers until the call of its result. */
 export function listenTo({ pool, channel, writer, clock, tell }: ListenOptions): () => void {
   let isStopped = false;
-  /** This function ends the wait of now: the wait for the end of the connection, or for the next try. */
+  /** This function ends the current wait: the wait for the end of the connection, or for the next try. */
   let wake = (_error?: unknown): void => undefined;
   let attempt = 0;
 

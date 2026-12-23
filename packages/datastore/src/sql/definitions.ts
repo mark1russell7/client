@@ -16,7 +16,7 @@ import { cellColumns, type SqlSchema, type SqlTable } from "./tables.js";
 /** The table of the adapter that keeps the SQL text of each table that it made. Only a dialect with the way `copy` has it. */
 export const META_TABLE = "_datastore_tables";
 
-/** The columns and the objects that a store has now. */
+/** The columns and the objects that are in a store. */
 export interface SqlState {
   /** The names of the types of the columns by the name of the column, by table. */
   readonly tables: ReadonlyMap<string, ReadonlyMap<string, string>>;

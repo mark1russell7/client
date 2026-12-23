@@ -10,9 +10,11 @@ import { CORPUS, CORPUS_ROWS, corpusResults } from "../../test/query-corpus.js";
 import { onePool, secondAdapter, secondDialect } from "../../test/second-dialect.js";
 import { openDatastore, type StoreAdapter, type StorePlan } from "../contract/index.js";
 import { memoryAdapter } from "../memory/index.js";
+import { MARIADB_DIALECT, MYSQL_DIALECT } from "../mysql/index.js";
+import { postgresDialect } from "../postgres/index.js";
 import { SQLITE_DIALECT, sqliteAdapter } from "../sqlite/index.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
-import { compileSql, ID_COLUMN } from "./index.js";
+import { compileSql, ID_COLUMN, tableName } from "./index.js";
 
 /** This function gives the results of the corpus on an adapter. */
 async function resultsOn(adapter: StoreAdapter): Promise<Record<string, unknown>> {
@@ -58,6 +60,27 @@ describe("the SQL text of a query", () => {
     expect(text).not.toContain("Ada");
     expect(parameters).toEqual(["Ada", 20, 1, 24]);
     expect(text.match(/\?\d+/g)).toEqual(["?1", "?2", "?3", "?4"]);
+  });
+
+  it.each([
+    ["Postgres", postgresDialect({ schema: "garden", writer: "w" }), /\$\d+/g],
+    ["MySQL", MYSQL_DIALECT, /\?/g],
+    ["MariaDB", MARIADB_DIALECT, /\?/g],
+  ])("has a mark for each parameter in the dialect of %s, and names its tables", async (_name, dialect, marks) => {
+    for (const [name, plan] of Object.entries(await plansOf())) {
+      const { text, parameters } = compileSql(dialect, plan);
+      expect(text.match(marks) ?? [], name).toHaveLength(parameters.length);
+      expect(text, name).toContain(tableName(dialect, plan.tables[plan.query.from.table]!.collection));
+    }
+  });
+
+  it("keeps the words of each product", async () => {
+    const plan = (await plansOf())["groups with a computed column and a condition"]!;
+    const [postgres, mysql] = [postgresDialect({ schema: "garden", writer: "w" }), MYSQL_DIALECT].map((dialect) => compileSql(dialect, plan).text);
+    expect(postgres).toContain("CAST($1 AS double precision)");
+    expect(postgres).toMatch(/ASC NULLS FIRST/);
+    expect(mysql).toContain("CAST(? AS DOUBLE)");
+    expect(mysql).not.toMatch(/NULLS|"/);
   });
 
   it("is not there for a document with a problem", () => {

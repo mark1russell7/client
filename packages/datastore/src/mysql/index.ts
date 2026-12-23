@@ -1,6 +1,6 @@
 /**
- * The entry `@procedures/datastore/mysql`: an adapter that keeps the tables of a catalog in one database of MySQL 8.0.17 or later, or
- * of MariaDB 10.5.2 or later. The SQL layer of the entry `@procedures/datastore/sql` does the work, and this adapter has the two
+ * The entry `@procedures/datastore/mysql`: an adapter that keeps the tables of a catalog in one database. The server is
+ * MySQL 8.0.17 or later, or MariaDB 10.5.2 or later. The SQL layer of the entry `@procedures/datastore/sql` does the work, and this adapter has the two
  * dialects and the pool.
  *
  * ```ts
@@ -15,7 +15,8 @@
  * - A definition change commits at once, and it has no rollback. After a failure, the adapter puts the old definitions back as far as
  *   the store lets it. A change that stops in the middle continues at the next open.
  * - InnoDB checks a link at each write, not at the commit. The adapter makes the rows of a batch first, and tries a delete that a link stops again
- *   after the other writes.
+ *   after the other writes. Two kinds of batches stay refused. In the first, a row links to a missing row that a later write deletes.
+ *   In the second, the batch deletes a row with a link to it and makes the row again.
  * - The adapter does not know the writes of other programs, so it has no feed.
  * - An id has at most 255 characters. The session must have a strict `sql_mode`.
  * - An order of texts reads the first `max_sort_length` bytes of each text. The default of the server is 1024 bytes.
