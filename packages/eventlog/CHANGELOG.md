@@ -1,5 +1,67 @@
 # @procedures/eventlog
 
+## 0.74.0
+
+### Patch Changes
+
+- d7bd75c: The follow of a live query, and the event type `db.document.changed`.
+  
+  - The new function `followStep` gives the events of a topic after the cursor of a live query. A resume after a restart of the host thus gives only the changes. A cursor that the log does not know gives a reset with the head. Each step applies the access rule of the reader.
+  - Each step is a span `eventlog.follow` and a point of the histogram `procedures.eventlog.follow.duration`. `@opentelemetry/api` moves to the dependencies.
+  - The new functions `documentChangedEntry`, `documentChangedFact` and `documentChangedData` give the catalog entry and the fact of one write of a document. The fact names the changed fields and holds no field value. The JSON Schema of the data refuses each other field.
+  - The new function `changedRows` folds events into one change for each row.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 7fd9957: A host of the event log rings its doorbell at each append, and a page follows the log through the host from a cursor.
+  
+  - The new entry `@procedures/eventlog/host` has `openEventlogHost`. It opens the log with the ring of the doorbell as its `onAppend`. It gives the procedures `eventlog.*` as one module for a host of `@procedures/peer`. Each append that adds an event wakes each follow of the process at once, not at its read each 5 seconds. Each ring is one point of the counter `procedures.eventlog.doorbell.rings`.
+  - The new entry `@procedures/eventlog/follow-client` has `followLog`. It has no Node import, so a page can use it. It starts the stream `eventlog.follow` from a cursor, and keeps the cursor of the last item. After a cut, `UNAVAILABLE`, `TIMEOUT` or `SLOW_CONSUMER`, it starts a new call from that cursor after a backoff. Thus the page gets each event one time. A cursor that the log does not know gives one item `reset`.
+  - Each call of `followLog` is a span `eventlog.follow.client` and one point of the counter `procedures.eventlog.follow.client.calls`. A retry gives a log record of severity WARN, and a failure that ends the follow gives a record of severity ERROR. The host continues the trace of the page.
+  - The root entry exports the names of the new signals.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. No export changes, and an existing caller gets the same behaviour.
+- 57eba32: The checks of an event and of a catalog entry use the decoders of `@mark1russell7/optional/read` 1.8.0: the pattern, the field that can be absent, the list with unique items and the JSON value with a depth limit. The package drops its own copies. Each check gives the same result and the same error.
+- 7fd9957: Each event type has switches for its delivery, and the log can be on two hosts.
+  
+  - A catalog entry can have `options`: 14 switches, for example `delivery`, `order`, `durability`, `retention` and `retry`. A rule refuses a contradiction. `optionsId` gives one id for each set, and `promisesOf` tells what a set holds. An entry with no `options` keeps its behaviour.
+  - `openSubscription` is a consumer that obeys the switches: credit, leases, retries, lanes, groups, delays, expiry and old versions. Each outcome is a point of the counter `procedures.eventlog.deliveries`.
+  - `EventBackend` is the interface of a log. `openMemoryLog` is a log in memory. `openReplicatedLog` and `openReplica` are a primary and a replica, with epochs, so that an old primary can append no more after a failover.
+  - `simulate` and `promiseBreaks` are the conformance suite for each backend.
+  - `archiveStep` and `archiveLoop` move old events to a backup store.
+  - The new entry `@procedures/eventlog/options` has no Node import, so a page can use it. `eventOptionsProcedures` and `replicaProcedures` are new procedures. A host of `openEventlogHost` also has `eventlog.options.*`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. No export goes away. `eventlogProcedures` and `followEvents` accept each backend, and the log of `openLog` is one.
+- 3850c2e: The second part of the log of durable events.
+  
+  - `log.sweep` and `sweepLoop` remove old events by the retention rule of their type, and `log.redact` removes the body of one event. The head does not go down. An append in a removed range is refused with `PRUNED_RANGE`.
+  - `followEvents` follows a topic as a stream, with a doorbell (`createDoorbell`) and `SLOW_CONSUMER`.
+  - `consumeStep`, `openProcessed`, `openOutbox` and `outboxLoop` give delivery at least once, and `log.deadLetters` keeps each failure as data.
+  - The new entry `@procedures/eventlog/procedures` has the procedures `eventlog.*`.
+  - Two answers have new values: an append can give `redacted`, and `followStep` can give a reset with `CURSOR_PRUNED`. A read can have the field `pruned`. A refused or conflicting event leaves a dead letter.
+  - The package moves to `@mark1russell7/sqlite` 0.10.1. The open of a log adds its new columns and tables.
+  
+  SemVer: PATCH. Before 1.0.0, a new feature raises PATCH.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+
 ## 0.73.0
 
 No changes in this release.

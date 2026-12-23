@@ -1,5 +1,46 @@
 # @procedures/workflow
 
+## 0.74.0
+
+### Patch Changes
+
+- 333fc00: One home for the telemetry wrapper of a package of procedures.
+  
+  - The new entry `@procedures/client/observed` has `createProcedureTelemetry`, `errorTypeOf`, `OBSERVED_ATTRIBUTES` and `OBSERVED_DURATION_BUCKETS`. It gives a span, a duration point and a log record for each call.
+  - The packages `apps`, `pages` and `workflow` each had a copy of `observed`. They now call the new entry. Their names, their metrics and their attributes stay the same.
+  - A failed call of `pages` now has an exception event with the type of the error only. The event had the message and the stack of the error before. The status of a failed call of `apps` now has the type of the error as its message.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- f6887c1: The operations of the workflow builder are tools of the dev-tools MCP server.
+  
+  - `bundle-mcp` adds the module of `@procedures/workflow`, and `workflow` joins `mcpNamespaces`. The server gets these tools: `workflow.create`, one tool for each operation of the table `OPERATIONS`, and `workflow.check`.
+  - Each workflow tool is read only: it gives a new document and stores nothing. Its catalog is the tool list of the call.
+  - `@procedures/workflow` gives each input field a description. The new export `FIELD_DESCRIPTIONS` holds the texts for the fields of the core table.
+  - The new parity test of `mcp-dev-tools` fails when an operation of the builder has no procedure, no tool or no pin in the snapshots.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- f6887c1: `workflow.outputChoices` is a new procedure and a new tool of the dev-tools MCP server. It takes `{ doc, at }` and gives the values of other jobs that `workflow.takeOutput` can write at the path. Each choice has the `label` that `takeOutput` takes. The right `workflows.read` of `@procedures/apps` permits it, because it changes nothing.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

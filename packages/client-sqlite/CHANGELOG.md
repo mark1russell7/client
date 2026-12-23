@@ -1,5 +1,79 @@
 # @procedures/sqlite
 
+## 0.74.0
+
+### Patch Changes
+
+- 20898a9: An HTTP call and a command of `mark` keep handles until their end.
+  
+  - The HTTP face gives each call a handle scope, also each call of a batch. A `client.chain` can open a database, use it and close it in one call. The end of the call closes each object that is still open, before the answer or at the end of the stream. Before, a procedure with handles got `NOT_ACCEPTABLE` over HTTP. The option `handles: false` of `procedureHandler` and `HttpServerTransport` keeps that behavior.
+  - `localFace()` gives the same scope to each call, so the cold mode of `mark` has it. A program of `mark --json` has one scope.
+  - `client.exec()` and `client.execStream()` have the option `handles`: the scope of each local call of the program.
+  - `handleInCallScope()` is new: it handles one request with a handle scope of its own. `HandleScope` has the option `lifetime`, for the text of the error of a handle that is not open.
+- 333fc00: A `Date` in the type of a function has a JSON form: the codec `date`.
+  
+  - The decision: a `Date` is a text in the format `date-time` (ISO 8601, RFC 3339), not epoch milliseconds. It is the form that `JSON.stringify` gives, and the schema checks the calendar. An input has the offset `Z` or a numeric offset, and the loader makes a `Date` of the instant. An output is in UTC with milliseconds, as `toISOString()` gives it. A `Date` that is not valid or past the year 9999 has no text, so the check of the output fails.
+  - `ExportsCodec` has the new member `"date"`. The generator gives the codec to a `Date` in an input and in an output, also in a list, a record and a union. A function that took a `Date` has a procedure now, and an export with another reason for its exemption keeps it.
+  - `collections.dateCompare` compares two dates that come as texts.
+  - `sqlite.quarantine` takes its option `now` as a text. The wrap marks the procedure as destructive and not idempotent. A host with a root refuses it, because its option `folder` can name any folder.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 20898a9: The results of keyed calls can stay after a restart of the host.
+  
+  - The option `idempotency` of `ProcedureServer` gets `store`. `durableResults(store)` makes its value from an `IdempotencyStore`. A retry to a restarted host gets the first result, and the handler does not run again. Without the option, the results stay in memory only.
+  - `@procedures/sqlite` gets the entry `./idempotency` with `sqliteIdempotencyStore`: the results in one table of a database, with a time to live and a limit.
+  - The counter `procedures.server.idempotency.hits` counts each repeat that got the first result, by procedure and by source. The counter `procedures.server.idempotency.store_failures` counts the failures of the store.
+  - A repeat of a keyed call now has its own `SERVER` span, with an event for the hit.
+  
+  A PATCH, as the rule for 0.x gives for a new feature.
+- 9d401f4: The doc comments, the descriptions and the change logs use plain words in place of internal references. No API and no behavior changes.
+- 20898a9: More functions of the libraries are procedures.
+  
+  - `@procedures/collections`: the functions of a lazy sequence (`map`, `filter`, `flatMap`, `take`, `skip`, `chunk`, `window`, `zip` and the others), `toMap`, `ttlCache`, `lruCache` and `hasCapability`. A sequence gives a list of at most 100,000 items.
+  - `@procedures/collections-summary-tree`: `leaves`.
+  - `@procedures/cue`: `resolveFeatures`.
+  - `@procedures/optional`: `filter` and `tryCatch`. The error of `tryCatch` is a record with no stack.
+  - `@procedures/service`: `quotaStep`.
+  - `@procedures/sqlite`: `ensureProjection`, `listRecoveries` and `sqliteFault`. A host with a root refuses the first two.
+  - `@procedures/text`: `text.lines.textLines`, `text.redact.findSecretShapes`, `text.redact.findSecretShapesInValue` and `text.redact.redactSecretShapes`.
+  - `@procedures/bundle-mcp`: the list of the tools does not change. `mcpExclude` names the three new procedures of `@procedures/sqlite`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. No export goes or changes its type.
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [3850c2e]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [333fc00]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+  - @procedures/compiler@0.74.0
+  - @procedures/client@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

@@ -1,5 +1,53 @@
 # @procedures/peer
 
+## 0.74.0
+
+### Patch Changes
+
+- 20898a9: An HTTP call and a command of `mark` keep handles until their end.
+  
+  - The HTTP face gives each call a handle scope, also each call of a batch. A `client.chain` can open a database, use it and close it in one call. The end of the call closes each object that is still open, before the answer or at the end of the stream. Before, a procedure with handles got `NOT_ACCEPTABLE` over HTTP. The option `handles: false` of `procedureHandler` and `HttpServerTransport` keeps that behavior.
+  - `localFace()` gives the same scope to each call, so the cold mode of `mark` has it. A program of `mark --json` has one scope.
+  - `client.exec()` and `client.execStream()` have the option `handles`: the scope of each local call of the program.
+  - `handleInCallScope()` is new: it handles one request with a handle scope of its own. `HandleScope` has the option `lifetime`, for the text of the error of a handle that is not open.
+- 20898a9: The context of a call on the HTTP face and the WebSocket face comes from the scope of its request.
+  `ctx.scope` is a `call` child of the scope that the HTTP transport of `@mark1russell7/service` makes.
+  It has the signal, the deadline (the header `timeout-ms` included) and the trace of the request.
+  `ctx.scope.get(PRINCIPAL)` gives the principal. A nested call runs in a `call` child of the scope of its parent.
+  `procedureHandler` and `upgradeHandler` accept the scope of a request as an optional last argument.
+  A host gives it to them for each listener that it owns. When the time of the scope passes, the call ends with `TIMEOUT`.
+  Without a scope, a call reads these facts from its request as before.
+- 4395c07: Each log line of a host is also a log record of OpenTelemetry, with the trace and the keys of its call.
+  
+  - A host without a `logger` makes a log record of each line, through the log bridge of `@mark1russell7/otel-ts`. The console gets the same lines as before. With no logger provider, a record goes nowhere.
+  - A failure goes to the log in the context of its call, also after the SERVER span ended. Thus its record has the trace id, the span id, `request.id` and `enduser.id`. The hook `onError` runs in the same context.
+  - `recordLogger(logger)` of `@procedures/peer` makes the records and gives the lines to a logger of the app. `logger: false` gives the console only.
+  - `Logger` has the new optional field `keepsConsole`: the logger gets each line, and the console keeps its lines.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. The new field and the new option value are optional.
+- 9d401f4: The doc comments, the descriptions and the change logs use plain words in place of internal references. No API and no behavior changes.
+- 37bdbf0: `Client` records each try that it sends in the histogram `rpc.client.call.duration` of the OpenTelemetry API. A point has the procedure, the status of the try and the address of the server. A failed try also has `error.type`. With no meter provider, the client records nothing. The docs of the `tracing` option of `createProcedureHost()` name the points of the host.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

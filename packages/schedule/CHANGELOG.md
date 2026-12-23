@@ -1,5 +1,44 @@
 # @procedures/schedule
 
+## 0.74.0
+
+### Minor Changes
+
+- b9d2f82: The parser and the times of a cron expression come from `@mark1russell7/algebra/cron`. The package has no parser of its own.
+  
+  - **A step in a day field limits the days, as in Vixie cron.** `0 0 */2 * *` started on each day before this change. It starts on each second day after it. `0 0 */10 * 1` starts on a Monday that is day 1, 11, 21 or 31.
+  - **The type `CronExpression` is the schedule of algebra with its text.** Its fields are sorted lists, and `stars` takes the place of `dayLimited`, `weekdayLimited` and `fixedTime`.
+  - The texts of the `BAD_CRON` errors changed. An expression has no limit of 9 years for its next time.
+  
+  MINOR: a breaking change before 1.0.0.
+
+### Patch Changes
+
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [09e7dbc]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+- Updated dependencies [6d09833]
+  - @procedures/client@0.74.0
+  - @procedures/fs@0.74.0
+  - @procedures/store@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

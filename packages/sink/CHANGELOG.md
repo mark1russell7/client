@@ -1,5 +1,72 @@
 # @procedures/sink
 
+## 0.74.0
+
+### Patch Changes
+
+- 333fc00: New procedures for the events of the time charts of the OTLP sink (otel-sink 0.4.21 and later).
+  
+  - `sink.chartEvents` reads `GET /api/chart-events`: the event records of the logs and the notes of persons in a window, with the count of each kind. It takes `names`, `notes`, `tags` and `matchAny`.
+  - `sink.addNote`, `sink.changeNote` and `sink.deleteNote` write a note through `POST /api/annotations`, `PATCH /api/annotations/{id}` and `DELETE /api/annotations/{id}`.
+  - The new option `writeFetch` sends the note writes. Its default is `defaultSinkWriteFetch()`, with the loopback hosts of the sink. The new option `noteHeaders` gives the headers for the request hook of the sink.
+  - A refused note write gives a `SinkNoteError` with a code. A sink with no note route gives `SINK_TOO_OLD`, with the version that the route needs.
+  - Each request to the sink is now a client span `{method} {url.template}` and one value of `http.client.request.duration`. The request carries the trace context.
+  - `@procedures/bundle-mcp` keeps the four new procedures out of the MCP tools.
+  - `@opentelemetry/api` is now a dependency of `@procedures/sink`.
+  
+  A patch, as the rule for 0.x gives for a new feature.
+- 6d09833: New procedures for the coverage of the context keys, the series, the exemplars and the retired services of the OTLP sink.
+  
+  - `sink.coverage` reads `GET /api/coverage`: how many records of each service and signal carry each attribute key. `sink.coverageFloors` reads `GET /api/coverage/floors`: the floors, the budgets of the series and the newest check.
+  - `sink.cardinality` reads `GET /api/cardinality`: the count of the series and the points of each metric.
+  - `sink.exemplars` reads `GET /api/exemplars`: the exemplars of the series that a PromQL query reads.
+  - `sink.retiredServices` reads `GET /api/trace-shape/retired`, and `sink.retireService` adds a record with `POST` on the same path.
+  - A fix: `SINK_ROUTE_SINCE` and `CHART_EVENTS_SINK_VERSION` gave `0.4.21` for the alerts, the service graph, the events of the charts and the notes. The release tags show that otel-sink `0.5.0` is the first version with these routes. Thus `SINK_TOO_OLD` now names a version that has the route.
+  - A fix: a write that passes its time limit now gives "no answer in <limit> ms" and the error type `timeout`, as a read does. Before, it gave `request_failed`.
+  - `@procedures/bundle-mcp` keeps the six new procedures out of the MCP tools.
+  
+  A patch, as the rule for 0.x gives for a new feature and a fix.
+- 92e9dd3: Two new procedures read each record of a window, one page at a time: `sink.logsPage` (`GET /api/logs/page`) and `sink.tracesPage` (`GET /api/traces/page`).
+  
+  - Each answer has the records, `total` (the count of all the matches) and `next` (the cursor of the next page, or null).
+  - The input is the input of `sink.logs` or `sink.traces`, and `cursor`. The request builder refuses a bad cursor before the request.
+  - They need otel-sink 0.4.20. An older sink gives `SINK_TOO_OLD`.
+  - The two procedures read only. They are in the registry, but they are not MCP tools of `@procedures/bundle-mcp`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 333fc00: Three new procedures read the routes of otel-sink 0.4.21: `sink.alerts` (`GET /api/alerts`), `sink.serviceGraph` (`GET /api/service-graph`) and `sink.chartEvents` (`GET /api/chart-events`).
+  
+  - The request builder examines the rules of the sink before a request: a service graph window of at most 24 hours, at most 32 names and 16 tags, and no comma in a name or a tag.
+  - A sink older than 0.4.21 answers with a `404`, and each procedure gives `SINK_TOO_OLD`.
+  - The three procedures read only. They are in the registry, but they are not MCP tools of `@procedures/bundle-mcp` yet.
+  - New tests: the telemetry of each procedure with `captureTelemetry`, property tests of the request builder with seeds from `rigor-generators`, and fault tests of the client with the plans of `rigor-chaos` through `rigor-proxy`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 4395c07: The procedure `sink.traceql` sends a TraceQL query to `GET /api/traceql` of the sink. It takes the window, `query`, `spans` and `hidden`. `hidden` is the access rule of the caller: the query does not see the spans of these services. A sink older than otel-sink 0.4.17 gives a `SinkTooOldError`. `sink.traceql` is not an MCP tool.
+  
+  SemVer: PATCH. Before 1.0.0, a new feature raises PATCH.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+  - @procedures/http@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

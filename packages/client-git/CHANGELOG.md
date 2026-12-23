@@ -1,5 +1,42 @@
 # @procedures/git
 
+## 0.74.0
+
+### Patch Changes
+
+- 333fc00: A parser of `git diff --name-status -z` and a git call that gives its exit code.
+  
+  - The new function `parseNameStatus` reads the text of `git diff --name-status -z`, with or without `--no-renames`. Each entry has its kind, its status letter and its exact path. A rename or a copy also has its old path and its score. A status letter that git does not document gives the kind `deleted`.
+  - The new procedure `git.nameStatus` runs the command and gives the entries. It reads the repository and changes nothing. Under a root of the files, its `paths` are pathspecs from `cwd`, as for `git.diff`.
+  - The new function `gitTry` runs git and gives `{ exitCode, stdout, stderr, success, aborted, truncated, error }` with no throw for the end of git. `git()` now uses it, and it behaves as before.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- fc64133: New procedures make a commit from data, with no index and no working tree. `git.tree.write` writes a tree from a base tree and a list of changed files. `git.tree.commit` makes a commit of a tree. `git.ref.update` moves a ref only when it still has the expected value, and gives the value of the ref when another writer was first.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [20898a9]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+  - @procedures/shell@0.74.0
+  - @procedures/fs@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

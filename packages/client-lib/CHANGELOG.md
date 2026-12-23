@@ -1,5 +1,43 @@
 # @procedures/lib
 
+## 0.74.0
+
+### Patch Changes
+
+- 20898a9: `lib.new` adds a new package to the `devDependencies` of `@procedures/mark` and `@procedures/site`, the packages that list each package. Its last operations give the commands of the next steps: the install, the build and the coverage floor. Before, the first CI run of a new package failed on the missing lists.
+  
+  A PATCH, as the rule for 0.x gives for a new feature.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [fc64133]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [20898a9]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+  - @procedures/dag@0.74.0
+  - @procedures/git@0.74.0
+  - @procedures/shell@0.74.0
+  - @procedures/pnpm@0.74.0
+  - @procedures/fs@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes
