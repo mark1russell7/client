@@ -13,7 +13,7 @@
  * The procedures of this package do not need it: each one has its span and its metric. This entry point registers no procedures.
  */
 
-import { logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
+import { logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
 
 /** The host of the GitHub API that `gh api` calls. */
 export const GITHUB_API_HOST = "api.github.com";
@@ -24,10 +24,13 @@ export interface CallResult {
   readonly stderr: string;
 }
 
+/** The attributes of a call: names with plain values, for a span and for a log record. */
+export type CallAttributes = Readonly<Record<string, string | number | boolean>>;
+
 /** The description of one outside call: the name of its span, its attributes, and the exit codes that are no fault. */
 export interface CallDescription {
   readonly name: string;
-  readonly attributes: Attributes;
+  readonly attributes: CallAttributes;
   readonly okCodes: readonly number[];
 }
 
@@ -98,7 +101,7 @@ export interface OutsideCallNames {
   readonly outcome: string;
   readonly exitCode: string;
   /** This function writes the WARN record of a failed call. The default is a log record of the scope `service`. */
-  readonly warn?: (text: string, attributes: Attributes) => void;
+  readonly warn?: (text: string, attributes: CallAttributes) => void;
 }
 
 /** The recorder of the outside calls of one step. */

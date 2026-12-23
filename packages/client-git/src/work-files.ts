@@ -22,6 +22,7 @@ import { mergeFileArgs, mergeFileOutcome } from "./procedures/git/mergeFile.js";
 import { GitError } from "./procedures/git/run.js";
 import { runGitSync, type GitSyncRunner } from "./sync.js";
 
+export { GitError } from "./procedures/git/run.js";
 export { runGitSync, type GitSyncResult, type GitSyncRunner } from "./sync.js";
 
 /** The name of the tracer of the work files */

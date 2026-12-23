@@ -161,6 +161,7 @@ sharedTreeRefusal: dist/shared-tree.d.ts#sharedTreeRefusal
 
 ## ./work-files (dist/work-files.d.ts): names
 
+GitError: dist/procedures/git/run.d.ts#GitError
 type GitSyncResult: dist/sync.d.ts#GitSyncResult
 type GitSyncRunner: dist/sync.d.ts#GitSyncRunner
 OntoHead: dist/work-files.d.ts#OntoHead

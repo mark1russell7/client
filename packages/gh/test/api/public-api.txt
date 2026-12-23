@@ -266,6 +266,7 @@ commandFault: dist/read-fault.d.ts#commandFault
 
 ## ./calls (dist/calls.d.ts): names
 
+CallAttributes: dist/calls.d.ts#CallAttributes
 CallDescription: dist/calls.d.ts#CallDescription
 CallResult: dist/calls.d.ts#CallResult
 GITHUB_API_HOST: dist/calls.d.ts#GITHUB_API_HOST
@@ -601,10 +602,13 @@ export declare function usageAmountsBy(items: readonly BillingUsageItem[], key: 
 ### dist/billing.d.ts#usageDay
 export declare function usageDay(item: Pick<BillingUsageItem, "date">): string | undefined;
 
+### dist/calls.d.ts#CallAttributes
+export type CallAttributes = Readonly<Record<string, string | number | boolean>>;
+
 ### dist/calls.d.ts#CallDescription
 export interface CallDescription {
     readonly name: string;
-    readonly attributes: Attributes;
+    readonly attributes: CallAttributes;
     readonly okCodes: readonly number[];
 }
 
@@ -626,7 +630,7 @@ export interface OutsideCallNames {
     readonly call: string;
     readonly outcome: string;
     readonly exitCode: string;
-    readonly warn?: (text: string, attributes: Attributes) => void;
+    readonly warn?: (text: string, attributes: CallAttributes) => void;
 }
 
 ### dist/calls.d.ts#OutsideCalls
