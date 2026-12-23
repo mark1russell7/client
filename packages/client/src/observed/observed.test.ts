@@ -8,7 +8,7 @@ import fc from "fast-check";
 import { context, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { createProcedureTelemetry, errorTypeOf, OBSERVED_ATTRIBUTES, OBSERVED_DURATION_BUCKETS, OTHER_ERROR_TYPE } from "./index.js";
+import { createProcedureTelemetry, errorTypeOf, OBSERVED_ATTRIBUTES, OBSERVED_DURATION_BUCKETS, OTHER_ERROR_TYPE, withinBudget } from "./index.js";
 
 const SECRET = "secret-value-7f3a";
 
@@ -230,5 +230,86 @@ describe("the parts for a child span", () => {
     const [span] = await capture.spans();
     expect([record?.eventName, record?.body, record?.attributes]).toEqual(["test.with.failure", "part failed", { part: "a" }]);
     expect(record?.spanContext?.spanId).toBe(span?.spanContext().spanId);
+  });
+});
+
+describe("the wrapper of a part of a call", () => {
+  /** The telemetry of a package that observes the calls of its store. */
+  const parts = createProcedureTelemetry<"ok">({
+    scope: "@test/parts",
+    durationMetric: "test.parts.duration",
+    durationDescription: "The duration of a test call.",
+    histograms: { "test.parts.store": "The duration of a call of the store." },
+    failureEvent: "test.parts.failure",
+    failureBody: (method, type) => `${method} failed: ${type}`,
+    outcomeAttribute: "test.outcome",
+  });
+  const read = { name: "test.store", attributes: { "test.operation": "read" }, words: "A call of the store failed", histogram: "test.parts.store" };
+
+  it("gives a child span and one point with the outcome", async () => {
+    expect(await parts.observed("test.call", () => parts.observedPart(read, async (span) => (span.setAttribute("test.cache", "hit"), 7)))).toBe(7);
+    const [part, call] = await capture.spans();
+    expect(part).toMatchObject({ name: "test.store", kind: SpanKind.INTERNAL, attributes: { "test.operation": "read", "test.cache": "hit", "test.outcome": "ok" } });
+    expect(part?.parentSpanContext?.spanId).toBe(call?.spanContext().spanId);
+    expect([...(await counts("test.parts.store"))]).toEqual([[keyOf({ "test.operation": "read", "test.outcome": "ok" }), 1]]);
+    expect(await capture.logRecords()).toEqual([]);
+  });
+
+  it("gives the status, one point and one log record with the type of a failure, and no message", async () => {
+    const failure = Object.assign(new Error(SECRET), { code: "EPIPE" });
+    await expect(parts.observedPart(read, () => Promise.reject(failure))).rejects.toBe(failure);
+    const [part] = await capture.spans();
+    expect(part?.status).toEqual({ code: SpanStatusCode.ERROR, message: "EPIPE" });
+    expect(part?.attributes).toEqual({ "test.operation": "read", "test.outcome": "error", "error.type": "EPIPE" });
+    expect([...(await counts("test.parts.store"))]).toEqual([[keyOf(part!.attributes), 1]]);
+    const [record, ...rest] = await capture.logRecords();
+    expect(rest).toEqual([]);
+    expect(record).toMatchObject({ eventName: "test.parts.failure", body: "A call of the store failed: EPIPE", attributes: { "test.operation": "read", "error.type": "EPIPE" } });
+    expect(record?.spanContext?.spanId).toBe(part?.spanContext().spanId);
+    expect(JSON.stringify([part?.events, part?.status, record?.body, record?.attributes])).not.toContain(SECRET);
+  });
+
+  it("sets no outcome for a package with none, and records no point for a part with no histogram", async () => {
+    await plain.observedPart({ name: "test.part", words: "A part failed" }, async () => undefined);
+    expect((await capture.spans())[0]?.attributes).toEqual({});
+    await expect(plain.observedPart({ name: "test.part", words: "A part failed" }, async () => Promise.reject(new RangeError("a")))).rejects.toThrow(RangeError);
+    expect((await capture.spans())[1]?.attributes).toEqual({ "error.type": "RANGE" });
+  });
+});
+
+describe("withinBudget", () => {
+  /** A clock whose timers run only when the test runs them. */
+  const fakeClock = () => {
+    const timers = new Set<() => void>();
+    return { timers, after: (_ms: number, run: () => void) => (timers.add(run), () => void timers.delete(run)) };
+  };
+  const late = (): Error => new RangeError("late");
+
+  it("gives the value of a run in its budget, and stops the timer", async () => {
+    const clock = fakeClock();
+    expect(await withinBudget(() => 3, 10, late, clock)).toBe(3);
+    expect(clock.timers.size).toBe(0);
+  });
+
+  it("gives the error of the run, also of a run that throws before it gives a promise", async () => {
+    const clock = fakeClock();
+    const failure = new Error("a");
+    await expect(withinBudget(() => { throw failure; }, 10, late, clock)).rejects.toBe(failure);
+    expect(clock.timers.size).toBe(0);
+  });
+
+  it("gives the error of the caller after the budget, and drops the late answer", async () => {
+    const clock = fakeClock();
+    let answer: (value: number) => void = () => undefined;
+    const run = withinBudget(() => new Promise<number>((resolve) => (answer = resolve)), 10, late, clock);
+    for (const timer of clock.timers) timer();
+    await expect(run).rejects.toThrow("late");
+    answer(1);
+    await expect(run).rejects.toThrow("late");
+  });
+
+  it("uses the timer of the platform by default", async () => {
+    await expect(withinBudget(() => new Promise(() => undefined), 5, late)).rejects.toThrow("late");
+    expect(await withinBudget(async () => "now", 5_000, late)).toBe("now");
   });
 });

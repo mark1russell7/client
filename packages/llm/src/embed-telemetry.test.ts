@@ -13,7 +13,7 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { Client, createRegistry, LocalTransport, pathToMethod } from "@procedures/client";
 import { EMBED_FAILURE_EVENT, serverAttributes } from "./embed-telemetry.js";
-import { HTTP_DURATION_METRIC, LOCAL_SCOPE, OPERATION_DURATION_METRIC, TOKEN_USAGE_METRIC } from "./local/telemetry.js";
+import { DURATION_BUCKETS, HTTP_DURATION_METRIC, LOCAL_SCOPE, OPERATION_DURATION_METRIC, TOKEN_USAGE_METRIC } from "./local/telemetry.js";
 import { createLlmModule } from "./module.js";
 
 const KEY = "sk-embed-telemetry-key";
@@ -59,7 +59,7 @@ const ours = async (name: string): Promise<ReadableSpan[]> => (await capture.spa
 
 interface Point {
   readonly attributes: Record<string, unknown>;
-  readonly value: { readonly count: number; readonly sum: number };
+  readonly value: { readonly count: number; readonly sum: number; readonly buckets: { readonly boundaries: readonly number[] } };
 }
 
 /** The points of each histogram of the package, by name. One collection gives all of them. */
@@ -127,6 +127,23 @@ describe("the spans of llm.embed", () => {
     expect(records[0]?.spanContext?.spanId).toBe(span?.spanContext().spanId);
   });
 
+  it.each([
+    [400, false],
+    [503, true],
+  ])("give the log record of a failure with status %i the code of the error and retryable %s", async (status, retryable) => {
+    await expect(setup(fakeServer([status]).fetch)({ texts: ["a"], retries: 0 })).rejects.toMatchObject({ code: "API_ERROR" });
+    const record = (await capture.logRecords()).find((each) => each.eventName === EMBED_FAILURE_EVENT);
+    expect(record?.attributes).toEqual({
+      ...http,
+      "http.response.status_code": status,
+      "error.type": String(status),
+      "procedure.llm.error.code": "API_ERROR",
+      "procedure.llm.error.retryable": retryable,
+    });
+    // The two facts are only on the record: the point of the histogram keeps its small set of attributes
+    expect((await histograms()).get(HTTP_DURATION_METRIC)?.[0]?.attributes).toEqual({ ...http, "http.response.status_code": status, "error.type": String(status) });
+  });
+
   it("give one span for each try, and a new try has its number", async () => {
     await setup(fakeServer([503]).fetch)({ texts: ["a"] });
     const spans = await ours(REQUEST);
@@ -154,6 +171,15 @@ describe("the metrics of llm.embed", () => {
     expect(tokens).toHaveLength(1);
     expect(tokens[0]?.attributes).toEqual({ "gen_ai.operation.name": "embeddings", "gen_ai.provider.name": "_OTHER", "gen_ai.request.model": MODEL, ...server, "gen_ai.token.type": "input" });
     expect(tokens[0]?.value).toMatchObject({ count: 2, sum: 15 });
+  });
+
+  it("have duration buckets in seconds, and not the buckets of the SDK, which are for milliseconds", async () => {
+    await setup(fakeServer().fetch)({ texts: ["a"] });
+    const found = await histograms();
+    for (const name of [OPERATION_DURATION_METRIC, HTTP_DURATION_METRIC]) {
+      expect(found.get(name)?.map((point) => point.value.buckets.boundaries), name).toEqual([[...DURATION_BUCKETS]]);
+    }
+    expect(DURATION_BUCKETS.filter((boundary) => boundary < 1)).toHaveLength(7);
   });
 });
 

@@ -30,8 +30,11 @@ import {
 } from "@mark1russell7/splay/bind";
 import { resolveMajor, validate, type Catalog, type CatalogProblem, type ModuleAddress } from "@mark1russell7/splay/catalog";
 import { SHAPES, type Shape } from "@mark1russell7/splay/shapes";
+import { withinBudget as resultInTime, type BudgetClock } from "@procedures/client/observed";
 import { exposeRefusal, type ExposeRule } from "./expose.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
+
+export type { BudgetClock };
 
 /** A block to draw: a component, its props, and its rows inline or a binding that reads them. */
 export interface DrawBlock {
@@ -147,39 +150,9 @@ export function cutRows(data: Readonly<Record<string, readonly unknown[]>>, maxR
   return { data: out, cuts };
 }
 
-/**
- * The timer of a time budget. The clocks of `@mark1russell7/algebra/clock` have this form, so a test can give a fake
- * clock. The function `after` starts `run` after `ms` milliseconds, and gives the function that stops it.
- */
-export interface BudgetClock {
-  after(ms: number, run: () => void): () => void;
-}
-
-/** The timer of the platform: `setTimeout` and `clearTimeout`. */
-const PLATFORM_TIMER: BudgetClock = {
-  after: (ms, run) => {
-    const timer = setTimeout(run, ms);
-    return () => clearTimeout(timer);
-  },
-};
-
 /** This function gives the result of `run` when it ends within `budgetMs` milliseconds, or a `DrawBudgetError`. */
-export function withinBudget<T>(run: () => T | Promise<T>, budgetMs: number, what: string, clock: BudgetClock = PLATFORM_TIMER): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const stop = clock.after(budgetMs, () => reject(new DrawBudgetError(`${what} passed its time budget of ${budgetMs} ms`, budgetMs)));
-    Promise.resolve()
-      .then(run)
-      .then(
-        (value) => {
-          stop();
-          resolve(value);
-        },
-        (error: unknown) => {
-          stop();
-          reject(error);
-        },
-      );
-  });
+export function withinBudget<T>(run: () => T | Promise<T>, budgetMs: number, what: string, clock?: BudgetClock): Promise<T> {
+  return resultInTime(run, budgetMs, () => new DrawBudgetError(`${what} passed its time budget of ${budgetMs} ms`, budgetMs), clock);
 }
 
 /** This function gives the adapters with the read budget. A draw reads one time, so the adapters have no `subscribe`. */

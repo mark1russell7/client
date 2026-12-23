@@ -41,6 +41,12 @@ export const TOKEN_USAGE_METRIC = "gen_ai.client.token.usage";
 /** The bucket boundaries of the token histogram, as the semantic conventions advise: the powers of 4 from 1 to 4^13. */
 export const TOKEN_BUCKETS: readonly number[] = Array.from({ length: 14 }, (_, power) => 4 ** power);
 
+/**
+ * The bucket boundaries of each duration histogram in seconds, as the semantic conventions of generative AI advise: 0.01 s, and then two times
+ * the boundary before, up to 81.92 s. The default buckets of the SDK are for milliseconds: they put each run below 5 s in one bucket.
+ */
+export const DURATION_BUCKETS: readonly number[] = [0.01, 0.02, 0.04, 0.08, 0.16, 0.32, 0.64, 1.28, 2.56, 5.12, 10.24, 20.48, 40.96, 81.92];
+
 /** The span of the exchange of an identity token for an access token of the API. */
 export const TOKEN_EXCHANGE_SPAN = "llm.token.exchange";
 
@@ -75,7 +81,7 @@ export function histogramOf(name: string): Histogram {
     histogram = provider.getMeter(LOCAL_SCOPE).createHistogram(name, {
       unit: name === TOKEN_USAGE_METRIC ? "{token}" : "s",
       description: DESCRIPTIONS[name] ?? name,
-      ...(name === TOKEN_USAGE_METRIC ? { advice: { explicitBucketBoundaries: [...TOKEN_BUCKETS] } } : {}),
+      advice: { explicitBucketBoundaries: [...(name === TOKEN_USAGE_METRIC ? TOKEN_BUCKETS : DURATION_BUCKETS)] },
     });
     cache.histograms.set(name, histogram);
   }
