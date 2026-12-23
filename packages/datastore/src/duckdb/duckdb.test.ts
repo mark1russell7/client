@@ -90,6 +90,12 @@ describe("the adapter", () => {
     expect(texts().find((sql) => sql.startsWith("CREATE OR REPLACE VIEW"))).toMatch(/SELECT CAST\(row_number\(\) OVER \(\) AS VARCHAR\) AS "_id".* FROM read_csv\(\['a\.csv', 'b\.csv'\]\)$/);
   });
 
+  it("reads a column of a JSON file as JSON, and an empty cell stays empty", async () => {
+    const { instance, texts } = fakeInstance();
+    await duckdbAdapter({ catalog: CONTRACT_CATALOG, instance, files: { "s-documents": { format: "json", paths: ["a.json"] } } });
+    expect(texts().find((sql) => sql.startsWith("CREATE OR REPLACE VIEW"))).toMatch(/\(CASE WHEN "s_body" IS NOT NULL THEN to_json\("s_body"\) END\) AS "s_body".* FROM read_json\(\['a\.json'\]\)$/);
+  });
+
   it("refuses files for a table that the catalog does not have", async () => {
     const call = () => duckdbAdapter({ catalog: CONTRACT_CATALOG, instance: fakeInstance().instance, files: { "s-none": FILES["s-people"] } });
     expect(await rejects(call, "files with no table")).toMatchObject({ code: "BAD_CATALOG", message: expect.stringMatching(/s-none/) });
@@ -135,6 +141,14 @@ describe("a text of a person", () => {
     expect(await rejects(() => store.native.read("one"), message)).toMatchObject({ code: "READ_ONLY" });
   });
 
+  it("that writes gives the count of its rows and ends with a commit", async () => {
+    const { store, texts } = await storeOn((sql) => (sql.startsWith("UPDATE") ? [{ Count: "2" }] : []));
+    const { confirm } = (await store.native.write("UPDATE a SET b = $1", { values: [true] })) as { confirm: string };
+    expect(texts()).toEqual([]);
+    expect(await store.native.write("UPDATE a SET b = $1", { values: [true], confirm })).toMatchObject({ done: true, rows: [], changes: 2 });
+    expect([texts().filter((sql) => sql.startsWith("UPDATE")), texts().at(-1)]).toEqual([["UPDATE a SET b = $1"], "COMMIT"]);
+  });
+
   it("gives an error of a query as it is", async () => {
     const { store } = await storeOn((sql) => {
       if (sql.startsWith("SELECT * FROM (")) throw new Error('Catalog Error: Table with name updates does not exist! near "updates"');
@@ -145,6 +159,24 @@ describe("a text of a person", () => {
 });
 
 describe("the dialect", () => {
+  it("has the words of DuckDB for a cell, a number and an index", () => {
+    const { conversions, expressions, dropIndex, uniquePart } = DUCKDB_DIALECT;
+    expect([conversions.jsonText("c"), conversions.toJson("c", "text"), conversions.ofJson("c"), conversions.cast("c", "yes-no")]).toEqual(["CAST(c AS VARCHAR)", "(CASE WHEN c IS NOT NULL THEN to_json(c) END)", "(c ->> '$')", "CAST(c AS BOOLEAN)"]);
+    expect([expressions.same("a", "b"), expressions.typed("$1", "number"), expressions.real("a"), expressions.finite("a"), expressions.divisor("a"), expressions.concat(["a", "b"])]).toEqual([
+      "(a IS NOT DISTINCT FROM b)",
+      "CAST($1 AS DOUBLE)",
+      "CAST(a AS DOUBLE)",
+      "(CASE WHEN isfinite(a) THEN a + 0 END)",
+      "a",
+      "(a || b)",
+    ]);
+    expect([dropIndex("t", 'by "a"'), uniquePart("c", "text")]).toEqual(['DROP INDEX "by ""a"""', "c"]);
+  });
+
+  it("makes no trigger, because the feed has no message of a different connection", () => {
+    expect(DUCKDB_DIALECT.triggers("\"a\"", "a")).toEqual([]);
+  });
+
   it.each([
     ["TransactionContext Error: Conflict on update!", "retry"],
     ["Conversion Error: Could not convert", "value"],

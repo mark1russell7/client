@@ -9,6 +9,7 @@ import { MARIADB_DIALECT, MYSQL_DIALECT } from "../../mysql/dialect.js";
 import { postgresDialect } from "../../postgres/dialect.js";
 import type { SqlDialect } from "../dialect.js";
 import { runNow, type SqlRecord, type SqlStatement } from "../program.js";
+import { SQLITE_NATIVE } from "../native/sqlite.js";
 import { plainTable } from "./mysql.js";
 import { readFeatures } from "./plan.js";
 import { dropText, makeText } from "./write.js";
@@ -82,6 +83,8 @@ describe("the features of MySQL and MariaDB", () => {
 
   it("are refused when the user cannot read one of them, so no import loses it", () => {
     expect(() => readWith(MYSQL_DIALECT, (statement) => (statement.text.startsWith("SHOW CREATE FUNCTION") ? [{ "Create Function": null }] : mysqlServer()(statement)))).toThrow(expect.objectContaining({ code: "NO_RIGHT", message: expect.stringContaining("loud") }) as Error);
+    // An object that a different program drops at the same time has no row.
+    expect(() => readWith(MYSQL_DIALECT, (statement) => (statement.text.startsWith("SHOW CREATE VIEW") ? [] : mysqlServer()(statement)))).toThrow(expect.objectContaining({ code: "NO_RIGHT", message: expect.stringContaining("live") }) as Error);
   });
 
   it("keep a table with no count and no part for a newer version as it is", () => {
@@ -158,6 +161,12 @@ describe("the features of Postgres", () => {
 });
 
 describe("a session of reads", () => {
+  it("of SQLite needs no statement, because the authorizer of the connection holds it", () => {
+    const { read, reads, isWrite } = SQLITE_NATIVE;
+    expect([reads, read("SELECT 1", [], 11)]).toEqual([{ begin: [], end: [], fail: [] }, []]);
+    expect([isWrite({ errcode: 23 }), isWrite({ errcode: 1 }), isWrite(null)]).toEqual([true, false, false]);
+  });
+
   it("of Postgres takes a query through a cursor, and a different text as it is", () => {
     const { read, reads, isWrite } = POSTGRES.native!;
     expect(read("(SELECT 1) UNION SELECT $1", [5], 11).map(({ kind, text, parameters }) => [kind, text, parameters])).toEqual([["native", 'DECLARE "datastore" NO SCROLL CURSOR FOR (SELECT 1) UNION SELECT $1', [5]], ["read", 'FETCH FORWARD 11 FROM "datastore"', []]]);

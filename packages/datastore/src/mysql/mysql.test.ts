@@ -11,13 +11,14 @@ import { MARIADB_CAPABILITIES, MARIADB_DIALECT, MYSQL_CAPABILITIES, MYSQL_DIALEC
 const STRICT = "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION";
 
 /** This function makes a pool that keeps its statements. `fail` can throw before a statement. */
-function fakePool({ version = "8.4.3", mode = STRICT, fail = () => undefined }: { readonly version?: string; readonly mode?: string; readonly fail?: (sql: string) => void } = {}) {
+function fakePool({ version = "8.4.3", mode = STRICT, fail = () => undefined, answers = {} }: { readonly version?: string; readonly mode?: string; readonly fail?: (sql: string) => void; readonly answers?: Readonly<Record<string, object>> } = {}) {
   const queries: string[] = [];
   const executed: (readonly [string, readonly unknown[]])[] = [];
   const ends: string[] = [];
   /** This function gives the answer to a statement. A frame gets its lock. */
   const answer = (sql: string): readonly [unknown, unknown] => {
     fail(sql);
+    if (answers[sql] !== undefined) return [answers[sql], undefined];
     if (sql.startsWith("SELECT VERSION()")) return [[{ version, mode }], []];
     if (sql.startsWith("SELECT GET_LOCK")) return [[{ locked: 1 }], []];
     return sql.startsWith("SELECT") ? [[], []] : [{ affectedRows: 1 }, undefined];
@@ -74,6 +75,15 @@ describe("the adapter", () => {
     expect(queries.slice(0, 2)).toEqual(["SET TRANSACTION ISOLATION LEVEL REPEATABLE READ", "START TRANSACTION"]);
     expect(queries.at(-1)).toBe("COMMIT");
     expect(executed.some(([sql, values]) => sql.startsWith("INSERT INTO `s-people`") && values.includes("p1"))).toBe(true);
+    await adapter.close();
+  });
+
+  it("sends the text of a person as one prepared statement, and a result with no count changed nothing", async () => {
+    const { pool, queries, executed } = fakePool({ answers: { "UPDATE a": {}, "UPDATE b": { affectedRows: 3 } } });
+    const adapter = await mysqlAdapter({ catalog: CONTRACT_CATALOG, pool });
+    queries.length = 0;
+    expect([await adapter.native!.write("UPDATE a", [], 11), await adapter.native!.write("UPDATE b", [], 11)]).toEqual([{ rows: [], changes: 0 }, { rows: [], changes: 3 }]);
+    expect([executed, queries]).toEqual([[["UPDATE a", []], ["UPDATE b", []]], ["BEGIN", "COMMIT", "BEGIN", "COMMIT"]]);
     await adapter.close();
   });
 

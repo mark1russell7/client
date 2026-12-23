@@ -66,6 +66,23 @@ function behaviour(path: string): unknown {
   });
 }
 
+describe("a Node.js with no authorizer", () => {
+  it("has no text of a person, because no session holds it to reads", async () => {
+    const db = openDatabase(":memory:");
+    const prototype = Object.getPrototypeOf(db) as { setAuthorizer?: unknown };
+    db.close();
+    const { setAuthorizer } = prototype;
+    prototype.setAuthorizer = undefined;
+    try {
+      const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
+      expect([adapter.native, adapter.capabilities["native-read"].level, adapter.capabilities["native-write"].level]).toEqual([undefined, "none", "none"]);
+      await adapter.close();
+    } finally {
+      prototype.setAuthorizer = setAuthorizer;
+    }
+  });
+});
+
 describe("the features of a SQLite file", () => {
   it("come back from an import and an export of a file with each of them", async () => {
     const [first, second] = [join(folder, "first.db"), join(folder, "second.db")];
@@ -73,7 +90,21 @@ describe("the features of a SQLite file", () => {
     const source = open(first, EMPTY);
     const features = await source.features();
     await source.close();
-    expect(features.map(({ kind, stored }) => `${kind} ${stored}`)).toMatchSnapshot();
+    expect(features.map(({ kind, stored }) => `${kind} ${stored}`)).toEqual([
+      "table log",
+      "table plant bed",
+      "table plants",
+      "table words",
+      "view counts",
+      "view live",
+      "check wide enough",
+      "generated area",
+      "generated label",
+      "index by_bed",
+      "index live name",
+      "trigger planted",
+      "trigger through the view",
+    ]);
     expect(features.find(({ stored }) => stored === "live name")).toMatchObject({ kind: "index", unique: true, text: "(lower(name), bed DESC)", where: "dead = 0", dialect: "sqlite" });
     expect(features.find(({ stored }) => stored === "wide enough")).toMatchObject({ kind: "check", text: "width > 0 AND name <> ')'" });
     expect(features.find(({ stored }) => stored === "area")).toMatchObject({ kind: "generated", type: "REAL", text: "width * height", kept: true });

@@ -24,9 +24,12 @@ interface Words {
   readonly routine: Pick<FeatureRecord, "routine" | "arguments" | "text">;
 }
 
-const ANSI = { quote: (name: string) => `"${name}"`, mark: "?", number: "double precision", index: '(("s_age" + 1))', divided: "PARTITION BY HASH (a)" };
+/** This function gives the quote of the names of a store. */
+const quoteWith = (mark: string) => (name: string): string => `${mark}${name}${mark}`;
+
+const ANSI = { quote: quoteWith('"'), mark: "?", number: "double precision", index: '(("s_age" + 1))', divided: "PARTITION BY HASH (a)" };
 const MYSQL: Words = {
-  quote: (name) => `\`${name}\``,
+  quote: quoteWith("`"),
   mark: "?",
   number: "double",
   trigger: { event: "BEFORE UPDATE", text: "FOR EACH ROW SET @datastore = 1" },
