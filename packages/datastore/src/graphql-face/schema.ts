@@ -41,6 +41,7 @@ import {
 import { REF_TYPE, type ColumnRecord, type TableRecord } from "../catalog/records.js";
 import type { Datastore } from "../contract/datastore.js";
 import { isDay, schemaOf, type TableView } from "../contract/schema.js";
+import { namesWithout } from "./names.js";
 
 /** The limits of one request. */
 export interface GraphqlLimits {
@@ -88,20 +89,6 @@ export interface FaceResolvers<Context> {
   readonly add: (table: FaceTable) => GraphQLFieldResolver<unknown, Context>;
   readonly change: (table: FaceTable) => GraphQLFieldResolver<unknown, Context>;
   readonly remove: (table: FaceTable) => GraphQLFieldResolver<unknown, Context>;
-}
-
-/** This function gives a name that GraphQL permits. A name that starts with `__` is for the introspection only. */
-const graphqlName = (name: string): string => name.replace(/[^_A-Za-z0-9]/g, "_").replace(/^_*$/, "x").replace(/^_{2,}|^(?=\d)/, "_");
-
-/** This function gives a function that makes each name different from the names before it: a name that is taken gets one more `_`. */
-function namesWithout(taken: Iterable<string>): (name: string) => string {
-  const used = new Set(taken);
-  return (name) => {
-    let own = graphqlName(name);
-    while (used.has(own)) own += "_";
-    used.add(own);
-    return own;
-  };
 }
 
 /** This function tells if `query/1` can read a table with this name. */
