@@ -338,7 +338,10 @@ export class Copilot<S = unknown, E extends CopilotHostEvent = never> {
       }
       // A file that fails a rule refuses the question, before a session starts: an answer that ignores a file would mislead the person.
       checked = checkCopilotUploads(input.files, principal, files);
-      if (checked.refused.length > 0) throw this.refuseFiles(place, checked.refused);
+      if (checked.refused.length > 0) {
+        this.noteRefusedFiles(place, checked.refused);
+        throw refusalOf(checked.refused);
+      }
       // A project that stands for two projects after a merge has one session: the one of the project of the scope.
       key = shared ? aiSessionKey({ kind: "project", id: scopes!.idOf(scope()!) }) : author;
       entry ??= this.talks.begin(key, {
@@ -715,13 +718,6 @@ export class Copilot<S = unknown, E extends CopilotHostEvent = never> {
         }
       },
     };
-  }
-
-  /** This function records the refusal of the files of a question, and gives the error of the call. The record has no name and no word of a file. */
-  private refuseFiles(place: CopilotPlace | undefined, refused: readonly CopilotFileRefusal[]): unknown {
-    this.count("copilot.say", "refused");
-    this.noteRefusedFiles(place, refused);
-    return this.errorOf(refusalOf(refused));
   }
 
   /** This function writes the log record of a refusal of files: the count and the causes, with no name and no word of a file. */
