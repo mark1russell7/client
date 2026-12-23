@@ -33,8 +33,8 @@ export interface DocumentRecords {
   insert(record: DocumentRecord): Promise<WriteOutcome>;
   /** This method writes over the record with the id. With a version, it writes only over that version. Without it, it also writes a new record. */
   replace(record: DocumentRecord, version?: string): Promise<WriteOutcome>;
-  /** This method removes the record with the id, and tells if it was there. */
-  remove(id: string): Promise<boolean>;
+  /** This method removes the record with the id, and tells if it was there. With a version, it removes only that version. */
+  remove(id: string, version?: string): Promise<boolean>;
   /** This method removes the records whose time ended. */
   sweep(now: number): Promise<void>;
   /** This method gives a page of the records whose time did not end, in the order of the code points of their ids. */
@@ -99,9 +99,12 @@ export function documentFamily(records: DocumentRecords, form: () => DocumentFor
       const found = await current(id);
       if (found?.version !== expectedVersion || (await write(() => records.replace(record, expectedVersion))) !== "done") documentConflict(id, expectedVersion, found?.version === expectedVersion ? await current(id) : found);
     },
-    delete: async (id) => {
+    delete: async (id, { expectedVersion } = {}) => {
       const found = await current(id);
-      return found !== undefined && records.remove(id);
+      if (expectedVersion === undefined) return found !== undefined && records.remove(id);
+      if (expectedVersion === null) return found === undefined ? false : documentConflict(id, null, found);
+      if (found?.version !== expectedVersion) documentConflict(id, expectedVersion, found);
+      return (await records.remove(id, expectedVersion)) || documentConflict(id, expectedVersion, await current(id));
     },
     list: async (page) => (await records.page(page, now())).map(entryOf),
     search: async (words, limit) => (await records.search(words, limit, now())).map(entryOf),

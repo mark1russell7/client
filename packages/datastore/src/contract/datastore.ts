@@ -37,7 +37,7 @@ import { storeTables } from "./file-tables.js";
 import { entryProblems, graphOf, NO_PAIR, type GraphData } from "./graphs.js";
 import { keyParts, VALUE_COLUMN } from "./key-parts.js";
 import { keySpaceOf, PAGE_LIMIT, refuseEntry, type ContainerHost, type KeySpace, type NamedKeyEntry, type StorePage } from "./key-space.js";
-import { type DatastoreWrite, cellsOf, checkLevel, fileData, keyData, tableData, type ContainerData, type DataWrite, type TransactionLevel } from "./operations.js";
+import { type DatastoreWrite, cellsOf, checkLevel, documentData, fileData, keyData, tableData, type ContainerData, type DataWrite, type TransactionLevel } from "./operations.js";
 import { finishInCore, noCapability, planQuery, prepareQuery, sourceNeeds, tooManyRows, type CoreWork, type PlanStep, type PreparedQuery } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
@@ -838,7 +838,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   const placeOf = (name: string): { readonly id: string; readonly shape: ContainerData["shape"] } => {
     checkOpen();
     // The rows of the files are a table only for a query, so the data of such a container is its files.
-    const all = [...[...schema.byId.values()].filter(({ source }) => source?.shape !== "file").map(({ record }) => ({ id: record.id, name: record.name, shape: "table" as const })), ...liveContainers().flatMap(({ id, name: other, shape }) => (shape === "key" || shape === "file" ? [{ id, name: other, shape }] : []))];
+    const all = [...[...schema.byId.values()].filter(({ source }) => source?.shape !== "file").map(({ record }) => ({ id: record.id, name: record.name, shape: "table" as const })), ...liveContainers().flatMap(({ id, name: other, shape }) => (shape === "key" || shape === "document" || shape === "file" ? [{ id, name: other, shape }] : []))];
     const byId = all.find(({ id }) => id === name);
     const found = byId === undefined ? all.filter((one) => one.name === name) : [byId];
     if (found.length > 1) throw twoNames(name);
@@ -849,6 +849,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   const data = (name: string): ContainerData => {
     const { id, shape } = placeOf(name);
     if (shape === "key") return keyData(id, keySpace(id), level);
+    if (shape === "document") return documentData(id, documents(id), level);
     if (shape === "file") return fileData(id, bucket(id), level);
     return tableData({ table: id, rows: collection(id), write: (batch) => write(batch), versionOf: (row) => adapter.versionOf?.(row), level });
   };
@@ -886,7 +887,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
         return writeNow(batch, undefined);
       }, changedRows);
     }
-    // A store writes one key or one file as one step. No store of this contract writes two of them as one step.
+    // A store writes one key, one document or one file as one step. No store of this contract writes two of them as one step.
     if (atLevel !== "one-record") throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: ${atLevel}. Each write of a ${other.shape} is its own commit.`, { capability: atLevel });
     const [one] = writes as readonly [DataWrite];
     const own = data(other.id);

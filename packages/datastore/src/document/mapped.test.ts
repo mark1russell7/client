@@ -197,6 +197,16 @@ describe("mappedDocuments", () => {
     expect(() => mappedDocuments(openDatastore({ catalog: rest, adapter: memoryAdapter() }), own)).toThrow("no live container of documents");
   });
 
+  it("removes only the version that the caller expects, and the conflict has the document", async () => {
+    const { docs } = opened(STORES[0][1]);
+    await docs.set("a", FULL);
+    const old = (await docs.get("a"))!.version;
+    await docs.set("a", { ...FULL, tags: [] });
+    for (const expectedVersion of [old, null]) await expect(docs.delete("a", { expectedVersion })).rejects.toMatchObject({ code: "VERSION_CONFLICT", conflicts: [{ id: "a", found: true, value: { id: "a", value: { ...FULL, tags: [] } } }] });
+    expect(await docs.delete("a", { expectedVersion: (await docs.get("a"))!.version })).toBe(true);
+    expect(await docs.get("a")).toBeUndefined();
+  });
+
   it("uses the hash of the document as its version in a store with no versions", async () => {
     const mapping = mappingOf();
     const catalog = withMappedTables(CATALOG, mapping);
