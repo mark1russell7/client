@@ -18,7 +18,7 @@ import { documentForms, type DocumentField } from "./form.js";
 /** The format of a mapping. */
 export const MAPPING_FORMAT = "document-mapping/1";
 
-/** The choices of a field: one cell, one column for each field of an object, a child table with a row for each item, or one JSON cell. */
+/** The choices of a field: one cell, one column for each field of an object, a child table for a list, or one JSON cell. */
 export const MAPPING_CHOICES = ["column", "columns", "table", "json"] as const;
 
 /** A choice of a field. */

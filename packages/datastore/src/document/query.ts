@@ -27,9 +27,9 @@ import {
   type QueryProblem,
   type QueryResult,
 } from "@mark1russell7/coeval/query";
-import { isErr } from "@mark1russell7/optional";
+import { isErr, type Ok } from "@mark1russell7/optional";
 import { fieldOf } from "@mark1russell7/optional/read";
-import { pointerText, schemaChecker } from "@mark1russell7/optional/schema";
+import { pointerText, schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
 import * as filters from "@procedures/client/query";
 import type { Catalog } from "../catalog/records.js";
 import { recordsIn } from "../catalog/shapes.js";
@@ -45,7 +45,7 @@ export const DOCUMENT_QUERY_FORMAT = "document-query/1";
 /** The short name of the document when the query gives none. */
 export const DOCUMENT_NAME = "doc";
 
-/** The own cells of a row: the id of the document, the place of an item in its list, and an item that is one value. */
+/** The own cells of a row. They are the id of the document, the place of an item, and an item that is one value. */
 export const DOCUMENT_CELLS = { id: "_id", place: "_place", value: "_value" } as const;
 
 /** One step over a list. Each item of the list gives a row. */
@@ -129,6 +129,9 @@ const HEAD_SCHEMA = {
   additionalProperties: false,
 };
 
+/** This function gives the check of the parts that `query/1` does not have. The schema is a constant of this file, so it is always correct. */
+const headChecker = (): SchemaChecker<DocumentQuery> => (schemaChecker<DocumentQuery>(HEAD_SCHEMA) as Ok<SchemaChecker<DocumentQuery>>).value;
+
 /** This function gives the name of a cell in the work of a plan. */
 const cellName = (index: number): string => `${STORE_ROWS_TABLE}.c${index}`;
 
@@ -177,7 +180,7 @@ class Names {
     this.sources.set(as, source === undefined ? undefined : this.found.push(source) - 1);
   }
 
-  /** This function gives the one place of a text such as `doc.buyer.city`, or its problem. */
+  /** This function gives the one place of a text, for example `doc.buyer.city`, or its problem. */
   private place(reference: string): { readonly source: number; readonly own: string; readonly place?: Place } | string {
     const dot = reference.indexOf(".");
     const [as, own] = [reference.slice(0, dot), reference.slice(dot + 1)];
@@ -241,9 +244,7 @@ class Names {
 export function prepareDocumentQuery(value: unknown, catalog: Catalog, container: string): DocumentPlanAnswer {
   const form = documentForms(catalog).get(container);
   if (form === undefined) return { ok: false, problems: [{ path: "", problem: `the catalog has no live container of documents ${container}` }] };
-  const checker = schemaChecker<DocumentQuery>(HEAD_SCHEMA);
-  if (isErr(checker)) throw new TypeError(`The schema of ${DOCUMENT_QUERY_FORMAT} is not correct`);
-  const head = checker.value(value);
+  const head = headChecker()(value);
   if (isErr(head)) return { ok: false, problems: head.error.map(({ pointer, keyword, expected, found }) => ({ path: pointer, problem: keyword === "additionalProperties" ? `a ${DOCUMENT_QUERY_FORMAT} document has no such field here. Remove it.` : `give ${expected}, not ${found}.` })) };
   const { format: _format, as = DOCUMENT_NAME, lists = [], ...steps } = head.value;
   const parsed = parseQuery({ format: QUERY_FORMAT, from: { table: STORE_ROWS_TABLE }, ...steps });

@@ -4,10 +4,10 @@
  * of a mapping, so one query runs on the two families.
  *
  * - Each case comes from one seed. A finding has the seed, so a person can make the same case again.
- * - The generator does not make a case where two good stores give different rows. The totals add small numbers with an exact sum, the
- *   texts have no character from U+E000 to U+FFFF, and a query with a limit has an order over each column of its result.
- * - `DIFFERENCES` has the known differences, and `shownDifferences` shows them with one small case each. Thus a store with a
- *   difference that its capability list does not name fails, and a store with a name of a difference that it does not have fails too.
+ * - The generator does not make a case where two good stores give different rows. The totals add small numbers with an exact sum. The
+ *   texts have no character from U+E000 to U+FFFF. A query with a limit has an order over each column of its result.
+ * - `DIFFERENCES` has the known differences, and `shownDifferences` shows them with one small case each. A store fails for a
+ *   difference that its capability list does not name. It also fails for a name of a difference that it does not have.
  */
 
 import type { QueryCell, QueryExpression, QueryFilter, QueryOrder, QueryResult, QueryTotal } from "@mark1russell7/coeval/query";
@@ -296,7 +296,7 @@ const textOf = (cells: readonly unknown[]): string => JSON.stringify(cells.map((
 
 /**
  * This function compares two results of a query, and gives the first difference in words. Rows with equal cells of the order can have
- * each order, so it compares the order only for the cells of the order that the result has.
+ * each order. Thus it compares the order only for the cells of the order that the result has.
  */
 export function rowsDifference({ order = [], select }: Pick<DocumentQuery, "order" | "select">, expected: readonly Row[], actual: readonly Row[]): string | undefined {
   if (expected.length !== actual.length) return `the reference gives ${expected.length} rows, and the store gives ${actual.length}`;
@@ -311,12 +311,17 @@ export function rowsDifference({ order = [], select }: Pick<DocumentQuery, "orde
   return place < 0 ? undefined : `the order is different at the row ${place + 1}: the reference gives ${textOf(names.map((name) => expected[place]![name]))}, and the store gives ${textOf(names.map((name) => actual[place]![name]))}`;
 }
 
-/** This function gives the answer of the reference. A query with a problem is a fault of the test, not of a store. */
+/** This function gives an answer with no problem. A part of a case with a problem is a fault of the test, not of a store. */
+function good<A extends { readonly ok: boolean }>(answer: A, part: "query" | "mapping"): Extract<A, { readonly ok: true }> {
+  if (!answer.ok) throw new TypeError(`The ${part} of a case has a problem: ${JSON.stringify(answer)}`);
+  return answer as Extract<A, { readonly ok: true }>;
+}
+
+/** This function gives the answer of the reference. */
 function answerOf({ catalog, container }: CaseDefinitions, documents: readonly CaseDocument[], query: DocumentQuery): readonly Row[] {
   const plan = prepareDocumentQuery(query, catalog, container);
   const answer = plan.ok ? finishDocuments(plan, documents) : plan;
-  if (!answer.ok) throw new TypeError(`The query of a case has a problem: ${JSON.stringify([answer.problems, query])}`);
-  return answer.rows;
+  return good(answer, "query").rows;
 }
 
 /** This function gives the problem of a call, or nothing. An error of a store is a finding, and not the end of the run. */
@@ -438,11 +443,7 @@ export async function shownDifferences(contender: Contender): Promise<ShownDiffe
 }
 
 /** This function gives the mapping of the definitions of a case. */
-function mappingOf({ catalog, container, choices }: CaseDefinitions): DocumentMapping {
-  const answer = documentMapping(catalog, container, choices);
-  if (!answer.ok) throw new TypeError(`The definitions of a case have a problem: ${answer.problems.join(". ")}`);
-  return answer.mapping;
-}
+const mappingOf = ({ catalog, container, choices }: CaseDefinitions): DocumentMapping => good(documentMapping(catalog, container, choices), "mapping").mapping;
 
 /** This function makes a contender from an adapter that keeps documents. */
 export const documentContender = (name: string, create: (catalog: Catalog) => StoreAdapter | Promise<StoreAdapter>): Contender => ({

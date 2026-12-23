@@ -50,7 +50,7 @@ const idsOf = async (adapter: StoreAdapter, stored: string) => (await rowsOf(ada
 /** The catalog of the contract tests with no unique link from one to one. */
 const NO_UNIQUE: Catalog = { ...CONTRACT_CATALOG, links: CONTRACT_CATALOG.links.map((link) => (link.cardinality === "one-to-one" ? { ...link, cardinality: "one-to-many" as const } : link)) };
 
-// The change log of the storage is an aggregation, and the fake has none. Its cases run on a real server only.
+// The fake does not run the aggregation of the change log. The cases of the change log run on a real server only.
 describe.each([["MongoDB, replica set", true], ["MongoDB, single server", false]] as const)("the contract of a store adapter on a fake server: %s", (column, replicaSet) => {
   let time = Date.parse("2026-01-01T00:00:00Z");
   const cases = adapterContract({

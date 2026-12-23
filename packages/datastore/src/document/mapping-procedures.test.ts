@@ -13,6 +13,7 @@ import { createDatastoreModule } from "../module.js";
 import { DATASTORE_ATTRIBUTES as A, DATASTORE_SCOPE } from "../telemetry.js";
 import type { DocumentMapInput, DocumentMapOutput, DocumentUnmapInput, DocumentUnmapOutput } from "./mapping-procedures.js";
 import { MAPPING_CASES, MAPPING_COLUMNS, withMappedTables } from "./mapping.js";
+import { MappedRowsError, mappedRowsProblem } from "./table-rows.js";
 
 const CATALOG = documentCatalog(NESTED);
 const PLACE = { catalog: CATALOG, container: DOCS };
@@ -58,6 +59,20 @@ describe("datastore.document.map and datastore.document.unmap", () => {
     const loop = documentCatalog({ fields: NESTED.fields.map((field) => (field.id === "fld-buyer00000" ? { ...field, parent: "fld-mail000000" } : field)) });
     const bad = await unmap({ ...PLACE, catalog: loop, documents: [] });
     expect(bad.ok ? [] : bad.problems.map(({ path }) => path)).toContainEqual(expect.stringMatching(/^\/catalog\/fields\/\d/));
+  });
+
+  it("refuse a document with a half of a character, because no store gives it back", async () => {
+    const problem = expect.stringContaining("a half of a character") as string;
+    const documents = [{ title: "a\uD83D" }, DOCUMENT, { "b\uDE00": 1 }].map((value, index) => ({ id: `d${index}`, value }));
+    expect(await map({ ...PLACE, documents })).toEqual({ ok: false, problems: [0, 2].map((index) => ({ path: `/documents/${index}/value`, problem })) });
+    // A pair of two halves is one character.
+    expect(await map({ ...PLACE, documents: [{ id: "a", value: { ...DOCUMENT, title: "a\uD83D\uDE00" } }] })).toMatchObject({ ok: true });
+  });
+
+  it("throw a fault again, and give the words of an error of the rows", () => {
+    const fault = new RangeError("a fault");
+    expect(() => mappedRowsProblem(fault)).toThrow(fault);
+    expect(mappedRowsProblem(new MappedRowsError("two versions"))).toBe("two versions");
   });
 
   it("refuse rows that are not the rows of one document, and name each group", async () => {

@@ -55,8 +55,8 @@ const isMixed = (error: unknown): boolean => error instanceof MappedRowsError;
  * This function gives the documents of a container in the tables of a mapping.
  *
  * @param store - An open store. Its catalog has the container and the tables of the mapping: `withMappedTables` makes it.
- * @throws DatastoreRefusal when the container needs a limit or an order that no table has, or when the catalog of the store
- *   does not have the container
+ * @throws DatastoreRefusal when the container needs a limit or an order that no table has. The catalog of the store
+ *   must have the container, or the function throws too
  */
 export function mappedDocuments(store: Datastore, mapping: DocumentMapping): MappedDocuments {
   const { container, notes } = mapping;
@@ -151,9 +151,8 @@ export function mappedDocuments(store: Datastore, mapping: DocumentMapping): Map
         found.map(async (record) => {
           try {
             return entryOf(record, rowsOf(record.id));
-          } catch (error) {
-            // A different write changed this document after the first read, so the document is read again.
-            if (!isMixed(error)) throw error;
+          } catch {
+            // A different write changed this document after the first read, so the document is read again. A fault comes again.
             return get(record.id);
           }
         }),

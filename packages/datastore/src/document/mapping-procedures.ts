@@ -12,9 +12,10 @@ import type { Catalog } from "../catalog/records.js";
 import { CatalogSchema, document, name } from "../catalog/schema.js";
 import type { DocumentValue } from "../contract/documents.js";
 import { DATASTORE_ATTRIBUTES, observed } from "../telemetry.js";
+import { isJson } from "./check.js";
 import { documentForms } from "./form.js";
 import { documentMapping, MAPPING_CASES, MAPPING_CHOICES, MAPPING_FORMAT, mappingRecords, type DocumentMapping, type MappingCase, type MappingChoice, type MappingRecords } from "./mapping.js";
-import { documentOfRows, MappedRowsError, rowsOfDocument, type AsideValue, type MappedRows } from "./table-rows.js";
+import { documentOfRows, mappedRowsProblem, rowsOfDocument, type AsideValue, type MappedRows } from "./table-rows.js";
 
 /** The container of a mapping, and the choices of a person. */
 export interface MappingPlace {
@@ -173,12 +174,15 @@ function mapDocuments(input: DocumentMapInput): DocumentMapOutput {
   const answer = mappingOf(input);
   if (!answer.ok) return answer;
   const { mapping } = answer;
+  const documents = input.documents ?? [];
+  const problems = documents.flatMap(({ value }, index): MappingProblem[] => (isJson(value) ? [] : [{ path: `/documents/${index}/value`, problem: "The document has a half of a character, or a name with the sign NUL. No store keeps it" }]));
+  if (problems.length > 0) return { ok: false, problems };
   return {
     ok: true,
     mapping,
     records: mappingRecords(mapping),
     cases: Object.fromEntries(mapping.notes.map((note) => [note.case, MAPPING_CASES[note.case]])),
-    documents: (input.documents ?? []).map(({ id, value }) => ({ id, ...rowsOfDocument(mapping, id, value) })),
+    documents: documents.map(({ id, value }) => ({ id, ...rowsOfDocument(mapping, id, value) })),
   };
 }
 
@@ -195,8 +199,7 @@ function unmapDocuments(input: DocumentUnmapInput): DocumentUnmapOutput {
       const value = documentOfRows(mapping, tables);
       return value === undefined ? wrong("The table of the documents has no row for this document") : [{ id: tables.find(({ table }) => table === root)!.rows[0]!.id, value }];
     } catch (error) {
-      if (!(error instanceof MappedRowsError)) throw error;
-      return wrong(error.message);
+      return wrong(mappedRowsProblem(error));
     }
   });
   return problems.length > 0 ? { ok: false, problems } : { ok: true, documents };

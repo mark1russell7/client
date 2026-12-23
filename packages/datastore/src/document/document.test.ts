@@ -142,6 +142,8 @@ describe("the check of a document", () => {
 
   it("tells a JSON value, also an object with no prototype", () => {
     expect([isJson(Object.assign(Object.create(null) as object, { a: [1, "b", false, null] })), isJson(undefined), isJson(1n)]).toEqual([true, false, false]);
+    // A half of a character has no bytes in UTF-8, in a value and in a name.
+    expect([isJson(["a\uD83D"]), isJson({ "\uDE00": 1 }), isJson("\uD83D\uDE00")]).toEqual([false, false, true]);
   });
 
   it("gives a key no text for an empty value", () => {

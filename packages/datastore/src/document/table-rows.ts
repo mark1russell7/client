@@ -13,6 +13,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import type { DatastoreRow } from "../contract/adapter.js";
 import type { DocumentValue } from "../contract/documents.js";
+import { isJson } from "./check.js";
 import { MAPPING_COLUMNS, type DocumentMapping, type MappedColumn, type MappedTable, type MappedType } from "./mapping.js";
 
 /** The rows of one table of a mapping. */
@@ -81,7 +82,7 @@ const HOLDS: Readonly<Record<MappedType, (value: unknown) => boolean>> = {
 /** A value with its path in the cell `rest`. */
 type Patch = readonly [path: readonly string[], value: unknown];
 
-/** This function gives the id of the row of an item: the places of the item and of the outer items, and the id of the document. */
+/** This function gives the id of the row of an item. It has the places of the item and of the outer items, and the id of the document. */
 const rowId = (places: readonly number[], id: string): string => (places.length === 0 ? id : `${places.join("-")}:${id}`);
 
 /** This function gives the rows of a document of a mapping. */
@@ -130,7 +131,7 @@ export const digestOf = (document: DocumentValue): string => canonicalHash(docum
 /** This function tells that a value is the content of a cell `rest`. A different program can write each value to the cell. */
 const isRest = (value: unknown): value is readonly Patch[] => Array.isArray(value) && value.every((patch) => Array.isArray(patch) && patch.length === 2 && Array.isArray(patch[0]) && patch[0].every((name) => typeof name === "string"));
 
-/** This function gives a value with a new value at a path. It makes each object on the way. A name such as `__proto__` is a plain name. */
+/** This function gives a value with a new value at a path. It makes each object on the way. Each name is a plain name, for example `__proto__`. */
 function withValue(target: unknown, path: readonly string[], value: unknown): unknown {
   const [name, ...next] = path;
   if (name === undefined) return value;
@@ -148,6 +149,12 @@ export class MappedRowsError extends Error {
     super(message);
     this.name = "MappedRowsError";
   }
+}
+
+/** This function gives the words of an error of the rows. A different error is a fault, and the function throws it again. */
+export function mappedRowsProblem(error: unknown): string {
+  if (error instanceof MappedRowsError) return error.message;
+  throw error;
 }
 
 /**
@@ -185,6 +192,6 @@ export function documentOfRows(mapping: DocumentMapping, tables: readonly Mapped
     return item;
   };
   const document = itemOf(root, first);
-  if (!isRecord(document) || digestOf(document) !== first.values[MAPPING_COLUMNS.digest]) throw new MappedRowsError("The rows of the tables are not the rows of one version of the document");
+  if (!isRecord(document) || !isJson(document) || digestOf(document) !== first.values[MAPPING_COLUMNS.digest]) throw new MappedRowsError("The rows of the tables are not the rows of one version of the document");
   return document;
 }

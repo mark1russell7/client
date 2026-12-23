@@ -1,14 +1,14 @@
 /**
  * The aggregation pipeline of a plan of a query over documents. The server must give the rows of the reference `finishDocuments`.
  *
- * - The pipeline has the stored names of the fields only in `$literal`, so no name and no value of a query is a word of the
+ * - The pipeline has the stored names of the fields only in `$literal`. Thus no name and no value of a query is a word of the
  *   language of the server.
- * - The first steps open the document to flat rows. The document is the field `d`, the item of the list step `n` is `i<n>`, and its
+ * - The first steps open the document to flat rows. The document is the field `d`. The item of the list step `n` is `i<n>`, and its
  *   place is `p<n>`. A flat row has a field `_c<n>` for each cell of the plan. The columns of a person start with a letter.
  * - A cell of a flat row is `null` or a value of its type. So each later step reads one kind of empty cell.
  * - `null` comes first in the order of MongoDB, as an empty cell does in the reference.
  *
- * Two parts differ from the reference by design: the server sorts texts by their code points, and it adds numbers with a smaller
+ * Two parts differ from the reference by design. The server sorts texts by their code points. It adds numbers with a smaller
  * error of rounding.
  */
 
@@ -28,7 +28,7 @@ type Expression = string | Document;
 /** The names of the types of BSON for each type of a cell that is no number. */
 const BSON_TYPES = { "text": "string", "yes-no": "bool" } as const;
 
-/** This function gives the field of a column of the work of a plan: `_c<n>` for a cell, and the own name of a computed column or a total. */
+/** This function gives the field of a column of the work of a plan. A cell has `_c<n>`, and a computed column or a total has its own name. */
 const fieldOfColumn = (column: string): string => (column.startsWith(`${STORE_ROWS_TABLE}.`) ? `_${column.slice(STORE_ROWS_TABLE.length + 1)}` : column);
 
 /** This function gives a name to the value of an expression, so the server computes it one time. */

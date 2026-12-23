@@ -38,6 +38,13 @@ describe("the differential test", () => {
   });
 });
 
+describe("a case with a problem", () => {
+  it("stops the run, because it is a fault of the case and not of a store", async () => {
+    const definitions = { ...differentialCase(7), container: "ctr-other00000" };
+    await expect((async () => tableContender("memory tables", () => memoryAdapter()).open(definitions))()).rejects.toThrow("The mapping of a case has a problem");
+  });
+});
+
 /** This function makes a memory store with one planted fault. */
 const planted = (change: (store: ContenderStore) => Partial<ContenderStore>): Contender => ({
   name: "planted",

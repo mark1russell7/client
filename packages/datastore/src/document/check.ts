@@ -3,6 +3,7 @@
 import { isRecord } from "@mark1russell7/optional/read";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import type { ValueType } from "../catalog/shapes.js";
+import { isBroken } from "../contract/order.js";
 import { isDay, isEmpty, testOf } from "../contract/schema.js";
 import type { DocumentField, DocumentForm, DocumentPath } from "./form.js";
 
@@ -67,12 +68,14 @@ function byId(level: readonly DocumentField[], values: Readonly<Record<string, u
 
 /** This function tells if a value is a JSON value. A store must give back the same value. */
 export function isJson(value: unknown): boolean {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+  if (value === null || typeof value === "boolean") return true;
+  // A half of a character has no bytes in UTF-8, so no store keeps it.
+  if (typeof value === "string") return !isBroken(value);
   if (typeof value === "number") return Number.isFinite(value);
   if (Array.isArray(value)) return value.every(isJson);
   const kind: unknown = typeof value === "object" ? Object.getPrototypeOf(value) : undefined;
   // The sign NUL ends a name in a store, so no name has it.
-  return (kind === Object.prototype || kind === null) && Object.entries(value as object).every(([name, one]) => !name.includes("\0") && isJson(one));
+  return (kind === Object.prototype || kind === null) && Object.entries(value as object).every(([name, one]) => !name.includes("\0") && !isBroken(name) && isJson(one));
 }
 
 const TESTS = new WeakMap<object, (value: unknown) => boolean>();
