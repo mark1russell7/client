@@ -72,7 +72,7 @@ export type LockVerdict =
   | { readonly kind: "start"; readonly pid: number }
   | { readonly kind: "free"; readonly why: string; readonly reason: LockFreeReason };
 
-/** The class of the reason why a waiter removes a lock: the owner stopped, the lock is too old, or its process ID is in use again. */
+/** The class of the reason why a waiter removes a lock. The owner stopped, the lock is too old, or its process ID is in use again. */
 export type LockFreeReason = "owner-stopped" | "stale" | "pid-reused";
 
 /** One step of a wait for a lock: a pause, or a question for the start time of a process. */
@@ -120,7 +120,8 @@ export function readLock(file: string, now: number = Date.now()): LockFound {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return { kind: "none" };
     throw error;
   }
-  const ageMs = now - mtimeMs;
+  // The time of a file has parts of a ms, and `now` has none. So the time of a new file can be after `now`.
+  const ageMs = Math.max(0, now - mtimeMs);
   const owner = parseOwner(text);
   return owner ? { kind: "owner", text, ageMs, owner } : { kind: "unknown", text, ageMs };
 }

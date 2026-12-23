@@ -388,6 +388,19 @@ describe("withFileLock", () => {
 });
 
 describe("shell.lock.read", () => {
+  // The time of a file has parts of a ms, and the clock has none. So a new file can have a time after the clock.
+  it("gives a lock with a file time after the clock the age 0, and asks for the start time of its owner", async () => {
+    const file = join(temp(), "x.lock");
+    writeFileSync(file, lockText(selfOwner()));
+    age(file, -60_000);
+    expect(readLock(file)).toMatchObject({ kind: "owner", ageMs: 0 });
+    if (process.platform !== "win32" && process.platform !== "linux") return;
+    const child = await sleeper();
+    writeFileSync(file, lockText(owner({ pid: child.pid ?? 0, at: new Date(Date.now() - 3_600_000).toISOString() })));
+    age(file, -60_000);
+    expect(await shellLockRead({ path: file, staleMs: 120_000 })).toMatchObject({ state: "free", reason: "pid-reused", ageMs: 0 });
+  }, 60_000);
+
   it("tells that there is no lock, that a waiter respects the lock, or why a waiter removes it, and it changes nothing", async () => {
     const file = join(temp(), "x.lock");
     expect(await shellLockRead({ path: file, staleMs: 120_000 })).toEqual({ state: "none" });
