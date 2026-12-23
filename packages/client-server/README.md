@@ -157,6 +157,9 @@ const client = new Client({ transport: local.transport });
 - **The collections.** The option `collections` gives the storages. The host serves `collections.<name>.*` for each one.
 - **The expose rule.** The rule of the policy applies to each procedure that the host serves, also to the collection procedures (CLI-47). A host with an expose rule must list the collection procedures that it serves, for example `collections.notes.*`. An `exclude` hides one of them, for example `collections.notes.clear`. The option `expose` of the host wins over the rule of the policy, for the server and for each face.
 - **Always on.** `host.health`, `host.info`, `host.metrics` and `events.subscribe` stay on, whatever the expose rule says. The host pins them with `registerProcedures(procedures, { alwaysOn: true })`. The topic rule is the expose rule of `events.subscribe`.
+- **The counts.** `host.metrics` gives the calls, the errors and the time of each procedure since the start.
+  - `requests` counts only the calls that came from a caller of the host. `waitMs` is the part of their time in which the event loop had no work. When requests overlap, it is a lower bound of the wait.
+  - `steps` of `client.chain` has the sum of the steps of the calls and the steps of the longest program.
 - **The spans.** The host adds `tracingInterceptor` of `@procedures/client` as its outermost interceptor. With an SDK of OpenTelemetry, a call is a `SERVER` span, and a nested call is an `INTERNAL` span.
   - A call of a `Client` in the same process gives a `CLIENT` span and a `SERVER` span in one trace.
   - A policy can already have a tracing interceptor that makes spans. Then the host adds no second one.

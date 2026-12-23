@@ -17,6 +17,9 @@
  *
  * The suite `tenant-partition` is the gate of roadmap CLI-96. Its arm `partition` is the store with the option
  * `sequence: "partition"`, so each partition has its own counter and its own write queue.
+ * The suite `tenant-forms` offers more until a form of the numbers stops keeping up. Its arm `control` tells a limit of the runner.
+ * A case with `-hot` at its end sends all writes to one tenant, through each process. So the queue of that tenant and its counter stay in the path.
+ * A case with `-oneid` at its end sends all writes to one id of one tenant, through each process. So a rule of each id stays in the path.
  */
 
 import type { ServerRead } from "./tenant-server.js";
@@ -43,6 +46,81 @@ export const FIRST_LOAD_CASES = ["20-p2-first1", "20-p2-first10", "200-p2-first1
  */
 export const PARTITION_CASES = ["200-p2", "200-p4", "400-p2", "800-p1", "800-p2", "2000-p2", "4000-p2", "8000-p2", "8000-p4"] as const;
 
+/** The processors of MongoDB in a case with `-apart`. */
+export const MONGO_CORES = "0,1";
+
+/** The processors of the writers in a case with `-apart`. */
+export const WRITER_CORES = "2,3";
+
+/** The processors of MongoDB in a case without `-apart`. */
+export const ALL_CORES = "0-3";
+
+/** The cases of the suite `tenant-forms`: rates over the ceiling of the store, and one tenant through two processes. */
+export const FORM_CASES = ["800-p2", "1200-p4", "1600-p4", "200-p2-hot", "400-p2-hot"] as const;
+
+/** The arms of the suite `tenant-forms` that use a copy of the store. */
+export const FORM_ARMS = ["forma", "formb"] as const;
+
+/** The arm of the suite `tenant-bound` that the suite `tenant-forms` does not have: form B with a bound on the calls in progress. */
+export const BOUND_ARMS = ["formbbound", "formbbound8", "formbbound32", "formbboundid"] as const;
+
+/** The cases of the suite `tenant-bound`: the rates where form B collapses, the hot tenant where it holds, and the burst of first loads. */
+export const BOUND_CASES = ["800-p2", "1200-p4", "200-p2-hot", "400-p2-hot", "200-p2-first10"] as const;
+
+/** The cases of the suite `tenant-burst`: the burst of first loads, on two writer processes and on four. */
+export const BURST_PROBE_CASES = ["200-p2-first10", "200-p4-first10"] as const;
+
+/** The cases of the suite `tenant-burst-warm`: the same bursts on two pools. One pool has its connections before the load, and the other has none. */
+export const BURST_WARM_CASES = ["200-p2-first10", "200-p2-first10-warm", "200-p4-first10", "200-p4-first10-warm"] as const;
+
+/** The cases of the suite `tenant-burst-pool`: the same bursts on warm pools of 5, 10 and 30 connections. */
+export const BURST_POOL_CASES = ["200-p2-first10-warm5", "200-p2-first10-warm10", "200-p2-first10-warm30", "200-p4-first10-warm5", "200-p4-first10-warm10", "200-p4-first10-warm30"] as const;
+
+/** The idle connections of the rungs of the suite `tenant-pool-cost`. 3,000 is a pool of 30 on each of 100 processes. */
+export const POOL_COST_LADDER = [0, 100, 300, 1000, 3000] as const;
+
+/** The reading of one rung of the suite `tenant-pool-cost`. */
+export interface PoolCostRung {
+  /** The idle connections that this rung holds open. */
+  readonly connections: number;
+  /** The time to open the new connections of this rung, in seconds. The driver opens one idle connection in each check of its pool. */
+  readonly fillSeconds: number;
+  /** The connections that the server counts, with the connections of the bench itself. */
+  readonly serverConnections: number;
+  readonly serverResidentMb: number;
+  readonly serverAllocatedMb: number;
+  /** The resident memory of the one client process that holds all the connections. */
+  readonly clientResidentMb: number;
+  readonly pingP50Ms: number;
+  readonly pingP99Ms: number;
+  readonly insertP50Ms: number;
+  readonly insertP99Ms: number;
+}
+
+/** The connections that a writer of a case `-warm` with no size has before its load. The bound of the store is 16, and the bound of the arm read 22 connections at most. */
+export const WARM_POOL = 30;
+
+/** The processor, the event loop and the pool of one writer in one second of the load. */
+export interface SecondRead {
+  readonly busy: number;
+  readonly loopP99Ms: number;
+  readonly loopMaxMs: number;
+  readonly connectionsMade: number;
+  readonly checkoutWaitingPeak: number;
+  /** The writes that the writer sent in this second. */
+  readonly sends: number;
+  /** The commands that ended in this second, and their times in the driver. */
+  readonly commands: number;
+  readonly commandP50Ms: number;
+  readonly commandP99Ms: number;
+}
+
+/** The cases of the suite `tenant-bound-size`. A small bound can hold writes back at the first rate. The second rate is over the limit of the machine. The third case is the hot tenant. */
+export const BOUND_SIZE_CASES = ["800-p2", "1200-p4", "400-p2-hot"] as const;
+
+/** The cases of the suite `tenant-bound-id`. They read the cost of a rule of each id on different ids. They also read its effect on a burst on one id. */
+export const BOUND_ID_CASES = ["800-p2", "400-p2-hot", "200-p2-oneid", "400-p2-oneid", "800-p2-oneid"] as const;
+
 /**
  * The cases of each tenant suite. The plan of `stream-cost.yml` reads this map, so each CI job holds one case.
  * This file has no imports, so Node loads it in the plan without an install.
@@ -53,22 +131,28 @@ export const SUITE_CASES: Readonly<Record<string, readonly string[]>> = {
   "tenant-separate": SEPARATE_CASES,
   "tenant-first": FIRST_LOAD_CASES,
   "tenant-partition": PARTITION_CASES,
+  "tenant-forms": FORM_CASES,
+  "tenant-forms-first": FIRST_LOAD_CASES,
+  "tenant-bound": BOUND_CASES,
+  "tenant-bound-size": BOUND_SIZE_CASES,
+  "tenant-bound-id": BOUND_ID_CASES,
+  "tenant-burst": BURST_PROBE_CASES,
+  "tenant-burst-warm": BURST_WARM_CASES,
+  "tenant-burst-pool": BURST_POOL_CASES,
+  // These suites have their own list of steps, so one CI job starts the whole suite
+  "tenant-pool-cost": ["all"],
+  "tenant-order": ["all"],
+  "tenant-rule": ["all"],
 };
 
-/** The processors of MongoDB in a case with `-apart`. */
-export const MONGO_CORES = "0,1";
-
-/** The processors of the writers in a case with `-apart`. */
-export const WRITER_CORES = "2,3";
-
-/** The processors of MongoDB in a case without `-apart`. */
-export const ALL_CORES = "0-3";
+/** The arms that use a copy of the store. */
+export const COPY_ARMS: readonly string[] = [...SEPARATE_ARMS, ...FORM_ARMS, ...BOUND_ARMS];
 
 /** The arms of the bench. */
-export type TenantArm = "store" | "control" | "partition" | (typeof SEPARATE_ARMS)[number];
+export type TenantArm = "store" | "control" | "partition" | (typeof SEPARATE_ARMS)[number] | (typeof FORM_ARMS)[number] | (typeof BOUND_ARMS)[number];
 
 /** The arms of the bench, in the order of a report. */
-export const TENANT_ARMS: readonly TenantArm[] = ["store", "control", "partition", ...SEPARATE_ARMS];
+export const TENANT_ARMS: readonly TenantArm[] = ["store", "control", "partition", ...SEPARATE_ARMS, ...FORM_ARMS, ...BOUND_ARMS];
 
 /** The writes of an active tenant in one second: the first guess of the scale ladder. */
 export const WRITES_PER_TENANT = 0.2;
@@ -95,8 +179,8 @@ export const BURST_WRITES = 10;
 export const BURST_TENANT = 0;
 
 /**
- * The writes of one first load in its peak second. One measured first load of an app has 82 writes in 28 s, with a
- * peak second of 60 at a cache of 512 MiB and of 72 at a cache of 2,048 MiB. This bench takes the larger peak.
+ * The writes of one first load in its peak second. One measured first load of an app has 82 writes in 28 s.
+ * Its peak second has 60 writes at a cache of 512 MiB and 72 at a cache of 2,048 MiB. This bench takes the larger peak.
  */
 export const FIRST_LOAD_WRITES = 72;
 
@@ -143,14 +227,20 @@ export interface TenantCase {
   readonly active: number;
   /** The first loads in the second of the burst. */
   readonly firstLoads: number;
+  /** All writes go to one tenant. */
+  readonly hot: boolean;
+  /** All writes go to one id of one tenant. */
+  readonly oneId: boolean;
+  /** The connections that the pool of each writer has before the load. A value of 0 is a cold pool. */
+  readonly warmPool: number;
 }
 
 /** This function reads a case from its id. */
 export function parseTenantCase(id: string): TenantCase {
-  const match = /^(\d+)-p(\d+)(-burst)?(?:-first(\d+))?(-apart)?(-tmpfs)?$/.exec(id);
-  if (!match) throw new RangeError(`the case ${id} is not <rate>-p<processes>[-burst][-first<n>][-apart][-tmpfs]`);
+  const match = /^(\d+)-p(\d+)(-burst)?(?:-first(\d+))?(-apart)?(-tmpfs)?(-hot)?(-oneid)?(-warm(\d+)?)?$/.exec(id);
+  if (!match) throw new RangeError(`the case ${id} is not <rate>-p<processes>[-burst][-first<n>][-apart][-tmpfs][-hot][-oneid][-warm[<connections>]]`);
   const rate = Number(match[1]);
-  return { rate, processes: Number(match[2]), burst: match[3] !== undefined, firstLoads: Number(match[4] ?? 0), apart: match[5] !== undefined, tmpfs: match[6] !== undefined, active: Math.round(rate / WRITES_PER_TENANT) };
+  return { rate, processes: Number(match[2]), burst: match[3] !== undefined, firstLoads: Number(match[4] ?? 0), apart: match[5] !== undefined, tmpfs: match[6] !== undefined, hot: match[7] !== undefined, oneId: match[8] !== undefined, warmPool: match[9] === undefined ? 0 : Number(match[10] ?? WARM_POOL), active: match[7] !== undefined || match[8] !== undefined ? 1 : Math.round(rate / WRITES_PER_TENANT) };
 }
 
 /**
@@ -180,7 +270,7 @@ export interface FirstLoadWrite {
 
 /**
  * This function gives the first load of an arrival, or null for a write of the steady load. In the second of the
- * burst, `FIRST_LOAD_WRITES` writes of each first load join the steady rate, so the same share of the arrivals goes to the first loads.
+ * burst, `FIRST_LOAD_WRITES` writes of each first load join the steady rate. So the same share of the arrivals goes to the first loads.
  */
 export function firstLoadOf(kase: TenantCase, index: number, plannedMs: number): FirstLoadWrite | null {
   if (kase.firstLoads === 0 || plannedMs < BURST_AT_MS || plannedMs >= BURST_AT_MS + BURST_MS) return null;
@@ -225,6 +315,12 @@ export interface JournalRead {
 
 /** One line of the counts of a child. A time is in milliseconds, from the planned time of the write. */
 export interface TenantCount {
+  /** The largest list of numbers in progress that one sample of the counter documents reads. */
+  readonly pendingPeak?: number;
+  /** The size in bytes of the largest counter document that one sample reads. */
+  readonly counterBytesPeak?: number;
+  /** The write conflicts that the server retries by itself, from its own counter. A conflict in a transaction is not in this count. */
+  readonly serverWriteConflicts?: number;
   readonly job: string;
   readonly arm: TenantArm;
   readonly case: string;
@@ -266,6 +362,36 @@ export interface TenantCount {
   readonly disk?: DiskRead | null;
   /** The journal in the load. The value is null where the server does not give it. A record from before this field has none. */
   readonly journal?: JournalRead | null;
+  /** The p99 of the same writes as `othersP99Ms`, from their send and not from their plan. A record from before this field has no value. */
+  readonly othersFromSentP99Ms?: number;
+  /** The share of one processor that each writer used in the second before the burst. */
+  readonly beforeBusy?: readonly number[];
+  /** The p99 of the delay of the event loop of each writer in the second before the burst. */
+  readonly beforeLoopP99Ms?: readonly number[];
+  /** The share of one processor that each writer used in the second of the burst. */
+  readonly burstBusy?: readonly number[];
+  /** The p99 of the delay of the event loop of each writer in the second of the burst. */
+  readonly burstLoopP99Ms?: readonly number[];
+  /** The longest delay of the event loop of each writer in the second of the burst. */
+  readonly burstLoopMaxMs?: readonly number[];
+  /** The connections that each writer made in the second of the burst. */
+  readonly connectionsMade?: readonly number[];
+  /** The most calls of each writer that waited for a connection in the second of the burst. */
+  readonly checkoutWaitingPeak?: readonly number[];
+  /** The writes that each writer sent in the second of the burst. */
+  readonly burstSends?: readonly number[];
+  /** The commands that ended on each writer in the second of the burst. */
+  readonly burstCommands?: readonly number[];
+  /** The median time of a command of each writer in the second of the burst, from the driver. This is the part after the send to Mongo. */
+  readonly burstCommandP50Ms?: readonly number[];
+  /** The p99 of the time of a command of each writer in the second of the burst, from the driver. */
+  readonly burstCommandP99Ms?: readonly number[];
+  /** The p99 of the delay of the event loop of each writer in the second that starts one second after the burst. */
+  readonly afterLoopP99Ms?: readonly number[];
+  /** The latest send of each writer against its plan. */
+  readonly worstLateMs?: readonly number[];
+  /** The planned time of that send, from the start of the load. */
+  readonly worstLateAtMs?: readonly number[];
   /** The share of one processor that each writer used in the load. A value near 1 means that the writer is the limit. */
   readonly writerBusy?: readonly number[];
   /** The time of the first writes of each writer, before the load. A record from before this field has none. */

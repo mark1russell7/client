@@ -1,0 +1,42 @@
+{
+  "programs": [
+    {
+      "name": "svg-path-of-a-route-with-round-corners",
+      "description": "The path text of an SVG image from the points of a route. The function roundedCurve rounds each corner, and toSvgPath writes the segments.",
+      "program": {
+        "$proc": [
+          "highways",
+          "toSvgPath"
+        ],
+        "input": {
+          "segments": {
+            "$proc": [
+              "highways",
+              "roundedCurve"
+            ],
+            "input": {
+              "points": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 40,
+                  "y": 0
+                },
+                {
+                  "x": 40,
+                  "y": 25
+                }
+              ],
+              "options": {
+                "radius": 8
+              }
+            }
+          }
+        }
+      },
+      "result": "M 0 0 L 32 0 C 37.33 0 40 2.67 40 8 L 40 25"
+    }
+  ]
+}

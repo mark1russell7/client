@@ -111,6 +111,12 @@ export interface TwilioGather extends TwilioVoice {
   readonly timeoutMs?: number | undefined;
   /** The count of the text in the gather, 1 to 10, with a pause of one second between two. The default is 1. */
   readonly repeats?: number | undefined;
+  /**
+   * The key that ends the keys before their count: one of 0 to 9, `*` or `#`. Twilio does not send this key in `Digits`. An
+   * empty text gives no such key, thus `#` can also be a key of the person. Without it, Twilio uses `#`. With `digits` and this
+   * key, a person can enter a code of any length up to `digits`.
+   */
+  readonly finishOnKey?: string | undefined;
   /** The text to say after the gather, when no key came. Then the TwiML ends, and the call ends. */
   readonly after?: string | undefined;
   /** When it is true, Twilio also sends a request to `action` when no key came. The default is false. */
@@ -535,7 +541,9 @@ export function twilioGatherTwiml(text: string, gather: TwilioGather): string {
   if (!(Number.isInteger(digits) && digits >= 1 && digits <= 10)) throw new Error("The count of keys is not 1 to 10.");
   const timeout = seconds(gather.timeoutMs ?? 5_000, 1, 60, "wait for a key");
   const empty = gather.actionOnEmptyResult === true ? ' actionOnEmptyResult="true"' : "";
-  const open = `<Gather input="dtmf" numDigits="${digits}" timeout="${timeout}" action="${escapeAttribute(gather.action)}" method="${method}"${empty}>`;
+  if (gather.finishOnKey !== undefined && !/^[0-9*#]?$/.test(gather.finishOnKey)) throw new Error("The key that ends the keys is not one of 0 to 9, * or #.");
+  const finish = gather.finishOnKey === undefined ? "" : ` finishOnKey="${gather.finishOnKey}"`;
+  const open = `<Gather input="dtmf" numDigits="${digits}" timeout="${timeout}"${finish} action="${escapeAttribute(gather.action)}" method="${method}"${empty}>`;
   const after = gather.after === undefined ? "" : sayOf(gather.after, gather);
   return twimlOf(`${open}${repeated(sayOf(text, gather), gather.repeats ?? 1)}</Gather>${after}`);
 }

@@ -147,6 +147,38 @@ describe("the generated procedures of @mark1russell7/sqlite", () => {
     for (const path of named) expect(written).toContain(path);
   });
 
+  it("set and tell the checkpoints of a handle", async () => {
+    const registry = createRegistry(sqliteModule);
+    const scope = new HandleScope();
+    const db = await call<{ handle: string }>(registry, scope, "sqlite.openDatabase", { path: file });
+    expect(await call(registry, scope, "sqlite.hasNoopCheckpoint", { db })).toEqual(expect.any(Boolean));
+    await call(registry, scope, "sqlite.setAutocheckpoint", { db, pages: 0 });
+    await call(registry, scope, "sqlite.addMissingColumns", { db, table: "t", columns: { z: "TEXT" } });
+    // The full checkpoint copies each page of the log
+    expect(await call(registry, scope, "sqlite.checkpoint", { db, mode: "TRUNCATE" })).toMatchObject({ busy: false });
+    await scope.end();
+  });
+
+  it("tell the operation and the table of a statement, with no database", async () => {
+    const registry = createRegistry(sqliteModule);
+    const facts = await call(registry, new HandleScope(), "sqlite.statementFacts", { sql: "SELECT x FROM t WHERE x = 'a value'" });
+    expect(facts).toEqual({ operation: "SELECT", collection: "t", summary: "SELECT t" });
+    expect(sqliteManifest.procedures.find((procedure) => procedure.name === "statementFacts")!.effects).toEqual({ reads: [], writes: [], idempotent: true });
+  });
+
+  it("check a file in the background, and only a file in the root of a host", async () => {
+    const root = join(base, "root");
+    mkdirSync(root);
+    const registry = createRegistry(sqliteModule);
+    confineToRoot(registry, root);
+    const scope = new HandleScope();
+    const db = await call<{ handle: string }>(registry, scope, "sqlite.openDatabase", { path: "r.db", options: { wal: false } });
+    await call(registry, scope, "sqlite.snapshot", { db, path: "copy.db" });
+    await scope.end();
+    expect(await call(registry, new HandleScope(), "sqlite.checkIntegrityInBackground", { path: "copy.db" })).toEqual({ ok: true, problems: [] });
+    await expect(call(registry, new HandleScope(), "sqlite.checkIntegrityInBackground", { path: file })).rejects.toMatchObject({ code: "FORBIDDEN", reason: "outside-root" });
+  });
+
   it("refuse the handle of another caller", async () => {
     const registry = createRegistry(sqliteModule);
     const scope = new HandleScope();

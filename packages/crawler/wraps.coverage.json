@@ -1,0 +1,57 @@
+{
+  "polite-crawler": {
+    "procedures": 34,
+    "functions": 88,
+    "undescribed": 32
+  },
+  "polite-crawler/api": {
+    "procedures": 14,
+    "functions": 31,
+    "undescribed": 0
+  },
+  "polite-crawler/classify": {
+    "procedures": 4,
+    "functions": 4,
+    "undescribed": 2
+  },
+  "polite-crawler/hours": {
+    "procedures": 9,
+    "functions": 9,
+    "undescribed": 2
+  },
+  "polite-crawler/html": {
+    "procedures": 3,
+    "functions": 7,
+    "undescribed": 7
+  },
+  "polite-crawler/pinned": {
+    "procedures": 1,
+    "functions": 5,
+    "undescribed": 0
+  },
+  "polite-crawler/politeness": {
+    "procedures": 7,
+    "functions": 7,
+    "undescribed": 4
+  },
+  "polite-crawler/robots": {
+    "procedures": 11,
+    "functions": 11,
+    "undescribed": 10
+  },
+  "polite-crawler/signals": {
+    "procedures": 2,
+    "functions": 2,
+    "undescribed": 1
+  },
+  "polite-crawler/text": {
+    "procedures": 2,
+    "functions": 2,
+    "undescribed": 0
+  },
+  "polite-crawler/urls": {
+    "procedures": 3,
+    "functions": 4,
+    "undescribed": 0
+  }
+}

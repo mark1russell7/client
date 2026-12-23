@@ -35,15 +35,21 @@ export function burstsOf(total: number): number {
   return Math.max(1, Math.ceil(50 / total));
 }
 
-/** The bursts of each source of a pair in a paired child of the speed gate. A child sends 3 warm bursts and 4 counted bursts for each of these. */
+/** The bursts of each source of a pair in a paired child of a case with no count of its own. A child sends 3 warm bursts and 4 counted bursts for each of these. */
 export const PAIRED_BURSTS = 8;
 
 /**
+ * The bursts of each case of the speed gate. CI run 50976415778 compared the store with itself. With 8 bursts and the files of MongoDB
+ * on the disk of the runner, the gate did not hold a slowdown of 1.25 in these cases. With these counts and the files in memory, it does.
+ */
+export const GATE_BURSTS: Readonly<Record<string, number>> = { "one-10": 48, "many-1": 16, "part-1": 16 };
+
+/**
  * This function reads the counts of bursts of the paired children from a text such as `one-10=48,many-1=16`. A case that
- * the text does not name has `PAIRED_BURSTS`. A step of a child has two bursts of each source, so a count is even.
+ * the text does not name has its count of `GATE_BURSTS`, or `PAIRED_BURSTS`. A step of a child has two bursts of each source, so a count is even.
  */
 export function pairedBurstsOf(text = ""): (name: string) => number {
-  const counts = new Map<string, number>();
+  const counts = new Map<string, number>(Object.entries(GATE_BURSTS));
   for (const part of text.split(",").filter((entry) => entry !== "")) {
     const [name = "", size, ...more] = part.split("=");
     const count = Number(size);
@@ -52,6 +58,16 @@ export function pairedBurstsOf(text = ""): (name: string) => number {
     counts.set(name, count);
   }
   return (name) => counts.get(name) ?? PAIRED_BURSTS;
+}
+
+/**
+ * This function gives the MongoDB of the write children: `MONGO_WRITE_URL`, or `MONGO_TEST_URL` when a run has one MongoDB. The gate keeps
+ * the files of the MongoDB of the writes in memory, because the disk of a runner makes the spread of the write cases.
+ */
+export function writeUrlOf(env: Readonly<Record<string, string | undefined>>): string {
+  const url = env["MONGO_WRITE_URL"] || env["MONGO_TEST_URL"];
+  if (url === undefined || url === "") throw new RangeError("a write child needs MONGO_WRITE_URL or MONGO_TEST_URL");
+  return url;
 }
 
 /** One line of the counts of a child. A time is in milliseconds. */

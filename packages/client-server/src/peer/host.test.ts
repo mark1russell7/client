@@ -54,8 +54,12 @@ describe("host procedures of a peer (R19)", () => {
     expect(info.endpoints.map((endpoint) => endpoint.type)).toEqual(["http"]);
     expect(info.runtime).toMatch(/^node /);
 
-    const metrics = await client.call<unknown, { procedures: Record<string, { calls: number }> }>({ service: "host", operation: "metrics" }, {});
+    const metrics = await client.call<unknown, { procedures: Record<string, { calls: number; requests?: { calls: number; totalMs: number; waitMs?: number } }> }>({ service: "host", operation: "metrics" }, {});
     expect(metrics.procedures["test.echo"]?.calls).toBe(1);
+    // The caller sent it, so it is a request, with its time and its wait
+    const requests = metrics.procedures["test.echo"]?.requests;
+    expect(requests).toMatchObject({ calls: 1, totalMs: expect.any(Number), waitMs: expect.any(Number) });
+    expect(requests!.waitMs).toBeLessThanOrEqual(requests!.totalMs);
     // The host procedures are pinned on the server: the registry of the caller does not change
     expect(registry.get(["host", "health"])).toBeUndefined();
   });

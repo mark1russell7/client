@@ -90,6 +90,11 @@ export type {
 } from "./tab-coordinator.js";
 // The push feed of the remote changes (roadmap CLI-21, CLI-15)
 export { EventsChangeFeed } from "./feed.js";
+// At most one hint in each window of a feed, and a storage with other keys inside
+export { joinHints, joinedHint } from "./hint-window.js";
+export type { JoinHintsOptions } from "./hint-window.js";
+export { mapStorageKeys, prefixKeyMap } from "./key-map.js";
+export type { StorageKeyMap } from "./key-map.js";
 export type {
   ChangeEventSource,
   EventSubscriber,

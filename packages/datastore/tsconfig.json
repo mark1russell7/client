@@ -6,6 +6,7 @@
     "${configDir}/dist",
     "${configDir}/**/*.spec.ts",
     "${configDir}/**/*.test.ts",
+    "${configDir}/src/folder",
     "${configDir}/src/testing"
   ]
 }

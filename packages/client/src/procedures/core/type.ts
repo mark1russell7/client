@@ -6,6 +6,7 @@
  */
 
 import * as z from "zod";
+import { lazySchema } from "../lazy-schema.js";
 import { anyOutput, booleanOutput, stringOutput } from "./outputs.js";
 import { defineProcedure, namespace } from "../define.js";
 import type { AnyProcedure, Procedure } from "../types.js";
@@ -20,9 +21,9 @@ interface TypeofInput {
   value?: unknown;
 }
 
-const TypeofInputSchema = z.object({
+const TypeofInputSchema = lazySchema(() => z.object({
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type TypeofProcedure = Procedure<TypeofInput, string, { description: string; tags: string[] }>;
 
@@ -50,9 +51,9 @@ interface IsNullInput {
   value?: unknown;
 }
 
-const IsNullInputSchema = z.object({
+const IsNullInputSchema = lazySchema(() => z.object({
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type IsNullProcedure = Procedure<IsNullInput, boolean, { description: string; tags: string[] }>;
 
@@ -77,9 +78,9 @@ interface IsUndefinedInput {
   value?: unknown;
 }
 
-const IsUndefinedInputSchema = z.object({
+const IsUndefinedInputSchema = lazySchema(() => z.object({
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type IsUndefinedProcedure = Procedure<IsUndefinedInput, boolean, { description: string; tags: string[] }>;
 
@@ -104,9 +105,9 @@ interface IsNilInput {
   value?: unknown;
 }
 
-const IsNilInputSchema = z.object({
+const IsNilInputSchema = lazySchema(() => z.object({
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type IsNilProcedure = Procedure<IsNilInput, boolean, { description: string; tags: string[] }>;
 
@@ -131,9 +132,9 @@ interface IsArrayInput {
   value?: unknown;
 }
 
-const IsArrayInputSchema = z.object({
+const IsArrayInputSchema = lazySchema(() => z.object({
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type IsArrayProcedure = Procedure<IsArrayInput, boolean, { description: string; tags: string[] }>;
 
@@ -158,9 +159,9 @@ interface IsObjectInput {
   value?: unknown;
 }
 
-const IsObjectInputSchema = z.object({
+const IsObjectInputSchema = lazySchema(() => z.object({
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type IsObjectProcedure = Procedure<IsObjectInput, boolean, { description: string; tags: string[] }>;
 
@@ -186,9 +187,9 @@ interface IsStringInput {
   value?: unknown;
 }
 
-const IsStringInputSchema = z.object({
+const IsStringInputSchema = lazySchema(() => z.object({
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type IsStringProcedure = Procedure<IsStringInput, boolean, { description: string; tags: string[] }>;
 
@@ -213,9 +214,9 @@ interface IsNumberInput {
   value?: unknown;
 }
 
-const IsNumberInputSchema = z.object({
+const IsNumberInputSchema = lazySchema(() => z.object({
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type IsNumberProcedure = Procedure<IsNumberInput, boolean, { description: string; tags: string[] }>;
 
@@ -240,9 +241,9 @@ interface IsBooleanInput {
   value?: unknown;
 }
 
-const IsBooleanInputSchema = z.object({
+const IsBooleanInputSchema = lazySchema(() => z.object({
   value: z.unknown().optional().describe("The value"),
-});
+}));
 
 type IsBooleanProcedure = Procedure<IsBooleanInput, boolean, { description: string; tags: string[] }>;
 
@@ -268,10 +269,10 @@ interface CoerceInput {
   to: "string" | "number" | "boolean" | "array";
 }
 
-const CoerceInputSchema = z.object({
+const CoerceInputSchema = lazySchema(() => z.object({
   value: z.unknown().optional().describe("The value"),
   to: z.enum(["string", "number", "boolean", "array"]).describe("The type to convert to: string, number, boolean or array"),
-});
+}));
 
 type CoerceProcedure = Procedure<CoerceInput, unknown, { description: string; tags: string[] }>;
 

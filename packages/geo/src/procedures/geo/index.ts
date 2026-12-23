@@ -10,3 +10,4 @@ export { geoParseGeoJson, geoParseGeometry, geoParseLatLon } from "./parse.js";
 export { geoLineReference } from "./lineReference.js";
 export { geoWeatherAlerts } from "./weatherAlerts.js";
 export { geoEarthquakes } from "./earthquakes.js";
+export { geoArchivedAlerts } from "./archivedAlerts.js";

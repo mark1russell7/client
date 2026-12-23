@@ -59,11 +59,20 @@ function toJson(value: unknown, tokens: (string | number)[]): JsonValue {
   throw new JsonError("INVALID_YAML", `yaml.parse: the value at "${formatPointer(tokens)}" is not a JSON value`);
 }
 
+/**
+ * The message of a problem without its code frame. The first line of the parser names the problem
+ * and its place. The frame below it repeats the text of the caller, and an error message goes into
+ * the span of the call.
+ */
+function problemMessage(message: string): string {
+  return message.split("\n", 1)[0]!.replace(/:$/, "");
+}
+
 /** The JSON value of one document, or the error of its first problem. */
 function documentValue(document: Document.Parsed, index: number | undefined): JsonValue {
   const label = index === undefined ? "yaml.parse" : `yaml.parse, document ${index}`;
   const problem = document.errors[0];
-  if (problem) throw new JsonError("INVALID_YAML", `${label}: ${problem.message}`);
+  if (problem) throw new JsonError("INVALID_YAML", `${label}: ${problemMessage(problem.message)}`);
   let value: unknown;
   try {
     value = document.toJS({ mapAsMap: true, maxAliasCount: 100 });

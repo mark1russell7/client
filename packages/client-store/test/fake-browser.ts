@@ -36,6 +36,8 @@ export class FakeBrowser {
   readonly via: string[] = [];
   /** A message for which this function gives true goes to no tab: a lost message, or a tab that ignores it */
   drop: ((message: FakeBrowser["sent"][number]) => boolean) | undefined;
+  /** The messages on their way while a test holds them. `deliverHeld()` gives them in their order. */
+  held: (() => void)[] | undefined;
   /** True: the lock manager grants no lock until `resume()` */
   paused = false;
   private readonly channels = new Map<string, Set<FakeChannel>>();
@@ -59,8 +61,16 @@ export class FakeBrowser {
     if (this.drop?.(data as FakeBrowser["sent"][number])) return;
     for (const other of this.channels.get(sender.name) ?? []) {
       if (other === sender) continue;
-      setTimeout(() => other.receive(structuredClone(data)), 0);
+      const give = (): void => other.receive(structuredClone(data));
+      if (this.held) this.held.push(give);
+      else setTimeout(give, 0);
     }
+  }
+
+  /** This method delivers each message that waits, in the order of the messages. Then the channels work as before. */
+  deliverHeld(): void {
+    for (const give of (this.held ?? []).splice(0)) give();
+    this.held = undefined;
   }
 
   request(tab: FakeTab, name: string, options: { readonly signal?: unknown }, callback: (lock: unknown) => Promise<void>): Promise<unknown> {

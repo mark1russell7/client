@@ -49,7 +49,7 @@ describe("bundle-mcp", () => {
       expect(mcpExclude, key).not.toContain(key);
     }
     // These sink procedures are in the registry, but they are not tools. The note writes, the silence writes and the retire change the sink.
-    for (const name of ["traceql", "stitchedTrace", "profiles", "flame", "traceShapeRatchet", "alerts", "serviceGraph", "chartEvents", "coverage", "coverageFloors", "cardinality", "exemplars", "retiredServices", "retireService", "logsPage", "tracesPage", "addNote", "changeNote", "deleteNote", "addSilence", "endSilence"]) {
+    for (const name of ["traceql", "stitchedTrace", "profiles", "flame", "traceShape", "traceShapeRatchet", "alerts", "serviceGraph", "chartEvents", "coverage", "coverageFloors", "cardinality", "exemplars", "retiredServices", "retireService", "logsPage", "tracesPage", "addNote", "changeNote", "deleteNote", "addSilence", "endSilence"]) {
       expect(PROCEDURE_REGISTRY.get(["sink", name])?.handler, name).toBeDefined();
       expect(mcpExclude).toContain(`sink.${name}`);
     }
@@ -146,5 +146,7 @@ describe("bundle-mcp", () => {
       expect(mcpExclude, key).not.toContain(key);
     }
     expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.clearDatabase", "sqlite.snapshot", "sqlite.ensureProjection", "sqlite.quarantine"]));
+    // The pins of impl-mcp-dev do not have them yet
+    expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.checkIntegrityInBackground", "sqlite.hasNoopCheckpoint", "sqlite.setAutocheckpoint", "sqlite.statementFacts"]));
   });
 });

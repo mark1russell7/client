@@ -25,7 +25,7 @@ export const MOVE_CODES = {
   RESERVED_NAME: "The table has a name that is reserved for the catalog.",
   MISSING_TABLE: "A ref field points to a table with no document.",
   MISSING_COLUMN: "A formula reads a column that its table does not have.",
-  BROKEN_RULE: "The catalog breaks one of the rules C1 to C9.",
+  BROKEN_RULE: "The catalog breaks one of its rules, C1 to C9 or S1 to S6.",
   NO_PLACE: "The schema documents have no place for a record or a field of the catalog.",
 } as const;
 

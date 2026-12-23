@@ -8,6 +8,9 @@ import { inferredEffectsOf, isDataDriven, pathToKey, toolHintsOf, untrustedField
 import type { JsonSchema, McpTaskSupport, McpTool, McpToolDefinition, McpToolFilter } from "../types.js";
 import { cachedToolInputSchema, cachedToolOutputSchema } from "../schema/tool-schema.js";
 import { encodePath, sanitizePath } from "./path-encoder.js";
+import { diagnostics } from "@mark1russell7/otel-ts/log";
+
+const log = diagnostics("@procedures/mcp");
 
 // This package's tsconfig only pulls in the `esnext` lib (no DOM/node types),
 // so `console` isn't in the ambient type environment. It always exists at
@@ -262,14 +265,12 @@ export function createToolMap(tools: McpTool[]): Map<string, McpTool> {
     if (existing !== undefined) {
       // Two distinct procedure paths encoded to the same MCP tool name. The
       // Map preserves last-wins semantics (for backward compatibility), but
-      // this silently shadowed a tool before — warn on stderr so the collision
-      // is visible. stderr is used because stdout is reserved for the MCP
-      // stdio protocol stream.
-      console.error(
-        `[mcp] Tool-name collision: "${tool.name}" is produced by both ` +
-          `[${existing.procedurePath.join(", ")}] and ` +
-          `[${tool.procedurePath.join(", ")}]; keeping the latter (last-wins).`
-      );
+      // this silently shadowed a tool before. The log record shows the collision.
+      log.warn("Two procedures give the same tool name, and the map keeps the last one", {
+        "mcp.tool.name": tool.name,
+        "procedure.hidden": pathToKey(existing.procedurePath),
+        "procedure.kept": pathToKey(tool.procedurePath),
+      });
     }
     map.set(tool.name, tool);
   }

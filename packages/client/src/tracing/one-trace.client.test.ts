@@ -15,6 +15,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { W3CTraceContextPropagator } from "@opentelemetry/core";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { Client } from "../client/client.js";
+import type { Message, ResponseItem, Transport } from "../client/types.js";
 import { createProcedure } from "../procedures/define.js";
 import { createRegistry } from "../procedures/module.js";
 import { tracingInterceptor } from "../procedures/interceptors.js";
@@ -181,6 +182,37 @@ describe("one trace for each call, in the HTTP header and in the metadata", () =
     } finally {
       await stop();
     }
+  });
+});
+
+/**
+ * This transport starts its request in `send` itself, and not at the first step of the iterator. The contract of `Transport` permits it:
+ * `send` is a common function that gives an iterable.
+ */
+const eagerTransport = (request: typeof fetch): Transport => ({
+  name: "eager",
+  send<TReq, TRes>(message: Message<TReq>): AsyncIterable<ResponseItem<TRes>> {
+    const answer = request("http://127.0.0.1/api", { method: "POST" });
+    return (async function* () {
+      const payload = (await (await answer).json()) as TRes;
+      yield { id: message.id, status: { type: "success", code: 200 }, payload, metadata: {} };
+    })();
+  },
+  close: async () => undefined,
+});
+
+describe("a transport that starts its request in send", () => {
+  it.each(managers)("starts the request in the span of the call, with an %s", async (_name, manager) => {
+    context.setGlobalContextManager(manager());
+    const requestSpans: Array<string | undefined> = [];
+    const request = (async () => {
+      requestSpans.push(trace.getSpanContext(context.active())?.spanId);
+      return Response.json(7);
+    }) as typeof fetch;
+    const client = new Client(eagerTransport(request));
+    expect(await client.call({ service: "test", operation: "echo" }, {})).toBe(7);
+    const call = (await capture.spans()).find((span) => span.name === "test.echo" && span.kind === SpanKind.CLIENT)!;
+    expect(requestSpans).toEqual([call.spanContext().spanId]);
   });
 });
 

@@ -9,7 +9,7 @@
 import type { DatastoreRow, StoreWrite } from "./adapter.js";
 import type { RowProblem } from "./refusal.js";
 import type { ColumnRecord } from "../catalog/records.js";
-import { acceptsType, cellProblems, isEmpty, type Schema, type TableView } from "./schema.js";
+import { acceptsType, cellProblems, isEmpty, ruleProblems, type Schema, type TableView } from "./schema.js";
 
 /** The reads of the rules. `all` refuses a collection that is too large for the core. */
 export interface RowReads {
@@ -93,7 +93,10 @@ class RowsAfter {
 
 /** The rules that the core holds. The store holds the others, or no program does. */
 export interface CoreRules {
+  /** The types of the columns, and the values that a row must have. */
   readonly values: boolean;
+  /** The rule records of the catalog. */
+  readonly rules: boolean;
   readonly unique: boolean;
   readonly keys: boolean;
 }
@@ -168,8 +171,10 @@ async function uniqueProblems(after: RowsAfter, table: TableView): Promise<RowPr
 export async function checkWrites(schema: Schema, rules: CoreRules, reads: RowReads, batch: readonly { readonly table: TableView; readonly write: StoreWrite }[]): Promise<CheckedWrites> {
   const problems: RowProblem[] = [];
   for (const { table, write } of batch) {
-    if (write.type !== "set" || !rules.values) continue;
-    for (const problem of cellProblems(table, write.row.values)) problems.push({ capability: "values", table: table.record.id, row: write.id, ...problem });
+    if (write.type !== "set") continue;
+    const { values } = write.row;
+    const found = [...(rules.values ? cellProblems(table, values) : []), ...(rules.rules ? ruleProblems(table, values) : [])];
+    for (const problem of found) problems.push({ capability: "values", table: table.record.id, row: write.id, ...problem });
   }
   if (problems.length > 0) return { ok: false, problems };
   const writes = batch.map(({ write }) => write);
@@ -191,11 +196,14 @@ export async function checkWrites(schema: Schema, rules: CoreRules, reads: RowRe
  * can have a cell in the store that breaks the new rule.
  *
  * - A new column has no cells, so it is stricter only with the rule `required`. A unique value or a link needs a cell.
+ * - A column of a new key is stricter, but not when the table had a key over some of the same columns.
  * - A column or a table that comes back is stricter, because no rule held its cells after the drop.
  * - A new type is stricter when it does not accept each cell of the old type.
  */
 function stricterColumns(before: TableView | undefined, after: TableView): Set<string> {
-  const isUnique = (table: TableView, id: string): boolean => table.unique.some((columns) => columns.some((column) => column.id === id));
+  const known = (before?.unique ?? []).map((columns) => columns.map(({ id }) => id));
+  const isNewKey = (columns: readonly ColumnRecord[]): boolean => !known.some((ids) => ids.every((id) => columns.some((column) => column.id === id)));
+  const keyed = new Set(after.unique.filter(isNewKey).flatMap((columns) => columns.map(({ id }) => id)));
   const targetOf = (table: TableView, id: string): string | undefined => table.refs.find(({ column }) => column.id === id)?.target;
   const isStricter = (column: ColumnRecord): boolean => {
     const { id } = column;
@@ -203,7 +211,7 @@ function stricterColumns(before: TableView | undefined, after: TableView): Set<s
     if (before === undefined || was?.dropped) return true;
     if (was === undefined) return column.required === true;
     const isNewLink = targetOf(after, id) !== undefined && targetOf(after, id) !== targetOf(before, id);
-    return !acceptsType(was.type, column.type) || (column.required === true && was.required !== true) || (isUnique(after, id) && !isUnique(before, id)) || isNewLink;
+    return !acceptsType(was.type, column.type) || (column.required === true && was.required !== true) || keyed.has(id) || isNewLink;
   };
   return new Set(after.columns.filter(isStricter).map(({ id }) => id));
 }
@@ -220,12 +228,20 @@ export async function changedRowProblems(before: Schema, after: Schema, known: R
   for (const table of after.byId.values()) {
     const { id, stored: collection } = table.record;
     if (!known.has(id)) continue;
-    const stricter = stricterColumns(before.byId.get(id), table);
+    const old = before.byId.get(id);
+    const stricter = stricterColumns(old, table);
+    // The first check has the rules of the stricter columns. The others are new rules of the other columns and of the full row.
+    const held = new Set((old?.rules ?? []).map(({ text }) => text));
+    const more = rules.rules ? table.rules.filter(({ column, text }) => !held.has(text) && !(column !== undefined && stricter.has(column.id))) : [];
+    if (stricter.size === 0 && more.length === 0) continue;
+    const rows = await reads.all(collection, "values");
+    for (const row of rows) for (const problem of ruleProblems(table, row.values, more)) problems.push({ capability: "values", table: id, row: row.id, ...problem });
     if (stricter.size === 0) continue;
-    const batch = (await reads.all(collection, "values")).map((row) => ({ table, write: { type: "set", collection, id: row.id, row } as const }));
+    const batch = rows.map((row) => ({ table, write: { type: "set", collection, id: row.id, row } as const }));
     const links = table.refs.some(({ column }) => stricter.has(column.id));
-    // The values stop the other rules in one check, so the two parts are two checks. Only a ref column has the other rules.
-    for (const part of [{ values: rules.values, unique: false, keys: false }, { values: false, unique: rules.unique && links, keys: rules.keys && links }]) {
+    const keyed = table.unique.some((columns) => columns.some((column) => stricter.has(column.id)));
+    // The values stop the other rules in one check, so the two parts are two checks. Only a ref column or a key has the other rules.
+    for (const part of [{ values: rules.values, rules: rules.rules, unique: false, keys: false }, { values: false, rules: false, unique: rules.unique && keyed, keys: rules.keys && links }]) {
       const checked = await checkWrites(after, part, reads, batch);
       if (!checked.ok) problems.push(...checked.problems.filter(({ capability, column }) => (column === undefined ? capability === "unique" : stricter.has(column))));
     }

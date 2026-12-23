@@ -28,7 +28,7 @@ import {
 import { llmComplete } from "./procedures/llm/complete.js";
 import { llmStructured, MAX_RETRIES } from "./procedures/llm/structured.js";
 import { llmStream } from "./procedures/llm/stream.js";
-import { DEFAULT_LLM_SETTINGS, type EnvSource, type FetchFunction, type LlmCredential, type LlmSettings } from "./anthropic.js";
+import { DEFAULT_LLM_SETTINGS, MAX_MODEL_ID_CHARS, MODEL_ID, type EnvSource, type FetchFunction, type LlmCredential, type LlmSettings } from "./anthropic.js";
 import { embeddingSettings, llmEmbed, MAX_BATCH, MAX_TEXTS, type EmbeddingOptions, type EmbeddingSettings, type LlmEmbedInput, type LlmEmbedOutput } from "./embeddings.js";
 import { MAX_REQUEST_RETRIES } from "./retry.js";
 import { fetchStep, type FetchStepKind } from "./local/fetch-step.js";
@@ -45,8 +45,8 @@ const requestFields = {
   model: z
     .string()
     .min(1)
-    .max(200)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9._:@/-]*$/, "A model ID")
+    .max(MAX_MODEL_ID_CHARS)
+    .regex(MODEL_ID, "A model ID")
     .optional()
     .describe("The model (default: the model of the module, claude-sonnet-5-5)"),
   maxTokens: z.number().int().min(1).max(64_000).optional().describe("The most tokens of the output, with the thinking (default 16000)"),
@@ -161,9 +161,10 @@ const round = z.number().int().describe("The number of the request whose answer 
 const LlmEmbedInputSchema = z.object({
   texts: z.array(z.string().min(1).max(4_000_000)).min(1).max(MAX_TEXTS).describe("The texts. Each text gets one vector"),
   role: z.enum(["query", "document"]).describe("query: the text of a search. document: a text that a search reads"),
-  prefix: z.string().max(1_000).optional().describe("The text before each text. Many models want a different prefix for each role"),
+  prefix: z.string().max(1_000).optional().describe("The text before each text. Many models want a different prefix for each role (default: the prefix rule of the module for the model, or no prefix)"),
   model: requestFields.model.describe("The embeddings model (default: the model of the module)"),
   dimensions: z.number().int().positive().max(65_536).optional().describe("The count of numbers of each vector, for a model that can give fewer"),
+  encoding: z.enum(["float", "base64"]).optional().describe("The form of the numbers in the answer of the server (default float). base64 makes the answer smaller. The output has numbers in each case"),
   batchSize: z.number().int().min(1).max(MAX_BATCH).optional().describe("The most texts in one request (default 64)"),
   timeoutMs: requestFields.timeoutMs,
   retries: toolFields.retries,
@@ -176,6 +177,7 @@ const LlmEmbedOutputSchema = z.object({
   vectors: z.array(z.array(z.number())).describe("One vector for each text, in the sequence of the texts"),
   inputTokens: z.number().int().describe("The tokens of the input, added over the requests. A server that gives no usage adds 0"),
   requests: z.number().int().describe("The number of requests"),
+  prefix: z.string().optional().describe("The text that a prefix rule of the module put before each text"),
 });
 
 const LlmStreamOutputSchema = z

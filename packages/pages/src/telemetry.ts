@@ -16,7 +16,6 @@
  * - With no SDK, the API does nothing.
  */
 
-import { SpanKind, SpanStatusCode, trace, type Attributes, type Span } from "@opentelemetry/api";
 import { createProcedureTelemetry, OBSERVED_DURATION_BUCKETS, type CallReport as SharedCallReport } from "@procedures/client/observed";
 
 /** The name of the tracer, the meter and the logger of the procedures of the catalog. */
@@ -81,7 +80,7 @@ const telemetry = createProcedureTelemetry<Exclude<PagesOutcome, "error">>({
   failureAttributes: (point) => ({ [PAGES_ATTRIBUTES.method]: point[PAGES_ATTRIBUTES.method], [PAGES_ATTRIBUTES.errorType]: point[PAGES_ATTRIBUTES.errorType] }),
 });
 
-const { errorTypeOf, failureRecord, recordDuration, startedAt } = telemetry;
+const { errorTypeOf, failureRecord, observedPart } = telemetry;
 
 /**
  * This function observes one call of a procedure in an active span. It records the duration in the histogram, and a log
@@ -103,7 +102,7 @@ export const observed = <T>(method: string, run: () => T | Promise<T>, report?: 
  */
 export function observedSource<T>(kind: string, run: (cache: (state: "hit" | "miss") => void) => Promise<T>): Promise<T> {
   const attributes = { [PAGES_ATTRIBUTES.sourceKind]: kind };
-  return observedPart(PAGES_SOURCE_SPAN, attributes, "The read of a source of a page failed", (span) => {
+  return observedPart({ name: PAGES_SOURCE_SPAN, attributes, words: "The read of a source of a page failed" }, (span) => {
     span.setAttribute(PAGES_ATTRIBUTES.sourceCache, "none");
     return run((state) => span.setAttribute(PAGES_ATTRIBUTES.sourceCache, state));
   });
@@ -113,37 +112,9 @@ export function observedSource<T>(kind: string, run: (cache: (state: "hit" | "mi
  * This function observes one call of the store of the pages in an active child span, with one point of the store
  * histogram. The span, the point and the log record have the function of the store and no id, no document and no message.
  */
-export async function observedStore<T>(operation: string, run: () => Promise<T>): Promise<T> {
-  const started = startedAt();
+export function observedStore<T>(operation: string, run: () => Promise<T>): Promise<T> {
   const attributes = { [PAGES_ATTRIBUTES.storeOperation]: operation };
-  let outcome: Attributes = { [PAGES_ATTRIBUTES.outcome]: "ok" };
-  try {
-    return await observedPart(PAGES_STORE_SPAN, attributes, "A call of the store of the pages failed", run);
-  } catch (error) {
-    outcome = { [PAGES_ATTRIBUTES.outcome]: "error", [PAGES_ATTRIBUTES.errorType]: errorTypeOf(error) };
-    throw error;
-  } finally {
-    recordDuration(PAGES_STORE_DURATION, started, { ...attributes, ...outcome });
-  }
-}
-
-/** This function runs one part of a call in an active child span. A failure gives the status ERROR and a log record. */
-async function observedPart<T>(name: string, attributes: Attributes, words: string, run: (span: Span) => Promise<T>): Promise<T> {
-  return trace.getTracer(PAGES_SCOPE).startActiveSpan(name, { kind: SpanKind.INTERNAL, attributes }, async (span) => {
-    try {
-      const value = await run(span);
-      span.setAttribute(PAGES_ATTRIBUTES.outcome, "ok");
-      return value;
-    } catch (error) {
-      const errorType = errorTypeOf(error);
-      span.setStatus({ code: SpanStatusCode.ERROR, message: errorType });
-      span.setAttributes({ [PAGES_ATTRIBUTES.errorType]: errorType, [PAGES_ATTRIBUTES.outcome]: "error" });
-      failureRecord(`${words}: ${errorType}`, { ...attributes, [PAGES_ATTRIBUTES.errorType]: errorType });
-      throw error;
-    } finally {
-      span.end();
-    }
-  });
+  return observedPart({ name: PAGES_STORE_SPAN, attributes, words: "A call of the store of the pages failed", histogram: PAGES_STORE_DURATION }, run);
 }
 
 /** This function records the failure of the question for the workspaces of a source. The record has no message of the error. */

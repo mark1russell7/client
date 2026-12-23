@@ -262,6 +262,7 @@ Check if a default connection exists.
 | `mongo.collections.list` | Lists the collections of the database. | `filter` |
 | `mongo.collections.create` | Makes a collection, capped or with a validator. | `name`, `options` |
 | `mongo.collections.drop` | Removes a collection. | `name` |
+| `mongo.collections.moveSequence` | Moves a stopped collection of a document storage to a counter for each partition. | `confirm`, `counters`, `writeLeaseMs` |
 | `mongo.collections.stats` | Gives the count, the sizes and the indexes of a collection. | |
 | `mongo.documents.find` | Finds documents, with a projection, a sort and pages. | `query`, `projection`, `sort`, `page`, `limit` |
 | `mongo.documents.get` | Gives one document by its id. | `id` |
@@ -679,15 +680,26 @@ server.usePartitions("notes", { storageOf: (partition) => notes.forPartition(par
 - **The change log.** Each write gets the next number of the sequence of the collection, and a delete leaves a tombstone. `getChangesSince()` thus gives the exact changes and deletes. A version of another epoch, or a version before the oldest dropped tombstone, gives a full result.
 - **The versions.** `versionOf(id)` gives the number of the last write of an item.
   - With `versionField: "_version"`, each read gives the item with its version in that field: `get`, `query`, the change log and the answer of `patch`. So the item and its version come from one read.
+  - A `patch` keeps the fields that another process writes at the same time. A patch of an item that went gives `undefined`.
   - The field is read only. A write leaves it out, and the stored document does not have it. An old document gives `0`.
   - `set`, `setBatch` and `delete` then test an expected version against the number of the last write, in one step with the write.
   - `aggregate()` and `decodeStoredDocument()` read the stored documents, so they do not give the field.
 - **The queries.** `query()` sends the equality of a string, a number or a boolean, and `$in` of them, to MongoDB as a filter. `queryEntries()` of the core then gives the exact result, so a query gives the result of the reference.
 - **A counter for each partition.** With `sequence: "partition"`, the writes of two partitions share no document, so they do not wait for each other. The numbers of two partitions can be equal. A store reads only its partition, so the numbers stay in order in each partition.
   - Give the same `sequence` to each store of a collection, and to the storage of a view target. A store refuses a collection that has the other sequence, with a clear error.
-  - Use the option only for a new collection. A store with the option refuses a collection with numbers on its counter of the collection. Thus a live collection gains nothing. Its move is a step with all processes stopped.
+  - A store with the option takes a new collection at once. It refuses a collection with numbers on its counter of the collection, until the move of the next section.
   - One partition keeps the limit of one collection with the default. The stated limit of a partition is 200 writes a second.
   - The gain is for the other partitions: a burst of one tenant does not hold the writes of the other tenants. The measured numbers of the two forms are below, at the stated write limit.
+- **The move of a live collection.** `moveToPartitionSequence()` moves a collection from one counter to a counter for each partition. There is no rolling move.
+  1. Stop each process that writes to the collection or reads its change log. Each process must have this version of the package, or a later one, at its next start.
+  2. Call `await store.moveToPartitionSequence()` one time, on a store with `sequence: "partition"`. The procedure `mongo.collections.moveSequence` with `confirm: true` does the same.
+  3. Start the processes with `sequence: "partition"` on each store of the collection.
+  - The move is one atomic step on the counter of the collection. It changes no item, so its time does not grow with the collection. A second call changes nothing.
+  - The numbers of each partition go on above the last number of the collection. So a version of an item never comes a second time.
+  - Each partition gets a new epoch. A reader with a version from before the move gets a full result, so it loses no write.
+  - A write in its lease stops the move with a clear error, and nothing changes. That write comes from a process that still writes, or that stopped less than one lease ago. Wait for the lease, then call the method again.
+  - A process that stayed on one counter gets a clear error at its next read or write.
+  - The store cannot see a write that takes longer than its lease. That write gets an error after the move, but its documents can be in the collection. A reader that got its full result before does not get them. So make sure that each process is stopped.
 - **Several writers.** On a replica set, a write takes its numbers and writes in one transaction. On a single server, a watermark keeps the log exact. Each write keeps its numbers pending until it ends, and a version stops below the lowest pending number. A write that ends after its lease moves its documents to new numbers.
 - **The cases that stay on a single server.** A process that stops between a late write and the move of its documents leaves that change below the watermark. A reader that passed those numbers does not get the change. And a precondition (`expectedVersion`) of a document without `_seq` has the guard `{ _seq: { $exists: false } }`: a writer outside the storage between the test and the write is not seen. On a replica set, the test and the write are one transaction, and these cases do not occur.
 - **The partitions.** An id cannot have the character U+001F, and each write filter has the partition. A write cannot change a document of another partition.

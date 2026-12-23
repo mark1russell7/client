@@ -18,6 +18,10 @@ name: Stream cost
 # The suite `tenant-partition` is the gate of a counter and a write queue for each partition (roadmap CLI-96).
 # The suite `live-stall` gives the replies of the store with a subscriber, under and over the service rate (roadmap
 # CLI-102). The suite `live-bound` gives the same store with an in-flight bound on the writes of the host (roadmap CLI-132).
+# The suite `slow` gives the time of a change in a normal partition beside 0, 1, 32 and 100 slow partitions.
+# The suite `delete` gives the cost of a delete with no pre-image, with a pre-image and with a rule (roadmap CLI-98).
+# The suite `tenant-forms` offers more until a form of the numbers stops keeping up. The suite `tenant-rule`
+# tests with two writer processes and one reader that a reader misses no write, for each form and in a rolling release.
 #
 # Only a dispatch starts the workflow, and no ruleset needs its checks. It only reports, except for the
 # objective of the suite `read-bound` and the suite `gate` with `enforce`.
@@ -40,6 +44,19 @@ on:
           - tenant-separate
           - tenant-first
           - tenant-partition
+          - tenant-forms
+          - tenant-forms-first
+          - tenant-bound
+          - tenant-bound-size
+          - tenant-bound-id
+          - tenant-burst
+          - tenant-burst-warm
+          - tenant-burst-pool
+          - tenant-pool-cost
+          - tenant-order
+          - tenant-rule
+          - slow
+          - delete
           - live-stall
           - live-bound
         default: stream
@@ -198,7 +215,7 @@ jobs:
       - name: Test the rules of the tenant bench
         if: startsWith(inputs.suite, 'tenant')
         working-directory: packages/client-mongo
-        run: node node_modules/vitest/vitest.mjs run bench/tenant-reading.test.ts bench/tenant-cases.test.ts bench/tenant-copies.test.ts bench/tenant-jobs.test.ts bench/tenant-server.test.ts bench/tenant-spread.test.ts
+        run: node node_modules/vitest/vitest.mjs run bench/tenant-reading.test.ts bench/tenant-cases.test.ts bench/tenant-copies.test.ts bench/tenant-form-copies.test.ts bench/tenant-jobs.test.ts bench/tenant-server.test.ts bench/tenant-spread.test.ts
       - name: Hold the stated delay on the connection to MongoDB
         if: ${{ inputs.mongo_delay_ms != '0' }}
         env:
@@ -268,12 +285,19 @@ jobs:
           status=0
           node --import tsx "bench/$SUITE-report.ts" --jobs bench-out --out "$SUITE-report.json" --run "$RUN" $ENFORCE ${DELAY:+--delay "$DELAY"} || status=$?
           { echo "Prediction: $PREDICTION"; echo '```json'; cat "$SUITE-report.json" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # The candidate limits of the partition gate row for each CPU model (CLI-96). Only a commit changes the frozen file.
+          if [ "$SUITE" = tenant-partition ]; then
+            node --import tsx bench/partition-candidates.ts --jobs bench-out --out partition-candidates.json || status=$?
+            { echo '```json'; cat partition-candidates.json || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "status=$status" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: ${{ inputs.suite }}-cost-report
-          path: packages/client-mongo/${{ inputs.suite }}-report.json
+          path: |
+            packages/client-mongo/${{ inputs.suite }}-report.json
+            packages/client-mongo/partition-candidates.json
           if-no-files-found: warn
       - name: The verdict
         env:

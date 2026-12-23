@@ -1,0 +1,30 @@
+{
+  "home": "@mark1russell7/netdiag",
+  "entry": ".",
+  "namespace": [
+    "netdiag"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    }
+  },
+  "entries": [
+    {
+      "entry": "./tools",
+      "namespace": [
+        "netdiag",
+        "tools"
+      ],
+      "manifest": "src/manifests/tools.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    }
+  ]
+}

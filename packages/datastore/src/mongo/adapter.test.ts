@@ -6,6 +6,7 @@
 
 import type { MongoClient } from "mongodb";
 import { describe, expect, it } from "vitest";
+import type { Catalog, ColumnRecord } from "../catalog/index.js";
 import { adapterProblems, CAPABILITY_IDS, type StoreAdapter } from "../contract/index.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
 import { MONGO_REPLICA_CAPABILITIES, MONGO_SINGLE_CAPABILITIES, MONGO_SYSTEM, mongoAdapter, mongoCapabilities, mongoIndexes, REPLICA_SET } from "./index.js";
@@ -42,9 +43,9 @@ function stubClient(hello: Record<string, unknown>, indexes: Record<string, stri
 }
 
 describe("the capability lists of the MongoDB adapter", () => {
-  it("differ in three lines, and each line of a replica set that the single server does not have needs a replica set", () => {
+  it("differ in the lines of a batch, of a change of the catalog and of the feed, and each line of a replica set that the single server does not have needs a replica set", () => {
     const changed = CAPABILITY_IDS.filter((id) => JSON.stringify(MONGO_REPLICA_CAPABILITIES[id]) !== JSON.stringify(MONGO_SINGLE_CAPABILITIES[id]));
-    expect(changed).toEqual(["commit", "keys", "feed"]);
+    expect(changed).toEqual(["commit", "keys", "one-container", "feed", "define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-index", "define-rule", "define-link"]);
     for (const id of changed) {
       expect(MONGO_REPLICA_CAPABILITIES[id].needs).toBe(REPLICA_SET);
       expect(MONGO_SINGLE_CAPABILITIES[id].level).toBe("none");
@@ -55,7 +56,7 @@ describe("the capability lists of the MongoDB adapter", () => {
   });
 
   it("have one good line for each capability, with the methods of the adapter", () => {
-    const methods = { system: MONGO_SYSTEM, collection: () => undefined as never, write: async () => [], versionOf: () => "v", close: async () => undefined };
+    const methods = { system: MONGO_SYSTEM, collection: () => undefined as never, write: async () => [], versionOf: () => "v", documents: () => undefined as never, close: async () => undefined };
     const replica: StoreAdapter = { ...methods, capabilities: MONGO_REPLICA_CAPABILITIES, observe: () => () => undefined };
     const single: StoreAdapter = { ...methods, capabilities: MONGO_SINGLE_CAPABILITIES };
     expect(adapterProblems(replica)).toEqual([]);
@@ -76,6 +77,23 @@ describe("the unique indexes of a catalog", () => {
         partialFilterExpression: { "values.s_left": { $type: "string" }, "values.s_right": { $type: "string" } },
       },
     ]);
+  });
+
+  it("give one index to each key of a table, with the type of each column", () => {
+    const people = CONTRACT_CATALOG.tables[0]!;
+    const column = (name: string, type: string): ColumnRecord => ({ id: `col-${name.padEnd(10, "0")}`, table: people.id, name, stored: `s_${name}`, type, order: 90 });
+    const withKey = (type: string): Catalog => ({
+      ...CONTRACT_CATALOG,
+      columns: [...CONTRACT_CATALOG.columns, column("code", "text"), column("part", type)],
+      keys: [{ id: "key-0000000001", container: people.id, name: "code_part", fields: [column("code", "text").id, column("part", type).id] }],
+    });
+    const own = (type: string) => mongoIndexes(withKey(type)).find(({ name }) => name.includes("s_code"));
+    const index = (name: string, type: string) => ({ collection: people.stored, name, key: { "values.s_code": 1, "values.s_part": 1 }, partialFilterExpression: { "values.s_code": { $type: "string" }, "values.s_part": { $type: type } } });
+    expect(own("date")).toEqual(index("ux:s_code:s_part", "string"));
+    expect(own("number")).toEqual(index("ux:s_code:s_part(number)", "number"));
+    expect(own("yes-no")).toEqual(index("ux:s_code:s_part(bool)", "bool"));
+    // A list has one entry in an index for each item, so two different lists can break the key.
+    expect(() => mongoIndexes(withKey("json"))).toThrow(expect.objectContaining({ code: "BAD_CATALOG", message: expect.stringContaining("the type json") }));
   });
 
   it("refuse a stored name that a path of MongoDB cannot hold", () => {

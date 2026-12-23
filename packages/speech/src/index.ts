@@ -10,8 +10,12 @@ export {
   SpeechModelMissingError,
   modelFileName,
   modelCandidates,
+  findModel,
   requireModel,
+  findSpeechEngine,
   type FindModelOptions,
+  type FindSpeechEngineOptions,
+  type SpeechEngineFiles,
 } from "./programs.js";
 export { createSpeechRunner, DEFAULT_TIMEOUT_MS, type SpeechHostOptions, type SpeechRunner, type TranscribeRun, type TranscribeResult } from "./run.js";
 export { speechTranscribe, DEFAULT_MODEL } from "./procedures/speech/transcribe.js";

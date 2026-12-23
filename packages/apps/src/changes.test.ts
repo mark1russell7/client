@@ -14,11 +14,12 @@ import { seedOf, seedsFrom } from "@mark1russell7/rigor-generators";
 import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorphic";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { HEALTH } from "../test/code-samples.js";
 import { APP_CHANGE_LIMIT, APP_CHANGES, APP_LIST_LIMIT, APP_VALUE_LIMIT, applyAppChanges, diffApps, emptyApp, inverseOf, isAppChange, readAppChange, readAppDoc, RENAMED_LISTS, type AppChange, type AppChangeProblem } from "./changes.js";
 import { checkApp } from "./check.js";
 import { AppsError } from "./errors.js";
 import { SHAPE_VERSION_LIMIT } from "./schema.js";
-import type { AppManifest, AppOperation, AppPowers, AppShape } from "./types.js";
+import type { AppComponent, AppManifest, AppOperation, AppOwnProcedure, AppPowers, AppShape } from "./types.js";
 
 const SEEDS = seedsFrom(process.env["SEED"], [seedOf("apps: the change algebra") | 0]);
 
@@ -79,8 +80,26 @@ const powersArb: fc.Arbitrary<AppPowers> = fc.record(
   { pages: shapeLine, versions: shapeLine, search: shapeLine, events: shapeLine, schedules: fc.uniqueArray(fc.constantFrom(...OPERATIONS), { minLength: 1, maxLength: 2 }), exchange: shapeLine },
   { requiredKeys: [] },
 ) as fc.Arbitrary<AppPowers>;
+const componentArb: fc.Arbitrary<AppComponent> = fc.record(
+  {
+    name: fc.constantFrom("card", "chart"),
+    title: textArb("Card", "Chart"),
+    module: fc.constantFrom("parts/card.ts", "parts/chart.ts"),
+    export: fc.constant("part"),
+    schema: fc.constantFrom({ type: "object" }, {}),
+    props: fc.constantFrom({}, { size: 1 }),
+    data: fc.constantFrom(...OPERATIONS),
+    on: fc.dictionary(fc.constantFrom("open", "check"), fc.constantFrom(...OPERATIONS), { maxKeys: 2, noNullPrototype: true }),
+  },
+  { requiredKeys: ["name", "module", "export", "schema"] },
+);
+const procedureArb: fc.Arbitrary<AppOwnProcedure> = fc.record({ name: fc.constantFrom(...OPERATIONS), module: fc.constantFrom("parts/a.ts", "parts/b.ts"), export: fc.constant("make"), calls: fc.uniqueArray(fc.constantFrom("datastore.rows", "datastore.query"), { maxLength: 2 }) });
+/** A list of code parts. No item gives no list, because an empty list has a problem of form. */
+const codeList = <T extends { readonly name: string }>(items: readonly T[]): readonly T[] | undefined => (items.length === 0 ? undefined : unique(items, (item) => item.name));
 const manifestArb: fc.Arbitrary<AppManifest> = fc
   .record({
+    components: fc.array(componentArb, { maxLength: 2 }).map(codeList),
+    procedures: fc.array(procedureArb, { maxLength: 3 }).map(codeList),
     schema: fc.option(fc.constantFrom(...SCHEMAS), { nil: undefined }),
     title: textArb("Stock", "Parts"),
     owner: fc.constantFrom("ann", "bo"),
@@ -107,6 +126,8 @@ const manifestArb: fc.Arbitrary<AppManifest> = fc
       needs: { powers: parts.powers, apps: parts.apps, ...(parts.rights === undefined ? {} : { rights: parts.rights }) },
       history: { keepDays: parts.keepDays },
       lifecycle: { ...(parts.install === undefined ? {} : { install: parts.install }), upgrades: unique(parts.upgrades, (upgrade) => `${upgrade.shape}@${upgrade.from}`).map((upgrade) => ({ ...upgrade, to: upgrade.from + 1 })), remove: "archive" },
+      ...(parts.components === undefined ? {} : { components: parts.components }),
+      ...(parts.procedures === undefined ? {} : { procedures: parts.procedures }),
     }),
   );
 
@@ -212,7 +233,7 @@ describe.each(SEEDS)("the change algebra of an app, seed %i", (seed) => {
   it("(b) reads each manifest that checkApp finds no fault of form in", () => {
     fc.assert(
       fc.property(manifestArb, (manifest) => {
-        const form = checkApp(manifest).problems.filter((problem) => problem.code === "schema");
+        const form = checkApp(manifest).problems.filter((problem) => problem.code === "schema" || problem.code === "code-form");
         expect(form).toEqual([]);
         expect(good(readAppDoc(manifest))).toEqual(manifest);
       }),
@@ -266,6 +287,34 @@ describe("the changes of an app", () => {
     const renamed = good(applyAppChanges(STOCK, [{ op: "rename", list: "operations", from: "orders.weekly", to: "orders.each-week" }]));
     expect(renamed.needs.powers.schedules).toEqual(["orders.each-week"]);
     expect(checkApp(renamed).ok).toBe(true);
+  });
+
+  it("renames an operation in its procedure, and in the data and the events of each component", () => {
+    const rename: AppChange = { op: "rename", list: "operations", from: "health.read", to: "health.check" };
+    const renamed = good(applyAppChanges(HEALTH, [rename]));
+    expect(renamed.procedures).toEqual([{ ...HEALTH.procedures![0], name: "health.check" }]);
+    expect(renamed.components).toEqual([{ ...HEALTH.components![0], data: "health.check", on: { check: "health.check" } }]);
+    expect(checkApp(renamed)).toEqual({ ok: true, problems: [] });
+    expect(good(applyAppChanges(renamed, inverseOf([rename])))).toEqual(HEALTH);
+  });
+
+  it("adds the first code part with its list, and removes the list with the last code part", () => {
+    const { components, procedures, ...plain } = HEALTH;
+    const added = diffApps(plain, HEALTH);
+    expect(added.map((change) => APP_CHANGES.changeText(change, plain))).toEqual(['Add the component "health-card".', 'Add the procedure "health.read".']);
+    expect(good(applyAppChanges(plain, added))).toEqual(HEALTH);
+    expect(good(applyAppChanges(HEALTH, inverseOf(added)))).toEqual(plain);
+    expect(Object.keys(good(applyAppChanges(HEALTH, inverseOf(added))))).not.toContain("components");
+  });
+
+  it("reads a manifest with code parts, and refuses a bad form and an empty list", () => {
+    expect(good(readAppDoc(HEALTH))).toEqual(HEALTH);
+    // The schema of a component can have a problem in the middle of a history, as each other problem that is not of the form.
+    const badSchema = { ...HEALTH, components: [{ ...HEALTH.components![0], schema: { type: "no-type" } }] };
+    expect(good(readAppDoc(badSchema))).toEqual(badSchema);
+    expect(readAppDoc({ ...HEALTH, components: [{ ...HEALTH.components![0], script: "x" }] })).toMatchObject({ tag: "err", error: [{ pointer: "/components/0/script" }] });
+    expect(readAppDoc({ ...HEALTH, procedures: [] })).toMatchObject({ tag: "err", error: [{ pointer: "/procedures" }] });
+    expect(() => diffApps(HEALTH, { ...HEALTH, procedures: [] })).toThrow(/The second manifest has no diff\. At "\/procedures": The list is empty/);
   });
 
   it("sets and removes a power line and the rights as single fields", () => {

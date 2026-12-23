@@ -110,6 +110,21 @@ describe("the apply rule of a live query", () => {
     expect(liveOpening(source, 2)).toEqual([{ type: "caught-up", position: 2 }]);
   });
 
+  it("gives a reset for a position of another log, and none when a side has no log name", () => {
+    const source = memoryLiveSource({ log: "two" });
+    source.write({ type: "set", id: "a", values: {} });
+    expect(liveOpening(source, 0, "one")).toEqual([{ type: "reset", reason: "ahead" }, { type: "snapshot", position: 1, log: "two", rows: [{ id: "a", version: 1, values: {} }] }, { type: "caught-up", position: 1 }]);
+    expect(liveOpening(source, 0, "two")[0]?.type).toBe("changes");
+    expect(liveOpening(source, 0)[0]?.type).toBe("changes");
+    expect(liveOpening(memoryLiveSource(), 0, "one")).toEqual([{ type: "caught-up", position: 0 }]);
+  });
+
+  it("moves the position of a reader over a write that does not change the query", () => {
+    const source = memoryLiveSource({ admits: () => false });
+    source.write({ type: "set", id: "a", values: {} });
+    expect(liveOpening(source, 0)).toEqual([{ type: "changes", from: 0, position: 1, rows: [], out: [] }, { type: "caught-up", position: 1 }]);
+  });
+
   it("drops the mark of a row that left, at a snapshot after it", () => {
     const state = emptyLiveState();
     applyLiveMessage(state, { type: "snapshot", position: 1, rows: [{ id: "a", version: 1, values: {} }] });

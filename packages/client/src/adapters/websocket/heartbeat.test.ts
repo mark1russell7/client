@@ -8,6 +8,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { createServer, type Server as HttpServer } from "node:http";
 import { createServer as createTcpServer, type Server as TcpServer, type Socket } from "node:net";
 import type { AddressInfo } from "node:net";
+import { fakeClock, type FakeClock } from "@mark1russell7/service/testing";
 import { WebSocket as WsClient, WebSocketServer } from "ws";
 import { Server } from "../../server/server.js";
 import { WebSocketTransport, reconnectDelay } from "./client/transport.js";
@@ -156,10 +157,10 @@ describe("a dropped socket (finding of R36)", () => {
 });
 
 describe("the heartbeat of the server", () => {
-  async function startServer(heartbeat: { interval: Duration; misses: number }) {
+  async function startServer(heartbeat: { interval: Duration; misses: number }, clock?: FakeClock) {
     const rpc = new Server();
     const http: HttpServer = createServer();
-    const wsServer = new WebSocketServerTransport(rpc, { server: http, path: "/ws", heartbeat });
+    const wsServer = new WebSocketServerTransport(rpc, { server: http, path: "/ws", heartbeat, clock });
     await wsServer.start();
     await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", () => resolve()));
     let disconnects = 0;
@@ -168,7 +169,7 @@ describe("the heartbeat of the server", () => {
       await wsServer.stop();
       await new Promise<void>((resolve) => http.close(() => resolve()));
     });
-    return { url: `ws://127.0.0.1:${(http.address() as AddressInfo).port}/ws`, disconnects: () => disconnects };
+    return { url: `ws://127.0.0.1:${(http.address() as AddressInfo).port}/ws`, disconnects: () => disconnects, stop: () => wsServer.stop() };
   }
 
   it("closes a connection that does not answer its pings", async () => {
@@ -178,6 +179,25 @@ describe("the heartbeat of the server", () => {
     cleanups.push(() => silent.terminate());
     await new Promise((resolve) => silent.once("open", resolve));
     await waitFor(() => server.disconnects() === 1, 1000);
+  });
+
+  it("beats on the grid of its clock, and leaves no timer after the stop", async () => {
+    const clock = fakeClock();
+    const server = await startServer({ interval: ms(60_000), misses: 100 }, clock);
+    const client = new WsClient(server.url);
+    let pings = 0;
+    client.on("ping", () => pings++);
+    cleanups.push(() => client.terminate());
+    await new Promise((resolve) => client.once("open", resolve));
+    await clock.advance(59_999);
+    await sleep(20);
+    expect(pings).toBe(0);
+    await clock.advance(1);
+    await waitFor(() => pings === 1);
+    await clock.advance(120_000);
+    await waitFor(() => pings === 3);
+    await server.stop();
+    expect(clock.pending).toBe(0);
   });
 
   it("keeps a connection that answers", async () => {

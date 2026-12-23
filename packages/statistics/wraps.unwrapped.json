@@ -1,0 +1,26 @@
+{
+  "homes": {
+    "@mark1russell7/rigor-statistics": {
+      "bootstrapSeparable": {
+        "kind": "object-input",
+        "reason": "Its model is an object with the method design."
+      },
+      "fitSeparable": {
+        "kind": "object-input",
+        "reason": "Its model is an object with the method design."
+      },
+      "heldOutSeparable": {
+        "kind": "object-input",
+        "reason": "Its model is an object with the method design."
+      },
+      "rankSeparable": {
+        "kind": "object-input",
+        "reason": "Each of its models is an object with the method design."
+      },
+      "survivalDraw": {
+        "kind": "object-input",
+        "reason": "Its source of random numbers is an object with the method next."
+      }
+    }
+  }
+}

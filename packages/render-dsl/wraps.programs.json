@@ -1,0 +1,53 @@
+{
+  "programs": [
+    {
+      "name": "text-of-a-render-formula",
+      "description": "The text of a render formula from its parts. The program builds the document of the formula, and it evaluates nothing.",
+      "program": {
+        "$proc": [
+          "render",
+          "dsl",
+          "formatExpr"
+        ],
+        "input": {
+          "e": {
+            "$proc": [
+              "render",
+              "dsl",
+              "app"
+            ],
+            "input": {
+              "op": "*",
+              "args": [
+                {
+                  "$proc": [
+                    "render",
+                    "dsl",
+                    "ref"
+                  ],
+                  "input": {
+                    "path": [
+                      "box",
+                      "width"
+                    ]
+                  }
+                },
+                {
+                  "$proc": [
+                    "render",
+                    "dsl",
+                    "lit"
+                  ],
+                  "input": {
+                    "value": 2
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "result": "box.width * 2"
+    }
+  ]
+}

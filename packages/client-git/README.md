@@ -1292,6 +1292,26 @@ const output = await git(["status", "--porcelain=v1", "-z", "--untracked-files=a
 const untracked = parsePorcelainV1(output).filter((entry) => entry.status === "untracked");
 ```
 
+### The protocol of a credential helper
+
+git starts a credential helper with `get`, `store` or `erase`, and writes the description of a credential to its stdin.
+
+- `parseCredentialRequest(text)` reads that text. It leaves out each attribute that it does not know.
+- `formatCredential(credential)` writes the answer. It refuses a value with a line end, because that value can add an attribute.
+- A `GitCredentialError` names the line or the attribute. Its message holds no value, because a value can be a secret.
+- The two functions are plain functions and not procedures: a call record of a procedure can keep its input.
+
+```typescript
+import { formatCredential, parseCredentialRequest } from "@procedures/git";
+import { text } from "node:stream/consumers";
+
+if (process.argv[2] === "get") {
+  const { host, path } = parseCredentialRequest(await text(process.stdin));
+  const { token, expiresAt } = await tokenFor(host, path); // your own source of tokens
+  process.stdout.write(formatCredential({ username: "x-access-token", password: token, passwordExpiryUtc: expiresAt }));
+}
+```
+
 ### The facts of git from its files, with no process
 
 The entry `@procedures/git/repo-files` reads the facts of a repository from the files of git, with no git process. A scan of many working trees thus starts no process for each tree. The reads are synchronous, through a `GitFileAccess`. `nodeGitFileAccess()` reads the local disk.

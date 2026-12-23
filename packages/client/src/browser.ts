@@ -479,6 +479,8 @@ export {
   explainInvocation,
   checkEffects,
 } from "./procedures/capability.js";
+// The names of the resources and their order: `network` covers `network:<origin>`
+export { coversResource, permitsResource, meetResource, joinResource, overlapsResource, networkResource } from "./procedures/resources.js";
 export { PURE_EFFECTS, REGISTRY_READ_EFFECTS, withEffects, INFERRED_EFFECTS_METADATA_KEY, inferredEffectsOf, effectsValue } from "./procedures/effects.js";
 // The resource model of a procedure and the leases of its commands
 export { JOB_ATTRIBUTES, JOB_KINDS, JOB_LEASE_METADATA_KEY, checkJobLease, headroomLease, jobCallOf, jobLeaseInterceptor, jobLeaseOf, jobModelOf, leasedCommand } from "./procedures/job.js";
@@ -583,7 +585,10 @@ export type {
   TracingInterceptorOptions,
   InvocationSpan,
   ProcedureMetrics,
+  RequestMetrics,
+  ChainMetrics,
   MetricsInterceptor,
+  MetricsInterceptorOptions,
 } from "./procedures/interceptors.js";
 
 // The policy of a host (roadmap 2.3): one builder for the MCP server, the server CLI and mark
@@ -710,6 +715,8 @@ export {
   validateSchemaAsync,
   jsonSchemaOf,
   isStandardSchema,
+  builtSchema,
+  lazySchema,
   describeIssues,
   workspaceInput,
   WORKSPACE_KEYWORD,

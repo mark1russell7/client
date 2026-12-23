@@ -1,0 +1,179 @@
+{
+  "home": "@mark1russell7/highways",
+  "entry": ".",
+  "namespace": [
+    "highways"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "adamRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "annealingRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "attractionRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "canalRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "cornersRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "nudgeRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "portfolioRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "repelRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "rerouteRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "seamsRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "sectionsRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "sharedRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "springsRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "tightRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "trunksRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "asRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "highwayRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "highwayRouterStrategy": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "stepRouterStrategy": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "runPipeline": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "checkOptions": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "memberStrategy": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "portfolioMember": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "approvedLinks": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "boxPush": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "channelWidth": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "distancesFrom": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "divideHighway": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "fdebLines": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "firstLines": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "freeLines": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "kdeebLines": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "laneRoom": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "meshWaypoints": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "mlsebLines": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "outOfBoxes": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "passesThrough": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "sbebLines": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "seamGraph": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "shapeSkeleton": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "streetEdges": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "tracePlan": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "waypointWay": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "withLaneRoom": {
+        "exempt": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "findStrategy": {
+        "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      },
+      "getStrategy": {
+        "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      },
+      "listStrategies": {
+        "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      },
+      "listOptions": {
+        "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      },
+      "optionDefaults": {
+        "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      },
+      "strategyOfKey": {
+        "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      },
+      "keyOfStrategy": {
+        "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      },
+      "highwayRouters": {
+        "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      },
+      "routersOf": {
+        "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      },
+      "stepRouters": {
+        "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      }
+    }
+  },
+  "pure": true
+}
