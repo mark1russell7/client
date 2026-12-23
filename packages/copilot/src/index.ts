@@ -1,6 +1,6 @@
 /**
- * A copilot for an app. Each person has one AI session that reads the records of the host with the rights of the person,
- * streams its answers, and proposes changes that the person keeps or drops.
+ * A copilot for an app. Each person has one AI session that reads the records of the host with the rights of the person.
+ * It streams its answers, and it proposes changes that the person keeps or drops.
  *
  * - `Copilot` is the engine, and `copilotProcedures` gives its procedures. `CopilotOptions` has all that a host gives.
  * - `ProcedureTools` lets the model read the procedures of the host. `readTool` and `proposalTool` make the tools of the host.
@@ -16,6 +16,7 @@ export { KIND_WORDS, kindOfType } from "./file-limits.js";
 export * from "./files.js";
 export * from "./host.js";
 export { HISTORY_LIMITS } from "./keeper.js";
+export * from "./memory.js";
 export * from "./prestart.js";
 export * from "./procedure-tools.js";
 export * from "./procedures.js";

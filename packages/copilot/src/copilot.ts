@@ -1,5 +1,5 @@
 /**
- * The copilot of a host: an AI session of each person that reads the records of the host with the rights of the person, answers, and proposes changes.
+ * The copilot of a host: an AI session of each person. It reads the records of the host with the rights of the person, answers, and proposes changes.
  *
  * - `copilot.say` streams the answer of the warm session of the person. The broker of broker.ts holds one session for each person,
  *   shared by all the tabs.
@@ -29,7 +29,8 @@ import type { Capability, Principal, ProcedureContext } from "@procedures/client
 import { sha256Hex } from "@mark1russell7/rigor-generators";
 import { errorMessage } from "@mark1russell7/text";
 import { CopilotActions, type ActionDraft, type ChangeDraft, type CopilotAction, type CopilotActInput, type CopilotActResult } from "./actions.js";
-import { CopilotSessions, stopError, type CopilotEngine, type CopilotMemory, type CopilotPlace, type CopilotSession, type EngineEvent, type EngineFile } from "./broker.js";
+import { CopilotSessions, stopError, type CopilotEngine, type CopilotSession, type EngineEvent, type EngineFile } from "./broker.js";
+import type { CopilotMemory, CopilotPlace } from "./memory.js";
 import type { CopilotSeen } from "./context.js";
 import { DraftSplitter, type CopilotDraft } from "./drafts.js";
 import { CopilotRefusal, CopilotStopped } from "./errors.js";
@@ -964,7 +965,7 @@ export class Copilot<S = unknown, E extends CopilotHostEvent = never> {
     }
   }
 
-  /** This function writes the message of one question: the earlier turns, the hits, the run, the blocks of the host, the page, the files and the question. The project state goes in when it changed. */
+  /** This function writes the message of one question. Its order is the earlier turns, the project, the hits, the run, the blocks of the host, the page, the files and the question. The project state goes in when it changed. */
   private prompt(session: CopilotSession<Reader<S, E>>, reader: Reader<S, E>, { text, context: seen, run = false }: CopilotSayInput, earlier: readonly CopilotFile[], files: readonly CopilotFile[], blocks: readonly string[]): { readonly text: string; readonly files: EngineFile[] } {
     const { place, scope, step } = reader;
     const { memory } = session;

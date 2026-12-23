@@ -43,7 +43,7 @@ export interface CopilotProcedureOptions {
 
 const TURN = z.string().regex(/^[\w-]{8,64}$/);
 const PROJECT = z.string().min(1).max(200).describe("The id of the project");
-/** The most characters of the path of a page, of the name of a device and of the kind of a record, and the most records of a page. */
+/** The most characters of a page path, a device name and a record kind, and the most records of a page. */
 const CONTEXT_MAX = { page: 2_000, device: 200, kind: 40, records: 20 } as const;
 
 /** This function gives the default schema of the context of a question. */

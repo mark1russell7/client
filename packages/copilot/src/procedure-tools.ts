@@ -1,5 +1,5 @@
 /**
- * The tools of a copilot session that read the host: `procedures` and `call`, over the procedures of the host and the connected tools of the person.
+ * The tools of a copilot session that read the host: `procedures` and `call`. They cover the procedures of the host and the connected tools of the person.
  *
  * - `call` runs a procedure of the surface as the person of the question, through the interceptors of the host. So the copilot reads
  *   only what the person reads. The surface takes only procedures that declare that they write nothing.
@@ -15,7 +15,7 @@ import { invokeProcedure, jsonSchemaOf, outputValue, type AnyProcedure, type Cap
 import { isRecord } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
 import { z } from "zod";
-import type { CallProof, CopilotMemory } from "./broker.js";
+import type { CallProof, CopilotMemory } from "./memory.js";
 import { CopilotRefusal } from "./errors.js";
 import { NO_VIEW, type CopilotPeople } from "./host.js";
 import { copilotTracer } from "./scope.js";

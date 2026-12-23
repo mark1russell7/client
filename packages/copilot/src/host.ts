@@ -9,7 +9,7 @@
 import type { Context } from "@opentelemetry/api";
 import type { Capability, Principal } from "@procedures/client";
 import type { ActionDraft, ChangeDraft } from "./actions.js";
-import type { CopilotMemory, CopilotPlace } from "./broker.js";
+import type { CopilotMemory, CopilotPlace } from "./memory.js";
 import type { CopilotSeen } from "./context.js";
 import type { AiSessionOwner } from "./session.js";
 import type { SeenIds } from "./tool.js";

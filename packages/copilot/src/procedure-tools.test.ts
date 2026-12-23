@@ -5,7 +5,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { KIM, OWNER, PAT, SampleRefusal } from "../test/sample-app.js";
 import { all, eventOf, results, sampleHost, toolAnswer, type SampleEvent } from "../test/sample-host.js";
-import type { CopilotMemory } from "./broker.js";
+import type { CopilotMemory } from "./memory.js";
 import { isRuleError, PROOFS_MAX, recordKeys } from "./procedure-tools.js";
 import { CopilotRefusal } from "./errors.js";
 

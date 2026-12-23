@@ -11,7 +11,8 @@ import { searchWords } from "@mark1russell7/text/search";
 import { z } from "zod";
 import type { AiSessionCause } from "./session.js";
 import type { AiHold, AiSessionStore, AiWords, Evidence } from "./session-store.js";
-import { COPILOT_KEPT_FILES, COPILOT_MEMORY, type CopilotMemory, type SessionKeeper } from "./broker.js";
+import { COPILOT_MEMORY, type SessionKeeper } from "./broker.js";
+import { COPILOT_KEPT_FILES, type CopilotMemory } from "./memory.js";
 import { evidenceUnion, lostEvidence } from "./talk.js";
 import { dataText, type CopilotTool } from "./tool.js";
 

@@ -83,6 +83,7 @@ export type CopilotOutcome = "ok" | "left" | "refused" | "error" | "dropped";
 /**
  * The cause of a stop of a session. `idle`: no message for the idle time. `evicted`: another reader needed the place. `revoked`: the reader
  * no longer reads a record that the session saw. `stuck`: an answer passed its time limit. `ended`: the process ended. `shutdown`: the host stops.
+ *
  * `left`: the reader left in the middle of an answer, for example at the press of Stop, so the answer ended. `cleared`: the person cleared the chat.
  * `moved`: the history has words that the process does not know, for example from another host, so a new process reads the history again.
  */

@@ -20,7 +20,7 @@ import { canonicalJson, sha256Hex } from "@mark1russell7/rigor-generators";
 import { migrate, openDatabase, transaction } from "@mark1russell7/sqlite";
 import { textOf } from "@mark1russell7/optional/read";
 import { addUsage, aiSessionKey, aiSessionOwner, aiSessionStep, NO_USAGE, type AiSessionCause, type AiSessionEvent, type AiSessionOwner, type AiSessionState, type AiUsage } from "./session.js";
-import type { CallProof, CopilotKept, CopilotMemory, CopilotPlace } from "./broker.js";
+import type { CallProof, CopilotKept, CopilotMemory, CopilotPlace } from "./memory.js";
 
 /** The time after which a host with no sign of life is gone. The sweep of the copilot renews it each 30 seconds. */
 export const HOST_LEASE_MS = 120_000;

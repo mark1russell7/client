@@ -12,7 +12,8 @@
 import type { Principal } from "@procedures/client";
 import { BYTES_1000, formatOnScale, quantity } from "@mark1russell7/quantity";
 import { COPILOT_FILE_LIMITS, KIND_WORDS, type CopilotFileKind } from "./file-limits.js";
-import type { CopilotKept, EngineFile } from "./broker.js";
+import type { EngineFile } from "./broker.js";
+import type { CopilotKept } from "./memory.js";
 import { CopilotRefusal } from "./errors.js";
 import { dataText } from "./tool.js";
 

@@ -1,7 +1,7 @@
 /**
  * The errors of the copilot, with the codes that a host sends to a caller.
  *
- * - `CopilotRefusal` is the answer of a rule, not a fault: a wrong input, a record that is not there, or a right that the caller does not have.
+ * - `CopilotRefusal` is the answer of a rule, not a fault. Examples are a wrong input, an absent record, and a right that the caller does not have.
  *   The telemetry counts it as `refused`, and it makes no error record.
  * - `CopilotStopped` tells that the host stopped in the middle of an answer. A caller can ask again.
  */

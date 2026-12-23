@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { KIM, PAT } from "../test/sample-app.js";
 import { all, sampleHost, type SampleEvent } from "../test/sample-host.js";
 import { useTelemetry } from "../test/telemetry.js";
-import type { CopilotKept } from "./broker.js";
+import type { CopilotKept } from "./memory.js";
 import { fileBlock } from "./claude.js";
 import { kindOfType } from "./file-limits.js";
 import { checkCopilotUploads, COPILOT_FILE_LIMITS, readCopilotFiles, readKeptFiles, resendOf, type CopilotUpload } from "./files.js";
