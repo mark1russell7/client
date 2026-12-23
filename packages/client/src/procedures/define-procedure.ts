@@ -54,12 +54,13 @@ import { SEARCH_MAX_LIMIT, searchDocuments } from "./search.js";
 import type { JsonSchema } from "./schema.js";
 import { isRuntimeDefined, markRuntimeProgram, runtimeProgramOfHandler } from "./runtime-programs.js";
 import { InvocationError } from "./invoke.js";
+import { lazySchema } from "./lazy-schema.js";
 import { procedureMetadataFields } from "./metadata-fields.js";
 
 // Input schemas of procedure.define and procedure.delete (roadmap 2.1)
-const procedurePathField = z.array(z.string().min(1)).min(1);
-const defineInputSchema = z.object({
-  path: procedurePathField.describe('The path of the new procedure, for example ["tools", "double"]'),
+const procedurePathField = () => z.array(z.string().min(1)).min(1);
+const defineInputSchema = lazySchema(() => z.object({
+  path: procedurePathField().describe('The path of the new procedure, for example ["tools", "double"]'),
   aggregation: z
     .looseObject({
       $proc: z.array(z.string().min(1)).min(1).describe("The path of the procedure that the body calls"),
@@ -71,10 +72,10 @@ const defineInputSchema = z.object({
     .optional()
     .describe("The metadata of the procedure, for example { description, tags }. The fields of the framework have their types. A custom field keeps any value."),
   replace: z.boolean().optional().describe("Replace a procedure that procedure.define made at the same path (never a procedure of code)"),
-});
-const deleteInputSchema = z.object({
-  path: procedurePathField.describe("The path of the procedure to delete (only a procedure that procedure.define made)"),
-});
+}));
+const deleteInputSchema = lazySchema(() => z.object({
+  path: procedurePathField().describe("The path of the procedure to delete (only a procedure that procedure.define made)"),
+}));
 
 // =============================================================================
 // Types
@@ -129,7 +130,7 @@ export interface DefineProcedureOutput {
 }
 
 /** The JSON form of a `ProcedureDescription`, for the output schemas of `procedure.get`/`list`. */
-const descriptionFields = {
+const descriptionFields = () => ({
   path: z.array(z.string()).describe("The path of the procedure"),
   key: z.string().describe("The path as a dotted key"),
   description: z.string().optional().describe("The description of the metadata"),
@@ -137,33 +138,36 @@ const descriptionFields = {
   hasHandler: z.boolean().describe("True when the procedure has a handler (it can run)"),
   runtime: z.boolean().describe("True for a procedure that procedure.define made"),
   metadata: z.unknown().optional().describe("The whole metadata"),
-};
+});
 
 /** The output of `procedure.define` */
-const DefineOutputSchema = z.looseObject({
+const DefineOutputSchema = lazySchema(() => z.looseObject({
   path: z.array(z.string()).describe("The path of the defined procedure"),
   replaced: z.boolean().describe("True when the call replaced a runtime-defined procedure"),
-}) as z.ZodType<DefineProcedureOutput>;
+}) as z.ZodType<DefineProcedureOutput>);
 
 /**
  * The output of `procedure.get`: one object, so MCP clients get an object output schema. With
  * `found: false`, the other fields are absent.
  */
-const GetOutputSchema = z.looseObject({
+const GetOutputSchema = lazySchema(() => {
+  const fields = descriptionFields();
+  return z.looseObject({
   found: z.boolean().describe("True when the registry has the procedure"),
-  path: descriptionFields.path.optional(),
-  key: descriptionFields.key.optional(),
-  description: descriptionFields.description,
-  tags: descriptionFields.tags,
-  hasHandler: descriptionFields.hasHandler.optional(),
-  runtime: descriptionFields.runtime.optional(),
-  metadata: descriptionFields.metadata,
+  path: fields.path.optional(),
+  key: fields.key.optional(),
+  description: fields.description,
+  tags: fields.tags,
+  hasHandler: fields.hasHandler.optional(),
+  runtime: fields.runtime.optional(),
+  metadata: fields.metadata,
   hasInputSchema: z.boolean().optional().describe("True when the procedure has an input schema"),
   hasOutputSchema: z.boolean().optional().describe("True when the procedure has an output schema"),
   input: z.record(z.string(), z.unknown()).optional().describe("The JSON Schema of the input"),
   output: z.record(z.string(), z.unknown()).optional().describe("The JSON Schema of the output"),
   effects: z.unknown().optional().describe("The declared effects: reads, writes, idempotent, destructive"),
 }) as z.ZodType<{ found: false } | (ProcedureDescription & GetSchemas & { found: true; hasInputSchema: boolean; hasOutputSchema: boolean })>;
+});
 
 /** The JSON Schemas and the effects that `procedure.get` gives (roadmap R17). */
 interface GetSchemas {
@@ -173,22 +177,22 @@ interface GetSchemas {
 }
 
 /** The output of `procedure.manifest` */
-const ManifestOutputSchema = z.looseObject({
+const ManifestOutputSchema = lazySchema(() => z.looseObject({
   format: z.literal(MANIFEST_FORMAT).describe("The format of the manifest"),
   hash: z.string().describe("A hash of the entries: two manifests with the same hash describe the same procedures"),
   procedures: z.array(z.looseObject({ path: z.array(z.string()), key: z.string() })).describe("The procedures, in the order of their keys"),
-}) as unknown as z.ZodType<ProcedureManifest>;
+}) as unknown as z.ZodType<ProcedureManifest>);
 
 /** The output of `procedure.list` */
-const ListOutputSchema = z.looseObject({
-  procedures: z.array(z.looseObject(descriptionFields)).describe("The procedures, in the order of the registry"),
+const ListOutputSchema = lazySchema(() => z.looseObject({
+  procedures: z.array(z.looseObject(descriptionFields())).describe("The procedures, in the order of the registry"),
   count: z.number().describe("The number of procedures"),
-}) as z.ZodType<{ procedures: ProcedureDescription[]; count: number }>;
+}) as z.ZodType<{ procedures: ProcedureDescription[]; count: number }>);
 
 /** The output of `procedure.delete` */
-const DeleteOutputSchema = z.looseObject({
+const DeleteOutputSchema = lazySchema(() => z.looseObject({
   deleted: z.boolean().describe("True when the registry removed the procedure"),
-}) as z.ZodType<{ deleted: boolean }>;
+}) as z.ZodType<{ deleted: boolean }>);
 
 // =============================================================================
 // Aggregation Handler Factory
@@ -456,19 +460,19 @@ export interface ProcedureGetInput {
   path: string[] | string;
 }
 
-const listInputSchema: z.ZodType<ProcedureListInput> = z.object({
+const listInputSchema: z.ZodType<ProcedureListInput> = lazySchema(() => z.object({
   /** Only the procedures under this first path segment */
   namespace: z.string().optional().describe("Only the procedures under this first path segment"),
   /** The whole metadata of each procedure */
   includeMetadata: z.boolean().optional().describe("Give the whole metadata of each procedure"),
   /** Only the procedures that procedure.define made */
   runtime: z.boolean().optional().describe("Only the procedures that procedure.define made"),
-});
+}));
 
-const getInputSchema: z.ZodType<ProcedureGetInput> = z.object({
+const getInputSchema: z.ZodType<ProcedureGetInput> = lazySchema(() => z.object({
   /** The path, as an array or a dotted key */
   path: z.union([z.array(z.string()), z.string()]).describe("The path, as an array or a dotted key"),
-});
+}));
 
 /**
  * Describe one procedure of the caller's registry.
@@ -554,7 +558,7 @@ export const listProceduresProcedure: Procedure<
  */
 export const manifestProcedure: Procedure<{ namespace?: string | undefined }, ProcedureManifest, ProcedureMetadata> = defineProcedure({
   path: ["procedure", "manifest"],
-  input: z.object({ namespace: z.string().optional().describe("Only the procedures under this first path segment") }) as z.ZodType<{ namespace?: string | undefined }>,
+  input: lazySchema(() => z.object({ namespace: z.string().optional().describe("Only the procedures under this first path segment") }) as z.ZodType<{ namespace?: string | undefined }>),
   output: ManifestOutputSchema,
   metadata: {
     description: "The manifest of the registry: each exposed procedure with its schemas and effects",
@@ -606,13 +610,13 @@ export interface ProcedureSearchOutput {
   total: number;
 }
 
-const searchInputSchema: z.ZodType<ProcedureSearchInput> = z.object({
+const searchInputSchema: z.ZodType<ProcedureSearchInput> = lazySchema(() => z.object({
   query: z.string().min(1).describe('The words to find, for example "median interval"'),
   limit: z.number().int().min(1).max(SEARCH_MAX_LIMIT).optional().describe("The most hits, from 1 to 100. The default is 10."),
   namespace: z.string().optional().describe("Only the procedures under this first path segment"),
-});
+}));
 
-const SearchOutputSchema = z.looseObject({
+const SearchOutputSchema = lazySchema(() => z.looseObject({
   hits: z
     .array(
       z.looseObject({
@@ -625,7 +629,7 @@ const SearchOutputSchema = z.looseObject({
     .describe("The best matches, the best first"),
   matched: z.number().describe("The number of procedures that match one word of the query or more"),
   total: z.number().describe("The number of procedures of the search"),
-}) as z.ZodType<ProcedureSearchOutput>;
+}) as z.ZodType<ProcedureSearchOutput>);
 
 /**
  * Search the procedures of the caller's registry by words (the tool surface). The

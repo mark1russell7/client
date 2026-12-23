@@ -32,8 +32,10 @@
  * AMD EPYC models and one Intel Xeon model.
  * - The second half of WebSocket stays near 0, from -0.23 to 0.16 MB. Its growth has a bound.
  * - The two halves of HTTP have the same size in each run, from 0.18 to 0.32 MB. The HTTP heap
- *   grows with the time, approximately 3 bytes for each call. Roadmap O114 finds the cause.
- *   Until then, the limit of its second half keeps the growth at its rate in the 5 runs.
+ *   grows by approximately 3 bytes for each call. No object of a call stays: the growth is in the
+ *   engine, in the lists of the compiled code that depends on each shape. It ends after
+ *   approximately 200,000 calls, and a soak of 10 minutes sends approximately 180,000. `bench/http-heap-arm.ts`
+ *   shows it with two heap snapshots, and `bench/http-heap.test.ts` is the gate of the objects.
  */
 
 import { describe, it, expect } from "vitest";
@@ -88,7 +90,7 @@ const LIMITS = {
   http: {
     // The leak in MB, from the warm-up to the end. 0.58 + (0.58 - 0.5) = 0.66, so 0.7 (O99).
     leakMb: gateLimit([0.5, 0.51, 0.53, 0.53, 0.58], "ceiling", 0.1),
-    // The growth of the second half in MB. 0.25 + (0.25 - 0.18) = 0.32, so 0.4 (O99, the cause in O114).
+    // The growth of the second half in MB. 0.25 + (0.25 - 0.18) = 0.32, so 0.4 (O99). The engine makes this growth (O114)..
     secondHalfMb: gateLimit([0.21, 0.2, 0.24, 0.18, 0.25], "ceiling", 0.1),
     // The calls. 175003 - (187858 - 175003) = 162148, so 162000 (O85: 116000).
     calls: gateLimit([177_093, 187_858, 175_583, 187_641, 175_003], "floor", 1000),
@@ -436,7 +438,7 @@ describe.runIf(minutes > 0)("the HTTP transport under load (R32)", () => {
     expect(report.timersStarted).toBeGreaterThan(0);
     expect(report.callsInFlight).toBe(0);
     expect(heap.leakMb).toBeLessThan(heapOverride ?? LIMITS.http.leakMb);
-    // The second half holds the growth of the HTTP heap at its rate in the 5 runs (O99, O114)
+    // The second half holds the growth of the engine at its rate in the 5 runs (O99, O114)
     expect(heap.secondHalfMb).toBeLessThan(heapOverride ?? LIMITS.http.secondHalfMb);
   }, (minutes + 2) * 60_000);
 });

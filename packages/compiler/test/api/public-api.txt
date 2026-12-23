@@ -123,6 +123,7 @@ type TextOptions: dist/codegen-text.d.ts#TextOptions
 type TryNode: dist/ir.d.ts#TryNode
 type TypeScriptSdkOptions: dist/typescript-sdk.d.ts#TypeScriptSdkOptions
 UNKNOWN_EFFECTS: dist/effects.d.ts#UNKNOWN_EFFECTS
+apiOperationEffects: dist/api-effects.d.ts#apiOperationEffects
 bindScopes: dist/scopes.d.ts#bindScopes
 checkCalls: dist/checks.d.ts#checkCalls
 checkProgram: dist/program.d.ts#checkProgram
@@ -305,6 +306,9 @@ wrapsModule: dist/wraps-module.d.ts#wrapsModule
 procedures-wraps: ./dist/bin/wraps.js
 
 ## Declarations
+
+### dist/api-effects.d.ts#apiOperationEffects
+export declare function apiOperationEffects(operation: Pick<ApiOperation, "service" | "request">): Effects;
 
 ### dist/api.d.ts#API_OPERATION_FORMAT
 export declare const API_OPERATION_FORMAT = "api-operation/1";
@@ -732,6 +736,7 @@ export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array"
 export interface ExportsConstruct {
     readonly function: string;
     readonly params: readonly string[];
+    readonly result?: true;
 }
 
 ### dist/exports/types.d.ts#ExportsJsonSchema

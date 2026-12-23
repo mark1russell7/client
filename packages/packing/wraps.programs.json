@@ -1,0 +1,62 @@
+{
+  "programs": [
+    {
+      "name": "hard-breaks-of-a-skyline-packing",
+      "description": "The count of the broken hard rules of a packing. The function packWith places the boxes with the strategy skyline, and hardBreaks checks the output.",
+      "program": {
+        "$proc": [
+          "packing",
+          "hardBreaks"
+        ],
+        "input": {
+          "input": {
+            "items": [
+              {
+                "id": "a",
+                "w": 30,
+                "h": 10
+              },
+              {
+                "id": "b",
+                "w": 20,
+                "h": 20
+              }
+            ],
+            "container": {
+              "fixed": "width",
+              "w": 50
+            }
+          },
+          "output": {
+            "$proc": [
+              "packing",
+              "packWith"
+            ],
+            "input": {
+              "id": "skyline",
+              "input": {
+                "items": [
+                  {
+                    "id": "a",
+                    "w": 30,
+                    "h": 10
+                  },
+                  {
+                    "id": "b",
+                    "w": 20,
+                    "h": 20
+                  }
+                ],
+                "container": {
+                  "fixed": "width",
+                  "w": 50
+                }
+              }
+            }
+          }
+        }
+      },
+      "result": 0
+    }
+  ]
+}

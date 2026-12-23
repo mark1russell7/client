@@ -35,7 +35,7 @@ type LogsQueryInput: dist/types.d.ts#LogsQueryInput
 type LogsQueryOutput: dist/types.d.ts#LogsQueryOutput
 type LogsStoreInput: dist/types.d.ts#LogsStoreInput
 type LogsStoreOutput: dist/types.d.ts#LogsStoreOutput
-MEMORY_PATH: dist/engines.d.ts#MEMORY_PATH
+MEMORY_PATH: dist/load.d.ts#MEMORY_PATH
 type SqliteEngine: dist/engines.d.ts#SqliteEngine
 type SqliteEngineName: dist/engines.d.ts#SqliteEngineName
 type SqliteIdempotencyStoreOptions: dist/idempotency.d.ts#SqliteIdempotencyStoreOptions
@@ -68,7 +68,7 @@ sqliteModule: dist/module.d.ts#sqliteModule
 
 ## ./storage (dist/storage.d.ts): names
 
-MEMORY_PATH: dist/engines.d.ts#MEMORY_PATH
+MEMORY_PATH: dist/load.d.ts#MEMORY_PATH
 type SqliteEngine: dist/engines.d.ts#SqliteEngine
 type SqliteEngineName: dist/engines.d.ts#SqliteEngineName
 SqliteStorage: dist/storage.d.ts#SqliteStorage
@@ -82,9 +82,6 @@ SqliteIdempotencyStoreOptions: dist/idempotency.d.ts#SqliteIdempotencyStoreOptio
 sqliteIdempotencyStore: dist/idempotency.d.ts#sqliteIdempotencyStore
 
 ## Declarations
-
-### dist/engines.d.ts#MEMORY_PATH
-export declare const MEMORY_PATH = ":memory:";
 
 ### dist/engines.d.ts#SqliteEngine
 export type SqliteEngine = "auto" | SqliteEngineName;
@@ -103,6 +100,9 @@ export interface SqliteIdempotencyStoreOptions {
 
 ### dist/idempotency.d.ts#sqliteIdempotencyStore
 export declare function sqliteIdempotencyStore(db: SqlConnection, options?: SqliteIdempotencyStoreOptions): IdempotencyStore;
+
+### dist/load.d.ts#MEMORY_PATH
+export declare const MEMORY_PATH = ":memory:";
 
 ### dist/manifest.d.ts#manifest
 export declare const manifest: ExportsManifest;

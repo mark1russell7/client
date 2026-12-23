@@ -14,7 +14,7 @@
  * USERPROFILE on Windows) before it imports the modules under test.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
@@ -439,8 +439,10 @@ describe("runServer (CLI-8)", () => {
     const signals = { SIGINT: globalThis.process.listenerCount("SIGINT"), SIGTERM: globalThis.process.listenerCount("SIGTERM") };
     const process = fakeProcess();
     const lines: string[] = [];
-    const log = console.log;
-    console.log = (...args: unknown[]) => void lines.push(args.join(" "));
+    const write = vi.spyOn(globalThis.process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
+      lines.push(String(chunk));
+      return true;
+    });
     let ended = false;
     try {
       const running = run.runServer(["--port", String(port), "--token", "t", "--transport", "http"], { run: { process } }).then(() => {
@@ -457,7 +459,7 @@ describe("runServer (CLI-8)", () => {
       expect(process.exits).toEqual([0]);
       expect(lines.some((line) => line.includes("Shutting down"))).toBe(true);
     } finally {
-      console.log = log;
+      write.mockRestore();
     }
   }, 30000);
 });

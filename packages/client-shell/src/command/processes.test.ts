@@ -3,8 +3,10 @@
  * starts and leaves running has a record, a stop and an end when the host ends.
  */
 
-import { describe, it, expect } from "vitest";
+import { afterAll, describe, it, expect } from "vitest";
 import { spawn } from "node:child_process";
+import { SeverityNumber } from "@opentelemetry/api";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { ProcessRegistry, type ManagedProcessInfo, type ProcessFollowItem } from "./index.js";
 
 function alive(pid: number): boolean {
@@ -129,6 +131,31 @@ function texts(items: ProcessFollowItem[], stream: "stdout" | "stderr"): string 
 }
 
 describe("the subscribers of the output", () => {
+  const capture = captureTelemetry();
+  const unregister = capture.register();
+  afterAll(async () => {
+    unregister();
+    await capture.shutdown();
+  });
+
+  it("an error of a subscriber is a log record with the error, and the console gets no line", async () => {
+    const registry = new ProcessRegistry();
+    const started = registry.start(process.execPath, { args: ["-e", "process.stdout.write('one line')"] });
+    registry.subscribe(started.id, {
+      end: () => {
+        throw new TypeError("a broken end");
+      },
+    });
+    await registry.exited(started.id);
+    const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === "@procedures/shell");
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      severityNumber: SeverityNumber.ERROR,
+      body: "A subscriber of the process registry failed",
+      attributes: { "exception.type": "TypeError", "exception.message": "a broken end" },
+    });
+  }, 20_000);
+
   it("subscribe gives each piece with its stream, then the end, and the end removes the subscriber", async () => {
     const registry = new ProcessRegistry();
     const script = "process.stdout.write('out 1\\n'); process.stderr.write('err 1\\n'); setTimeout(() => process.stdout.write('out 2\\n'), 50)";

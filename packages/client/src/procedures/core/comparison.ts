@@ -6,6 +6,7 @@
  */
 
 import * as z from "zod";
+import { lazySchema } from "../lazy-schema.js";
 import { booleanOutput } from "./outputs.js";
 import { defineProcedure, namespace } from "../define.js";
 import type { AnyProcedure, Procedure } from "../types.js";
@@ -20,10 +21,10 @@ interface EqInput {
   b?: unknown;
 }
 
-const EqInputSchema = z.object({
+const EqInputSchema = lazySchema(() => z.object({
   a: z.unknown().optional().describe("The first operand"),
   b: z.unknown().optional().describe("The second operand"),
-});
+}));
 
 type EqProcedure = Procedure<EqInput, boolean, { description: string; tags: string[] }>;
 
@@ -49,10 +50,10 @@ interface NeqInput {
   b?: unknown;
 }
 
-const NeqInputSchema = z.object({
+const NeqInputSchema = lazySchema(() => z.object({
   a: z.unknown().optional().describe("The first operand"),
   b: z.unknown().optional().describe("The second operand"),
-});
+}));
 
 type NeqProcedure = Procedure<NeqInput, boolean, { description: string; tags: string[] }>;
 
@@ -78,10 +79,10 @@ interface GtInput {
   b: number;
 }
 
-const GtInputSchema = z.object({
+const GtInputSchema = lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
-});
+}));
 
 type GtProcedure = Procedure<GtInput, boolean, { description: string; tags: string[] }>;
 
@@ -107,10 +108,10 @@ interface GteInput {
   b: number;
 }
 
-const GteInputSchema = z.object({
+const GteInputSchema = lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
-});
+}));
 
 type GteProcedure = Procedure<GteInput, boolean, { description: string; tags: string[] }>;
 
@@ -136,10 +137,10 @@ interface LtInput {
   b: number;
 }
 
-const LtInputSchema = z.object({
+const LtInputSchema = lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
-});
+}));
 
 type LtProcedure = Procedure<LtInput, boolean, { description: string; tags: string[] }>;
 
@@ -165,10 +166,10 @@ interface LteInput {
   b: number;
 }
 
-const LteInputSchema = z.object({
+const LteInputSchema = lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
-});
+}));
 
 type LteProcedure = Procedure<LteInput, boolean, { description: string; tags: string[] }>;
 
@@ -196,12 +197,12 @@ interface BetweenInput {
   inclusive?: boolean | undefined;
 }
 
-const BetweenInputSchema = z.object({
+const BetweenInputSchema = lazySchema(() => z.object({
   value: z.number().describe("The value"),
   min: z.number().describe("The lower bound"),
   max: z.number().describe("The upper bound"),
   inclusive: z.boolean().optional().describe("Include the bounds (default: true)"),
-});
+}));
 
 type BetweenProcedure = Procedure<BetweenInput, boolean, { description: string; tags: string[] }>;
 

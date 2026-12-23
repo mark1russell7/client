@@ -10,6 +10,7 @@ import type { CacheContext } from "./contexts.js";
 import { LRUCache } from "@mark1russell7/collections";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { isDuration, optionalMs, toMs, type Duration } from "../../duration.js";
+import { overlapsResource } from "../../procedures/resources.js";
 import type { Effects } from "../../procedures/types.js";
 import { TIMER_DEFAULTS } from "../../timers.js";
 import { methodName } from "../../server/method.js";
@@ -314,7 +315,7 @@ export function createCacheMiddleware(options: CacheOptions): TypedClientMiddlew
   const invalidateAfterWrite = (effects: (method: Method) => Effects | undefined, method: Method): void => {
     const writes = effects(method)?.writes;
     if (!writes || writes.length === 0) return;
-    cache.deleteWhere((entry) => entry.reads === undefined || entry.reads.some((resource) => writes.includes(resource)));
+    cache.deleteWhere((entry) => entry.reads === undefined || entry.reads.some((resource) => writes.some((write) => overlapsResource(write, resource))));
   };
 
   const middleware = <TReq, TRes>(next: ClientRunner<TReq, TRes>): ClientRunner<TReq, TRes> => {

@@ -26,6 +26,7 @@ A host registers the procedures with `createRegistry(geoModule)`, or with `impor
 | `geo.solarAtPoint` | reads `network` | Gives the monthly solar irradiation at a point from PVGIS: on a horizontal plane, on the optimal plane and on a plane at an angle. |
 | `geo.weatherAlerts` | reads `network` | Gives the active alerts of the US National Weather Service at a point. |
 | `geo.earthquakes` | reads `network` | Gives the earthquakes around a point from the U.S. Geological Survey, newest first. |
+| `geo.archivedAlerts` | reads `network` | Gives the archived public alerts of FEMA IPAWS whose area has a point, newest first. |
 | `geo.places` | reads `network` | Gives the places of a kind or a brand within a radius of a point, nearest first, from OpenStreetMap: name, brand, address, opening hours and distance. |
 | `geo.table` | reads `network` | Gives the drive time and the distance between each pair of points in one request, from the OSRM table service. |
 | `geo.trip` | reads `network` | Gives the order of the points that makes the shortest drive from the first point, from the OSRM trip service: a round trip, or a trip to a fixed end. |
@@ -216,12 +217,13 @@ const solar = await client.exec(["geo", "solarAtPoint"], { lat: 39.05, lon: -95.
 - PVGIS documents this API for scripts, with a limit of 30 calls each second for each address. The pace of this package keeps far below it.
 - The data is © European Union, under the reuse policy of the Commission (CC BY 4.0). The output has the citation and the changes in `attribution`.
 
-`geo.weatherAlerts` and `geo.earthquakes` give the hazards at a point. Neither service takes a key:
+`geo.weatherAlerts`, `geo.earthquakes` and `geo.archivedAlerts` give the hazards at a point. No service takes a key:
 
 ```ts
 const userAgent = "my-app/1.0 (me@example.org)";
 const { alerts } = await client.exec(["geo", "weatherAlerts"], { lat: 39.05, lon: -95.68, userAgent });
 const { earthquakes } = await client.exec(["geo", "earthquakes"], { lat: 39.05, lon: -95.68, radiusKm: 300, userAgent });
+const past = await client.exec(["geo", "archivedAlerts"], { lat: 39.05, lon: -95.68, since: "2026-05-01T00:00:00Z", userAgent });
 ```
 
 - The National Weather Service has alerts only for the United States and its waters and territories.
@@ -229,7 +231,11 @@ const { earthquakes } = await client.exec(["geo", "earthquakes"], { lat: 39.05, 
 - An alert can be a test or an exercise. Its `status` tells the kind.
 - With no `since`, `geo.earthquakes` gives the events of the last 30 days, at least magnitude 2.5, within 500 km.
 - `limitReached` is true when the answer has as many events as `limit` (default 50).
-- Each request and each check of an answer is an `api-operation/1` document (`NWS_ALERTS_OPERATION`, `USGS_EARTHQUAKES_OPERATION`).
+- `geo.archivedAlerts` reads the OpenFEMA dataset `IpawsArchivedAlerts`: each message of the Integrated Public Alert and Warning System (IPAWS) since 2012.
+- The archive gets a message 24 hours after its sent time, so it is a history and not a live feed.
+- The point finds only an alert with a polygon or a circle. An alert that names its area only by codes has no shape.
+- FEMA does not examine the content of the messages. The service takes at most 100 requests in 5 minutes from one address.
+- Each request and each check of an answer is an `api-operation/1` document (`NWS_ALERTS_OPERATION`, `USGS_EARTHQUAKES_OPERATION`, `IPAWS_ARCHIVE_OPERATION`).
 - Do not use these procedures as your only warning of a danger.
 
 `geo.table` gives the drive time and the distance between each pair of points, in one request to the OSRM table service:

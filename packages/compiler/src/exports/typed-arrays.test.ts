@@ -7,8 +7,9 @@
 
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { TYPED_ARRAYS, codecDecoder, type TypedArrayType } from "./codecs.js";
+import { codecDecoder } from "./codecs.js";
 import { jsonValue } from "./json.js";
+import { TYPED_ARRAYS, type TypedArrayType } from "./typed-arrays.js";
 import { CODEC_KEYWORD, TYPED_ARRAY_KEYWORD } from "./types.js";
 
 const INTEGER_TYPES = ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array"];

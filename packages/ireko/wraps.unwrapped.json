@@ -1,0 +1,52 @@
+{
+  "homes": {
+    "ireko": {
+      "builder": {
+        "kind": "object-output",
+        "reason": "It gives a builder: a function with a second function in its field nested."
+      },
+      "createEngine": {
+        "kind": "hand-written",
+        "procedure": "ireko.strategies.layout",
+        "reason": "It gives an engine, an object with methods. The procedure makes the engine with the strategy force, and it gives the layout."
+      },
+      "defineRouter": {
+        "kind": "callback",
+        "reason": "It gives its argument, a router that holds its functions. It helps only the types of TypeScript."
+      },
+      "defineStrategy": {
+        "kind": "callback",
+        "reason": "It gives its argument, a strategy that holds its functions. It helps only the types of TypeScript."
+      }
+    },
+    "ireko/render": {
+      "createViewport": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method get. JSON cannot carry it."
+      },
+      "mount": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method getNamedItem, in the field `container.offsetParent.attributes`. JSON cannot carry it."
+      },
+      "widthOfCanvas": {
+        "kind": "object-input",
+        "reason": "It measures a text with the canvas of the page. A call has no page, and the function estimateWidth gives an estimate with no page."
+      }
+    },
+    "ireko/svg": {
+      "isContainer": {
+        "kind": "other-entry",
+        "procedure": "ireko.render.isContainer",
+        "reason": "The entries ./render and ./svg export one function."
+      },
+      "mountSvg": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method getNamedItem, in the field `container.offsetParent.attributes`. JSON cannot carry it."
+      },
+      "svgSurface": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method getNamedItem, in the field `host.offsetParent.attributes`. JSON cannot carry it."
+      }
+    }
+  }
+}

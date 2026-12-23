@@ -1,0 +1,59 @@
+{
+  "home": "@mark1russell7/coeval",
+  "entry": ".",
+  "namespace": [
+    "coeval"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    }
+  },
+  "entries": [
+    {
+      "entry": "./layers",
+      "namespace": [
+        "coeval",
+        "layers"
+      ],
+      "manifest": "src/manifests/layers.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./query",
+      "namespace": [
+        "coeval",
+        "query"
+      ],
+      "manifest": "src/manifests/query.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./versions",
+      "namespace": [
+        "coeval",
+        "versions"
+      ],
+      "manifest": "src/manifests/versions.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    }
+  ],
+  "pure": true
+}

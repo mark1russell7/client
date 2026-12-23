@@ -62,3 +62,14 @@ Each track must start at the same time. The entry `@procedures/speech/parse` sta
 |---|---|
 | The engine | The host option `executable`, `WHISPER_CLI_EXE`, the folder of `WHISPER_CPP_DIR`, the install paths, the `PATH` |
 | The model | The input `modelFile`, else the name of `model` (default `base`) in the folder of `WHISPER_MODEL_DIR`, the host option `modelFolders`, then `models` next to the engine and one folder up |
+
+A host can do the search with no run. `findSpeechEngine` starts no program:
+
+```ts
+import { findSpeechEngine } from "@procedures/speech";
+
+const engine = findSpeechEngine("base.en", { modelFolders: ["/opt/whisper/models"] });
+engine; // { program: "/usr/local/bin/whisper-cli", model: "/opt/whisper/models/ggml-base.en.bin" }, or undefined
+```
+
+The result is `undefined` when the engine or the model is not on the host. A run with the same options starts the same two files.

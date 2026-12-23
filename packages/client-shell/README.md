@@ -272,6 +272,7 @@ interface ShellRunInput {
   env?: Record<string, string>; // Environment variables
   timeout?: number;             // Timeout in ms
   encoding?: string;            // Output encoding (default: "utf8")
+  stdin?: string;               // Input to pipe to stdin
 }
 
 interface ShellRunOutput {

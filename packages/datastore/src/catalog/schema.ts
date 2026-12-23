@@ -1,25 +1,15 @@
 /**
  * The zod schemas of the data of the entry `/catalog`: the records of a catalog, and the typed changes. A schema checks
- * the form of one record or one change. The rules between two records are the checks C1 to C9.
+ * the form of one record or one change. The rules between two records are the checks of `CATALOG_RULES`.
  */
 
 import * as z from "zod";
 import type { SchemaChange } from "./change.js";
 import { CARDINALITIES, DELETE_RULES, ID_PATTERNS, ONE_CARDINALITIES, SIDES, TABLE_KINDS, type Catalog } from "./records.js";
+import { COMMON, document, name } from "./schema-parts.js";
+import { SHAPE_LISTS, shapeChangeSchemas } from "./shape-schema.js";
 
-/** This function gives the schema of a name. A name is not empty. */
-export const name = (what: string): z.ZodString => z.string().min(1).describe(what);
-
-/** A JSON document whose form a different package checks. */
-export const document = (what: string): z.ZodRecord<z.ZodString, z.ZodUnknown> => z.record(z.string(), z.unknown()).describe(what);
-
-/** The fields that each record has. */
-const COMMON = {
-  dropped: z.literal(true).optional().describe("True after a drop. The record stays, so its id and its stored name are not given again"),
-  by: z.string().optional().describe("The person who made the record"),
-  at: z.string().optional().describe("The time when the person made the record, as an ISO 8601 text"),
-  changed: z.strictObject({ by: z.string(), at: z.string() }).optional().describe("The last change of the record"),
-};
+export { document, name } from "./schema-parts.js";
 
 const TableSchema = z.strictObject({
   id: z.string().regex(ID_PATTERNS.tables),
@@ -67,6 +57,7 @@ export const CatalogSchema: z.ZodType<Catalog> = z.strictObject({
   tables: z.array(TableSchema),
   columns: z.array(ColumnSchema),
   links: z.array(LinkSchema),
+  ...SHAPE_LISTS,
 }) as unknown as z.ZodType<Catalog>;
 
 /** The person and the time of a change. */
@@ -78,6 +69,8 @@ const change = <O extends SchemaChange["op"], F extends z.ZodRawShape>(op: O, fi
 const tableId = z.string().regex(ID_PATTERNS.tables);
 const columnId = z.string().regex(ID_PATTERNS.columns);
 const linkId = z.string().regex(ID_PATTERNS.links);
+/** The id of a record of each collection. */
+const ANY_ID = /^(tbl|col|lnk|nsp|ctr|fld|key|idx|rul|rel)-[a-z0-9]{10}$/;
 const newName = name("The new name that a person sees");
 const program = document("For a formula: its program, with ids in the place of names").optional();
 const result = z.string().optional().describe("For a formula: the type of its result");
@@ -109,6 +102,10 @@ export const SchemaChangeSchema: z.ZodType<SchemaChange> = z.discriminatedUnion(
   change("rename-end", { link: linkId, side: z.enum(SIDES), name: newName }),
   change("set-link", { link: linkId, cardinality: z.enum(ONE_CARDINALITIES).optional(), onDelete: z.enum(DELETE_RULES).optional() }),
   change("drop-link", { link: linkId }),
-  change("restore", { record: z.union([tableId, columnId, linkId]).describe("The id of the dropped table, column or link"), parts: z.array(z.union([tableId, columnId])).describe("The ids of the dropped parts that come back with it") }),
-  z.strictObject({ op: z.literal("set-records"), tables: z.array(TableSchema).optional(), columns: z.array(ColumnSchema).optional(), links: z.array(LinkSchema).optional() }),
+  change("restore", {
+    record: z.string().regex(ANY_ID).describe("The id of the dropped record"),
+    parts: z.array(z.string().regex(ANY_ID)).describe("The ids of the dropped parts that come back with it"),
+  }),
+  ...shapeChangeSchemas(StampSchema),
+  z.strictObject({ op: z.literal("set-records"), tables: z.array(TableSchema).optional(), columns: z.array(ColumnSchema).optional(), links: z.array(LinkSchema).optional(), ...SHAPE_LISTS }),
 ]) as unknown as z.ZodType<SchemaChange>;

@@ -45,6 +45,10 @@ const EXPORTS = [
   "artifactDbId",
   "artifactDbSegment",
   "hasIndexedDb",
+  "joinHints",
+  "joinedHint",
+  "mapStorageKeys",
+  "prefixKeyMap",
 ];
 
 /**

@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { LiveMessage, LiveReadOutput } from "./format.js";
 import { longPollStrategy, pollStrategy, readLiveQuery, streamStrategy, type LiveCaller, type LiveReader } from "./reader.js";
+import { liveAnswer, liveSession, memoryLiveSource } from "./source.js";
 
 const PATH = ["test", "live"];
 const SNAPSHOT: LiveMessage = { type: "snapshot", position: 1, rows: [{ id: "a", version: 1, values: {} }] };
@@ -127,6 +128,40 @@ describe("the reader of a live query", () => {
     await second;
     reader.close();
     expect(starts).toEqual([undefined, 1]);
+  });
+
+  it("keeps one session when a write does not change the query", async () => {
+    const source = memoryLiveSource({ admits: (values) => values["status"] === "open" });
+    source.write({ type: "set", id: "a", values: { status: "open" } });
+    let opened = 0;
+    // A reader that does not get past the write opens its sessions with no wait between them. The limit ends that loop.
+    const reader = readLiveQuery({ name: "test", open: (since, signal, log) => (++opened > 5 ? silent() : liveSession(source, { since, log, signal, beatMs: 5 })) });
+    await reader.ready;
+    source.write({ type: "set", id: "b", values: { status: "done" } });
+    // The reader gets some beats after the write.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    reader.close();
+    expect([reader.sessions, reader.state.position]).toEqual([1, 2]);
+  });
+
+  it("gives the log of its snapshot with its position, in each strategy", async () => {
+    const source = memoryLiveSource({ log: "one" });
+    const inputs: unknown[] = [];
+    const session = new AbortController();
+    const caller: LiveCaller = {
+      call: (async (_method: unknown, input: { since?: number; log?: string }) => {
+        inputs.push(input);
+        if (inputs.length === 2) session.abort();
+        return { messages: await liveAnswer(source, input.since, 0, undefined, input.log) };
+      }) as LiveCaller["call"],
+      stream: ((_method: unknown, input: unknown) => {
+        inputs.push(input);
+        return messagesOf(CAUGHT_UP);
+      }) as LiveCaller["stream"],
+    };
+    for await (const message of longPollStrategy(caller, PATH, 300).open(undefined, session.signal)) void message;
+    for await (const message of streamStrategy(caller, PATH).open(4, new AbortController().signal, "one")) void message;
+    expect(inputs).toEqual([{}, { since: 0, log: "one", waitMs: 300 }, { since: 4, log: "one" }]);
   });
 
   it("ends a transport that opens while the reader closes", async () => {

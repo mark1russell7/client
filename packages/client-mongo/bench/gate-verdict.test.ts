@@ -251,7 +251,12 @@ describe("rerunCounts", () => {
 });
 
 describe("caseClaim", () => {
-  const flips = (JSON.parse(readFileSync(new URL("./gate-limit.json", import.meta.url), "utf8")) as GateLimit).flips ?? [];
+  const gate = JSON.parse(readFileSync(new URL("./gate-limit.json", import.meta.url), "utf8")) as GateLimit;
+  const flips = [...(gate.flips ?? []), ...(gate.earlierFlips ?? [])];
+
+  it("counts no flip of the old measure for a write case", () => {
+    for (const name of WRITE_CASES) expect(caseClaim(gate.flips ?? [], name)).toMatchObject({ claim: null, n: 0 });
+  });
 
   it("gives each case the smallest slowdown that each counted flip run held, from the three flip runs", () => {
     const claims = Object.fromEntries([...READ_CASES, ...WRITE_CASES].map((name) => [name, caseClaim(flips, name)]));

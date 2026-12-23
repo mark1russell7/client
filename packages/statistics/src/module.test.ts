@@ -59,6 +59,14 @@ describe("@procedures/statistics", () => {
     expect(await call("normalQuantile", { p: 0.5 })).toBe(0);
   });
 
+  it("holds the best level of a record with a ratchet, and tells a loss", async () => {
+    const steady = [10, 10.1, 9.9, 10, 10.1, 9.9, 10, 10.1];
+    const loss = [...steady, 14, 14.1, 13.9, 14, 14.1];
+    for (const values of [steady, loss]) expect(await call("ratchet", { values, options: { better: "lower" } })).toEqual(statistics.ratchet(values, { better: "lower" }));
+    expect(await call("ratchet", { values: loss, options: { better: "lower" } })).toMatchObject({ n: 13, state: "loss" });
+    expect(await call("robustScale", { values: steady })).toBe(statistics.robustScale(steady));
+  });
+
   it("registers each procedure of the manifest in the namespace statistics", () => {
     expect(statisticsModule.procedures).toHaveLength(statisticsManifest.procedures.length);
     expect(statisticsManifest.procedures.every((p) => p.path[0] === "statistics")).toBe(true);

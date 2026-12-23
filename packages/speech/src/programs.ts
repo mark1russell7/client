@@ -6,7 +6,7 @@
 
 import { existsSync } from "node:fs";
 import { posix, win32 } from "node:path";
-import { HOMEBREW_FOLDERS, programFilesFolders, type FindProgramOptions, type ProgramEnv, type ProgramSpec } from "@procedures/shell/cli";
+import { findProgram, HOMEBREW_FOLDERS, programFilesFolders, type FindProgramOptions, type ProgramEnv, type ProgramSpec } from "@procedures/shell/cli";
 
 /**
  * The program `whisper-cli` of whisper.cpp. Homebrew installs it as `whisper-cli`. The release
@@ -86,11 +86,49 @@ export function modelCandidates(model: string, options: FindModelOptions = {}): 
   return folders.map((folder) => path.join(folder, file));
 }
 
-/** This function finds a model file. It throws a `SpeechModelMissingError` when it finds none. */
-export function requireModel(model: string, options: FindModelOptions = {}): string {
-  const candidates = modelCandidates(model, options);
+/** This function finds a model file. It gives `undefined` when it finds none. */
+export function findModel(model: string, options: FindModelOptions = {}): string | undefined {
   const exists = options.exists ?? existsSync;
-  const found = candidates.find((candidate) => exists(candidate));
-  if (found === undefined) throw new SpeechModelMissingError(model, candidates);
+  return modelCandidates(model, options).find((candidate) => exists(candidate));
+}
+
+/** This function finds a model file, as `findModel` does. It throws a `SpeechModelMissingError` when it finds none. */
+export function requireModel(model: string, options: FindModelOptions = {}): string {
+  const found = findModel(model, options);
+  if (found === undefined) throw new SpeechModelMissingError(model, modelCandidates(model, options));
   return found;
+}
+
+/** The options of `findSpeechEngine`. They are the search options of the host (`SpeechHostOptions`). */
+export interface FindSpeechEngineOptions extends FindProgramOptions {
+  /** The path of `whisper-cli`. Without it, the path comes from the search of `findProgram`. */
+  readonly executable?: string | undefined;
+  /** The folders of the model files of the host. */
+  readonly modelFolders?: readonly string[] | undefined;
+}
+
+/** The two files that a transcription needs. */
+export interface SpeechEngineFiles {
+  /** The path of `whisper-cli`. */
+  readonly program: string;
+  /** The path of the model file. */
+  readonly model: string;
+}
+
+/**
+ * This function finds the engine and a model on the host. It starts no program. The search is the
+ * search of `createSpeechRunner`, so a run with the same options uses the same two files.
+ *
+ * It gives `undefined` when one of the two files is not there. This is also the result when
+ * `executable` or `WHISPER_CLI_EXE` gives a path with no file. A host can thus tell that it has
+ * no speech engine before a person makes a recording.
+ */
+export function findSpeechEngine(model: string, options: FindSpeechEngineOptions = {}): SpeechEngineFiles | undefined {
+  const { env, platform } = options;
+  const exists = options.exists ?? existsSync;
+  const program = findProgram(WHISPER_CLI, { env, platform, exists, executable: options.executable });
+  // The search gives the path of an option or a variable with no examination of the file
+  if (program === undefined || !exists(program)) return undefined;
+  const file = findModel(model, { env, platform, exists, modelFolders: options.modelFolders, program });
+  return file === undefined ? undefined : { program, model: file };
 }

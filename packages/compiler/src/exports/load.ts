@@ -13,6 +13,7 @@ import {
   handleScopeOf,
   InvocationError,
   isHandleRef,
+  lazySchema,
   type AnyProcedure,
   type Effects,
   type HandleRef,
@@ -21,6 +22,7 @@ import {
 } from "@procedures/client/browser";
 import type { ExportProcedure, ExportsConstruct, ExportsJsonSchema, ExportsManifest } from "./types.js";
 import { CODEC_KEYWORD, CONSTRUCT_KEYWORD, EXPORTS_MANIFEST_FORMAT } from "./types.js";
+import { argumentsOf, isPromiseLike, secondCallOf, type Maker, type PackageFunction } from "./arguments.js";
 import { codecDecoder, MAX_ITERATED_ITEMS } from "./codecs.js";
 import { withDefinitions } from "./definitions.js";
 import { handleKindsOf } from "./handles.js";
@@ -112,24 +114,27 @@ export function exportOutputSchema(manifest: ExportsManifest, procedure: ExportP
 /** The abort signal of a call. */
 type Signal = NonNullable<ProcedureContext["signal"]>;
 
-/** A function of the package. */
-type PackageFunction = (...args: unknown[]) => unknown;
-
 /** The function of a procedure, and the function that makes the value of each constructed input. */
 interface Bound {
   readonly fn: PackageFunction;
   readonly makers: readonly (Maker | undefined)[];
 }
 
+/** The schema of a value from its JSON Schema and the definitions of the manifest. The first use builds it. */
+function schemaOf(schema: ExportsJsonSchema, defs: ExportsManifest["$defs"]): z.ZodType {
+  return lazySchema(() => z.fromJSONSchema(withDefinitions(schema, defs) as never) as z.ZodType);
+}
+
 function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() => Promise<ExportsFunctions>), defs: ExportsManifest["$defs"]): AnyProcedure {
-  const input = z.fromJSONSchema(withDefinitions(procedure.input, defs) as never);
-  const output = z.fromJSONSchema(withDefinitions(procedure.output, defs) as never);
+  // A host loads each function of a package and calls few of them, so the first use builds a schema
+  const input = schemaOf(procedure.input, defs);
+  const output = schemaOf(procedure.output, defs);
   const programs = reachesProgram(procedure.input, defs);
   // The function, and the function that makes the value of each parameter with a constructed input
   const bind = (functions: ExportsFunctions): Bound => ({
     fn: functions[procedure.name] as PackageFunction,
     makers: constructsOf(procedure).map((construct) =>
-      construct === undefined ? undefined : { make: functions[construct.function] as PackageFunction, params: construct.params },
+      construct === undefined ? undefined : { make: functions[construct.function] as PackageFunction, params: construct.params, ...(construct.result === undefined ? {} : { result: construct.function }) },
     ),
   });
   // A loader binds the functions at the first call
@@ -201,7 +206,7 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
   const operatorInput = operatorInputSchema(procedure.input, handleInputs);
   const operatorEffects = handleInputs.length === 0 ? procedure.effects : withoutHandleReads(procedure.effects);
   if (eager !== undefined && !programs && operatorInput !== undefined && handleOutput === undefined && procedure.async !== true && isPure(operatorEffects)) {
-    const listInput = operatorInput === procedure.input ? input : z.fromJSONSchema(withDefinitions(operatorInput, defs) as never);
+    const listInput = operatorInput === procedure.input ? input : schemaOf(operatorInput, defs);
     registerOperator(defined.handler as object, { path: procedure.path, input: listInput, call: (record) => jsonValue(callWith(eager, record)) });
   }
   return defined;
@@ -245,47 +250,6 @@ function constructsOf(procedure: ExportProcedure): (ExportsConstruct | undefined
   return [...procedure.params, ...(procedure.secondCall ?? [])].map((name) => properties[name]?.[CONSTRUCT_KEYWORD] as ExportsConstruct | undefined);
 }
 
-/** The function that makes the value of a constructed input, and the names of its parameters. */
-interface Maker {
-  readonly make: PackageFunction;
-  readonly params: readonly string[];
-}
-
-/**
- * The arguments of a function from the properties of its input, in the order of its parameters.
- * The value of a constructed input is the result of its maker. An absent value stays absent.
- */
-function argumentsOf(procedure: ExportProcedure, record: Record<string, unknown>, makers: readonly (Maker | undefined)[]): unknown[] {
-  const args = procedure.params.map((name, index) => argumentOf(record[name], makers[index]));
-  const rest = procedure.rest !== undefined ? record[procedure.rest] : undefined;
-  const spread = Array.isArray(rest) ? (rest as unknown[]) : [];
-  // Trailing absent arguments stay absent, so a default parameter applies. Before a rest, they stay
-  if (spread.length === 0) trimmed(args);
-  args.push(...spread);
-  return args;
-}
-
-/** The value of one argument: the result of its maker for a constructed input. An absent value stays absent. */
-function argumentOf(value: unknown, maker: Maker | undefined): unknown {
-  if (maker === undefined || value === undefined) return value;
-  const given = value as Record<string, unknown>;
-  return maker.make(...trimmed(maker.params.map((param) => given[param])));
-}
-
-/**
- * The result of the second call: the function that the function gave, called with the properties
- * of `secondCall`. A promise of the function gives a promise of the result.
- */
-function secondCallOf(procedure: ExportProcedure, made: unknown, record: Record<string, unknown>, makers: readonly (Maker | undefined)[]): unknown {
-  const names = procedure.secondCall ?? [];
-  const args = trimmed(names.map((name, index) => argumentOf(record[name], makers[procedure.params.length + index])));
-  const call = (given: unknown): unknown => {
-    if (typeof given !== "function") throw new TypeError(`The function ${procedure.name} gave no function for the second call of its procedure`);
-    return (given as PackageFunction)(...args);
-  };
-  return isPromiseLike(made) ? made.then(call) : call(made);
-}
-
 /**
  * The items of a lazy sequence, up to the `maxItems` of the output. A sequence with more items is an
  * error, because a short list looks like the full result. The end of the read closes the generator,
@@ -309,17 +273,6 @@ function itemsOf(procedure: ExportProcedure, sequence: unknown, signal: Signal |
   }
   for (const item of sequence as Iterable<unknown>) add(item);
   return items;
-}
-
-/** True for a value with a `then` method. */
-function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
-  return value !== null && (typeof value === "object" || typeof value === "function") && typeof (value as { then?: unknown }).then === "function";
-}
-
-/** The arguments with no trailing absent argument, so a default parameter applies. */
-function trimmed(args: unknown[]): unknown[] {
-  while (args.length > 0 && args[args.length - 1] === undefined) args.pop();
-  return args;
 }
 
 /** True when the effects read nothing and change nothing. */

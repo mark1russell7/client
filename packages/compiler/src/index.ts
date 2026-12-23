@@ -22,6 +22,7 @@ export { nameDiagnostics } from "./names.js";
 export type { NameOptions } from "./names.js";
 export { inferEffects, toEffects, NO_EFFECTS, UNKNOWN_EFFECTS } from "./effects.js";
 export type { EffectSummary, EffectsAnalysis, MayEffects, MustEffects as MustEffectSets, BodyEffects } from "./effects.js";
+export { apiOperationEffects } from "./api-effects.js";
 export { checkCalls } from "./checks.js";
 export { checkShape, shapeOf } from "./schema.js";
 export type { Shape, SchemaIssue } from "./schema.js";

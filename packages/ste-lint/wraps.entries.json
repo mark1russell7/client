@@ -1,0 +1,14 @@
+{
+  "homes": {
+    "@mark1russell7/ste-lint": {
+      "./code": {
+        "item": "other-entry-functions",
+        "reason": "The root entry exports the one function of the entry, extractCode, and its procedure is steLint.extractCode."
+      },
+      "./core": {
+        "item": "other-entry-functions",
+        "reason": "The root entry exports each function of the entry. The entry only leaves out the TypeScript parser and the reads of files, for a browser."
+      }
+    }
+  }
+}

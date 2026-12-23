@@ -43,6 +43,7 @@ const SINK_QUERY_ROUTES = [
   "GET /api/logql",
   "GET /api/promql",
   "GET /api/traceql",
+  "GET /api/trace-shape",
   "GET /api/trace-shape/ratchet",
   "GET /api/service-graph",
   "GET /api/profiles",
@@ -310,6 +311,24 @@ const alerts = {
   policy: { contactPoint: "phone", routes: [{ matchers: [{ label: "team", op: "=~", value: "shop|cart" }], contactPoint: "phone", continue: false }] },
 };
 
+// The answer of GET /api/trace-shape: one service with links, and one row of a sink with no links
+const shapeRow = {
+  service: "shop",
+  spans: 40,
+  traces: 10,
+  spansPerTrace: { p50: 4, p90: 7.5 },
+  deep: { count: 9, share: 0.9 },
+  crossService: { count: 5, share: 0.5 },
+  orphans: { count: 2, share: 0.05 },
+  conventions: { count: 30, share: 0.75 },
+  secrets: 0,
+};
+const traceShape = {
+  traces: 12,
+  crossService: 5,
+  services: [{ ...shapeRow, service: "payments", linked: { count: 1, share: 0.025 }, danglingLinks: { count: 0, share: 0 } }, shapeRow],
+};
+
 /** The answer of a stitched trace: the queue of the shop, the job that continues its work, and a trace that a limit cut */
 const JOB_TRACE = "4bf92f3577b34da6a3ce929d0e0e4736";
 const stitched = {
@@ -347,6 +366,7 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   logql: logqlLogs,
   promql: promqlRange,
   traceql: traceqlAnswer,
+  traceShape,
   traceShapeRatchet: shapeRecord,
   serviceGraph,
   profiles: [profileRow],
@@ -422,6 +442,9 @@ describe("sinkRequest", () => {
     for (const route of ["metrics", "slo", "links"] as const) expect(sinkRequest({ route }).url).toBe(`http://127.0.0.1:4328/api/${route}`);
     expect(sinkRequest({ route: "traceShapeRatchet" }).url).toBe("http://127.0.0.1:4328/api/trace-shape/ratchet");
     expect(sinkRequest({ route: "alerts" }).url).toBe("http://127.0.0.1:4328/api/alerts");
+    expect(sinkRequest({ route: "traceShape", window: { since: 5, until: 9, limit: 20, service: "shop" } }).url).toBe(
+      "http://127.0.0.1:4328/api/trace-shape?since=5&until=9&limit=20&service=shop",
+    );
     expect(sinkRequest({ route: "serviceGraph", window: { since: 5, until: 9, limit: 20, service: "shop" } }).url).toBe(
       "http://127.0.0.1:4328/api/service-graph?since=5&until=9&limit=20&service=shop",
     );
@@ -554,11 +577,23 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("traceql", 200, JSON.stringify(BODIES.traceql))).toEqual(traceqlAnswer);
     expect(readSinkAnswer("profiles", 200, JSON.stringify(BODIES.profiles))).toEqual({ profiles: [profileRow] });
     expect(readSinkAnswer("flame", 200, JSON.stringify(BODIES.flame))).toEqual(flameGraph);
+    expect(readSinkAnswer("traceShape", 200, JSON.stringify(BODIES.traceShape))).toEqual(traceShape);
     expect(readSinkAnswer("traceShapeRatchet", 200, JSON.stringify(BODIES.traceShapeRatchet))).toEqual(shapeRecord);
     expect(readSinkAnswer("chartEvents", 200, JSON.stringify(BODIES.chartEvents))).toEqual(CHART_ANSWER);
     expect(readSinkAnswer("serviceGraph", 200, JSON.stringify(BODIES.serviceGraph))).toEqual(serviceGraph);
     expect(readSinkAnswer("chartEvents", 200, JSON.stringify(chartEvents))).toEqual(chartEvents);
     expect(readSinkAnswer("alerts", 200, JSON.stringify(BODIES.alerts))).toEqual(alerts);
+  });
+
+  it("reads the shape of the traces of a window with no span, and refuses a row with no share or with no spans of each trace", () => {
+    const empty = { traces: 0, crossService: 0, services: [] };
+    expect(readSinkAnswer("traceShape", 200, JSON.stringify(empty))).toEqual(empty);
+    const withRow = (change: object) => JSON.stringify({ ...traceShape, services: [{ ...shapeRow, ...change }] });
+    expect(() => readSinkAnswer("traceShape", 200, withRow({ orphans: { count: 2 } }))).toThrow(/unknown shape/);
+    expect(() => readSinkAnswer("traceShape", 200, withRow({ spansPerTrace: null }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("traceShape", 200, withRow({ linked: 3 }))).toThrow(SinkAnswerError);
+    // The answer of the ratchet is a different shape
+    expect(() => readSinkAnswer("traceShape", 200, JSON.stringify(shapeRecord))).toThrow(/unknown shape/);
   });
 
   it("reads the answers of the new routes of 12-21 with no rows, and refuses a bad shape", () => {
@@ -800,6 +835,7 @@ describe("the procedures", () => {
     expect(await call(["sink", "chartEvents"], { since: 5, names: ["deploy.*", "ci.run"], tags: ["prod"], notes: false })).toEqual(CHART_ANSWER);
     expect(await call(["sink", "alerts"], {})).toEqual(alerts);
     expect(await call(["sink", "serviceGraph"], { since: 0, until: 600_000, limit: 20 })).toEqual(serviceGraph);
+    expect(await call(["sink", "traceShape"], { since: 0, until: 600_000, service: "shop" })).toEqual(traceShape);
     expect(sink.urls).toEqual([
       "http://127.0.0.1:4328/api/slowest?since=10&limit=2&service=shop",
       "http://127.0.0.1:4328/api/errors",
@@ -826,6 +862,7 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/chart-events?since=5&name=deploy.*%2Cci.run&notes=false&tags=prod",
       "http://127.0.0.1:4328/api/alerts",
       "http://127.0.0.1:4328/api/service-graph?since=0&until=600000&limit=20",
+      "http://127.0.0.1:4328/api/trace-shape?since=0&until=600000&service=shop",
     ]);
   });
 

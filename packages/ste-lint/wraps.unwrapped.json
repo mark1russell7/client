@@ -1,0 +1,18 @@
+{
+  "homes": {
+    "@mark1russell7/ste-lint": {
+      "buildLexicon": {
+        "kind": "object-output",
+        "reason": "The result holds an instance of the class PhraseMatcher. The procedure steLint.lintText gives the findings of a text as data."
+      },
+      "getRule": {
+        "kind": "object-output",
+        "reason": "The result is a rule with the method check. The procedure steLint.lintText starts each rule."
+      },
+      "runCli": {
+        "kind": "callback",
+        "reason": "It needs the functions io.stdout and io.stderr. The procedures steLint.lintText and steLint.formatText give the same report as data."
+      }
+    }
+  }
+}

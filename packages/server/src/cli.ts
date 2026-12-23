@@ -10,10 +10,10 @@
  *   procedure-server --procedures @procedures/mongo --port 3000
  */
 
+import { createPrinter } from "@mark1russell7/text/print";
 import { runServer } from "./run.js";
 
 runServer(process.argv.slice(2)).catch((error) => {
-  console.error("Server failed to start:");
-  console.error(error instanceof Error ? error.message : String(error));
+  createPrinter({ out: process.stdout, err: process.stderr }).error(error, "Server failed to start");
   process.exit(1);
 });

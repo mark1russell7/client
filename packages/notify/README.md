@@ -122,7 +122,7 @@ await server.close();
 - `twilioTextRequest` sends a text. `twilioTextStatusRequest` reads its status.
 - `twilioCallRequest` starts a call. `twilioCallStatusRequest` reads its status, and `twilioEndCallRequest` ends it.
 - `twilioSayTwiml` gives the TwiML of a call that says a text. It escapes the text.
-- `twilioGatherTwiml` says a text in a `<Gather>` and sends the key of the person to an address. With no key, it says the text `after`.
+- `twilioGatherTwiml` says a text in a `<Gather>` and sends the key of the person to an address. With no key, it says the text `after`. For a code of many keys, give `digits` and the key `finishOnKey` that ends the code.
 - Each TwiML builder takes a `voice` and a `language` for each `<Say>`.
 - `twilioBalanceRequest` reads the balance of the account.
 - `twilioMessageListRequest` reads one page of the texts, with the filters `to`, `from`, `dateSentAfter` and `pageSize`. `twilioNextPageRequest` reads the next page.
@@ -185,6 +185,23 @@ while (request !== undefined) {
 - The kinds and the waits are the same as the kinds of Pushover. `code` holds the error code of Twilio.
 - `rate-limited` tells that the account has too many requests at the same time. Wait `retryAfterMs`, then send the same request again.
 - After `refused`, do not send the same request again. For example, the code `21211` tells that the number is not valid.
+
+## Twilio Sync
+
+`@procedures/notify/twilio-sync` has pure functions for the maps of Twilio Sync. A map holds small JSON items that expire. For example, a function on the server of Twilio writes the key of a person to a map, and your own server reads it. Thus your server needs no public address. A browser can also use the entry. The entry has no procedures.
+
+- `twilioSyncServiceRequest` makes a service with a friendly name, and `twilioSyncServiceListRequest` reads the services.
+- `twilioSyncMapRequest` makes a map, and `twilioSyncMapFetchRequest` tells if a map exists.
+- `twilioSyncMapItemListRequest` reads the items of a map, one page at a time. `twilioSyncNextPageRequest` reads the next page. It refuses an address of another host.
+- Each `extractTwilioSync...` function reads a response into a typed result or a `TwilioFailure`. It does not throw.
+
+```ts
+import { callTwilio } from "@procedures/notify/twilio";
+import { extractTwilioSyncMapItems, twilioSyncMapItemListRequest } from "@procedures/notify/twilio-sync";
+
+const page = await callTwilio(fetch, twilioSyncMapItemListRequest(credentials, serviceSid, "presses"), extractTwilioSyncMapItems, { timeoutMs: 10_000 });
+if (page.ok) for (const item of page.items) record(item.key, item.data);
+```
 
 ## Twilio Serverless
 

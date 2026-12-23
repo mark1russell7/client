@@ -14,7 +14,7 @@ import { appendFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { CHILD_SOURCES, pairedChild, type ChildSource } from "@mark1russell7/rigor-bench";
 import { openSource, type WriteSource } from "./write-burst.js";
-import { parseWriteCase } from "./write-cases.js";
+import { parseWriteCase, writeUrlOf } from "./write-cases.js";
 
 const { values } = parseArgs({ options: { case: { type: "string" }, job: { type: "string" }, round: { type: "string" }, index: { type: "string" }, counts: { type: "string" }, bursts: { type: "string" } } });
 const { case: caseName, job, counts } = values;
@@ -25,8 +25,7 @@ if (caseName === undefined || job === undefined || counts === undefined) throw n
 if (!Number.isInteger(round) || round < 0 || !Number.isInteger(index) || index < 0 || !Number.isInteger(bursts) || bursts < 1) throw new RangeError("--round and --index need a whole number of 0 or more, and --bursts a whole number above 0");
 const { shape, writes } = parseWriteCase(caseName);
 
-const url = process.env["MONGO_TEST_URL"];
-if (url === undefined) throw new RangeError("this child needs MONGO_TEST_URL");
+const url = writeUrlOf(process.env);
 
 // The label of each source in the file of the counts: the labels of the fresh write children
 const LABELS: Readonly<Record<ChildSource, string>> = { base: "before", candidate: "after", copy: "copy" };

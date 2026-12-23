@@ -150,6 +150,59 @@ export function observeOperation<T>(operation: string, run: () => T): T {
   });
 }
 
+/** The name of the histogram of the calls of a broker. It is a name of the semantic conventions. */
+export const BROKER_DURATION = "messaging.client.operation.duration";
+
+/** The names of the attributes of a call of a broker, from the semantic conventions of messaging. */
+export const BROKER_ATTRIBUTES = {
+  /** The name of the system, for example `nats`. */
+  system: "messaging.system",
+  /** The call: `publish`, `last`, `read`, `remove`, `head` or `ring`. */
+  operation: "messaging.operation.name",
+  /** The topic of the log: `events`, `consumers`, `letters` or `state`. */
+  topic: "messaging.destination.name",
+} as const;
+
+/** The histogram of the calls of a broker of each meter provider. */
+const brokerHistograms = new WeakMap<MeterProvider, Histogram>();
+
+/**
+ * This function does one call of a broker in the span `<operation> <topic>`, and records its duration. A failed call is a
+ * log record of severity WARN, because the caller can call again. No signal holds a key, a body or an address.
+ */
+export function observeBroker<T>(call: { readonly system: string; readonly topic: string; readonly operation: string }, run: () => Promise<T>): Promise<T> {
+  const started = performance.now();
+  const attributes = { [BROKER_ATTRIBUTES.system]: call.system, [BROKER_ATTRIBUTES.operation]: call.operation, [BROKER_ATTRIBUTES.topic]: call.topic };
+  const kind = call.operation === "publish" ? SpanKind.PRODUCER : SpanKind.CLIENT;
+  return trace.getTracer(EVENTLOG_SCOPE).startActiveSpan(`${call.operation} ${call.topic}`, { kind, attributes }, async (span) => {
+    let failure: { readonly [EVENTLOG_ATTRIBUTES.errorType]?: string } = {};
+    try {
+      return await run();
+    } catch (error) {
+      failure = { [EVENTLOG_ATTRIBUTES.errorType]: errorType(error) };
+      span.setAttributes(failure).setStatus({ code: SpanStatusCode.ERROR });
+      logs.getLogger(EVENTLOG_SCOPE).emit({
+        eventName: OPERATION_FAILURE_EVENT,
+        severityNumber: SeverityNumber.WARN,
+        severityText: "WARN",
+        body: "A call of the broker of the event log failed.",
+        attributes: { ...attributes, ...failure },
+        context: context.active(),
+      });
+      throw error;
+    } finally {
+      const provider = metrics.getMeterProvider();
+      let histogram = brokerHistograms.get(provider);
+      if (histogram === undefined) {
+        histogram = provider.getMeter(EVENTLOG_SCOPE).createHistogram(BROKER_DURATION, { unit: "s", description: "The duration of one call of the broker of the event log." });
+        brokerHistograms.set(provider, histogram);
+      }
+      histogram.record((performance.now() - started) / 1000, { ...attributes, ...failure });
+      span.end();
+    }
+  });
+}
+
 /** This function is `observeOperation` for work that awaits. */
 export function observeAsync<T>(operation: string, run: () => Promise<T>, links: Link[] = []): Promise<T> {
   const started = performance.now();

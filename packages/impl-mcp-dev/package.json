@@ -61,7 +61,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@mark1russell7/text": "^0.0.13",
+    "@mark1russell7/text": "^0.0.39",
     "@procedures/bundle-mcp": "workspace:*",
     "@procedures/client": "workspace:*",
     "@procedures/compiler": "workspace:*",

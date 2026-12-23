@@ -10,9 +10,10 @@
  * `stdin-close` stops the host (the calls in flight get the drain time), and the process exits.
  */
 
+import { createPrinter } from "@mark1russell7/text/print";
 import { runDevToolsServer } from "./host.js";
 
 runDevToolsServer().catch((error) => {
-  console.error("[mcp-server] Fatal error:", error);
+  createPrinter({ out: process.stderr }).error(error instanceof Error ? (error.stack ?? error.message) : error, "[mcp-server] Fatal error");
   process.exit(1);
 });
