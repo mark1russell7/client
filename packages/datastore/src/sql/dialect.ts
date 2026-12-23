@@ -28,9 +28,9 @@ export interface SqlType {
   readonly name?: string;
 }
 
-/** An object of the store that has a name: an index, a foreign key, a trigger, a function or a schema. */
+/** An object of the store that has a name: an index, a foreign key, a trigger, a function, a schema or a sequence. */
 export interface SqlObject {
-  readonly kind: "index" | "key" | "trigger" | "function" | "schema";
+  readonly kind: "index" | "key" | "trigger" | "function" | "schema" | "sequence";
   readonly name: string;
   /** The statement that makes the object. */
   readonly sql: string;
@@ -139,8 +139,11 @@ export interface SqlDialect {
   /** The most parameters that the adapter puts in one read. */
   readonly parameters: number;
   readonly references: {
-    /** A key is a part of the definition of its column, or a constraint of the table. */
-    readonly form: "inline" | "constraint";
+    /**
+     * A key is a part of the definition of its column, or a constraint of the table. `none`: the tables have no key and no index, and
+     * the core holds the links and the unique values. The capability list must tell it.
+     */
+    readonly form: "inline" | "constraint" | "none";
     /** The text after the action, for example for a check at the commit. */
     readonly suffix: string;
     /** `commit`: the store checks the keys at the end of the transaction. `write`: it checks them at each write. */

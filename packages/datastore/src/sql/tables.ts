@@ -113,7 +113,7 @@ function tableOf(dialect: SqlDialect, view: TableView, catalog: Catalog, tables:
     checkName(dialect, name);
     if (name === ID_COLUMN || name === REST_COLUMN || (place.definition !== undefined && name === place.column)) throw new RangeError(`The stored name ${name} of a column of ${stored} is reserved by the adapter`);
   }
-  const references = referencesOf(view, tables);
+  const { references, unique } = rules.form === "none" ? { references: [], unique: [] } : { references: referencesOf(view, tables), unique: view.unique };
   const pointsTo = ({ target, action }: SqlReference): string => `REFERENCES ${tableName(dialect, target)}(${quoted(ID_COLUMN)}) ON DELETE ${action}${rules.suffix}`;
   const columns = own.map((column): SqlColumn => {
     const { definition } = types[kindOf(column.type)];
@@ -142,7 +142,7 @@ function tableOf(dialect: SqlDialect, view: TableView, catalog: Catalog, tables:
     references,
     indexes: [
       ...references.map(({ column }) => index("ix", [column], [quoted(column)])),
-      ...view.unique.map((set) => index("ux", set.map((column) => column.stored), set.map((column) => dialect.uniquePart(quoted(column.stored), kindOf(column.type))))),
+      ...unique.map((set) => index("ux", set.map((column) => column.stored), set.map((column) => dialect.uniquePart(quoted(column.stored), kindOf(column.type))))),
     ],
     keys:
       rules.form === "inline"

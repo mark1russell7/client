@@ -7,13 +7,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 /** The most lines of code of each adapter, with no comments and no empty lines. */
-const BUDGETS = { sqlite: 150, postgres: 290, mysql: 170 } as const;
+const BUDGETS = { sqlite: 150, postgres: 290, mysql: 170, duckdb: 200 } as const;
 
 /**
  * The files of the layer that hold one product, with the most lines of code of each one. A product has a reader of its features
  * and a session for the texts of a person.
  */
-const PRODUCT_FILES = { "features/sqlite.ts": 20, "features/postgres.ts": 55, "features/mysql.ts": 78, "native/sqlite.ts": 55, "native/postgres.ts": 18, "native/mysql.ts": 27 } as const;
+const PRODUCT_FILES = { "features/sqlite.ts": 20, "features/postgres.ts": 55, "features/mysql.ts": 78, "native/sqlite.ts": 55, "native/postgres.ts": 18, "native/mysql.ts": 27, "native/duckdb.ts": 15 } as const;
 
 /** The files of a folder that belong to a different family. The size gate of the adapters in `src/adapter-size.test.ts` holds them. */
 const OTHER_FAMILIES: ReadonlySet<string> = new Set(["sqlite/keys.ts"]);

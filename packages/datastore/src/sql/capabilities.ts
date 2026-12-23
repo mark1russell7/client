@@ -15,7 +15,8 @@ export interface SqlWords {
   /** The name of the product, for example `SQLite`. */
   readonly product: string;
   readonly values: string;
-  readonly keys: string;
+  /** The words of the check of a link. Without it, the core holds the links and the unique values. */
+  readonly keys?: string;
   readonly container: string;
   readonly type: string;
   /** The line of the feed: the store tells the changes of other programs, or it does not. */
@@ -62,8 +63,8 @@ export function sqlCapabilities({ product, values, keys, container, type, feed, 
     "commit": batch,
     "version": contractLine("store", "The version is a hash of the row, and the transaction tests it before the writes."),
     "values": contractLine("core", `The core reads the types of the catalog before the write. ${values}`),
-    "unique": contractLine("store", "A unique index holds each key, each link from one to one and each pair of a join table."),
-    "keys": contractLine("store", `A foreign key with the delete rule of the link. ${keys}`),
+    "unique": keys === undefined ? contractLine("core", "The core reads the rows of the table before the write.") : contractLine("store", "A unique index holds each key, each link from one to one and each pair of a join table."),
+    "keys": keys === undefined ? contractLine("core", "The core reads the other table, and follows the delete rule.") : contractLine("store", `A foreign key with the delete rule of the link. ${keys}`),
     "feed": feed,
     "kept": contractLine("none", "No program keeps the result of a view."),
     "index": contractLine("none", "The datastore has no call that indexes a column. The adapter indexes each ref column."),
@@ -73,8 +74,8 @@ export function sqlCapabilities({ product, values, keys, container, type, feed, 
     "define-container": changed("store", container),
     "define-field": changed("store", "The adapter adds a column to the table."),
     "define-type": changed("core", `The core reads the rows, and refuses a type that does not accept a cell. ${type}`),
-    "define-key": changed("store", `The adapter makes a unique index. ${product} refuses it when two rows have one value.`),
-    "define-link": changed("store", "The adapter makes a foreign key with the delete rule of the link."),
+    "define-key": keys === undefined ? changed("core", "The core reads the rows of the table before the change and before each write.") : changed("store", `The adapter makes a unique index. ${product} refuses it when two rows have one value.`),
+    "define-link": keys === undefined ? changed("core", "The core reads the two tables before the change and before each write.") : changed("store", "The adapter makes a foreign key with the delete rule of the link."),
     ...CORE_DEFINITIONS,
     ...NO_CALL,
     ...ONE_NAMESPACE,
