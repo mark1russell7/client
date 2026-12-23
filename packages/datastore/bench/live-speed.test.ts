@@ -9,7 +9,8 @@ import { LIVE_STRATEGIES, type LiveStrategyName } from "../src/contract/live/rea
 import { memoryLiveSource } from "../src/contract/live/source.js";
 import { CASES, GATE_RUNG, parseCase, rateOf, RUNGS, writesFor, writesOf, type CaseKind } from "./live-cases.js";
 import { machineMs, openQueries, registryOf, serve } from "./live-rig.js";
-import { delayVerdict, LAWS, lawLines, LIMIT_MS, liveLaw, MIN_JOBS, rungValues, type ChildValues, type LiveJob } from "./live-speed.js";
+import { delayVerdict, LAWS, LIMIT_MS, liveLaw, type ChildValues, type LiveJob } from "./live-speed.js";
+import { lawLines, MIN_JOBS, rungValues } from "./runs.js";
 
 type Values = (id: string, spread: number) => ChildValues;
 

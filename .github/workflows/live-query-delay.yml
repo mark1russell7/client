@@ -39,6 +39,7 @@ jobs:
           paths: |
             packages/datastore/src/contract/live/**
             packages/datastore/bench/live-*
+            packages/datastore/bench/runs.ts
             packages/client/src/adapters/**
             .github/workflows/live-query-delay.yml
       - id: laws
@@ -46,6 +47,7 @@ jobs:
         with:
           paths: |
             packages/datastore/bench/live-*
+            packages/datastore/bench/runs.ts
             .github/workflows/live-query-delay.yml
 
   bench:

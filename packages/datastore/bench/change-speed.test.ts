@@ -6,13 +6,14 @@
 import { describe, expect, it } from "vitest";
 import { applyChanges, checkCatalog, diffCatalogs } from "../src/catalog/index.js";
 import { benchCatalog, benchChanges, CHANGE_CASES, CHANGES, parseCase, SIZES } from "./change-cases.js";
-import { BUDGET_MS, changeSpeed, MIN_JOBS, type ChangeJob } from "./change-speed.js";
+import { BUDGET_MS, changeSpeed, type ChangeJob } from "./change-speed.js";
+import { MIN_JOBS } from "./runs.js";
 
 /** This function gives the jobs of a run whose calls have the cost `ms(columns)`, with a spread of 4 percent. */
 const jobsOf = (ms: (columns: number) => number): ChangeJob[] =>
   Array.from({ length: MIN_JOBS }, (_, job) => ({
     job: String(job + 1),
-    env: { cpu: "made-up" },
+    env: { cpu: "made-up", node: "24.0.0" },
     skipped: [],
     records: CHANGE_CASES.flatMap((id) =>
       Array.from({ length: 6 }, (_, index) => {

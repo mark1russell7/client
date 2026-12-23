@@ -437,6 +437,14 @@ The runs are in CI only. To try one case, start this command in `packages/datast
 node --expose-gc --import tsx bench/live-arm.ts --case websocket-1000000-100
 ```
 
+### The speed of a store
+
+The workflow `schema-change-speed.yml` measures `write`, `query` and `collection` on the memory adapter and on the SQLite adapter.
+
+- **The growth:** for 10 times more rows, a query and a read of a collection take less than 20 times longer. A write of a batch takes less than 3 times longer.
+- **The budget:** at 10,000 rows, the median time of a call is 200 ms or less. This count is the most that the core reads.
+- **The laws:** `@mark1russell7/capacity` holds the CPU time and the memory of one call over the rows and over the size of a batch. It also holds the CPU time and the wait over the calls at the same time.
+
 ## A column of files
 
 A column of the type `file` holds files in its cells. The value of a cell is a list of 1 to 100 names of media documents of `@procedures/media`. A cell with no file is `null`. The datastore refuses each other value with `BAD_ROWS`.

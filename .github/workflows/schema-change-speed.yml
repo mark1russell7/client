@@ -1,8 +1,10 @@
 name: Schema change speed
 
-# The speed gate of applyChanges and diffCatalogs (packages/datastore/bench/change-speed.ts).
+# The speed gate of applyChanges and diffCatalogs (packages/datastore/bench/change-speed.ts), and the speed gate and the
+# capacity laws of an open datastore on the memory adapter and the SQLite adapter (packages/datastore/bench/store-speed.ts).
 # Each sample is a fresh process, and each job has an A/A pair. The gate needs 5 jobs.
-# A dispatch with slow: 20 is the flip test: it makes the calls at 1,000 columns slower, and the gate must fail.
+# In a pull request, the laws run only after a change of their bench.
+# A dispatch with slow: 20 is the flip test: it makes the calls at the largest size slower, and each gate must fail.
 
 on:
   pull_request:
@@ -31,6 +33,7 @@ jobs:
       pull-requests: read
     outputs:
       match: ${{ steps.changes.outputs.match }}
+      laws: ${{ steps.laws.outputs.match }}
     steps:
       - id: changes
         uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
@@ -39,13 +42,20 @@ jobs:
             packages/datastore/**
             packages/client/src/procedures/**
             .github/workflows/schema-change-speed.yml
+      - id: laws
+        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          paths: |
+            packages/datastore/bench/store-*
+            packages/datastore/bench/runs.ts
+            .github/workflows/schema-change-speed.yml
 
   bench:
     needs: changes
     if: needs.changes.outputs.match == 'true'
     name: schema change speed (job ${{ matrix.job }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -62,22 +72,34 @@ jobs:
           cache: pnpm
       - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
       - run: pnpm --filter "@procedures/datastore..." build
-      - name: Run the job
+      - name: The typed changes
         working-directory: packages/datastore
         env:
           JOB: ${{ matrix.job }}
           SLOW: ${{ inputs.slow || '1' }}
-        run: node --import tsx bench/change-run.ts --job "$JOB" --rounds 6 --slow "$SLOW" --out "bench-out/job-$JOB.json"
+        run: node --import tsx bench/change-run.ts --job "$JOB" --rounds 6 --slow "$SLOW" --out "bench-out/changes/job-$JOB.json"
+      - name: The operations of a store
+        working-directory: packages/datastore
+        env:
+          JOB: ${{ matrix.job }}
+          SLOW: ${{ inputs.slow || '1' }}
+        run: node --import tsx bench/store-run.ts --kind gate --job "$JOB" --rounds 3 --slow "$SLOW" --out "bench-out/gate/job-$JOB.json"
+      - name: The cases of the laws
+        if: needs.changes.outputs.laws == 'true' && (inputs.slow || '1') == '1'
+        working-directory: packages/datastore
+        env:
+          JOB: ${{ matrix.job }}
+        run: node --import tsx bench/store-run.ts --kind laws --job "$JOB" --rounds 1 --out "bench-out/laws/job-$JOB.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: schema-change-speed-job-${{ matrix.job }}
-          path: packages/datastore/bench-out/job-${{ matrix.job }}.json
+          path: packages/datastore/bench-out/
           if-no-files-found: error
 
   gate:
-    needs: bench
+    needs: [changes, bench]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,9 +116,23 @@ jobs:
           pattern: schema-change-speed-job-*
           merge-multiple: true
           path: packages/datastore/bench-out
-      - name: The growth gate and the budget
+      - name: The gate of the typed changes
         working-directory: packages/datastore
-        run: node --import tsx bench/change-gate.ts --jobs bench-out
+        run: node --import tsx bench/change-gate.ts --jobs bench-out/changes
+      - name: The gate of the operations of a store
+        if: ${{ !cancelled() }}
+        working-directory: packages/datastore
+        run: node --import tsx bench/store-gate.ts --kind gate --jobs bench-out/gate
+      - name: The capacity laws
+        if: ${{ !cancelled() && needs.changes.outputs.laws == 'true' && (inputs.slow || '1') == '1' }}
+        working-directory: packages/datastore
+        run: node --import tsx bench/store-gate.ts --kind laws --jobs bench-out/laws --laws laws-out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: datastore-capacity-laws
+          path: packages/datastore/laws-out/
+          if-no-files-found: ignore
 
   schema-change-speed-ok:
     name: Schema change speed OK
