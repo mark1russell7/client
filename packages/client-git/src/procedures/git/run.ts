@@ -20,6 +20,8 @@ export interface GitRunOptions extends GitContext {
   cwd?: string | undefined;
   /** Text to write to the stdin of git (for example a patch for `git apply`). */
   input?: string | undefined;
+  /** The encoding of the output (default: utf8). With `latin1`, one character is one byte, so the output keeps its bytes. */
+  encoding?: BufferEncoding | undefined;
   /** Environment variables to add for git (for example `GIT_EDITOR`). */
   env?: Record<string, string> | undefined;
 }
@@ -86,6 +88,7 @@ export async function gitTry(args: string[], options: GitRunOptions = {}): Promi
     cwd: command.cwd,
     signal: options.signal,
     input: options.input,
+    encoding: options.encoding,
     env: command.env,
     maxOutputBytes: GIT_MAX_BUFFER,
   });

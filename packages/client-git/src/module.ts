@@ -155,6 +155,9 @@ import { gitBranchDelete } from "./procedures/git/branch/delete.js";
 import { gitTreeWrite } from "./procedures/git/tree/write.js";
 import { gitTreeCommit } from "./procedures/git/tree/commit.js";
 import { gitRefUpdate } from "./procedures/git/ref/update.js";
+import { gitObjectsRead } from "./procedures/git/objects/read.js";
+import { gitMergeFile } from "./procedures/git/mergeFile.js";
+import { gitSharedTreeCheck } from "./procedures/git/sharedTree/check.js";
 import {
   GitShowInputSchema,
   GitShowOutputSchema,
@@ -244,6 +247,18 @@ import {
   GitRefUpdateOutputSchema,
   type GitRefUpdateInput,
   type GitRefUpdateOutput,
+  GitObjectsReadInputSchema,
+  GitObjectsReadOutputSchema,
+  type GitObjectsReadInput,
+  type GitObjectsReadOutput,
+  GitMergeFileInputSchema,
+  GitMergeFileOutputSchema,
+  type GitMergeFileInput,
+  type GitMergeFileOutput,
+  GitSharedTreeCheckInputSchema,
+  GitSharedTreeCheckOutputSchema,
+  type GitSharedTreeCheckInput,
+  type GitSharedTreeCheckOutput,
 } from "./types.js";
 
 // =============================================================================
@@ -1130,6 +1145,48 @@ const gitRefUpdateProcedure = createProcedure()
   .handler(async (input: GitRefUpdateInput, ctx): Promise<GitRefUpdateOutput> => gitRefUpdate(input, ctx))
   .build();
 
+const gitObjectsReadProcedure = createProcedure()
+  .path(["git", "objects", "read"])
+  .input(GitObjectsReadInputSchema)
+  .output(GitObjectsReadOutputSchema)
+  .meta({
+    description: "Read many objects of the repository with one start of git: files at a commit, commits or blobs",
+    args: ["names"],
+    shorts: { encoding: "e", cwd: "C" },
+    output: "json",
+    effects: READS_REPOSITORY,
+  })
+  .handler(async (input: GitObjectsReadInput, ctx): Promise<GitObjectsReadOutput> => gitObjectsRead(input, ctx))
+  .build();
+
+const gitMergeFileProcedure = createProcedure()
+  .path(["git", "mergeFile"])
+  .input(GitMergeFileInputSchema)
+  .output(GitMergeFileOutputSchema)
+  .meta({
+    description: "Merge three texts: a base and two texts that come from it. No file of the repository changes",
+    shorts: { cwd: "C" },
+    output: "json",
+    effects: READS_REPOSITORY,
+  })
+  .handler(async (input: GitMergeFileInput, ctx): Promise<GitMergeFileOutput> => gitMergeFile(input, ctx))
+  .build();
+
+const gitSharedTreeCheckProcedure = createProcedure()
+  .path(["git", "sharedTree", "check"])
+  .input(GitSharedTreeCheckInputSchema)
+  .output(GitSharedTreeCheckOutputSchema)
+  .meta({
+    description: "Tell if a git command is safe in a checkout that many processes share. The command does not run",
+    args: ["args"],
+    shorts: {},
+    output: "json",
+    // A calculation on the arguments: no program starts and no file is read
+    effects: { reads: [], writes: [] },
+  })
+  .handler(async (input: GitSharedTreeCheckInput): Promise<GitSharedTreeCheckOutput> => gitSharedTreeCheck(input))
+  .build();
+
 // =============================================================================
 // Registration
 // =============================================================================
@@ -1189,6 +1246,10 @@ const gitPackage: PackageDefinition = definePackage("@procedures/git", [
     gitTreeWriteProcedure,
     gitTreeCommitProcedure,
     gitRefUpdateProcedure,
+    // Objects, a merge of three texts and the guard of a shared checkout
+    gitObjectsReadProcedure,
+    gitMergeFileProcedure,
+    gitSharedTreeCheckProcedure,
   ].map(underARoot));
 
 /**

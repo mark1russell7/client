@@ -43,3 +43,6 @@ export { gitBranchDelete } from "./branch/delete.js";
 export { gitTreeWrite } from "./tree/write.js";
 export { gitTreeCommit } from "./tree/commit.js";
 export { gitRefUpdate } from "./ref/update.js";
+export { gitObjectsRead } from "./objects/read.js";
+export { gitMergeFile } from "./mergeFile.js";
+export { gitSharedTreeCheck } from "./sharedTree/check.js";

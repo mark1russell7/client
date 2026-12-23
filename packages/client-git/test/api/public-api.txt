@@ -31,8 +31,10 @@ gitInit: dist/procedures/git/init.d.ts#gitInit
 gitLog: dist/procedures/git/log.d.ts#gitLog
 gitMerge: dist/procedures/git/merge.d.ts#gitMerge
 gitMergeAbort: dist/procedures/git/merge/abort.d.ts#gitMergeAbort
+gitMergeFile: dist/procedures/git/mergeFile.d.ts#gitMergeFile
 gitModule: dist/module.d.ts#gitModule
 gitNameStatus: dist/procedures/git/nameStatus.d.ts#gitNameStatus
+gitObjectsRead: dist/procedures/git/objects/read.d.ts#gitObjectsRead
 gitPull: dist/procedures/git/pull.d.ts#gitPull
 gitPush: dist/procedures/git/push.d.ts#gitPush
 gitRebase: dist/procedures/git/rebase.d.ts#gitRebase
@@ -44,6 +46,7 @@ gitRemoteSet: dist/procedures/git/remote.d.ts#gitRemoteSet
 gitReset: dist/procedures/git/reset.d.ts#gitReset
 gitRestore: dist/procedures/git/restore.d.ts#gitRestore
 gitRevParse: dist/procedures/git/revParse.d.ts#gitRevParse
+gitSharedTreeCheck: dist/procedures/git/sharedTree/check.d.ts#gitSharedTreeCheck
 gitShow: dist/procedures/git/show.d.ts#gitShow
 gitStashApply: dist/procedures/git/stash.d.ts#gitStashApply
 gitStashDrop: dist/procedures/git/stash.d.ts#gitStashDrop
@@ -94,6 +97,58 @@ nodeGitFileAccess: dist/repo-files.d.ts#nodeGitFileAccess
 parseIndex: dist/repo-files.d.ts#parseIndex
 worktreesFromFiles: dist/repo-files.d.ts#worktreesFromFiles
 
+## ./network (dist/network.d.ts): names
+
+GH_CREDENTIAL_ARGS: dist/network.d.ts#GH_CREDENTIAL_ARGS
+GIT_NETWORK_MS: dist/network.d.ts#GIT_NETWORK_MS
+NetworkGitCall: dist/network.d.ts#NetworkGitCall
+NetworkGitCommand: dist/network.d.ts#NetworkGitCommand
+NetworkGitOutcome: dist/network.d.ts#NetworkGitOutcome
+NetworkGitWorkerData: dist/network.d.ts#NetworkGitWorkerData
+WORKER_MARGIN_MS: dist/network.d.ts#WORKER_MARGIN_MS
+gitSubcommand: dist/shared-tree.d.ts#gitSubcommand
+gitTimeoutOf: dist/network.d.ts#gitTimeoutOf
+isNetworkGit: dist/network.d.ts#isNetworkGit
+networkArgs: dist/network.d.ts#networkArgs
+outcomeOf: dist/network.d.ts#outcomeOf
+runNetworkGit: dist/network.d.ts#runNetworkGit
+runNetworkGitSync: dist/network.d.ts#runNetworkGitSync
+
+## ./objects (dist/objects.d.ts): names
+
+CatFileReader: dist/objects.d.ts#CatFileReader
+GitObject: dist/objects.d.ts#GitObject
+type GitSyncResult: dist/sync.d.ts#GitSyncResult
+type GitSyncRunner: dist/sync.d.ts#GitSyncRunner
+catFileReader: dist/objects.d.ts#catFileReader
+objectNames: dist/objects.d.ts#objectNames
+parseObjects: dist/objects.d.ts#parseObjects
+readObjects: dist/objects.d.ts#readObjects
+readObjectsSync: dist/objects.d.ts#readObjectsSync
+runGitSync: dist/sync.d.ts#runGitSync
+
+## ./shared-tree (dist/shared-tree.d.ts): names
+
+REFUSED_COMMANDS: dist/shared-tree.d.ts#REFUSED_COMMANDS
+gitSubcommand: dist/shared-tree.d.ts#gitSubcommand
+sharedTreeRefusal: dist/shared-tree.d.ts#sharedTreeRefusal
+
+## ./work-files (dist/work-files.d.ts): names
+
+type GitSyncResult: dist/sync.d.ts#GitSyncResult
+type GitSyncRunner: dist/sync.d.ts#GitSyncRunner
+OntoHead: dist/work-files.d.ts#OntoHead
+SetAside: dist/work-files.d.ts#SetAside
+WORK_FILES_ATTRIBUTES: dist/work-files.d.ts#WORK_FILES_ATTRIBUTES
+WORK_FILES_SCOPE: dist/work-files.d.ts#WORK_FILES_SCOPE
+WorkBases: dist/work-files.d.ts#WorkBases
+WorkMergeRules: dist/work-files.d.ts#WorkMergeRules
+headBlobs: dist/work-files.d.ts#headBlobs
+mergeTextsSync: dist/work-files.d.ts#mergeTextsSync
+runGitSync: dist/sync.d.ts#runGitSync
+setAside: dist/work-files.d.ts#setAside
+workOntoHead: dist/work-files.d.ts#workOntoHead
+
 ## ./register (dist/register.d.ts): names
 
 gitModule: dist/module.d.ts#gitModule
@@ -106,6 +161,88 @@ export declare const gitModule: ProcedureModule;
 
 ### dist/module.d.ts#registerGitProcedures
 export declare const registerGitProcedures: PackageDefinition["register"];
+
+### dist/network.d.ts#GH_CREDENTIAL_ARGS
+export declare const GH_CREDENTIAL_ARGS: readonly string[];
+
+### dist/network.d.ts#GIT_NETWORK_MS
+export declare const GIT_NETWORK_MS: number;
+
+### dist/network.d.ts#NetworkGitCall
+export interface NetworkGitCall {
+    readonly root: string;
+    readonly args: readonly string[];
+    readonly env?: Readonly<Record<string, string>> | undefined;
+    readonly input?: string | undefined;
+}
+
+### dist/network.d.ts#NetworkGitCommand
+export type NetworkGitCommand = Pick<CommandOptions, "args" | "timeout" | "maxOutputBytes"> & {
+    env: Record<string, string>;
+    input?: string;
+};
+
+### dist/network.d.ts#NetworkGitOutcome
+export interface NetworkGitOutcome {
+    readonly started: boolean;
+    readonly ok: boolean;
+    readonly out: string;
+}
+
+### dist/network.d.ts#NetworkGitWorkerData
+export interface NetworkGitWorkerData {
+    readonly command: NetworkGitCommand;
+    readonly done: SharedArrayBuffer;
+}
+
+### dist/network.d.ts#WORKER_MARGIN_MS
+export declare const WORKER_MARGIN_MS: number;
+
+### dist/network.d.ts#gitTimeoutOf
+export declare const gitTimeoutOf: (args: readonly string[]) => number | undefined;
+
+### dist/network.d.ts#isNetworkGit
+export declare const isNetworkGit: (args: readonly string[]) => boolean;
+
+### dist/network.d.ts#networkArgs
+export declare const networkArgs: (args: readonly string[]) => readonly string[];
+
+### dist/network.d.ts#outcomeOf
+export declare function outcomeOf(args: readonly string[], result: CommandResult, limitMs?: number): NetworkGitOutcome;
+
+### dist/network.d.ts#runNetworkGit
+export declare function runNetworkGit(call: NetworkGitCall, limitMs?: number): Promise<NetworkGitOutcome>;
+
+### dist/network.d.ts#runNetworkGitSync
+export declare function runNetworkGitSync(call: NetworkGitCall, limitMs?: number): NetworkGitOutcome;
+
+### dist/objects.d.ts#CatFileReader
+export interface CatFileReader {
+    push(chunk: Buffer): (string | null)[];
+    atEnd(): boolean;
+}
+
+### dist/objects.d.ts#GitObject
+export interface GitObject {
+    readonly type: string;
+    readonly oid: string | null;
+    readonly body: Buffer | null;
+}
+
+### dist/objects.d.ts#catFileReader
+export declare function catFileReader(): CatFileReader;
+
+### dist/objects.d.ts#objectNames
+export declare const objectNames: (names: readonly string[]) => string[];
+
+### dist/objects.d.ts#parseObjects
+export declare function parseObjects(bytes: Buffer, names: readonly string[]): Map<string, GitObject> | null;
+
+### dist/objects.d.ts#readObjects
+export declare function readObjects(names: readonly string[], options?: Omit<GitRunOptions, "input" | "encoding">): Promise<Map<string, GitObject> | null>;
+
+### dist/objects.d.ts#readObjectsSync
+export declare function readObjectsSync(root: string, names: readonly string[], run?: GitSyncRunner): Map<string, GitObject> | null;
 
 ### dist/procedures/git/add.d.ts#gitAdd
 export declare function gitAdd(input: GitAddInput, ctx?: GitContext): Promise<GitAddOutput>;
@@ -183,6 +320,9 @@ export declare function gitMerge(input: GitMergeInput, ctx?: GitContext): Promis
 ### dist/procedures/git/merge/abort.d.ts#gitMergeAbort
 export declare function gitMergeAbort(input: GitMergeAbortInput, ctx?: GitContext): Promise<GitMergeAbortOutput>;
 
+### dist/procedures/git/mergeFile.d.ts#gitMergeFile
+export declare function gitMergeFile(input: GitMergeFileInput, ctx?: GitContext): Promise<GitMergeFileOutput>;
+
 ### dist/procedures/git/nameStatus.d.ts#gitNameStatus
 export declare function gitNameStatus(input: GitNameStatusInput, ctx?: GitContext): Promise<GitNameStatusOutput>;
 
@@ -191,6 +331,9 @@ export declare function nameStatusArgs(input: GitNameStatusInput): string[];
 
 ### dist/procedures/git/nameStatus.d.ts#parseNameStatus
 export declare function parseNameStatus(output: string): GitNameStatusEntry[];
+
+### dist/procedures/git/objects/read.d.ts#gitObjectsRead
+export declare function gitObjectsRead(input: GitObjectsReadInput, ctx?: GitContext): Promise<GitObjectsReadOutput>;
 
 ### dist/procedures/git/porcelain.d.ts#GitPorcelainEntry
 export interface GitPorcelainEntry extends GitStatusFile {
@@ -254,6 +397,7 @@ export declare class GitError extends Error {
 export interface GitRunOptions extends GitContext {
     cwd?: string | undefined;
     input?: string | undefined;
+    encoding?: BufferEncoding | undefined;
     env?: Record<string, string> | undefined;
 }
 
@@ -273,6 +417,9 @@ export declare function git(args: string[], options?: GitRunOptions): Promise<st
 
 ### dist/procedures/git/run.d.ts#gitTry
 export declare function gitTry(args: string[], options?: GitRunOptions): Promise<GitTryResult>;
+
+### dist/procedures/git/sharedTree/check.d.ts#gitSharedTreeCheck
+export declare function gitSharedTreeCheck(input: GitSharedTreeCheckInput): GitSharedTreeCheckOutput;
 
 ### dist/procedures/git/show.d.ts#gitShow
 export declare function gitShow(input: GitShowInput, ctx?: GitContext): Promise<GitShowOutput>;
@@ -417,3 +564,68 @@ export declare function parseIndex(data: Buffer, hashLength?: number): GitIndex 
 
 ### dist/repo-files.d.ts#worktreesFromFiles
 export declare function worktreesFromFiles(main: string, repo: GitRepoFiles, files: GitFileAccess): GitWorktreeEntry[] | null;
+
+### dist/shared-tree.d.ts#REFUSED_COMMANDS
+export declare const REFUSED_COMMANDS: readonly string[];
+
+### dist/shared-tree.d.ts#gitSubcommand
+export declare function gitSubcommand(args: readonly string[]): string;
+
+### dist/shared-tree.d.ts#sharedTreeRefusal
+export declare function sharedTreeRefusal(args: readonly string[]): string | null;
+
+### dist/sync.d.ts#GitSyncResult
+export interface GitSyncResult {
+    readonly exitCode: number | null;
+    readonly stdout: Buffer;
+    readonly stderr: string;
+}
+
+### dist/sync.d.ts#GitSyncRunner
+export type GitSyncRunner = (root: string, args: readonly string[], input?: string) => GitSyncResult;
+
+### dist/sync.d.ts#runGitSync
+export declare const runGitSync: GitSyncRunner;
+
+### dist/work-files.d.ts#OntoHead
+export interface OntoHead {
+    readonly merged: readonly string[];
+    readonly conflicts: readonly string[];
+}
+
+### dist/work-files.d.ts#SetAside
+export interface SetAside {
+    readonly path: string;
+    readonly copy: string;
+}
+
+### dist/work-files.d.ts#WORK_FILES_ATTRIBUTES
+export declare const WORK_FILES_ATTRIBUTES: {
+    readonly merged: "procedure.git.work_files.merged";
+    readonly conflicts: "procedure.git.work_files.conflicts";
+    readonly errorType: "error.type";
+};
+
+### dist/work-files.d.ts#WORK_FILES_SCOPE
+export declare const WORK_FILES_SCOPE = "@procedures/git/work-files";
+
+### dist/work-files.d.ts#WorkBases
+export type WorkBases = Map<string, string | null>;
+
+### dist/work-files.d.ts#WorkMergeRules
+export interface WorkMergeRules {
+    readonly choose?: ((path: string, work: string, head: string) => "work" | "head" | undefined) | undefined;
+    readonly union?: ((path: string) => boolean) | undefined;
+}
+
+### dist/work-files.d.ts#headBlobs
+export declare function headBlobs(root: string, paths: readonly string[], run?: GitSyncRunner): WorkBases | null;
+
+### dist/work-files.d.ts#mergeTextsSync
+export declare function mergeTextsSync(folder: string, work: Buffer, base: Buffer, head: Buffer, union?: boolean, run?: GitSyncRunner): Buffer | undefined;
+
+### dist/work-files.d.ts#setAside
+export declare function setAside(root: string, paths: readonly string[], archive: string, now?: Date, run?: GitSyncRunner): SetAside[];
+
+### dist/work-files.d.ts#workOntoHead
+export declare function workOntoHead(root: string, gitDir: string, paths: readonly string[], bases: WorkBases, rules?: WorkMergeRules, run?: GitSyncRunner): OntoHead;

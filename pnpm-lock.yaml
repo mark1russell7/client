@@ -1155,6 +1155,9 @@ importers:
       '@mark1russell7/files':
         specifier: ^0.0.13
         version: 0.0.13
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -1177,9 +1180,6 @@ importers:
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.10
         version: 0.2.16(@mark1russell7/rigor-chaos@0.5.0)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
-      '@opentelemetry/api':
-        specifier: ^1.9.0
-        version: 1.10.0
       '@opentelemetry/context-async-hooks':
         specifier: ^3.1.1
         version: 3.2.0(@opentelemetry/api@1.10.0)

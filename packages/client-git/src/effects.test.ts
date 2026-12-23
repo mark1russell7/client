@@ -70,6 +70,9 @@ const DECLARED: Record<string, Effects> = {
   "git.worktree.remove": DELETES,
   "git.merge.abort": DELETES,
   "git.rebase.abort": DELETES,
+  "git.objects.read": READS,
+  "git.mergeFile": READS,
+  "git.sharedTree.check": { reads: [], writes: [] },
   "git.tree.write": ADDS,
   "git.tree.commit": { reads: ["fs"], writes: ["fs"], destructive: false },
   "git.ref.update": { reads: ["fs"], writes: ["fs"], idempotent: true },
@@ -209,6 +212,12 @@ function effectsInput(key: string): Record<string, unknown> {
       return { cwd: repo, mode: "hard" };
     case "git.restore":
       return { cwd: repo, paths: ["a.txt"] };
+    case "git.objects.read":
+      return { cwd: repo, names: ["HEAD", "HEAD:a.txt", "HEAD:none.txt"] };
+    case "git.mergeFile":
+      return { cwd: repo, ours: "ours\n", base: "one\n", theirs: "theirs\n" };
+    case "git.sharedTree.check":
+      return { args: ["stash"] };
     case "git.merge":
       return { cwd: repo, ref: "topic" };
     case "git.rebase":

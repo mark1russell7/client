@@ -3,11 +3,11 @@
 [![npm version](https://img.shields.io/npm/v/@procedures/git.svg)](https://www.npmjs.com/package/@procedures/git)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> Git operations as RPC procedures - `git.add`, `git.commit`, `git.push`, `git.status`, and 46 more git commands exposed as type-safe procedures.
+> Git operations as RPC procedures - `git.add`, `git.commit`, `git.push`, `git.status`, and 49 more git commands exposed as type-safe procedures.
 
 ## Overview
 
-`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 50 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
+`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 53 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
 
 The package starts git with `runCommand` of `@procedures/shell`: an argument list, no shell. Each call is async, and its signal stops git. Zod schemas validate the input and the output.
 
@@ -36,12 +36,12 @@ graph TB
 
 ```mermaid
 graph LR
-    A[client-git<br/>50 Procedures] --> B[Repository State<br/>7 procedures]
+    A[client-git<br/>53 Procedures] --> B[Repository State<br/>7 procedures]
     A --> C[Staging & Commits<br/>3 procedures]
     A --> D[Remote Operations<br/>5 procedures]
     A --> E[Predicates<br/>6 procedures]
     A --> F[Stash Operations<br/>7 procedures]
-    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs<br/>22 procedures]
+    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects<br/>25 procedures]
 
     B -.-> B1[status, log, diff,<br/>branch, init]
     C -.-> C1[add, commit,<br/>checkout]
@@ -981,6 +981,42 @@ if (changed) {
 }
 ```
 
+### Objects, a merge of three texts and a shared checkout
+
+| Procedure | Input | Output | Effects |
+|---|---|---|---|
+| `git.objects.read` | `names`, `encoding` (`utf8` or `base64`) | `objects`: `name`, `found`, `type`, `hash`, `size`, `content` | reads |
+| `git.mergeFile` | `ours`, `base`, `theirs`, `union` | `conflict`, `text`, `conflicts` | reads |
+| `git.sharedTree.check` | `args` | `command`, `safe`, `reason` | none |
+
+- `git.objects.read` starts git one time for all the names. A name is for example `HEAD:src/index.ts` or the hash of a blob.
+- A name that the repository does not have gives `found: false`. It is a result, not an error.
+- `git.mergeFile` changes no file of the repository. With `union`, it keeps the lines of both texts at a conflict.
+- `git.sharedTree.check` refuses each command that moves, hides or replaces the uncommitted files of a checkout.
+
+```typescript
+const { objects } = await client.exec(["git", "objects", "read"], { names: ["HEAD:package.json", "HEAD:README.md"] });
+const merge = await client.exec(["git", "mergeFile"], { ours: "a\nb\nC\n", base: "a\nb\nc\n", theirs: "0\na\nb\nc\n" });
+// { conflict: false, text: "0\na\nb\nC\n" }
+const check = await client.exec(["git", "sharedTree", "check"], { args: ["reset", "--hard"] });
+// { command: "reset", safe: false, reason: "git reset --hard changes the work files of other sessions" }
+```
+
+### Functions for tools of a checkout
+
+These entries register no procedures. A tool uses them when it commits its own files to a checkout that other processes also use.
+
+| Entry | What it gives |
+|---|---|
+| `@procedures/git/objects` | `readObjects` and `readObjectsSync` read many objects with one start of git. `catFileReader` reads the output in chunks, with no buffer limit. |
+| `@procedures/git/work-files` | `headBlobs` records the base of each work file. `workOntoHead` merges the work file with a newer `HEAD` before a commit. `setAside` copies a file with a conflict to an archive. |
+| `@procedures/git/network` | `runNetworkGit` and `runNetworkGitSync` do a push or a fetch with a time limit. At the limit, the whole process tree of git stops. |
+| `@procedures/git/shared-tree` | `sharedTreeRefusal` gives the reason why a git command is not safe in a shared checkout. |
+
+- A function with the name `…Sync` blocks its thread. Do not use it in a server.
+- A network command gets the credential helper of the GitHub CLI. Thus no sign-in window can stop it.
+- With an SDK of OpenTelemetry, each git command is a span. `workOntoHead` is a span with the counts of the merged files and the conflicts.
+
 ## Complete Procedure List
 
 | Category | Procedure | Description |
@@ -1013,6 +1049,9 @@ if (changed) {
 | **Trees and Refs** | `git.tree.write` | Write a tree from a base tree and changed files |
 | | `git.tree.commit` | Make a commit of a tree |
 | | `git.ref.update` | Move a ref that has the expected value |
+| **Objects and Texts** | `git.objects.read` | Read many objects with one start of git |
+| | `git.mergeFile` | Merge three texts |
+| | `git.sharedTree.check` | Tell if a git command is safe in a shared checkout |
 | **Staging & Commits** | `git.add` | Stage files |
 | | `git.commit` | Create commit |
 | | `git.checkout` | Checkout branch/files |
