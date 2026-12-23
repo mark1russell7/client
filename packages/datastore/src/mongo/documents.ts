@@ -24,7 +24,7 @@ const LAST = 8.64e15;
 
 const dateOf = (time: number): Date => new Date(Math.max(-LAST, Math.min(LAST, time)));
 
-const storedOf = ({ id, value, version, ends, at }: DocumentRecord): Stored => ({
+const toStored = ({ id, value, version, ends, at }: DocumentRecord): Stored => ({
   ...value,
   _id: id,
   _version: version,
@@ -32,7 +32,7 @@ const storedOf = ({ id, value, version, ends, at }: DocumentRecord): Stored => (
   ...(at === undefined ? {} : { _at: dateOf(at) }),
 });
 
-const recordOf = ({ _id: id, _version: version, _ends: ends, _at: at, ...value }: Stored): DocumentRecord => ({
+const fromStored = ({ _id: id, _version: version, _ends: ends, _at: at, ...value }: Stored): DocumentRecord => ({
   id,
   value,
   version,
@@ -52,7 +52,7 @@ function outcomeOf(error: unknown): WriteOutcome {
 
 /** This function gives the documents of one collection as the small steps of the family. */
 function mongoRecords(documents: () => Collection<Stored>, form: () => DocumentForm, now: () => number): DocumentRecords {
-  const read = async (filter: Filter<Stored>, sort: Record<string, 1 | -1 | { $meta: string }>, limit: number): Promise<DocumentRecord[]> => (await documents().find(filter).sort(sort).limit(limit).toArray()).map((one) => recordOf(one as Stored));
+  const read = async (filter: Filter<Stored>, sort: Record<string, 1 | -1 | { $meta: string }>, limit: number): Promise<DocumentRecord[]> => (await documents().find(filter).sort(sort).limit(limit).toArray()).map((one) => fromStored(one as Stored));
   const inTime = (): boolean => form().timeField !== undefined;
   return {
     read: async (id) => {
@@ -64,14 +64,14 @@ function mongoRecords(documents: () => Collection<Stored>, form: () => DocumentF
       // A collection in the order of the time has no unique index, so the read finds the id. Two programs that write one id at one time make two documents.
       if (inTime() && (await documents().findOne({ _id: record.id, ...live(now()) })) !== null) return "there";
       try {
-        await documents().insertOne(storedOf(record));
+        await documents().insertOne(toStored(record));
         return "done";
       } catch (error) {
         return outcomeOf(error);
       }
     },
     replace: async (record, version) => {
-      const { _id, ...rest } = storedOf(record);
+      const { _id, ...rest } = toStored(record);
       try {
         const { matchedCount } = await documents().replaceOne({ _id, ...(version === undefined ? {} : { _version: version }) }, rest, { upsert: version === undefined });
         return version === undefined || matchedCount > 0 ? "done" : "missing";

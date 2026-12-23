@@ -3,7 +3,7 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { DOCS, documentCatalog, documentCatalogs, documentsFor, fieldOf, formIn, NESTED } from "../../test/documents.js";
+import { DOCS, documentCatalog, documentCatalogs, documentsFor, fieldRecord, formIn, NESTED } from "../../test/documents.js";
 import { checkCatalog, type Catalog, type IndexRecord, type RuleRecord } from "../catalog/index.js";
 import { testOf } from "../contract/schema.js";
 import { documentProblems, isJson, keyText, timeAt } from "./check.js";
@@ -49,7 +49,7 @@ describe("the validator of a store", () => {
   });
 
   it("has the fields of the store, and keeps a rule that stores read in two ways with the core", () => {
-    const fields = [fieldOf("n", { type: "integer" }, { required: true }), fieldOf("old", { type: "string" }, { dropped: true })];
+    const fields = [fieldRecord("n", { type: "integer" }, { required: true }), fieldRecord("old", { type: "string" }, { dropped: true })];
     const rules = [rule("a", { minimum: 1, description: "at least one" }, "fld-n000000000"), rule("b", { pattern: "1" }, "fld-n000000000"), rule("c", { title: "no words" }, "fld-n000000000"), rule("d", { minProperties: 1 })];
     expect(validatorOf(formIn(documentCatalog({ fields, rules })), ["_id"])).toEqual({
       type: "object",
@@ -107,7 +107,7 @@ describe("the check of a document", () => {
   });
 
   it("gives a rule of the full document the nested values by their ids, and no value of a dropped field", () => {
-    const fields = [...NESTED.fields, fieldOf("gone", { type: "string" }, { dropped: true })];
+    const fields = [...NESTED.fields, fieldRecord("gone", { type: "string" }, { dropped: true })];
     const schema = { properties: { "fld-lines00000": { items: { required: ["fld-sku0000000"] } }, "fld-buyer00000": { minProperties: 1 } }, not: { required: ["fld-gone000000"] } };
     const nested = documentCatalog({ fields, rules: [rule("nested", schema)] });
     expect(words(nested, { title: "a", gone: 5, lines: [{ sku: "a" }], buyer: { mail: "a" } })).toEqual([]);
@@ -118,14 +118,14 @@ describe("the check of a document", () => {
   });
 
   it("reads the time of a document: a day, a time with a zone, and no other text", () => {
-    const { timeField } = formIn(documentCatalog({ fields: [fieldOf("day", { type: "string" })] }, { timeField: "fld-day0000000" }));
+    const { timeField } = formIn(documentCatalog({ fields: [fieldRecord("day", { type: "string" })] }, { timeField: "fld-day0000000" }));
     const read = (day: unknown): number | undefined => timeAt({ day }, timeField!);
     expect([read("1970-01-02"), read("1970-01-01T01:00+01:00"), read("1970-01-01T00:00:00.5Z"), read(null)]).toEqual([86_400_000, 0, 500, undefined]);
     for (const text of ["2026-02-30", "1970-01-01T00:00", "tomorrow", "2026-13-01T00:00Z"]) expect(read(text), text).toBeNaN();
   });
 
   it("needs the time of a container in the order of the time, and permits an empty start of a time limit", () => {
-    const fields = [fieldOf("day", { type: "string" })];
+    const fields = [fieldRecord("day", { type: "string" })];
     const [ordered, limited] = [{ timeField: "fld-day0000000" }, { timeLimit: { seconds: 5, field: "fld-day0000000" } }].map((settings) => documentCatalog({ fields }, settings)) as [Catalog, Catalog];
     expect(words(ordered, {})).toEqual([expect.stringContaining("the value is missing, and the store keeps the documents in the order of it")]);
     expect(words(limited, {})).toEqual([]);
@@ -133,7 +133,7 @@ describe("the check of a document", () => {
   });
 
   it("gives a field with no type each value, and a form the stored name of its namespace", () => {
-    const { value: _value, ...free } = fieldOf("free", {});
+    const { value: _value, ...free } = fieldRecord("free", {});
     const catalog = documentCatalog({ namespaces: [{ id: "nsp-space00000", name: "space", stored: "s1" }], fields: [free] }, { namespace: "nsp-space00000" });
     expect(checkCatalog(catalog).problems).toEqual([]);
     expect(formIn(catalog)).toMatchObject({ namespace: "s1", fields: [{ value: {} }] });
@@ -153,9 +153,9 @@ describe("the check of a document", () => {
 describe("a container that no store of documents can hold", () => {
   const one = (more: Partial<Catalog>, settings: object = {}): string[] => documentFormProblems(documentCatalog({ fields: NESTED.fields, ...more }, settings));
   it.each<[string, string[], string]>([
-    ["a dot in a stored name", one({ fields: [fieldOf("a", {}, { stored: "a.b" })] }), "has a dot or starts with $"],
-    ["a word of a filter as a stored name", one({ fields: [fieldOf("a", {}, { stored: "$a" })] }), "has a dot or starts with $"],
-    ["a name of the store", one({ fields: [fieldOf("a", {}, { stored: "_id" })] }), "starts with _"],
+    ["a dot in a stored name", one({ fields: [fieldRecord("a", {}, { stored: "a.b" })] }), "has a dot or starts with $"],
+    ["a word of a filter as a stored name", one({ fields: [fieldRecord("a", {}, { stored: "$a" })] }), "has a dot or starts with $"],
+    ["a name of the store", one({ fields: [fieldRecord("a", {}, { stored: "_id" })] }), "starts with _"],
     ["a key of a list", one({ keys: [{ ...NESTED.keys[0]!, fields: ["fld-sku0000000"] }] }), "is not one text, one number or one yes-no value"],
     ["a key of an object", one({ keys: [{ ...NESTED.keys[0]!, fields: ["fld-buyer00000"] }] }), "is not one text, one number or one yes-no value"],
     ["an index of the words of a number", one({ indexes: [index(["fld-n000000000"], "text")] }), "has a field that is not a text"],
@@ -190,7 +190,7 @@ describe("a change with no read of the documents", () => {
           { ...before, rules: (before.rules ?? []).slice(1) },
           { ...before, fields: edit(before.fields, ({ required: _required, ...field }) => field) },
           { ...before, fields: edit(before.fields, (field) => ({ ...field, required: true })) },
-          { ...before, fields: [...before.fields!, fieldOf("new", { type: "string" })] },
+          { ...before, fields: [...before.fields!, fieldRecord("new", { type: "string" })] },
           { ...before, fields: edit(before.fields, (field) => ({ ...field, dropped: true as const })) },
         ][kind]!;
         return fc.tuple(fc.constant(before), fc.constant(after), documentsFor(formIn(before), 0));
@@ -216,7 +216,7 @@ describe("a change with no read of the documents", () => {
     expect({
       same: permits(base, documentCatalog(NESTED)),
       fewer: permits(base, { ...base, keys: [], indexes: [] }),
-      wider: permits(base, { ...base, fields: [...NESTED.fields, fieldOf("more", {})] }),
+      wider: permits(base, { ...base, fields: [...NESTED.fields, fieldRecord("more", {})] }),
       restored: permits(fields((id) => (id === "fld-free000000" ? { dropped: true } : undefined)), base),
       closed: permits(documentCatalog(), base),
       required: permits(base, fields((id) => (id === "fld-sku0000000" ? { required: true } : undefined))),

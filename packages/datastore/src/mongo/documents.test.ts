@@ -4,7 +4,7 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import { rejects } from "@mark1russell7/rigor-testkit";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { DOCS, documentCatalog, fieldOf, NESTED } from "../../test/documents.js";
+import { DOCS, documentCatalog, fieldRecord, NESTED } from "../../test/documents.js";
 import { FakeServer, fakeClient } from "../../test/fake-mongo.js";
 import type { Catalog } from "../catalog/index.js";
 import { openDatastore, type Datastore, type DocumentWriteOptions } from "../contract/index.js";
@@ -44,7 +44,7 @@ describe("the definitions of the collections", () => {
 
   it("have the type of each key field, so an empty value has no place in the key", async () => {
     const server = new FakeServer();
-    const catalog = documentCatalog({ fields: [fieldOf("n", { type: "integer" })], keys: [{ id: "key-n000000000", container: DOCS, name: "n", fields: ["fld-n000000000"] }] });
+    const catalog = documentCatalog({ fields: [fieldRecord("n", { type: "integer" })], keys: [{ id: "key-n000000000", container: DOCS, name: "n", fields: ["fld-n000000000"] }] });
     const store = await open(server, catalog);
     expect(server.indexes.get(NAME)![0]).toMatchObject({ key: { n: 1 }, unique: true, partialFilterExpression: { n: { $type: "number" } } });
     await store.close();
@@ -54,7 +54,7 @@ describe("the definitions of the collections", () => {
     const server = new FakeServer();
     const store = await open(server, FULL);
     const before = server.steps.length;
-    const next: Catalog = { ...store.catalog, fields: [...FULL.fields!, fieldOf("more", { type: "number" })], indexes: [{ ...FULL.indexes![0]!, fields: ["fld-more000000"] }, { ...FULL.indexes![1]!, dropped: true }] };
+    const next: Catalog = { ...store.catalog, fields: [...FULL.fields!, fieldRecord("more", { type: "number" })], indexes: [{ ...FULL.indexes![0]!, fields: ["fld-more000000"] }, { ...FULL.indexes![1]!, dropped: true }] };
     expect(await store.change([next])).toMatchObject({ ok: true });
     expect(server.steps.slice(before).filter((step) => step.includes("docs")).map((step) => step.replace(/:[^:]*$/, ""))).toEqual([`collMod ${NAME}`, `drop-index ${NAME} dx:value:idx-lines00000`, `drop-index ${NAME} dx:text:idx-words00000`, `make-index ${NAME} dx:value:idx-lines00000`]);
     expect((server.options.get(NAME)!["validator"] as { $jsonSchema: { properties: object } }).$jsonSchema.properties).toHaveProperty("more");

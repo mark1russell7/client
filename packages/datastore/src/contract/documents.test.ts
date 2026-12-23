@@ -2,7 +2,7 @@
 
 import { rejects } from "@mark1russell7/rigor-testkit";
 import { describe, expect, it } from "vitest";
-import { documentCatalog, fieldOf } from "../../test/documents.js";
+import { documentCatalog, fieldRecord } from "../../test/documents.js";
 import type { Catalog, KeyRecord } from "../catalog/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import { TO_CATALOG } from "../testing/fixtures.js";
@@ -13,8 +13,8 @@ let time = Date.parse("2026-01-01T00:00:00Z");
 const open = (catalog: Catalog, adapter: StoreAdapter = memoryAdapter({ now: () => time })): Datastore<Catalog> => openDatastore({ catalog, adapter, changes: TO_CATALOG });
 const codeOf = async (run: () => Promise<unknown>): Promise<unknown> => ((await rejects(run, "the call")) as { code?: unknown }).code;
 
-const N = fieldOf("n", { type: "integer" });
-const DAY = fieldOf("day", { type: "string" });
+const N = fieldRecord("n", { type: "integer" });
+const DAY = fieldRecord("day", { type: "string" });
 const KEY: KeyRecord = { id: "key-n000000000", container: N.container, name: "n", fields: [N.id] };
 const plain = documentCatalog({ fields: [N, DAY] });
 
@@ -24,7 +24,7 @@ const fill = async (docs: Documents, count: number): Promise<void> => {
 };
 
 describe("a container that no store of documents can hold", () => {
-  const bad = documentCatalog({ fields: [fieldOf("a", {}, { stored: "a.b" })] });
+  const bad = documentCatalog({ fields: [fieldRecord("a", {}, { stored: "a.b" })] });
 
   it("is refused at the open and in a change", async () => {
     expect(await codeOf(async () => open(bad))).toBe("BAD_CATALOG");

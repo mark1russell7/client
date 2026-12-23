@@ -19,7 +19,7 @@ export const documentCatalog = (more: Partial<Catalog> = {}, settings: object = 
 });
 
 /** This function makes a field of the container from its path of ids. The stored name is the id with no prefix. */
-export const fieldOf = (id: string, value: ValueType, more: Partial<FieldRecord> = {}): FieldRecord => ({ id: `fld-${id.padEnd(10, "0")}`, container: DOCS, kind: "field", name: id, stored: id, value, order: 0, ...more });
+export const fieldRecord = (id: string, value: ValueType, more: Partial<FieldRecord> = {}): FieldRecord => ({ id: `fld-${id.padEnd(10, "0")}`, container: DOCS, kind: "field", name: id, stored: id, value, order: 0, ...more });
 
 export const formIn = (catalog: Catalog): DocumentForm => documentForms(catalog).get(DOCS)!;
 
@@ -57,7 +57,7 @@ export const documentCatalogs = (withRules: boolean): fc.Arbitrary<Catalog> =>
     fields.forEach(({ type, parent, required, dropped }, n) => {
       const holders = [undefined, ...made.filter((one) => holds(one) && one.dropped === undefined)];
       const owner = holders[parent % holders.length];
-      made.push(fieldOf(`f${n}`, VALUES[type]!, { order: n, ...(owner === undefined ? {} : { parent: owner.id }), ...(required ? { required } : {}), ...(dropped ? { dropped } : {}) }));
+      made.push(fieldRecord(`f${n}`, VALUES[type]!, { order: n, ...(owner === undefined ? {} : { parent: owner.id }), ...(required ? { required } : {}), ...(dropped ? { dropped } : {}) }));
     });
     const live = made.filter((one) => one.dropped === undefined);
     const own = live.length === 0 ? [] : rules.map(({ field, rule }, n): RuleRecord => ({ id: `rul-${String(n).padStart(10, "0")}`, container: DOCS, name: `rule${n}`, field: live[field % live.length]!.id, schema: RULES[rule]! }));
@@ -93,16 +93,16 @@ export const documentsFor = (form: DocumentForm, wrong = 8): fc.Arbitrary<Docume
 /** The parts of a container with nested fields, for the examples. */
 export const NESTED: { readonly fields: readonly FieldRecord[]; readonly keys: readonly KeyRecord[]; readonly indexes: readonly IndexRecord[] } = {
   fields: [
-    fieldOf("title", { type: "string" }, { required: true }),
-    fieldOf("buyer", { type: "object" }),
-    fieldOf("mail", { type: "string" }, { parent: "fld-buyer00000" }),
-    fieldOf("active", { type: "boolean" }, { parent: "fld-buyer00000" }),
-    fieldOf("lines", { type: "array", items: { type: "object" } }),
-    fieldOf("sku", { type: "string" }, { parent: "fld-lines00000" }),
-    fieldOf("n", { type: "integer" }, { parent: "fld-lines00000" }),
-    fieldOf("tags", { type: "array", items: { type: "string" } }),
-    fieldOf("day", { type: "string", format: "date" }),
-    fieldOf("free", {}),
+    fieldRecord("title", { type: "string" }, { required: true }),
+    fieldRecord("buyer", { type: "object" }),
+    fieldRecord("mail", { type: "string" }, { parent: "fld-buyer00000" }),
+    fieldRecord("active", { type: "boolean" }, { parent: "fld-buyer00000" }),
+    fieldRecord("lines", { type: "array", items: { type: "object" } }),
+    fieldRecord("sku", { type: "string" }, { parent: "fld-lines00000" }),
+    fieldRecord("n", { type: "integer" }, { parent: "fld-lines00000" }),
+    fieldRecord("tags", { type: "array", items: { type: "string" } }),
+    fieldRecord("day", { type: "string", format: "date" }),
+    fieldRecord("free", {}),
   ],
   keys: [{ id: "key-buyer00000", container: DOCS, name: "buyer", fields: ["fld-mail000000", "fld-active0000"] }],
   indexes: [

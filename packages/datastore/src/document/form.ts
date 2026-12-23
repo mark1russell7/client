@@ -131,7 +131,7 @@ function inTwoLists(fields: readonly DocumentPath[], form: DocumentForm): boolea
     return path.flatMap((stored, n) => {
       const field = level.find((one) => one.stored === stored)!;
       level = field.fields ?? [];
-      return field.value.type === "array" ? [path.slice(0, n + 1).join(".")] : [];
+      return field.value.type === "array" ? [canonicalJson(path.slice(0, n + 1))] : [];
     });
   });
   const longest = lists.reduce((most, own) => (own.length > most.length ? own : most), []);

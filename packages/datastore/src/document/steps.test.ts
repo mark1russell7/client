@@ -3,7 +3,7 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { documentCatalog, fieldOf, formIn, NESTED } from "../../test/documents.js";
+import { documentCatalog, fieldRecord, formIn, NESTED } from "../../test/documents.js";
 import { collectionOf, definitionSteps, recordOfIndex, type CollectionDefinition, type CollectionState, type DefinitionStep, type IndexDefinition } from "./steps.js";
 
 /** This function does the steps on the states of the collections. */
@@ -76,7 +76,7 @@ describe("the collection of a container", () => {
 
   it("gives a changed index a new name with the same record", () => {
     const names = (type?: "string" | "number"): string[] => {
-      const fields = [fieldOf("a", type === undefined ? {} : { type })];
+      const fields = [fieldRecord("a", type === undefined ? {} : { type })];
       const indexes = [{ id: "idx-a000000000", container: "ctr-docs000000", name: "a", fields: ["fld-a000000000"], kind: "value" as const }];
       return collectionOf(formIn(documentCatalog({ fields, indexes })), "docs", []).indexes.map(({ name }: IndexDefinition) => name);
     };

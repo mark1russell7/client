@@ -12,7 +12,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { describeRegistry } from "@procedures/client";
 import fc from "fast-check";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { DOCS, documentCatalog, documentCatalogs, documentsFor, fieldOf, formIn, WORDS } from "../../test/documents.js";
+import { DOCS, documentCatalog, documentCatalogs, documentsFor, fieldRecord, formIn, WORDS } from "../../test/documents.js";
 import { FakeServer, fakeClient } from "../../test/fake-mongo.js";
 import { callIn, makeAndRefuse, making, openStoreHost } from "../../test/open-store.js";
 import { schemaAlgebra, type Catalog, type SchemaChange } from "../catalog/index.js";
@@ -37,12 +37,12 @@ describe("datastore.store.change", () => {
 
   it("is refused on a server with no transactions, with the capability that it needs", async () => {
     const store = await mongo(false);
-    expect(await callIn(openStoreHost(() => store), "datastore.store.change", { store: "garden", changes: making(documentCatalog({ fields: [fieldOf("title", { type: "string" })] })) })).toMatchObject({ ok: false, code: "NO_CAPABILITY", capability: "commit" });
+    expect(await callIn(openStoreHost(() => store), "datastore.store.change", { store: "garden", changes: making(documentCatalog({ fields: [fieldRecord("title", { type: "string" })] })) })).toMatchObject({ ok: false, code: "NO_CAPABILITY", capability: "commit" });
     expect(store.catalog).toEqual(EMPTY);
   });
 
   it("changes and drops a container, and gives the documents that break a new rule", async () => {
-    const store = open(documentCatalog({ fields: [fieldOf("title", { type: "string" })] }));
+    const store = open(documentCatalog({ fields: [fieldRecord("title", { type: "string" })] }));
     const host = openStoreHost(() => store);
     const change = (...changes: SchemaChange[]) => callIn<StoreChangeOutput>(host, "datastore.store.change", { store: "garden", changes });
     for (let n = 0; n <= CHANGE_ROWS; n += 1) await store.documents("docs").set(`d${n}`, { title: "much too long" });
@@ -129,7 +129,7 @@ describe("datastore.document.search and datastore.document.span", () => {
   });
 
   it("give the documents of a span of time in the order of their times", async () => {
-    const store = open(documentCatalog({ fields: [fieldOf("at", { type: "string", format: "date-time" }, { required: true })] }, { timeField: "fld-at00000000" }));
+    const store = open(documentCatalog({ fields: [fieldRecord("at", { type: "string", format: "date-time" }, { required: true })] }, { timeField: "fld-at00000000" }));
     const host = openStoreHost(() => store);
     const at = (day: number): string => new Date(Date.UTC(2030, 0, day)).toISOString();
     for (const [id, day] of [["c", 3], ["a", 1], ["b", 2]] as const) await store.documents("docs").set(id, { at: at(day) });
@@ -159,7 +159,7 @@ describe("the telemetry of the procedures of an open store", () => {
   it("has a span and a point for each call, with counts and codes and no name or value", async () => {
     const store = open();
     const host = openStoreHost(({ store: id }) => (id === "garden" ? store : undefined));
-    const catalog = documentCatalog({ fields: [{ ...fieldOf("title", { type: "string" }, { required: true }), name: SECRET, stored: SECRET }], indexes: [{ id: "idx-words00000", container: DOCS, name: SECRET, fields: ["fld-title00000"], kind: "text" }] });
+    const catalog = documentCatalog({ fields: [{ ...fieldRecord("title", { type: "string" }, { required: true }), name: SECRET, stored: SECRET }], indexes: [{ id: "idx-words00000", container: DOCS, name: SECRET, fields: ["fld-title00000"], kind: "text" }] });
     await callIn(host, "datastore.store.change", { store: "garden", changes: making(catalog) });
     await store.documents("docs").set(SECRET, { [SECRET]: SECRET });
     await rejects(() => store.documents("docs").set("b", { [SECRET]: 1 }), "a number in a field of text");

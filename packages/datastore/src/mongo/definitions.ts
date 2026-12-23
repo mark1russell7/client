@@ -107,6 +107,7 @@ export function mongoCollections(catalog: Catalog, prefix = ""): CollectionDefin
 function driverIndex(index: MongoUniqueIndex | IndexDefinition): IndexDescription {
   const { name } = index;
   if (!("kind" in index)) return { name, key: { ...index.key }, unique: true, partialFilterExpression: { ...index.partialFilterExpression } };
+  // path-check: MongoDB writes the place of a nested field with dots, and no stored name has a dot.
   const paths = index.fields.map(({ path, type }) => ({ path: path.join("."), type }));
   const key = (value: 1 | "text"): Record<string, 1 | "text"> => Object.fromEntries(paths.map(({ path }) => [path, value]));
   switch (index.kind) {
