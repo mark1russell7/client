@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { npxArguments, npxCli, slowSteps, timeStart, verdictOf, type ColdStart } from "./mcp-cold-start.ts";
+import { keptSteps, npxArguments, npxCli, slowSteps, timeStart, verdictOf, type ColdStart } from "./mcp-cold-start.ts";
 
 // The tests of the cold start gate of `procedures-mcp`. They time no real start: the server is a small file.
 
@@ -45,6 +45,21 @@ describe("slowSteps", () => {
     const kept = log.slice(2, 5).concat(log[6]!).map((line) => line.replace(/^\d+ /, ""));
     assert.deepEqual(slowSteps(log.join("\r\n")), kept);
     assert.deepEqual(slowSteps(""), []);
+  });
+});
+
+describe("keptSteps", () => {
+  const requests = Array.from({ length: 60 }, (_, index) => `http fetch GET 200 https://registry.npmjs.org/p${index} 3000ms`);
+
+  it("keeps each phase and each warning also after many slow requests, and tells how many steps are gone", () => {
+    const kept = keptSteps([...requests, "timing reify:unpack Completed in 61000ms", "warn tar TAR_ENTRY_ERROR EPERM"], 40);
+    assert.equal(kept.length, 41);
+    assert.deepEqual(kept.slice(0, 3), ["timing reify:unpack Completed in 61000ms", "warn tar TAR_ENTRY_ERROR EPERM", requests[0]]);
+    assert.equal(kept.at(-1), "22 more steps are not in this record");
+  });
+  it("keeps all steps when they are not over the limit", () => {
+    assert.deepEqual(keptSteps(requests.slice(0, 3), 3), requests.slice(0, 3));
+    assert.deepEqual(keptSteps([], 3), []);
   });
 });
 

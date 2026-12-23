@@ -150,12 +150,19 @@ export function slowSteps(log: string, minMs: number = SLOW_STEP_MS): string[] {
     .filter((line) => /^(warn|error) |\battempt\b/.test(line) || Number(/\b(\d+)ms\b/.exec(line)?.[1] ?? 0) >= minMs);
 }
 
+/** This function gives the steps that the record keeps: the phases and the warnings first, because a slow network has more requests than the limit. */
+export function keptSteps(steps: readonly string[], limit: number = STEP_LIMIT): string[] {
+  const isRequest = (step: string): boolean => step.startsWith("http ");
+  const kept = [...steps.filter((step) => !isRequest(step)), ...steps.filter(isRequest)].slice(0, limit);
+  return steps.length > limit ? [...kept, `${steps.length - limit} more steps are not in this record`] : kept;
+}
+
 /** This function reads the slow steps from each debug log of an npm cache. npm writes the logs in `_logs`. */
 function npmStepsOf(cache: string): string[] {
   const logs = join(cache, "_logs");
   if (!existsSync(logs)) return [];
   const names = readdirSync(logs).filter((name) => name.endsWith(".log")).sort();
-  return names.flatMap((name) => slowSteps(readFileSync(join(logs, name), "utf8"))).slice(0, STEP_LIMIT);
+  return keptSteps(names.flatMap((name) => slowSteps(readFileSync(join(logs, name), "utf8"))));
 }
 
 /** This function does one cold run: an empty npm cache and an empty folder. */
@@ -168,7 +175,8 @@ async function coldRun(npx: string, tarballs: readonly string[]): Promise<ColdSt
     const run = await timeStart({
       args: [npx, ...npxArguments(tarballs)],
       cwd: project,
-      env: { ...process.env, npm_config_cache: cache, npm_config_update_notifier: "false", MCP_BUNDLES: "@procedures/mcp-server" },
+      // npm writes the time of each phase in its debug log only with "timing"
+      env: { ...process.env, npm_config_cache: cache, npm_config_timing: "true", npm_config_update_notifier: "false", MCP_BUNDLES: "@procedures/mcp-server" },
     });
     return { ...run, npm: npmStepsOf(cache) };
   } finally {
