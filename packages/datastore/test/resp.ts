@@ -8,8 +8,8 @@ import { connect, type Socket } from "node:net";
 
 const CRLF = "\r\n";
 
-/** This function reads one reply from the bytes at a place. It gives `undefined` when the reply is not complete. */
-function replyAt(bytes: Buffer, at: number): readonly [value: unknown, end: number] | undefined {
+/** This function reads one reply, or one command of a client, from the bytes at a place. It gives `undefined` when the reply is not complete. */
+export function replyAt(bytes: Buffer, at: number): readonly [value: unknown, end: number] | undefined {
   const end = bytes.indexOf(CRLF, at);
   if (end === -1) return undefined;
   const line = bytes.toString("utf8", at + 1, end);
@@ -51,7 +51,7 @@ export interface RespConnection {
 /** This function opens a socket, and gives each reply to a function. */
 async function open(url: string, onReply: (value: unknown) => void, onEnd: (error: Error) => void): Promise<Socket> {
   const { hostname, port } = new URL(url);
-  const socket = connect({ host: hostname, port: Number(port || 6379) });
+  const socket = connect({ host: hostname, port: Number(port || 6379), noDelay: true });
   let bytes: Buffer = Buffer.alloc(0);
   socket.on("data", (chunk) => {
     bytes = Buffer.concat([bytes, chunk]);
@@ -63,7 +63,7 @@ async function open(url: string, onReply: (value: unknown) => void, onEnd: (erro
     bytes = bytes.subarray(at);
   });
   socket.on("error", onEnd);
-  socket.on("close", () => onEnd(new Error("The connection ended")));
+  socket.on("close", () => onEnd(Object.assign(new Error("The connection ended"), { code: "ECONNRESET" })));
   await once(socket, "connect");
   return socket;
 }
@@ -74,6 +74,7 @@ const command = (words: readonly string[]): string => `*${words.length}${CRLF}${
 export async function respConnection(url: string): Promise<RespConnection> {
   const waiting: { readonly resolve: (value: unknown) => void; readonly reject: (error: Error) => void }[] = [];
   const sockets: Socket[] = [];
+  let ended: Error | undefined;
   const socket = await open(
     url,
     (value) => {
@@ -81,12 +82,16 @@ export async function respConnection(url: string): Promise<RespConnection> {
       if (value instanceof Error) reject(value);
       else resolve(value);
     },
-    (error) => waiting.splice(0).forEach(({ reject }) => reject(error)),
+    (error) => {
+      ended ??= error;
+      waiting.splice(0).forEach(({ reject }) => reject(error));
+    },
   );
   sockets.push(socket);
   return {
     send: (words) =>
       new Promise((resolve, reject) => {
+        if (ended !== undefined) return reject(ended);
         waiting.push({ resolve, reject });
         socket.write(command(words));
       }),
