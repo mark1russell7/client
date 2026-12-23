@@ -52,6 +52,12 @@
   },
   "conventions": {
     "rules": {
+      "follow-hash": {
+        "generated": [
+          "packages/conventions/src/manifest.ts"
+        ],
+        "reason": "the file is data that the wrap generator writes. It has the text location.hash only in the description of a function, and it reads no hash"
+      },
       "no-console": {
         "baseline": 51,
         "reason": "28 calls are the documented default logger of the core, which has no dependency on a logger. 16 calls print the result of a command, and the printer hides a text with the form of a token. 7 calls are in the site"
