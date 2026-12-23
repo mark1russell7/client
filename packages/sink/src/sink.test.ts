@@ -791,9 +791,9 @@ describe("the procedures", () => {
     vi.unstubAllGlobals();
   });
 
-  it("declares the same read-only network effects for each query procedure, and a network write for each note and retire procedure", () => {
+  it("declares the same read-only network effects for each query procedure, and a network write for each note, silence and retire procedure", () => {
     const names = sinkModule.procedures.map((procedure) => procedure.path.join("."));
-    expect(names).toEqual([...SINK_ROUTE_NAMES.map((route) => `sink.${route}`), "sink.addNote", "sink.changeNote", "sink.deleteNote", "sink.retireService"]);
+    expect(names).toEqual([...SINK_ROUTE_NAMES.map((route) => `sink.${route}`), "sink.addNote", "sink.changeNote", "sink.deleteNote", "sink.retireService", "sink.addSilence", "sink.endSilence"]);
     for (const procedure of sinkModule.procedures.slice(0, SINK_ROUTE_NAMES.length)) expect(procedure.metadata.effects).toEqual(SINK_EFFECTS);
     expect(SINK_EFFECTS).toEqual({ reads: ["network"], writes: [], idempotent: true });
     const effects = Object.fromEntries(sinkModule.procedures.slice(SINK_ROUTE_NAMES.length).map((procedure) => [procedure.path.join("."), procedure.metadata.effects]));
@@ -802,6 +802,8 @@ describe("the procedures", () => {
       "sink.changeNote": { reads: ["network"], writes: ["network"], idempotent: true, destructive: true },
       "sink.deleteNote": { reads: ["network"], writes: ["network"], idempotent: true, destructive: true },
       "sink.retireService": { reads: ["network"], writes: ["network"], idempotent: false, destructive: false },
+      "sink.addSilence": { reads: ["network"], writes: ["network"], idempotent: false, destructive: false },
+      "sink.endSilence": { reads: ["network"], writes: ["network"], idempotent: true, destructive: true },
     });
   });
 

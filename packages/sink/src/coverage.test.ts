@@ -33,8 +33,8 @@ const SECRET = "tenant-7919";
 /** One good input, the body of the sink and the output of each procedure */
 const CASES = [
   { name: "coverage", needs: "0.4.11", request: "GET /api/coverage", input: { keys: [SECRET, "trace_id"], service: SECRET }, body: COVERAGE, output: { coverage: COVERAGE } },
-  { name: "coverageFloors", needs: "0.5.1", request: "GET /api/coverage/floors", input: {}, body: COVERAGE_GATE, output: COVERAGE_GATE },
-  { name: "cardinality", needs: "0.5.1", request: "GET /api/cardinality", input: { service: SECRET, limit: 5 }, body: CARDINALITY, output: { metrics: CARDINALITY } },
+  { name: "coverageFloors", needs: "0.6.0", request: "GET /api/coverage/floors", input: {}, body: COVERAGE_GATE, output: COVERAGE_GATE },
+  { name: "cardinality", needs: "0.6.0", request: "GET /api/cardinality", input: { service: SECRET, limit: 5 }, body: CARDINALITY, output: { metrics: CARDINALITY } },
   { name: "exemplars", needs: "0.5.0", request: "GET /api/exemplars", input: { query: `up{tenant="${SECRET}"}` }, body: EXEMPLARS, output: EXEMPLARS },
   { name: "retiredServices", needs: "0.5.0", request: "GET /api/trace-shape/retired", input: {}, body: RETIRED, output: { retired: RETIRED } },
   { name: "retireService", needs: "0.5.0", request: "POST /api/trace-shape/retired", input: { service: SECRET, reason: SECRET }, body: RETIRED[0], output: RETIRED[0] },

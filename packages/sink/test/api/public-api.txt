@@ -72,6 +72,10 @@ MAX_PROMQL_QUERY: dist/types.d.ts#MAX_PROMQL_QUERY
 MAX_RETIRE_REASON: dist/types.d.ts#MAX_RETIRE_REASON
 MAX_RETIRE_SERVICE: dist/types.d.ts#MAX_RETIRE_SERVICE
 MAX_SERVICE_GRAPH_MS: dist/types.d.ts#MAX_SERVICE_GRAPH_MS
+MAX_SILENCE_ID: dist/types.d.ts#MAX_SILENCE_ID
+MAX_SILENCE_MATCHERS: dist/types.d.ts#MAX_SILENCE_MATCHERS
+MAX_SILENCE_MS: dist/types.d.ts#MAX_SILENCE_MS
+MAX_SILENCE_TEXT: dist/types.d.ts#MAX_SILENCE_TEXT
 MAX_TEXT: dist/types.d.ts#MAX_TEXT
 MAX_TIMEOUT_MS: dist/types.d.ts#MAX_TIMEOUT_MS
 MAX_TRACEQL_HIDDEN: dist/types.d.ts#MAX_TRACEQL_HIDDEN
@@ -98,8 +102,11 @@ RatchetViewSchema: dist/types.d.ts#RatchetViewSchema
 RetentionRule: dist/types.d.ts#RetentionRule
 RetiredServiceView: dist/types.d.ts#RetiredServiceView
 RetiredServiceViewSchema: dist/types.d.ts#RetiredServiceViewSchema
+SILENCES_SINK_VERSION: dist/api.d.ts#SILENCES_SINK_VERSION
 SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
+SINK_ADD_SILENCE_EFFECTS: dist/module.d.ts#SINK_ADD_SILENCE_EFFECTS
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
+SINK_END_SILENCE_EFFECTS: dist/module.d.ts#SINK_END_SILENCE_EFFECTS
 SINK_HOSTS: dist/call.d.ts#SINK_HOSTS
 SINK_INSTRUMENTATION: dist/call.d.ts#SINK_INSTRUMENTATION
 SINK_NOTES_PATH: dist/api.d.ts#SINK_NOTES_PATH
@@ -112,6 +119,9 @@ SINK_RETIRE_EFFECTS: dist/module.d.ts#SINK_RETIRE_EFFECTS
 SINK_ROUTES: dist/api.d.ts#SINK_ROUTES
 SINK_ROUTE_NAMES: dist/api.d.ts#SINK_ROUTE_NAMES
 SINK_ROUTE_SINCE: dist/api.d.ts#SINK_ROUTE_SINCE
+SINK_SILENCES_PATH: dist/api.d.ts#SINK_SILENCES_PATH
+SINK_SILENCE_WRITES: dist/silences.d.ts#SINK_SILENCE_WRITES
+SINK_SILENCE_WRITE_NAMES: dist/silences.d.ts#SINK_SILENCE_WRITE_NAMES
 SINK_TOO_OLD: dist/api.d.ts#SINK_TOO_OLD
 SINK_UPGRADE_STEPS: dist/api.d.ts#SINK_UPGRADE_STEPS
 SampleView: dist/types.d.ts#SampleView
@@ -134,6 +144,8 @@ Signal: dist/types.d.ts#Signal
 SignalSize: dist/types.d.ts#SignalSize
 SinkAddNoteInput: dist/types.d.ts#SinkAddNoteInput
 SinkAddNoteInputSchema: dist/types.d.ts#SinkAddNoteInputSchema
+SinkAddSilenceInput: dist/types.d.ts#SinkAddSilenceInput
+SinkAddSilenceInputSchema: dist/types.d.ts#SinkAddSilenceInputSchema
 SinkAlertsInput: dist/types.d.ts#SinkAlertsInput
 SinkAlertsInputSchema: dist/types.d.ts#SinkAlertsInputSchema
 SinkAlertsOutput: dist/types.d.ts#SinkAlertsOutput
@@ -162,6 +174,10 @@ SinkCoverageOutput: dist/types.d.ts#SinkCoverageOutput
 SinkCoverageOutputSchema: dist/types.d.ts#SinkCoverageOutputSchema
 SinkDeleteNoteInput: dist/types.d.ts#SinkDeleteNoteInput
 SinkDeleteNoteInputSchema: dist/types.d.ts#SinkDeleteNoteInputSchema
+SinkEndSilenceInput: dist/types.d.ts#SinkEndSilenceInput
+SinkEndSilenceInputSchema: dist/types.d.ts#SinkEndSilenceInputSchema
+SinkEndSilenceOutput: dist/types.d.ts#SinkEndSilenceOutput
+SinkEndSilenceOutputSchema: dist/types.d.ts#SinkEndSilenceOutputSchema
 SinkErrorAttributes: dist/record.d.ts#SinkErrorAttributes
 SinkErrorsInput: dist/types.d.ts#SinkErrorsInput
 SinkErrorsInputSchema: dist/types.d.ts#SinkErrorsInputSchema
@@ -258,6 +274,18 @@ SinkServicesInput: dist/types.d.ts#SinkServicesInput
 SinkServicesInputSchema: dist/types.d.ts#SinkServicesInputSchema
 SinkServicesOutput: dist/types.d.ts#SinkServicesOutput
 SinkServicesOutputSchema: dist/types.d.ts#SinkServicesOutputSchema
+SinkSilenceCode: dist/silences.d.ts#SinkSilenceCode
+SinkSilenceCommand: dist/silences.d.ts#SinkSilenceCommand
+type SinkSilenceContext: dist/procedures/sink/silences.d.ts#SinkSilenceContext
+SinkSilenceError: dist/silences.d.ts#SinkSilenceError
+SinkSilenceHeaders: dist/module.d.ts#SinkSilenceHeaders
+SinkSilenceInputs: dist/silences.d.ts#SinkSilenceInputs
+SinkSilenceOutput: dist/types.d.ts#SinkSilenceOutput
+SinkSilenceOutputSchema: dist/types.d.ts#SinkSilenceOutputSchema
+SinkSilenceOutputs: dist/silences.d.ts#SinkSilenceOutputs
+SinkSilenceRequest: dist/silences.d.ts#SinkSilenceRequest
+SinkSilenceTooOldError: dist/silences.d.ts#SinkSilenceTooOldError
+SinkSilenceWrite: dist/silences.d.ts#SinkSilenceWrite
 SinkSloInput: dist/types.d.ts#SinkSloInput
 SinkSloInputSchema: dist/types.d.ts#SinkSloInputSchema
 SinkSloOutput: dist/types.d.ts#SinkSloOutput
@@ -322,17 +350,21 @@ createSinkProcedures: dist/module.d.ts#createSinkProcedures
 defaultSinkFetch: dist/call.d.ts#defaultSinkFetch
 defaultSinkWriteFetch: dist/call.d.ts#defaultSinkWriteFetch
 isSinkNoteError: dist/notes.d.ts#isSinkNoteError
+isSinkSilenceError: dist/silences.d.ts#isSinkSilenceError
 isSinkTooOld: dist/api.d.ts#isSinkTooOld
 noteRequest: dist/notes.d.ts#noteRequest
 querySink: dist/call.d.ts#querySink
 readNoteAnswer: dist/notes.d.ts#readNoteAnswer
 readRetireAnswer: dist/retire.d.ts#readRetireAnswer
+readSilenceAnswer: dist/silences.d.ts#readSilenceAnswer
 readSinkAnswer: dist/api.d.ts#readSinkAnswer
 registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
 retireRequest: dist/retire.d.ts#retireRequest
 retireService: dist/retire.d.ts#retireService
 sendToSink: dist/call.d.ts#sendToSink
+silenceRequest: dist/silences.d.ts#silenceRequest
 sinkAddNote: dist/procedures/sink/notes.d.ts#sinkAddNote
+sinkAddSilence: dist/procedures/sink/silences.d.ts#sinkAddSilence
 sinkAlerts: dist/procedures/sink/alerts.d.ts#sinkAlerts
 sinkCardinality: dist/procedures/sink/cardinality.d.ts#sinkCardinality
 sinkChangeNote: dist/procedures/sink/notes.d.ts#sinkChangeNote
@@ -340,6 +372,7 @@ sinkChartEvents: dist/procedures/sink/chart-events.d.ts#sinkChartEvents
 sinkCoverage: dist/procedures/sink/coverage.d.ts#sinkCoverage
 sinkCoverageFloors: dist/procedures/sink/coverage-floors.d.ts#sinkCoverageFloors
 sinkDeleteNote: dist/procedures/sink/notes.d.ts#sinkDeleteNote
+sinkEndSilence: dist/procedures/sink/silences.d.ts#sinkEndSilence
 sinkErrorAttributes: dist/record.d.ts#sinkErrorAttributes
 sinkErrorRecord: dist/record.d.ts#sinkErrorRecord
 sinkErrors: dist/procedures/sink/errors.d.ts#sinkErrors
@@ -375,15 +408,19 @@ tagProblems: dist/api.d.ts#tagProblems
 windowOf: dist/call.d.ts#windowOf
 windowProblems: dist/api.d.ts#windowProblems
 writeNote: dist/notes.d.ts#writeNote
+writeSilence: dist/silences.d.ts#writeSilence
 
 ## ./module (dist/module.d.ts): names
 
 SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
+SINK_ADD_SILENCE_EFFECTS: dist/module.d.ts#SINK_ADD_SILENCE_EFFECTS
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
+SINK_END_SILENCE_EFFECTS: dist/module.d.ts#SINK_END_SILENCE_EFFECTS
 SINK_NOTE_EFFECTS: dist/module.d.ts#SINK_NOTE_EFFECTS
 SINK_RETIRE_EFFECTS: dist/module.d.ts#SINK_RETIRE_EFFECTS
 SinkNoteHeaders: dist/module.d.ts#SinkNoteHeaders
 SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
+SinkSilenceHeaders: dist/module.d.ts#SinkSilenceHeaders
 createSinkModule: dist/module.d.ts#createSinkModule
 createSinkProcedures: dist/module.d.ts#createSinkProcedures
 default: dist/module.d.ts#sinkModule
@@ -393,11 +430,14 @@ sinkModule: dist/module.d.ts#sinkModule
 ## ./register (dist/register.d.ts): names
 
 SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
+SINK_ADD_SILENCE_EFFECTS: dist/module.d.ts#SINK_ADD_SILENCE_EFFECTS
 SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
+SINK_END_SILENCE_EFFECTS: dist/module.d.ts#SINK_END_SILENCE_EFFECTS
 SINK_NOTE_EFFECTS: dist/module.d.ts#SINK_NOTE_EFFECTS
 SINK_RETIRE_EFFECTS: dist/module.d.ts#SINK_RETIRE_EFFECTS
 SinkNoteHeaders: dist/module.d.ts#SinkNoteHeaders
 SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
+SinkSilenceHeaders: dist/module.d.ts#SinkSilenceHeaders
 createSinkModule: dist/module.d.ts#createSinkModule
 createSinkProcedures: dist/module.d.ts#createSinkProcedures
 registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
@@ -409,10 +449,13 @@ sinkModule: dist/module.d.ts#sinkModule
 export declare const CHART_EVENTS_SINK_VERSION = "0.5.0";
 
 ### dist/api.d.ts#COVERAGE_FLOORS_SINK_VERSION
-export declare const COVERAGE_FLOORS_SINK_VERSION = "0.5.1";
+export declare const COVERAGE_FLOORS_SINK_VERSION = "0.6.0";
 
 ### dist/api.d.ts#FIRST_SINK_VERSION
 export declare const FIRST_SINK_VERSION = "0.1.0";
+
+### dist/api.d.ts#SILENCES_SINK_VERSION
+export declare const SILENCES_SINK_VERSION = "0.6.0";
 
 ### dist/api.d.ts#SINK_NOTES_PATH
 export declare const SINK_NOTES_PATH = "/api/annotations";
@@ -464,6 +507,9 @@ export declare const SINK_ROUTE_NAMES: readonly SinkRoute[];
 export declare const SINK_ROUTE_SINCE: {
     readonly [path in SinkPath]: string;
 };
+
+### dist/api.d.ts#SINK_SILENCES_PATH
+export declare const SINK_SILENCES_PATH = "/api/alerts/silences";
 
 ### dist/api.d.ts#SINK_TOO_OLD
 export declare const SINK_TOO_OLD = "SINK_TOO_OLD";
@@ -522,7 +568,7 @@ export declare class SinkInputError extends Error {
 }
 
 ### dist/api.d.ts#SinkPath
-export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | typeof SINK_NOTES_PATH;
+export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | typeof SINK_NOTES_PATH | typeof SINK_SILENCES_PATH;
 
 ### dist/api.d.ts#SinkPlainRoute
 export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | "traceShapeRatchet" | "coverageFloors" | "retiredServices";
@@ -750,8 +796,14 @@ export declare function windowOf(input: SinkWindowInput): SinkWindow;
 ### dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
 export declare const SINK_ADD_NOTE_EFFECTS: Effects;
 
+### dist/module.d.ts#SINK_ADD_SILENCE_EFFECTS
+export declare const SINK_ADD_SILENCE_EFFECTS: Effects;
+
 ### dist/module.d.ts#SINK_EFFECTS
 export declare const SINK_EFFECTS: Effects;
+
+### dist/module.d.ts#SINK_END_SILENCE_EFFECTS
+export declare const SINK_END_SILENCE_EFFECTS: Effects;
 
 ### dist/module.d.ts#SINK_NOTE_EFFECTS
 export declare const SINK_NOTE_EFFECTS: Effects;
@@ -767,7 +819,11 @@ export interface SinkProceduresOptions {
     readonly fetch?: SinkFetch | undefined;
     readonly writeFetch?: SinkWriteFetch | undefined;
     readonly noteHeaders?: SinkNoteHeaders | undefined;
+    readonly silenceHeaders?: SinkSilenceHeaders | undefined;
 }
+
+### dist/module.d.ts#SinkSilenceHeaders
+export type SinkSilenceHeaders = (write: SinkSilenceWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
 
 ### dist/module.d.ts#createSinkModule
 export declare function createSinkModule(options?: SinkProceduresOptions): ProcedureModule;
@@ -944,6 +1000,15 @@ export declare function sinkServiceGraph(input: SinkServiceGraphInput, context: 
 ### dist/procedures/sink/services.d.ts#sinkServices
 export declare function sinkServices(input: SinkServicesInput, context: SinkContext): Promise<SinkServicesOutput>;
 
+### dist/procedures/sink/silences.d.ts#SinkSilenceContext
+export type SinkSilenceContext = SinkNoteContext;
+
+### dist/procedures/sink/silences.d.ts#sinkAddSilence
+export declare function sinkAddSilence(input: SinkAddSilenceInput, context: SinkSilenceContext): Promise<SinkSilenceOutput>;
+
+### dist/procedures/sink/silences.d.ts#sinkEndSilence
+export declare function sinkEndSilence(input: SinkEndSilenceInput, context: SinkSilenceContext): Promise<SinkEndSilenceOutput>;
+
 ### dist/procedures/sink/slo.d.ts#sinkSlo
 export declare function sinkSlo(input: SinkSloInput, context: SinkContext): Promise<SinkSloOutput>;
 
@@ -1005,6 +1070,89 @@ export declare function retireRequest(retire: SinkRetire, baseUrl?: string): Sin
 
 ### dist/retire.d.ts#retireService
 export declare function retireService(fetch: SinkWriteFetch, retire: SinkRetire, options: SinkCallOptions): Promise<SinkRetireServiceOutput>;
+
+### dist/silences.d.ts#SINK_SILENCE_WRITES
+export declare const SINK_SILENCE_WRITES: {
+    readonly [W in SinkSilenceWrite]: {
+        readonly method: SinkMethod;
+        readonly template: string;
+    };
+};
+
+### dist/silences.d.ts#SINK_SILENCE_WRITE_NAMES
+export declare const SINK_SILENCE_WRITE_NAMES: readonly SinkSilenceWrite[];
+
+### dist/silences.d.ts#SinkSilenceCode
+export type SinkSilenceCode = "SINK_SILENCE_INVALID" | "SINK_SILENCE_REFUSED" | "SINK_SILENCE_NOT_FOUND" | "SINK_SILENCE_CONFLICT" | "SINK_SILENCE_FAILED" | typeof SINK_TOO_OLD;
+
+### dist/silences.d.ts#SinkSilenceCommand
+export type SinkSilenceCommand = {
+    [W in SinkSilenceWrite]: {
+        readonly write: W;
+        readonly input: SinkSilenceInputs[W];
+    };
+}[SinkSilenceWrite];
+
+### dist/silences.d.ts#SinkSilenceError
+export declare class SinkSilenceError extends SinkAnswerError {
+    readonly code: SinkSilenceCode;
+    readonly write: SinkSilenceWrite;
+    readonly method: SinkMethod;
+    readonly template: string;
+    readonly problems: readonly string[];
+    readonly retryable: boolean;
+    constructor(write: SinkSilenceWrite, code: SinkSilenceCode, status: number, message: string, problems?: readonly string[]);
+}
+
+### dist/silences.d.ts#SinkSilenceInputs
+export interface SinkSilenceInputs {
+    readonly addSilence: Omit<SinkAddSilenceInput, "baseUrl" | "timeoutMs">;
+    readonly endSilence: Omit<SinkEndSilenceInput, "baseUrl" | "timeoutMs">;
+}
+
+### dist/silences.d.ts#SinkSilenceOutputs
+export interface SinkSilenceOutputs {
+    readonly addSilence: SinkSilenceOutput;
+    readonly endSilence: SinkEndSilenceOutput;
+}
+
+### dist/silences.d.ts#SinkSilenceRequest
+export interface SinkSilenceRequest {
+    readonly method: SinkMethod;
+    readonly url: string;
+    readonly template: string;
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body?: string | undefined;
+}
+
+### dist/silences.d.ts#SinkSilenceTooOldError
+export declare class SinkSilenceTooOldError extends SinkSilenceError {
+    readonly code: typeof SINK_TOO_OLD;
+    readonly retryable: false;
+    readonly needs: string;
+    readonly steps: readonly string[];
+    constructor(write: SinkSilenceWrite);
+}
+
+### dist/silences.d.ts#SinkSilenceWrite
+export type SinkSilenceWrite = "addSilence" | "endSilence";
+
+### dist/silences.d.ts#isSinkSilenceError
+export declare function isSinkSilenceError(error: unknown): error is {
+    readonly code: SinkSilenceCode;
+    readonly message: string;
+};
+
+### dist/silences.d.ts#readSilenceAnswer
+export declare function readSilenceAnswer<W extends SinkSilenceWrite>(write: W, status: number, text: string): SinkSilenceOutputs[W];
+
+### dist/silences.d.ts#silenceRequest
+export declare function silenceRequest(command: SinkSilenceCommand, baseUrl?: string, extra?: Readonly<Record<string, string>>): SinkSilenceRequest;
+
+### dist/silences.d.ts#writeSilence
+export declare function writeSilence<W extends SinkSilenceWrite>(fetch: SinkWriteFetch, write: W, input: SinkSilenceInputs[W], options: SinkCallOptions & {
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+}): Promise<SinkSilenceOutputs[W]>;
 
 ### dist/types.d.ts#ALERT_STATES
 export declare const ALERT_STATES: readonly ["normal", "pending", "alerting", "recovering", "nodata", "error"];
@@ -1379,6 +1527,18 @@ export declare const MAX_RETIRE_SERVICE = 255;
 ### dist/types.d.ts#MAX_SERVICE_GRAPH_MS
 export declare const MAX_SERVICE_GRAPH_MS: number;
 
+### dist/types.d.ts#MAX_SILENCE_ID
+export declare const MAX_SILENCE_ID = 200;
+
+### dist/types.d.ts#MAX_SILENCE_MATCHERS
+export declare const MAX_SILENCE_MATCHERS = 32;
+
+### dist/types.d.ts#MAX_SILENCE_MS
+export declare const MAX_SILENCE_MS: number;
+
+### dist/types.d.ts#MAX_SILENCE_TEXT
+export declare const MAX_SILENCE_TEXT = 1000;
+
 ### dist/types.d.ts#MAX_TEXT
 export declare const MAX_TEXT = 200;
 
@@ -1628,6 +1788,19 @@ export interface SinkAddNoteInput {
 ### dist/types.d.ts#SinkAddNoteInputSchema
 export declare const SinkAddNoteInputSchema: z.ZodType<SinkAddNoteInput, Given<SinkAddNoteInput>>;
 
+### dist/types.d.ts#SinkAddSilenceInput
+export interface SinkAddSilenceInput {
+    readonly baseUrl?: string | undefined;
+    readonly matchers: readonly AlertLabelMatcherView[];
+    readonly startsMs?: number | undefined;
+    readonly endsMs: number;
+    readonly comment?: string | undefined;
+    readonly timeoutMs: number;
+}
+
+### dist/types.d.ts#SinkAddSilenceInputSchema
+export declare const SinkAddSilenceInputSchema: z.ZodType<SinkAddSilenceInput, Given<SinkAddSilenceInput>>;
+
 ### dist/types.d.ts#SinkAlertsInput
 export type SinkAlertsInput = SinkPlainInput;
 
@@ -1736,6 +1909,24 @@ export interface SinkDeleteNoteInput {
 
 ### dist/types.d.ts#SinkDeleteNoteInputSchema
 export declare const SinkDeleteNoteInputSchema: z.ZodType<SinkDeleteNoteInput, Given<SinkDeleteNoteInput>>;
+
+### dist/types.d.ts#SinkEndSilenceInput
+export interface SinkEndSilenceInput {
+    readonly baseUrl?: string | undefined;
+    readonly id: string;
+    readonly timeoutMs: number;
+}
+
+### dist/types.d.ts#SinkEndSilenceInputSchema
+export declare const SinkEndSilenceInputSchema: z.ZodType<SinkEndSilenceInput, Given<SinkEndSilenceInput>>;
+
+### dist/types.d.ts#SinkEndSilenceOutput
+export interface SinkEndSilenceOutput {
+    readonly id: string;
+}
+
+### dist/types.d.ts#SinkEndSilenceOutputSchema
+export declare const SinkEndSilenceOutputSchema: z.ZodType<SinkEndSilenceOutput>;
 
 ### dist/types.d.ts#SinkErrorsInput
 export type SinkErrorsInput = SinkWindowInput;
@@ -2027,6 +2218,20 @@ export interface SinkServicesOutput {
 
 ### dist/types.d.ts#SinkServicesOutputSchema
 export declare const SinkServicesOutputSchema: z.ZodType<SinkServicesOutput>;
+
+### dist/types.d.ts#SinkSilenceOutput
+export interface SinkSilenceOutput {
+    readonly id: string;
+    readonly matchers: readonly AlertLabelMatcherView[];
+    readonly startsMs: number;
+    readonly endsMs: number;
+    readonly comment?: string | undefined;
+    readonly createdBy: string;
+    readonly createdMs: number;
+}
+
+### dist/types.d.ts#SinkSilenceOutputSchema
+export declare const SinkSilenceOutputSchema: z.ZodType<SinkSilenceOutput>;
 
 ### dist/types.d.ts#SinkSloInput
 export type SinkSloInput = SinkPlainInput;

@@ -7,3 +7,4 @@ export * from "./record.js";
 export * from "./procedures/sink/index.js";
 export * from "./notes.js";
 export * from "./retire.js";
+export * from "./silences.js";

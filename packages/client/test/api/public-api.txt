@@ -3005,6 +3005,7 @@ export interface ExecutionContext {
     signal?: AbortSignal;
     metadata: Record<string, unknown>;
     procedureContext?: ProcedureContext;
+    fanOut?: number;
 }
 
 ### dist/client/batch-executor.d.ts#ProcedureExecutor
@@ -3169,6 +3170,7 @@ export interface CallOptions<TContext = {}> {
     metadata?: Metadata;
     signal?: AbortSignal;
     schema?: SchemaOverride;
+    callEdge?: CallEdge;
 }
 
 ### dist/client/context.d.ts#ClientContextInput
@@ -3684,6 +3686,8 @@ export interface ClientOptions {
     capability?: Capability;
     clearanceOrder?: ClearanceOrder;
     maxDepth?: number;
+    callEdge?: CallEdge;
+    callShapePolicy?: readonly CallShapeRule[];
 }
 
 ### dist/client/types.d.ts#ClientRunner

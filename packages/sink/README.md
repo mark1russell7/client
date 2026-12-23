@@ -139,6 +139,39 @@ The procedures `sink.alerts` and `sink.serviceGraph` read two routes that come w
 
 These two procedures read only. They are not MCP tools of `@procedures/bundle-mcp`.
 
+## The silences of the alerts
+
+A silence stops the notices of the alerts whose labels fit each of its matchers, from its start to its end. The alerts stay in the answer of `sink.alerts`. The sink has these writes from otel-sink `0.6.0`.
+
+| Procedure | Route | What it does | Effects |
+| --- | --- | --- | --- |
+| `sink.addSilence` | `POST /api/alerts/silences` | It adds a silence with `matchers`, an optional `startsMs`, `endsMs` and an optional `comment`. It gives the silence with its `id` and its writer. | `writes: ["network"]`, `idempotent: false`, `destructive: false` |
+| `sink.endSilence` | `DELETE /api/alerts/silences/{id}` | It ends the silence at the time of the sink. A second end changes nothing. A silence of the settings of the sink stays. | `writes: ["network"]`, `idempotent: true`, `destructive: true` |
+
+Each matcher has a `label`, an `op` (`=`, `!=`, `=~` or `!~`) and a `value`. A silence has at most 32 matchers and 366 days.
+
+The sink takes a silence write only through its request hook for silences. The hook reads the headers of the request to find the writer. The host gives these headers with the option `silenceHeaders`. The procedure input cannot give a header. The writes use `writeFetch`, as the note writes do.
+
+```ts
+import { createSinkModule } from "@procedures/sink/module";
+
+const registry = createRegistry(createSinkModule({ silenceHeaders: () => ({ authorization: `Bearer ${token}` }) }));
+const matchers = [{ label: "alertname", op: "=", value: "shop-errors" }];
+const { id } = await client.exec(["sink", "addSilence"], { matchers, endsMs: Date.now() + 3_600_000, comment: "The deploy" });
+await client.exec(["sink", "endSilence"], { id });
+```
+
+A refusal of a silence write gives a `SinkSilenceError` with one of these codes:
+
+- `SINK_SILENCE_INVALID`: `400`. The sink found problems in the silence, and `problems` has them.
+- `SINK_SILENCE_REFUSED`: `403`. The request hook refused the write, or the sink has no hook.
+- `SINK_SILENCE_NOT_FOUND`: `404` with a JSON message. The sink has no silence of a person with the id.
+- `SINK_SILENCE_CONFLICT`: `409`. The sink has no alert rule, or it has its most open silences.
+- `SINK_SILENCE_FAILED`: another status. Only an end with a status from `500` is `retryable`: a second add makes a second silence.
+- `SINK_TOO_OLD`: a `404` with no JSON message, or a `404` to an add. The error is a `SinkSilenceTooOldError` with `needs` and `steps`.
+
+`sink.addSilence` and `sink.endSilence` are not MCP tools of `@procedures/bundle-mcp`.
+
 ## The events of the charts and the notes
 
 A chart shows each event as a mark at its time, or as a region from its time to its end. An event is an event record of the logs (a deploy, a restart, a CI run or an alert) or a note of a person. The sink has these routes from otel-sink `0.5.0`.
@@ -189,7 +222,7 @@ A refusal of a note write gives a `SinkNoteError` with one of these codes:
 - `sink.cardinality` takes the window. `metrics` has the count of the `series` and the `points` of each metric of each service.
 - `sink.exemplars` takes the input of `sink.promql`. An exemplar of a histogram is on the bucket series of its value. The `spanId` can be null.
 
-The floors and the series need an otel-sink after 0.5.0. The exemplars need 0.5.0, and the coverage needs 0.4.11.
+The floors and the series need otel-sink 0.6.0. The exemplars need 0.5.0, and the coverage needs 0.4.11.
 
 ## The retire of a service
 

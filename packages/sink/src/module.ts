@@ -2,7 +2,8 @@
  * The procedures of @procedures/sink as data. An import of this file registers nothing.
  *
  * Each query procedure reads one query route of the OTLP sink over HTTP. It changes nothing in the sink. The three
- * note procedures add, change and delete a note of a person on the time charts of the sink.
+ * note procedures add, change and delete a note of a person on the time charts of the sink. The two silence procedures
+ * add and end a silence of its alerts.
  */
 
 import {
@@ -18,8 +19,10 @@ import {
 } from "@procedures/client";
 import { defaultSinkFetch, defaultSinkWriteFetch, type SinkContext, type SinkFetch, type SinkWriteFetch } from "./call.js";
 import type { SinkNoteWrite } from "./notes.js";
+import type { SinkSilenceWrite } from "./silences.js";
 import { sinkChartEvents } from "./procedures/sink/chart-events.js";
 import { sinkAddNote, sinkChangeNote, sinkDeleteNote, type SinkNoteContext } from "./procedures/sink/notes.js";
+import { sinkAddSilence, sinkEndSilence, type SinkSilenceContext } from "./procedures/sink/silences.js";
 import { sinkErrors } from "./procedures/sink/errors.js";
 import { sinkEvents } from "./procedures/sink/events.js";
 import { sinkLinks } from "./procedures/sink/links.js";
@@ -162,6 +165,14 @@ import {
   SinkServiceGraphOutputSchema,
   type SinkAlertsInput,
   type SinkAlertsOutput,
+  SinkAddSilenceInputSchema,
+  SinkSilenceOutputSchema,
+  SinkEndSilenceInputSchema,
+  SinkEndSilenceOutputSchema,
+  type SinkAddSilenceInput,
+  type SinkSilenceOutput,
+  type SinkEndSilenceInput,
+  type SinkEndSilenceOutput,
   type SinkServiceGraphInput,
   type SinkServiceGraphOutput,
   SinkCoverageInputSchema,
@@ -205,6 +216,15 @@ export const SINK_NOTE_EFFECTS: Effects = { reads: ["network"], writes: ["networ
 /** The effects of `sink.retireService`: a write over the network. A retry adds a second record. It removes no reading. */
 export const SINK_RETIRE_EFFECTS: Effects = { reads: ["network"], writes: ["network"], idempotent: false, destructive: false };
 
+/** The effects of `sink.addSilence`: a write over the network. A retry adds a second silence. It ends no other silence. */
+export const SINK_ADD_SILENCE_EFFECTS: Effects = { reads: ["network"], writes: ["network"], idempotent: false, destructive: false };
+
+/** The effects of `sink.endSilence`: a write over the network that ends a silence. A second end changes nothing. */
+export const SINK_END_SILENCE_EFFECTS: Effects = { reads: ["network"], writes: ["network"], idempotent: true, destructive: true };
+
+/** The headers of a silence write, for the request hook of the sink: for example an `authorization` header */
+export type SinkSilenceHeaders = (write: SinkSilenceWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
+
 /** The headers of a note write, for the request hook of the sink: for example an `authorization` header */
 export type SinkNoteHeaders = (write: SinkNoteWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
 
@@ -217,7 +237,7 @@ export interface SinkProceduresOptions {
    */
   readonly fetch?: SinkFetch | undefined;
   /**
-   * The function that sends the note writes and the retires. The default is `defaultSinkWriteFetch()`: only the sink on the loopback
+   * The function that sends the note writes, the silence writes and the retires. The default is `defaultSinkWriteFetch()`: only the sink on the loopback
    * addresses, at port 4328. The read fetch of `createHostFetch()` sends no `PATCH` and no `DELETE`.
    */
   readonly writeFetch?: SinkWriteFetch | undefined;
@@ -226,6 +246,11 @@ export interface SinkProceduresOptions {
    * refuses each note write. The procedure input cannot give a header.
    */
   readonly noteHeaders?: SinkNoteHeaders | undefined;
+  /**
+   * The headers of each silence write. The request hook of the sink reads them to find the writer. A sink with no hook
+   * refuses each silence write. The procedure input cannot give a header.
+   */
+  readonly silenceHeaders?: SinkSilenceHeaders | undefined;
 }
 
 /** This function gives the procedures of this package with the settings of the host. */
@@ -237,6 +262,11 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     fetch: writeFetch,
     signal: ctx?.signal,
     headers: options.noteHeaders === undefined ? undefined : await options.noteHeaders(write),
+  });
+  const silenceContext = async (ctx: ProcedureContext | undefined, write: SinkSilenceWrite): Promise<SinkSilenceContext> => ({
+    fetch: writeFetch,
+    signal: ctx?.signal,
+    headers: options.silenceHeaders === undefined ? undefined : await options.silenceHeaders(write),
   });
 
   const slowest = createProcedure()
@@ -688,6 +718,32 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkRetireServiceInput, ctx?: ProcedureContext): Promise<SinkRetireServiceOutput> => sinkRetireService(input, { fetch: writeFetch, signal: ctx?.signal }))
     .build();
 
+  const addSilence = createProcedure()
+    .path(["sink", "addSilence"])
+    .input(SinkAddSilenceInputSchema)
+    .output(SinkSilenceOutputSchema)
+    .meta({
+      description:
+        "Add a silence to the alerts of the OTLP sink: from its start to its end, the sink sends no notice of an alert instance whose labels fit each matcher. Give the silence with its id and its writer.",
+      output: "json",
+      effects: SINK_ADD_SILENCE_EFFECTS,
+    })
+    .handler(async (input: SinkAddSilenceInput, ctx?: ProcedureContext): Promise<SinkSilenceOutput> => sinkAddSilence(input, await silenceContext(ctx, "addSilence")))
+    .build();
+
+  const endSilence = createProcedure()
+    .path(["sink", "endSilence"])
+    .input(SinkEndSilenceInputSchema)
+    .output(SinkEndSilenceOutputSchema)
+    .meta({
+      description: "End a silence that a person added to the alerts of the OTLP sink. A second end changes nothing. A silence of the settings of the sink stays.",
+      args: ["id"],
+      output: "json",
+      effects: SINK_END_SILENCE_EFFECTS,
+    })
+    .handler(async (input: SinkEndSilenceInput, ctx?: ProcedureContext): Promise<SinkEndSilenceOutput> => sinkEndSilence(input, await silenceContext(ctx, "endSilence")))
+    .build();
+
   return [
     slowest,
     errors,
@@ -724,6 +780,8 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     changeNote,
     deleteNote,
     retire,
+    addSilence,
+    endSilence,
   ];
 }
 
@@ -732,8 +790,8 @@ export const sinkModule: ProcedureModule = defineModule(NAME, createSinkProcedur
 export default sinkModule;
 
 /**
- * This function gives the module with the settings of the host: the `fetch` of the queries, the `writeFetch` of the
- * note writes and their headers. Without options, it gives `sinkModule`.
+ * This function gives the module with the settings of the host. The settings are the `fetch` of the queries, the
+ * `writeFetch` of the writes, and the headers of the note writes and the silence writes. Without options, it gives `sinkModule`.
  */
 export function createSinkModule(options: SinkProceduresOptions = {}): ProcedureModule {
   if (Object.values(options).every((value) => value === undefined)) return sinkModule;
