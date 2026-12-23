@@ -267,11 +267,11 @@ describe("the capability of a run", () => {
   });
 
   it("gives the interceptors, the call rule and the clearance order of the policy to each run", async () => {
-    const { hostPolicy } = await import("@procedures/client");
+    const { hostPolicy, ladder } = await import("@procedures/client");
     const seen: string[] = [];
     const policy = hostPolicy({
       strictCalls: true,
-      clearanceOrder: ["low", "high"],
+      clearanceOrder: ladder(["low", "high"]),
       interceptors: [
         (invocation, next) => {
           seen.push(invocation.path.join("."));
