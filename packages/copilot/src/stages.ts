@@ -89,16 +89,6 @@ export class CopilotStages {
     }
   }
 
-  /** This function runs `run` as one stage, with no wait. */
-  runNow<T>(stage: CopilotStage, run: () => T): T {
-    this.start(stage);
-    try {
-      return run();
-    } finally {
-      this.end(stage);
-    }
-  }
-
   /**
    * This function ends each stage that still runs, and records the time of each stage in the histogram, by start.
    * The question calls it one time, at its end, in the context of its span.

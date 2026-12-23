@@ -121,15 +121,15 @@ export class CopilotActions {
     if (proposal.dropped) throw new CopilotRefusal("you dropped this proposal before. Ask the copilot again");
     const { draft } = proposal;
     const start = async (): Promise<CopilotActResult> => {
-      try {
-        if ("apply" in draft) return { kept: true, procedure: draft.procedure, result: await draft.apply(press) };
-        return { kept: true, procedure: draft.procedure, ...draft.done(await run(draft.procedure, draft.input(id))) };
-      } catch (error) {
-        proposal.kept = undefined;
-        throw error;
-      }
+      if ("apply" in draft) return { kept: true, procedure: draft.procedure, result: await draft.apply(press) };
+      return { kept: true, procedure: draft.procedure, ...draft.done(await run(draft.procedure, draft.input(id))) };
     };
-    return (proposal.kept ??= start());
+    if (proposal.kept !== undefined) return proposal.kept;
+    const running = start();
+    proposal.kept = running;
+    // The failure clears the Keep after the line before, also when `run` throws at once. So a failed Keep always leaves the proposal open.
+    running.catch(() => (proposal.kept = undefined));
+    return running;
   }
 
   private one(person: string, id: string): Proposal {
