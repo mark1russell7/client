@@ -64,8 +64,13 @@
       "gateOver": "package",
       "parts": {
         "catalog": ["src/catalog/**/*.ts", "src/move/**/*.ts"],
-        "contract": ["src/contract/**/*.ts", "src/*.ts"],
-        "adapters": ["src/file-cell/**/*.ts", "src/graph/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/sqlite/**/*.ts", "src/testing/**/*.ts"]
+        "core": ["src/contract/[a-d]*.ts", "src/*.ts"],
+        "contract": ["src/contract/[e-z]*.ts", "src/contract/live/**/*.ts"],
+        "documents": ["src/data/**/*.ts", "src/document/**/*.ts", "src/import/**/*.ts"],
+        "graphs": ["src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"],
+        "sql": ["src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/postgres/**/*.ts", "src/sql/**/*.ts", "src/sqlite/**/*.ts"],
+        "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"],
+        "testing": ["src/definition-text/**/*.ts", "src/testing/**/*.ts"]
       }
     },
     "apps": {
