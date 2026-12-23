@@ -59,6 +59,10 @@
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
       "gate": 70
     },
+    "comments": {
+      "dir": "packages/comments",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+    },
     "workflow": {
       "dir": "packages/workflow",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],

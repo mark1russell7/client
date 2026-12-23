@@ -90,6 +90,7 @@
       "@procedures/rtc",
       "@procedures/speech",
       "@procedures/eventlog",
+      "@procedures/comments",
       "@procedures/text",
       "@procedures/pages",
       "@procedures/apps",
