@@ -4,6 +4,7 @@
  * family of the file stores keeps its index in the same records.
  */
 
+import { isBroken } from "../contract/order.js";
 import { conflictOf, type EntryListener, type NamedKeyEntry, type StopFeed, type StoreKeySpace, type StorePage } from "../contract/key-space.js";
 
 /** One text of a store with its version. */
@@ -35,9 +36,9 @@ export interface KeyRecords {
    *   not have the expected version. Then nothing changes.
    */
   write(name: string, text: string | undefined, options: TextOptions): Promise<boolean | "conflict">;
-  /** This method gives a page of texts, in the order of `compareNames`. */
+  /** This method gives a page of texts, in the order of `compareNames`. The default reads the text of each name of `names`. */
   page?(page: StorePage): Promise<readonly NamedText[]>;
-  /** This method gives a page of names, in the same order. The default reads the texts too. */
+  /** This method gives a page of names, in the same order. The default is the names of `page`. */
   names?(page: StorePage): Promise<readonly string[]>;
   /** This method adds to a number in one step. The default reads the text and writes it with its version. */
   add?(name: string, by: number, ms: number | undefined): Promise<number | undefined>;
@@ -61,6 +62,26 @@ export async function untilDone<T>(name: string, step: () => Promise<T | "confli
   throw conflictOf(name, null, undefined);
 }
 
+/**
+ * This function gives the method `page` of the records. A store that lists names only gets one read for each name. A name
+ * that goes between the list and its read is not in the page, and the page takes the next name.
+ */
+export function pageMethod(records: KeyRecords): KeyRecords["page"] {
+  const { names } = records;
+  if (names === undefined || records.page !== undefined) return records.page?.bind(records);
+  return async ({ prefix, after, limit }) => {
+    const found: NamedText[] = [];
+    for (let last = after; ; ) {
+      const wanted = limit - found.length;
+      const next = await names.call(records, { prefix, after: last, limit: wanted });
+      const texts = await Promise.all(next.map((name) => records.read(name)));
+      texts.forEach((one, n) => one !== undefined && found.push({ name: next[n]!, ...one }));
+      if (next.length < wanted || found.length === limit) return found;
+      last = next.at(-1)!;
+    }
+  };
+}
+
 /** This function reads the text of a store as a value. A text that is not JSON is a string: a different program wrote it. */
 export function valueOfText(text: string): unknown {
   try {
@@ -70,9 +91,12 @@ export function valueOfText(text: string): unknown {
   }
 }
 
-/** This function gives the text of a value: a string as it is, and each other value as JSON. A string that reads as JSON gets quotes. */
+/**
+ * This function gives the text of a value: a string as it is, and each other value as JSON. A string that reads as JSON
+ * gets quotes, and a string with a half of a character too, because it has no UTF-8 form.
+ */
 export function textOfValue(value: unknown): string {
-  if (typeof value === "string" && valueOfText(value) === value) return value;
+  if (typeof value === "string" && !isBroken(value) && valueOfText(value) === value) return value;
   const text = JSON.stringify(value) as string | undefined;
   if (text === undefined) throw new TypeError("The value of a key has no JSON form");
   return text;
@@ -93,8 +117,9 @@ export function keyFamily(records: KeyRecords): StoreKeySpace {
     if (done === "conflict") throw conflictOf(key, options.expected!, await get(key));
     return done;
   };
-  const { page, names, observe } = records;
-  const entries = async (own: StorePage): Promise<readonly NamedKeyEntry[]> => (await page!.call(records, own)).map(({ name, text, version }) => ({ key: name, value: valueOfText(text), version }));
+  const { names, observe } = records;
+  const page = pageMethod(records);
+  const entries = async (own: StorePage): Promise<readonly NamedKeyEntry[]> => (await page!(own)).map(({ name, text, version }) => ({ key: name, value: valueOfText(text), version }));
   return {
     get,
     set: async (key, value, { seconds, expectedVersion }) => void (await write(key, textOfValue(value), { ...limitOf(seconds), expected: expectedVersion })),

@@ -5,7 +5,7 @@
 
 import fc from "fast-check";
 import { expect } from "vitest";
-import type { KeyRecords } from "../src/key/family.js";
+import { pageMethod, type KeyRecords } from "../src/key/family.js";
 import { memoryRecords } from "../src/key/memory.js";
 
 /** The names of the model have characters with a different order in UTF-16, and the special characters of patterns. */
@@ -61,7 +61,7 @@ export async function followsModel(create: () => RecordsUnderTest | Promise<Reco
           } else if (step.kind === "page") {
             const { kind: _kind, ...place } = step;
             const wanted = (await model.page!(place)).map((one) => [one.name, one.text]);
-            expect((await own.records.page!(place)).map((one) => [one.name, one.text])).toEqual(wanted);
+            expect((await pageMethod(own.records)!(place)).map((one) => [one.name, one.text])).toEqual(wanted);
             if (own.records.names !== undefined) expect(await own.records.names(place)).toEqual(wanted.map(([one]) => one));
           } else {
             const sides = [await own.records.read(step.name), await model.read(step.name)] as const;

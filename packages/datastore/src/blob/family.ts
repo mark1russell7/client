@@ -9,7 +9,7 @@
 
 import type { FileContent, FileInfo, FileSource, StoreBucket } from "../contract/bucket.js";
 import { conflictOf, type StorePage } from "../contract/key-space.js";
-import { untilDone, type KeyRecords } from "../key/family.js";
+import { pageMethod, untilDone, type KeyRecords } from "../key/family.js";
 import type { Clock } from "../key/memory.js";
 
 /** The bytes of the files of one container. The family gives each version of a file its own id. */
@@ -92,11 +92,12 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
     return true;
   };
 
-  const { page, observe } = records;
+  const { observe } = records;
+  const page = pageMethod(records);
   /** This function gives each record from a place in the order of the names. */
   const all = async function* ({ prefix, after, limit }: StorePage): AsyncIterable<readonly [name: string, record: FileRecord]> {
     for (let last = after; ; ) {
-      const texts = await page!.call(records, { prefix, after: last, limit });
+      const texts = await page!({ prefix, after: last, limit });
       for (const { name, text } of texts) yield [name, recordOf(text)!];
       if (texts.length < limit) return;
       last = texts.at(-1)!.name;
