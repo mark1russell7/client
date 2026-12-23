@@ -14,6 +14,12 @@
  *   node scripts/coverage.ts --totals <file>    also write the measured totals to this file
  *   node scripts/coverage.ts --reports <dir>    keep the reports of each package in this folder
  *   node scripts/coverage.ts --allow-missing    a package without a floor does not fail
+ *   node scripts/coverage.ts --shard 2/3 --reports <dir>    measure one shard of the packages
+ *   node scripts/coverage.ts --join <dir>       read the shards in the folders of <dir>, and start no test
+ *
+ * With `--shard`, the script writes the reports and a record of the shard, and it compares no floor. A
+ * failed test fails the shard. With `--join`, the script reads each shard and then compares the floors
+ * as a full run does. A shard or a package that is missing fails the run (`scripts/lib/coverage-shards.ts`).
  *
  * The run fails when no package has a floor, when it finds no package, when a package with a floor
  * writes no coverage, and when a package with a floor is not in the run.
@@ -40,6 +46,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readCommandLine } from "./lib/command-line.ts";
+import { countTestFiles, joinReports, planShards, readShard, readShards, shardProblems, unevenShards, weightOf, writeShard, type ShardNumber, type ShardPackage } from "./lib/coverage-shards.ts";
 import { FLOOR_FILE, floorName, METRICS, raisedFloor, readFloors, writeFloors, type Metric, type Totals } from "./lib/coverage-floors.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -56,15 +63,16 @@ interface TestedPackage {
 }
 
 /** The result of the coverage run of one package: an error, a skip or the totals. */
-type Result =
-  | { readonly pkg: TestedPackage; readonly error: string; readonly log: string }
-  | { readonly pkg: TestedPackage; readonly skipped: string }
-  | { readonly pkg: TestedPackage; readonly totals: Totals };
+type Result = { readonly pkg: TestedPackage; readonly seconds: number } & (
+  | { readonly error: string; readonly log: string }
+  | { readonly skipped: string }
+  | { readonly totals: Totals }
+);
 
 const line = readCommandLine(
   process.argv.slice(2),
-  { values: ["out", "totals", "reports", "packages"], switches: ["update", "allow-missing"] },
-  "node scripts/coverage.ts [--update] [--allow-missing] [--packages <folder>,<folder>] [--out <file>] [--totals <file>] [--reports <folder>]",
+  { values: ["out", "totals", "reports", "packages", "shard", "join"], switches: ["update", "allow-missing"] },
+  "node scripts/coverage.ts [--update] [--allow-missing] [--packages <folder>,<folder>] [--out <file>] [--totals <file>] [--reports <folder>] [--shard <number>/<count> | --join <folder>]",
 );
 const update = line.on("update");
 const allowMissing = line.on("allow-missing");
@@ -77,6 +85,9 @@ const totalsOut = line.value("totals");
 // holds them, and the script removes it.
 const reportsOut = line.value("reports");
 const packagesArg = line.value("packages");
+const shardArg = line.value("shard");
+// The folder with one folder for each shard: the reports and the record of the shard
+const joinFrom = line.value("join");
 const only = packagesArg ? new Set(packagesArg.split(",")) : undefined;
 const concurrency = Math.max(1, Number(process.env.COVERAGE_CONCURRENCY ?? 2));
 
@@ -110,9 +121,18 @@ function packagesWithTests(): TestedPackage[] {
     .sort((a, b) => a.folder.localeCompare(b.folder));
 }
 
+/** This function gives the totals of the summary in the folder of the reports of a package, or undefined with no summary. */
+function readTotals(out: string): Totals | undefined {
+  const summary = join(out, "coverage-summary.json");
+  if (!existsSync(summary)) return undefined;
+  const total = (JSON.parse(readFileSync(summary, "utf8")) as { readonly total: Readonly<Record<Metric, { readonly pct: number }>> }).total;
+  return Object.fromEntries(METRICS.map((metric) => [metric, total[metric].pct])) as Totals;
+}
+
 /** This function runs the tests of one package with coverage, and gives its totals. */
 function measure(pkg: TestedPackage, reports: string): Promise<Result> {
   const out = join(reports, pkg.folder);
+  const start = performance.now();
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
@@ -138,18 +158,14 @@ function measure(pkg: TestedPackage, reports: string): Promise<Result> {
     child.stdout.on("data", (chunk: Buffer) => (log += chunk));
     child.stderr.on("data", (chunk: Buffer) => (log += chunk));
     child.on("close", (code) => {
-      const summary = join(out, "coverage-summary.json");
+      const seconds = Math.round(performance.now() - start) / 1000;
       if (code !== 0) {
-        resolve({ pkg, error: `the tests failed (exit ${code})`, log });
+        resolve({ pkg, seconds, error: `the tests failed (exit ${code})`, log: log.split("\n").slice(-30).join("\n") });
         return;
       }
       // A package with a floor and no summary is a problem (see below), not a pass
-      if (!existsSync(summary)) {
-        resolve({ pkg, skipped: "no tests" });
-        return;
-      }
-      const total = (JSON.parse(readFileSync(summary, "utf8")) as { readonly total: Readonly<Record<Metric, { readonly pct: number }>> }).total;
-      resolve({ pkg, totals: Object.fromEntries(METRICS.map((metric) => [metric, total[metric].pct])) as Totals });
+      const totals = readTotals(out);
+      resolve(totals ? { pkg, seconds, totals } : { pkg, seconds, skipped: "no tests" });
     });
   });
 }
@@ -170,10 +186,59 @@ async function runAll(packages: readonly TestedPackage[], reports: string): Prom
   return results.sort((a, b) => a.pkg.folder.localeCompare(b.pkg.folder));
 }
 
+/** This function measures one shard of the packages, writes its record and gives the exit code. */
+async function runShard({ shard, shards }: ShardNumber, packages: readonly TestedPackage[], reports: string): Promise<number> {
+  const weights = new Map(packages.map((pkg) => [pkg.folder, weightOf(pkg.folder, countTestFiles(pkg.dir))]));
+  const byFolder = new Map(packages.map((pkg) => [pkg.folder, pkg]));
+  // The heaviest package of the shard starts first, so the last packages are short
+  const chosen = planShards(weights, shards)[shard - 1].flatMap((folder) => byFolder.get(folder) ?? []);
+  const start = performance.now();
+  const results = await runAll(chosen, reports);
+  const seconds = Math.round(performance.now() - start) / 1000;
+  const state = (result: Result): ShardPackage =>
+    "error" in result
+      ? { seconds: result.seconds, state: "failed", error: `${result.error}\n${result.log}` }
+      : { seconds: result.seconds, state: "skipped" in result ? "skipped" : "measured" };
+  writeShard(reports, { schema: "coverage-shard/1", shard, shards, seconds, packages: Object.fromEntries(results.map((result) => [result.pkg.folder, state(result)])) });
+  console.log(`\nShard ${shard} of ${shards}: ${chosen.length} packages in ${Math.round(seconds)} s. The job that joins the shards compares the floors.`);
+  const failed = results.filter((result) => "error" in result);
+  for (const result of failed) console.error(`${result.pkg.folder}: ${result.error}\n${result.log}`);
+  return failed.length > 0 ? 1 : 0;
+}
+
+/** This function reads the results of the shards, with each problem that makes them less than one full run. */
+function joinShards(from: string, packages: readonly TestedPackage[]): { readonly results: Result[]; readonly problems: string[] } {
+  const shards = readShards(from);
+  const records = shards.map((shard) => shard.record);
+  for (const record of records) console.log(`Shard ${record.shard} of ${record.shards}: ${Object.keys(record.packages).length} packages in ${Math.round(record.seconds)} s`);
+  const uneven = unevenShards(records);
+  if (uneven) console.log(`::warning title=Coverage shards::${uneven}`);
+  const problems = shardProblems(records, packages.map((pkg) => pkg.folder));
+  const results: Result[] = [];
+  for (const pkg of packages) {
+    const shard = shards.find(({ record }) => record.packages[pkg.folder] !== undefined);
+    if (!shard) continue;
+    const { seconds, state, error } = shard.record.packages[pkg.folder];
+    const totals = state === "measured" ? readTotals(join(shard.dir, pkg.folder)) : undefined;
+    if (state === "failed") results.push({ pkg, seconds, error: error ?? "the tests failed", log: "" });
+    else if (state === "skipped") results.push({ pkg, seconds, skipped: "no tests" });
+    else if (totals) results.push({ pkg, seconds, totals });
+    else problems.push(`${pkg.folder}: the shard measured the package, but its coverage-summary.json is missing.`);
+  }
+  if (reportsOut) joinReports(shards, reportsOut);
+  return { results, problems };
+}
+
 /** This function writes the message to the standard error and stops the run with exit code 1. */
 function stop(message: string): never {
   console.error(message);
   process.exit(1);
+}
+
+const shard = shardArg === undefined ? undefined : readShard(shardArg);
+if (shardArg !== undefined && shard === undefined) stop(`--shard takes <number>/<count>, for example 2/3. It got '${shardArg}'.`);
+if (shard && (joinFrom !== undefined || reportsOut === undefined || update || out || totalsOut)) {
+  stop("--shard needs --reports <folder>, and it takes no --join, --update, --out or --totals: only a full run compares or writes floors.");
 }
 
 // Only --update can write the first floor. Without floors, the check examines nothing.
@@ -185,12 +250,21 @@ const packages = packagesWithTests();
 if (packages.length === 0) {
   stop(`No package to examine: the check expected the folders of packages/ whose test script runs vitest${only ? ` (with --packages ${[...only].join(",")})` : ""}.`);
 }
-const reports = reportsOut ?? mkdtempSync(join(tmpdir(), "coverage-"));
+if (shard && reportsOut !== undefined) process.exit(await runShard(shard, packages, reportsOut));
+
+const problems: string[] = [];
 let results: Result[] = [];
-try {
-  results = await runAll(packages, reports);
-} finally {
-  if (reportsOut === undefined) rmSync(reports, { recursive: true, force: true });
+if (joinFrom === undefined) {
+  const reports = reportsOut ?? mkdtempSync(join(tmpdir(), "coverage-"));
+  try {
+    results = await runAll(packages, reports);
+  } finally {
+    if (reportsOut === undefined) rmSync(reports, { recursive: true, force: true });
+  }
+} else {
+  const joined = joinShards(joinFrom, packages);
+  results = joined.results;
+  problems.push(...joined.problems);
 }
 
 if (totalsOut) {
@@ -198,10 +272,9 @@ if (totalsOut) {
   writeFileSync(totalsOut, JSON.stringify(totals, null, 2) + "\n");
 }
 
-const problems: string[] = [];
 for (const result of results) {
   if ("error" in result) {
-    problems.push(`${result.pkg.folder}: ${result.error}\n${result.log.split("\n").slice(-30).join("\n")}`);
+    problems.push(`${result.pkg.folder}: ${result.error}\n${result.log}`);
     continue;
   }
   const floor = baseline[result.pkg.folder];

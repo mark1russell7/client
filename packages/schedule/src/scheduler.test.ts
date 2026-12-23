@@ -265,6 +265,28 @@ describe("the capability of a run", () => {
     expect(h.calls).toEqual([]);
     expect(await h.get("jobs.ping")).toMatchObject({ lastRun: { outcome: "failure", error: { code: "NOT_EXPOSED" } } });
   });
+
+  it("gives the interceptors, the call rule and the clearance order of the policy to each run", async () => {
+    const { hostPolicy, ladder } = await import("@procedures/client");
+    const seen: string[] = [];
+    const policy = hostPolicy({
+      strictCalls: true,
+      clearanceOrder: ladder(["low", "high"]),
+      interceptors: [
+        (invocation, next) => {
+          seen.push(invocation.path.join("."));
+          return next();
+        },
+      ],
+    });
+    const h = await harness({ policy });
+    await h.add({ cron: "* * * * *", program: "jobs.ping", input: { n: 2 } });
+    await h.scheduler.start();
+    await h.step(30_000);
+    await h.scheduler.settled();
+    expect(h.calls).toEqual([2]);
+    expect(seen).toContain("jobs.ping");
+  });
 });
 
 describe("the programs", () => {
@@ -481,6 +503,50 @@ describe("the control of the scheduler", () => {
     await loud.scheduler.settled();
     expect(loud.calls).toEqual([1]);
     expect(String(errors[1])).toContain("onRun failed");
+  });
+
+  it("gives onError a skipped time that the store could not record, and the run goes on", async () => {
+    const errors: unknown[] = [];
+    const store = new MemoryScheduleStore();
+    const h = await harness({ onError: (error) => errors.push(error) }, store);
+    await h.add({ cron: "* * * * *", program: "jobs.block" });
+    const first = h.scheduler.runNow("jobs.block");
+    await until(() => h.blocked() === 1);
+    const update = store.update.bind(store);
+    store.update = async () => {
+      throw new Error("disk full");
+    };
+    expect(await h.scheduler.runNow("jobs.block")).toMatchObject({ outcome: "skipped" });
+    await until(() => errors.length === 1);
+    expect(String(errors[0])).toContain("disk full");
+    store.update = update;
+    h.open();
+    expect(await first).toMatchObject({ outcome: "success" });
+    expect(await h.get("jobs.block")).toMatchObject({ runs: 1, skipped: 0 });
+  });
+
+  it("gives onError a run that the store could not record, and the event still has the run", async () => {
+    const errors: unknown[] = [];
+    const store = new MemoryScheduleStore();
+    const h = await harness({ onError: (error) => errors.push(error) }, store);
+    await h.add({ cron: "* * * * *", program: "jobs.ping", input: { n: 5 } });
+    store.update = async () => {
+      throw new Error("disk full");
+    };
+    expect(await h.scheduler.runNow("jobs.ping")).toMatchObject({ outcome: "success" });
+    expect(h.calls).toEqual([5]);
+    expect(errors.map(String)).toEqual(["Error: disk full"]);
+    expect(h.scheduler.active).toEqual([]);
+  });
+
+  it("takes the wall time of the process with no option now", async () => {
+    const h = await harness();
+    await h.add({ cron: "* * * * *", program: "jobs.ping", input: { n: 4 } });
+    const before = Date.now();
+    const event = await new Scheduler({ registry: h.registry, store: h.store }).runNow("jobs.ping");
+    expect(event).toMatchObject({ outcome: "success" });
+    expect(event.startedAt).toBeGreaterThanOrEqual(before);
+    expect(event.startedAt).toBeLessThanOrEqual(Date.now());
   });
 
   it("refuses a negative time limit, and a second start does nothing", async () => {

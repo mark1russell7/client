@@ -29,15 +29,14 @@ on:
         default: ""
   schedule:
     - cron: "37 4 * * *"
-  # Each pull request starts this workflow, so its summary check is always there. The job changes skips the
-  # work when the pull request changes no file of the gate (CI.md of the template, "A gate with paths").
-  pull_request:
+  # A pull request starts this gate from gates.yml, when it changes an input of the gate
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: harness-${{ github.event_name }}-${{ github.ref }}
+  group: harness-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -50,27 +49,7 @@ defaults:
     shell: bash
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            harness/procedures-subject/**
-            packages/client/src/adapters/websocket/**
-            .github/workflows/harness.yml
-            .github/scripts/harness-verdicts.ts
-
   plan:
-    needs: changes
-    if: needs.changes.outputs.match == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -102,8 +81,7 @@ jobs:
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
 
   cells:
-    if: needs.changes.outputs.match == 'true'
-    needs: [changes, plan]
+    needs: plan
     strategy:
       fail-fast: false
       # The default count of shards is the same as max-parallel, so a default run does not wait inside itself. The
@@ -204,8 +182,8 @@ jobs:
           retention-days: 30
 
   verdicts:
-    needs: [changes, plan, cells]
-    if: ${{ needs.changes.outputs.match == 'true' && (!cancelled() && needs.plan.result == 'success') }}
+    needs: [plan, cells]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -225,16 +203,3 @@ jobs:
         env:
           SHARDS: ${{ needs.plan.outputs.count }}
         run: node .github/scripts/harness-verdicts.ts "$RUNNER_TEMP/cells" "$SHARDS"
-
-  harness-ok:
-    name: Harness OK
-    if: ${{ !cancelled() }}
-    needs: [changes, plan, cells, verdicts]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: {}
-    steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          needs: ${{ toJSON(needs) }}
-          allow-skip: verdicts

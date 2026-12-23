@@ -8,7 +8,8 @@ name: Spread of the store gate
 # The runs keep the files of MongoDB on the disk of the runner or in memory. The two tables show what the disk adds.
 # A dispatch can also read stored runs of the gate by their ids. The artifact of a run stays 90 days.
 on:
-  pull_request:
+  # A pull request starts this gate from gates.yml, when it changes an input of the gate
+  workflow_call:
   workflow_dispatch:
     inputs:
       runs:
@@ -19,42 +20,18 @@ on:
 permissions:
   contents: read
 
-# A run takes about one hour, so a new push waits for it. The runs of two pushes are two independent reads.
+# A new push to a pull request cancels the older run, because its read is of an old commit.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  group: store-gate-spread-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/client-mongo/bench/gate-run.ts
-            packages/client-mongo/bench/gate-spread.ts
-            packages/client-mongo/bench/gate-spread-report.ts
-            packages/client-mongo/bench/write-blocks.ts
-            packages/client-mongo/bench/write-burst.ts
-            packages/client-mongo/bench/write-paired-arm.ts
-            .github/actions/store-gate-job/**
-            .github/actions/start-mongo/**
-            .github/workflows/store-gate-spread.yml
-
   measure:
-    needs: changes
-    if: ${{ needs.changes.outputs.match == 'true' && !inputs.runs }}
+    if: ${{ !inputs.runs }}
     name: The store against itself (${{ matrix.files }}, run ${{ matrix.run }}, job ${{ matrix.job }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -81,8 +58,8 @@ jobs:
           memory-files: ${{ matrix.files == 'memory' && '1' || '' }}
 
   spread:
-    needs: [changes, measure]
-    if: ${{ !cancelled() && needs.changes.outputs.match == 'true' && (needs.measure.result != 'skipped' || inputs.runs) }}
+    needs: measure
+    if: ${{ !cancelled() && (needs.measure.result != 'skipped' || inputs.runs) }}
     name: The spread of the write cases
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -121,16 +98,3 @@ jobs:
             { echo "Files of MongoDB: $(basename "$files")"; echo; node --import tsx bench/gate-spread-report.ts "$files"*; echo; } | tee -a spread.md
           done
           cat spread.md >> "$GITHUB_STEP_SUMMARY"
-
-  store-gate-spread-ok:
-    name: Spread of the store gate OK
-    if: ${{ !cancelled() }}
-    needs: [changes, measure, spread]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: {}
-    steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          needs: ${{ toJSON(needs) }}
-          allow-skip: measure
