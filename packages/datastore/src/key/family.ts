@@ -62,11 +62,14 @@ export async function untilDone<T>(name: string, step: () => Promise<T | "confli
   throw conflictOf(name, null, undefined);
 }
 
+/** The most reads of a page at one time. A server refuses a client with too many requests. */
+const READS = 64;
+
 /**
  * This function gives the method `page` of the records. A store that lists names only gets one read for each name. A name
  * that goes between the list and its read is not in the page, and the page takes the next name.
  */
-export function pageMethod(records: KeyRecords): KeyRecords["page"] {
+export function pageMethod(records: Pick<KeyRecords, "read" | "page" | "names">): KeyRecords["page"] {
   const { names } = records;
   if (names === undefined || records.page !== undefined) return records.page?.bind(records);
   return async ({ prefix, after, limit }) => {
@@ -74,8 +77,11 @@ export function pageMethod(records: KeyRecords): KeyRecords["page"] {
     for (let last = after; ; ) {
       const wanted = limit - found.length;
       const next = await names.call(records, { prefix, after: last, limit: wanted });
-      const texts = await Promise.all(next.map((name) => records.read(name)));
-      texts.forEach((one, n) => one !== undefined && found.push({ name: next[n]!, ...one }));
+      for (let at = 0; at < next.length; at += READS) {
+        const some = next.slice(at, at + READS);
+        const texts = await Promise.all(some.map((name) => records.read(name)));
+        texts.forEach((one, n) => one !== undefined && found.push({ name: some[n]!, ...one }));
+      }
       if (next.length < wanted || found.length === limit) return found;
       last = next.at(-1)!;
     }

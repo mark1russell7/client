@@ -39,7 +39,7 @@ describe("the guard of the folder", () => {
     const { store, files } = await open(root);
     for (const name of ["../outside.txt", "a/../../b", "..", join(outside, "secret.txt")]) {
       expect(await rejects(() => files.put(name, one(1), text), name)).toMatchObject({ code: "BAD_ROWS", problems: [{ row: name, problem: "the name of the file leaves the folder" }] });
-      expect(await rejects(() => files.get(name), name)).toMatchObject({ code: "BAD_ROWS" });
+      for (const call of [() => files.get(name), () => files.delete(name), () => files.restore(name)]) expect(await rejects(call, name)).toMatchObject({ code: "BAD_ROWS" });
     }
     expect([await files.list(), readdirSync(outside)]).toEqual([[], ["secret.txt"]]);
     await files.put("a/../b", one(1), text);

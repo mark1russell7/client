@@ -14,6 +14,7 @@ import { MONGO_REPLICA_CAPABILITIES, MONGO_SINGLE_CAPABILITIES } from "./mongo/i
 import { ETCD_CAPABILITIES } from "./etcd/index.js";
 import { FOLDER_CAPABILITIES } from "./folder/index.js";
 import { REDIS_CAPABILITIES } from "./redis/index.js";
+import { S3_PROVIDERS, s3Capabilities } from "./s3/index.js";
 import { SQLITE_CAPABILITIES } from "./sqlite/index.js";
 import { capabilityTable, readCapabilityTable } from "./testing/index.js";
 
@@ -23,6 +24,8 @@ const LISTS: Readonly<Record<string, CapabilityList>> = {
   "Redis": REDIS_CAPABILITIES,
   "etcd": ETCD_CAPABILITIES,
   "Folder": FOLDER_CAPABILITIES,
+  "S3": s3Capabilities(S3_PROVIDERS.aws),
+  "S3, no preconditions": s3Capabilities(S3_PROVIDERS.b2),
   "Nodes and edges": GRAPH_CAPABILITIES,
   "MongoDB, replica set": MONGO_REPLICA_CAPABILITIES,
   "MongoDB, single server": MONGO_SINGLE_CAPABILITIES,

@@ -16,11 +16,9 @@ import { join, resolve } from "node:path";
 import { folderBytes, type ByteStore } from "@mark1russell7/backup";
 import { openDatabase } from "@mark1russell7/sqlite";
 import { holdRoots, isInside, realPathIsInside, resolveRoot, type ResolvedRoot } from "@procedures/fs/root";
-import { blobFileBytes, bucketFamily, type FileBytes } from "../blob/index.js";
+import { blobFileBytes, bucketFamily, checkedNames, type FileBytes } from "../blob/index.js";
 import type { StoreAdapter } from "../contract/adapter.js";
-import type { StoreBucket } from "../contract/bucket.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
-import { refuseEntry } from "../contract/key-space.js";
 import { listWithoutTables, WITHOUT_TABLES } from "../contract/no-tables.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import type { Clock } from "../key/memory.js";
@@ -84,16 +82,6 @@ function guardedBytes(root: ResolvedRoot): ByteStore {
   };
 }
 
-/** This function makes a bucket that refuses each name that leaves the folder as a path. */
-function guardedNames({ folder }: ResolvedRoot, container: string, bucket: StoreBucket): StoreBucket {
-  const checked = (name: string): string => (isInside(folder, resolve(folder, name)) ? name : refuseEntry(container, name, "the name of the file leaves the folder"));
-  return {
-    ...bucket,
-    get: async (name, options) => bucket.get(checked(name), options),
-    put: async (name, source, options) => bucket.put(checked(name), source, options),
-  };
-}
-
 /**
  * This function makes an adapter of a folder.
  *
@@ -115,11 +103,12 @@ export async function folderAdapter({ root: folder, chunkBytes, now = Date.now }
       },
     };
   };
+  const problemOf = (name: string): string | undefined => (isInside(root.folder, resolve(root.folder, name)) ? undefined : "the name of the file leaves the folder");
   return {
     ...WITHOUT_TABLES,
     system: "folder",
     capabilities: FOLDER_CAPABILITIES,
-    bucket: ({ id }) => guardedNames(root, id, bucketFamily(index.records(id), filesOf(`files/${id}`), now)),
+    bucket: ({ id }) => checkedNames(id, bucketFamily(index.records(id), filesOf(`files/${id}`), now), problemOf),
     close: async () => {
       index.close();
       if (db.isOpen) db.close();

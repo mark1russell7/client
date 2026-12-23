@@ -9,7 +9,7 @@
 
 import { StorageListeners } from "@procedures/collections";
 import type { FileContent, FileInfo, FileSource, StoreBucket } from "../contract/bucket.js";
-import { conflictOf, type EntryChange, type StorePage } from "../contract/key-space.js";
+import { conflictOf, refuseEntry, type EntryChange, type StorePage } from "../contract/key-space.js";
 import { pageMethod, untilDone, type KeyRecords } from "../key/family.js";
 import type { Clock } from "../key/memory.js";
 
@@ -177,5 +177,25 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
         });
       },
     }),
+  };
+}
+
+/**
+ * This function makes a bucket that refuses the names that a store cannot keep.
+ *
+ * @param problemOf the function that gives the problem of a name, or nothing for a good name
+ */
+export function checkedNames(container: string, files: StoreBucket, problemOf: (name: string) => string | undefined): StoreBucket {
+  const checked = async (name: string): Promise<string> => {
+    const problem = problemOf(name);
+    return problem === undefined ? name : refuseEntry(container, name, problem);
+  };
+  return {
+    ...files,
+    get: async (name, options) => files.get(await checked(name), options),
+    put: async (name, source, options) => files.put(await checked(name), source, options),
+    delete: async (name, options) => files.delete(await checked(name), options),
+    ...(files.restore && { restore: async (name: string) => files.restore!(await checked(name)) }),
+    ...(files.versions && { versions: async (name: string) => files.versions!(await checked(name)) }),
   };
 }

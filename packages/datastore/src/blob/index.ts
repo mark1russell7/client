@@ -10,7 +10,7 @@ import { blobStore, DEFAULT_CHUNK_BYTES, putChunks, type ByteStore } from "@mark
 import type { ReadableMediaStore } from "@procedures/media";
 import type { FileBytes } from "./family.js";
 
-export { bucketFamily, type FileBytes } from "./family.js";
+export { bucketFamily, checkedNames, type FileBytes } from "./family.js";
 
 /** The options of `blobFileBytes`. */
 export interface BlobFileBytesOptions {
