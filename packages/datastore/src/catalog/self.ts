@@ -72,6 +72,7 @@ const SPECS: Readonly<Record<CollectionName, readonly ColumnSpec[]>> = {
     ["types", "json", false],
     ["maxBytes", "number", false],
     ["versions", "number", false],
+    ["summarySteps", "json", false],
     ...COMMON,
   ],
   fields: [

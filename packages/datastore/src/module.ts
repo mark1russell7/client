@@ -16,8 +16,8 @@
  *   and they are pure.
  * - `datastore.capabilities` gives the capability list of one store of the host. It reads no row.
  * - `datastore.file.list` and `datastore.file.read` give the files of a cell and their bytes, under the rights of the row.
- * - `datastore.data.get`, `list`, `write`, `patch`, `delete` and `transact` operate on the records of a container of any
- *   shape. They open only the containers that the host gives with its option `dataOf`.
+ * - `datastore.data.get`, `list`, `stream`, `write`, `writeMany`, `patch`, `delete` and `transact` operate on the records of
+ *   a container of any shape. They open only the containers that the host gives with its option `dataOf`.
  * - `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` change the spelling of a saved query, over the
  *   catalog of a store. The logic is the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
  * - `datastore.explain` gives the plan of a query for a store of the host: the program that does each step. It reads no row.

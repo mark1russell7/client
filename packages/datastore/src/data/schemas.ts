@@ -15,7 +15,7 @@ export interface DataPlace {
 
 /** The input of `datastore.data.get`. */
 export interface DataGetInput extends DataPlace {
-  /** The id of a row, a key, or the name of a file. */
+  /** The id of a row or a document, a key, or the name of a file. */
   readonly id: string;
 }
 /** The input of `datastore.data.list`. */
@@ -30,6 +30,13 @@ export interface DataPatchInput extends DataGetInput {
 }
 /** The input of `datastore.data.delete`. */
 export interface DataDeleteInput extends DataGetInput, ExpectedOptions {}
+/** The input of `datastore.data.stream`. `limit` is the most records of one page of the stream. */
+export type DataStreamInput = DataListInput;
+/** The input of `datastore.data.writeMany`. */
+export interface DataWriteManyInput extends DataPlace {
+  /** The records in the order of their writes. The value of a file is `{ type, base64 }`. */
+  readonly records: readonly { readonly id: string; readonly value: unknown }[];
+}
 /** The input of `datastore.data.transact`. */
 export interface DataTransactInput {
   readonly store: string;
@@ -40,7 +47,10 @@ export interface DataTransactInput {
 /** The codes of a refused call of `datastore.data.*`. The codes after `TOO_LARGE` are the codes of `DatastoreRefusal`. */
 export const DATA_CODES = ["NOT_FOUND", "BAD_LEVEL", "VERSION_CONFLICT", "TOO_LARGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS", "READ_ONLY"] as const;
 
-/** The answer of a refused call. The call changed nothing. */
+/** The most records of one call of `datastore.data.writeMany`. */
+export const WRITE_MANY_LIMIT = 10_000;
+
+/** The answer of a refused call. The call changed nothing, but `datastore.data.writeMany` keeps the records before the refused one. */
 export interface DataRefusal {
   readonly ok: false;
   readonly code: (typeof DATA_CODES)[number];
@@ -51,16 +61,18 @@ export interface DataRefusal {
 
 /** The output of `datastore.data.get` and `datastore.data.patch`. An answer with no `record` tells that the record is not there. */
 export type DataRecordOutput = { readonly ok: true; readonly record?: DataRecord } | DataRefusal;
-/** The output of `datastore.data.list`. */
+/** The output of `datastore.data.list`, and one page of `datastore.data.stream`. */
 export type DataListOutput = { readonly ok: true; readonly records: readonly DataRecord[] } | DataRefusal;
+/** The output of `datastore.data.writeMany`: the count of the written records. After a refusal, the records of the count stay in the store. */
+export type DataWriteManyOutput = ({ readonly ok: true } | DataRefusal) & { readonly count: number };
 /** The output of `datastore.data.write`, `datastore.data.delete` and `datastore.data.transact`: for each write, `true` when it changed the store. */
 export type DataWriteOutput = { readonly ok: true; readonly changed: readonly boolean[] } | DataRefusal;
 
 const text = (words: string): z.ZodString => z.string().min(1).describe(words);
-const PLACE = { store: text("The id of the store"), container: text("The id or the name of a table, a container of keys or a container of files") };
-const RECORD = { ...PLACE, id: text("The id of a row, a key, or the name of a file") };
-const VALUE = z.unknown().refine((value) => value !== undefined, "The value is not there").describe("The cells of a row, the value of a key, or the type and the bytes of a file: { type, base64 }");
-const FIELDS = z.record(z.string(), z.unknown()).describe("The fields that change: cells of a row, fields of a value, or type or base64 of a file");
+const PLACE = { store: text("The id of the store"), container: text("The id or the name of a table, or of a container of keys, documents or files") };
+const RECORD = { ...PLACE, id: text("The id of a row or a document, a key, or the name of a file") };
+const VALUE = z.unknown().refine((value) => value !== undefined, "The value is not there").describe("The cells of a row, the value of a key, the fields of a document, or the type and the bytes of a file: { type, base64 }");
+const FIELDS = z.record(z.string(), z.unknown()).describe("The fields that change: cells of a row, fields of a value or a document, or type or base64 of a file");
 const EXPECTED = z.string().nullable().optional().describe("The version that the record must have. The value null is for a record that is not there");
 
 /** The input schema of `datastore.data.get`. */
@@ -72,6 +84,13 @@ export const DataListInputSchema: z.ZodType<DataListInput> = z.strictObject({
   after: z.string().optional().describe("The list starts after this id. Give the last id of a page to get the next page"),
   limit: z.number().int().min(1).max(PAGE_LIMIT).optional().describe(`The most records of the page. The default is ${PAGE_LIMIT}`),
 });
+/** The input schema of `datastore.data.stream`. */
+export const DataStreamInputSchema: z.ZodType<DataStreamInput> = DataListInputSchema;
+/** The input schema of `datastore.data.writeMany`. */
+export const DataWriteManyInputSchema: z.ZodType<DataWriteManyInput> = z.strictObject({
+  ...PLACE,
+  records: z.array(z.strictObject({ id: RECORD.id, value: VALUE })).min(1).max(WRITE_MANY_LIMIT).describe(`The records, in the order of their writes: ${WRITE_MANY_LIMIT} at most`),
+}) as unknown as z.ZodType<DataWriteManyInput>;
 /** The input schema of `datastore.data.write`. */
 export const DataWriteInputSchema: z.ZodType<DataWriteInput> = z.strictObject({ ...RECORD, value: VALUE, expectedVersion: EXPECTED }) as unknown as z.ZodType<DataWriteInput>;
 /** The input schema of `datastore.data.patch`. */
@@ -106,7 +125,10 @@ const REFUSED = z.object({
 
 /** The output schema of `datastore.data.get` and `datastore.data.patch`. */
 export const DataRecordOutputSchema: z.ZodType<DataRecordOutput> = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), record: RECORD_OUT.optional().describe("The record. It is not there when the container does not have the id") }), REFUSED]) as unknown as z.ZodType<DataRecordOutput>;
-/** The output schema of `datastore.data.list`. */
+/** The output schema of `datastore.data.list`, and of each page of `datastore.data.stream`. */
 export const DataListOutputSchema: z.ZodType<DataListOutput> = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), records: z.array(RECORD_OUT).describe("The records, in the order of their ids") }), REFUSED]) as unknown as z.ZodType<DataListOutput>;
+const COUNT = { count: z.number().int().min(0).describe("The count of the written records. After a refusal, these records stay in the store") };
+/** The output schema of `datastore.data.writeMany`. */
+export const DataWriteManyOutputSchema: z.ZodType<DataWriteManyOutput> = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), ...COUNT }), REFUSED.extend(COUNT)]) as unknown as z.ZodType<DataWriteManyOutput>;
 /** The output schema of `datastore.data.write`, `datastore.data.delete` and `datastore.data.transact`. */
 export const DataWriteOutputSchema: z.ZodType<DataWriteOutput> = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), changed: z.array(z.boolean()).describe("For each write, true when it changed the store") }), REFUSED]) as unknown as z.ZodType<DataWriteOutput>;

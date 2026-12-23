@@ -95,7 +95,7 @@ function newValues(catalog: Catalog, collection: EditCollection, record: Catalog
   const own = valuesOf(catalog).get((record as ShapeRecords["keys"]).container) ?? [];
   switch (collection) {
     case "containers":
-      return { title: `Title ${n}`, ...((record as ShapeRecords["containers"]).shape === "file" ? { maxBytes: n + 1, types: null } : { timeLimit: null, keyPattern: null }) };
+      return { title: `Title ${n}`, ...((record as ShapeRecords["containers"]).shape === "file" ? { maxBytes: n + 1, types: null } : { timeLimit: null, keyPattern: null, ...((record as ShapeRecords["containers"]).shape === "time" ? { summarySteps: c % 2 === 0 ? null : [{ seconds: n + 1 }] } : {}) }) };
     case "fields":
       return c % 3 === 0 ? { required: true, value: { type: "number" } } : { required: null };
     case "keys":

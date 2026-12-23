@@ -49,9 +49,9 @@ export function behindFaults(plan: FaultPlan): BehindFaults {
   };
 }
 
-/** This function gives an adapter behind the faults of a plan. */
-export function faultyAdapter(adapter: StoreAdapter, plan: FaultPlan): FaultyAdapter {
-  const behindPlan = behindFaults(plan);
+/** This function gives an adapter behind the faults of a plan, or behind a function that does each call. */
+export function faultyAdapter(adapter: StoreAdapter, plan: FaultPlan | BehindFaults): FaultyAdapter {
+  const behindPlan = typeof plan === "function" ? plan : behindFaults(plan);
   const calls: string[] = [];
   /** This function puts each method of an object behind the faults. */
   const behind = <T extends object>(target: T, name: (method: string) => string): T =>

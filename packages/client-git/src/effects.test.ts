@@ -71,6 +71,7 @@ const DECLARED: Record<string, Effects> = {
   "git.merge.abort": DELETES,
   "git.rebase.abort": DELETES,
   "git.merge.probe": { reads: ["fs", "network"], writes: ["fs"], destructive: false, idempotent: true },
+  "git.join.check": READS,
   "git.objects.read": READS,
   "git.mergeFile": READS,
   "git.sharedTree.check": { reads: [], writes: [] },
@@ -216,6 +217,8 @@ function effectsInput(key: string): Record<string, unknown> {
       return { cwd: repo, paths: ["a.txt"] };
     case "git.merge.probe":
       return { cwd: base, owner: "o", repo: "r", number: 1, base: "main", head: git(origin, "rev-parse", "refs/pull/1/head").trim(), cache: "cache", url: origin };
+    case "git.join.check":
+      return { cwd: repo, target: "main", members: [{ head: "topic" }] };
     case "git.objects.read":
       return { cwd: repo, names: ["HEAD", "HEAD:a.txt", "HEAD:none.txt"] };
     case "git.mergeFile":

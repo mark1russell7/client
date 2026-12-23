@@ -51,6 +51,15 @@ export async function selectRows(source: PageSource, { collection, where, maxRow
   return rows;
 }
 
+/** This function gives the row with an id from some pages, and it reads no page after it. */
+export async function rowInPages(pages: AsyncIterable<readonly DatastoreRow[]>, id: string): Promise<DatastoreRow | undefined> {
+  for await (const page of pages) {
+    const found = page.find((row) => row.id === id);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 /** This function makes the reads of one collection from its pages. */
 export function pagedCollection(source: PageSource, collection: string): StoreCollection {
   const all = async (test: (row: DatastoreRow) => boolean = () => true): Promise<DatastoreRow[]> => {
@@ -60,11 +69,7 @@ export function pagedCollection(source: PageSource, collection: string): StoreCo
   };
   const get = async (id: string): Promise<DatastoreRow | undefined> => {
     if (source.get !== undefined) return source.get(collection, id);
-    for await (const page of source.pages(collection, [])) {
-      const found = page.find((row) => row.id === id);
-      if (found !== undefined) return found;
-    }
-    return undefined;
+    return rowInPages(source.pages(collection, []), id);
   };
   return {
     get,

@@ -92,6 +92,7 @@
       "@procedures/rtc",
       "@procedures/speech",
       "@procedures/eventlog",
+      "@procedures/copilot",
       "@procedures/text",
       "@procedures/pages",
       "@procedures/apps",

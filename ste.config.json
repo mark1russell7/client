@@ -142,6 +142,8 @@
     "packages/signaldb/src/**/*.ts",
     "packages/eventlog/README.md",
     "packages/eventlog/src/**/*.ts",
+    "packages/copilot/README.md",
+    "packages/copilot/src/**/*.ts",
     "packages/schtasks/README.md",
     "packages/schtasks/src/**/*.ts",
     "packages/powershell/README.md",

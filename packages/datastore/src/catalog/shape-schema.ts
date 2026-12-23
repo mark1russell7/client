@@ -49,6 +49,11 @@ export const SHAPE_RECORD_SCHEMAS: Readonly<Record<ShapeCollection, z.ZodObject>
     types: z.array(z.string().min(1)).optional().describe("For the shape file: the permitted media types, for example image/*"),
     maxBytes: whole("For the shape file: the largest size of one file").optional(),
     versions: whole("For the shape file: the number of versions of each file").optional(),
+    summarySteps: z
+      .array(z.strictObject({ seconds: whole("The seconds that one value covers"), keptSeconds: whole("The time that the source keeps the values of the step").optional() }))
+      .min(1)
+      .optional()
+      .describe("For the shape time: the steps of the summaries, from the shortest to the longest"),
     ...COMMON,
   }),
   fields: z.strictObject({

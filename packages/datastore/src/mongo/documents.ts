@@ -83,7 +83,7 @@ function mongoRecords(documents: () => Collection<Stored>, form: () => DocumentF
         return outcomeOf(error);
       }
     },
-    remove: async (id) => (await documents().deleteOne({ _id: id })).deletedCount > 0,
+    remove: async (id, version) => (await documents().deleteOne({ _id: id, ...(version === undefined ? {} : { _version: version }) })).deletedCount > 0,
     sweep: async (time) => {
       // The server removes the blocks of old documents itself.
       if (!inTime()) await documents().deleteMany({ _ends: { $lte: dateOf(time) } });

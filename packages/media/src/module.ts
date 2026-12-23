@@ -20,6 +20,10 @@
  * `media.read`. Thus a reader gets the bytes of a file only through a document that references the file. The rights of
  * that document apply. `media.ref.read` is a read procedure, so a page can start it.
  *
+ * The option `texts` gives the text reader of the host, for example `fileTextReader()` of the entry `./text`. With it, the
+ * module has `media.text` next to `media.read`, or `media.ref.text` next to `media.ref.read`. A text has the same read rule
+ * as the bytes of its file.
+ *
  * The option `before` gives a host its own rules. It runs before each call, with the context of the call: the caller,
  * a quota or a size limit. A throw refuses the call.
  *
@@ -39,8 +43,9 @@ import {
 } from "@procedures/client";
 import { base64Size } from "./base64.js";
 import type { MediaStore } from "./media-store.js";
-import { holderOf, readMediaRef, type MediaHolders } from "./ref-read.js";
-import { MEDIA_ATTRIBUTES, observedMediaCall } from "./telemetry.js";
+import { storedText, type FileText, type MediaTexts } from "./media-text.js";
+import { holderOf, readMediaRef, readMediaRefText, type MediaHolders } from "./ref-read.js";
+import { MEDIA_ATTRIBUTES, observedMediaCall, type MediaCallReport } from "./telemetry.js";
 import { mediaPut } from "./procedures/media/put.js";
 import { mediaWant } from "./procedures/media/want.js";
 import { mediaChunk } from "./procedures/media/chunk.js";
@@ -57,6 +62,10 @@ import {
   MediaStatusOutputSchema,
   MediaRefReadInputSchema,
   MediaRefReadOutputSchema,
+  MediaRefTextInputSchema,
+  MediaRefTextOutputSchema,
+  MediaTextInputSchema,
+  MediaTextOutputSchema,
   MediaWantInputSchema,
   MediaWantOutputSchema,
   type MediaChunkInput,
@@ -67,6 +76,10 @@ import {
   type MediaReadOutput,
   type MediaRefReadInput,
   type MediaRefReadOutput,
+  type MediaRefTextInput,
+  type MediaRefTextOutput,
+  type MediaTextInput,
+  type MediaTextOutput,
   type MediaStatusInput,
   type MediaStatusOutput,
   type MediaWantInput,
@@ -83,7 +96,9 @@ export type MediaCall =
   | { readonly procedure: "chunk"; readonly input: MediaChunkInput }
   | { readonly procedure: "status"; readonly input: MediaStatusInput }
   | { readonly procedure: "read"; readonly input: MediaReadInput }
-  | { readonly procedure: "ref.read"; readonly input: MediaRefReadInput };
+  | { readonly procedure: "ref.read"; readonly input: MediaRefReadInput }
+  | { readonly procedure: "text"; readonly input: MediaTextInput }
+  | { readonly procedure: "ref.text"; readonly input: MediaRefTextInput };
 
 /** The options of `mediaProcedures()`. */
 export interface MediaProceduresOptions {
@@ -97,7 +112,15 @@ export interface MediaProceduresOptions {
    * `read`, the module has `media.ref.read` in place of `media.read`. Thus each read goes through a holding document.
    */
   readonly holders?: MediaHolders | undefined;
+  /**
+   * The text reader of the host, for example `{ read: fileTextReader() }` of the entry `./text`. With it and a store with
+   * `read`, the module has `media.text`. With `holders` also, it has `media.ref.text` in place of `media.text`.
+   */
+  readonly texts?: MediaTexts | undefined;
 }
+
+/** This function gives the report of the read of a text. The point has the state, and only the span has the count of the bytes. */
+const textReport = (text: FileText, size: number): MediaCallReport => ({ outcome: "ok", attributes: { [MEDIA_ATTRIBUTES.textState]: text.state }, spanAttributes: { [MEDIA_ATTRIBUTES.bytes]: size } });
 
 /** This function gives the procedures of this package over the store. */
 export function mediaProcedures(store: MediaStore, options: MediaProceduresOptions = {}): AnyProcedure[] {
@@ -194,8 +217,38 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
     })
     .build();
 
-  const holders = options.holders;
-  if (holders === undefined) return [...procedures, mediaReadProcedure];
+  const { holders, texts } = options;
+  if (holders === undefined) {
+    if (texts === undefined) return [...procedures, mediaReadProcedure];
+    const mediaTextProcedure = createProcedure()
+      .path(["media", "text"])
+      .input(MediaTextInputSchema)
+      .output(MediaTextOutputSchema)
+      .meta({
+        description: "Give the text of a complete file: a PDF, an office document, a web page or a text file",
+        args: [],
+        shorts: {},
+        output: "json",
+        effects: READS_STORE,
+      })
+      .handler(
+        async (input: MediaTextInput, ctx: ProcedureContext): Promise<MediaTextOutput> =>
+          observedMediaCall(
+            "media.text",
+            {},
+            async () => {
+              await before?.(ctx, { procedure: "text", input });
+              return { id: input.id, ...(await storedText({ read }, texts, input.id, input.name ?? "")) };
+            },
+            ({ text, size }) => textReport(text, size),
+          ),
+      )
+      .build();
+    return [...procedures, mediaReadProcedure, mediaTextProcedure];
+  }
+
+  // The kind comes from the caller, so a kind that the host does not have is one value of the attribute
+  const kindOf = (kind: string): string => (holderOf(holders, kind) === undefined ? "_OTHER" : kind);
 
   const method = "media.ref.read";
   const mediaRefReadProcedure = createProcedure()
@@ -211,11 +264,9 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
       page: true,
     })
     .handler(async (input: MediaRefReadInput, ctx: ProcedureContext): Promise<MediaRefReadOutput> => {
-      // The kind comes from the caller, so a kind that the host does not have is one value of the attribute
-      const kind = holderOf(holders, input.kind) === undefined ? "_OTHER" : input.kind;
       return observedMediaCall(
         method,
-        { [MEDIA_ATTRIBUTES.holder]: kind },
+        { [MEDIA_ATTRIBUTES.holder]: kindOf(input.kind) },
         async () => {
           await before?.(ctx, { procedure: "ref.read", input });
           return readMediaRef({ holders, media: { read } }, input, ctx);
@@ -228,7 +279,33 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
     })
     .build();
 
-  return [...procedures, mediaRefReadProcedure];
+  if (texts === undefined) return [...procedures, mediaRefReadProcedure];
+  const mediaRefTextProcedure = createProcedure()
+    .path(["media", "ref", "text"])
+    .input(MediaRefTextInputSchema)
+    .output(MediaRefTextOutputSchema)
+    .meta({
+      description: "Give the text of a file that a document references, with the rights of that document",
+      args: [],
+      shorts: {},
+      output: "json",
+      effects: READS_STORE,
+      page: true,
+    })
+    .handler(
+      async (input: MediaRefTextInput, ctx: ProcedureContext): Promise<MediaRefTextOutput> =>
+        observedMediaCall(
+          "media.ref.text",
+          { [MEDIA_ATTRIBUTES.holder]: kindOf(input.kind) },
+          async () => {
+            await before?.(ctx, { procedure: "ref.text", input });
+            return readMediaRefText({ holders, media: { read }, texts }, input, ctx);
+          },
+          (answer) => (answer.ok ? textReport(answer.text, answer.size) : { outcome: "refused", attributes: { [MEDIA_ATTRIBUTES.code]: answer.code } }),
+        ),
+    )
+    .build();
+  return [...procedures, mediaRefReadProcedure, mediaRefTextProcedure];
 }
 
 /** The module of this package with no store: it has no procedures. A host gives a store to `createMediaModule()`. */

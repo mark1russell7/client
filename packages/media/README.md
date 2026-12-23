@@ -98,6 +98,8 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 | `media.status` | `name`, `token` | the document with the state of each file, and the ranges of each file |
 | `media.read` | `id`, `offset`, `length` | a range of the bytes of a complete file as base64 text, at most 4 MiB |
 | `media.ref.read` | `kind`, `holder`, `path`, `file`, `offset`, `length` | a range of the bytes of a file that a document references, with the rights of that document. Only a host with `holders` has it |
+| `media.text` | `id`, `name` | the text of a complete file. Only a host with `texts` and no `holders` has it |
+| `media.ref.text` | `kind`, `holder`, `path`, `file` | the text of a file that a document references, with the rights of that document. Only a host with `texts` and `holders` has it |
 
 - The store keeps the document at once. The state of each file comes from the store, not from the client.
 - Chunks go in parallel and in any order. A chunk that the store has changes nothing. A chunk that overlaps a part of the store is refused.
@@ -109,6 +111,31 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 - The store of `./store` is a `HostMediaStore`. Its method `open(name)` gives the answer of `status` with no token. It is for a host that did its own check of the access, and no procedure uses it.
 - Each error of the store is a `MediaStoreError` with a code: `NOT_OWNER`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK`, `SIZE_CONFLICT`, `NO_FILE`, `NOT_COMPLETE` or `BAD_RANGE`. A host with its own store can also give `NO_DOCUMENT` and `NO_UPLOAD`.
 - The procedures are not MCP tools. `mediaModule` has no store, so it has no procedures.
+
+## The text of a file
+
+The entry `./text` reads the text of a stored file in Node.js, for a search or a sort. It uses no model and no OCR.
+
+```ts
+import { fileTextReader } from "@procedures/media/text";
+
+createMediaModule({ store, texts: { read: fileTextReader() } });
+```
+
+| File | Text |
+| --- | --- |
+| PDF | The text layer, with the optional peer `unpdf`. A scan has no text layer: use `@procedures/ocr` |
+| Word, PowerPoint, Excel, OpenDocument | The paragraphs, slides, notes, cells and comments, with no deleted text |
+| Web page, SVG | The text with no tags |
+| Other text | UTF-8, UTF-16 with a mark, or windows-1252 for `.txt`, `.csv`, `.tsv`, `.md` and `.log` |
+
+- The state of a text is `ready`, `none` (no text to read) or `failed`. The states `none` and `failed` have the cause in `why`.
+- The name of the file gives the kind of an office document. A file with no extension shows its kind by its parts.
+- `fileTextReader()` reads one file at a time in a worker thread. A file over the limit of time (60 seconds) or memory (768 MiB) stops only the worker.
+- The worker ends after 15 seconds with no file. The options `limitMs`, `idleMs`, `memoryMb` and `maxChars` change the limits.
+- `texts.maxBytes` is the most bytes of a file that a call reads. The default is 64 MiB.
+- A text has the same read rule as the bytes of its file. With `holders`, only `media.ref.text` gives a text.
+- Each call gives a span and a point of `procedures.media.duration` with the state of the text. No signal holds a name or a word of a file.
 
 ## The owner token
 
