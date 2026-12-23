@@ -93,6 +93,13 @@ export function withReaction(doc: CommentDoc, reaction: string, by: string, on: 
 /** A name after an `@` that starts a word. The texts `ana@example.com` and `@ana/tools` have no such name. */
 const NAMED = /(?<![\p{L}\p{N}_.@/-])@([\p{L}\p{N}_-]{1,64})(?![\p{L}\p{N}_@-]|\/[\p{L}\p{N}])/gu;
 
+/** This function gives a name without the `-` and `_` at its end. It reads each character one time. */
+function withoutEndMarks(name: string): string {
+  let end = name.length;
+  while (end > 0 && (name[end - 1] === "-" || name[end - 1] === "_")) end--;
+  return name.slice(0, end);
+}
+
 /**
  * This function gives the persons that a text names with `@<id>`, in the order of the text, each one time. Only a person of
  * `persons` is a mention, so give only the persons that can read the target. The capitals of the name do not count.
@@ -101,7 +108,7 @@ export function mentionsIn(text: string, persons: Iterable<string>): string[] {
   const known = new Map([...persons].map((id) => [id.toLowerCase(), id]));
   const found = new Set<string>();
   for (const [, name = ""] of text.matchAll(NAMED)) {
-    const person = known.get(name.toLowerCase()) ?? known.get(name.toLowerCase().replace(/[-_]+$/, ""));
+    const person = known.get(name.toLowerCase()) ?? known.get(withoutEndMarks(name.toLowerCase()));
     if (person !== undefined) found.add(person);
   }
   return [...found];
