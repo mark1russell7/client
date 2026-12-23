@@ -98,6 +98,7 @@
       "@procedures/copilot",
       "@procedures/text",
       "@procedures/pages",
+      "@procedures/people",
       "@procedures/apps",
       "@procedures/workflow",
       "@procedures/datastore",
