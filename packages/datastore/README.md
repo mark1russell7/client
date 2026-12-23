@@ -10,7 +10,9 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./graph` | An adapter that keeps the tables of a catalog as a graph, and follows links many steps. Its store on SQLite operates in Node.js, and it needs `@mark1russell7/sqlite`. |
+| `./import` | The definitions of a store that exists as catalog records, and the drift check. Its readers are `./import/sqlite` and `./import/mongo`, and they operate in Node.js. |
 | `./memory` | An adapter that keeps its rows in memory. |
+| `./migrate` | The plan of a change of a live store, and the run of a plan with a stop and a way back. |
 | `./mongo` | An adapter that keeps the tables of a catalog in one MongoDB database. It operates in Node.js, and it needs `@procedures/mongo` and `mongodb`. |
 | `./move` | The move from schema documents to a catalog, and back. |
 | `./sqlite` | An adapter that keeps the tables of a catalog in one SQLite file. It operates in Node.js, and it needs `@mark1russell7/sqlite`. |
@@ -271,6 +273,98 @@ await photos.get("fern.png", { range: { start: 0, end: 8 } });
 - A container of the shape `document`, `graph` or `graphql` is a description only. An open datastore has no data for it, and it refuses a change that adds one.
 
 A refusal is a `DatastoreRefusal` with a code, for example `NO_CAPABILITY` or `BAD_ROWS`. A refused call changes nothing. A write over a newer row gives the error `VersionConflictError` of `@procedures/client/query`. A call after `close` gives a `DatastoreClosedError` with the code `DATASTORE_CLOSED`, the closed part and its context.
+
+### Faults of the connection
+
+A connection to a store can stop at each time. Then the call gives a `StoreFault` with a code, a reason for a person and the field `retryable`.
+
+| Code | What occurred |
+| --- | --- |
+| `STORE_UNREACHABLE` | No connection opens. The store did not get the call. |
+| `STORE_CUT` | The connection closed before the answer. |
+| `STORE_TIMEOUT` | The store gave no answer before the time limit of its driver. |
+| `STORE_BUSY` | A different program holds a lock of the store. |
+
+- A write with a success answer is in the store.
+- The field `changed` is `nothing` when the data did not change. It is `unknown` when the store can have the write.
+- A read and a change of the catalog can start again. After an `unknown` write of rows, read the rows first.
+- A change of the catalog can lose only its answer. Then the datastore reads the records, and gives success when they are there.
+- The message has no text of the store, because that text can hold a password. The field `cause` has the first error.
+
+The core has no time limit of its own. Give a time limit to the driver of the store.
+
+## Import a store that exists
+
+A reader gets the definitions of a store. `importCatalog` makes catalog records from them, and it changes nothing in the store.
+
+```ts
+import { importCatalog } from "@procedures/datastore/import";
+import { sqliteReader } from "@procedures/datastore/import/sqlite";
+
+const read = sqliteReader("shop.db");
+const { catalog, changes, inferred, notes } = importCatalog(await read(), { workspace: "shop" });
+```
+
+- The reader of SQLite gives the declared tables of the file, with their columns, keys, indexes and foreign keys.
+- A collection of MongoDB has no schema. `mongoReader` reads 10,000 documents of each collection at most, and infers the fields. `inferred` has the share of the documents that have each field.
+- The id of a record comes from its place in the store. Thus a second import gives the same ids.
+- `notes` has each part that a catalog cannot hold, for example an index with a filter.
+
+An imported catalog describes the store. Do not give it to `sqliteAdapter` for the same file. The adapter makes its own tables, and it can replace an empty table with the same name.
+
+### Drift
+
+`driftOf` compares a catalog with the definitions of its store. Each difference has the value of the catalog and the value of the store.
+
+```ts
+import { driftOf } from "@procedures/datastore/import";
+
+driftOf(catalog, await read());
+// [{ kind: "different", part: "field", container: "orders", name: "total", property: "type", catalog: "number", store: "TEXT", ... }]
+```
+
+- The kinds are `missing`, `extra` and `different`. The parts are `container`, `field`, `key`, `index` and `link`.
+- The option `capabilities` gives the list of the store. Then a key or a link that the core holds is not missing in the store.
+- MongoDB makes a collection at its first write. Thus a collection that is not there is not a difference.
+
+## Change a live store
+
+`planMigration` makes a plan of typed changes. A plan is JSON, so a person can read it, keep it and run it later. It changes nothing.
+
+```ts
+import { planMigration, runMigration } from "@procedures/datastore/migrate";
+
+const answer = await planMigration(store, [{ op: "drop-column", column: "col-plantage00" }]);
+if (answer.ok) {
+  answer.plan.steps[0]?.loses; // [{ name: "plants", fieldName: "age", values: 128, ... }]
+  const run = await runMigration(store, answer.plan, { atStop: "back" });
+}
+```
+
+| Field of a step | What it has |
+| --- | --- |
+| `change`, `words` | The typed change, and its words for a person. |
+| `needs` | The capabilities of the step, with the program that does the work. |
+| `touches` | The containers whose rows the step reads or writes, with the counts. |
+| `checked` | `false` when a table has too many rows for the check of the plan. The store then finds a bad row in the step. |
+| `loses` | The count of the values that go. `null` tells that no program can count them. |
+| `locks` | The locks of the step. `null` tells that `STORE_LOCKS` has no line for the store. |
+| `back` | The change that undoes the step. |
+
+- Changes that the store cannot do give their problems with the place of each change, and no plan.
+- A run starts only when the store has the definitions of the plan. Else it gives the refusal `OLD_DEFINITIONS`, and no step starts.
+- A definition in the store is a part of this check when the adapter has a reader: `withDefinitions(adapter, sqliteReader(path))`.
+- Each step is one commit. The `signal` stops the run before the next step.
+- A drop keeps the data in the store until a write replaces the row. Thus the way back gives the values again.
+
+After a stop or a failure, the result has the state of each step: `waiting`, `done`, `failed`, `unknown` or `undone`. `rest` has the changes that are left, and `undo` has the changes that go back. The option `atStop: "back"` takes the done steps away.
+
+A step is `unknown` when the store can have it. Make a plan of `rest`: the first step then finds its own records, and goes on.
+
+The count of a loss has these limits:
+
+- It has no count for the fields of a document.
+- It does not tell the files that a smaller `versions` removes, or the keys that a new `timeLimit` removes.
 
 ## The planner
 
@@ -544,11 +638,19 @@ The datastore has no call yet for twelve capabilities, for example `search` and 
 | `datastore.explain` | `{ store, query }` | It gives `{ ok, system, columns, steps }`: the plan of a query. A step that no program does gives the code `NO_CAPABILITY`, the capability and the reason. |
 | `datastore.file.list` | `{ store, table, row, column }` | It gives `{ ok, files, missing }`: the name, the type, the size and the state of each file of a cell. |
 | `datastore.file.read` | `{ store, table, row, column, document, offset, length }` | It gives `{ ok, type, size, offset, base64 }`: at most 4 MiB of a file of a cell. |
+| `datastore.migration.plan` | `{ store, changes }` | It gives `{ ok, plan }` or `{ ok, problems }`. It changes nothing. |
+| `datastore.migration.run` | `{ store, plan, atStop }` | It gives `{ ok, run }`: the state of the store after the run. A plan of old definitions gives the code `OLD_DEFINITIONS`. |
 | `datastore.query.bind` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the stored form of a `query/1` document, with ids in the place of names. |
 | `datastore.query.name` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: a stored query with the current names of the catalog. |
 | `datastore.query.expand` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the query with plain joins in the place of each step along a link. |
+| `datastore.store.drift` | `{ store }` | It gives `{ ok, system, drift }`: each difference between the catalog and the store. |
+| `datastore.store.import` | `{ store }` | It gives `{ ok, system, changes, inferred, notes }`. `changes` adds the containers of the store to its catalog. |
 
 A broken rule is an answer, not an error. A record of a wrong form is an input error.
+
+### The owner of a store
+
+The procedures `datastore.store.*` and `datastore.migration.*` show or change the definitions of the full store. The host gives them a store through the option `ownerOf`, and only for a caller who can change its definitions. Without `ownerOf`, they give the code `NOT_FOUND`. A refusal and a fault of the connection are answers with `code`, `message` and `retryable`.
 
 ### Saved queries
 
@@ -572,13 +674,15 @@ The name of a span of a call to the store is the operation and the id of the tab
 
 | Metric | What it holds |
 | --- | --- |
-| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `explain`, `change` and `path`. |
+| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `explain`, `change`, `check`, `definitions` and `path`. A `check` is a change with `dryRun`. |
 | `db.client.operation.duration` | The duration of each call to the store. |
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
 
 The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
+
+The span of `datastore.store.drift` has the count of the differences. The span of `datastore.migration.run` has the outcome of the run, the count of its steps and the codes of its failures.
 
 The span of `datastore.query.*` has the count of the problems of the query. The span of coeval is inside it.
 
