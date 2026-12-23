@@ -56,6 +56,18 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
   schema: "the schema",
   via: "the field or the edge",
   cardinality: "the cardinality",
+  text: "the text",
+  head: "the first words",
+  options: "the last words",
+  type: "the type",
+  kept: "kept or not",
+  unique: "unique or not",
+  where: "the condition",
+  event: "the event",
+  sequence: "the numbers",
+  routine: "function or procedure",
+  arguments: "the arguments",
+  position: "the place",
 };
 
 /** This function gives the word and the name of a record of any collection, for example `the key "email" of "people"`. */
@@ -63,18 +75,18 @@ export function recordText(catalog: Catalog, id: string): string {
   const collection = collectionOf(catalog, id);
   if (!isShapeCollection(collection)) return `the record "${id}"`;
   const record = (recordsIn(catalog, collection) as readonly AnyRecord[]).find((one) => one.id === id)!;
-  return `the ${SHAPE_COLLECTIONS[collection]} "${record.name}"${"container" in record ? ` of ${containerName(catalog, record.container)}` : ""}`;
+  return `the ${SHAPE_COLLECTIONS[collection]} "${record.name}"${"container" in record && record.container !== undefined ? ` of ${containerName(catalog, record.container)}` : ""}`;
 }
 
-/** This function gives the name of a container or of a table. */
-const containerName = (catalog: Catalog, id: string): string => `"${[...catalog.tables, ...recordsIn(catalog, "containers")].find((record: CatalogRecord) => record.id === id)?.name ?? id}"`;
+/** This function gives the name of a container, of a table or of a feature with rows. */
+const containerName = (catalog: Catalog, id: string): string => `"${[...catalog.tables, ...recordsIn(catalog, "containers"), ...recordsIn(catalog, "features")].find((record: CatalogRecord) => record.id === id)?.name ?? id}"`;
 
 /** This function gives the words of one change of the shapes. */
 export function shapeChangeText(change: ShapeChange, before: Catalog): string {
   switch (change.op) {
     case "add-record": {
       const { collection, record } = change;
-      const place = collection === "containers" ? ` of the shape ${record.shape}` : "container" in record ? ` to ${containerName(before, record.container)}` : "";
+      const place = collection === "containers" ? ` of the shape ${record.shape}` : "container" in record && record.container !== undefined ? ` to ${containerName(before, record.container)}` : "";
       return `Add the ${SHAPE_COLLECTIONS[collection]} "${record.name}"${place}`;
     }
     case "rename-record":

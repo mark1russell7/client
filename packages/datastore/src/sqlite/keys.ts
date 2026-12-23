@@ -11,9 +11,11 @@
 
 import { transaction, type openDatabase } from "@mark1russell7/sqlite";
 import { StorageListeners } from "@procedures/collections";
+import type { CapabilityId, CapabilityLine } from "../contract/capabilities.js";
 import type { EntryChange } from "../contract/key-space.js";
 import type { KeyRecords, NamedText, StoredText } from "../key/family.js";
 import type { Clock } from "../key/memory.js";
+import { contractLine } from "../sql/capabilities.js";
 import { quotedName } from "../sql/dialect.js";
 import { SQLITE_DIALECT } from "./dialect.js";
 
@@ -22,6 +24,16 @@ const quoted = (name: string): string => quotedName(SQLITE_DIALECT, name);
 
 /** The table of the keys of all containers. */
 export const KEYS_TABLE = "_datastore_keys";
+
+/** The lines of the key family in the capability list of SQLite. */
+export const KEY_LINES: Readonly<Record<Extract<CapabilityId, `key-${string}`>, CapabilityLine>> = {
+  "key-value": contractLine("store", "One table has the keys of all containers, with the JSON text and the end time of each value."),
+  "key-scan": contractLine("store", "The index of the keys gives them in their order."),
+  "key-expiry": contractLine("store", "Each read compares the end time of a key with the clock, and each write removes the old keys."),
+  "key-swap": contractLine("store", "One transaction tests the version and writes. A second process waits for its end."),
+  "key-count": contractLine("store", "A write has the version of the number that it read, and it starts again after a different write."),
+  "key-feed": contractLine("store", "The adapter reads the new rows after each write, and looks for the writes of other processes at an interval. The end of a time has no change."),
+};
 
 /** The time in milliseconds for which a deleted key stays as a row with no value. */
 const DELETED_FOR = 24 * 60 * 60 * 1000;

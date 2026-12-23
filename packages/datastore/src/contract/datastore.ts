@@ -16,7 +16,7 @@ import type { CollectionStorage, StorageItemWriteOptions, StorageWriteOptions } 
 import { checkCatalog } from "../catalog/check.js";
 import { CATALOG_PREFIX, isLive, type Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
-import { COLLECTION_NAMES, recordsIn, type ContainerRecord } from "../catalog/shapes.js";
+import { COLLECTION_NAMES, recordsIn, type ContainerRecord, type FeatureRecord } from "../catalog/shapes.js";
 import { documentProblems, keyText } from "../document/check.js";
 import { finishDocuments, prepareDocumentQuery, resultOfRows, stepsOfPlan } from "../document/query.js";
 import { documentFormProblems, documentForms, documentHistoryProblems, permitsAll, type DocumentForm } from "../document/form.js";
@@ -29,9 +29,11 @@ import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilitie
 import { DatastoreClosedError } from "./closed.js";
 import { changeNeeds, shapesWithNoData } from "./definitions.js";
 import { documentsOf, type DocumentEntry, type Documents, type StoreDocuments } from "./documents.js";
+import { featureRecords } from "./features.js";
 import { entryProblems, graphOf, NO_PAIR, type GraphData } from "./graphs.js";
 import { keyParts, VALUE_COLUMN } from "./key-parts.js";
 import { keySpaceOf, PAGE_LIMIT, refuseEntry, type ContainerHost, type KeySpace, type NamedKeyEntry, type StorePage } from "./key-space.js";
+import { nativeOf, type Native, type NativeOptions } from "./native.js";
 import { type DatastoreWrite, cellsOf, checkLevel, fileData, keyData, tableData, type ContainerData, type DataWrite, type TransactionLevel } from "./operations.js";
 import { finishInCore, planQuery, prepareQuery, tooManyRows, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
@@ -47,6 +49,13 @@ export interface DatastoreOptions<C = never, P = unknown> {
   readonly adapter: StoreAdapter;
   /** The language of `change`. Without it, `change` is refused. */
   readonly changes?: CatalogChanges<C, P>;
+  /**
+   * True: `change` can make the features of an SQL store. A feature holds text of the store, for example the body of a trigger, so
+   * the right is not a part of `changes`. Without it, such a change is refused.
+   */
+  readonly features?: boolean;
+  /** The right to use texts in the language of the store. Without it, each text is refused. */
+  readonly native?: NativeOptions;
 }
 
 /**
@@ -138,6 +147,15 @@ export interface Datastore<C = never> {
    *   `TOO_MANY_ROWS` when the core cannot read the rows of a stricter rule.
    */
   change(changes: readonly C[]): Promise<CatalogChange>;
+  /**
+   * This method reads the features of the store, for example its views, checks and triggers. It also gives the tables that the
+   * catalog does not have. A feature that the catalog has keeps its id and its name.
+   *
+   * @throws DatastoreRefusal with the code `NO_CAPABILITY` when the store has no features
+   */
+  features(): Promise<readonly FeatureRecord[]>;
+  /** The texts in the language of the store. */
+  readonly native: Native;
   /** This method closes the datastore and its adapter. After it, each call fails with a `DatastoreClosedError`. */
   close(): Promise<void>;
 }
@@ -673,7 +691,10 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
           if (forms.length > 0) return { ok: false, problems: forms };
           const [shape] = shapesWithNoData(catalog, next);
           if (shape !== undefined) throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: define-container. The datastore keeps no data of the shape ${shape}.`, { capability: "define-container" });
-          changeNeeds(catalog, next).forEach(need);
+          const needs = changeNeeds(catalog, next);
+          needs.forEach(need);
+          const feature = needs.find((id) => id.startsWith("feature-"));
+          if (feature !== undefined && options.features !== true) throw new DatastoreRefusal("NO_RIGHT", "The host gives no right to change the features of the store: give openDatastore the option features", { capability: feature });
           const nextSchema = schemaOf(next);
           const rowProblems = Object.values(changeRules).some(Boolean) ? await changedRowProblems(schema, nextSchema, new Set(catalog.tables.map(({ id }) => id)), changeRules, reads) : [];
           const rows = [...rowProblems, ...(await documentChangeProblems(next)), ...(await graphChangeProblems(next))];
@@ -688,6 +709,33 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
         }),
       (result) => ({ outcome: result.ok ? "ok" : "problems", spanAttributes: result.ok ? { [DATASTORE_ATTRIBUTES.rows]: result.records } : { [DATASTORE_ATTRIBUTES.problems]: result.problems.length } }),
     );
+
+  /** The features that an SQL store has. A store with no such line has no features. */
+  const features = (): Promise<readonly FeatureRecord[]> =>
+    telemetry.operation(
+      "features",
+      async () => {
+        checkOpen();
+        need("feature-table");
+        return featureRecords(catalog, system, await telemetry.store("features", () => adapter.features!()));
+      },
+      (found) => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: found.length } }),
+    );
+
+  const native = nativeOf({
+    adapter,
+    options: options.native,
+    check: (mode) => {
+      checkOpen();
+      need(`native-${mode}`);
+      if (mode === "write") needWrites();
+    },
+    observe: (mode, run, rows) =>
+      // A write waits for its place in the queue, because the rules of the core read the rows.
+      telemetry.operation(`native.${mode}`, () => (mode === "write" ? inOrder(run) : run()), (value) => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: rows(value) } })),
+    isRefusal: isDatastoreRefusal,
+    now: Date.now,
+  });
 
   const keySpace = (name: string): KeySpace => keySpaceOf(containerHost(name, "key", (container) => adapter.keySpace!(container)));
   const bucket = (name: string): Bucket => bucketOf(containerHost(name, "file", (container) => adapter.bucket!(container)));
@@ -767,6 +815,8 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     keySpace,
     bucket,
     documents,
+    features,
+    native,
     graph,
     write,
     query,

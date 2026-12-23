@@ -181,6 +181,7 @@ const KEPT: { readonly [K in CollectionName]: (record: CatalogRecords[K]) => Rea
   keys: ({ container }) => ({ container }),
   indexes: ({ container }) => ({ container }),
   rules: ({ container }) => ({ container }),
+  features: ({ stored, kind, container }) => ({ "stored name": stored, "kind": kind, ...(container === undefined ? {} : { container }) }),
   relations: ({ left, right }) => ({ "left container": left.container, "right container": right.container }),
 };
 

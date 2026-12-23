@@ -91,10 +91,30 @@ const SPECS: Readonly<Record<CollectionName, readonly ColumnSpec[]>> = {
   indexes: [...PART, ["fields", "json", true], ["kind", "text", true], ...COMMON],
   rules: [...PART, ["field", "text", false], ["schema", "json", true], ...COMMON],
   relations: [...NAMED, ["leftContainer", "text", true], ["leftPart", "text", false], ["rightContainer", "text", true], ["rightPart", "text", false], ["via", "text", true], ["cardinality", "text", true], ...COMMON],
+  features: [
+    ["kind", "text", true],
+    ["container", "text", false],
+    ...NAMED,
+    ["stored", "text", true],
+    ["dialect", "text", false],
+    ["text", "text", false],
+    ["head", "text", false],
+    ["options", "text", false],
+    ["type", "text", false],
+    ["kept", "yes-no", false],
+    ["unique", "yes-no", false],
+    ["where", "text", false],
+    ["event", "text", false],
+    ["sequence", "json", false],
+    ["routine", "text", false],
+    ["arguments", "text", false],
+    ["position", "number", false],
+    ...COMMON,
+  ],
 };
 
 /** The start of the ids of the columns of each table. It makes the id of a column different from the ids of the other tables. */
-const ID_STARTS: Readonly<Record<CollectionName, string>> = { tables: "t", columns: "c", links: "l", namespaces: "ns", containers: "cn", fields: "fd", keys: "ky", indexes: "ix", rules: "ru", relations: "re" };
+const ID_STARTS: Readonly<Record<CollectionName, string>> = { tables: "t", columns: "c", links: "l", namespaces: "ns", containers: "cn", fields: "fd", keys: "ky", indexes: "ix", rules: "ru", relations: "re", features: "ft" };
 
 /** This function gives the constant id of a record of the catalog of the catalog: the prefix, and the first ten characters of the words. */
 const idOf = (prefix: string, ...words: readonly string[]): string => `${prefix}-${words.join("").toLowerCase().slice(0, 10).padEnd(10, "0")}`;

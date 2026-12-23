@@ -6,7 +6,7 @@
 import { ok } from "@mark1russell7/optional";
 import type { AddRecord, ShapeChange } from "./change.js";
 import type { Catalog, Stamp } from "./records.js";
-import { recordsIn, SHAPE_COLLECTIONS, type CatalogRecords, type ContainerRecord, type FieldRecord, type ShapeCollection, type ShapeRecords } from "./shapes.js";
+import { featurePlace, recordsIn, SHAPE_COLLECTIONS, type CatalogRecords, type ContainerRecord, type FeatureRecord, type FieldRecord, type ShapeCollection, type ShapeRecords } from "./shapes.js";
 import { collectionOf, compact, edited, isReserved, liveOf, made, noRecord, refuse, reserved, storedInNamespace, storedName, withOne, withRecords, type Step } from "./step.js";
 
 type ShapeChangeOf<O extends ShapeChange["op"]> = Extract<ShapeChange, { readonly op: O }>;
@@ -26,6 +26,9 @@ export function shapeRecord(catalog: Catalog, id: string): { readonly collection
 /** This function writes one changed record in its collection. */
 const write = (catalog: Catalog, collection: ShapeCollection, record: AnyRecord): Catalog => withRecords(catalog, collection, withOne<AnyRecord>(recordsIn(catalog, collection), record) as readonly CatalogRecords[typeof collection][]);
 
+/** This function gives the features whose stored names are different from the stored name of a feature. */
+const featuresBeside = (catalog: Catalog, feature: Parameters<typeof featurePlace>[0]): FeatureRecord[] => recordsIn(catalog, "features").filter((one) => featurePlace(one) === featurePlace(feature));
+
 /** This function gives the fields that a new record gets from the catalog: its stored name, and the place of a field. */
 function placed(catalog: Catalog, { collection, record }: AddRecord): { readonly stored?: string; readonly order?: number } {
   const { id, name } = record;
@@ -38,6 +41,8 @@ function placed(catalog: Catalog, { collection, record }: AddRecord): { readonly
       const beside = recordsIn(catalog, "fields").filter(({ container, parent }) => container === record.container && parent === record.parent);
       return { stored: storedName(beside, name, id), order: record.order ?? beside.reduce((last, { order }) => Math.max(last, order), -1) + 1 };
     }
+    case "features":
+      return { stored: storedName(featuresBeside(catalog, record), name, id) };
     default:
       return {};
   }

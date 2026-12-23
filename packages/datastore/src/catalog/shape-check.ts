@@ -8,7 +8,7 @@ import { schemaChecker } from "@mark1russell7/optional/schema";
 import { folded, groupsOf, liveMap, liveOf, place, repeated, type Found, type NameUse, type Placed } from "./placed.js";
 import { FORMULA_TYPE, type Catalog, type ColumnRecord, type TableRecord } from "./records.js";
 import { refsOf, type ShapeRef } from "./shape-refs.js";
-import { CONTAINER_SETTINGS, holdsFields, recordsIn, SHAPE_COLLECTION_NAMES, SHAPE_COLLECTIONS, SHAPE_FORMS, type ContainerRecord, type FieldRecord, type ShapeCollection, type ShapeRecords, type Shape } from "./shapes.js";
+import { CONTAINER_SETTINGS, FEATURE_FORMS, FEATURE_PARTS, featurePlace, FEATURES_WITH_ROWS, holdsFields, recordsIn, SHAPE_COLLECTION_NAMES, SHAPE_COLLECTIONS, SHAPE_FORMS, type ContainerRecord, type FieldRecord, type ShapeCollection, type ShapeRecords, type Shape } from "./shapes.js";
 
 /** The rules of the records of the shapes: the text tells what each rule holds. */
 export const SHAPE_RULES = {
@@ -17,7 +17,7 @@ export const SHAPE_RULES = {
   S3: "A live stored name is in its place one time.",
   S4: "Each reference names a live record of the correct kind.",
   S5: "A nested field is in a field that can hold it, with no loop.",
-  S6: "A key and an index have different fields with a value, and a rule and a pattern are readable.",
+  S6: "A key and an index have different fields with a value, a rule and a pattern are readable, and a feature has its texts.",
 } as const;
 
 /** The live records of the shapes, as the checks read them. */
@@ -29,6 +29,8 @@ interface ShapeIndex {
   readonly namespaces: ReadonlySet<string>;
   readonly containers: ReadonlyMap<string, ContainerRecord>;
   readonly fields: ReadonlyMap<string, FieldRecord>;
+  /** The ids of the features with rows. */
+  readonly rows: ReadonlySet<string>;
 }
 
 function indexOf(catalog: Catalog): ShapeIndex {
@@ -42,6 +44,7 @@ function indexOf(catalog: Catalog): ShapeIndex {
     namespaces: new Set(live.namespaces.map(({ record }) => record.id)),
     containers: liveMap(live.containers),
     fields: liveMap(live.fields),
+    rows: new Set(live.features.filter(({ record }) => FEATURES_WITH_ROWS.includes(record.kind)).map(({ record }) => record.id)),
   };
 }
 
@@ -86,6 +89,11 @@ function* permitted(index: ShapeIndex): Generator<Found> {
       else if (kind !== "table") yield { record: record.id, path: [...path, "container"], message: `A table of the kind "${kind}" has no ${what} record.` };
     }
   }
+  for (const { record, path } of live.features) {
+    const { owner, parts } = FEATURE_FORMS[record.kind];
+    if ((owner === "needs") !== (record.container !== undefined)) yield { record: record.id, path: [...path, "container"], message: `A feature of the kind "${record.kind}" ${owner === "needs" ? "is a part of a table" : "is not a part of a table"}.` };
+    for (const part of FEATURE_PARTS) if (record[part] !== undefined && !parts.includes(part)) yield { record: record.id, path: [...path, part], message: `A feature of the kind "${record.kind}" has no field ${part}.` };
+  }
   for (const { record, path } of live.relations) {
     const { id, left, right } = record;
     const shape = shapeOf(index, right.container);
@@ -129,19 +137,21 @@ function* uniqueNames(index: ShapeIndex): Generator<Found> {
     for (const [container, own] of places) yield* repeated(own.map(useOf), (name) => `Two live ${part} of the container ${container} have the name "${name}".`);
   }
   yield* repeated(live.relations.map(useOf), (name) => `Two live relations have the name "${name}".`);
+  for (const own of groupsOf(live.features, ({ record }) => featurePlace(record)).values()) yield* repeated(own.map(useOf), (name) => `Two live features of one kind and one place have the name "${name}".`);
 }
 
 /** S3: the stored names of the live records of one place are different. A dropped table keeps its stored name too. */
 function* uniqueStoredNames(index: ShapeIndex): Generator<Found> {
   const { live, tables } = index;
-  const useOf = ({ record, path }: Placed<ShapeRecords["namespaces" | "fields"]>): NameUse => ({ record: record.id, path: [...path, "stored"], name: record.stored });
+  const useOf = ({ record, path }: Placed<ShapeRecords["namespaces" | "fields" | "features"]>): NameUse => ({ record: record.id, path: [...path, "stored"], name: record.stored });
   yield* repeated(live.namespaces.map(useOf), (name) => `Two live namespaces have the stored name "${name}".`, folded);
   yield* repeatedContainers(index, tables, "stored", "stored name");
   for (const fields of groupsOf(live.fields, ({ record }) => placeOfField(record)).values()) yield* repeated(fields.map(useOf), (name) => `Two live fields of one place have the stored name "${name}".`, exact);
+  for (const own of groupsOf(live.features, ({ record }) => featurePlace(record)).values()) yield* repeated(own.map(useOf), (name) => `Two live features of one kind and one place have the stored name "${name}".`, exact);
 }
 
 /** This function gives the words of the problem of a reference, or nothing. */
-function refProblem({ namespaces, containers, liveTables, columns, fields }: ShapeIndex, ref: ShapeRef): string | undefined {
+function refProblem({ namespaces, containers, liveTables, columns, fields, rows }: ShapeIndex, ref: ShapeRef): string | undefined {
   switch (ref.want) {
     case "namespace":
       return namespaces.has(ref.id) ? undefined : `No live namespace has the id "${ref.id}".`;
@@ -149,6 +159,8 @@ function refProblem({ namespaces, containers, liveTables, columns, fields }: Sha
       return containers.has(ref.id) ? undefined : `No live container has the id "${ref.id}".`;
     case "any container":
       return containers.has(ref.id) || liveTables.has(ref.id) ? undefined : `No live container or table has the id "${ref.id}".`;
+    case "rows":
+      return liveTables.has(ref.id) || rows.has(ref.id) ? undefined : `No live table and no live feature with rows has the id "${ref.id}".`;
     case "field": {
       const field = fields.get(ref.id);
       const container = field?.container ?? columns.get(ref.id)?.table;
@@ -229,6 +241,10 @@ function* readableParts(index: ShapeIndex): Generator<Found> {
   for (const { record, path } of live.rules) {
     const read = schemaChecker(record.schema);
     if (isErr(read)) for (const { pointer, problem } of read.error) yield { record: record.id, path: [...path, "schema"], message: `The schema has a problem at "${pointer}": ${problem.replace(/\.?$/, ".")}` };
+  }
+  for (const { record, path } of live.features) {
+    for (const part of FEATURE_FORMS[record.kind].needs) if (record[part] === undefined) yield { record: record.id, path, message: `A feature of the kind "${record.kind}" has the field ${part}.` };
+    if (record.text !== undefined && record.dialect === undefined) yield { record: record.id, path, message: "A text of a store has the field dialect with the kind of the store." };
   }
   for (const { record, path } of live.containers) {
     if (record.keyPattern !== undefined && !isPattern(record.keyPattern)) yield { record: record.id, path: [...path, "keyPattern"], message: "The pattern is not a regular expression." };

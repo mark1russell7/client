@@ -67,6 +67,7 @@ export const ID_PATTERNS: Readonly<Record<CollectionName, RegExp>> = {
   indexes: /^idx-[a-z0-9]{10}$/,
   rules: /^rul-[a-z0-9]{10}$/,
   relations: /^rel-[a-z0-9]{10}$/,
+  features: /^fea-[a-z0-9]{10}$/,
 };
 
 /** A person and a time, as an ISO 8601 text. */

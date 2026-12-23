@@ -8,8 +8,11 @@ export type SqlCell = string | number | null;
 
 /** One statement of SQL with its parameters. */
 export interface SqlStatement {
-  /** A `read` gives rows. A `write` gives the count of its rows. A `define` changes a definition or a setting, and it has no parameters. */
-  readonly kind: "read" | "write" | "define";
+  /**
+   * A `read` gives rows. A `write` gives the count of its rows. A `define` changes a definition or a setting, and it has no parameters.
+   * A `native` is one statement of a person: it gives rows and a count. The driver sends it in a way that takes no second statement.
+   */
+  readonly kind: "read" | "write" | "define" | "native";
   readonly text: string;
   readonly parameters: readonly SqlCell[];
 }
@@ -35,6 +38,9 @@ export const write = (text: string, parameters: readonly SqlCell[] = []): SqlSta
 
 /** This function gives a statement that changes a definition or a setting. */
 export const define = (text: string): SqlStatement => ({ kind: "define", text, parameters: [] });
+
+/** This function gives one statement of a person. */
+export const native = (text: string, parameters: readonly SqlCell[] = []): SqlStatement => ({ kind: "native", text, parameters });
 
 /** This function does a program with a driver that answers at once. An error of a statement goes into the program, which can catch it. */
 export function runNow<T>(program: SqlProgram<T>, run: (statement: SqlStatement) => SqlAnswer): T {

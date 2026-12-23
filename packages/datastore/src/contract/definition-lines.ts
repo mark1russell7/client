@@ -89,3 +89,34 @@ export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-s
   ...NO_DOCUMENT_LINES,
   ...NO_GRAPH_LINES,
 };
+
+/** The lines of the features of an SQL store. */
+export type FeatureLine = Extract<CapabilityId, `feature-${string}`>;
+
+/** The lines of the queries in the language of a store. */
+export type NativeLine = Extract<CapabilityId, `native-${string}`>;
+
+const NO_FEATURE = line("none", "The store has no definition of this kind. Only an SQL store has it.");
+
+/** The lines of a store that has no features of an SQL store. */
+export const NO_FEATURE_LINES: Lines<FeatureLine> = {
+  "feature-table": NO_FEATURE,
+  "feature-view": NO_FEATURE,
+  "feature-kept-view": NO_FEATURE,
+  "feature-check": NO_FEATURE,
+  "feature-generated": NO_FEATURE,
+  "feature-sequence": NO_FEATURE,
+  "feature-index": NO_FEATURE,
+  "feature-partial-index": NO_FEATURE,
+  "feature-partition": NO_FEATURE,
+  "feature-trigger": NO_FEATURE,
+  "feature-routine": NO_FEATURE,
+};
+
+const NO_NATIVE = line("none", "The adapter has no session that the store holds to reads, so it takes no text in the language of the store.");
+
+/** The lines of a store that takes no text in its language. */
+export const NO_NATIVE_LINES: Lines<NativeLine> = { "native-read": NO_NATIVE, "native-write": NO_NATIVE };
+
+/** The lines that only an SQL store can have. */
+export const NO_SQL: Lines<FeatureLine | NativeLine> = { ...NO_FEATURE_LINES, ...NO_NATIVE_LINES };

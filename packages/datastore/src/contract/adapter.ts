@@ -11,6 +11,8 @@ import { CAPABILITY_IDS, CAPABILITY_NEEDS, CORE_CAPABILITIES, EVIDENCE, LEVELS, 
 import type { DocumentForm } from "../document/form.js";
 import type { GraphForm } from "../graph/form.js";
 import type { StoreDocuments } from "./documents.js";
+import type { StoreFeature } from "./features.js";
+import type { StoreNative } from "./native.js";
 import type { StoreGraph } from "./graphs.js";
 import type { StoreKeySpace } from "./key-space.js";
 
@@ -123,6 +125,10 @@ export interface StoreAdapter {
    * kinds of the container. A store with the capability `graph-value` has it.
    */
   graph?(container: StoreContainer, form: () => GraphForm): StoreGraph;
+  /** This method reads the features of the store from its own definitions. A store with a capability of the group `feature` has it. */
+  features?(): Promise<readonly StoreFeature[]>;
+  /** The sessions for a text in the language of the store. A store with the capability `native-read` has them. */
+  readonly native?: StoreNative;
   /** This method ends the use of the store. A second call does nothing. */
   close(): Promise<void>;
 }
@@ -135,7 +141,7 @@ export interface AdapterProblem {
 }
 
 /** The method that an adapter must have for the level `store` of a capability. */
-const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versionOf" | "keySpace" | "bucket" | "documents" | "graph">>> = {
+const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versionOf" | "keySpace" | "bucket" | "documents" | "graph" | "features" | "native">>> = {
   "filter": "run",
   "totals": "run",
   "link": "run",
@@ -150,6 +156,19 @@ const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versio
   "file-value": "bucket",
   "document-value": "documents",
   "graph-value": "graph",
+  "feature-table": "features",
+  "feature-view": "features",
+  "feature-kept-view": "features",
+  "feature-check": "features",
+  "feature-generated": "features",
+  "feature-sequence": "features",
+  "feature-index": "features",
+  "feature-partial-index": "features",
+  "feature-partition": "features",
+  "feature-trigger": "features",
+  "feature-routine": "features",
+  "native-read": "native",
+  "native-write": "native",
 };
 
 /** This function gives the problem of one line, or nothing. */
@@ -163,7 +182,7 @@ function lineProblem(adapter: StoreAdapter, id: CapabilityId): string | undefine
   const missing = line.level === "none" ? undefined : CAPABILITY_NEEDS[id]?.find((need) => (adapter.capabilities[need] as CapabilityLine | undefined)?.level === "none");
   if (missing !== undefined) return `it needs the capability ${missing}, and the level of ${missing} is none`;
   const method = METHODS[id];
-  if (line.level === "store" && method !== undefined && typeof adapter[method] !== "function") return `the adapter has no method ${method}`;
+  if (line.level === "store" && method !== undefined && adapter[method] === undefined) return `the adapter has no method ${method}`;
   return undefined;
 }
 

@@ -17,7 +17,7 @@ import { changesOfBatch } from "../batch-changes.js";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from "../contract/adapter.js";
 import { CORE_ROWS, type CapabilityLine, type CapabilityList } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, NO_CALL, NO_SQL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { copyOf } from "../copy.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
@@ -68,6 +68,7 @@ export const GRAPH_CAPABILITIES: CapabilityList = {
   ...NO_CALL,
   ...ONE_NAMESPACE,
   ...TABLES_ONLY,
+  ...NO_SQL,
   "graph-value": line("store", "A kind of nodes is a label, and a relation of a kind of edges is a type of an edge. The core permits only the pairs of the relations."),
   "graph-ends": line("store", "The store refuses an edge with no node at an end, and a delete of a node with an edge. The commit reads the other edge of a node that permits one."),
   "graph-list": line("store", "The store reads a page of a kind by the ids."),

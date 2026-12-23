@@ -1,7 +1,7 @@
 /** The capability list of an adapter on the SQL layer. The layer gives the lines that each SQL store has, and an adapter gives the words of its product. */
 
 import type { CapabilityLine, CapabilityList, DifferenceId } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, NO_NATIVE_LINES, NO_CALL, NO_FEATURE_LINES, ONE_NAMESPACE, TABLES_ONLY, type FeatureLine } from "../contract/definition-lines.js";
 
 /** This function makes a line that a contract test shows. */
 export const contractLine = (level: CapabilityLine["level"], how: string): CapabilityLine => ({ level, how, evidence: "contract" });
@@ -23,10 +23,23 @@ export interface SqlWords {
   readonly totals?: readonly DifferenceId[];
   /** The words at the end of each line of a definition that the store changes. For example: it has no rollback. */
   readonly definitions?: string;
+  /** The reason for each kind of a feature that the product does not have. Without it, the adapter keeps no features. */
+  readonly without?: Readonly<Partial<Record<FeatureLine, string>>>;
+  /** The words of the session that the store holds to reads. Without it, the adapter takes no text. */
+  readonly reads?: string;
 }
 
+/** This function gives the lines of the features of a product. A kind that it does not have has its reason. */
+const featureLines = (product: string, without: Readonly<Partial<Record<FeatureLine, string>>>): Readonly<Record<FeatureLine, CapabilityLine>> =>
+  Object.fromEntries(
+    (Object.keys(NO_FEATURE_LINES) as FeatureLine[]).map((id) => {
+      const reason = without[id];
+      return [id, reason === undefined ? contractLine("store", `The adapter gives the definition to ${product}, and reads it from the lists of the store.`) : contractLine("none", reason)];
+    }),
+  ) as Record<FeatureLine, CapabilityLine>;
+
 /** This function gives the capability list of an adapter on the SQL layer. */
-export function sqlCapabilities({ product, values, keys, container, type, feed, totals = [], definitions }: SqlWords): CapabilityList {
+export function sqlCapabilities({ product, values, keys, container, type, feed, totals = [], definitions, without, reads }: SqlWords): CapabilityList {
   const compiled = contractLine("store", `The SQL layer writes the SQL text, and ${product} does the query.`);
   const batch = contractLine("store", `One transaction of ${product} does the writes of a batch.`);
   const changed = (level: CapabilityLine["level"], how: string): CapabilityLine => contractLine(level, definitions === undefined ? how : `${how} ${definitions}`);
@@ -59,5 +72,12 @@ export function sqlCapabilities({ product, values, keys, container, type, feed, 
     ...NO_CALL,
     ...ONE_NAMESPACE,
     ...TABLES_ONLY,
+    ...NO_FEATURE_LINES,
+    ...(without !== undefined && featureLines(product, without)),
+    ...NO_NATIVE_LINES,
+    ...(reads !== undefined && {
+      "native-read": contractLine("store", reads),
+      "native-write": contractLine("store", `One transaction of ${product} does the text, after the caller confirms it.`),
+    }),
   };
 }

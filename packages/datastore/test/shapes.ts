@@ -4,7 +4,7 @@
  */
 
 import fc from "fast-check";
-import { CONTAINER_SHAPES, holdsFields, isLive, recordsIn, SHAPE_FORMS, type Catalog, type CatalogRecords, type CollectionName, type ContainerRecord, type FieldKind, type FieldRecord, type ShapeCollection, type ShapeRecords, type ValueType } from "../src/catalog/index.js";
+import { CONTAINER_SHAPES, FEATURE_FORMS, FEATURE_KINDS, FEATURES_WITH_ROWS, holdsFields, isLive, recordsIn, SHAPE_FORMS, type Catalog, type CatalogRecords, type CollectionName, type ContainerRecord, type FeatureKind, type FeatureRecord, type FieldKind, type FieldRecord, type ShapeCollection, type ShapeRecords, type ValueType } from "../src/catalog/index.js";
 import { fullCatalogs, catalogs, type Break, type Broken } from "./arbitraries.js";
 
 interface FieldPlan {
@@ -33,22 +33,30 @@ interface RelationPlan {
   readonly right: number;
   readonly dropped: boolean;
 }
+interface FeaturePlan {
+  readonly kind: number;
+  readonly container: number;
+  readonly dropped: boolean;
+}
 interface ShapePlan {
   readonly namespaces: readonly { readonly dropped: boolean }[];
   readonly containers: readonly ContainerPlan[];
   readonly parts: readonly PartPlan[];
   readonly relations: readonly RelationPlan[];
+  readonly features: readonly FeaturePlan[];
 }
 
 const fieldPlans: fc.Arbitrary<FieldPlan> = fc.record({ parent: fc.nat(9), value: fc.nat(9), kind: fc.nat(9), dropped: fc.boolean(), renamed: fc.boolean() });
 const containerPlans: fc.Arbitrary<ContainerPlan> = fc.record({ shape: fc.constantFrom(...CONTAINER_SHAPES), namespace: fc.nat(3), settings: fc.boolean(), dropped: fc.boolean(), fields: fc.array(fieldPlans, { maxLength: 6 }) });
 const partPlans: fc.Arbitrary<PartPlan> = fc.record({ collection: fc.constantFrom("keys", "indexes", "rules"), container: fc.nat(9), fields: fc.array(fc.nat(9), { minLength: 1, maxLength: 3 }), flag: fc.boolean(), dropped: fc.boolean() });
 const relationPlans: fc.Arbitrary<RelationPlan> = fc.record({ left: fc.nat(9), right: fc.nat(9), dropped: fc.boolean() });
+const featurePlans: fc.Arbitrary<FeaturePlan> = fc.record({ kind: fc.nat(9), container: fc.nat(9), dropped: fc.boolean() });
 const shapePlans: fc.Arbitrary<ShapePlan> = fc.record({
   namespaces: fc.array(fc.record({ dropped: fc.boolean() }), { maxLength: 2 }),
   containers: fc.array(containerPlans, { maxLength: 4 }),
   parts: fc.array(partPlans, { maxLength: 5 }),
   relations: fc.array(relationPlans, { maxLength: 3 }),
+  features: fc.array(featurePlans, { maxLength: 4 }),
 });
 
 const VALUES: readonly (ValueType | undefined)[] = [{ type: "object" }, undefined, { type: "string", format: "date" }, { type: "array", items: { type: "object" } }, { type: "number" }, { type: "array", items: { type: "array", items: { type: "string" } } }];
@@ -64,7 +72,7 @@ const SETTINGS: Readonly<Record<ContainerRecord["shape"], Partial<ContainerRecor
 type Lists = { [K in ShapeCollection]: ShapeRecords[K][] };
 
 /** The start of the ids of each collection. */
-export const PREFIXES: Readonly<Record<CollectionName, string>> = { tables: "tbl", columns: "col", links: "lnk", namespaces: "nsp", containers: "ctr", fields: "fld", keys: "key", indexes: "idx", rules: "rul", relations: "rel" };
+export const PREFIXES: Readonly<Record<CollectionName, string>> = { tables: "tbl", columns: "col", links: "lnk", namespaces: "nsp", containers: "ctr", fields: "fld", keys: "key", indexes: "idx", rules: "rul", relations: "rel", features: "fea" };
 
 /** This function makes an id of a collection from a number. */
 export const shapeId = (collection: CollectionName, n: number): string => `${PREFIXES[collection]}-${String(n).padStart(10, "0")}`;
@@ -106,11 +114,34 @@ export function sidesOf(catalog: Catalog, a: number, b: number): Pick<ShapeRecor
   return { left: { container: right.id, part: itemAt(nodes, a)!.id }, right: { container: right.id, part: itemAt(nodes, b)!.id }, via: via.id };
 }
 
+/** The fields of a correct feature of each kind. */
+const FEATURE_FIELDS: Readonly<Record<FeatureKind, Partial<FeatureRecord>>> = {
+  "table": { text: "(a INTEGER)" },
+  "view": { text: "AS SELECT 1 AS a" },
+  "kept-view": { text: "AS SELECT 1 AS a" },
+  "check": { text: "1 < 2", position: 1 },
+  "generated": { text: "1 + 1", type: "INTEGER", kept: true, options: "NOT NULL" },
+  "sequence": { sequence: { start: "5", cycle: true } },
+  "index": { text: "((1))", unique: true, where: "1 < 2" },
+  "partition": { text: "PARTITION BY HASH (a)" },
+  "trigger": { event: "AFTER INSERT", text: "BEGIN SELECT 1; END" },
+  "routine": { routine: "function", arguments: "integer", text: "RETURN 1" },
+};
+
+/** This function gives a correct kind and a correct place for a new feature, or nothing. */
+export function featureIn(catalog: Catalog, kind: number, at: number): (Pick<FeatureRecord, "kind"> & Partial<FeatureRecord>) | undefined {
+  const own = FEATURE_KINDS[kind % FEATURE_KINDS.length]!;
+  const owners = [...catalog.tables.filter((one) => isLive(one) && one.kind === "table"), ...recordsIn(catalog, "features").filter((one) => isLive(one) && FEATURES_WITH_ROWS.includes(one.kind))];
+  const owner = FEATURE_FORMS[own].owner === "needs" ? itemAt(owners, at) : undefined;
+  if (FEATURE_FORMS[own].owner === "needs" && owner === undefined) return undefined;
+  return { kind: own, ...(owner === undefined ? {} : { container: owner.id }), ...(own === "sequence" ? {} : { dialect: "sqlite" }), ...FEATURE_FIELDS[own] };
+}
+
 /** This function adds the records of a plan to a catalog of tables. */
 function withShapes(catalog: Catalog, plan: ShapePlan): Catalog {
   let count = 0;
   const next = (): number => (count += 1);
-  const lists: Lists = { namespaces: [], containers: [], fields: [], keys: [], indexes: [], rules: [], relations: [] };
+  const lists: Lists = { namespaces: [], containers: [], fields: [], keys: [], indexes: [], rules: [], relations: [], features: [] };
   const drop = (dropped: boolean): { readonly dropped?: true } => (dropped ? { dropped } : {});
   for (const { dropped } of plan.namespaces) {
     const n = next();
@@ -159,6 +190,11 @@ function withShapes(catalog: Catalog, plan: ShapePlan): Catalog {
     const n = next();
     lists.relations.push({ id: shapeId("relations", n), name: `relation${n}`, ...sides, cardinality: "one-to-many", ...drop(dropped) });
   }
+  for (const { kind, container: at, dropped } of plan.features) {
+    const n = next();
+    const place = featureIn({ ...catalog, ...lists }, kind, at);
+    if (place !== undefined) lists.features.push({ id: shapeId("features", n), name: `feature${n}`, stored: `feature${n}`, ...place, ...drop(dropped) });
+  }
   return { ...catalog, ...Object.fromEntries(Object.entries(lists).filter(([, records]) => records.length > 0)) };
 }
 
@@ -185,6 +221,7 @@ export const fullShapeCatalogs: fc.Arbitrary<Catalog> = fc.tuple(fullCatalogs, s
       ...plan.parts,
     ],
     relations: [{ left: 0, right: 0, dropped: false }, { left: 0, right: 1, dropped: false }, ...plan.relations],
+    features: [...FEATURE_KINDS.map((_kind, kind): FeaturePlan => ({ kind, container: 0, dropped: false })), ...plan.features],
   });
   return made;
 });
@@ -300,5 +337,13 @@ export const SHAPE_BREAKS: readonly Break[] = [
   }),
   adds("S6", "a container has two primary keys", "keys", "/primary", (catalog) => ({ ...live(catalog, "keys", ({ primary }) => primary === true), id: "key-fresh00000", name: "fresh" })),
   edits("S6", "a rule has a schema that no checker reads", "rules", always, "/schema", () => ({ schema: { type: 5 } })),
+  adds("S1", "a check is on its own", "features", "/container", () => ({ id: "fea-fresh00000", kind: "check", name: "fresh", stored: "fresh", dialect: "sqlite", text: "1" })),
+  adds("S1", "a view is a part of a table", "features", "/container", (catalog) => ({ id: "fea-fresh00000", kind: "view", container: plainTable(catalog), name: "fresh", stored: "fresh", dialect: "sqlite", text: "AS SELECT 1" })),
+  edits("S1", "a view has an event", "features", ({ kind }) => kind === "view", "/event", () => ({ event: "AFTER INSERT" })),
+  adds("S2", "two features of one kind have one name", "features", "/name", (catalog) => ({ ...live(catalog, "features"), id: "fea-fresh00000", stored: "fresh" })),
+  adds("S3", "two features of one kind have one stored name", "features", "/stored", (catalog) => ({ ...live(catalog, "features"), id: "fea-fresh00000", name: "fresh" })),
+  edits("S4", "an index is a part of a sequence", "features", ({ kind }) => kind === "index", "/container", (_index, catalog) => ({ container: live(catalog, "features", ({ kind }) => kind === "sequence").id })),
+  adds("S6", "a view has no text", "features", "", () => ({ id: "fea-fresh00000", kind: "view", name: "fresh", stored: "fresh" })),
+  adds("S6", "a text of a store names no store", "features", "", () => ({ id: "fea-fresh00000", kind: "view", name: "fresh", stored: "fresh", text: "AS SELECT 1" })),
   edits("S6", "a pattern is not a regular expression", "containers", ofShape("key"), "/keyPattern", () => ({ keyPattern: "(" })),
 ];

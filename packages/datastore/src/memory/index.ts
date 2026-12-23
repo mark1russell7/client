@@ -13,7 +13,7 @@ import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../con
 import type { StoreDocuments } from "../contract/documents.js";
 import type { StoreBucket } from "../contract/bucket.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, NO_CALL, NO_GRAPH_LINES } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, NO_CALL, NO_GRAPH_LINES, NO_SQL } from "../contract/definition-lines.js";
 import type { StoreKeySpace } from "../contract/key-space.js";
 import { copyOf } from "../copy.js";
 import { documentFamily } from "../document/family.js";
@@ -81,6 +81,7 @@ export const MEMORY_CAPABILITIES: CapabilityList = {
   "document-size": line("store", "Each write removes the oldest documents that have no place."),
   "document-time": line("store", "The adapter sorts the documents by their times."),
   ...NO_GRAPH_LINES,
+  ...NO_SQL,
   ...CORE_DEFINITIONS,
   ...NO_CALL,
 };

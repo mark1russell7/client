@@ -7,7 +7,7 @@ import * as z from "zod";
 import { EDIT_FIELDS, type EditCollection } from "./change.js";
 import { CARDINALITIES, ID_PATTERNS } from "./records.js";
 import { COMMON, document, name } from "./schema-parts.js";
-import { CONTAINER_SHAPES, FIELD_KINDS, INDEX_KINDS, OPERATIONS, SHAPE_COLLECTION_NAMES, VALUE_TYPES, type ShapeCollection, type ValueType } from "./shapes.js";
+import { CONTAINER_SHAPES, FEATURE_KINDS, FIELD_KINDS, INDEX_KINDS, OPERATIONS, SHAPE_COLLECTION_NAMES, VALUE_TYPES, type ShapeCollection, type ValueType } from "./shapes.js";
 
 const id = (collection: ShapeCollection, what: string): z.ZodString => z.string().regex(ID_PATTERNS[collection]).describe(what);
 const whole = (what: string): z.ZodNumber => z.int().positive().describe(what);
@@ -23,6 +23,9 @@ const ValueTypeSchema: z.ZodType<ValueType> = z.lazy(() =>
 const stored = name("The name in the store. It never changes");
 const container = z.string().describe("The id of the table or of the container");
 const parts = z.array(z.string()).describe("The ids of the columns or of the fields, in order");
+
+const words = (what: string): z.ZodOptional<z.ZodString> => z.string().min(1).optional().describe(what);
+const digits = z.string().regex(/^-?\d{1,40}$/).optional().describe("A whole number as a text");
 
 const SideSchema = z.strictObject({ container, part: z.string().optional().describe("The id of a part of the container, for example a kind of nodes") });
 
@@ -82,6 +85,30 @@ export const SHAPE_RECORD_SCHEMAS: Readonly<Record<ShapeCollection, z.ZodObject>
     cardinality: z.enum(CARDINALITIES),
     ...COMMON,
   }),
+  features: z.strictObject({
+    id: id("features", "The id of the feature"),
+    kind: z.enum(FEATURE_KINDS).describe("The kind of the definition of an SQL store"),
+    container: z.string().optional().describe("The id of the table, or of the feature with the rows, that the feature is a part of"),
+    name: name("The name that a person sees"),
+    stored,
+    dialect: words("The kind of the store that reads the texts, for example sqlite"),
+    text: words("The words of the definition after its name. For a check and a generated column: the expression"),
+    head: words("The words between CREATE and the word of the kind"),
+    options: words("The words after the readable parts"),
+    type: words("The type of a generated column or of a sequence, in the words of the store"),
+    kept: z.boolean().optional().describe("For a generated column: the store keeps the value"),
+    unique: z.boolean().optional().describe("For an index: it holds each value one time"),
+    where: words("For an index: the condition of its rows"),
+    event: words("For a trigger: the words between its name and its table, for example AFTER INSERT"),
+    sequence: z
+      .strictObject({ start: digits, step: digits, least: digits, most: digits, cache: digits, cycle: z.boolean().optional().describe("The sequence starts again after its last number") })
+      .optional()
+      .describe("For a sequence: its numbers"),
+    routine: z.enum(["function", "procedure"]).optional().describe("For a routine: its kind"),
+    arguments: z.string().optional().describe("For a routine: the types of its arguments"),
+    position: z.int().nonnegative().optional().describe("For a check and a generated column: the place in the list of its table"),
+    ...COMMON,
+  }),
 };
 
 /** The optional collections of a catalog, as the fields of a schema. */
@@ -101,7 +128,7 @@ function editSchema(collection: EditCollection): z.ZodType {
 
 type Variants = readonly [z.ZodObject, ...z.ZodObject[]];
 const stampOption = (stamp: z.ZodType): { readonly stamp: z.ZodType } => ({ stamp: stamp.optional() });
-const anyShapeId = z.string().regex(/^(nsp|ctr|fld|key|idx|rul|rel)-[a-z0-9]{10}$/).describe("The id of the record");
+const anyShapeId = z.string().regex(/^(nsp|ctr|fld|key|idx|rul|rel|fea)-[a-z0-9]{10}$/).describe("The id of the record");
 
 /** The schema of each kind of change of the shapes. */
 type ShapeChangeSchemas = readonly [z.ZodDiscriminatedUnion<Variants>, z.ZodObject, z.ZodDiscriminatedUnion<Variants>, z.ZodObject, z.ZodObject];

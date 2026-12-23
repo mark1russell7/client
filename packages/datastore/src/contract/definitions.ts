@@ -5,7 +5,7 @@
 
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { isLive, type Catalog, type CatalogRecord } from "../catalog/records.js";
-import { COLLECTION_NAMES, containersOf, recordsIn, type CollectionName, type ContainerRecord, type RelationSide, type Shape } from "../catalog/shapes.js";
+import { COLLECTION_NAMES, containersOf, recordsIn, type CollectionName, type ContainerRecord, type FeatureRecord, type RelationSide, type Shape } from "../catalog/shapes.js";
 import type { CapabilityId } from "./capabilities.js";
 
 /** The capability for a new record of each collection. */
@@ -20,6 +20,8 @@ const NEW: Readonly<Record<CollectionName, CapabilityId>> = {
   indexes: "define-index",
   rules: "define-rule",
   relations: "define-relation",
+  // `featureNeeds` gives the capability of the kind of a feature.
+  features: "feature-table",
 };
 
 /** The fields whose change has its own capability. */
@@ -70,11 +72,22 @@ function newOf(collection: CollectionName, record: Fields, known: ReadonlySet<st
 
 /** This function gives the capabilities for one record that is not the same as before. */
 function needsOf(own: CapabilityId, before: Fields | undefined, after: Fields): CapabilityId[] {
-  // A view is only a record: the store has no data for it.
-  if (before === undefined) return isLive(after) && after["kind"] !== "view" ? [own] : [];
+  if (before === undefined) return isLive(after) ? [own] : [];
   if (isLive(before) !== isLive(after)) return ["define-drop"];
   const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((field) => !WORDS.has(field) && canonicalJson(before[field] ?? null) !== canonicalJson(after[field] ?? null));
   return changed.map((field) => FIELDS[field] ?? own);
+}
+
+/** This function gives the capabilities of a live feature: the one of its kind, and the one of its condition. */
+const featureNeeds = ({ kind, where }: FeatureRecord): CapabilityId[] => (where === undefined ? [`feature-${kind}`] : [`feature-${kind}`, "feature-partial-index"]);
+
+/** This function gives the capabilities for one record, with the name of its collection. */
+function recordNeeds(collection: CollectionName, own: CapabilityId, before: Fields | undefined, after: Fields): CapabilityId[] {
+  if (collection !== "features") return after["kind"] === "view" && before === undefined ? [] : needsOf(own, before, after);
+  const kinds = featureNeeds(after as unknown as FeatureRecord);
+  const needs = needsOf(own, before, after).flatMap((need) => (need === "define-rename" || need === "define-drop" ? [need] : kinds));
+  // A restore makes the definition in the store again.
+  return needs.includes("define-drop") && isLive(after) ? [...needs, ...kinds] : needs;
 }
 
 /** This function gives the capabilities that a change from one catalog to the next one needs, each one time. */
@@ -87,7 +100,7 @@ export function definitionNeeds(before: Catalog, after: Catalog): readonly Capab
     return recordsIn(after, collection).flatMap((record) => {
       const old = known.get(record.id);
       const next = record as unknown as Fields;
-      return old === record ? [] : needsOf(newOf(collection, next, holders, shapes), old as Fields | undefined, next);
+      return old === record ? [] : recordNeeds(collection, newOf(collection, next, holders, shapes), old as Fields | undefined, next);
     });
   });
   const known = new Map(recordsIn(before, "containers").map((record) => [record.id, record]));

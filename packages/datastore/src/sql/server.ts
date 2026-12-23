@@ -4,9 +4,9 @@
  */
 
 import type { SqlDriver } from "./adapter.js";
-import { definitionPlan, readState, undoSteps, type SqlState } from "./definitions.js";
+import { followPlan, undoPlan } from "./definitions.js";
 import type { SqlDialect, SqlFrame } from "./dialect.js";
-import { runLater, type SqlAnswer, type SqlProgram, type SqlStatement } from "./program.js";
+import { define, native, runLater, type SqlAnswer, type SqlCell, type SqlProgram, type SqlStatement } from "./program.js";
 import type { SqlSchema } from "./tables.js";
 import { sqlRetried } from "../telemetry.js";
 
@@ -20,15 +20,18 @@ export interface SqlConnection {
 /** The most tries of a transaction that has a conflict with a different transaction. */
 export const TRANSACTION_TRIES = 8;
 
+/** The transaction of a text that writes. It does not have the writer of the feed, so the feed tells its rows. */
+const TEXT_WRITES: SqlFrame = { begin: [define("BEGIN")], end: [define("COMMIT")], fail: [define("ROLLBACK")] };
+
 /** The name of the cell that tells if a statement of a frame has its lock. */
 const LOCKED = "locked";
 
 /** This function makes the driver of a store with a server. */
 export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConnection>): Omit<SqlDriver, "watch" | "close"> {
-  /** This function does a piece of work in a frame on one connection. */
-  const framed = async <T,>({ begin, end, fail }: SqlFrame, work: (connection: SqlConnection) => Promise<T>): Promise<T> => {
+  /** This function does a piece of work in a frame on one connection. With `isOnce`, no other work gets the connection after it. */
+  const framed = async <T,>({ begin, end, fail }: SqlFrame, work: (connection: SqlConnection) => Promise<T>, isOnce = false): Promise<T> => {
     const connection = await connect();
-    let isBroken = false;
+    let isBroken = isOnce;
     try {
       for (const statement of begin) {
         const { rows } = await connection.run(statement);
@@ -63,22 +66,36 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
 
   const follow = (next: SqlSchema, before: SqlSchema): Promise<void> =>
     framed(dialect.definitions, async ({ run }) => {
-      const stateNow = (): Promise<SqlState> => runLater(readState(dialect), run);
       const runAll = async (steps: readonly SqlStatement[]): Promise<void> => {
         for (const step of steps) await run(step);
       };
-      const first = await stateNow();
+      const plan = await runLater(followPlan(dialect, next), run);
       try {
-        await runAll(definitionPlan(dialect, next, first).steps);
+        await runAll(plan.steps);
       } catch (error) {
         // Without a rollback, the first steps stay. The old tables come back as far as the store lets them, and the first error goes
         // to the caller. The lock stays until then, so no other program uses a new table before it goes.
-        if (!dialect.rollsBack && before !== next) await stateNow().then((now) => runAll(undoSteps(dialect, { next, before, first, now }))).catch(() => undefined);
+        if (!dialect.rollsBack && before !== next) await runLater(undoPlan(dialect, next, before, plan), run).then(runAll).catch(() => undefined);
         throw error;
       }
     });
 
+  /** This function does a text in a session of its own. The text can change the settings of the session, so the connection closes after it. */
+  const text = (mode: "read" | "write", sql: string, values: readonly SqlCell[], most: number): Promise<SqlAnswer> => {
+    const frame = mode === "read" ? dialect.native!.reads : { ...TEXT_WRITES, begin: [...TEXT_WRITES.begin, ...(dialect.features?.place ?? [])] };
+    return framed(
+      frame,
+      async ({ run }) => {
+        let answer: SqlAnswer = { rows: [], changes: 0 };
+        for (const statement of mode === "read" ? dialect.native!.read(sql, values, most) : [native(sql, values)]) answer = await run(statement);
+        return answer;
+      },
+      true,
+    );
+  };
+
   return {
+    ...(dialect.native !== undefined && { text }),
     read: async (program) => {
       const connection = await connect();
       try {

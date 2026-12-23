@@ -6,7 +6,7 @@
 import fc from "fast-check";
 import { applyChanges, COLLECTION_NAMES, CONTAINER_SHAPES, FORMULA_TYPE, isLive, recordsIn, REF_TYPE, SHAPE_COLLECTION_NAMES, SHAPE_FORMS, type AddRecord, type Catalog, type CatalogRecord, type ChangeProblem, type ColumnRecord, type EditCollection, type SchemaChange, type ShapeCollection, type ShapeRecords, type Stamp } from "../src/catalog/index.js";
 import { SchemaChangeSchema } from "../src/types.js";
-import { placeOf, PREFIXES, sidesOf, valuesOf } from "./shapes.js";
+import { featureIn, placeOf, PREFIXES, sidesOf, valuesOf } from "./shapes.js";
 
 /** The kinds of a change. A change of a new kind fails the typecheck until the list has it. */
 export const OPS = Object.keys({
@@ -85,6 +85,8 @@ function newRecord(catalog: Catalog, { a, b, c }: Step, id: (prefix: string) => 
       return add(collection, { id: id("idx"), container, fields: own.slice(0, 1), kind: "value" });
     case "rules":
       return add(collection, { id: id("rul"), container, ...(c % 2 === 0 ? { field: own[0] } : {}), schema: c % 7 === 0 ? { type: "no type" } : { title: name } });
+    case "features":
+      return add(collection, { id: id("fea"), ...(featureIn(catalog, b, c) ?? { kind: "sequence" }) });
     case "relations":
       return add(collection, { id: id("rel"), cardinality: "one-to-many", ...(sidesOf(catalog, b, c) ?? { left: { container }, right: { container }, via: own[0] }) });
   }
@@ -104,6 +106,8 @@ function newValues(catalog: Catalog, collection: EditCollection, record: Catalog
       return { kind: "text", fields: own.slice(-2) };
     case "rules":
       return { field: null, schema: { title: `Rule ${n}` } };
+    case "features":
+      return (record as ShapeRecords["features"]).kind === "sequence" ? { sequence: { start: String(n) } } : { text: `(${n})` };
     case "relations":
       return { cardinality: "one-to-one" };
   }
