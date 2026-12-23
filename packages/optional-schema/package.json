@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/optional-schema",
-  "version": "0.74.0",
+  "version": "0.74.1",
   "description": "The entry /schema of @mark1russell7/optional as procedures, made from its types: the JSON Schema checks of draft 2020-12 with JSON inputs and a JSON output.",
   "keywords": [
     "optional",

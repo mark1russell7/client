@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/ps",
-  "version": "0.74.0",
+  "version": "0.74.1",
   "description": "The ps program of Linux and macOS as a typed procedure: the processes of the host as data, with ids, states, memory, time and command lines.",
   "keywords": [
     "ps",

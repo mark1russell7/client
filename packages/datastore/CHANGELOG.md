@@ -1,5 +1,14 @@
 # @procedures/datastore
 
+## 0.74.1
+
+### Patch Changes
+
+- @procedures/client@0.74.1
+  - @procedures/collections@0.74.1
+  - @procedures/mongo@0.74.1
+  - @procedures/media@0.74.1
+
 ## 0.74.0
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @procedures/pages
 
+## 0.74.1
+
+### Patch Changes
+
+- @procedures/datastore@0.74.1
+  - @procedures/access@0.74.1
+  - @procedures/client@0.74.1
+  - @procedures/media@0.74.1
+
 ## 0.74.0
 
 ### Patch Changes

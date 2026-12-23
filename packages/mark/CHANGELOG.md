@@ -1,5 +1,41 @@
 # @procedures/mark
 
+## 0.74.1
+
+### Patch Changes
+
+- Updated dependencies [17acd86]
+  - @procedures/shell@0.74.1
+  - @procedures/cli-run@0.74.1
+  - @procedures/lib@0.74.1
+  - @procedures/pnpm@0.74.1
+  - @procedures/peer@0.74.1
+  - @procedures/vitest@0.74.1
+  - @procedures/server@0.74.1
+  - @procedures/mcp-dev-tools@0.74.1
+  - @procedures/algebra@0.74.1
+  - @procedures/chaos@0.74.1
+  - @procedures/cli-kit@0.74.1
+  - @procedures/client@0.74.1
+  - @procedures/collections@0.74.1
+  - @procedures/fs@0.74.1
+  - @procedures/procedure@0.74.1
+  - @procedures/collections-graph@0.74.1
+  - @procedures/collections-summary-tree@0.74.1
+  - @procedures/collections-testing@0.74.1
+  - @procedures/files@0.74.1
+  - @procedures/market@0.74.1
+  - @procedures/optional@0.74.1
+  - @procedures/optional-read@0.74.1
+  - @procedures/optional-schema@0.74.1
+  - @procedures/package-id@0.74.1
+  - @procedures/predicates@0.74.1
+  - @procedures/proxy@0.74.1
+  - @procedures/quantity@0.74.1
+  - @procedures/rational@0.74.1
+  - @procedures/service@0.74.1
+  - @procedures/testkit@0.74.1
+
 ## 0.74.0
 
 ### Patch Changes
