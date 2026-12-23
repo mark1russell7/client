@@ -12,8 +12,7 @@
  */
 
 import { canonicalHash } from "@mark1russell7/rigor-generators";
-import { context, logs, SeverityNumber, type Attributes } from "@opentelemetry/api";
-import type { Logger, LogLevel } from "@procedures/client";
+import type { Logger } from "@procedures/client";
 import { StorageListeners } from "@procedures/collections";
 import { databaseHasTransactions, MongoDocumentStorage, watchStorageChanges, type StorageChangeHint, type StorageChangesWatch, type StorageTransactionWrite } from "@procedures/mongo";
 import type { Db, Document, MongoClient } from "mongodb";
@@ -25,7 +24,7 @@ import { CORE_DEFINITIONS, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contra
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { schemaOf } from "../contract/schema.js";
 import { copyOf } from "../copy.js";
-import { DATASTORE_ATTRIBUTES, DATASTORE_SCOPE, DATASTORE_WATCH_EVENT, errorTypeOf } from "../telemetry.js";
+import { watchLogged } from "../telemetry.js";
 
 /** The kind of the store, as `db.system.name` of the semantic conventions. */
 export const MONGO_SYSTEM = "mongodb";
@@ -194,30 +193,9 @@ function refusalOf(error: unknown): unknown {
   return error;
 }
 
-/** The severity of each level of the logger of a change watcher. */
-const SEVERITY: Readonly<Record<LogLevel, SeverityNumber>> = { debug: SeverityNumber.DEBUG, info: SeverityNumber.INFO, warn: SeverityNumber.WARN, error: SeverityNumber.ERROR };
-
-/**
- * This function gives the logger of a change watcher: a log record of OpenTelemetry for each line, in the context of the
- * caller. The record has the level, the count of tries and the class of an error. It has no text of the watcher, because that text names the collection.
- */
+/** This function gives the logger of a change watcher: a log record of OpenTelemetry for each line, with no text of the watcher. */
 export function watchLogger(): Logger {
-  return {
-    log: (level, _message, fields) => {
-      const attributes: Attributes = { [DATASTORE_ATTRIBUTES.system]: MONGO_SYSTEM, "procedures.datastore.watch.level": level };
-      if (typeof fields["attempt"] === "number") attributes["procedures.datastore.watch.attempt"] = fields["attempt"];
-      if (typeof fields["operationType"] === "string") attributes["procedures.datastore.watch.operation"] = fields["operationType"];
-      if (fields["error"] !== undefined) attributes[DATASTORE_ATTRIBUTES.errorType] = errorTypeOf(fields["error"]);
-      logs.getLogger(DATASTORE_SCOPE).emit({
-        eventName: DATASTORE_WATCH_EVENT,
-        severityNumber: SEVERITY[level],
-        severityText: level.toUpperCase(),
-        body: "The change watcher of a table logged a line.",
-        attributes,
-        context: context.active(),
-      });
-    },
-  };
+  return { log: (level, _message, fields) => watchLogged(MONGO_SYSTEM, level, fields) };
 }
 
 /** The writes of one collection in a batch, with the place of each write in the batch. */

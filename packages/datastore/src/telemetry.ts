@@ -37,10 +37,13 @@ export const DATASTORE_STORE_DURATION = "db.client.operation.duration";
 /** The name of the counter of the rows that the core reads from a store for its own work. */
 export const DATASTORE_CORE_ROWS = "procedures.datastore.core.rows";
 
+/** The name of the counter of the transactions that the SQL layer starts again after a conflict with a different transaction. */
+export const DATASTORE_SQL_RETRIES = "procedures.datastore.sql.retries";
+
 /** The event name of the log record of a failed call. */
 export const DATASTORE_FAILURE_EVENT = "procedures.datastore.failure";
 
-/** The event name of the log record of a line of a change watcher of the MongoDB adapter. */
+/** The event name of the log record of a line of a change watcher of an adapter. */
 export const DATASTORE_WATCH_EVENT = "procedures.datastore.watch";
 
 /** The event name of the log record of a refusal. */
@@ -314,6 +317,40 @@ export function datastoreTelemetry(system: string, isRefusal: (error: unknown) =
         context: context.active(),
       }),
   };
+}
+
+/** The severity of each level of a line of a change watcher. */
+const WATCH_SEVERITY: Readonly<Record<"debug" | "info" | "warn" | "error", SeverityNumber>> = { debug: SeverityNumber.DEBUG, info: SeverityNumber.INFO, warn: SeverityNumber.WARN, error: SeverityNumber.ERROR };
+
+/** The facts of a line of a change watcher: the count of tries, the kind of the event and the error. */
+export interface WatchFacts {
+  readonly attempt?: unknown;
+  readonly operationType?: unknown;
+  readonly error?: unknown;
+}
+
+/**
+ * This function gives the log record of a line of a change watcher, in the context of the caller. The record has the level, the count of
+ * tries and the class of an error. It has no text of the watcher, because that text can name a table.
+ */
+export function watchLogged(system: string, level: "debug" | "info" | "warn" | "error", { attempt, operationType, error }: WatchFacts): void {
+  const attributes: Attributes = { [DATASTORE_ATTRIBUTES.system]: system, "procedures.datastore.watch.level": level };
+  if (typeof attempt === "number") attributes["procedures.datastore.watch.attempt"] = attempt;
+  if (typeof operationType === "string") attributes["procedures.datastore.watch.operation"] = operationType;
+  if (error !== undefined) attributes[DATASTORE_ATTRIBUTES.errorType] = errorTypeOf(error);
+  logs.getLogger(DATASTORE_SCOPE).emit({
+    eventName: DATASTORE_WATCH_EVENT,
+    severityNumber: WATCH_SEVERITY[level],
+    severityText: level.toUpperCase(),
+    body: "The change watcher of a table logged a line.",
+    attributes,
+    context: context.active(),
+  });
+}
+
+/** This function counts one more try of a transaction of the SQL layer. `system` is the kind of the store. */
+export function sqlRetried(system: string): void {
+  instrument(DATASTORE_SQL_RETRIES, (meter) => meter.createCounter(DATASTORE_SQL_RETRIES, { unit: "{transaction}", description: "The transactions that the SQL layer starts again after a conflict with a different transaction." })).add(1, { [DATASTORE_ATTRIBUTES.system]: system });
 }
 
 /** The name of the counter of the messages of the live queries, by kind and side. */
