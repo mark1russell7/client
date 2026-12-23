@@ -31,10 +31,12 @@ import { catalogRows } from "../catalog/self.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter } from "../contract/adapter.js";
 import { CAPABILITIES, CAPABILITY_IDS, type CapabilityId, type CapabilityList } from "../contract/capabilities.js";
 import { openDatastore, type Datastore } from "../contract/datastore.js";
+import type { NativeRun } from "../contract/native.js";
 import { querySchemaOf } from "../contract/schema.js";
 import { DOCUMENT_PROOFS } from "./document-proofs.js";
 import { GRAPH_PROOFS } from "./graph-proofs.js";
 import { DEFINE_PROOFS } from "./define-proofs.js";
+import { FEATURE_PROOFS } from "./feature-proofs.js";
 import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row, TASKS, TO_CATALOG } from "./fixtures.js";
 import { fill, keepsRows, refused, rowsOf, set, type Proof, type Proofs } from "./proof.js";
 import { FILE_PROOFS, KEY_PROOFS } from "./shape-proofs.js";
@@ -66,7 +68,7 @@ export interface AdapterContractCase extends ContractCase {
 
 /** This function gives an adapter with a different capability list. Each method stays a method of the first adapter. */
 function withCapabilities(adapter: StoreAdapter, capabilities: CapabilityList): StoreAdapter {
-  const { readOnly, versionOf, run, select, takes, reshape, observe, keySpace, bucket, documents, graph } = adapter;
+  const { readOnly, versionOf, run, select, takes, reshape, observe, keySpace, bucket, documents, graph, features, native } = adapter;
   return {
     system: adapter.system,
     capabilities,
@@ -83,6 +85,8 @@ function withCapabilities(adapter: StoreAdapter, capabilities: CapabilityList): 
     ...(bucket && { bucket: bucket.bind(adapter) }),
     ...(documents && { documents: documents.bind(adapter) }),
     ...(graph && { graph: graph.bind(adapter) }),
+    ...(features && { features: features.bind(adapter) }),
+    ...(native && { native }),
     close: () => adapter.close(),
   };
 }
@@ -293,7 +297,7 @@ const PROOFS: Proofs = {
 };
 
 /** All proofs of the suite. */
-const ALL_PROOFS: Proofs = { ...PROOFS, ...DEFINE_PROOFS, ...KEY_PROOFS, ...FILE_PROOFS, ...DOCUMENT_PROOFS, ...GRAPH_PROOFS, ...SOURCE_PROOFS };
+const ALL_PROOFS: Proofs = { ...PROOFS, ...DEFINE_PROOFS, ...KEY_PROOFS, ...FILE_PROOFS, ...DOCUMENT_PROOFS, ...GRAPH_PROOFS, ...SOURCE_PROOFS, ...FEATURE_PROOFS };
 
 /** This function waits. A store of a server has its own clock, so only a real wait lets its time pass. */
 const wait = async (ms: number): Promise<void> => {
@@ -307,10 +311,12 @@ const filler =
     own === undefined ? fill(store, table, rows) : own(adapter, querySchemaOf(store.catalog).byName.get(table)!.record.stored, rows);
 
 /** This function makes a datastore for a case, and closes it at the end. */
-async function withStore(options: AdapterContractOptions, listOf: (adapter: StoreAdapter) => CapabilityList, body: (store: Datastore<Catalog>, adapter: StoreAdapter) => Promise<void>, catalog: Catalog = CONTRACT_CATALOG): Promise<void> {
+async function withStore(options: AdapterContractOptions, listOf: (adapter: StoreAdapter) => CapabilityList, body: (store: Datastore<Catalog>, adapter: StoreAdapter, runs: readonly NativeRun[]) => Promise<void>, catalog: Catalog = CONTRACT_CATALOG): Promise<void> {
   const adapter = await options.create(catalog);
+  const runs: NativeRun[] = [];
+  const native = { writes: true, record: (run: NativeRun): void => void runs.push(run) };
   try {
-    await body(openDatastore({ catalog, adapter: withCapabilities(adapter, listOf(adapter)), changes: TO_CATALOG }), adapter);
+    await body(openDatastore({ catalog, adapter: withCapabilities(adapter, listOf(adapter)), changes: TO_CATALOG, features: true, native }), adapter, runs);
   } finally {
     await adapter.close();
   }
@@ -336,14 +342,14 @@ function lineCase(options: AdapterContractOptions, capability: CapabilityId, rep
       withStore(
         options,
         (adapter) => goodLines(adapter, capability),
-        async (store, adapter) => {
+        async (store, adapter, runs) => {
           const { level } = store.capabilities[capability];
           let passed = false;
           try {
             if (level === "none") await proof?.lacks?.(store);
             else {
               assert.ok(proof?.has !== undefined, `the list says ${capability}: ${level}, and the datastore has no call that uses it. Name the level none`);
-              await proof.has(store, { adapter, pass: options.pass ?? wait, fill: filler(options, store, adapter) });
+              await proof.has(store, { adapter, pass: options.pass ?? wait, fill: filler(options, store, adapter), runs });
             }
             passed = true;
           } finally {

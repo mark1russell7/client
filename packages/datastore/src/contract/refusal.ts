@@ -14,11 +14,12 @@ import type { CapabilityId } from "./capabilities.js";
  * - `WRONG_MODEL`: a vector is not from the model of its index.
  * - `WRONG_INDEX`: a search has words for an index of vectors, or a vector for an index of words.
  * - `NO_CHANGE_LANGUAGE`: the datastore is open without the option `changes`.
- * - `READ_ONLY`: the call is a write, and the store is open for reads only or the source of the rows takes no such write.
+ * - `READ_ONLY`: the call is a write, and the store is open for reads only or the source of the rows takes no such write. It is also a write in a text that reads.
+ * - `NO_RIGHT`: the host did not give the right to change a feature or to use a text in the language of the store.
  * - `NO_DEFINITIONS`: the adapter has no reader of the definitions of its store.
  * - `OLD_DEFINITIONS`: the store does not have the definitions that the changes or the plan are for.
  */
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "WRONG_MODEL" | "WRONG_INDEX" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_RIGHT" | "WRONG_MODEL" | "WRONG_INDEX" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
 
 /** One problem of a row. The table and the column are ids of the catalog. For a key, a file or a document, `table` is its container and `row` is its name. */
 export interface RowProblem {
@@ -38,7 +39,7 @@ export class DatastoreRefusal extends Error {
   readonly code: DatastoreRefusalCode;
   /** A retry of the same call is refused again. */
   readonly retryable = false;
-  /** The capability that the call needs, for `NO_CAPABILITY` and `TOO_MANY_ROWS`. */
+  /** The capability that the call needs, for `NO_CAPABILITY`, `TOO_MANY_ROWS` and `NO_RIGHT`. */
   readonly capability?: CapabilityId;
   /** The problems of the rows, for `BAD_ROWS`. */
   readonly problems: readonly RowProblem[];

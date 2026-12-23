@@ -16,6 +16,8 @@ import type { GraphForm } from "../graph/form.js";
 import { graphAdapter, sqliteGraph } from "../graph/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import { sqliteAdapter } from "../sqlite/index.js";
+import type { StoreFeature } from "../contract/features.js";
+import { HAS_AUTHORIZER } from "../../test/authorizer.js";
 import { CONTRACT_CATALOG } from "./fixtures.js";
 import { adapterContract, capabilityTable, describeAdapterContract, type AdapterContractOptions } from "./index.js";
 
@@ -100,6 +102,15 @@ const graphWith = (edit: (graph: StoreGraph) => Partial<StoreGraph>, form: (form
   };
 };
 const GRAPH_LINES = CAPABILITY_IDS.filter((id) => id.startsWith("graph-"));
+
+/** This function changes an adapter of a SQLite file. The memory adapter keeps no feature of an SQL store. */
+const sqlWith = (lines: Partial<CapabilityList>, methods: (adapter: StoreAdapter) => Partial<StoreAdapter> = () => ({})): AdapterContractOptions["create"] => (catalog) => {
+  const adapter = sqliteAdapter({ catalog, now: () => clock.time });
+  return { ...adapter, capabilities: { ...adapter.capabilities, ...lines }, ...methods(adapter) };
+};
+
+/** This function makes a store that does not give some of its features. */
+const loses = (isLost: (feature: StoreFeature) => boolean): AdapterContractOptions["create"] => sqlWith({}, (adapter) => ({ features: async () => (await adapter.features!()).filter((feature) => !isLost(feature)) }));
 
 /** This function changes the documents of each container. */
 const documentsWith = (edit: (documents: StoreDocuments) => Partial<StoreDocuments>, form: (form: DocumentForm) => DocumentForm = (own) => own, lines: Partial<CapabilityList> = {}): (() => StoreAdapter) => () =>
@@ -271,6 +282,20 @@ const FALSE_LINES: readonly FalseLine[] = [
   ["nested", "the store has no method for a query of documents", () => changed({ nested: says("store") })],
   ["nested", "the store drops each document with an empty list", documentsWith((documents) => ({ query: (plan) => innerOnly(documents, plan) }), undefined, { nested: says("store") })],
   ["kept", "the datastore has no call for it", () => changed({ kept: says("store") })],
+  ["feature-table", "the store loses the tables", loses(({ kind }) => kind === "table")],
+  ["feature-view", "the store loses the views", loses(({ kind }) => kind === "view")],
+  ["feature-kept-view", "the store does not know it", sqlWith({ "feature-kept-view": says("store") })],
+  ["feature-check", "the store loses the checks", loses(({ kind }) => kind === "check")],
+  ["feature-generated", "the store loses the generated columns", loses(({ kind }) => kind === "generated")],
+  ["feature-sequence", "the store does not know it", sqlWith({ "feature-sequence": says("store") })],
+  ["feature-index", "the store loses the indexes of all rows", loses(({ kind, where }) => kind === "index" && where === undefined)],
+  ["feature-partial-index", "the store loses the indexes with a condition", loses(({ where }) => where !== undefined)],
+  ["feature-partition", "the store does not know it", sqlWith({ "feature-partition": says("store") })],
+  ["feature-trigger", "the store loses the triggers", loses(({ kind }) => kind === "trigger")],
+  ["feature-routine", "the store does not know it", sqlWith({ "feature-routine": says("store") })],
+  ["native-read", "the store does a write in a text that reads", sqlWith({}, ({ native }) => ({ native: { ...native!, read: native!.write } }))],
+  ["native-read", "the store has no session for a text", sqlWith({}, () => ({ native: undefined }) as unknown as Partial<StoreAdapter>), ["native-write"]],
+  ["native-write", "the store does not do the write", sqlWith({}, ({ native }) => ({ native: { ...native!, write: async () => ({ rows: [], changes: 1 }) } }))],
   ["explain", "the datastore has no call for it", () => changed({ explain: says("store") })],
 ];
 
@@ -280,7 +305,8 @@ describe("a false line of a capability list", () => {
     expect(CAPABILITY_IDS.filter((id) => !planted.has(id))).toEqual([]);
   });
 
-  it.each<FalseLine>(FALSE_LINES)("fails the case of %s: %s", async (capability, _why, create, more = []) => {
+  // The two lines of the texts need a store that has them, and SQLite has them only with its authorizer.
+  it.each<FalseLine>(FALSE_LINES.filter(([capability]) => HAS_AUTHORIZER || !capability.startsWith("native-")))("fails the case of %s: %s", async (capability, _why, create, more = []) => {
     const failed = await failures(create);
     // A wrong write or a wrong feed also breaks the collections, because each collection uses them.
     expect(Object.keys(failed).filter((name) => (CAPABILITY_IDS as readonly string[]).includes(name))).toEqual(CAPABILITY_IDS.filter((id) => id === capability || more.includes(id)));
@@ -340,6 +366,11 @@ describe("a store with fewer capabilities", () => {
   it.each(CAPABILITY_IDS.filter((id) => id !== "one-record").map((id) => [id]))("passes with the level none for %s, and for each line that is built on it", async (capability) => {
     const lines = CAPABILITY_IDS.filter((id) => builtOn(id).includes(capability)).map((id) => [id, says("none")]);
     expect(await failures(() => changed(Object.fromEntries(lines)))).toEqual({});
+  });
+
+  it.each(CAPABILITY_IDS.filter((id) => id.startsWith("feature-") || id.startsWith("native-")).map((id) => [id]))("passes on an SQL store with the level none for %s, and for each line that is built on it", async (capability) => {
+    const lines = CAPABILITY_IDS.filter((id) => builtOn(id).includes(capability)).map((id) => [id, says("none")]);
+    expect(await failures(sqlWith(Object.fromEntries(lines)))).toEqual({});
   });
 
   it.each([...GRAPH_LINES, "commit", "define-drop", "define-container"] as CapabilityId[])("passes on a graph store with the level none for %s, and for each line that is built on it", async (capability) => {

@@ -10,6 +10,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
 | `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
 | `./definition-text` | The definitions of a catalog as a text in GraphQL, SQL or JSON Schema, and the typed changes of a new text. |
+| `./duckdb` | An adapter that keeps the tables of a catalog in a DuckDB database, and reads Parquet, CSV and JSON files as tables. The caller gives an instance of `@duckdb/node-api`. |
 | `./etcd` | An adapter that keeps keys in etcd. It operates in Node.js. |
 | `./events` | An adapter that gives an event log as tables. It reads the log of `@procedures/eventlog`, or an other log with the same form. |
 | `./eventlog` | A source of a live query over the durable log of `@procedures/eventlog`. A reader resumes after a restart of the host. |
@@ -30,7 +31,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./s3` | An adapter that keeps files in a bucket with the S3 interface. It operates in Node.js, and it needs `@mark1russell7/backup` and `polite-crawler`. |
 | `./series` | An adapter that gives values over time as tables, for example the metrics of `@procedures/sink`. |
 | `./source` | The common part of the adapters of others: the import of their definitions, and the reads in pages. |
-| `./sql` | The SQL layer of the three SQL adapters, for an adapter of a different SQL store. |
+| `./sql` | The SQL layer of the SQL adapters, for an adapter of a different SQL store. |
 | `./sqlite` | An adapter that keeps the tables and the keys of a catalog in one SQLite file. It operates in Node.js, and it needs `@mark1russell7/sqlite`. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
 
@@ -282,7 +283,7 @@ A container of each other shape has its data next to the tables, or in a store o
 | `./mongo` | Yes | No | No | Yes | No |
 | `./graph` | Yes | No | No | No | Yes |
 | `./sqlite` | Yes | Yes | No | No | No |
-| `./postgres`, `./mysql` | Yes | No | No | No | No |
+| `./postgres`, `./mysql`, `./duckdb` | Yes | No | No | No | No |
 | `./redis`, `./etcd` | No | Yes | No | No | No |
 | `./folder`, `./s3` | No | No | Yes | No | No |
 
@@ -689,6 +690,86 @@ The contract tests pass on Postgres 14 and 18, MySQL 8.0 and 8.4, and MariaDB 10
 - `openSqlAdapter` makes the adapter from the dialect, the driver, the catalog and the capability list.
 
 A test of the package has a second dialect with different quotes, marks, types and link checks. It passes the contract tests with no change of the layer.
+
+## A DuckDB database
+
+DuckDB is a store for large totals. Install `@duckdb/node-api` next to this package: the adapter does not import it.
+
+```ts
+import { DuckDBInstance } from "@duckdb/node-api";
+import { duckdbAdapter } from "@procedures/datastore/duckdb";
+
+const instance = await DuckDBInstance.create("sales.duckdb");
+const adapter = await duckdbAdapter({
+  catalog,
+  instance,
+  files: { visits: { format: "parquet", paths: ["visits/*.parquet"], id: "visit" } },
+});
+```
+
+- The option `files` has the files of a table, by the stored name of the table. The format is `parquet`, `csv` or `json`.
+- A file table is a view on its files, so a query reads the files with no import. A write to it gives the code `READ_ONLY`.
+- Each column of the catalog has its stored name in the files. Without `id`, the id of a row is its number.
+- DuckDB reads paths. A folder store or a bucket keeps a file in chunks, so copy the file to a path before the query.
+- The core holds the links and the unique values. Thus a table with a key and more than 10,000 rows takes no write.
+- The adapters of one instance write one after the other. One process at a time can open a database file for writes.
+- The adapter has no feed and no features. `DUCKDB_CAPABILITIES` gives the reason of each line.
+
+The contract tests pass on DuckDB in CI.
+
+## The features of an SQL store
+
+An SQL store has more than tables. The collection `features` of a catalog has one record for each such definition.
+
+| Kind | SQLite | Postgres | MySQL | MariaDB |
+| --- | --- | --- | --- | --- |
+| `view`, `check`, `generated`, `index`, `trigger`, `table` | Yes | Yes | Yes | Yes |
+| `kept-view` | No | Yes | No | No |
+| `sequence` | No | Yes | No | Yes |
+| `partition` | No | Yes | Yes | Yes |
+| `routine` | No | Yes | Yes | Yes |
+
+A partial index is an `index` with a condition in `where`. MySQL and MariaDB have none.
+
+```ts
+const store = openDatastore({ catalog, adapter, changes: schemaAlgebra("shop"), features: true });
+
+const features = await store.features();
+await store.change([{ op: "set-records", features }]);
+```
+
+- `store.features()` reads the definitions of the store. A definition that the catalog has keeps its id and its name.
+- The core reads the kind, the table, the names, the event, the condition and the numbers of a sequence. The other words stay in `text`, and `dialect` names the store that reads them.
+- An export is a change that adds the records to a different store. The adapter makes each feature after the features that it uses.
+- A store that cannot have a kind refuses the change with the code `NO_CAPABILITY` and the reason of its line `feature-*`.
+- A text with the dialect of a different store is a refusal. No program translates it.
+- A feature is a program in the store, so the host gives the right with `features: true`. Without it, the code is `NO_RIGHT`.
+- A change of a view drops the view and its users, and makes them again. A table, a partition or a sequence with rows stays.
+
+The features do not have the owners, the rights, the comments, the types and the events of a store. They do not have the state of a stopped trigger or the `sql_mode` of a routine.
+
+## A text in the language of the store
+
+```ts
+const store = openDatastore({ catalog, adapter, native: { record: (run) => runs.push(run), writes: true } });
+
+await store.native.read("SELECT kind, count(*) AS n FROM plants WHERE height > ? GROUP BY kind", { values: [10], by: "ada" });
+
+const first = await store.native.write("DELETE FROM drafts"); // { done: false, confirm: "..." }
+await store.native.write("DELETE FROM drafts", { confirm: first.confirm }); // { done: true, changes: 3, ... }
+```
+
+- A text needs the option `native` of the host. Without it, the code is `NO_RIGHT`.
+- A read has a session that reads only, and the store itself refuses a write in it. The code is `READ_ONLY`. For some writes, the error of the store comes as it is.
+- MySQL and MariaDB get only a text that starts with a known word. A procedure or a block can stop a read-only transaction, so the adapter does not send one to a session that reads.
+- A write needs `writes: true` and a second call with the confirm text. A different text or value needs a new confirm text.
+- `record` gets each run: the time, the caller, the text, the values, the outcome, the count of the rows and the duration. A write also has a record before it starts. When `record` fails, the run fails.
+- An answer has 1,000 rows by default, and 10,000 at most. `more` tells that the text has more rows.
+- The store holds its own rules for a write. The rules of the core do not check it.
+- A read can use each table and each function that the user of the database can use. Give the pool a user with few rights.
+
+`native-read` and `native-write` are lines of the capability list. The SQL adapters have them. SQLite needs Node.js 24.10 or later for them.
+An older Node.js cannot hold a text to reads. The two lines have the level `none` there, and the code is `NO_CAPABILITY`.
 
 ## A MongoDB database
 
@@ -1318,6 +1399,12 @@ const { findings } = await runDifferential([tableContender("SQLite", (catalog) =
 
 An adapter has only the differences of its store. The common part of each group is a family: keys, files, documents, graphs, the systems of others, and the SQL products. The test `src/adapter-size.test.ts` names the files of each family, and it prints one row for each adapter. It fails for an adapter that is larger than its budget, and for one that repeats code of its family.
 
+### The speed of a store
+
+The workflow `store-speed.yml` compares a read, a write and a page of a list with the driver of the store, on SQLite and on MongoDB. The limit is the extra time of one call. `bench/driver-cases.ts` has the limits.
+
+Each run also has an arm with a planted delay. A gate that does not see the delay gives no pass. A start of the workflow with `plant` puts the delay in the datastore, and the gate must fail.
+
 ## The procedures
 
 | Procedure | Input | What it does |
@@ -1364,6 +1451,9 @@ An adapter has only the differences of its store. The common part of each group 
 | `datastore.explain` | `{ store, query }` | It gives `{ ok, system, columns, steps, conditions }`: the plan of a query. A step that no program does gives the code `NO_CAPABILITY`, the capability and the reason. |
 | `datastore.file.list` | `{ store, table, row, column }` | It gives `{ ok, files, missing }`: the name, the type, the size and the state of each file of a cell. |
 | `datastore.file.read` | `{ store, table, row, column, document, offset, length }` | It gives `{ ok, type, size, offset, base64 }`: at most 4 MiB of a file of a cell. |
+| `datastore.feature.list` | `{ store }` | It gives `{ ok, features }`: the features of an SQL store as records. |
+| `datastore.native.read` | `{ store, text, values, limit }` | It gives `{ ok, rows, more }` for a text in the language of the store. A write in it is a refusal. |
+| `datastore.native.write` | `{ store, text, values, limit, confirm }` | Without `confirm`, it changes nothing and gives the confirm text. With it, it gives `{ ok, done, rows, more, changes }`. |
 | `datastore.migration.plan` | `{ store, changes }` | It gives `{ ok, plan }` or `{ ok, problems }`. It changes nothing. |
 | `datastore.migration.run` | `{ store, plan, atStop }` | It gives `{ ok, run }`: the state of the store after the run. A plan of old definitions gives the code `OLD_DEFINITIONS`. |
 | `datastore.query.bind` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the stored form of a `query/1` document, with ids in the place of names. |
@@ -1402,7 +1492,8 @@ const module = createDatastoreModule({
 ```
 
 - The option `openStoreOf` gives an open store for a caller and a use. The use `define` is a change of the definitions, and the uses `read` and `write` name the container.
-- Without the option, `datastore.store.change`, `datastore.document.*`, `datastore.graph.*`, `datastore.key.*` and `datastore.bucket.*` open no store. The two pure procedures of the mapping need none. `storeOf` alone gives no caller a write.
+- The uses `features`, `native-read` and `native-write` are for the full store. The option `callerOf` gives the caller for the record of a run.
+- Without the option, `datastore.store.change`, `datastore.document.*`, `datastore.graph.*`, `datastore.key.*`, `datastore.bucket.*`, `datastore.feature.*` and `datastore.native.*` open no store. The two pure procedures of the mapping need none. `storeOf` alone gives no caller a write.
 - A refused change gives `{ ok: false, code }`. The code `PROBLEMS` has the problems in words, and the first 100 rows or documents with a problem.
 
 ### A large file
@@ -1446,7 +1537,7 @@ The name of a span of a call to the store is the operation and the id of the tab
 
 | Metric | What it holds |
 | --- | --- |
-| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `search`, `explain`, `change`, `check`, `definitions` and `path`. A `check` is a change with `dryRun`. |
+| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `search`, `explain`, `change`, `check`, `definitions`, `features`, `native-read`, `native-write` and `path`. A `check` is a change with `dryRun`. |
 | `db.client.operation.duration` | The duration of each call to the store. |
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 
@@ -1457,6 +1548,8 @@ An error of the feed of a service gives one log record with the class of the err
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
 
 The span of `datastore.store.change` has the count of the written records of the catalog, or the count of the problems. The spans of `datastore.document.*` have the count of the documents, the rows or the indexes. The spans of the mapping have the count of the documents, the tables or the problems. The spans of `datastore.graph.*` have the count of the nodes or edges. The spans of `datastore.key.*` have the count of the keys. The spans of `datastore.bucket.*` have the count of the files, and a read or a put has also the count of the bytes.
+
+The spans of `datastore.feature.list` and `datastore.native.*` have the count of the features or the rows. The text and its values are only in the record of the host.
 
 The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
 

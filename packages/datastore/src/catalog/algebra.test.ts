@@ -194,7 +194,7 @@ describe("the words of a change", () => {
         for (const [n, change] of changes.entries()) {
           const words = changeText(change, after[n - 1] ?? before);
           expect(words).toMatch(/^(Add|Rename|Change|Move|Drop|Restore|Write) /);
-          expect(words).not.toMatch(/(tbl|col|lnk|nsp|ctr|fld|key|idx|rul|rel)-/);
+          expect(words).not.toMatch(/(tbl|col|lnk|nsp|ctr|fld|key|idx|rul|rel|fea)-/);
         }
       }),
       { seed: seedOf("datastore algebra: words"), numRuns: 100 },

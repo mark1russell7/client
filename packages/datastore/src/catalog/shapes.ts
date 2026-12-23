@@ -198,6 +198,103 @@ export interface RelationRecord extends CatalogRecord {
   readonly cardinality: Cardinality;
 }
 
+/** The kinds of a feature: the definitions that an SQL store has next to its plain tables. */
+export const FEATURE_KINDS = ["table", "view", "kept-view", "check", "generated", "sequence", "index", "partition", "trigger", "routine"] as const;
+
+/** The kind of a feature. */
+export type FeatureKind = (typeof FEATURE_KINDS)[number];
+
+/** The numbers of a sequence. Each one is a text of digits, because a store counts to larger numbers than JSON has. */
+export interface SequenceNumbers {
+  readonly start?: string;
+  readonly step?: string;
+  readonly least?: string;
+  readonly most?: string;
+  /** The count of the numbers that a session takes at one time. */
+  readonly cache?: string;
+  /** This field is `true` when the sequence starts again after its last number. */
+  readonly cycle?: boolean;
+}
+
+/** The fields of a feature that only some kinds have. `FEATURE_FORMS` tells which kind permits each one. */
+export interface FeatureParts {
+  /** The words between `CREATE` and the word of the kind, for example `VIRTUAL`. */
+  readonly head?: string;
+  /** The words after the readable parts, for example `NOT ENFORCED` of a check. */
+  readonly options?: string;
+  /** The type of a generated column or of a sequence, in the words of the store. */
+  readonly type?: string;
+  /** For a generated column: `true` when the store keeps the value, and `false` when a read calculates it. */
+  readonly kept?: boolean;
+  /** For an index: `true` when it holds each value one time. */
+  readonly unique?: boolean;
+  /** For an index: the condition of its rows. An index with a condition is a partial index. */
+  readonly where?: string;
+  /** For a trigger: the words between its name and its table, for example `AFTER INSERT`. */
+  readonly event?: string;
+  /** For a sequence: its numbers. */
+  readonly sequence?: SequenceNumbers;
+  /** For a routine: a function or a procedure. */
+  readonly routine?: "function" | "procedure";
+  /** For a routine: the types of its arguments. Two routines can have one name and different arguments. */
+  readonly arguments?: string;
+  /** For a check and a generated column: the place in the list of its table. */
+  readonly position?: number;
+}
+
+/**
+ * One feature of an SQL store: a view, a check, a trigger or a different definition. The core reads the fields of
+ * `FeatureParts`. A part that the core cannot read stays in `text`, in the words of the store that `dialect` names.
+ */
+export interface FeatureRecord extends CatalogRecord, FeatureParts {
+  readonly kind: FeatureKind;
+  /** The id of the table record, or of the feature with the rows, that the feature is a part of. */
+  readonly container?: string;
+  readonly name: string;
+  /** The name in the store. It does not change. */
+  readonly stored: string;
+  /** The kind of the store that reads the texts, for example `sqlite`. A feature with no text does not need it. */
+  readonly dialect?: string;
+  /** The words after the name and the readable parts. For a check and a generated column, it is the expression. */
+  readonly text?: string;
+}
+
+/** What one kind of a feature permits. */
+export interface FeatureForm {
+  /** `needs`: the feature is a part of a table or a view. `none`: it is on its own. */
+  readonly owner: "needs" | "none";
+  /** The fields of `FeatureParts` that the kind permits. */
+  readonly parts: readonly (keyof FeatureParts)[];
+  /** The fields that a record of the kind has. */
+  readonly needs: readonly ("text" | keyof FeatureParts)[];
+}
+
+/** What each kind of a feature permits. A new kind is a new line. */
+export const FEATURE_FORMS: Readonly<Record<FeatureKind, FeatureForm>> = {
+  "table": { owner: "none", parts: ["head"], needs: ["text"] },
+  "view": { owner: "none", parts: ["head"], needs: ["text"] },
+  "kept-view": { owner: "none", parts: ["head"], needs: ["text"] },
+  "check": { owner: "needs", parts: ["options", "position"], needs: ["text"] },
+  "generated": { owner: "needs", parts: ["type", "kept", "options", "position"], needs: ["text"] },
+  "sequence": { owner: "none", parts: ["type", "sequence"], needs: [] },
+  "index": { owner: "needs", parts: ["head", "unique", "where"], needs: ["text"] },
+  "partition": { owner: "needs", parts: [], needs: ["text"] },
+  "trigger": { owner: "needs", parts: ["head", "event"], needs: ["event", "text"] },
+  "routine": { owner: "none", parts: ["head", "routine", "arguments"], needs: ["routine", "text"] },
+};
+
+/** The names of the fields that only some kinds of a feature have. */
+export const FEATURE_PARTS: readonly (keyof FeatureParts)[] = ["head", "options", "type", "kept", "unique", "where", "event", "sequence", "routine", "arguments", "position"];
+
+/** The kinds of a feature with rows. A check, an index or a trigger can be a part of one. */
+export const FEATURES_WITH_ROWS: readonly FeatureKind[] = ["table", "view", "kept-view"];
+
+/**
+ * This function gives a key for the place of the name of a feature. The key has its kind, its owner and the arguments of a routine.
+ * So a check of one table has no problem with a check of a different table.
+ */
+export const featurePlace = ({ kind, container, arguments: types }: Pick<FeatureRecord, "kind" | "container" | "arguments">): string => JSON.stringify([kind, container ?? "", types ?? ""]);
+
 /** The record of each collection of the shapes. */
 export interface ShapeRecords {
   readonly namespaces: NamespaceRecord;
@@ -207,6 +304,7 @@ export interface ShapeRecords {
   readonly indexes: IndexRecord;
   readonly rules: RuleRecord;
   readonly relations: RelationRecord;
+  readonly features: FeatureRecord;
 }
 
 /** A collection of the shapes. */
@@ -221,6 +319,7 @@ export const SHAPE_COLLECTIONS: Readonly<Record<ShapeCollection, string>> = {
   indexes: "index",
   rules: "rule",
   relations: "relation",
+  features: "feature",
 };
 
 /** The names of the collections of the shapes, in the order of a catalog. */
@@ -237,7 +336,7 @@ export interface CatalogRecords extends ShapeRecords {
 export type CollectionName = keyof CatalogRecords;
 
 /** The names of all collections of a catalog, in their order. */
-export const COLLECTION_NAMES: readonly CollectionName[] = ["tables", "columns", "links", "namespaces", "containers", "fields", "keys", "indexes", "rules", "relations"];
+export const COLLECTION_NAMES: readonly CollectionName[] = ["tables", "columns", "links", "namespaces", "containers", "fields", "keys", "indexes", "rules", "relations", "features"];
 
 /** This function gives the records of one collection. A collection that the catalog does not have is empty. */
 export function recordsIn<K extends CollectionName>(catalog: Catalog, collection: K): readonly CatalogRecords[K][] {

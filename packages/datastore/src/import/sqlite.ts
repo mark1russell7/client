@@ -80,7 +80,7 @@ function readTable(db: SqliteReads, stored: string): StoreContainerDefinition {
     if (origin === "pk") continue;
     const parts = rows<{ readonly name: string | null; readonly key: number }>("index_xinfo", name).filter(({ key }) => key === 1);
     if (partial === 1 || parts.some((part) => part.name === null)) {
-      notes.push(`The index ${name} has a filter or an expression, and a catalog cannot hold it`);
+      notes.push(`The index ${name} has a filter or an expression, so it is a feature of the store`);
       continue;
     }
     const paths = parts.map((part): FieldPath => [part.name!]);

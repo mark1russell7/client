@@ -125,6 +125,23 @@ describe("the adapter", () => {
     await adapter.close();
   });
 
+  it("reads the features and does the text of a person with its schema as the place of each name", async () => {
+    const { pool, texts, queries, clients } = fakePool(({ text }) => (text === "UPDATE a" ? { rowCount: 2 } : text.includes("pg_get_viewdef") ? { rows: [{ text: "CREATE VIEW names AS SELECT 1" }] } : {}));
+    const adapter = await postgresAdapter({ catalog: CONTRACT_CATALOG, pool, schema: "garden" });
+    queries.length = 0;
+    expect(await adapter.features!()).toEqual([{ kind: "view", stored: "names", text: "AS SELECT 1" }]);
+    const placeAt = (all: readonly string[]): number => all.findIndex((text) => text.includes("garden"));
+    expect([texts()[0], texts().at(-1)]).toEqual([expect.stringMatching(/^BEGIN/), "COMMIT"]);
+    expect(placeAt(texts())).toBeGreaterThan(0);
+    expect(placeAt(texts())).toBeLessThan(texts().findIndex((text) => text.includes("pg_get_viewdef")));
+    queries.length = 0;
+    expect(await adapter.native!.write("UPDATE a", [], 11)).toEqual({ rows: [], changes: 2 });
+    expect(texts()).toEqual(["BEGIN", expect.stringContaining("garden"), "UPDATE a", "COMMIT"]);
+    // The text can change the settings of its session, so the pool does not get the connection back.
+    expect(clients.at(-1)!.released).toEqual([true]);
+    await adapter.close();
+  });
+
   it("closes the connection of a read that got no answer in time, because the answer can come later", async () => {
     let error: Error | undefined;
     const { pool, clients } = fakePool(() => {

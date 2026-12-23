@@ -13,6 +13,8 @@ export * from "./definition-text/procedure-schemas.js";
 export { DEFINITION_LANGUAGES, type DefinitionLanguage } from "./definition-text/languages.js";
 export * from "./graphql-face/procedure-schemas.js";
 export type { GraphqlHost } from "./graphql-face/procedures.js";
+export * from "./native/procedure-schemas.js";
+export type { CallerOf } from "./native/procedures.js";
 export type { OpenHostStore, OpenStoreHost, OpenStoreUse } from "./document/procedures.js";
 export * from "./owner-types.js";
 export type { OwnerHostOptions } from "./owner.js";

@@ -7,6 +7,7 @@ import type { DatastoreRow, StoreAdapter } from "../contract/adapter.js";
 import { builtOn, type CapabilityId } from "../contract/capabilities.js";
 import type { Datastore } from "../contract/datastore.js";
 import type { DatastoreWrite } from "../contract/operations.js";
+import type { NativeRun } from "../contract/native.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 
 /** What a proof gets with its open datastore. */
@@ -14,6 +15,8 @@ export interface ProofContext {
   readonly adapter: StoreAdapter;
   /** This function lets a time in milliseconds pass for the store. */
   readonly pass: (ms: number) => Promise<void>;
+  /** The records of the texts in the language of the store. */
+  readonly runs: readonly NativeRun[];
   /** This function gives rows to a table. A system that takes no write gets them in its own way. */
   readonly fill: (table: string, rows: readonly DatastoreRow[]) => Promise<void>;
 }

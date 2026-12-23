@@ -6,7 +6,10 @@
  */
 
 import { FORMULA_TYPE, REF_TYPE } from "../catalog/records.js";
-import type { SqlStatement } from "./program.js";
+import type { StoreFeature } from "../contract/features.js";
+import type { FeatureLine } from "../contract/definition-lines.js";
+import type { SqlMarks } from "./features/tokens.js";
+import type { SqlCell, SqlProgram, SqlStatement } from "./program.js";
 
 /** The kind of a stored cell. An `id` is the id of a row or a link to one. */
 export type SqlKind = "id" | "text" | "number" | "yes-no" | "json";
@@ -25,9 +28,9 @@ export interface SqlType {
   readonly name?: string;
 }
 
-/** An object of the store that has a name: an index, a foreign key, a trigger, a function or a schema. */
+/** An object of the store that has a name: an index, a foreign key, a trigger, a function, a schema or a sequence. */
 export interface SqlObject {
-  readonly kind: "index" | "key" | "trigger" | "function" | "schema";
+  readonly kind: "index" | "key" | "trigger" | "function" | "schema" | "sequence";
   readonly name: string;
   /** The statement that makes the object. */
   readonly sql: string;
@@ -84,6 +87,36 @@ export interface SqlConversions {
   readonly cast: (sql: string, to: SqlKind) => string;
 }
 
+/** The features of a product: how the adapter reads them, and the differences of their statements. */
+export interface SqlFeatures {
+  /** The marks that change how a text is read. */
+  readonly marks: SqlMarks;
+  /** The reason for each kind of a feature that the product does not have. */
+  readonly without: Readonly<Partial<Record<FeatureLine, string>>>;
+  /** The word of `ALTER TABLE … DROP` for a check. */
+  readonly dropCheck: "CHECK" | "CONSTRAINT";
+  /** True: a trigger has its name in its table, and a drop names the table. */
+  readonly triggerOfTable: boolean;
+  /** The statements before the features are read or made. They give the texts their schema, for one transaction. */
+  readonly place: readonly SqlStatement[];
+  /** This function gives the statement of the text of a feature, in the way that the driver takes one definition. */
+  readonly make: (text: string) => SqlStatement;
+  /** This function reads each feature of the store. `owned` has the stored names of the tables of the catalog. */
+  readonly read: (owned: ReadonlySet<string>) => SqlProgram<readonly StoreFeature[]>;
+}
+
+/** The sessions of a product for a text of a person. */
+export interface SqlNative {
+  /** The words of the capability line: how the store holds a text to reads. */
+  readonly how: string;
+  /** The session that the store holds to reads. */
+  readonly reads: SqlFrame;
+  /** This function gives the statements of a read. The last one gives the rows, and `most` is the most rows that it gives. */
+  readonly read: (text: string, values: readonly SqlCell[], most: number) => readonly SqlStatement[];
+  /** This function tells if the store refused a write in a session of reads. */
+  readonly isWrite: (error: unknown) => boolean;
+}
+
 /** The record of a dialect. */
 export interface SqlDialect {
   /** The kind of the store, as `db.system.name` of the semantic conventions. */
@@ -106,8 +139,11 @@ export interface SqlDialect {
   /** The most parameters that the adapter puts in one read. */
   readonly parameters: number;
   readonly references: {
-    /** A key is a part of the definition of its column, or a constraint of the table. */
-    readonly form: "inline" | "constraint";
+    /**
+     * A key is a part of the definition of its column, or a constraint of the table. `none`: the tables have no key and no index, and
+     * the core holds the links and the unique values. The capability list must tell it.
+     */
+    readonly form: "inline" | "constraint" | "none";
     /** The text after the action, for example for a check at the commit. */
     readonly suffix: string;
     /** `commit`: the store checks the keys at the end of the transaction. `write`: it checks them at each write. */
@@ -141,6 +177,10 @@ export interface SqlDialect {
   readonly writes: SqlFrame;
   /** The frame of a change of the definitions. Its lock keeps a second program out. */
   readonly definitions: SqlFrame;
+  /** The features of the product. A dialect with no such record keeps tables only. */
+  readonly features?: SqlFeatures;
+  /** The sessions for a text of a person. A dialect with no such record takes no text. */
+  readonly native?: SqlNative;
   /** The fault of an error of the driver, or nothing. */
   readonly faultOf: (error: unknown) => SqlFault | undefined;
 }

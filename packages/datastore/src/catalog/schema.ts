@@ -70,7 +70,7 @@ const tableId = z.string().regex(ID_PATTERNS.tables);
 const columnId = z.string().regex(ID_PATTERNS.columns);
 const linkId = z.string().regex(ID_PATTERNS.links);
 /** The id of a record of each collection. */
-const ANY_ID = /^(tbl|col|lnk|nsp|ctr|fld|key|idx|rul|rel)-[a-z0-9]{10}$/;
+const ANY_ID = /^(tbl|col|lnk|nsp|ctr|fld|key|idx|rul|rel|fea)-[a-z0-9]{10}$/;
 const newName = name("The new name that a person sees");
 const program = document("For a formula: its program, with ids in the place of names").optional();
 const result = z.string().optional().describe("For a formula: the type of its result");

@@ -14,7 +14,7 @@ export function searchCases(create: (catalog: Catalog) => StoreAdapter | Promise
     const store = openDatastore({ catalog: catalog!, adapter });
     try {
       expect(adapter.capabilities[capability].level).toBe("core");
-      await has!(store as Parameters<NonNullable<typeof has>>[0], { adapter, pass: async () => undefined, fill: (table, rows) => fill(store, table, rows) });
+      await has!(store as Parameters<NonNullable<typeof has>>[0], { adapter, pass: async () => undefined, fill: (table, rows) => fill(store, table, rows), runs: [] });
     } finally {
       await store.close();
     }

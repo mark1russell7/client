@@ -65,6 +65,7 @@ const START: readonly SchemaChange[] = [
   { op: "add-record", collection: "rules", record: { id: "rul-price00000", container: "ctr-orders0000", name: "a price", field: "fld-price00000", schema: { minimum: 0 } } },
   { op: "add-record", collection: "relations", record: { id: "rel-buyer00000", name: "buyer", left: { container: "tbl-people0000" }, right: { container: "ctr-orders0000" }, via: "fld-buyer00000", cardinality: "one-to-many" } },
   { op: "add-record", collection: "relations", record: { id: "rel-knows00000", name: "knows", left: { container: "ctr-friends000", part: "fld-person0000" }, right: { container: "ctr-friends000", part: "fld-person0000" }, via: "fld-knows00000", cardinality: "many-to-many" } },
+  { op: "add-record", collection: "features", record: { id: "fea-adults0000", kind: "view", name: "adults", text: "AS SELECT 1", dialect: "sqlite" } },
 ];
 const STORE = apply(CONTRACT_CATALOG, START);
 

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { TABLE_FILE } from "../test/capability-table.js";
 import { CAPABILITY_IDS, type CapabilityList } from "./contract/index.js";
+import { DUCKDB_CAPABILITIES } from "./duckdb/index.js";
 import { EVENT_CAPABILITIES } from "./events/index.js";
 import { GRAPH_CAPABILITIES } from "./graph/index.js";
 import { GRAPHQL_CAPABILITIES } from "./graphql/index.js";
@@ -29,6 +30,7 @@ const LISTS: Readonly<Record<string, CapabilityList>> = {
   "Postgres": POSTGRES_CAPABILITIES,
   "MySQL": MYSQL_CAPABILITIES,
   "MariaDB": MARIADB_CAPABILITIES,
+  "DuckDB": DUCKDB_CAPABILITIES,
   "Redis": REDIS_CAPABILITIES,
   "etcd": ETCD_CAPABILITIES,
   "Folder": FOLDER_CAPABILITIES,

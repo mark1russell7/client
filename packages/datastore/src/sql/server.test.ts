@@ -10,6 +10,7 @@ import type { Catalog } from "../catalog/records.js";
 import type { StoreAdapter, StoreChange, StoreWrite } from "../contract/index.js";
 import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row } from "../testing/fixtures.js";
 import { DATASTORE_ATTRIBUTES, DATASTORE_SQL_RETRIES, DATASTORE_WATCH_EVENT } from "../telemetry.js";
+import type { SqlNative } from "./dialect.js";
 import { openSqlAdapter, read, refusalOf, serverDriver, TRANSACTION_TRIES, type SqlConnection, type SqlDialect, type SqlDriver, type SqlFault, type SqlNote } from "./index.js";
 
 /** An error of the store with the fault of the test. */
@@ -109,6 +110,18 @@ describe("a transaction", () => {
     await expect(setPerson(adapter)).rejects.toThrow("the store stopped the statement");
     expect(faults.released).toEqual([true]);
     pool.db.exec("ROLLBACK");
+    await adapter.close();
+  });
+});
+
+describe("a text of a person", () => {
+  it("uses its connection one time, because its session can hold the next work to reads. This is also so when the store refuses the text", async () => {
+    const reads: SqlNative = { how: "the test holds the session to reads", reads: { begin: [], end: [], fail: [] }, read: (sql, values) => [read(sql, values)], isWrite: () => true };
+    const { adapter, faults } = await open({ dialect: { ...dialect, native: reads } });
+    expect(await adapter.native!.read("SELECT 1 AS n", [], 11)).toMatchObject({ rows: [{ n: 1 }] });
+    await expect(adapter.native!.read("SELECT no_column", [], 11)).rejects.toBeDefined();
+    await expect(adapter.native!.write("DELETE FROM no_table", [], 11)).rejects.toBeDefined();
+    expect(faults.released).toEqual([true, true, true]);
     await adapter.close();
   });
 });
