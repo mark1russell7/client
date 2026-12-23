@@ -15,7 +15,14 @@ export interface FileInfo {
   readonly size: number;
   /** The version of the file. Each write gives a new one. */
   readonly version: string;
+  /** The time of the write, as an ISO 8601 text in UTC. A store with no clock does not give it. */
+  readonly time?: string;
+  /** The words that a caller gave with the file, for example the row that it belongs to. */
+  readonly metadata?: FileMetadata;
 }
+
+/** The metadata of a file: a text for each name. */
+export type FileMetadata = Readonly<Record<string, string>>;
 
 /** The bytes of a file from `start`, and before `end`. */
 export interface FileRange {
@@ -42,6 +49,8 @@ export interface FilePutOptions extends ExpectedOptions {
   readonly type: string;
   /** The time in seconds after which the store has no such file. The default is the time limit of the container. */
   readonly seconds?: number | undefined;
+  /** The metadata of the file. A query on the files of the container reads it. */
+  readonly metadata?: FileMetadata | undefined;
 }
 
 /** The options of a delete of a file. */
@@ -72,6 +81,8 @@ export const STREAM_BYTES: number = 4 * 1024 * 1024;
 
 /** The files of one container in a store. The core checks each call before the store gets it. */
 export interface StoreBucket {
+  /** This field is `true` when the store keeps the metadata of a file. Without it, a write with metadata is refused. */
+  readonly metadata?: true;
   /** This method gives a file, or nothing. A range after the end of the file gives fewer bytes. */
   get(name: string, options: FileGetOptions): Promise<FileContent | undefined>;
   /**
@@ -195,14 +206,15 @@ export function bucketOf({ record, source, need, level, read, write }: Container
       };
       return { info, chunks: chunks() };
     },
-    put: (name, bytes, { type, seconds, expectedVersion }) =>
+    put: (name, bytes, { type, seconds, metadata, expectedVersion }) =>
       write("put", () => {
         const own = checked(name, type);
         const time = secondsOf(own, name, seconds);
         if (time !== undefined) need("file-expiry");
         const keep = own.versions ?? 1;
         if (keep > 1) need("file-versions");
-        const options = { type, keep, ...expected(expectedVersion), ...(time === undefined ? {} : { seconds: time }) };
+        if (metadata !== undefined && source.metadata !== true) refuseEntry(own.id, name, "the store keeps no metadata of a file");
+        const options = { type, keep, ...(metadata === undefined ? {} : { metadata }), ...expected(expectedVersion), ...(time === undefined ? {} : { seconds: time }) };
         if (bytes instanceof Uint8Array) checkSize(own, name, bytes.byteLength);
         return () => source.put(name, bytes instanceof Uint8Array ? bytes : counted(own, name, bytes), options);
       }),

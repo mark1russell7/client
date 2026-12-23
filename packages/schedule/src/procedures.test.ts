@@ -282,6 +282,18 @@ describe("the file store", () => {
     await expect(store.get("a")).rejects.toMatchObject({ code: "BAD_STORE" });
   });
 
+  it("gives the error of the system for a path that is not a file, and for a folder that is a file", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "schedule-"));
+    try {
+      await expect(new FileScheduleStore(folder).list()).rejects.toMatchObject({ code: "EISDIR" });
+      const file = join(folder, "file");
+      writeFileSync(file, "");
+      await expect(new FileScheduleStore(join(file, "schedules.json")).put(schedule("a"))).rejects.toThrow();
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
   it("checkSchedule refuses a record without its fields", () => {
     expect(() => checkSchedule(null)).toThrow(/object/);
     expect(() => checkSchedule({ id: "" })).toThrow(/id/);

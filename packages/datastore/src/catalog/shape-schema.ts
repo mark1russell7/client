@@ -26,6 +26,7 @@ const parts = z.array(z.string()).describe("The ids of the columns or of the fie
 
 const words = (what: string): z.ZodOptional<z.ZodString> => z.string().min(1).optional().describe(what);
 const digits = z.string().regex(/^-?\d{1,40}$/).optional().describe("A whole number as a text");
+const VectorModelSchema = z.strictObject({ name: name("The name of the model"), dimensions: whole("The count of the numbers of each vector") }).describe("For the kind vector: the model of the vectors");
 
 const SideSchema = z.strictObject({ container, part: z.string().optional().describe("The id of a part of the container, for example a kind of nodes") });
 
@@ -67,7 +68,7 @@ export const SHAPE_RECORD_SCHEMAS: Readonly<Record<ShapeCollection, z.ZodObject>
     ...COMMON,
   }),
   keys: z.strictObject({ id: id("keys", "The id of the key"), container, name: name("The name that a person sees"), fields: parts, primary: z.boolean().optional(), ...COMMON }),
-  indexes: z.strictObject({ id: id("indexes", "The id of the index"), container, name: name("The name that a person sees"), fields: parts, kind: z.enum(INDEX_KINDS), ...COMMON }),
+  indexes: z.strictObject({ id: id("indexes", "The id of the index"), container, name: name("The name that a person sees"), fields: parts, kind: z.enum(INDEX_KINDS), model: VectorModelSchema.optional(), ...COMMON }),
   rules: z.strictObject({
     id: id("rules", "The id of the rule"),
     container,

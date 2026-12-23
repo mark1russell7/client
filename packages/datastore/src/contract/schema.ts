@@ -3,9 +3,10 @@
 import { isErr } from "@mark1russell7/optional";
 import { schemaChecker } from "@mark1russell7/optional/schema";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
-import { FILE_TYPE, FORMULA_TYPE, isLive, REF_TYPE, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
+import { FILE_TYPE, FORMULA_TYPE, isLive, REF_TYPE, VECTOR_TYPE, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type TableRecord } from "../catalog/records.js";
 import { recordsIn, type ContainerRecord, type RuleRecord } from "../catalog/shapes.js";
 import { isFileCellValue } from "../file-cell/cell.js";
+import { containerTables, type ContainerTables, type TableSource } from "./container-tables.js";
 import { keyColumns } from "./key-parts.js";
 
 /** A `ref` column with its link and the id of the table that it points to. */
@@ -40,6 +41,8 @@ export interface TableView {
   readonly rules: readonly TableRule[];
   /** The container of keys that a query reads as this table. No write and no collection uses such a table. */
   readonly container?: ContainerRecord;
+  /** For a table that a container gives: the source of its rows. A table of the catalog has none. */
+  readonly source?: TableSource;
 }
 
 /** The tables of a catalog. */
@@ -89,18 +92,23 @@ function keyTables(catalog: Catalog, tables: ReadonlyMap<string, TableView>): Re
   );
 }
 
-/** This function reads the live tables of a good catalog. */
-export function schemaOf(catalog: Catalog): Schema {
+/** The derived tables of a catalog with no containers. */
+const NO_CONTAINERS: ContainerTables = { tables: [], columns: [], links: [], sources: new Map() };
+
+/** This function reads the live tables of a good catalog. An adapter makes its collections from them. */
+export function schemaOf(catalog: Catalog, derived: ContainerTables = NO_CONTAINERS): Schema {
   const keys = byContainer(recordsIn(catalog, "keys"));
   const rules = byContainer(recordsIn(catalog, "rules"));
-  const links = new Map(catalog.links.filter(isLive).map((link) => [link.id, link]));
+  const allColumns = [...catalog.columns, ...derived.columns];
+  const links = new Map([...catalog.links, ...derived.links].filter(isLive).map((link) => [link.id, link]));
   const byId = new Map<string, TableView>();
   const byName = new Map<string, TableView>();
   const byStored = new Map<string, TableView>();
   const incoming = new Map<string, { from: TableView; ref: RefColumn }[]>();
-  for (const record of catalog.tables) {
+  for (const record of [...catalog.tables, ...derived.tables]) {
     if (!isLive(record) || (record.kind !== "table" && record.kind !== "join")) continue;
-    const own = catalog.columns.filter(({ table }) => table === record.id);
+    const source = derived.sources.get(record.id);
+    const own = allColumns.filter(({ table }) => table === record.id);
     const columns = own.filter(isLive).sort((a, b) => a.order - b.order);
     // The rule C5 gives each live `ref` column a live link and a side.
     const refs = columns
@@ -119,6 +127,7 @@ export function schemaOf(catalog: Catalog): Schema {
       refs,
       unique: distinct([...linked, ...keyed]),
       rules: (rules.get(record.id) ?? []).map((rule) => ruleOf(rule, columns)),
+      ...(source === undefined ? {} : { source }),
     };
     byId.set(record.id, view);
     byName.set(record.name, view);
@@ -127,6 +136,9 @@ export function schemaOf(catalog: Catalog): Schema {
   }
   return { byId, byName, byStored, incoming, keysByName: keyTables(catalog, byName) };
 }
+
+/** This function reads the tables of a good catalog that a query can read: its live tables, and the tables that its containers give. */
+export const querySchemaOf = (catalog: Catalog): Schema => schemaOf(catalog, containerTables(catalog));
 
 /** This function tells if a cell has no value. */
 export const isEmpty = (value: unknown): value is null | undefined => value === undefined || value === null;
@@ -151,6 +163,7 @@ const CELLS: ReadonlyMap<string, (value: unknown) => boolean> = new Map([
   ["yes-no", (value: unknown) => typeof value === "boolean"],
   ["date", (value: unknown) => typeof value === "string" && isDay(value)],
   [FILE_TYPE, isFileCellValue],
+  [VECTOR_TYPE, (value: unknown) => Array.isArray(value) && value.length > 0 && value.every(Number.isFinite) && value.some((one) => one !== 0)],
 ]);
 
 /** The types whose cells are texts. A day is a text too, but not each text is a day. */

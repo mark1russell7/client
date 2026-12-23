@@ -71,6 +71,29 @@ export interface StorePlan {
   readonly maxRows?: number | undefined;
 }
 
+/** The operators of a condition that a store can take. */
+export const CONDITION_OPERATORS = ["$eq", "$in", "$gt", "$gte", "$lt", "$lte"] as const;
+
+/** One condition that each row of a narrowed read follows. */
+export interface StoreCondition {
+  /** The stored name of the column, or `_id` for the id of the row. */
+  readonly column: string;
+  /** The type of the column. The order of a text is the order of its code units, and a store can have a different one. */
+  readonly type: string;
+  readonly operator: (typeof CONDITION_OPERATORS)[number];
+  /** The value, or the list of the values of `$in`. No value is `null`. */
+  readonly value: unknown;
+}
+
+/** A read of a collection that needs only the rows of some conditions. */
+export interface StoreRead {
+  readonly collection: string;
+  /** Each condition holds for the rows that the core needs. */
+  readonly where: readonly StoreCondition[];
+  /** The most rows that the core takes. The store can stop at one row more. */
+  readonly maxRows: number;
+}
+
 /** A change of the catalog that the store must follow, for example with a column or an index. */
 export interface StoreReshape {
   readonly before: Catalog;
@@ -105,6 +128,13 @@ export interface StoreAdapter {
   versionOf?(row: DatastoreRow): string | undefined;
   /** This method gives the rows of a query. A store with the level `store` for a read capability has it. */
   run?(plan: StorePlan): Promise<readonly Readonly<Record<string, QueryCell | null>>[]>;
+  /**
+   * This method gives the rows of a collection for the core, and it can use the conditions to give fewer rows. It can give
+   * rows that do not follow them, because the core evaluates the query again.
+   */
+  select?(read: StoreRead): Promise<readonly DatastoreRow[]>;
+  /** This method tells if `select` uses a condition: `true`, or the reason why the core does it. */
+  takes?(collection: string, condition: StoreCondition): true | string;
   /**
    * This method makes the store follow a change of the catalog. It starts before the commit of the catalog. A second start
    * with the same change does nothing, because a commit that fails leaves the work of the first start.
@@ -155,7 +185,6 @@ const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versio
   "sets": "run",
   "path": "run",
   "nested": "documents",
-  "search": "run",
   "version": "versionOf",
   "feed": "observe",
   "key-value": "keySpace",

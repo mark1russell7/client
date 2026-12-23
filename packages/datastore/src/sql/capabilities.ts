@@ -1,7 +1,7 @@
 /** The capability list of an adapter on the SQL layer. The layer gives the lines that each SQL store has, and an adapter gives the words of its product. */
 
 import type { CapabilityLine, CapabilityList, DifferenceId } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, NO_NATIVE_LINES, NO_CALL, NO_FEATURE_LINES, ONE_NAMESPACE, TABLES_ONLY, type FeatureLine } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, NO_NATIVE_LINES, NO_CALL, NO_FEATURE_LINES, ONE_NAMESPACE, TABLES_ONLY, type FeatureLine } from "../contract/definition-lines.js";
 import type { SqlDialect } from "./dialect.js";
 
 /** This function makes a line that a contract test shows. */
@@ -59,7 +59,7 @@ export function sqlCapabilities({ product, values, keys, container, type, feed, 
     "sets": contractLine("none", NO_STEP),
     "path": contractLine("none", NO_STEP),
     "nested": contractLine("none", NO_STEP),
-    "search": contractLine("none", NO_STEP),
+    ...CORE_SEARCH,
     "commit": batch,
     "version": contractLine("store", "The version is a hash of the row, and the transaction tests it before the writes."),
     "values": contractLine("core", `The core reads the types of the catalog before the write. ${values}`),
@@ -77,6 +77,7 @@ export function sqlCapabilities({ product, values, keys, container, type, feed, 
     "define-key": keys === undefined ? changed("core", "The core reads the rows of the table before the change and before each write.") : changed("store", `The adapter makes a unique index. ${product} refuses it when two rows have one value.`),
     "define-link": keys === undefined ? changed("core", "The core reads the two tables before the change and before each write.") : changed("store", "The adapter makes a foreign key with the delete rule of the link."),
     ...CORE_DEFINITIONS,
+    ...CORE_INDEX,
     ...NO_CALL,
     ...ONE_NAMESPACE,
     ...TABLES_ONLY,

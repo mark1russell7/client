@@ -4,36 +4,19 @@ name: Event log gates
 # reads a clock, thus only CI starts them. The second run breaks each gate on purpose and passes only
 # when both gates fail.
 on:
-  pull_request:
+  # A pull request starts this gate from gates.yml, when it changes an input of the gate
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: eventlog-gates-${{ github.ref }}
-  cancel-in-progress: true
+  group: eventlog-gates-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/eventlog/**
-            .github/workflows/eventlog-gates.yml
-
   gates:
-    needs: changes
-    if: needs.changes.outputs.match == 'true'
     name: Speed and lag
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -55,16 +38,3 @@ jobs:
       - name: The gates fail on a broken arm
         run: node bench/gates.ts --flip
         working-directory: packages/eventlog
-
-  eventlog-gates-ok:
-    name: Event log gates OK
-    if: ${{ !cancelled() }}
-    needs: [changes, gates]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: {}
-    steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          needs: ${{ toJSON(needs) }}
-          gate: speed

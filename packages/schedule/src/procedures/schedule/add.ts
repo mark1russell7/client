@@ -46,7 +46,7 @@ export async function scheduleAdd(input: ScheduleAddInput, ctx?: Pick<ProcedureC
   const cron = parseCron(input.cron);
   const timeZone = checkTimeZone(input.timeZone ?? "local");
   if (nextTime(cron, now, zoneFor(timeZone, settings.timeZone)) === undefined) {
-    throw new ScheduleError("BAD_CRON", `The cron expression ${JSON.stringify(input.cron)} has no time in the next 9 years`);
+    throw new ScheduleError("BAD_CRON", `The cron expression ${JSON.stringify(input.cron)} has no time`);
   }
   await findProgram(ctx?.registry ?? PROCEDURE_REGISTRY, input.program);
   const id = input.id ?? input.program;

@@ -15,10 +15,9 @@ export const CORE_DEFINITIONS: Lines<"define-rename" | "define-drop" | "define-r
 };
 
 /** The lines that no adapter has: the datastore has no call that uses them. */
-export const NO_CALL: Lines<"snapshot" | "serial" | "define-index" | "define-relation"> = {
+export const NO_CALL: Lines<"snapshot" | "serial" | "define-relation"> = {
   "snapshot": line("none", "The datastore has no call that reads many times at one moment. A query with many tables is one read."),
   "serial": line("none", "The datastore has no transaction with a read and a write. A write can have the version of its row."),
-  "define-index": line("none", "The datastore has no call that shows the use of an index."),
   "define-relation": line("none", "No program checks a relation between containers of two shapes. A link joins two tables, and a relation inside one graph needs graph-value."),
 };
 
@@ -65,6 +64,20 @@ export const NO_GRAPH_LINES: Lines<GraphLine> = {
   "graph-index": NO_GRAPHS,
 };
 
+const NO_SHAPES = line("none", "The adapter gives no event log, no series and no service of others.");
+
+/** The lines of a store that gives no records of a system of others. */
+export const NO_SOURCES: Lines<"event-rows" | "time-rows" | "type-rows"> = { "event-rows": NO_SHAPES, "time-rows": NO_SHAPES, "type-rows": NO_SHAPES };
+
+/** The lines of the search in the core. An adapter whose collections give their rows can have them. */
+export const CORE_SEARCH: Lines<"search" | "vector"> = {
+  "search": line("core", "The core reads the rows, and ranks them by the words of the index with BM25."),
+  "vector": line("core", "The core reads the rows, and ranks them by the cosine of the vectors."),
+};
+
+/** The line of a new index in a store with the search of the core. The index is a record only, so it needs no work of the store. */
+export const CORE_INDEX: Lines<"define-index"> = { "define-index": line("core", "The core writes the record. A search reads the rows and makes the rank again.") };
+
 /** The lines of a store with no container of files. */
 export const NO_FILE_LINES: Lines<"file-value" | "file-range" | "file-list" | "file-versions" | "file-expiry" | "file-swap" | "file-grace" | "file-feed"> = {
   "file-value": NO_FILES,
@@ -78,7 +91,7 @@ export const NO_FILE_LINES: Lines<"file-value" | "file-range" | "file-list" | "f
 };
 
 /** The lines of a store that keeps tables only. */
-export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "key-feed" | keyof typeof NO_FILE_LINES | DocumentLine | GraphLine> = {
+export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-swap" | "key-count" | "key-feed" | keyof typeof NO_FILE_LINES | DocumentLine | GraphLine | keyof typeof NO_SOURCES> = {
   "key-value": NO_KEYS,
   "key-scan": NO_KEYS,
   "key-expiry": NO_KEYS,
@@ -88,6 +101,7 @@ export const TABLES_ONLY: Lines<"key-value" | "key-scan" | "key-expiry" | "key-s
   ...NO_FILE_LINES,
   ...NO_DOCUMENT_LINES,
   ...NO_GRAPH_LINES,
+  ...NO_SOURCES,
 };
 
 /** The lines of the features of an SQL store. */

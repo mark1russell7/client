@@ -1,16 +1,17 @@
 /**
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`,
  * `datastore.catalog.toSchemas`, `datastore.data.get`, `datastore.explain`, `datastore.file.list`, `datastore.file.read`, `datastore.store.*`,
- * `datastore.migration.*`, `datastore.document.search`, `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`
+ * `datastore.migration.*`, `datastore.search`, `datastore.document.search`, `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`
  * and `datastore.graph.set`. One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
  *
- * The calls of `datastore.capabilities`, `datastore.data.get` and `datastore.explain` reach the gate in the host function that gives the store. The calls of
+ * The calls of `datastore.capabilities`, `datastore.data.get` and `datastore.explain` reach the gate in the host function that gives the store. The call of `datastore.search` reaches it in the function that gives the search. The calls of
  * `datastore.file.*` reach it in the host function that gives the row. The calls that use an open store reach it in `openStoreOf`. The calls of the
  * owner of a store reach it in `ownerOf`, and each of them has a new store, so the plan of a run fits each time. The procedures of the move and of the mapping are
  * pure and call no host function, so an interceptor reaches the gate in the context of their call. For each procedure, the
- * gate also reads the span that the procedure makes: it must be in the trace of the caller, with the context id.
+ * gate also reads the span that the procedure makes: it must be in the trace of the caller, with the context id. A search has
+ * also the span of the open store with the same name, and only the span of the procedure has the attribute of its method.
  *
  * The transports are HTTP, WebSocket, a port, a local call and MCP. The gate of the package `mark` has the CLI, because
  * the CLI calls each procedure through one path. In CI, the report goes to the summary of the job.
@@ -43,9 +44,10 @@ import { createDatastoreModule } from "./module.js";
 import { uploadCellFiles } from "./file-cell/index.js";
 import { catalogOfSchemas } from "./move/index.js";
 import { sqliteAdapter } from "./sqlite/index.js";
-import { DATASTORE_SCOPE } from "./telemetry.js";
+import { DATASTORE_ATTRIBUTES, DATASTORE_SCOPE } from "./telemetry.js";
 import { CONTRACT_CATALOG } from "./testing/fixtures.js";
 import { GRAPH_CATALOG } from "./testing/graph-proofs.js";
+import { HAS_AUTHORIZER } from "../test/authorizer.js";
 import { DOCS, WORDS } from "../test/documents.js";
 import { cellOf, garden, PLANTS, sourceFile } from "../test/file-cells.js";
 import { FULL_DOCUMENTS, WORKSPACE } from "../test/schema-documents.js";
@@ -91,11 +93,12 @@ const CALLS = {
   "datastore.document.unmap": { input: { catalog: WORDS, container: DOCS, documents: [rowsOfDocument(MAPPING, "a", LISTED)] }, answer: { ok: true, documents: [{ id: "a", value: LISTED }] } },
   "datastore.graph.set": { input: { store: STORE, container: "family", part: "node", kind: "person", id: "a", value: { s_name: "Ada" } }, answer: { ok: true, changed: true } },
   "datastore.feature.list": { input: { store: STORE }, answer: { ok: true, features: [{ kind: "view", stored: "names" }] } },
-  "datastore.native.read": { input: { store: STORE, text: "SELECT ? AS n", values: [1] }, answer: { ok: true, rows: [{ n: 1 }] } },
+  "datastore.native.read": { input: { store: STORE, text: "SELECT ? AS n", values: [1] }, answer: HAS_AUTHORIZER ? { ok: true, rows: [{ n: 1 }] } : { ok: false, code: "NO_CAPABILITY" } },
   "datastore.store.import": { input: { store: STORE }, answer: { ok: true, system: "memory", changes: [{ op: "set-records", tables: [{ stored: "seeds" }] }] } },
   "datastore.store.drift": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
   "datastore.migration.plan": { input: { store: STORE, changes: CHANGES }, answer: { ok: true, plan: { steps: [{ change: CHANGES[0]! }] } } },
   "datastore.migration.run": { input: { store: STORE, plan: planned.plan }, answer: { ok: true, run: { outcome: "done", steps: ["done"] } } },
+  "datastore.search": { input: { store: STORE, table: "notes", index: "words", words: "rose" }, answer: { ok: true, system: "memory", rows: [{ id: "n1" }] } },
 } as const;
 type Method = keyof typeof CALLS;
 const METHODS = Object.keys(CALLS) as Method[];
@@ -115,7 +118,22 @@ const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: memoryAdapter(
 /** A change that fits each time: the next name of a column. */
 let renames = 0;
 const rename = (): SchemaChange => ({ op: "rename-column", column: "col-peopage000", name: `age ${(renames += 1)}` });
+const notes = openDatastore({
+  catalog: {
+    workspace: "gate",
+    tables: [{ id: "tbl-notes00000", name: "notes", title: "Notes", kind: "table", stored: "notes" }],
+    columns: [{ id: "col-text000000", table: "tbl-notes00000", name: "text", stored: "s_text", type: "text", order: 0 }],
+    links: [],
+    indexes: [{ id: "idx-words00000", container: "tbl-notes00000", name: "words", fields: ["col-text000000"], kind: "text" }],
+  },
+  adapter: memoryAdapter(),
+});
+await notes.collection("notes").set("n1", { id: "n1", values: { s_text: "A rose" } });
 const datastore = createDatastoreModule({
+  searchOf: async (id) => {
+    await reached();
+    return id === STORE ? notes : undefined;
+  },
   storeOf: async (id) => {
     await reached();
     // The gate tests the operations of an open store too: a read, a write and a change of the catalog reach the adapter in the context of the call
@@ -212,7 +230,9 @@ async function expectOwnSpan(method: Method): Promise<void> {
   const caller = trace.getActiveSpan()?.spanContext().traceId;
   const own = (await capture.spans()).filter(({ name, instrumentationScope }) => name === method && instrumentationScope.name === DATASTORE_SCOPE);
   expect(caller).toBeDefined();
-  expect(own.map((span) => [span.spanContext().traceId, span.attributes[KEY]])).toEqual([[caller, contextValue(KEY)]]);
+  // Each span of the name is in the trace, and one of them is of the procedure
+  expect(new Set(own.map((span) => span.spanContext().traceId))).toEqual(new Set([caller]));
+  expect(own.filter((span) => span.attributes[DATASTORE_ATTRIBUTES.method] === method).map((span) => [span.spanContext().traceId, span.attributes[KEY]])).toEqual([[caller, contextValue(KEY)]]);
 }
 
 /** This function makes a transport of the gate: one call of a procedure through `send`. The call must reach the gate. */
@@ -271,7 +291,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(96);
+    expect(report.lines).toHaveLength(101);
     expect(report.ok).toBe(true);
   });
 });

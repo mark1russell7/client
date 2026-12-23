@@ -3,10 +3,11 @@
 import { describe, expect, it } from "vitest";
 import { recordsIn, type Catalog, type CollectionName } from "../catalog/index.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
+import { CONTAINER_SHAPES } from "../catalog/shapes.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
 import { memoryAdapter } from "../memory/index.js";
 import { schemaAlgebra } from "../catalog/index.js";
-import { catalogHash, definitionNeeds, shapesWithNoData } from "./definitions.js";
+import { catalogHash, DATA, definitionNeeds } from "./definitions.js";
 import { openDatastore } from "./index.js";
 
 const [people, tasks] = CONTRACT_CATALOG.tables;
@@ -76,13 +77,13 @@ describe("the hash of a catalog", () => {
   });
 });
 
-describe("the shapes with no data", () => {
-  it("are the shapes of the new live containers that an open datastore does not give", () => {
+describe("the shapes of the containers", () => {
+  it("have each a line for their data, and a new live container needs it", () => {
+    expect(Object.keys(DATA).sort()).toEqual([...CONTAINER_SHAPES].sort());
     const api = { ...cache!, id: "ctr-api0000000", name: "api", stored: "api", shape: "graphql" as const };
     const next = adding("containers", api);
-    expect(shapesWithNoData(SHAPES_CATALOG, next)).toEqual(["graphql"]);
-    expect(shapesWithNoData(next, next)).toEqual([]);
-    expect(shapesWithNoData(SHAPES_CATALOG, adding("containers", { ...api, dropped: true }))).toEqual([]);
-    expect(shapesWithNoData(CONTRACT_CATALOG, SHAPES_CATALOG)).toEqual([]);
+    expect(definitionNeeds(SHAPES_CATALOG, next)).toEqual(["define-container", "type-rows"]);
+    expect(definitionNeeds(next, next)).toEqual([]);
+    expect(definitionNeeds(SHAPES_CATALOG, adding("containers", { ...api, dropped: true }))).toEqual([]);
   });
 });

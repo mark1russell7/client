@@ -6,7 +6,7 @@
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { isLive, type Cardinality, type Catalog, type CatalogRecord } from "../catalog/records.js";
 import { recordsIn, type ContainerRecord, type FieldRecord, type RelationRecord } from "../catalog/shapes.js";
-import { addPaths, KEY_TYPES, levelOf, permitsAll, type DocumentForm, type DocumentPath } from "../document/form.js";
+import { addPaths, indexesOf, KEY_TYPES, levelOf, permitsAll, vectorProblems, type DocumentForm, type DocumentPath } from "../document/form.js";
 
 /** Two kinds of nodes that a kind of edges joins: one relation of the graph. An edge goes from its left side to its right side. */
 export interface GraphPair {
@@ -69,7 +69,7 @@ function kindOf(catalog: Catalog, { id, stored, kind }: FieldRecord, container: 
       stored,
       fields,
       keys: partsOf(own(recordsIn(catalog, "keys"), container)).map((key) => ({ id: key.id, fields: key.fields })),
-      indexes: partsOf(own(recordsIn(catalog, "indexes"), container)).map((index) => ({ id: index.id, kind: index.kind, fields: index.fields })),
+      indexes: partsOf(indexesOf(catalog, container)).map((index) => ({ id: index.id, kind: index.kind, fields: index.fields })),
       // A rule that names the kind checks the full node or edge.
       rules: own(recordsIn(catalog, "rules"), container).flatMap(({ id: rule, field, schema }) => (field === id ? [{ id: rule, schema }] : places.has(field!) ? [{ id: rule, schema, field: places.get(field!)! }] : [])),
     },
@@ -95,8 +95,9 @@ export function graphFormProblems(catalog: Catalog): string[] {
   const problems: string[] = [];
   for (const { id: container, kinds } of graphForms(catalog).values()) {
     const name = `The container ${container}`;
+    problems.push(...vectorProblems(catalog, container));
     const held = new Set(kinds.flatMap(({ form }) => [...form.keys, ...form.indexes, ...form.rules].map(({ id }) => id)));
-    for (const { id } of [...own(recordsIn(catalog, "keys"), container), ...own(recordsIn(catalog, "indexes"), container)]) if (!held.has(id)) problems.push(`${name}: the fields of the key or the index ${id} are not in one kind of nodes or edges.`);
+    for (const { id } of [...own(recordsIn(catalog, "keys"), container), ...indexesOf(catalog, container)]) if (!held.has(id)) problems.push(`${name}: the fields of the key or the index ${id} are not in one kind of nodes or edges.`);
     for (const { id } of own(recordsIn(catalog, "rules"), container)) if (!held.has(id)) problems.push(`${name}: the rule ${id} names no kind of nodes or edges, and no field of one.`);
     for (const { form } of kinds) {
       for (const { id, stored } of form.fields) if (stored.startsWith("_")) problems.push(`${name}: the stored name of the field ${id} starts with _. The store has its own fields with such names.`);

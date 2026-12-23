@@ -22,7 +22,7 @@ import { changesOfBatch } from "../batch-changes.js";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, NO_CALL, NO_SQL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, NO_CALL, NO_SQL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { schemaOf } from "../contract/schema.js";
 import { copyOf } from "../copy.js";
@@ -75,9 +75,12 @@ const DOCUMENTS = {
 /** The reason of each change of the definitions on a single server. */
 const NO_DEFINITION = line("none", "A change of the catalog writes many records, and a single server has no transaction for them. A replica set gives the change.");
 
+/** The lines of the changes that the core does. */
+const IN_THE_CORE = { ...CORE_DEFINITIONS, ...CORE_INDEX };
+
 /** This function gives the lines of the definitions of a topology. */
-const definitions = (replicaSet: boolean): Pick<CapabilityList, keyof typeof DEFINITIONS | keyof typeof CORE_DEFINITIONS> => {
-  const lines = { ...DEFINITIONS, ...Object.fromEntries(Object.entries(CORE_DEFINITIONS).map(([id, one]) => [id, { ...one, needs: REPLICA_SET }])) as unknown as typeof CORE_DEFINITIONS };
+const definitions = (replicaSet: boolean): Pick<CapabilityList, keyof typeof DEFINITIONS | keyof typeof IN_THE_CORE> => {
+  const lines = { ...DEFINITIONS, ...Object.fromEntries(Object.entries(IN_THE_CORE).map(([id, one]) => [id, { ...one, needs: REPLICA_SET }])) as unknown as typeof IN_THE_CORE };
   return replicaSet ? lines : (Object.fromEntries(Object.keys(lines).map((id) => [id, NO_DEFINITION])) as unknown as typeof lines);
 };
 
@@ -93,7 +96,7 @@ export function mongoCapabilities(replicaSet: boolean): CapabilityList {
     "full-join": line("none", NO_STEP),
     "sets": line("none", NO_STEP),
     "path": line("none", NO_STEP),
-    "search": line("none", NO_STEP),
+    ...CORE_SEARCH,
     "commit": replicaSet
       ? line("store", "One transaction writes the batch over many collections.", REPLICA_SET)
       : line("none", "A single server has no transaction over many collections. A batch has one write. A replica set gives the commit."),

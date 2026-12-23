@@ -28,7 +28,7 @@ export const DATASTORE_SCOPE = "@procedures/datastore";
 /** The name of the histogram of the durations of the procedures `datastore.*`. */
 export const DATASTORE_DURATION = "procedures.datastore.duration";
 
-/** The name of the histogram of the durations of the operations of an open datastore: `write`, `query`, `explain` and `change`. */
+/** The name of the histogram of the durations of the operations of an open datastore: `write`, `query`, `search`, `explain` and `change`. */
 export const DATASTORE_OPERATION_DURATION = "procedures.datastore.operation.duration";
 
 /** The name of the histogram of the durations of the calls to a store. It is a name of the semantic conventions. */
@@ -45,6 +45,9 @@ export const DATASTORE_FAILURE_EVENT = "procedures.datastore.failure";
 
 /** The event name of the log record of a line of a change watcher of an adapter. */
 export const DATASTORE_WATCH_EVENT = "procedures.datastore.watch";
+
+/** The event name of the log record of an error in the feed of a store. */
+export const DATASTORE_FEED_EVENT = "procedures.datastore.feed";
 
 /** The event name of the log record of a refusal. */
 export const DATASTORE_REFUSAL_EVENT = "procedures.datastore.refusal";
@@ -70,7 +73,7 @@ export const DATASTORE_ATTRIBUTES = {
   changeKinds: "procedures.datastore.change.kinds",
   /** The codes of the problems of a change, for example `["HAS_READERS"]`. Only the span has them. */
   problemCodes: "procedures.datastore.problem.codes",
-  /** The operation of an open datastore, for example `write`, `query`, `change` or `native-read`. */
+  /** The operation of an open datastore: `write`, `query`, `search`, `explain`, `change` or `native-read`. */
   operation: "procedures.datastore.operation",
   /** The kind of the store, for example `sqlite`. */
   system: "db.system.name",
@@ -267,7 +270,7 @@ export interface StoreCallOptions {
 /** The telemetry of one open datastore: its operations, its calls to the store, and the rows that the core reads. */
 export interface DatastoreTelemetry {
   /** This function observes one operation, for example `write`. `isRefusal` tells a refusal from a failure. */
-  readonly operation: <T>(name: "write" | "query" | "explain" | "change" | "check" | "path" | "definitions" | "features" | "native-read" | "native-write", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
+  readonly operation: <T>(name: "write" | "query" | "search" | "explain" | "change" | "check" | "path" | "definitions" | "features" | "native-read" | "native-write", run: () => Promise<T>, report: (value: T) => CallReport) => Promise<T>;
   /** This function observes one call to the store. */
   readonly store: <T>(name: string, run: () => Promise<T>, options?: StoreCallOptions) => Promise<T>;
   /** This function adds the rows that the core read. */
@@ -348,6 +351,22 @@ export function watchLogged(system: string, level: "debug" | "info" | "warn" | "
     severityText: level.toUpperCase(),
     body: "The change watcher of a table logged a line.",
     attributes,
+    context: context.active(),
+  });
+}
+
+/**
+ * This function gives the log record of an error in the feed of a store. No caller waits for the feed, so the record is the
+ * only sign. It has the class of the error, not its text.
+ */
+export function feedFailed(system: string, error: unknown): void {
+  const type = errorTypeOf(error);
+  logs.getLogger(DATASTORE_SCOPE).emit({
+    eventName: DATASTORE_FEED_EVENT,
+    severityNumber: SeverityNumber.ERROR,
+    severityText: "ERROR",
+    body: `The feed of the store failed: ${type}`,
+    attributes: { [DATASTORE_ATTRIBUTES.system]: system, [DATASTORE_ATTRIBUTES.errorType]: type },
     context: context.active(),
   });
 }

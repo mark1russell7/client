@@ -212,6 +212,7 @@ describe("a catalog that no graph store can hold", () => {
     ["an index over two kinds", withIndex({ fields: [names, firms] }), "are not in one kind of nodes or edges"],
     ["an index on an object", withIndex({ fields: [home] }), "is not one text, one number or one yes-no value"],
     ["an index of the words", withIndex({ fields: [names], kind: "text" }), "is an index of the words"],
+    ["an index of vectors", withIndex({ fields: [names], kind: "vector", model: { name: "small-1", dimensions: 2 } }), "only a table has a search by vectors"],
     ["a rule with no field", { ...GRAPH_CATALOG, rules: [{ id: "rul-new0000000", container, name: "new", schema: {} }] }, "names no kind of nodes or edges"],
     ["a field with a name of the store", { ...GRAPH_CATALOG, fields: GRAPH_CATALOG.fields!.map((one) => (one.id === names ? { ...one, stored: "_from" } : one)) }, "starts with _"],
   ])("has %s. The open and the change are refused", async (_what, catalog, words) => {

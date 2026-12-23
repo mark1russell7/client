@@ -32,7 +32,7 @@ interface EditFields {
   readonly containers: "title" | keyof ContainerSettings;
   readonly fields: "value" | "of" | "operation" | "required";
   readonly keys: "fields" | "primary";
-  readonly indexes: "fields" | "kind";
+  readonly indexes: "fields" | "kind" | "model";
   readonly rules: "field" | "schema";
   readonly relations: "via" | "cardinality";
   readonly features: "text" | keyof FeatureParts;
@@ -49,7 +49,7 @@ export const EDIT_FIELDS: { readonly [K in EditCollection]: readonly EditField<K
   containers: ["title", ...CONTAINER_SETTINGS],
   fields: ["value", "of", "operation", "required"],
   keys: ["fields", "primary"],
-  indexes: ["fields", "kind"],
+  indexes: ["fields", "kind", "model"],
   rules: ["field", "schema"],
   relations: ["via", "cardinality"],
   features: ["text", ...FEATURE_PARTS],

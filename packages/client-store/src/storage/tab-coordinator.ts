@@ -381,6 +381,12 @@ interface Writer {
   readonly seq: number;
 }
 
+/** The last write of an application to an id, and the number of the last batch of each tab that came before it. */
+interface LastWrite<T> extends Writer {
+  readonly change: StorageChangeEvent<T>;
+  readonly had: ReadonlyMap<string, number>;
+}
+
 /** The entries of a snapshot, and the number of the last batch of each tab that they hold. */
 type SnapshotEntries<T> = ReadonlyArray<readonly [string, T]>;
 type SnapshotSeqs = ReadonlyArray<readonly [string, number]>;
@@ -1110,6 +1116,9 @@ class CollectionSync<T> implements TabCollection<T> {
   private lastClear: Writer | undefined;
   /** The ids that two tabs wrote at the same time. The copies of the tabs can differ there until the leader sends its values. */
   private readonly contested = new Set<string>();
+  /** The last write of an application to each id, in the order in which this tab got the batches, and the last clear. The oldest id is first. */
+  private readonly lastWrites = new Map<string, LastWrite<T>>();
+  private lastWriteClear: LastWrite<T> | undefined;
   /** In the leader: the number of the last batch of each tab that the leader captured. A tab without a hello is not here. */
   private readonly captured = new Map<string, number>();
   /** The batches of the other tabs: they reach the local copy and the observers in their order */
@@ -1415,7 +1424,7 @@ class CollectionSync<T> implements TabCollection<T> {
     const stopFollower = this.stopTap;
     this.stopTap = stop;
     stopFollower?.();
-    for (const batch of this.outbox.splice(0)) this.capture(batch.changes);
+    for (const batch of this.outbox.splice(0)) this.capture(this.lastOf(this.group.id, batch));
     // The copy of this tab is now the copy that the other tabs get: a snapshot that waits ends without entries
     this.endSnapshot();
     this.setRole(role);
@@ -1538,6 +1547,7 @@ class CollectionSync<T> implements TabCollection<T> {
    */
   private share(changes: StorageChangeBatch<T>, keep: boolean): void {
     const seq = ++this.seq;
+    this.noteWrites(this.group.id, { seq, changes });
     if (this.snapshot) this.noteOwn(changes, seq);
     this.observers.emit(changes);
     const batch = this.batchOf(seq, changes);
@@ -1616,13 +1626,13 @@ class CollectionSync<T> implements TabCollection<T> {
    * it one time.
    */
   private onChanges(from: string, batch: SentBatch<T>): void {
+    this.copy(from, batch);
     const known = this.captured.get(from);
     if (this.hybrid && this.currentRole === "leader" && known !== undefined && batch.seq > known) {
-      this.capture(batch.changes);
       this.captured.set(from, batch.seq);
+      this.capture(this.lastOf(from, batch));
       this.acknowledge(from, batch.seq);
     }
-    this.copy(from, batch);
   }
 
   /**
@@ -1631,10 +1641,11 @@ class CollectionSync<T> implements TabCollection<T> {
    * did not see.
    */
   private onHello(from: string, seq: number, pending: ReadonlyArray<SentBatch<T>>): void {
+    for (const batch of pending) this.copy(from, batch);
     if (this.hybrid && this.currentRole === "leader") {
       const known = this.captured.get(from);
-      for (const batch of pending) if (known === undefined || batch.seq > known) this.capture(batch.changes);
       this.captured.set(from, Math.max(known ?? 0, seq));
+      for (const batch of pending) if (known === undefined || batch.seq > known) this.capture(this.lastOf(from, batch));
       if (pending.length > 0) this.acknowledge(from, seq);
       // A new tab gets the status now. The other tabs have its number already.
       this.postStatus();
@@ -1642,7 +1653,6 @@ class CollectionSync<T> implements TabCollection<T> {
       // The status of a failed setup in the tab that holds the lock (roadmap CLI-65)
       this.postStatus();
     }
-    for (const batch of pending) this.copy(from, batch);
   }
 
   /**
@@ -1652,6 +1662,7 @@ class CollectionSync<T> implements TabCollection<T> {
    */
   private copy(from: string, batch: SentBatch<T>): void {
     if (batch.seq <= (this.seen.get(from) ?? 0)) return;
+    this.noteWrites(from, batch);
     this.seen.set(from, batch.seq);
     if (this.snapshot) this.held.push({ from, batch });
     else this.apply(from, batch);
@@ -1679,6 +1690,58 @@ class CollectionSync<T> implements TabCollection<T> {
       if (change.type === "clear") return true;
       const value = values.get(change.id);
       return change.type === "delete" ? value !== undefined : value === undefined || JSON.stringify(value) !== JSON.stringify(change.value);
+    });
+  }
+
+  /**
+   * This method records the writes of a batch that this tab made or got, for `lastOf()`. A write that the sender of the
+   * last write had already does not replace that last write. The changes of a sync are not writes of an application.
+   */
+  private noteWrites(from: string, batch: SentBatch<T>): void {
+    const had = new Map(this.seen).set(this.group.id, this.seq);
+    for (const [tab, seq] of batch.applied ?? []) had.set(tab, Math.max(had.get(tab) ?? 0, seq));
+    const origin = this.hybridOptions.syncOrigin ?? "sync";
+    for (const change of batch.changes) {
+      if (change.origin === origin) continue;
+      const write: LastWrite<T> = { from, seq: batch.seq, change, had };
+      if (change.type === "clear") {
+        for (const [id, last] of this.lastWrites) if (!isAfter(last, from, batch.seq)) this.lastWrites.delete(id);
+        if (!this.lastWriteClear || !isAfter(this.lastWriteClear, from, batch.seq)) this.lastWriteClear = write;
+      } else if (!this.laterWrite(change.id, from, batch.seq)) {
+        this.lastWrites.delete(change.id);
+        this.lastWrites.set(change.id, write);
+      }
+    }
+    for (const id of this.lastWrites.keys()) {
+      if (this.lastWrites.size <= MAX_WRITERS) break;
+      this.lastWrites.delete(id);
+    }
+  }
+
+  /** The last write of an id when it came after the batch `seq` of the tab `from`, or else undefined. */
+  private laterWrite(id: string, from: string, seq: number): LastWrite<T> | undefined {
+    const last = this.lastWrites.get(id);
+    if (last && isAfter(last, from, seq)) return last;
+    const clear = this.lastWriteClear;
+    return clear && isAfter(clear, from, seq) ? (last ?? clear) : undefined;
+  }
+
+  /**
+   * The changes of a batch for the queue of the leader. After the death of a leader, each tab sends the batches that no
+   * leader acknowledged, and the tabs answer in any order. Thus an older write can come after a newer write of another
+   * tab. The queue keeps one write of an id, so the older write must not replace the newer write there. The newer write
+   * goes in its place, because its tab can be dead too. A newer write that the leader captured already stays as it is.
+   */
+  private lastOf(from: string, { seq, changes }: SentBatch<T>): StorageChangeBatch<T> {
+    return changes.flatMap((change): StorageChangeEvent<T>[] => {
+      if (change.type === "clear") {
+        // The clear removes each write from the queue: the writes after it go in again
+        return [change, ...[...this.lastWrites.values()].filter((last) => isAfter(last, from, seq)).map((last) => last.change)];
+      }
+      const later = this.laterWrite(change.id, from, seq);
+      if (!later) return [change];
+      if (later.from === this.group.id || (this.captured.get(later.from) ?? 0) >= later.seq) return [];
+      return [later.change.type === "clear" ? { type: "delete", id: change.id } : later.change];
     });
   }
 
@@ -1949,6 +2012,11 @@ function retryBackoff(retry: TabRetryOptions | undefined): Backoff {
     cap: Math.max(maxDelay, delay),
     jitter: jitter > 0 ? { kind: "subtract", fraction: jitter } : { kind: "none" },
   };
+}
+
+/** True when a write came after the batch `seq` of the tab `from`. */
+function isAfter(write: LastWrite<unknown>, from: string, seq: number): boolean {
+  return write.from === from ? write.seq > seq : (write.had.get(from) ?? 0) >= seq;
 }
 
 /** True when two statuses have the same values. The errors are the same object. */

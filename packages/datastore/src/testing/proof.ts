@@ -17,6 +17,8 @@ export interface ProofContext {
   readonly pass: (ms: number) => Promise<void>;
   /** The records of the texts in the language of the store. */
   readonly runs: readonly NativeRun[];
+  /** This function gives rows to a table. A system that takes no write gets them in its own way. */
+  readonly fill: (table: string, rows: readonly DatastoreRow[]) => Promise<void>;
 }
 
 /** The proof of one line. `has` uses the capability, and `lacks` checks the refusal of a call with the level `none`. */

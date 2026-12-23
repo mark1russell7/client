@@ -12,7 +12,7 @@
 
 import { VersionConflictError } from "@procedures/client/query";
 import { StorageListeners } from "@procedures/collections";
-import type { FileContent, FileInfo, FileSource, StoreBucket } from "../contract/bucket.js";
+import type { FileContent, FileInfo, FileMetadata, FileSource, StoreBucket } from "../contract/bucket.js";
 import { storeFaultCode } from "../contract/faults.js";
 import { conflictOf, refuseEntry, type EntryChange, type StorePage } from "../contract/key-space.js";
 import { pageMethod, untilDone, type KeyRecords } from "../key/family.js";
@@ -36,6 +36,7 @@ interface VersionRecord {
   readonly type: string;
   readonly size: number;
   readonly parts?: unknown;
+  readonly metadata?: FileMetadata;
 }
 
 /** The record of a file: its versions, the last one first. */
@@ -70,7 +71,8 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
   /** This function gives the record of a text, when the file is there. A deleted file and a file after its time are not there. */
   const liveOf = (record: FileRecord | undefined): FileRecord | undefined => (record === undefined || record.grace !== undefined || isOver(record.ends) ? undefined : record);
   const parsedRecord = (text: string | undefined): FileRecord | undefined => (text === undefined ? undefined : (JSON.parse(text) as FileRecord));
-  const infoOf = (name: string, { version, type, size }: VersionRecord): FileInfo => ({ name, type, size, version });
+  // The id of a version starts with the time of its write.
+  const infoOf = (name: string, { version, type, size, metadata }: VersionRecord): FileInfo => ({ name, type, size, version, time: new Date(Number.parseInt(version, 36)).toISOString(), ...(metadata === undefined ? {} : { metadata }) });
   const read = async (name: string): Promise<FileRecord | undefined> => liveOf(parsedRecord((await records.read(name))?.text));
   /** This function drops the bytes that no record has. A fault of the connection changes no file here, so the call has its answer, and the sweep does the rest. */
   const dropAll = async (versions: readonly Pick<VersionRecord, "version">[]): Promise<void> => {
@@ -116,6 +118,7 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
   };
 
   return {
+    metadata: true,
     get: (name, { range, version }) =>
       // A write between the read of the record and the read of the bytes drops the old bytes. Then the new record has new bytes.
       untilDone(name, async (): Promise<FileContent | undefined | "conflict"> => {
@@ -125,11 +128,11 @@ export function bucketFamily(records: KeyRecords, bytes: FileBytes, clock: Clock
         const part = await bytes.read(found.version, found.parts, start, end);
         return part === undefined ? "conflict" : { info: infoOf(name, found), bytes: part };
       }),
-    put: async (name, source, { type, keep, seconds, expectedVersion }) => {
+    put: async (name, source, { type, keep, seconds, metadata, expectedVersion }) => {
       const version = idOf(clock());
       let isSent = false;
       try {
-        const own: VersionRecord = { version, type, ...(await bytes.write(version, chunksOf(source))) };
+        const own: VersionRecord = { version, type, ...(metadata === undefined ? {} : { metadata: { ...metadata } }), ...(await bytes.write(version, chunksOf(source))) };
         await change(name, expectedVersion, (record) => {
           isSent = true;
           return { record: { versions: [own, ...(liveOf(record)?.versions ?? []).slice(0, keep - 1)], ...(seconds === undefined ? {} : { ends: clock() + seconds * 1000 }) } };

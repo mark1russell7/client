@@ -63,6 +63,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.capabilities",
       "datastore.catalog.check",
       "datastore.catalog.change",
+      "datastore.catalog.fromGraphql",
       "datastore.catalog.fromSchemas",
       "datastore.catalog.needs",
       "datastore.catalog.toSchemas",
@@ -85,6 +86,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.graph.find",
       "datastore.graph.indexes",
       "datastore.feature.list",
+      "datastore.search",
     ],
     write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete"],
     // A text in the language of a store can use each table, so no right on one table is sufficient.

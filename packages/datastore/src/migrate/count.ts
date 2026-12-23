@@ -113,7 +113,7 @@ export function countsOf(store: Datastore<SchemaChange>): Counts {
           for (const { id: own, kind } of graphForms(now).get(id)!.kinds) total += await countNames(async (page) => (await (kind === "node" ? data.nodes(own) : data.edges(own)).list(page)).map((entry) => entry.id));
           return total;
         }
-        throw new DatastoreRefusal("NO_CAPABILITY", `The datastore keeps no data of the shape ${shape}`);
+        throw new DatastoreRefusal("NO_CAPABILITY", `The core counts no records of the shape ${shape}`);
       }),
     values: ({ id }, { id: column }) =>
       once(column, async () => {

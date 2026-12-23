@@ -6,7 +6,7 @@
 import { canonicalHash, canonicalJson } from "@mark1russell7/rigor-generators";
 import { isLive, type Catalog, type CatalogRecord } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
-import { COLLECTION_NAMES, containersOf, recordsIn, type CollectionName, type ContainerRecord, type FeatureRecord, type RelationSide, type Shape } from "../catalog/shapes.js";
+import { COLLECTION_NAMES, recordsIn, type CollectionName, type ContainerRecord, type FeatureRecord, type RelationSide, type Shape } from "../catalog/shapes.js";
 import { documentFormProblems, documentHistoryProblems } from "../document/form.js";
 import { graphFormProblems, graphHistoryProblems } from "../graph/form.js";
 import type { CapabilityId } from "./capabilities.js";
@@ -52,7 +52,7 @@ const SETTINGS: Readonly<Partial<Record<Shape, readonly (readonly [field: keyof 
 };
 
 /** The capability that a container of each shape needs for its data. A table has no such line, because each store has tables. */
-const DATA: Readonly<Partial<Record<Shape, CapabilityId>>> = { key: "key-value", file: "file-value", document: "document-value", graph: "graph-value" };
+export const DATA: Readonly<Partial<Record<Shape, CapabilityId>>> = { key: "key-value", file: "file-value", document: "document-value", graph: "graph-value", event: "event-rows", time: "time-rows", graphql: "type-rows" };
 
 /** The fields of a record as data. */
 type Fields = CatalogRecord & Readonly<Record<string, unknown>>;
@@ -64,6 +64,8 @@ function newOf(collection: CollectionName, record: Fields, known: ReadonlySet<st
     if (collection === "keys") return `${shape}-key`;
     if (collection === "indexes") return shape === "document" && record["kind"] === "text" ? "document-search" : `${shape}-index`;
   }
+  // No call reads the order of an index of values of a table, so its line is the one of the indexes of the columns.
+  if (collection === "indexes" && record["kind"] === "value") return "index";
   // A relation of a graph tells which nodes a kind of edges joins, so it is a part of the kind.
   if (collection === "relations" && shapes.get((record["right"] as RelationSide).container) === "graph") return "graph-value";
   if (collection !== "tables" && collection !== "columns" && collection !== "fields") return NEW[collection];
@@ -148,12 +150,3 @@ export const formProblems = (before: Catalog, after: Catalog): string[] => [
   ...graphFormProblems(after),
   ...graphHistoryProblems(before, after),
 ];
-
-/** The shapes of the containers whose data an open datastore gives. */
-export const DATA_SHAPES: readonly Shape[] = ["table", "key", "file", "document", "graph"];
-
-/** This function gives the new live containers whose shape has no data in an open datastore, for example a GraphQL schema. */
-export const shapesWithNoData = (before: Catalog, after: Catalog): readonly Shape[] => {
-  const known = new Set(containersOf(before).map(({ id }) => id));
-  return [...new Set(containersOf(after).flatMap(({ id, shape }) => (known.has(id) || DATA_SHAPES.includes(shape) ? [] : [shape])))];
-};
