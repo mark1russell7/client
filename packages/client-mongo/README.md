@@ -679,6 +679,7 @@ server.usePartitions("notes", { storageOf: (partition) => notes.forPartition(par
 - **The change log.** Each write gets the next number of the sequence of the collection, and a delete leaves a tombstone. `getChangesSince()` thus gives the exact changes and deletes. A version of another epoch, or a version before the oldest dropped tombstone, gives a full result.
 - **The versions.** `versionOf(id)` gives the number of the last write of an item.
   - With `versionField: "_version"`, each read gives the item with its version in that field: `get`, `query`, the change log and the answer of `patch`. So the item and its version come from one read.
+  - A `patch` keeps the fields that another process writes at the same time. A patch of an item that went gives `undefined`.
   - The field is read only. A write leaves it out, and the stored document does not have it. An old document gives `0`.
   - `set`, `setBatch` and `delete` then test an expected version against the number of the last write, in one step with the write.
   - `aggregate()` and `decodeStoredDocument()` read the stored documents, so they do not give the field.
