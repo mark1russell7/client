@@ -1,5 +1,5 @@
 /**
- * The engine of the projects on a store of the host: create, change, add, remove, merge, split, share, and the reads with the ledger.
+ * The engine of the projects on a store of the host. It has the changes of a project and of its members, the merges, the shares and the ledger.
  *
  * - The rights on a project are the rights on its workspace. A caller who does not read a thing gets the answer of no thing.
  * - The kinds of the members come from the host (`MemberSource`). The engine adds the kind `project`.

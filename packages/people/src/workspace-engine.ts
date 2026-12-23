@@ -1,5 +1,5 @@
 /**
- * The engine of the workspaces on a store of the host: the proposed changes and their decisions, the archive, the record grants and the grid of the rights.
+ * The engine of the workspaces on a store of the host. It has the proposed changes, their decisions, the archive, the record grants and the grid of the rights.
  *
  * - A caller reads by the rights of its person. A caller with no person of the model gets a refusal.
  * - A change waits for one decision. The host tells who decides (`isDecider`) and proves each decision (`proveDecision`), for example with a passkey.
@@ -384,7 +384,7 @@ export class WorkspaceEngine {
     return (workspace) => mine.has(workspace);
   }
 
-  /** This function tells if a person sees a change: who decides, who proposed it, its person, and each member of its workspace, its parent or a side. */
+  /** This function tells if a person sees a change. The person decides, proposed it, is its person, or is a member of its workspace, its parent or a side. */
   #sees(read: WorkspacesRead, change: WorkspaceChange): boolean {
     const { model, person } = read;
     if (this.#decides(read) || change.by === person || change.person === person) return true;

@@ -101,16 +101,16 @@ export interface EngineOptions {
   readonly random?: (() => string) | undefined;
 }
 
-/** The most attempts of one operation when other writes come first. */
+/** The most times that the engine does one operation when other writes come first. */
 export const COMMIT_ATTEMPTS = 5;
 
-/** The answer of an attempt whose commit was stale. */
+/** The answer of one pass whose commit was stale. */
 export const STALE: unique symbol = Symbol("stale");
 
-/** This function does an attempt again when its commit was stale. Each attempt reads the store again, so each rule is checked again. */
-export async function untilFresh<T>(operation: string, attempt: () => Promise<T | typeof STALE>): Promise<T> {
+/** This function does a pass again when its commit was stale. Each pass reads the store again, so the engine checks each rule again. */
+export async function untilFresh<T>(operation: string, pass: () => Promise<T | typeof STALE>): Promise<T> {
   for (let tries = 1; ; tries += 1) {
-    const result = await attempt();
+    const result = await pass();
     if (result !== STALE) return result;
     if (tries >= COMMIT_ATTEMPTS) throw new PeopleRefusedError("stale", "Other writes came first. Send the call again.");
     countRetry(operation);

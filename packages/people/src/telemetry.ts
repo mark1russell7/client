@@ -6,7 +6,7 @@
  *   Each call of the host is a child span `people.host`.
  * - Each operation is one point of the counter `procedures.people.operations` and of the histogram `procedures.people.operation.duration`.
  *   Each call of the host is one point of the histogram `procedures.people.host.duration`.
- *   Each new attempt after a stale commit is one point of the counter `procedures.people.retries`.
+ *   Each new pass after a stale commit is one point of the counter `procedures.people.retries`.
  * - A refusal is a log record of severity WARN. A failure is an error record of severity ERROR. Each record has the trace link.
  * - No span, point or refusal record holds a person, a workspace, a project, a record or a name. The error record has the redacted text of the first error of the host.
  */
@@ -72,7 +72,7 @@ function instrumentsOf(): Instruments {
       operations: meter.createCounter(PEOPLE_METRICS.operations, { unit: "{operation}", description: "The operations on the workspaces and the projects, by name and outcome." }),
       duration: meter.createHistogram(PEOPLE_METRICS.operationDuration, { unit: "s", description: "The duration of one operation on the workspaces and the projects." }),
       host: meter.createHistogram(PEOPLE_METRICS.hostDuration, { unit: "s", description: "The duration of one call of a function of the host, for example its store." }),
-      retries: meter.createCounter(PEOPLE_METRICS.retries, { unit: "{retry}", description: "The new attempts of an operation after another write came first." }),
+      retries: meter.createCounter(PEOPLE_METRICS.retries, { unit: "{retry}", description: "The new passes of an operation after another write came first." }),
     };
     instruments.set(provider, found);
   }
@@ -98,7 +98,7 @@ export function reportDropped(operation: HostOperation, count: number): void {
   if (count > 0) diagnostics(PEOPLE_SCOPE).warn(`A read ${operation} left out ${count} stored values that do not have the form of a record.`, { [PEOPLE_ATTRIBUTES.host]: operation, [PEOPLE_ATTRIBUTES.dropped]: count });
 }
 
-/** This function counts one new attempt of an operation. */
+/** This function counts one new pass of an operation. */
 export function countRetry(operation: string): void {
   instrumentsOf().retries.add(1, { [PEOPLE_ATTRIBUTES.operation]: operation });
 }

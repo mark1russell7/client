@@ -59,6 +59,10 @@
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
       "gate": 70
     },
+    "people": {
+      "dir": "packages/people",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/projects/index.ts", "!src/workspaces/index.ts"]
+    },
     "workflow": {
       "dir": "packages/workflow",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],

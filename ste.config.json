@@ -34,6 +34,8 @@
     "packages/rtc/README.md",
     "packages/pages/README.md",
     "packages/pages/src/*.ts",
+    "packages/people/README.md",
+    "packages/people/src/**/*.ts",
     "packages/workflow/README.md",
     "packages/workflow/src/*.ts",
     "packages/rtc/src/*.ts",
