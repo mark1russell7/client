@@ -1,6 +1,7 @@
 /** The telemetry of `cli.run`: the command span is in the trace of the call, and the arguments stay out of it. */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry } from "@procedures/client";
@@ -21,7 +22,7 @@ describeCallTelemetry(
     name: "@procedures/cli-run",
     registry: createRegistry(shell.module, cliModule),
     capture: captureTelemetry(),
-    contextManager: new AsyncLocalStorageContextManager(),
+    registerContext: () => void context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable()),
     commandScope: CLI_TOOL_SCOPE,
     cases: [
       { path: ["cli", "run"], input: { path: ["git", "log"], positional: [SECRET] }, commands: ["mark"], secret: SECRET },

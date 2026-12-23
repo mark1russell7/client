@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry } from "@procedures/client";
@@ -35,7 +36,7 @@ describeCallTelemetry(
     name: "@procedures/speech",
     registry: createRegistry(shell.module, createSpeechModule({ executable: "/opt/whisper-cli", modelFolders: [folder], tempFolder: folder, env: {} })),
     capture: captureTelemetry(),
-    contextManager: new AsyncLocalStorageContextManager(),
+    registerContext: () => void context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable()),
     commandScope: CLI_TOOL_SCOPE,
     cases: [
       { path: ["speech", "transcribe"], input: { file: `${SECRET}.wav`, speaker: SECRET, modelFile }, commands: ["whisper-cli"], secret: SECRET, output: (output) => expect(JSON.stringify(output)).toContain(SECRET) },

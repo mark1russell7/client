@@ -1,6 +1,7 @@
 /** The telemetry of the dev bundle: the command of a tool is in the trace of its call, from the registry of the whole bundle. */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry } from "@procedures/client";
@@ -21,7 +22,7 @@ describeCallTelemetry(
     name: "@procedures/bundle-dev",
     registry: createRegistry(shell.module, bundleDevModule),
     capture: captureTelemetry(),
-    contextManager: new AsyncLocalStorageContextManager(),
+    registerContext: () => void context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable()),
     commandScope: CLI_TOOL_SCOPE,
     cases: [
       { path: ["dag", "createNode"], input: { id: SECRET, dependencies: [] }, secret: SECRET },

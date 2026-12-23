@@ -14,7 +14,7 @@
  * `captureTelemetry()` of `@mark1russell7/rigor-testkit/otel`.
  */
 
-import { context, SpanKind, SpanStatusCode, type ContextManager } from "@opentelemetry/api";
+import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { Client, LocalTransport, pathToMethod, type ProcedurePath, type ProcedureRegistry } from "../index.js";
 import { pathToKey } from "../procedures/types.js";
 import { CLIENT_CALL_DURATION } from "../tracing/call-metrics.js";
@@ -95,8 +95,11 @@ export interface CallTelemetrySpec {
   /** The registry of the module, or a function that makes it for each call. */
   readonly registry: ProcedureRegistry | (() => ProcedureRegistry);
   readonly capture: CallTelemetryCapture;
-  /** The context manager of the SDK. A case with `commands` needs one, because a command span finds its parent through it. */
-  readonly contextManager?: ContextManager | undefined;
+  /**
+   * This function registers the context manager of the SDK, and the suite removes it at its end. A case with `commands`
+   * needs one, because a command span finds its parent through it.
+   */
+  readonly registerContext?: (() => void) | undefined;
   /** The scope of the command spans: `CLI_TOOL_SCOPE` of `@procedures/shell/cli`. */
   readonly commandScope?: string | undefined;
   readonly cases: readonly CallTelemetryCase[];
@@ -148,17 +151,17 @@ const titleOf = ({ path, error }: CallTelemetryCase): string => `${pathToKey(pat
 /** This function declares the suite: one test for each case. */
 export function describeCallTelemetry(runner: CallTelemetryRunner, spec: CallTelemetrySpec): void {
   const { describe, it, beforeAll, afterAll, expect } = runner;
-  const { capture, contextManager } = spec;
+  const { capture, registerContext } = spec;
   describe(`the telemetry of the calls of ${spec.name}`, () => {
     let unregister: () => void = () => undefined;
     beforeAll(() => {
-      if (contextManager !== undefined) context.setGlobalContextManager(contextManager.enable());
+      registerContext?.();
       unregister = capture.register();
     });
     afterAll(async () => {
       unregister();
       await capture.shutdown();
-      if (contextManager !== undefined) context.disable();
+      if (registerContext !== undefined) context.disable();
     });
     for (const one of spec.cases) {
       it(titleOf(one), async () => {
