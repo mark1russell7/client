@@ -157,6 +157,19 @@ The client uses `@opentelemetry/api` only. The API does nothing until the progra
 - The status of a point is `OK` or the error code. A code that is not a short name becomes `_OTHER`, so a text or an id makes no new series.
 - A nested call in the process keeps the two keys of its outer call. Its own span gives each call its place in the trace.
 - With no SDK, the client sends the W3C `traceparent` of its own ids, as before.
+- `callShape(edge, policy)` picks the trace shape of a call edge from data: a parent, a link or a junction. The first rule that applies gives the shape.
+- The client reads the policy at each try of a call through its transport. A usual call stays a child span of its caller.
+- `callEdge` of the client, or of one call, gives the facts that the client cannot know: `crossesWorkspace`, `callerWaits` and `durableWait`. The client finds the place of the host and the fan-out of a batch.
+- `callShapePolicy` of the client replaces the default rules.
+- For a link or a junction, the metadata key `trace-edge` tells the host to start a new trace. The span of the host then has a link to the client span.
+- For a junction, the client span also links to the root of the new trace, whose ids the client planned. The host needs otel-ts 0.19 or later for these ids. With an older version, only the link of the host joins the two traces.
+- A host that does not know the key, or that has no SDK, continues the trace of the caller.
+
+```typescript
+const client = new Client({ transport, callEdge: { crossesWorkspace: true } });
+// One call that starts work and does not wait for its end
+await client.call({ service: "jobs", operation: "start" }, { id }, { callEdge: { callerWaits: false } });
+```
 
 #### Metrics of the calls
 

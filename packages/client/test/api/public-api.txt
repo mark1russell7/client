@@ -23,18 +23,24 @@ type BrowserGuardOptions: dist/server/browser-guard.d.ts#BrowserGuardOptions
 CIRCUIT_BREAKER_MACHINE: dist/machines.d.ts#CIRCUIT_BREAKER_MACHINE
 CONSOLE_LOGGER: dist/logger.d.ts#CONSOLE_LOGGER
 type CacheOverride: dist/client/call-types.d.ts#CacheOverride
+type CallEdge: dist/tracing/call-shape.d.ts#CallEdge
 type CallEffect: dist/procedures/program.d.ts#CallEffect
 type CallHistoryEntry: dist/adapters/mock/client/types.d.ts#CallHistoryEntry
 type CallLimit: dist/server/limits.d.ts#CallLimit
 type CallLimitCovers: dist/server/limits.d.ts#CallLimitCovers
 type CallLimitKey: dist/server/limits.d.ts#CallLimitKey
 type CallLimitKeyPart: dist/server/limits.d.ts#CallLimitKeyPart
+type CallPlace: dist/tracing/call-shape.d.ts#CallPlace
 type CallPolicy: dist/procedures/policy.d.ts#CallPolicy
 type CallPosition: dist/procedures/program.d.ts#CallPosition
 type CallRefusal: dist/procedures/policy.d.ts#CallRefusal
 type CallRequest: dist/client/call-types.d.ts#CallRequest
 type CallResponse: dist/client/call-types.d.ts#CallResponse
 type CallScopeOptions: dist/server/call-handles.d.ts#CallScopeOptions
+type CallShape: dist/tracing/call-shape.d.ts#CallShape
+type CallShapeChoice: dist/tracing/call-shape.d.ts#CallShapeChoice
+type CallShapeCondition: dist/tracing/call-shape.d.ts#CallShapeCondition
+type CallShapeRule: dist/tracing/call-shape.d.ts#CallShapeRule
 type Caller: dist/procedures/caller.d.ts#Caller
 type CallerOptions: dist/procedures/caller.d.ts#CallerOptions
 type Cancel: @mark1russell7/service/clock#Cancel (external)
@@ -69,6 +75,7 @@ type ContinueDecision: dist/procedures/ref.d.ts#ContinueDecision
 type Credentials: dist/server/types.d.ts#Credentials
 type CurrentItem: dist/procedures/collection/precondition.d.ts#CurrentItem
 DEADLINE_METADATA_KEY: dist/client/deadline.d.ts#DEADLINE_METADATA_KEY
+DEFAULT_CALL_SHAPE_POLICY: dist/tracing/call-shape.d.ts#DEFAULT_CALL_SHAPE_POLICY
 DEFAULT_FIND_LIMIT: dist/procedures/collection/query.d.ts#DEFAULT_FIND_LIMIT
 DEFAULT_KEPT_METADATA: dist/server/error-policy.d.ts#DEFAULT_KEPT_METADATA
 DEFAULT_LIVE_BYTES: dist/events/live-state.d.ts#DEFAULT_LIVE_BYTES
@@ -475,6 +482,7 @@ assertValidPath: dist/procedures/registry.d.ts#assertValidPath
 bearerOf: dist/server/request-auth.d.ts#bearerOf
 buildResponse: dist/client/call-types.d.ts#buildResponse
 callMatches: dist/procedures/policy.d.ts#callMatches
+callShape: dist/tracing/call-shape.d.ts#callShape
 callerOf: dist/procedures/caller.d.ts#callerOf
 capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
 chainProcedure: dist/procedures/core/index.d.ts#chainProcedure
@@ -776,18 +784,24 @@ type BatchStrategy: dist/client/call-types.d.ts#BatchStrategy
 CIRCUIT_BREAKER_MACHINE: dist/machines.d.ts#CIRCUIT_BREAKER_MACHINE
 CONSOLE_LOGGER: dist/logger.d.ts#CONSOLE_LOGGER
 type CacheOverride: dist/client/call-types.d.ts#CacheOverride
+type CallEdge: dist/tracing/call-shape.d.ts#CallEdge
 type CallEffect: dist/procedures/program.d.ts#CallEffect
 type CallHistoryEntry: dist/adapters/mock/client/types.d.ts#CallHistoryEntry
 type CallLimit: dist/server/limits.d.ts#CallLimit
 type CallLimitCovers: dist/server/limits.d.ts#CallLimitCovers
 type CallLimitKey: dist/server/limits.d.ts#CallLimitKey
 type CallLimitKeyPart: dist/server/limits.d.ts#CallLimitKeyPart
+type CallPlace: dist/tracing/call-shape.d.ts#CallPlace
 type CallPolicy: dist/procedures/policy.d.ts#CallPolicy
 type CallPosition: dist/procedures/program.d.ts#CallPosition
 type CallRefusal: dist/procedures/policy.d.ts#CallRefusal
 type CallRequest: dist/client/call-types.d.ts#CallRequest
 type CallResponse: dist/client/call-types.d.ts#CallResponse
 type CallScopeOptions: dist/server/call-handles.d.ts#CallScopeOptions
+type CallShape: dist/tracing/call-shape.d.ts#CallShape
+type CallShapeChoice: dist/tracing/call-shape.d.ts#CallShapeChoice
+type CallShapeCondition: dist/tracing/call-shape.d.ts#CallShapeCondition
+type CallShapeRule: dist/tracing/call-shape.d.ts#CallShapeRule
 type Caller: dist/procedures/caller.d.ts#Caller
 type CallerOptions: dist/procedures/caller.d.ts#CallerOptions
 type Cancel: @mark1russell7/service/clock#Cancel (external)
@@ -822,6 +836,7 @@ type ContinueDecision: dist/procedures/ref.d.ts#ContinueDecision
 type Credentials: dist/server/types.d.ts#Credentials
 type CurrentItem: dist/procedures/collection/precondition.d.ts#CurrentItem
 DEADLINE_METADATA_KEY: dist/client/deadline.d.ts#DEADLINE_METADATA_KEY
+DEFAULT_CALL_SHAPE_POLICY: dist/tracing/call-shape.d.ts#DEFAULT_CALL_SHAPE_POLICY
 DEFAULT_FIND_LIMIT: dist/procedures/collection/query.d.ts#DEFAULT_FIND_LIMIT
 DEFAULT_KEPT_METADATA: dist/server/error-policy.d.ts#DEFAULT_KEPT_METADATA
 DEFAULT_LIVE_BYTES: dist/events/live-state.d.ts#DEFAULT_LIVE_BYTES
@@ -1224,6 +1239,7 @@ assertValidPath: dist/procedures/registry.d.ts#assertValidPath
 bearerOf: dist/server/request-auth.d.ts#bearerOf
 buildResponse: dist/client/call-types.d.ts#buildResponse
 callMatches: dist/procedures/policy.d.ts#callMatches
+callShape: dist/tracing/call-shape.d.ts#callShape
 callerOf: dist/procedures/caller.d.ts#callerOf
 capabilityRefusal: dist/procedures/capability.d.ts#capabilityRefusal
 chainProcedure: dist/procedures/core/index.d.ts#chainProcedure
@@ -2929,6 +2945,7 @@ export interface ExecutionContext {
     signal?: AbortSignal;
     metadata: Record<string, unknown>;
     procedureContext?: ProcedureContext;
+    fanOut?: number;
 }
 
 ### dist/client/batch-executor.d.ts#ProcedureExecutor
@@ -3093,6 +3110,7 @@ export interface CallOptions<TContext = {}> {
     metadata?: Metadata;
     signal?: AbortSignal;
     schema?: SchemaOverride;
+    callEdge?: CallEdge;
 }
 
 ### dist/client/context.d.ts#ClientContextInput
@@ -3608,6 +3626,8 @@ export interface ClientOptions {
     capability?: Capability;
     clearanceOrder?: ClearanceOrder;
     maxDepth?: number;
+    callEdge?: CallEdge;
+    callShapePolicy?: readonly CallShapeRule[];
 }
 
 ### dist/client/types.d.ts#ClientRunner
@@ -7639,6 +7659,49 @@ export interface TimerDefaults {
         readonly storageGraceMs: number;
     };
 }
+
+### dist/tracing/call-shape.d.ts#CallEdge
+export interface CallEdge {
+    readonly place?: CallPlace | undefined;
+    readonly callerWaits?: boolean | undefined;
+    readonly durableWait?: boolean | undefined;
+    readonly fanOut?: number | undefined;
+    readonly crossesWorkspace?: boolean | undefined;
+}
+
+### dist/tracing/call-shape.d.ts#CallPlace
+export type CallPlace = "process" | "computer" | "remote";
+
+### dist/tracing/call-shape.d.ts#CallShape
+export type CallShape = "parent" | "link" | "junction";
+
+### dist/tracing/call-shape.d.ts#CallShapeChoice
+export interface CallShapeChoice {
+    readonly shape: CallShape;
+    readonly rule: string;
+}
+
+### dist/tracing/call-shape.d.ts#CallShapeCondition
+export interface CallShapeCondition {
+    readonly place?: readonly CallPlace[] | undefined;
+    readonly callerWaits?: boolean | undefined;
+    readonly durableWait?: boolean | undefined;
+    readonly minFanOut?: number | undefined;
+    readonly crossesWorkspace?: boolean | undefined;
+}
+
+### dist/tracing/call-shape.d.ts#CallShapeRule
+export interface CallShapeRule {
+    readonly id: string;
+    readonly when: CallShapeCondition;
+    readonly shape: CallShape;
+}
+
+### dist/tracing/call-shape.d.ts#DEFAULT_CALL_SHAPE_POLICY
+export declare const DEFAULT_CALL_SHAPE_POLICY: readonly CallShapeRule[];
+
+### dist/tracing/call-shape.d.ts#callShape
+export declare function callShape(edge: CallEdge, policy?: readonly CallShapeRule[]): CallShapeChoice;
 
 ### dist/tracing/traceparent.d.ts#TRACEPARENT_METADATA_KEY
 export declare const TRACEPARENT_METADATA_KEY = "traceparent";

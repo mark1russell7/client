@@ -22,6 +22,7 @@ Each query procedure declares the effects `reads: ["network"]`, `writes: []` and
 | `sink.errors` | `GET /api/errors` | The failed spans and the error logs of a window, the newest first. |
 | `sink.services` | `GET /api/services` | The span count, the failed spans, the error rate and the slowest span of each service. |
 | `sink.trace` | `GET /api/trace?id=` | The spans and the logs of one trace, in the order of their times. |
+| `sink.stitchedTrace` | `GET /api/trace/stitched?id=` | One trace with each trace that continues its work, and the junctions between them. |
 | `sink.events` | `GET /api/events` | The event records whose name matches `name`, the newest first. |
 | `sink.points` | `GET /api/points` | The metric points whose name matches `name`, the newest first. |
 | `sink.stats` | `GET /api/stats` | The rows and bytes of each signal, the file size and the retention rules. |
@@ -55,7 +56,11 @@ The window has four optional fields:
 - `limit`: the most rows, from 1 to 1000. The default is 50.
 - `service`: only the rows of this service.
 
-The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key. `sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24. It also takes `text`: only the records whose body contains the text, from 1 to 200 characters. The case of A to Z is ignored.
+The procedures `sink.events` and `sink.points` also take `name`: one name, or a prefix with a last `*`, for example `deploy.*`. With the attribute key `distinct`, `sink.events` gives only the newest event of each name and each value of the key.
+
+With the attribute key `order`, `sink.events` gives the events with the largest numbers of the key first. Each event has its number in `rank`. A sink older than otel-sink 0.6.0 ignores `order` and gives no `rank`.
+
+`sink.logs` also takes `severity`: only the records from this severity number of OTLP, from 1 to 24. It also takes `text`: only the records whose body contains the text, from 1 to 200 characters. The case of A to Z is ignored.
 
 The procedure `sink.traces` also takes `name` (a span name, or a prefix with a last `*`), `minMs` (the least duration of the span) and `status` (0, 1 or 2). A trace matches when one of its spans matches each filter. The procedure `sink.names` also takes `of`: `metrics`, `spans` or `events`.
 
@@ -90,6 +95,17 @@ The sink supports a subset of TraceQL. A span set has conditions on `resource.se
 
 `sink.traceql` is not an MCP tool of `@procedures/bundle-mcp`.
 
+The procedure `sink.stitchedTrace` takes the trace `id`, no window, and `hidden`. A junction splits one piece of work into two traces: a stub in the trace of the caller, and a root in the next trace. The answer has four fields:
+
+- `traces`: the trace of `id`, then the traces under it by their `depth`. Each trace has its `spans`, its `logs` and `truncated`.
+- `junctions`: the junctions `from` a stub `to` a root. The `state` is `open`, `repeat`, `closed`, `missing` or `cut`.
+- `callers`: the junctions into the trace of `id`.
+- `truncated`: true when a limit of the sink stopped the read.
+
+The caller sets `hidden` from its access rule, as for `sink.traceql`. The answer has no span and no log record of these services. A sink older than otel-sink 0.6.0 gives `SINK_TOO_OLD`. `sink.stitchedTrace` is not an MCP tool of `@procedures/bundle-mcp`.
+
+The rows of `sink.services` also have `lastMs` and `newestMs` when the sink gives them. `lastMs` is the end of the newest span of the window. `newestMs` is the newest time of a span, a log record or a metric point.
+
 The procedure `sink.flame` also takes `type` and `unit`: the type and the unit of the values, each of 1 to 100 characters. The defaults of the sink are `cpu` and `nanoseconds`, the values of the CPU profiles of otel-ts. The answer has `sampleType`, `sampleUnit`, the count of the `profiles` of the window, and the `root` node `(all)`. Each node has its function `name`, its `file`, its `self` and `total` values, and its `children`, the largest total first. A sink older than otel-sink 0.4.12 has no profiles, and its answer is a `404`.
 
 `sink.profiles` and `sink.flame` are not MCP tools of `@procedures/bundle-mcp`.
@@ -110,6 +126,39 @@ The procedures `sink.alerts` and `sink.serviceGraph` read two routes that come w
 - `sink.serviceGraph` takes a window of at most 24 hours. The procedure refuses a longer window with `since` and `until` before the request. `limit` is the most edges, the most calls first. `truncated` is true when the window has more edges.
 
 These two procedures read only. They are not MCP tools of `@procedures/bundle-mcp`.
+
+## The silences of the alerts
+
+A silence stops the notices of the alerts whose labels fit each of its matchers, from its start to its end. The alerts stay in the answer of `sink.alerts`. The sink has these writes from otel-sink `0.6.0`.
+
+| Procedure | Route | What it does | Effects |
+| --- | --- | --- | --- |
+| `sink.addSilence` | `POST /api/alerts/silences` | It adds a silence with `matchers`, an optional `startsMs`, `endsMs` and an optional `comment`. It gives the silence with its `id` and its writer. | `writes: ["network"]`, `idempotent: false`, `destructive: false` |
+| `sink.endSilence` | `DELETE /api/alerts/silences/{id}` | It ends the silence at the time of the sink. A second end changes nothing. A silence of the settings of the sink stays. | `writes: ["network"]`, `idempotent: true`, `destructive: true` |
+
+Each matcher has a `label`, an `op` (`=`, `!=`, `=~` or `!~`) and a `value`. A silence has at most 32 matchers and 366 days.
+
+The sink takes a silence write only through its request hook for silences. The hook reads the headers of the request to find the writer. The host gives these headers with the option `silenceHeaders`. The procedure input cannot give a header. The writes use `writeFetch`, as the note writes do.
+
+```ts
+import { createSinkModule } from "@procedures/sink/module";
+
+const registry = createRegistry(createSinkModule({ silenceHeaders: () => ({ authorization: `Bearer ${token}` }) }));
+const matchers = [{ label: "alertname", op: "=", value: "shop-errors" }];
+const { id } = await client.exec(["sink", "addSilence"], { matchers, endsMs: Date.now() + 3_600_000, comment: "The deploy" });
+await client.exec(["sink", "endSilence"], { id });
+```
+
+A refusal of a silence write gives a `SinkSilenceError` with one of these codes:
+
+- `SINK_SILENCE_INVALID`: `400`. The sink found problems in the silence, and `problems` has them.
+- `SINK_SILENCE_REFUSED`: `403`. The request hook refused the write, or the sink has no hook.
+- `SINK_SILENCE_NOT_FOUND`: `404` with a JSON message. The sink has no silence of a person with the id.
+- `SINK_SILENCE_CONFLICT`: `409`. The sink has no alert rule, or it has its most open silences.
+- `SINK_SILENCE_FAILED`: another status. Only an end with a status from `500` is `retryable`: a second add makes a second silence.
+- `SINK_TOO_OLD`: a `404` with no JSON message, or a `404` to an add. The error is a `SinkSilenceTooOldError` with `needs` and `steps`.
+
+`sink.addSilence` and `sink.endSilence` are not MCP tools of `@procedures/bundle-mcp`.
 
 ## The events of the charts and the notes
 
@@ -161,7 +210,7 @@ A refusal of a note write gives a `SinkNoteError` with one of these codes:
 - `sink.cardinality` takes the window. `metrics` has the count of the `series` and the `points` of each metric of each service.
 - `sink.exemplars` takes the input of `sink.promql`. An exemplar of a histogram is on the bucket series of its value. The `spanId` can be null.
 
-The floors and the series need an otel-sink after 0.5.0. The exemplars need 0.5.0, and the coverage needs 0.4.11.
+The floors and the series need otel-sink 0.6.0. The exemplars need 0.5.0, and the coverage needs 0.4.11.
 
 ## The retire of a service
 

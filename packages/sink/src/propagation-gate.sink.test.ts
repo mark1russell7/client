@@ -1,6 +1,6 @@
 /**
  * The telemetry of the requests to the sink, and the propagation gate of rigor-testkit on the HTTP request of a query
- * and of a note write. The SDK is the one of otel-ts, as in a service, and it exports to the capture of rigor-testkit.
+ * and of each note write and silence write. The SDK is the one of otel-ts, as in a service, and it exports to the capture of rigor-testkit.
  *
  * Each call of a procedure is a server span of `@procedures/client`. Its request to the sink is a client span
  * `{method} {url.template}` and one value of `http.client.request.duration`. The request carries the trace context and
@@ -19,7 +19,7 @@ import { createHostFetch } from "@procedures/http";
 import { createRegistry, invokePath, outputValue, tracingInterceptor, type ProcedurePath } from "@procedures/client";
 import { defaultSinkWriteFetch, SINK_INSTRUMENTATION, SINK_REQUEST_DURATION } from "./call.js";
 import { createSinkModule } from "./module.js";
-import { startFakeSink, type FakeSink } from "../test/chart-events.js";
+import { SINK_NOW, startFakeSink, type FakeSink } from "../test/chart-events.js";
 
 const KEY = "request.id";
 const TOKEN = "gate-token";
@@ -61,6 +61,7 @@ beforeAll(async () => {
       fetch: createHostFetch({ allow: [`127.0.0.1:${sink.port}`], publicHosts: false }),
       writeFetch: defaultSinkWriteFetch([`127.0.0.1:${sink.port}`]),
       noteHeaders: () => ({ authorization: `Bearer ${TOKEN}` }),
+      silenceHeaders: () => ({ authorization: `Bearer ${TOKEN}` }),
     }),
   );
 });
@@ -124,6 +125,41 @@ describe("the telemetry of a request to the sink", () => {
   });
 });
 
+describe("the telemetry of a silence write", () => {
+  const matchers = [{ label: SECRET, op: "=", value: SECRET }];
+
+  it("gives a client span in the span of the procedure, with no matcher, comment or id of the input", async () => {
+    await capture.reset();
+    const added = (await call(["sink", "addSilence"], { baseUrl: sink.baseUrl, matchers, endsMs: SINK_NOW + 1, comment: SECRET })) as { id: string };
+    await call(["sink", "endSilence"], { baseUrl: sink.baseUrl, id: added.id });
+    const spans = await capture.spans();
+    for (const [name, http] of [
+      ["sink.addSilence", "POST /api/alerts/silences"],
+      ["sink.endSilence", "DELETE /api/alerts/silences/{id}"],
+    ] as const) {
+      const server = spans.find((span) => span.name === name && span.kind === SpanKind.SERVER);
+      const client = spans.find((span) => span.name === http && span.kind === SpanKind.CLIENT);
+      expect(client?.parentSpanContext?.spanId, name).toBe(server!.spanContext().spanId);
+      expect(client?.attributes, name).toMatchObject({ "url.template": http.split(" ")[1], "http.response.status_code": 200 });
+    }
+    const points = (await capture.metricPoints()).filter((point) => point.name === SINK_REQUEST_DURATION);
+    expect(points.map((point) => point.attributes["url.template"])).toEqual(expect.arrayContaining(["/api/alerts/silences", "/api/alerts/silences/{id}"]));
+    const signals = JSON.stringify([spans.map((span) => [span.name, span.attributes, span.events, span.status]), points]);
+    expect(signals).not.toContain(SECRET);
+    expect(signals).not.toContain(added.id);
+  });
+
+  it("marks the client span of a refused write as an error, with the status as its error type", async () => {
+    await capture.reset();
+    await expect(call(["sink", "addSilence"], { baseUrl: sink.baseUrl, matchers, endsMs: 1 })).rejects.toMatchObject({ code: "SINK_SILENCE_INVALID" });
+    const spans = await capture.spans();
+    const client = spans.find((span) => span.name === "POST /api/alerts/silences");
+    expect(client?.status.code).toBe(SpanStatusCode.ERROR);
+    expect(client?.attributes["error.type"]).toBe("400");
+    expect(spans.find((span) => span.name === "sink.addSilence")?.attributes["error.type"]).toBe("SINK_SILENCE_INVALID");
+  });
+});
+
 describe("the propagation gate on the requests to the sink", () => {
   let gateId = 1000;
   /** This function makes a transport of the gate: one call of a procedure, whose request must reach the fake sink. */
@@ -150,6 +186,11 @@ describe("the propagation gate on the requests to the sink", () => {
         gateId += 1;
         sink.notes.set(gateId, { timeMs: 1, timeEndMs: null, text: "gate", tags: [] });
         return { baseUrl: sink.baseUrl, id: gateId };
+      }),
+      viaSink(["sink", "addSilence"], () => ({ baseUrl: sink.baseUrl, matchers: [{ label: "alertname", op: "=", value: "gate" }], endsMs: SINK_NOW + 1 })),
+      viaSink(["sink", "endSilence"], () => {
+        sink.silences.set("s-gate", { id: "s-gate", matchers: [], startsMs: 1, endsMs: SINK_NOW + 1, createdBy: "ops", createdMs: 1 });
+        return { baseUrl: sink.baseUrl, id: "s-gate" };
       }),
     ];
     const report = await propagationGate({

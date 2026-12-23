@@ -27,6 +27,7 @@ const SINK_QUERY_ROUTES = [
   "GET /api/errors",
   "GET /api/services",
   "GET /api/trace",
+  "GET /api/trace/stitched",
   "GET /api/events",
   "GET /api/points",
   "GET /api/stats",
@@ -309,12 +310,28 @@ const alerts = {
   policy: { contactPoint: "phone", routes: [{ matchers: [{ label: "team", op: "=~", value: "shop|cart" }], contactPoint: "phone", continue: false }] },
 };
 
+/** The answer of a stitched trace: the queue of the shop, the job that continues its work, and a trace that a limit cut */
+const JOB_TRACE = "4bf92f3577b34da6a3ce929d0e0e4736";
+const stitched = {
+  traces: [
+    { traceId: TRACE, depth: 0, spans: [span], logs: [log], truncated: false },
+    { traceId: JOB_TRACE, depth: 1, spans: [{ ...span, traceId: JOB_TRACE, spanId: "00f067aa0ba902b7", name: "job run" }], logs: [], truncated: true },
+  ],
+  junctions: [
+    { from: { traceId: TRACE, spanId: span.spanId }, to: { traceId: JOB_TRACE, spanId: "00f067aa0ba902b7" }, shape: "junction", sides: "both", state: "open" },
+    { from: { traceId: JOB_TRACE, spanId: "00f067aa0ba902b7" }, to: { traceId: "aa".repeat(16), spanId: "bb".repeat(8) }, shape: "link", sides: "back", state: "closed" },
+  ],
+  callers: [{ from: { traceId: "cc".repeat(16), spanId: "dd".repeat(8) }, to: { traceId: TRACE, spanId: span.spanId }, shape: "junction", sides: "forward", state: "missing" }],
+  truncated: true,
+};
+
 /** The body of the sink for each route */
 const BODIES: { readonly [route in SinkRoute]: unknown } = {
   slowest: [span],
   errors: { spans: [span], logs: [log] },
   services: [serviceRow],
   trace: { spans: [span], logs: [log] },
+  stitchedTrace: stitched,
   events: [event],
   points: [point, histogramPoint],
   stats,
@@ -345,9 +362,10 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
 /** This function gives a query of the route with each parameter of `SINK_PARAMS` set. */
 function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "trace") return { route, id: TRACE };
+  if (route === "stitchedTrace") return { route, id: TRACE, hidden: ["payments", "billing"] };
   if (route === "stats" || route === "metrics" || route === "slo" || route === "alerts" || route === "links" || route === "traceShapeRatchet" || route === "coverageFloors" || route === "retiredServices") return { route };
   const window = { since: 1_764_000_000_000, until: 1_764_000_600_000, limit: 7, service: "shop" };
-  if (route === "events") return { route, window, name: "alerts.uptime.*", distinct: "alerts.window" };
+  if (route === "events") return { route, window, name: "alerts.uptime.*", distinct: "alerts.window", order: "alerts.share" };
   if (route === "points") return { route, window, name: "nodejs.*" };
   if (route === "logs") return { route, window, severity: 9, text: "card declined" };
   if (route === "traces") return { route, window, name: "POST *", minMs: 250, status: 2 };
@@ -372,6 +390,10 @@ describe("sinkRequest", () => {
     expect(sinkRequest({ route: "errors", window: { limit: 3 } }).url).toBe("http://127.0.0.1:4328/api/errors?limit=3");
     expect(sinkRequest({ route: "services" }).url).toBe("http://127.0.0.1:4328/api/services");
     expect(sinkRequest({ route: "trace", id: TRACE.toUpperCase() }).url).toBe(`http://127.0.0.1:4328/api/trace?id=${TRACE}`);
+    expect(sinkRequest({ route: "stitchedTrace", id: TRACE.toUpperCase() }).url).toBe(`http://127.0.0.1:4328/api/trace/stitched?id=${TRACE}`);
+    expect(sinkRequest({ route: "stitchedTrace", id: TRACE, hidden: [] }).url).toBe(`http://127.0.0.1:4328/api/trace/stitched?id=${TRACE}`);
+    expect(sinkRequest({ route: "stitchedTrace", id: TRACE, hidden: ["payments", "a b"] }).url).toBe(`http://127.0.0.1:4328/api/trace/stitched?id=${TRACE}&hidden=payments%2Ca+b`);
+    expect(sinkRequest({ route: "events", name: "lag.*", order: "duration_ms", window: { limit: 20 } }).url).toBe("http://127.0.0.1:4328/api/events?limit=20&name=lag.*&order=duration_ms");
     expect(sinkRequest({ route: "stats" }).url).toBe("http://127.0.0.1:4328/api/stats");
     expect(sinkRequest({ route: "stats" }).headers).toEqual({ accept: "application/json" });
     expect(sinkRequest({ route: "events", name: "deploy.*", distinct: "deploy.id" }).url).toBe(
@@ -433,6 +455,11 @@ describe("sinkRequest", () => {
     expect(() => sinkRequest({ route: "points", name: "**" })).toThrow(/name must be a metric name/);
     expect(() => sinkRequest({ route: "events", name: "a", distinct: 'x"y' })).toThrow(/no double quote/);
     expect(() => sinkRequest({ route: "events", name: "a", distinct: "" })).toThrow(/no double quote/);
+    for (const order of ["", 'x"y']) expect(() => sinkRequest({ route: "events", name: "a", order })).toThrow(/order must be an attribute key with no double quote/);
+    expect(() => sinkRequest({ route: "stitchedTrace", id: "xyz" })).toThrow(/32 hex digits/);
+    for (const hidden of [[""], ["shop,payments"], Array.from({ length: 101 }, (_, index) => `service-${index}`)]) {
+      expect(() => sinkRequest({ route: "stitchedTrace", id: TRACE, hidden })).toThrow(/hidden must be at most 100 service names, each not empty and with no comma/);
+    }
     expect(() => sinkRequest({ route: "logs", severity: 0 })).toThrow(/severity must be a severity number of OTLP from 1 to 24/);
     expect(() => sinkRequest({ route: "logs", severity: 25 })).toThrow(SinkInputError);
     expect(() => sinkRequest({ route: "logs", severity: 9.5 })).toThrow(SinkInputError);
@@ -512,6 +539,7 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("errors", 200, JSON.stringify(BODIES.errors))).toEqual({ spans: [span], logs: [log] });
     expect(readSinkAnswer("services", 200, JSON.stringify(BODIES.services))).toEqual({ services: [serviceRow] });
     expect(readSinkAnswer("trace", 200, JSON.stringify(BODIES.trace))).toEqual({ spans: [span], logs: [log] });
+    expect(readSinkAnswer("stitchedTrace", 200, JSON.stringify(BODIES.stitchedTrace))).toEqual(stitched);
     expect(readSinkAnswer("stats", 200, JSON.stringify(BODIES.stats))).toEqual(stats);
     expect(readSinkAnswer("events", 200, JSON.stringify(BODIES.events))).toEqual({ events: [event] });
     expect(readSinkAnswer("points", 200, JSON.stringify(BODIES.points))).toEqual({ points: [point, histogramPoint] });
@@ -606,6 +634,26 @@ describe("readSinkAnswer", () => {
     expect(() => readSinkAnswer("traceql", 200, JSON.stringify({ ...traceqlAnswer, traces: [{ ...trace, partial: undefined }] }))).toThrow(SinkAnswerError);
     expect(() => readSinkAnswer("traceql", 200, JSON.stringify({ ...traceqlAnswer, traces: [{ ...trace, spanSet: [{ ...trace!.spanSet[0], kind: null }] }] }))).toThrow(SinkAnswerError);
     expect(() => readSinkAnswer("traceql", 200, JSON.stringify([traceRow]))).toThrow(SinkAnswerError);
+  });
+
+  it("keeps the rank of an event, and reads an event of an older sink with no rank", () => {
+    expect(readSinkAnswer("events", 200, JSON.stringify([{ ...event, rank: 0.846 }])).events).toEqual([{ ...event, rank: 0.846 }]);
+    expect(readSinkAnswer("events", 200, JSON.stringify([event])).events[0]).not.toHaveProperty("rank");
+    expect(() => readSinkAnswer("events", 200, JSON.stringify([{ ...event, rank: "0.846" }]))).toThrow(SinkAnswerError);
+  });
+
+  it("keeps the newest times of a service, and reads a service of an older sink with no such times", () => {
+    const row = { ...serviceRow, lastMs: 1_764_000_000_900, newestMs: 1_764_000_050_000 };
+    expect(readSinkAnswer("services", 200, JSON.stringify([row, serviceRow]))).toEqual({ services: [row, serviceRow] });
+    expect(() => readSinkAnswer("services", 200, JSON.stringify([{ ...row, newestMs: null }]))).toThrow(SinkAnswerError);
+  });
+
+  it("refuses a stitched trace with an unknown state, with no callers or with a trace with no depth", () => {
+    const [junction] = stitched.junctions;
+    const [trace] = stitched.traces;
+    for (const bad of [{ junctions: [{ ...junction, state: "lost" }] }, { callers: undefined }, { traces: [{ ...trace, depth: undefined }] }, { truncated: undefined }]) {
+      expect(() => readSinkAnswer("stitchedTrace", 200, JSON.stringify({ ...stitched, ...bad }))).toThrow(SinkAnswerError);
+    }
   });
 
   it("throws the problems and the position of a TraceQL query that the sink refuses, and the upgrade of an older sink", () => {
@@ -708,9 +756,9 @@ describe("the procedures", () => {
     vi.unstubAllGlobals();
   });
 
-  it("declares the same read-only network effects for each query procedure, and a network write for each note and retire procedure", () => {
+  it("declares the same read-only network effects for each query procedure, and a network write for each note, silence and retire procedure", () => {
     const names = sinkModule.procedures.map((procedure) => procedure.path.join("."));
-    expect(names).toEqual([...SINK_ROUTE_NAMES.map((route) => `sink.${route}`), "sink.addNote", "sink.changeNote", "sink.deleteNote", "sink.retireService"]);
+    expect(names).toEqual([...SINK_ROUTE_NAMES.map((route) => `sink.${route}`), "sink.addNote", "sink.changeNote", "sink.deleteNote", "sink.retireService", "sink.addSilence", "sink.endSilence"]);
     for (const procedure of sinkModule.procedures.slice(0, SINK_ROUTE_NAMES.length)) expect(procedure.metadata.effects).toEqual(SINK_EFFECTS);
     expect(SINK_EFFECTS).toEqual({ reads: ["network"], writes: [], idempotent: true });
     const effects = Object.fromEntries(sinkModule.procedures.slice(SINK_ROUTE_NAMES.length).map((procedure) => [procedure.path.join("."), procedure.metadata.effects]));
@@ -719,6 +767,8 @@ describe("the procedures", () => {
       "sink.changeNote": { reads: ["network"], writes: ["network"], idempotent: true, destructive: true },
       "sink.deleteNote": { reads: ["network"], writes: ["network"], idempotent: true, destructive: true },
       "sink.retireService": { reads: ["network"], writes: ["network"], idempotent: false, destructive: false },
+      "sink.addSilence": { reads: ["network"], writes: ["network"], idempotent: false, destructive: false },
+      "sink.endSilence": { reads: ["network"], writes: ["network"], idempotent: true, destructive: true },
     });
   });
 
@@ -729,8 +779,9 @@ describe("the procedures", () => {
     expect(await call(["sink", "errors"], {})).toEqual({ spans: [span], logs: [log] });
     expect(await call(["sink", "services"], { baseUrl: "http://localhost:4400" })).toEqual({ services: [serviceRow] });
     expect(await call(["sink", "trace"], { id: TRACE })).toEqual({ spans: [span], logs: [log] });
+    expect(await call(["sink", "stitchedTrace"], { id: TRACE, hidden: ["payments"] })).toEqual(stitched);
     expect(await call(["sink", "stats"], {})).toEqual(stats);
-    expect(await call(["sink", "events"], { name: "alerts.uptime.*", distinct: "alerts.window", until: 20 })).toEqual({ events: [event] });
+    expect(await call(["sink", "events"], { name: "alerts.uptime.*", distinct: "alerts.window", order: "alerts.share", until: 20 })).toEqual({ events: [event] });
     expect(await call(["sink", "points"], { name: "nodejs.*", service: "shop" })).toEqual({ points: [point, histogramPoint] });
     expect(await call(["sink", "logs"], { severity: 9 })).toEqual({ logs: [event, log] });
     expect(await call(["sink", "slo"], {})).toEqual({ budgets: [budget] });
@@ -754,8 +805,9 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/errors",
       "http://localhost:4400/api/services",
       `http://127.0.0.1:4328/api/trace?id=${TRACE}`,
+      `http://127.0.0.1:4328/api/trace/stitched?id=${TRACE}&hidden=payments`,
       "http://127.0.0.1:4328/api/stats",
-      "http://127.0.0.1:4328/api/events?until=20&name=alerts.uptime.*&distinct=alerts.window",
+      "http://127.0.0.1:4328/api/events?until=20&name=alerts.uptime.*&distinct=alerts.window&order=alerts.share",
       "http://127.0.0.1:4328/api/points?service=shop&name=nodejs.*",
       "http://127.0.0.1:4328/api/logs?severity=9",
       "http://127.0.0.1:4328/api/slo",
@@ -781,6 +833,9 @@ describe("the procedures", () => {
     const fetch = vi.fn<SinkFetch>();
     const call = caller(fetch);
     await expect(call(["sink", "trace"], { id: "not-a-trace" })).rejects.toThrow(/32 hex digits/);
+    await expect(call(["sink", "stitchedTrace"], { id: "not-a-trace" })).rejects.toThrow(/32 hex digits/);
+    await expect(call(["sink", "stitchedTrace"], { id: TRACE, hidden: ["shop,payments"] })).rejects.toThrow();
+    await expect(call(["sink", "events"], { name: "lag.*", order: 'a"b' })).rejects.toThrow();
     await expect(call(["sink", "slowest"], { limit: 5000 })).rejects.toThrow();
     await expect(call(["sink", "logql"], { query: "" })).rejects.toThrow();
     await expect(call(["sink", "logql"], { query: " " })).rejects.toThrow();

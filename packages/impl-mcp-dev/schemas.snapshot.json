@@ -3023,6 +3023,11 @@
         "pattern": "^(?:[^*]+\\*?|\\*)$",
         "description": "The event names: one name, or a prefix with a last *, for example deploy.*"
       },
+      "order": {
+        "description": "An attribute key: the events with the largest numbers of the key first, each with its number in rank (default: the newest first)",
+        "pattern": "^[^\"]+$",
+        "type": "string"
+      },
       "distinct": {
         "description": "An attribute key: only the newest event of each name and each value of the key",
         "type": "string",

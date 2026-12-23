@@ -15,7 +15,8 @@ import { methodName, methodToPath, pathToMethod } from "./method.js";
 import { isLocalCredentials } from "./request-auth.js";
 import { STREAM_METADATA_KEY } from "./stream-metadata.js";
 import { context as otelContext, SpanKind, trace, type Context } from "@opentelemetry/api";
-import { callerContext, endApiSpan, recordCallSpan, rpcAttributes, servedCallContext, startApiSpan, withCallSlot, type CallSlot } from "../tracing/otel.js";
+import { callerContext, endApiSpan, recordCallSpan, servedCallContext, withCallSlot, type CallSlot } from "../tracing/otel.js";
+import { startHostSpan, withCallerTrust } from "../tracing/call-edge.js";
 import { IDEMPOTENCY_HITS, IDEMPOTENCY_SOURCE, OTHER_METHOD, recordIdempotencyHit, recordServedCall } from "../tracing/call-metrics.js";
 import { makesApiSpans } from "../procedures/interceptors.js";
 import type {
@@ -1405,7 +1406,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
   ): Promise<ServerResponse<unknown>> {
     const key = pathToKey(procedure.path);
     const caller = this.recordsCalls ? this.openCall(request) : undefined;
-    const span = caller && startApiSpan(key, SpanKind.SERVER, caller, rpcAttributes(key));
+    const span = caller && startHostSpan(key, caller, request.metadata ?? {}).span;
     const active = caller && span ? trace.setSpan(caller, span) : caller;
     if (active && span) recordCallSpan(active);
     // A run that throws gives its error to each repeat. A wait that the caller stopped is not a hit.
@@ -1463,8 +1464,9 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
 
   /** This method makes the context of the call of `request`, and keeps its slot for the log lines after the call. */
   private openCall(request: ServerRequest<unknown>): Context {
+    const trusted = this.trustsCaller(request);
     const { context, slot } = withCallSlot(
-      servedCallContext(callerContext(request.metadata ?? {}, this.trustsCaller(request), contextOfScope(request.scope)), enduserOf(request.principal))
+      withCallerTrust(servedCallContext(callerContext(request.metadata ?? {}, trusted, contextOfScope(request.scope)), enduserOf(request.principal)), trusted)
     );
     this.callSlots.set(request, slot);
     return context;
