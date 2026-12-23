@@ -2369,6 +2369,15 @@ CONTRACT_COLLECTION: dist/testing/transport-contract.d.ts#CONTRACT_COLLECTION
 CONTRACT_PATHS: dist/testing/transport-contract.d.ts#CONTRACT_PATHS
 CONTRACT_PRINCIPAL: dist/testing/transport-contract.d.ts#CONTRACT_PRINCIPAL
 CONTRACT_TOKEN: dist/testing/transport-contract.d.ts#CONTRACT_TOKEN
+type CallTelemetry: dist/testing/call-telemetry.d.ts#CallTelemetry
+type CallTelemetryCapture: dist/testing/call-telemetry.d.ts#CallTelemetryCapture
+type CallTelemetryCase: dist/testing/call-telemetry.d.ts#CallTelemetryCase
+type CallTelemetryExpectation: dist/testing/call-telemetry.d.ts#CallTelemetryExpectation
+type CallTelemetryRunner: dist/testing/call-telemetry.d.ts#CallTelemetryRunner
+type CallTelemetrySpec: dist/testing/call-telemetry.d.ts#CallTelemetrySpec
+type CapturedLogRecord: dist/testing/call-telemetry.d.ts#CapturedLogRecord
+type CapturedPoint: dist/testing/call-telemetry.d.ts#CapturedPoint
+type CapturedSpan: dist/testing/call-telemetry.d.ts#CapturedSpan
 type ContractCallOptions: dist/testing/transport-contract.d.ts#ContractCallOptions
 type ContractCaller: dist/testing/transport-contract.d.ts#ContractCaller
 type ContractCapabilities: dist/testing/transport-contract.d.ts#ContractCapabilities
@@ -2380,8 +2389,10 @@ type ContractServer: dist/testing/transport-contract.d.ts#ContractServer
 type ContractSpec: dist/testing/transport-contract.d.ts#ContractSpec
 LogStorage: dist/testing/log-storage.d.ts#LogStorage
 type McpClientLike: dist/testing/mcp-caller.d.ts#McpClientLike
+captureCall: dist/testing/call-telemetry.d.ts#captureCall
 clientCaller: dist/testing/transport-contract.d.ts#clientCaller
 contractDescription: dist/testing/transport-contract.d.ts#contractDescription
+describeCallTelemetry: dist/testing/call-telemetry.d.ts#describeCallTelemetry
 describeTransportContract: dist/testing/transport-contract.d.ts#describeTransportContract
 mcpCaller: dist/testing/mcp-caller.d.ts#mcpCaller
 
@@ -7533,6 +7544,103 @@ export interface ServerTransport {
     stop(): Promise<void>;
     isRunning(): boolean;
 }
+
+### dist/testing/call-telemetry.d.ts#CallTelemetry
+export interface CallTelemetry {
+    readonly output?: unknown;
+    readonly error?: unknown;
+    readonly spans: readonly CapturedSpan[];
+    readonly points: readonly CapturedPoint[];
+    readonly exported: string;
+}
+
+### dist/testing/call-telemetry.d.ts#CallTelemetryCapture
+export interface CallTelemetryCapture {
+    register(): () => void;
+    reset(): Promise<void>;
+    shutdown(): Promise<void>;
+    spans(): Promise<readonly CapturedSpan[]>;
+    logRecords(): Promise<readonly CapturedLogRecord[]>;
+    metricPoints(): Promise<readonly CapturedPoint[]>;
+}
+
+### dist/testing/call-telemetry.d.ts#CallTelemetryCase
+export interface CallTelemetryCase {
+    readonly path: ProcedurePath;
+    readonly input: unknown;
+    readonly error?: string | undefined;
+    readonly commands?: readonly string[] | undefined;
+    readonly secret?: string | undefined;
+    readonly output?: ((output: unknown) => void) | undefined;
+}
+
+### dist/testing/call-telemetry.d.ts#CallTelemetryExpectation
+export interface CallTelemetryExpectation {
+    toBe(expected: unknown): void;
+    toEqual(expected: unknown): void;
+    toContain(expected: unknown): void;
+    readonly not: CallTelemetryExpectation;
+}
+
+### dist/testing/call-telemetry.d.ts#CallTelemetryRunner
+export interface CallTelemetryRunner {
+    describe(name: string, body: () => void): void;
+    it(name: string, body: () => Promise<void>): void;
+    beforeAll(body: () => void): void;
+    afterAll(body: () => Promise<void>): void;
+    expect(actual: unknown, message?: string): CallTelemetryExpectation;
+}
+
+### dist/testing/call-telemetry.d.ts#CallTelemetrySpec
+export interface CallTelemetrySpec {
+    readonly name: string;
+    readonly registry: ProcedureRegistry | (() => ProcedureRegistry);
+    readonly capture: CallTelemetryCapture;
+    readonly contextManager?: ContextManager | undefined;
+    readonly commandScope?: string | undefined;
+    readonly cases: readonly CallTelemetryCase[];
+}
+
+### dist/testing/call-telemetry.d.ts#CapturedLogRecord
+export interface CapturedLogRecord {
+    readonly body?: unknown;
+    readonly attributes: object;
+}
+
+### dist/testing/call-telemetry.d.ts#CapturedPoint
+export interface CapturedPoint {
+    readonly name: string;
+    readonly attributes: Readonly<Record<string, unknown>>;
+}
+
+### dist/testing/call-telemetry.d.ts#CapturedSpan
+export interface CapturedSpan {
+    readonly name: string;
+    readonly kind: SpanKind;
+    readonly attributes: Readonly<Record<string, unknown>>;
+    readonly events: readonly unknown[];
+    readonly links: readonly unknown[];
+    readonly status: {
+        readonly code: SpanStatusCode;
+        readonly message?: string;
+    };
+    readonly instrumentationScope: {
+        readonly name: string;
+    };
+    readonly parentSpanContext?: {
+        readonly spanId: string;
+    } | undefined;
+    spanContext(): {
+        readonly traceId: string;
+        readonly spanId: string;
+    };
+}
+
+### dist/testing/call-telemetry.d.ts#captureCall
+export declare function captureCall(capture: CallTelemetryCapture, registry: ProcedureRegistry, path: ProcedurePath, input: unknown): Promise<CallTelemetry>;
+
+### dist/testing/call-telemetry.d.ts#describeCallTelemetry
+export declare function describeCallTelemetry(runner: CallTelemetryRunner, spec: CallTelemetrySpec): void;
 
 ### dist/testing/log-storage.d.ts#LogStorage
 export declare class LogStorage implements CollectionStorage<unknown> {
