@@ -4,7 +4,7 @@
  * | Part of the text | Part of the catalog |
  * | --- | --- |
  * | `type tasks { … }` | A table. A text in quotation marks before it is its title. |
- * | `title: String!` | A column. The mark `!` is a required cell. |
+ * | `title: String!` | A column. With the mark `!`, each row must have the cell. |
  * | `String`, `Float`, `Int`, `Boolean`, `Date`, `Link` | The types `text`, `number`, `number`, `yes-no`, `date` and `link`. |
  * | `Cell @type(name: "json")` | A column of a different type. |
  * | `owner: people @link(back: "tasks", one: true, onDelete: cascade)` | A link. Each part of `@link` is optional. |

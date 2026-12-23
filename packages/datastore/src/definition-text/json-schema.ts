@@ -5,7 +5,7 @@
  * | Part of the text | Part of the catalog |
  * | --- | --- |
  * | `$defs.<name>` with `"type": "object"` | A table. Its `title` is the title of the table. |
- * | `properties.<name>` and `required` | A column, and the columns with a required cell. |
+ * | `properties.<name>` and `required` | A column, and the columns whose cell each row must have. |
  * | `string`, `number`, `integer`, `boolean` | The types `text`, `number`, `number` and `yes-no`. |
  * | `string` with the format `date` or `uri` | The types `date` and `link`. |
  * | `x-type` | A column of a different type. |

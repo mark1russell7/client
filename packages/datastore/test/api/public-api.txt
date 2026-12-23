@@ -21,13 +21,22 @@ CatalogCheckOutputSchema: dist/types.d.ts#CatalogCheckOutputSchema
 CatalogFromSchemasInput: dist/types.d.ts#CatalogFromSchemasInput
 CatalogFromSchemasInputSchema: dist/types.d.ts#CatalogFromSchemasInputSchema
 CatalogFromSchemasOutputSchema: dist/types.d.ts#CatalogFromSchemasOutputSchema
+CatalogFromTextInput: dist/definition-text/procedure-schemas.d.ts#CatalogFromTextInput
+CatalogFromTextInputSchema: dist/definition-text/procedure-schemas.d.ts#CatalogFromTextInputSchema
+CatalogFromTextOutput: dist/definition-text/procedure-schemas.d.ts#CatalogFromTextOutput
+CatalogFromTextOutputSchema: dist/definition-text/procedure-schemas.d.ts#CatalogFromTextOutputSchema
 CatalogNeed: dist/types.d.ts#CatalogNeed
 CatalogNeedsInput: dist/types.d.ts#CatalogNeedsInput
 CatalogNeedsInputSchema: dist/types.d.ts#CatalogNeedsInputSchema
 CatalogNeedsOutput: dist/types.d.ts#CatalogNeedsOutput
 CatalogNeedsOutputSchema: dist/types.d.ts#CatalogNeedsOutputSchema
 CatalogSchema: dist/catalog/schema.d.ts#CatalogSchema
+CatalogTextProblem: dist/definition-text/procedure-schemas.d.ts#CatalogTextProblem
 CatalogToSchemasOutputSchema: dist/types.d.ts#CatalogToSchemasOutputSchema
+CatalogToTextInput: dist/definition-text/procedure-schemas.d.ts#CatalogToTextInput
+CatalogToTextInputSchema: dist/definition-text/procedure-schemas.d.ts#CatalogToTextInputSchema
+CatalogToTextOutput: dist/definition-text/procedure-schemas.d.ts#CatalogToTextOutput
+CatalogToTextOutputSchema: dist/definition-text/procedure-schemas.d.ts#CatalogToTextOutputSchema
 DATASTORE_ATTRIBUTES: dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
 DATASTORE_CHANGE_EVENT: dist/telemetry.d.ts#DATASTORE_CHANGE_EVENT
 DATASTORE_CORE_ROWS: dist/telemetry.d.ts#DATASTORE_CORE_ROWS
@@ -41,6 +50,7 @@ DATASTORE_SCOPE: dist/telemetry.d.ts#DATASTORE_SCOPE
 DATASTORE_STORE_DURATION: dist/telemetry.d.ts#DATASTORE_STORE_DURATION
 DATASTORE_WATCH_EVENT: dist/telemetry.d.ts#DATASTORE_WATCH_EVENT
 DATA_CODES: dist/data/schemas.d.ts#DATA_CODES
+DEFINITION_LANGUAGES: dist/definition-text/languages.d.ts#DEFINITION_LANGUAGES
 DataDeleteInput: dist/data/schemas.d.ts#DataDeleteInput
 DataDeleteInputSchema: dist/data/schemas.d.ts#DataDeleteInputSchema
 DataGetInput: dist/data/schemas.d.ts#DataGetInput
@@ -64,6 +74,7 @@ DataWriteOutput: dist/data/schemas.d.ts#DataWriteOutput
 DataWriteOutputSchema: dist/data/schemas.d.ts#DataWriteOutputSchema
 DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
 type DatastoreOutcome: dist/telemetry.d.ts#DatastoreOutcome
+type DefinitionLanguage: dist/definition-text/languages.d.ts#DefinitionLanguage
 DocumentIndexesOutput: dist/document/procedure-schemas.d.ts#DocumentIndexesOutput
 DocumentIndexesOutputSchema: dist/document/procedure-schemas.d.ts#DocumentIndexesOutputSchema
 DocumentListOutput: dist/document/procedure-schemas.d.ts#DocumentListOutput
@@ -109,6 +120,14 @@ GraphSetInput: dist/graph/procedure-schemas.d.ts#GraphSetInput
 GraphSetInputSchema: dist/graph/procedure-schemas.d.ts#GraphSetInputSchema
 GraphWriteOutput: dist/graph/procedure-schemas.d.ts#GraphWriteOutput
 GraphWriteOutputSchema: dist/graph/procedure-schemas.d.ts#GraphWriteOutputSchema
+GraphqlAnswerSchema: dist/graphql-face/procedure-schemas.d.ts#GraphqlAnswerSchema
+type GraphqlHost: dist/graphql-face/procedures.d.ts#GraphqlHost
+GraphqlRequestInput: dist/graphql-face/procedure-schemas.d.ts#GraphqlRequestInput
+GraphqlRequestInputSchema: dist/graphql-face/procedure-schemas.d.ts#GraphqlRequestInputSchema
+GraphqlSchemaInput: dist/graphql-face/procedure-schemas.d.ts#GraphqlSchemaInput
+GraphqlSchemaInputSchema: dist/graphql-face/procedure-schemas.d.ts#GraphqlSchemaInputSchema
+GraphqlSchemaOutput: dist/graphql-face/procedure-schemas.d.ts#GraphqlSchemaOutput
+GraphqlSchemaOutputSchema: dist/graphql-face/procedure-schemas.d.ts#GraphqlSchemaOutputSchema
 type HostRow: dist/file-cell/read.d.ts#HostRow
 HostStore: dist/module.d.ts#HostStore
 OPEN_STORE_CODES: dist/document/procedure-schemas.d.ts#OPEN_STORE_CODES
@@ -445,6 +464,19 @@ rowsOfDocument: dist/document/table-rows.d.ts#rowsOfDocument
 streamStrategy: dist/contract/live/reader.d.ts#streamStrategy
 withMappedTables: dist/document/mapping.d.ts#withMappedTables
 
+## ./definition-text (dist/definition-text/index.d.ts): names
+
+DEFINITION_LANGUAGES: dist/definition-text/languages.d.ts#DEFINITION_LANGUAGES
+DefinitionLanguage: dist/definition-text/languages.d.ts#DefinitionLanguage
+type DefinitionPlan: dist/definition-text/text.d.ts#DefinitionPlan
+type DefinitionText: dist/definition-text/text.d.ts#DefinitionText
+type DraftPlan: dist/definition-text/plan.d.ts#DraftPlan
+MAX_DEFINITION_TEXT: dist/definition-text/languages.d.ts#MAX_DEFINITION_TEXT
+type TextPlace: dist/definition-text/draft.d.ts#TextPlace
+type TextProblem: dist/definition-text/draft.d.ts#TextProblem
+planOfText: dist/definition-text/text.d.ts#planOfText
+textOfCatalog: dist/definition-text/text.d.ts#textOfCatalog
+
 ## ./etcd (dist/etcd/index.d.ts): names
 
 ETCD_CAPABILITIES: dist/etcd/index.d.ts#ETCD_CAPABILITIES
@@ -504,6 +536,19 @@ type NodeShape: dist/graph/model.d.ts#NodeShape
 type SqliteGraphOptions: dist/graph/sqlite.d.ts#SqliteGraphOptions
 graphAdapter: dist/graph/index.d.ts#graphAdapter
 sqliteGraph: dist/graph/sqlite.d.ts#sqliteGraph
+
+## ./graphql-face (dist/graphql-face/index.d.ts): names
+
+GRAPHQL_LIMITS: dist/graphql-face/request.d.ts#GRAPHQL_LIMITS
+type GraphqlAnswer: dist/graphql-face/request.d.ts#GraphqlAnswer
+type GraphqlLimits: dist/graphql-face/schema.d.ts#GraphqlLimits
+type GraphqlOperation: dist/graphql-face/request.d.ts#GraphqlOperation
+type GraphqlProblem: dist/graphql-face/request.d.ts#GraphqlProblem
+type GraphqlRequest: dist/graphql-face/request.d.ts#GraphqlRequest
+type GraphqlRun: dist/graphql-face/request.d.ts#GraphqlRun
+type GraphqlStore: dist/graphql-face/schema.d.ts#GraphqlStore
+graphqlSchemaText: dist/graphql-face/request.d.ts#graphqlSchemaText
+runGraphql: dist/graphql-face/request.d.ts#runGraphql
 
 ## ./memory (dist/memory/index.d.ts): names
 
@@ -2608,6 +2653,107 @@ export type DataWriteOutput = {
 ### dist/data/schemas.d.ts#DataWriteOutputSchema
 export declare const DataWriteOutputSchema: z.ZodType<DataWriteOutput>;
 
+### dist/definition-text/draft.d.ts#TextPlace
+export interface TextPlace {
+    readonly line: number;
+    readonly column: number;
+}
+
+### dist/definition-text/draft.d.ts#TextProblem
+export interface TextProblem extends TextPlace {
+    readonly problem: string;
+}
+
+### dist/definition-text/languages.d.ts#DEFINITION_LANGUAGES
+export declare const DEFINITION_LANGUAGES: readonly ["graphql", "sql", "json-schema"];
+
+### dist/definition-text/languages.d.ts#DefinitionLanguage
+export type DefinitionLanguage = (typeof DEFINITION_LANGUAGES)[number];
+
+### dist/definition-text/languages.d.ts#MAX_DEFINITION_TEXT
+export declare const MAX_DEFINITION_TEXT = 100000;
+
+### dist/definition-text/plan.d.ts#DraftPlan
+export interface DraftPlan {
+    readonly changes: readonly SchemaChange[];
+    readonly words: readonly string[];
+    readonly undo: readonly SchemaChange[];
+    readonly catalog: Catalog;
+}
+
+### dist/definition-text/procedure-schemas.d.ts#CatalogFromTextInput
+export interface CatalogFromTextInput extends CatalogToTextInput {
+    readonly text: string;
+}
+
+### dist/definition-text/procedure-schemas.d.ts#CatalogFromTextInputSchema
+export declare const CatalogFromTextInputSchema: z.ZodType<CatalogFromTextInput>;
+
+### dist/definition-text/procedure-schemas.d.ts#CatalogFromTextOutput
+export type CatalogFromTextOutput = {
+    readonly ok: true;
+    readonly changes: readonly SchemaChange[];
+    readonly words: readonly string[];
+    readonly undo: readonly SchemaChange[];
+    readonly needs: readonly CapabilityId[];
+    readonly catalog: Catalog;
+} | {
+    readonly ok: false;
+    readonly problems: readonly CatalogTextProblem[];
+};
+
+### dist/definition-text/procedure-schemas.d.ts#CatalogFromTextOutputSchema
+export declare const CatalogFromTextOutputSchema: z.ZodType<CatalogFromTextOutput>;
+
+### dist/definition-text/procedure-schemas.d.ts#CatalogTextProblem
+export interface CatalogTextProblem {
+    readonly line?: number;
+    readonly column?: number;
+    readonly problem: string;
+}
+
+### dist/definition-text/procedure-schemas.d.ts#CatalogToTextInput
+export interface CatalogToTextInput {
+    readonly language: DefinitionLanguage;
+    readonly catalog: Catalog;
+}
+
+### dist/definition-text/procedure-schemas.d.ts#CatalogToTextInputSchema
+export declare const CatalogToTextInputSchema: z.ZodType<CatalogToTextInput>;
+
+### dist/definition-text/procedure-schemas.d.ts#CatalogToTextOutput
+export type CatalogToTextOutput = {
+    readonly ok: true;
+    readonly text: string;
+    readonly kept: readonly string[];
+} | {
+    readonly ok: false;
+    readonly problems: readonly CatalogTextProblem[];
+};
+
+### dist/definition-text/procedure-schemas.d.ts#CatalogToTextOutputSchema
+export declare const CatalogToTextOutputSchema: z.ZodType<CatalogToTextOutput>;
+
+### dist/definition-text/text.d.ts#DefinitionPlan
+export type DefinitionPlan = ({
+    readonly ok: true;
+} & DraftPlan) | {
+    readonly ok: false;
+    readonly problems: readonly TextProblem[];
+};
+
+### dist/definition-text/text.d.ts#DefinitionText
+export interface DefinitionText {
+    readonly text: string;
+    readonly kept: readonly string[];
+}
+
+### dist/definition-text/text.d.ts#planOfText
+export declare function planOfText(language: DefinitionLanguage, text: string, catalog: Catalog): DefinitionPlan;
+
+### dist/definition-text/text.d.ts#textOfCatalog
+export declare function textOfCatalog(language: DefinitionLanguage, catalog: Catalog): DefinitionText;
+
 ### dist/document/form.d.ts#DocumentField
 export interface DocumentField {
     readonly id: string;
@@ -3405,6 +3551,101 @@ export interface GraphStore {
     close(): Promise<void>;
 }
 
+### dist/graphql-face/procedure-schemas.d.ts#GraphqlAnswerSchema
+export declare const GraphqlAnswerSchema: z.ZodType<GraphqlAnswer>;
+
+### dist/graphql-face/procedure-schemas.d.ts#GraphqlRequestInput
+export interface GraphqlRequestInput extends GraphqlSchemaInput, GraphqlRequest {
+}
+
+### dist/graphql-face/procedure-schemas.d.ts#GraphqlRequestInputSchema
+export declare const GraphqlRequestInputSchema: z.ZodType<GraphqlRequestInput>;
+
+### dist/graphql-face/procedure-schemas.d.ts#GraphqlSchemaInput
+export interface GraphqlSchemaInput {
+    readonly store: string;
+}
+
+### dist/graphql-face/procedure-schemas.d.ts#GraphqlSchemaInputSchema
+export declare const GraphqlSchemaInputSchema: z.ZodType<GraphqlSchemaInput>;
+
+### dist/graphql-face/procedure-schemas.d.ts#GraphqlSchemaOutput
+export type GraphqlSchemaOutput = {
+    readonly ok: true;
+    readonly schema: string;
+} | {
+    readonly ok: false;
+    readonly code: "NOT_FOUND";
+};
+
+### dist/graphql-face/procedure-schemas.d.ts#GraphqlSchemaOutputSchema
+export declare const GraphqlSchemaOutputSchema: z.ZodType<GraphqlSchemaOutput>;
+
+### dist/graphql-face/procedures.d.ts#GraphqlHost
+export type GraphqlHost = (place: {
+    readonly store: string;
+    readonly use: "read" | "write";
+}, context: ProcedureContext) => GraphqlStore | undefined | Promise<GraphqlStore | undefined>;
+
+### dist/graphql-face/request.d.ts#GRAPHQL_LIMITS
+export declare const GRAPHQL_LIMITS: Readonly<Record<keyof GraphqlLimits, number>>;
+
+### dist/graphql-face/request.d.ts#GraphqlAnswer
+export interface GraphqlAnswer {
+    readonly data?: Readonly<Record<string, unknown>> | null;
+    readonly errors?: readonly GraphqlProblem[];
+}
+
+### dist/graphql-face/request.d.ts#GraphqlOperation
+export type GraphqlOperation = "query" | "mutation";
+
+### dist/graphql-face/request.d.ts#GraphqlProblem
+export interface GraphqlProblem {
+    readonly message: string;
+    readonly locations?: readonly {
+        readonly line: number;
+        readonly column: number;
+    }[];
+    readonly path?: readonly (string | number)[];
+    readonly extensions: Readonly<Record<string, unknown>> & {
+        readonly code: string;
+    };
+}
+
+### dist/graphql-face/request.d.ts#GraphqlRequest
+export interface GraphqlRequest {
+    readonly query: string;
+    readonly variables?: Readonly<Record<string, unknown>> | undefined;
+    readonly operationName?: string | undefined;
+}
+
+### dist/graphql-face/request.d.ts#GraphqlRun
+export interface GraphqlRun {
+    readonly answer: GraphqlAnswer;
+    readonly depth?: number;
+    readonly rows: number;
+}
+
+### dist/graphql-face/request.d.ts#graphqlSchemaText
+export declare function graphqlSchemaText(store: Pick<GraphqlStore, "catalog" | "may">): string | undefined;
+
+### dist/graphql-face/request.d.ts#runGraphql
+export declare function runGraphql(store: GraphqlStore, request: GraphqlRequest, permitted: GraphqlOperation): Promise<GraphqlRun>;
+
+### dist/graphql-face/schema.d.ts#GraphqlLimits
+export interface GraphqlLimits {
+    readonly depth?: number | undefined;
+    readonly fields?: number | undefined;
+    readonly rows?: number | undefined;
+    readonly tokens?: number | undefined;
+}
+
+### dist/graphql-face/schema.d.ts#GraphqlStore
+export type GraphqlStore = Pick<Datastore, "catalog" | "query" | "data" | "capabilities"> & {
+    readonly may: (use: "read" | "write", table: TableRecord, column?: ColumnRecord) => boolean;
+    readonly limits?: GraphqlLimits | undefined;
+};
+
 ### dist/memory/index.d.ts#MEMORY_CAPABILITIES
 export declare const MEMORY_CAPABILITIES: CapabilityList;
 
@@ -3426,6 +3667,7 @@ export interface DatastoreHostOptions {
     readonly files?: FileCellHost;
     readonly dataOf?: DataHost;
     readonly openStoreOf?: OpenStoreHost;
+    readonly graphqlOf?: GraphqlHost;
 }
 
 ### dist/module.d.ts#HostStore
@@ -4085,6 +4327,9 @@ export declare const DATASTORE_ATTRIBUTES: {
     readonly files: "procedures.datastore.files";
     readonly fileBytes: "procedures.datastore.file.bytes";
     readonly rows: "procedures.datastore.rows";
+    readonly graphqlOperation: "graphql.operation.type";
+    readonly graphqlDepth: "procedures.datastore.graphql.depth";
+    readonly textLanguage: "procedures.datastore.text.language";
     readonly planStore: "procedures.datastore.plan.store";
     readonly planCore: "procedures.datastore.plan.core";
 };

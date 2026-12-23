@@ -6,7 +6,7 @@
  * | --- | --- |
  * | `CREATE TABLE tasks (title text NOT NULL, …)` | A new table with its columns. |
  * | `ALTER TABLE tasks ADD COLUMN …`, `DROP COLUMN …`, `RENAME COLUMN … TO …` | A column. |
- * | `ALTER TABLE tasks ALTER COLUMN … TYPE …`, `SET NOT NULL`, `DROP NOT NULL` | The type of a column, and a required cell. |
+ * | `ALTER TABLE tasks ALTER COLUMN … TYPE …`, `SET NOT NULL`, `DROP NOT NULL` | The type of a column, and a cell that each row must have. |
  * | `ALTER TABLE tasks RENAME TO …`, `DROP TABLE …`, `COMMENT ON TABLE … IS '…'` | A table and its title. |
  * | `owner text CONSTRAINT tasks REFERENCES people ON DELETE CASCADE` | A link. The name of the constraint is the name of the other side. |
  * | `UNIQUE` on a column with `REFERENCES` | A link from one to one. |

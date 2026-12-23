@@ -2,9 +2,9 @@
  * The draft of a definition text: the tables that a person wants, with the place of each part in the text. Each language
  * has a reader that makes a draft. The rest of the code knows only the draft, so three texts can give the same changes.
  *
- * A draft holds the tables, the columns that hold data, and the links with one `ref` column. The other parts of a catalog
- * have no place in a text: the views, the formulas, the links from many to many and the records of the other shapes. A plan
- * does not change them.
+ * A draft holds the tables, the columns that hold data, and the links with one `ref` column. A text does
+ * not show the views, the formulas, the links from many to many and the records of the other shapes. A plan does not
+ * change them.
  */
 
 import { FORMULA_TYPE, REF_TYPE, isLive, type Catalog, type ColumnRecord, type DeleteRule, type LinkRecord, type TableRecord } from "../catalog/records.js";

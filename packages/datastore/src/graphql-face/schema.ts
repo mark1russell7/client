@@ -6,7 +6,7 @@
  * | --- | --- |
  * | A table, and the join table of a link | A type, and a field of `Query` with `where`, `order` and `limit`. |
  * | The id of a row | The field `_id`. |
- * | A column of text, a link, a number, a yes-no or a date | A field with a scalar. A required column has a value in each row. |
+ * | A column of text, a link, a number, a yes-no or a date | A field with a scalar. A field with `!` has a value in each row. |
  * | A `ref` column | A field with the row that it points to. |
  * | The other side of a link | A list of rows, or one row for a link from one to one. |
  * | A table that the caller can write | The fields `<table>_add`, `<table>_change` and `<table>_delete` of `Mutation`. |

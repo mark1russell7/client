@@ -4,8 +4,8 @@
  *
  * - The drops come first, then the tables, then the columns and the links, and then the order of the columns.
  * - The id of a new record comes from its names. Thus the same new table in two languages has the same id.
- * - A `ref` column that gets a different table, and a column that starts or stops to be a `ref`, is a drop and a new column.
- *   Its cells do not move.
+ * - A `ref` column that gets a different table is a drop and a new column. A column that starts or stops to be a `ref` is
+ *   one too. The cells do not move.
  */
 
 import { sha256Hex } from "@mark1russell7/rigor-generators";
