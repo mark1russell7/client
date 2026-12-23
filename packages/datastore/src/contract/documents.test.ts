@@ -34,6 +34,15 @@ describe("a container that no store of documents can hold", () => {
   });
 });
 
+describe("a query of documents in the core", () => {
+  it("reads each page of the documents", async () => {
+    const docs = open(plain).documents("docs");
+    await fill(docs, PAGE_LIMIT + 1);
+    const query = { format: "document-query/1", group: { totals: [{ as: "all", fn: "sum", column: "doc.n" }] }, select: [{ column: "all", as: "all" }] };
+    expect(await docs.query(query)).toMatchObject({ ok: true, rows: [{ all: (PAGE_LIMIT * (PAGE_LIMIT + 1)) / 2 }] });
+  });
+});
+
 describe("the write of a document", () => {
   it("needs an id", async () => {
     expect(await codeOf(() => open(plain).documents("docs").set("", { n: 1 }))).toBe("BAD_ROWS");

@@ -38,7 +38,14 @@ async function open(catalog: Catalog, database: string): Promise<StoreAdapter> {
     pools.set(database, mysqlPool({ url, database }));
     await ask(`CREATE DATABASE \`${database}\``);
   }
-  return mysqlAdapter({ catalog, pool: pools.get(database)! });
+  const pool = pools.get(database)!;
+  const adapter = await mysqlAdapter({ catalog, pool });
+  // Each place has its own pool. A pool that stays open holds a connection, and the server permits 151 of them.
+  const close = async (): Promise<void> => {
+    await adapter.close();
+    pool.end();
+  };
+  return { ...adapter, close };
 }
 
 afterAll(async () => {
