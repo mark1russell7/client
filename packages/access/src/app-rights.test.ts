@@ -1,5 +1,5 @@
 /**
- * The tests of the rights of a call. The property tests hold the one rule of the SDK: a call never has a right that the
+ * The tests of the rights of an app: the rights of a call, and the check of a call against them. The property tests hold the one rule of the SDK: a call never has a right that the
  * app does not need, or a right that the caller does not have. Their seeds come from `rigor-generators`.
  */
 
@@ -7,11 +7,40 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorphic";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { APP_FAMILIES, APP_RIGHTS, rightOfProcedure } from "./families.js";
-import { exposeOfRights, permitsProcedure, proceduresOfRights, rightsOfCall } from "./rights.js";
+import {
+  APP_FAMILIES,
+  APP_RIGHTS,
+  exposeOfRights,
+  permitsProcedure,
+  proceduresOfRights,
+  readRights,
+  refusalOfCall,
+  rightOfProcedure,
+  rightsOfCall,
+  rightsOfProcedures,
+} from "./app-rights.js";
 
 /** The parameters of each property: a seed from the name of the test, and the number of runs. */
 const params = <T>(name: string): fc.Parameters<T> => ({ seed: seedOf(`apps rights: ${name}`), numRuns: 500 });
+
+/** The name of each procedure of the families. */
+const NAMES = APP_FAMILIES.flatMap((family) => family.procedures.map((procedure) => procedure.name));
+/** The names of the procedures that a made-up host opens to an app. `datastore.tables` is not one of them. */
+const HOST = [
+  "datastore.rows",
+  "datastore.query",
+  "datastore.rowSave",
+  "datastore.rowDelete",
+  "datastore.tableMake",
+  "datastore.change",
+  "workflows.list",
+  "workflows.read",
+  "workflows.readRun",
+  "workflows.save",
+  "workflows.remove",
+  "workflows.run",
+];
+const OPEN = new Set(HOST);
 
 /** A right: most are known, and some are names that no family has. */
 const rightArb = fc.oneof({ weight: 6, arbitrary: fc.constantFrom(...APP_RIGHTS) }, { weight: 1, arbitrary: fc.constantFrom("tables", "tables.*", "*", "admin", "__proto__") });
@@ -118,5 +147,73 @@ describe("permitsProcedure and proceduresOfRights", () => {
     );
     // A dot in a segment is not a separator, so this path is not `datastore.rows`
     expect(exposeOfRights(APP_RIGHTS)(["datastore.rows"])).toBe(false);
+  });
+});
+
+describe("refusalOfCall", () => {
+  it("gives no reason for a call that the rights permit, and the right that a refused call needs", () => {
+    expect(refusalOfCall(["workflows.read"], "workflows.list")).toBeUndefined();
+    expect(refusalOfCall(["workflows.read"], "workflows.remove")).toBe('"workflows.remove" needs the right "workflows.write", and the needs of the app do not have it.');
+    expect(refusalOfCall([], "datastore.rows")).toBe('"datastore.rows" needs the right "tables.read", and the needs of the app do not have it.');
+  });
+
+  it("refuses a procedure that no family has, also with each right", () => {
+    for (const name of ["shell.run", "tables.read", "", "__proto__", "constructor", "toString"]) expect(refusalOfCall(APP_RIGHTS, name)).toBe(`No right of an app gives "${name}".`);
+  });
+
+  it("refuses a procedure of the families that the host does not open, also with each right", () => {
+    expect(refusalOfCall(APP_RIGHTS, "datastore.tables")).toBeUndefined();
+    expect(refusalOfCall(APP_RIGHTS, "datastore.tables", OPEN)).toBe('No right of an app gives "datastore.tables".');
+    expect(refusalOfCall(APP_RIGHTS, "apps.check", OPEN)).toBe('No right of an app gives "apps.check".');
+  });
+
+  it("does not open a procedure that only the list of the host has", () => {
+    for (const name of ["shell.run", "constructor"]) expect(refusalOfCall(APP_RIGHTS, name, new Set([...HOST, name]))).toBe(`No right of an app gives "${name}".`);
+  });
+
+  it("opens for each right exactly the procedures of the host with that right", () => {
+    const table = Object.fromEntries(rightsOfProcedures(HOST).map((right) => [right, NAMES.filter((name) => refusalOfCall([right], name, OPEN) === undefined)]));
+    expect(table).toEqual({
+      "tables.read": ["datastore.rows", "datastore.query"],
+      "tables.write": ["datastore.rowSave", "datastore.rowDelete"],
+      "tables.manage": ["datastore.tableMake", "datastore.change"],
+      "workflows.read": ["workflows.list", "workflows.read", "workflows.readRun"],
+      "workflows.write": ["workflows.save", "workflows.remove", "workflows.run"],
+    });
+  });
+
+  it("never permits more with the list of a host than without it", () => {
+    fc.assert(
+      fc.property(rightsArb, fc.constantFrom(...NAMES, "shell.run"), fc.subarray(NAMES), (rights, name, open) => {
+        const permitted = refusalOfCall(rights, name, new Set(open)) === undefined;
+        expect(permitted).toBe(open.includes(name) && permitsProcedure(rights, name));
+      }),
+      params("open"),
+    );
+  });
+});
+
+describe("readRights", () => {
+  it("gives the rights that only read, and no name that no family has", () => {
+    expect(readRights(APP_RIGHTS)).toEqual(["tables.read", "workflows.read", "pages.read", "apps.read"]);
+    expect(readRights(["tables.write", "secrets.read", ".read", "tables.read"])).toEqual(["tables.read"]);
+  });
+
+  it("leaves a call that writes with no right", () => {
+    const rights = readRights(["workflows.read", "workflows.write"]);
+    expect(refusalOfCall(rights, "workflows.list", OPEN)).toBeUndefined();
+    expect(refusalOfCall(rights, "workflows.remove", OPEN)).toContain('needs the right "workflows.write"');
+  });
+});
+
+describe("rightsOfProcedures", () => {
+  it("gives the rights that a manifest can name on a host, one time each, in the order of the families", () => {
+    expect(rightsOfProcedures([...HOST].reverse())).toEqual(["tables.read", "tables.write", "tables.manage", "workflows.read", "workflows.write"]);
+    expect(rightsOfProcedures(NAMES)).toEqual(APP_RIGHTS);
+    expect(rightsOfProcedures([])).toEqual([]);
+  });
+
+  it("throws for a name that no family has, and the words name it", () => {
+    expect(() => rightsOfProcedures(["datastore.rows", "datastore.rowz"])).toThrow(new RangeError('No right of an app gives "datastore.rowz", so a host cannot open it to an app.'));
   });
 });

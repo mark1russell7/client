@@ -12,18 +12,18 @@ APPS_FAILURE_EVENT: dist/telemetry.d.ts#APPS_FAILURE_EVENT
 APPS_GAPS_METRIC: dist/telemetry.d.ts#APPS_GAPS_METRIC
 APPS_PROBLEMS_METRIC: dist/telemetry.d.ts#APPS_PROBLEMS_METRIC
 APPS_SCOPE: dist/telemetry.d.ts#APPS_SCOPE
-APP_FAMILIES: dist/families.d.ts#APP_FAMILIES
+APP_FAMILIES: @procedures/access/app-rights#APP_FAMILIES (external)
 APP_FORMAT: dist/types.d.ts#APP_FORMAT
 APP_NAME_KEY: dist/app-context.d.ts#APP_NAME_KEY
 APP_NAME_PATTERN: dist/schema.d.ts#APP_NAME_PATTERN
-APP_RIGHTS: dist/families.d.ts#APP_RIGHTS
+APP_RIGHTS: @procedures/access/app-rights#APP_RIGHTS (external)
 APP_SCHEMA: dist/schema.d.ts#APP_SCHEMA
 APP_SCHEMA_ID: dist/schema.d.ts#APP_SCHEMA_ID
 AppAccess: dist/types.d.ts#AppAccess
 AppCheck: dist/types.d.ts#AppCheck
 AppDependency: dist/types.d.ts#AppDependency
 AppDescription: dist/types.d.ts#AppDescription
-AppFamily: dist/families.d.ts#AppFamily
+type AppFamily: @procedures/access/app-rights#AppFamily (external)
 AppField: dist/types.d.ts#AppField
 AppGrant: dist/types.d.ts#AppGrant
 AppHistory: dist/types.d.ts#AppHistory
@@ -37,7 +37,8 @@ AppPath: dist/types.d.ts#AppPath
 AppPowers: dist/types.d.ts#AppPowers
 AppProblem: dist/types.d.ts#AppProblem
 AppProblemCode: dist/types.d.ts#AppProblemCode
-AppProcedure: dist/families.d.ts#AppProcedure
+type AppProcedure: @procedures/access/app-rights#AppProcedure (external)
+type AppRightsNeeds: @procedures/access/app-rights#AppRightsNeeds (external)
 AppRole: dist/types.d.ts#AppRole
 AppShape: dist/types.d.ts#AppShape
 AppUpgrade: dist/types.d.ts#AppUpgrade
@@ -76,7 +77,7 @@ ServedProcedure: dist/families.d.ts#ServedProcedure
 ShapeDescription: dist/types.d.ts#ShapeDescription
 ShapeKind: dist/types.d.ts#ShapeKind
 VERSION_PATTERN: dist/schema.d.ts#VERSION_PATTERN
-WAITING_FAMILIES: dist/families.d.ts#WAITING_FAMILIES
+WAITING_FAMILIES: @procedures/access/app-rights#WAITING_FAMILIES (external)
 WAITING_POWERS: dist/powers.d.ts#WAITING_POWERS
 appOfArtifact: dist/artifact.d.ts#appOfArtifact
 appOfContext: dist/app-context.d.ts#appOfContext
@@ -93,20 +94,23 @@ asApp: dist/app-context.d.ts#asApp
 checkApp: dist/check.d.ts#checkApp
 checkNeeds: dist/needs.d.ts#checkNeeds
 describeApp: dist/check.d.ts#describeApp
-exposeOfRights: dist/rights.d.ts#exposeOfRights
+exposeOfRights: @procedures/access/app-rights#exposeOfRights (external)
 extraCount: dist/needs.d.ts#extraCount
 extraNeeds: dist/needs.d.ts#extraNeeds
 extraNeedsText: dist/needs.d.ts#extraNeedsText
 hasExtraNeeds: dist/needs.d.ts#hasExtraNeeds
 leastNeeds: dist/needs.d.ts#leastNeeds
 narrowed: dist/needs.d.ts#narrowed
-permitsProcedure: dist/rights.d.ts#permitsProcedure
+permitsProcedure: @procedures/access/app-rights#permitsProcedure (external)
 powerOf: dist/powers.d.ts#powerOf
 powersOfShape: dist/powers.d.ts#powersOfShape
-proceduresOfRights: dist/rights.d.ts#proceduresOfRights
+proceduresOfRights: @procedures/access/app-rights#proceduresOfRights (external)
+readRights: @procedures/access/app-rights#readRights (external)
+refusalOfCall: @procedures/access/app-rights#refusalOfCall (external)
 registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
-rightOfProcedure: dist/families.d.ts#rightOfProcedure
-rightsOfCall: dist/rights.d.ts#rightsOfCall
+rightOfProcedure: @procedures/access/app-rights#rightOfProcedure (external)
+rightsOfCall: @procedures/access/app-rights#rightsOfCall (external)
+rightsOfProcedures: @procedures/access/app-rights#rightsOfProcedures (external)
 servedFamilies: dist/families.d.ts#servedFamilies
 
 ## ./changes (dist/changes.d.ts): names
@@ -356,25 +360,6 @@ export declare class AppsError extends Error {
 ### dist/errors.d.ts#AppsErrorCode
 export type AppsErrorCode = "INVALID_MANIFEST" | "INVALID_APP_NAME";
 
-### dist/families.d.ts#APP_FAMILIES
-export declare const APP_FAMILIES: readonly AppFamily[];
-
-### dist/families.d.ts#APP_RIGHTS
-export declare const APP_RIGHTS: readonly string[];
-
-### dist/families.d.ts#AppFamily
-export interface AppFamily {
-    readonly name: string;
-    readonly title: string;
-    readonly procedures: readonly AppProcedure[];
-}
-
-### dist/families.d.ts#AppProcedure
-export interface AppProcedure {
-    readonly name: string;
-    readonly right: string;
-}
-
 ### dist/families.d.ts#ServedFamily
 export interface ServedFamily extends Omit<AppFamily, "procedures"> {
     readonly procedures: readonly ServedProcedure[];
@@ -387,12 +372,6 @@ export interface ServedProcedure extends AppProcedure {
     readonly input?: unknown;
     readonly output?: unknown;
 }
-
-### dist/families.d.ts#WAITING_FAMILIES
-export declare const WAITING_FAMILIES: readonly string[];
-
-### dist/families.d.ts#rightOfProcedure
-export declare function rightOfProcedure(procedure: string): string | undefined;
 
 ### dist/families.d.ts#servedFamilies
 export declare function servedFamilies(entries: readonly ProcedureEntry[]): ServedFamily[];
@@ -553,18 +532,6 @@ export declare function powerOf(name: string): Power | undefined;
 
 ### dist/powers.d.ts#powersOfShape
 export declare function powersOfShape(shape: AppShape): PowerName[];
-
-### dist/rights.d.ts#exposeOfRights
-export declare function exposeOfRights(rights: readonly string[]): (path: ProcedurePath) => boolean;
-
-### dist/rights.d.ts#permitsProcedure
-export declare function permitsProcedure(rights: readonly string[], procedure: string): boolean;
-
-### dist/rights.d.ts#proceduresOfRights
-export declare function proceduresOfRights(rights: readonly string[]): string[];
-
-### dist/rights.d.ts#rightsOfCall
-export declare function rightsOfCall(needs: Pick<AppNeeds, "rights">, callerRights: readonly string[]): string[];
 
 ### dist/schema.d.ts#APP_NAME_PATTERN
 export declare const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";

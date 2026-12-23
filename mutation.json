@@ -54,6 +54,10 @@
       "dir": "packages/apps",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
     },
+    "access": {
+      "dir": "packages/access",
+      "mutate": ["src/app-rights.ts"]
+    },
     "pages": {
       "dir": "packages/pages",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
