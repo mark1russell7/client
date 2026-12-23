@@ -1,5 +1,9 @@
 # @procedures/client
 
+## 0.74.1
+
+No changes in this release.
+
 ## 0.74.0
 
 ### Patch Changes
