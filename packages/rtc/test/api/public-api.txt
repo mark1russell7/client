@@ -71,6 +71,7 @@ CallStatus: dist/browser.d.ts#CallStatus
 ConnectionLike: dist/browser.d.ts#ConnectionLike
 REJOIN_WAITS: dist/browser.d.ts#REJOIN_WAITS
 RelayCalls: dist/browser.d.ts#RelayCalls
+SIGNAL_WAITS: dist/browser.d.ts#SIGNAL_WAITS
 StreamLike: dist/browser.d.ts#StreamLike
 TrackLike: dist/browser.d.ts#TrackLike
 WAIT_FAILURES_BEFORE_REJOIN: dist/browser.d.ts#WAIT_FAILURES_BEFORE_REJOIN
@@ -153,6 +154,9 @@ export interface RelayCalls {
     wait(peer: PeerId, after: number): Promise<WaitAnswer>;
     leave(peer: PeerId): Promise<unknown>;
 }
+
+### dist/browser.d.ts#SIGNAL_WAITS
+export declare const SIGNAL_WAITS: readonly number[];
 
 ### dist/browser.d.ts#StreamLike
 export interface StreamLike {

@@ -55,4 +55,6 @@ await call.leave();
 - `relay` gives the four relay procedures, for example through a procedure client.
 - The ICE servers are input data. The default is none: on one private network, the host candidates are enough.
 - The signals to each member go in sequence. A candidate does not come before its offer.
+- When the relay call of a signal fails, the call sends the signal again after the waits of `SIGNAL_WAITS`. A refused signal does not go again.
+- The state shows the error of a failed signal until the relay has the signal.
 - When the call loses its relay, the status is `reconnecting`. The call joins again after a short wait.

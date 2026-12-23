@@ -1,8 +1,8 @@
 import { fakeClock } from "@mark1russell7/algebra/clock";
 import { describe, expect, it } from "vitest";
-import { REJOIN_WAITS, startCall, type CallState, type ConnectionLike, type RelayCalls, type StreamLike, type TrackLike } from "./browser.js";
+import { REJOIN_WAITS, SIGNAL_WAITS, startCall, type CallState, type ConnectionLike, type RelayCalls, type StreamLike, type TrackLike } from "./browser.js";
 import { RelayRefusal, RtcRelay } from "./relay-mailbox.js";
-import type { IceCandidate, SessionDescription } from "./signal.js";
+import type { IceCandidate, SessionDescription, SignalBody } from "./signal.js";
 
 /**
  * A fake connection: it keeps the signaling state machine of WebRTC for offers and answers, with no media.
@@ -86,18 +86,31 @@ function localStream(): StreamLike & { track: TrackLike } {
   return { track, getTracks: () => [track] };
 }
 
+/** The fault of one send of a signal: it throws before the relay has the signal, or it answers `"after"` and the reply is lost. */
+type SendFault = (person: string, body: SignalBody) => "after" | undefined;
+
 /** The calls of a relay in the same process, as one person. */
-function calls(relay: () => RtcRelay, person: string): RelayCalls {
+function calls(relay: () => RtcRelay, person: string, fault: SendFault = () => undefined): RelayCalls {
   const step = async <T>(run: () => T | Promise<T>): Promise<T> => {
     await Promise.resolve();
     return run();
   };
   return {
     join: (room) => step(() => relay().join(room, person, person)),
-    signal: (peer, to, body) => step(() => relay().send(peer, person, to, body)),
+    signal: (peer, to, body) =>
+      step(() => {
+        const when = fault(person, body);
+        relay().send(peer, person, to, body);
+        if (when === "after") throw reset();
+      }),
     wait: (peer, after) => step(() => relay().wait(peer, person, after)),
     leave: (peer) => step(() => relay().leave(peer, person)),
   };
+}
+
+/** The error of a cut connection, as a procedure client gives it. */
+function reset(): Error {
+  return Object.assign(new Error("the connection was reset"), { code: "NETWORK_ERROR", retryable: true });
 }
 
 /** This function runs a step after the current microtasks. */
@@ -118,13 +131,13 @@ async function settle(rounds = 40): Promise<void> {
   for (let round = 0; round < rounds; round += 1) await new Promise<void>((resolve) => task(resolve));
 }
 
-function call(relay: () => RtcRelay, person: string, clock = fakeClock(0)) {
+function call(relay: () => RtcRelay, person: string, clock = fakeClock(0), fault?: SendFault) {
   const states: CallState[] = [];
   const local = localStream();
   const handle = startCall({
     room: "global",
     consent: true,
-    relay: calls(relay, person),
+    relay: calls(relay, person, fault),
     local,
     clock,
     connect: () => new FakeConnection(person),
@@ -163,6 +176,99 @@ describe("startCall", () => {
     await settle();
     expect(ana.handle.state().members).toEqual([]);
     expect(ben.handle.state().status).toBe("closed");
+    relay.close();
+  });
+
+  // The first peer is the polite side with the ids a and b, and the impolite side with the ids b and a.
+  const wordOf = (body: SignalBody): string => (body.kind === "description" ? body.description.type : body.kind);
+  const cases = [["a", "b"], ["b", "a"]].flatMap((ids) =>
+    ["ana", "ben"].flatMap((person) => ["hello", "offer", "answer", "candidate"].flatMap((word) => (["before", "after"] as const).map((when) => ({ ids, person, word, when })))),
+  );
+  it.each(cases)("connects when the relay call of the first $word of $person is cut $when the relay has it (ids $ids)", async ({ ids, person, word, when }) => {
+    FakeConnection.all = [];
+    const clock = fakeClock(0);
+    const left = [...ids];
+    const relay = new RtcRelay({ clock, newId: () => left.shift()! });
+    let cuts = 0;
+    let signals = 0;
+    const fault: SendFault = (who, body) => {
+      signals += 1;
+      if (who !== person || wordOf(body) !== word || cuts > 0) return undefined;
+      cuts += 1;
+      if (when === "before") throw reset();
+      return "after";
+    };
+    const ana = call(() => relay, "ana", clock, fault);
+    await settle();
+    const ben = call(() => relay, "ben", clock, fault);
+    await settle();
+    await clock.advance(SIGNAL_WAITS[0]!);
+    await settle();
+    for (const side of [ana, ben]) {
+      expect(side.handle.state().members.map((member) => member.connection)).toEqual(["connected"]);
+      expect(side.handle.state().error).toBeUndefined();
+    }
+    expect(FakeConnection.all.map((pc) => pc.signalingState)).toEqual(["stable", "stable"]);
+    // Only one side answers in a collision, so one of the two answers has no first send to cut.
+    if (word !== "answer") expect(cuts).toBe(1);
+    expect(signals).toBeLessThan(16);
+    await ana.handle.leave();
+    await ben.handle.leave();
+    relay.close();
+  });
+
+  it("sends a signal again after longer waits, and stops when the member leaves", async () => {
+    FakeConnection.all = [];
+    const clock = fakeClock(0);
+    let n = 0;
+    const relay = new RtcRelay({ clock, newId: () => `p${++n}` });
+    let tries = 0;
+    const ana = call(() => relay, "ana", clock, () => {
+      tries += 1;
+      throw reset();
+    });
+    await settle();
+    const ben = call(() => relay, "ben", clock);
+    await settle();
+    expect(tries).toBe(1);
+    expect(ana.handle.state().error).toMatch(/A signal to ben failed: the connection was reset/);
+    for (const [at, wait] of SIGNAL_WAITS.entries()) {
+      await clock.advance(wait - 1);
+      await settle();
+      expect(tries).toBe(at + 1);
+      await clock.advance(1);
+      await settle();
+      expect(tries).toBe(at + 2);
+    }
+    await ben.handle.leave();
+    await settle();
+    await clock.advance(SIGNAL_WAITS.at(-1)! * 3);
+    await settle();
+    expect(tries).toBe(SIGNAL_WAITS.length + 1);
+    await ana.handle.leave();
+    relay.close();
+  });
+
+  it("does not send a refused signal again, and sends the signal after it", async () => {
+    FakeConnection.all = [];
+    const clock = fakeClock(0);
+    let n = 0;
+    const relay = new RtcRelay({ clock, newId: () => `p${++n}` });
+    const sent: string[] = [];
+    const ana = call(() => relay, "ana", clock, (_, body) => {
+      sent.push(wordOf(body));
+      if (body.kind === "hello") throw Object.assign(new Error("not a signal body"), { code: "VALIDATION_ERROR" });
+      return undefined;
+    });
+    await settle();
+    const ben = call(() => relay, "ben", clock);
+    await settle();
+    await clock.advance(SIGNAL_WAITS[0]!);
+    await settle();
+    expect(sent.filter((word) => word === "hello")).toHaveLength(1);
+    expect(ana.handle.state().members.map((member) => member.connection)).toEqual(["connected"]);
+    await ana.handle.leave();
+    await ben.handle.leave();
     relay.close();
   });
 
