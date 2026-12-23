@@ -65,6 +65,8 @@ const SPECS: Readonly<Record<CollectionName, readonly ColumnSpec[]>> = {
     ["title", "text", true],
     ["stored", "text", true],
     ["timeLimit", "json", false],
+    ["sizeLimit", "json", false],
+    ["timeField", "text", false],
     ["keyPattern", "text", false],
     ["valueType", "json", false],
     ["types", "json", false],

@@ -47,9 +47,21 @@ export interface TimeLimit {
   readonly field?: string;
 }
 
+/** The size of a container that keeps its newest records. The oldest records go when a new one has no place. */
+export interface SizeLimit {
+  /** The most bytes of the records. A store can count the bytes in its own form. */
+  readonly bytes: number;
+  /** The most records. */
+  readonly records?: number;
+}
+
 /** The settings of a container. The shape of the container tells which ones it permits. */
 export interface ContainerSettings {
   readonly timeLimit?: TimeLimit;
+  /** For the shape `document`: the container keeps its newest documents. A document is then written one time. */
+  readonly sizeLimit?: SizeLimit;
+  /** For the shape `document`: the id of the field with the time of a document. The store keeps the documents in the order of it. */
+  readonly timeField?: string;
   /** For the shape `key`: the regular expression that each key follows. */
   readonly keyPattern?: string;
   /** For the shape `key`: the type of each value. */
@@ -63,7 +75,7 @@ export interface ContainerSettings {
 }
 
 /** The names of the settings of a container. */
-export const CONTAINER_SETTINGS: readonly (keyof ContainerSettings)[] = ["timeLimit", "keyPattern", "valueType", "types", "maxBytes", "versions"];
+export const CONTAINER_SETTINGS: readonly (keyof ContainerSettings)[] = ["timeLimit", "sizeLimit", "timeField", "keyPattern", "valueType", "types", "maxBytes", "versions"];
 
 /** One container of a shape that is not `table`: a collection, a key space, a bucket, a graph or a GraphQL schema. */
 export interface ContainerRecord extends CatalogRecord, ContainerSettings {
@@ -224,7 +236,7 @@ export interface ShapeForm {
 /** What each shape permits. A new shape is a new line. */
 export const SHAPE_FORMS: Readonly<Record<Shape, ShapeForm>> = {
   table: { settings: [], roots: [], nested: {}, parts: ["keys", "indexes", "rules"], relations: true },
-  document: { settings: ["timeLimit"], roots: ["field"], nested: { field: ["field"] }, parts: ["keys", "indexes", "rules"], relations: true },
+  document: { settings: ["timeLimit", "sizeLimit", "timeField"], roots: ["field"], nested: { field: ["field"] }, parts: ["keys", "indexes", "rules"], relations: true },
   key: { settings: ["timeLimit", "keyPattern", "valueType"], roots: [], nested: {}, parts: [], relations: false },
   file: { settings: ["timeLimit", "types", "maxBytes", "versions"], roots: [], nested: {}, parts: [], relations: false },
   graph: { settings: [], roots: ["node", "edge"], nested: { node: ["field"], edge: ["field"], field: ["field"] }, parts: ["keys", "indexes", "rules"], relations: true },

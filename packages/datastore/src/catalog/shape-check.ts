@@ -48,6 +48,22 @@ function indexOf(catalog: Catalog): ShapeIndex {
 /** This function gives the shape of a live container, or nothing. */
 const shapeOf = ({ containers, liveTables }: ShapeIndex, id: string): Shape | undefined => containers.get(id)?.shape ?? (liveTables.has(id) ? "table" : undefined);
 
+/**
+ * A container with a size limit or a field of the time keeps its records in blocks, in the order of the writes or of the
+ * time. Thus the two settings do not go together, and some parts have no place in the blocks.
+ */
+function* blocks({ containers, keys, indexes }: ShapeIndex["live"]): Generator<Found> {
+  const timed = new Set<string>();
+  for (const { record, path } of containers) {
+    const { id, sizeLimit, timeField, timeLimit } = record;
+    if (timeField !== undefined) timed.add(id);
+    if (sizeLimit !== undefined && (timeLimit !== undefined || timeField !== undefined)) yield { record: id, path: [...path, "sizeLimit"], message: "A container has a size limit or a time setting, but not the two." };
+    if (timeField !== undefined && timeLimit !== undefined && timeLimit.field !== timeField) yield { record: id, path: [...path, "timeLimit", "field"], message: "The time limit of a container with a field of the time starts at this field." };
+  }
+  for (const { record, path } of keys) if (timed.has(record.container)) yield { record: record.id, path: [...path, "container"], message: "A container with a field of the time has no key." };
+  for (const { record, path } of indexes) if (timed.has(record.container) && record.kind === "text") yield { record: record.id, path: [...path, "kind"], message: "A container with a field of the time has no index of the words." };
+}
+
 /** S1: the shape of a container permits its settings, its parts and the fields of each record. */
 function* permitted(index: ShapeIndex): Generator<Found> {
   const { live, liveTables } = index;
@@ -56,6 +72,7 @@ function* permitted(index: ShapeIndex): Generator<Found> {
       if (record[setting] !== undefined && !SHAPE_FORMS[record.shape].settings.includes(setting)) yield { record: record.id, path: [...path, setting], message: `The shape "${record.shape}" has no setting ${setting}.` };
     }
   }
+  yield* blocks(live);
   for (const { record, path } of live.fields) {
     if (record.operation !== undefined && record.kind !== "operation") yield { record: record.id, path: [...path, "operation"], message: "Only an operation is a query, a mutation or a subscription." };
     if (record.operation === undefined && record.kind === "operation") yield { record: record.id, path, message: "An operation is a query, a mutation or a subscription." };

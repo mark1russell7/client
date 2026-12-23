@@ -161,6 +161,8 @@ describe("the catalog of the catalog", () => {
         "col-cntitle000",
         "col-cnstored00",
         "col-cntimelimi",
+        "col-cnsizelimi",
+        "col-cntimefiel",
         "col-cnkeypatte",
         "col-cnvaluetyp",
         "col-cntypes000",
