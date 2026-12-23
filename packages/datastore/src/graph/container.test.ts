@@ -203,8 +203,8 @@ describe("a change of a graph container", () => {
 
 describe("a catalog that no graph store can hold", () => {
   const [container, person, firm] = ["ctr-family0000", GRAPH_CATALOG.fields![0]!, GRAPH_CATALOG.fields![1]!];
-  const fieldOf = (parent: string, stored: string): string => GRAPH_CATALOG.fields!.find((one) => one.parent === parent && one.stored === stored)!.id;
-  const [names, firms, home] = [fieldOf(person.id, "s_name"), fieldOf(firm.id, "s_name"), fieldOf(person.id, "s_home")];
+  const fieldIn = (parent: string, stored: string): string => GRAPH_CATALOG.fields!.find((one) => one.parent === parent && one.stored === stored)!.id;
+  const [names, firms, home] = [fieldIn(person.id, "s_name"), fieldIn(firm.id, "s_name"), fieldIn(person.id, "s_home")];
   const index = { id: "idx-new0000000", container, name: "new", kind: "value" as const };
   const withIndex = (more: object): Catalog => ({ ...GRAPH_CATALOG, indexes: [{ ...index, ...more } as never] });
 

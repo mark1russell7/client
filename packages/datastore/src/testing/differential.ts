@@ -292,7 +292,7 @@ export function differentialCase(seed: number, queries = 8): DifferentialCase {
 type Row = Readonly<Record<string, unknown>>;
 
 /** This function gives a text for the cells of a row. The number -0 is 0. */
-const textOf = (cells: readonly unknown[]): string => JSON.stringify(cells.map((cell) => (typeof cell === "number" ? cell + 0 : (cell ?? null))));
+const cellsText = (cells: readonly unknown[]): string => JSON.stringify(cells.map((cell) => (typeof cell === "number" ? cell + 0 : (cell ?? null))));
 
 /**
  * This function compares two results of a query, and gives the first difference in words. Rows with equal cells of the order can have
@@ -301,14 +301,14 @@ const textOf = (cells: readonly unknown[]): string => JSON.stringify(cells.map((
 export function rowsDifference({ order = [], select }: Pick<DocumentQuery, "order" | "select">, expected: readonly Row[], actual: readonly Row[]): string | undefined {
   if (expected.length !== actual.length) return `the reference gives ${expected.length} rows, and the store gives ${actual.length}`;
   const names = select.map(({ column, as }) => as ?? column);
-  const [left, right] = [expected, actual].map((rows) => rows.map((row) => textOf(names.map((name) => row[name]))).sort());
+  const [left, right] = [expected, actual].map((rows) => rows.map((row) => cellsText(names.map((name) => row[name]))).sort());
   const other = left!.findIndex((text, index) => text !== right![index]);
   if (other >= 0) return `the reference gives the row ${left![other]}, and the store gives ${right![other]}`;
   const inResult = order.map(({ column }) => names[select.findIndex((one) => one.column === column)]);
   const missing = inResult.indexOf(undefined);
   const keys = inResult.slice(0, missing < 0 ? undefined : missing) as readonly string[];
-  const place = expected.findIndex((row, index) => textOf(keys.map((name) => row[name])) !== textOf(keys.map((name) => actual[index]![name])));
-  return place < 0 ? undefined : `the order is different at the row ${place + 1}: the reference gives ${textOf(names.map((name) => expected[place]![name]))}, and the store gives ${textOf(names.map((name) => actual[place]![name]))}`;
+  const place = expected.findIndex((row, index) => cellsText(keys.map((name) => row[name])) !== cellsText(keys.map((name) => actual[index]![name])));
+  return place < 0 ? undefined : `the order is different at the row ${place + 1}: the reference gives ${cellsText(names.map((name) => expected[place]![name]))}, and the store gives ${cellsText(names.map((name) => actual[place]![name]))}`;
 }
 
 /** This function gives an answer with no problem. A part of a case with a problem is a fault of the test, not of a store. */

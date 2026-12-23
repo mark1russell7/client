@@ -90,7 +90,7 @@ function entryAt({ relation }: Place, record: GraphRecord): StoreGraphEntry {
 }
 
 /** This function gives the record of a node or an edge for its place. */
-const recordOf = (id: string, { value, ends }: Content): GraphRecord => ({ id, properties: value, ends: ends === undefined ? {} : { [EDGE_ENDS.from]: ends.from, [EDGE_ENDS.to]: ends.to } });
+const graphRecordOf = (id: string, { value, ends }: Content): GraphRecord => ({ id, properties: value, ends: ends === undefined ? {} : { [EDGE_ENDS.from]: ends.from, [EDGE_ENDS.to]: ends.to } });
 
 /** This function makes the nodes and the edges of one container of a graph store. */
 export function storeGraphOf(store: GraphStore, shapes: () => GraphShapes, form: () => GraphForm): StoreGraph {
@@ -119,7 +119,7 @@ export function storeGraphOf(store: GraphStore, shapes: () => GraphShapes, form:
       const target = places.find(({ relation }) => relation === next?.ends?.relation);
       // An edge can move to a different relation of its kind.
       if (old !== undefined && (next === undefined || places[at] !== target)) steps.push({ type: "delete", shape: places[at]!.shape, id });
-      if (next !== undefined) steps.push({ type: "set", shape: target!.shape, record: recordOf(id, next) });
+      if (next !== undefined) steps.push({ type: "set", shape: target!.shape, record: graphRecordOf(id, next) });
       for (const { shape, entryOf, now } of parts) {
         const before = old && entryOf(id, old);
         if (before === now) continue;
