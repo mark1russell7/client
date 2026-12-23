@@ -138,6 +138,13 @@ describe("base64", () => {
     expect(decodeBase64("")!.length).toBe(0);
   });
 
+  it("decodes a text of more than 4 MiB, and refuses it with one bad character", () => {
+    const bytes = new Uint8Array(4 * 1024 * 1024 + 1);
+    const text = encodeBase64(bytes);
+    expect(decodeBase64(text)!.length).toBe(bytes.length);
+    expect(decodeBase64(`${text.slice(0, -8)}-${text.slice(-7)}`)).toBeUndefined();
+  });
+
   it("encodes a file larger than one block of String.fromCharCode", () => {
     const bytes = new Uint8Array(0x8000 * 2 + 5).map((_, at) => at % 251);
     expect(encodeBase64(bytes)).toBe(referenceBase64(bytes));
