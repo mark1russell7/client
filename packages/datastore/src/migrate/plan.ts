@@ -10,7 +10,7 @@ import type { Catalog, CatalogRecord } from "../catalog/records.js";
 import { containersOf, type CollectionName, type ContainerView } from "../catalog/shapes.js";
 import type { CapabilityId, CapabilityLine } from "../contract/capabilities.js";
 import type { Datastore } from "../contract/datastore.js";
-import { catalogHash, changedRecords, changeNeeds, formProblems, shapesWithNoData, type ChangedRecord } from "../contract/definitions.js";
+import { catalogHash, changedRecords, changeNeeds, formProblems, type ChangedRecord } from "../contract/definitions.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { definitionsHash } from "../import/definitions.js";
 import { countsOf, lostParts, type StepLoss, type StepRows } from "./count.js";
@@ -114,13 +114,12 @@ async function problemsIn(store: Datastore<SchemaChange>, steps: readonly Applie
     const forms = formProblems(before, after);
     if (forms.length > 0) return { problems: forms.map((message) => ({ step, code: "BAD_CATALOG", message })), unchecked };
   }
-  const needs = steps.flatMap(({ before, after }, step): MigrationProblem[] => [
-    ...changeNeeds(before, after).flatMap((capability) => {
+  const needs = steps.flatMap(({ before, after }, step): MigrationProblem[] =>
+    changeNeeds(before, after).flatMap((capability) => {
       const { level, how } = store.capabilities[capability];
       return level === "none" ? [{ step, code: "NO_CAPABILITY", message: `The store cannot do this: ${capability}. ${how}`, capability }] : [];
     }),
-    ...shapesWithNoData(before, after).map((shape): MigrationProblem => ({ step, code: "NO_CAPABILITY", message: `The datastore keeps no data of the shape ${shape}`, capability: "define-container" })),
-  ]);
+  );
   if (needs.length > 0) return { problems: needs, unchecked };
   // Only a stricter rule can fail on a row. The full list is the last check, and it finds a catalog that a different program changed.
   for (const [step, { changed }] of steps.entries()) {

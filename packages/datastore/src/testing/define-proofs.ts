@@ -78,7 +78,7 @@ async function putNumber(store: Datastore, shape: PlacedShape, id: string, n: nu
   await store.bucket(id).put("a", Uint8Array.of(n), { type: "text/plain" });
   return async () => (await store.bucket(id).get("a"))?.bytes[0];
 }
-const WITH_INDEX = adding(CONTRACT_CATALOG, { indexes: [{ id: "idx-name000000", container: PEOPLE_ID, name: "by name", fields: [columnId(PEOPLE_ID, "name")], kind: "value" }] });
+const WITH_INDEX = adding(CONTRACT_CATALOG, { indexes: [{ id: "idx-title00000", container: TEAMS_ID, name: "by title", fields: [columnId(TEAMS_ID, "title")], kind: "text" }] });
 
 /** The proofs of the changes of the definitions. */
 export const DEFINE_PROOFS: Proofs = {
@@ -179,5 +179,11 @@ export const DEFINE_PROOFS: Proofs = {
     await store.collection("people").delete("p1");
     await stopped(store, "a link that comes back when its row is gone", WITH_LINK);
   }),
-  "define-index": { lacks: (store) => refused(() => store.change([WITH_INDEX]), "define-index") },
+  "define-index": definition("define-index", WITH_INDEX, async (store) => {
+    await fill(store, "teams", [row("g1", { title: "Garden tools" }), row("g2", { title: "Kitchen" })]);
+    await change(store, WITH_INDEX);
+    await fill(store, "teams", [row("g3", { title: "Garden" })]);
+    const found = async (words: string) => (await store.search({ table: "teams", index: "by title", words })).rows.map(({ id }) => id);
+    assert.deepEqual([await found("garden"), await found("kitchen")], [["g3", "g1"], ["g2"]], "the rows of a search with a new index");
+  }),
 };

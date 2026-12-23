@@ -52,6 +52,9 @@ export const FORMULA_TYPE = "formula";
 /** The type of a column whose cells hold files. A cell is a list of the names of media documents, and each document has one file. */
 export const FILE_TYPE = "file";
 
+/** The type of a column whose cells hold a vector: a list of numbers that a model made. */
+export const VECTOR_TYPE = "vector";
+
 /** The start of the names of the tables of the catalog. These names are reserved. */
 export const CATALOG_PREFIX = "catalog-";
 

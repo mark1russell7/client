@@ -163,6 +163,7 @@ describe("a container that no store of documents can hold", () => {
     ["an index of the words of a number", one({ indexes: [index(["fld-n000000000"], "text")] }), "has a field that is not a text"],
     ["an index of two lists", one({ indexes: [index(["fld-sku0000000", "fld-tags000000"])] }), "has fields of two lists"],
     ["an index with a field of any type", one({ indexes: [index(["fld-title00000", "fld-free000000"])] }), "one of them has no type"],
+    ["an index of vectors", one({ indexes: [{ ...index(["fld-tags000000"], "vector"), model: { name: "small-1", dimensions: 2 } }] }), "only a table has a search by vectors"],
     ["two indexes of the words", one({ indexes: [index(["fld-title00000"], "text"), { ...index(["fld-tags000000"], "text"), id: "idx-more000000" }] }), "more than one index of the words"],
     ["a time in a list", one({}, { timeField: "fld-tags000000" }), "of the time is not one text"],
     ["a field of any type in an index of a container with a time", one({ indexes: [index(["fld-free000000"])] }, { timeField: "fld-day0000000" }), "in the order of the time"],

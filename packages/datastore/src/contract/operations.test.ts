@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { Catalog } from "../catalog/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
+import { SOURCES_CATALOG } from "../testing/source-proofs.js";
 import { openDatastore, type CapabilityId, type CapabilityList, type ContainerData, type DataRecord, type DataWrite, type StoreAdapter } from "./index.js";
 
 const open = (adapter: StoreAdapter = memoryAdapter(), catalog: Catalog = SHAPES_CATALOG) => openDatastore({ catalog, adapter });
@@ -15,7 +16,7 @@ const open = (adapter: StoreAdapter = memoryAdapter(), catalog: Catalog = SHAPES
 /** This function gives an adapter with the level `none` for some lines. */
 const without = (...ids: readonly CapabilityId[]): StoreAdapter => {
   const adapter = memoryAdapter();
-  const lines = Object.entries(adapter.capabilities).filter(([id]) => ids.includes(id as CapabilityId) || (ids.includes("commit") && id.startsWith("define-") && !["define-index", "define-relation"].includes(id)));
+  const lines = Object.entries(adapter.capabilities).filter(([id]) => ids.includes(id as CapabilityId) || (ids.includes("commit") && id.startsWith("define-") && id !== "define-relation"));
   const none = lines.map(([id]) => [id, { level: "none", how: `The store has no ${id}.`, evidence: "contract" }]);
   return { ...adapter, capabilities: { ...adapter.capabilities, ...(Object.fromEntries(none) as Partial<CapabilityList>) } };
 };
@@ -33,7 +34,7 @@ interface Values {
 const CASES: readonly (readonly [container: string, shape: ContainerData["shape"], values: Values])[] = [
   ["people", "table", { first: { s_name: "Ada", s_age: 36 }, fields: { s_age: 37 }, next: { s_name: "Ada", s_age: 37 }, listed: { s_name: "Ada", s_age: 37 } }],
   ["cache", "key", { first: { name: "Ada", age: 36 }, fields: { age: 37 }, next: { name: "Ada", age: 37 }, listed: { name: "Ada", age: 37 } }],
-  ["papers", "file", { first: { type: "text/plain", bytes: bytes(1) }, fields: { bytes: bytes(1, 2) }, next: { type: "text/plain", bytes: bytes(1, 2) }, listed: { name: "a:1", type: "text/plain", size: 2, version: expect.any(String) } }],
+  ["papers", "file", { first: { type: "text/plain", bytes: bytes(1) }, fields: { bytes: bytes(1, 2) }, next: { type: "text/plain", bytes: bytes(1, 2) }, listed: { name: "a:1", type: "text/plain", size: 2, version: expect.any(String), time: expect.any(String) } }],
 ];
 
 /** The one program. It gets the operations of a container, and it does not read the shape. */
@@ -50,6 +51,22 @@ async function program(data: ContainerData, { first, fields }: Values): Promise<
   for await (const { id } of data.stream({ prefix: "a:" })) streamed.push(id);
   return { written, patched, many, listed, all, page, streamed, missing: [await data.get("no"), await data.patch("no", fields)], deleted: [await data.delete("a:1"), await data.delete("a:1"), await data.get("a:1")] };
 }
+
+describe("the rows of a system of others", () => {
+  it("are read by the one set of operations, and each write is refused before the first one", async () => {
+    const own = memoryAdapter();
+    const adapter: StoreAdapter = { ...own, capabilities: { ...own.capabilities, "event-rows": { level: "store", how: "The store has the log.", evidence: "contract" } } };
+    await adapter.write([{ type: "set", collection: "ctr-log0000000/order.paid", id: "e1", row: { id: "e1", values: { s_method: "card" } } }]);
+    const store = open(adapter, SOURCES_CATALOG);
+    const events = store.data("order-paid");
+    expect(events.shape).toBe("table");
+    expect(await events.get("e1")).toMatchObject({ id: "e1", value: { s_method: "card" } });
+    for (const write of [() => events.write("e2", {}), () => events.patch("e1", { s_method: "cash" }), () => events.delete("e1"), () => store.transact("commit", [{ container: "people", type: "set", id: "p1", value: {} }, { container: "order-paid", type: "delete", id: "e1" }])]) {
+      expect(await rejects(write, "a write")).toMatchObject({ code: "READ_ONLY" });
+    }
+    expect([await store.collection("people").size(), (await events.list()).map(({ id }) => id)]).toEqual([0, ["e1"]]);
+  });
+});
 
 describe("one program on a container of each shape", () => {
   it.each(CASES)("writes, patches, lists and deletes the records of %s, a container of the shape %s", async (container, shape, values) => {

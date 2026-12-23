@@ -8,7 +8,7 @@ import { setImmediate } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 import { evaluateQuery, type QueryCell } from "@mark1russell7/coeval/query";
 import * as filters from "@procedures/client/query";
-import { builtOn, CAPABILITY_IDS, type CapabilityId, type CapabilityLine, type CapabilityList, type StoreAdapter, type StoreBucket, type StoreContainer, type StoreDocuments, type StoreGraph, type StoreKeySpace, type StorePlan, type StoreReshape, type StoreWrite } from "../contract/index.js";
+import { builtOn, CAPABILITY_IDS, placeOf, type CapabilityId, type CapabilityLine, type CapabilityList, type StoreAdapter, type StoreBucket, type StoreContainer, type StoreDocuments, type StoreGraph, type StoreKeySpace, type StorePlan, type StoreReshape, type StoreWrite } from "../contract/index.js";
 import { CATALOG_OF_CATALOG, type Catalog } from "../catalog/index.js";
 import type { DocumentForm } from "../document/form.js";
 import { finishDocuments, type DocumentPlan } from "../document/query.js";
@@ -169,6 +169,13 @@ const placedByNamespace = (): StoreAdapter => {
 
 const sharedPlace = ({ id, ...rest }: StoreContainer): StoreContainer => ({ ...rest, id: id === "ctr-shopwords0" ? "ctr-words00000" : id });
 
+/** This function makes a store that loses the cells of a column. */
+const losesCells = (column: string): (() => StoreAdapter) =>
+  writesWith((batch) => batch.map((write) => (write.type !== "set" ? write : { ...write, row: { ...write.row, values: Object.fromEntries(Object.entries(write.row.values).filter(([name]) => name !== column)) } })));
+
+/** This function gives one place for the types of each service. */
+const onePlace = (stored: string): string => (placeOf(stored)?.type === undefined ? stored : "types");
+
 /** A false line: the capability, the fault of the store, the store, and the other lines that the fault breaks. */
 type FalseLine = [CapabilityId, string, AdapterContractOptions["create"], (readonly CapabilityId[])?];
 
@@ -179,13 +186,13 @@ const FALSE_LINES: readonly FalseLine[] = [
   ["serial", "the datastore has no call for it", () => changed({ serial: says("store") })],
   ["define-namespace", "two namespaces have one place", () => changed({}, ({ keySpace }) => ({ keySpace: (container) => keySpace!(sharedPlace(container)) }))],
   ["define-container", "the store refuses a table that it does not know", writesWith((batch) => { if (batch.some(({ collection }) => collection === "s-plants")) throw new Error("no such table"); return batch; })],
-  ["define-field", "the store loses the cells of a new column", writesWith((batch) => batch.map((write) => (write.type !== "set" ? write : { ...write, row: { ...write.row, values: Object.fromEntries(Object.entries(write.row.values).filter(([name]) => name !== "s_colour")) } })))],
+  ["define-field", "the store loses the cells of a new column", losesCells("s_colour")],
   ["define-type", "the store does not check the cells", () => changed({ "define-type": says("store") })],
   ["define-rename", "the store finds a table by the name of a person", clears(({ before, after }) => before.tables.filter(({ id, name }) => after.tables.some((one) => one.id === id && one.name !== name)).map(({ stored }) => stored))],
   ["define-move", "a container has its place in its namespace", placedByNamespace],
   ["define-drop", "the store removes the rows of a dropped table", clears(({ after }) => after.tables.filter(({ dropped }) => dropped).map(({ stored }) => stored))],
   ["define-key", "the store does not check the rows", () => changed({ "define-key": says("store") })],
-  ["define-index", "the datastore has no call for it", () => changed({ "define-index": says("store") })],
+  ["define-index", "the store refuses the record of an index", writesWith((batch) => { if (batch.some(({ collection }) => collection === "catalog-indexes")) throw new Error("no such table"); return batch; }), ["document-value", "document-size"]],
   ["define-rule", "the store does not check the rule", () => changed({ "define-rule": says("store") })],
   ["define-link", "the store does not check the links that come back", () => changed({ "define-link": says("store") })],
   ["define-relation", "the core cannot do it", () => changed({ "define-relation": says("core") })],
@@ -248,7 +255,14 @@ const FALSE_LINES: readonly FalseLine[] = [
   ["feed", "the store has the method and tells no change", () => changed({}, () => ({ observe: () => () => undefined }))],
   ["feed", "the store has no method for the feed", () => changed({}, () => ({ observe: undefined }) as unknown as Partial<StoreAdapter>)],
   ["sets", "the datastore has no call for it", () => changed({ sets: says("store") })],
-  ["search", "the core cannot do it", () => changed({ search: says("core") })],
+  ["search", "the store loses the texts", losesCells("s_text")],
+  ["vector", "the store loses the vectors", losesCells("s_place")],
+  ["event-rows", "the store has no log", () => changed({ "event-rows": says("store") })],
+  ["time-rows", "the store has no series", () => changed({ "time-rows": says("store") })],
+  ["type-rows", "the store keeps the objects of two types in one place", () => changed({ "type-rows": says("store") }, (adapter) => ({
+    collection: (stored) => adapter.collection(onePlace(stored)),
+    write: (batch, options) => adapter.write(batch.map((write) => ({ ...write, collection: onePlace(write.collection) })), options),
+  }))],
   ["index", "the datastore has no call for it", () => changed({ index: says("store") })],
   ["full-join", "the datastore has no call for it", () => changed({ "full-join": says("store") })],
   ["path", "the datastore has no call for it", () => changed({ path: says("store") })],

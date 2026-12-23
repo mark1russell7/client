@@ -88,7 +88,7 @@ const SPECS: Readonly<Record<CollectionName, readonly ColumnSpec[]>> = {
     ...COMMON,
   ],
   keys: [...PART, ["fields", "json", true], ["primary", "yes-no", false], ...COMMON],
-  indexes: [...PART, ["fields", "json", true], ["kind", "text", true], ...COMMON],
+  indexes: [...PART, ["fields", "json", true], ["kind", "text", true], ["model", "json", false], ...COMMON],
   rules: [...PART, ["field", "text", false], ["schema", "json", true], ...COMMON],
   relations: [...NAMED, ["leftContainer", "text", true], ["leftPart", "text", false], ["rightContainer", "text", true], ["rightPart", "text", false], ["via", "text", true], ["cardinality", "text", true], ...COMMON],
 };

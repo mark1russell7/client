@@ -16,7 +16,7 @@ export const LEVELS = ["store", "core", "none"] as const;
 export type CapabilityLevel = (typeof LEVELS)[number];
 
 /** The groups of the capabilities. */
-export const CAPABILITY_GROUPS = ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph"] as const;
+export const CAPABILITY_GROUPS = ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph", "shape"] as const;
 
 /** A group of capabilities. */
 export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
@@ -28,6 +28,7 @@ export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
  *   `one-container` and `snapshot`.
  * - The group `define` has one line for each kind of a change of the definitions. The method `change` of a datastore needs them.
  * - The groups `key`, `file`, `document` and `graph` are for the containers of the shape with the same name.
+ * - The group `shape` has one line for each other shape whose records a query reads as rows.
  */
 export const CAPABILITIES = {
   "filter": { group: "read", title: "Filter, order and limit" },
@@ -38,6 +39,7 @@ export const CAPABILITIES = {
   "path": { group: "read", title: "Follow a link many steps" },
   "nested": { group: "read", title: "Open a list in a row" },
   "search": { group: "read", title: "Search the text with a rank" },
+  "vector": { group: "read", title: "Find the nearest vectors" },
   "commit": { group: "write", title: "Write many rows in one commit" },
   "version": { group: "write", title: "Refuse a write over a newer row" },
   "values": { group: "write", title: "Refuse a bad or missing value" },
@@ -93,6 +95,9 @@ export const CAPABILITIES = {
   "graph-swap": { group: "graph", title: "Refuse a node or an edge over a newer one" },
   "graph-key": { group: "graph", title: "Hold a value of a node or an edge one time" },
   "graph-index": { group: "graph", title: "Find nodes and edges by an index" },
+  "event-rows": { group: "shape", title: "Give the events of a log as rows" },
+  "time-rows": { group: "shape", title: "Give the values of a series as rows" },
+  "type-rows": { group: "shape", title: "Give the objects of a service as rows" },
 } as const;
 
 /** The id of a capability. */
@@ -133,8 +138,8 @@ export type CapabilityList = Readonly<Record<CapabilityId, CapabilityLine>>;
 
 /** The capabilities that the core can do for a store that cannot. A different line cannot have the level `core`. */
 export const CORE_CAPABILITIES: readonly CapabilityId[] = [
-  ...(["filter", "totals", "link", "nested", "values", "unique", "keys"] as const),
-  ...(["define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-rule", "define-link"] as const),
+  ...(["filter", "totals", "link", "nested", "search", "vector", "values", "unique", "keys"] as const),
+  ...(["define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-index", "define-rule", "define-link"] as const),
 ];
 
 /** The kinds of a change of the definitions that write only records of the catalog. */
@@ -153,6 +158,7 @@ export const CAPABILITY_NEEDS: Readonly<Partial<Record<CapabilityId, readonly Ca
   "define-namespace": ["commit", "define-container"],
   "define-key": ["commit", "unique"],
   "define-link": ["commit", "keys"],
+  "define-index": ["commit", "search"],
   "key-scan": ["key-value"],
   "key-expiry": ["key-value"],
   "key-swap": ["key-value"],

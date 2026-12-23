@@ -112,11 +112,11 @@ describe.each(STORES)("a plan for %s", (_name, make) => {
     expect(await problems(rename, { op: "drop-table", table: "tbl-none000000" })).toEqual([[1, "NO_RECORD", undefined]]);
     // Two people have the age 24. The later drop of the key does not help, because each step is one commit.
     expect(await problems(rename, keyOf(AGE), { op: "drop-record", record: "key-people0000" })).toEqual([[1, "BAD_ROWS", undefined]]);
-    expect(await problems({ op: "add-record", collection: "indexes", record: { id: "idx-people0000", container: "tbl-people0000", name: "by name", fields: [NAME], kind: "value" } })).toEqual([[0, "NO_CAPABILITY", "define-index"]]);
+    expect(await problems({ op: "add-record", collection: "indexes", record: { id: "idx-people0000", container: "tbl-people0000", name: "by name", fields: [NAME], kind: "value" } })).toEqual([[0, "NO_CAPABILITY", "index"]]);
     const container = (shape: "document" | "graphql"): SchemaChange => ({ op: "add-record", collection: "containers", record: { id: "ctr-papers0000", shape, name: "papers", title: "Papers" } });
     // The memory adapter keeps documents, and the SQLite adapter does not. No store keeps data of a GraphQL schema.
     expect(await problems(container("document"))).toEqual(store.system === "memory" ? [] : [[0, "NO_CAPABILITY", "document-value"]]);
-    expect(await problems(rename, container("graphql"))).toEqual([[1, "NO_CAPABILITY", "define-container"]]);
+    expect(await problems(rename, container("graphql"))).toEqual([[1, "NO_CAPABILITY", "type-rows"]]);
   });
 
   it("does not know the count of a container whose shape has no data in a store", async () => {

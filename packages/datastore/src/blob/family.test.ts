@@ -37,6 +37,17 @@ describe("the bytes of the files", () => {
     expect(await count()).toBe(0);
   });
 
+  it("have the metadata and the time of their own version", async () => {
+    const { files, time } = bucketOf();
+    await files.put("a", one(1), { ...text, keep: 2, metadata: { plant: "p1" } });
+    time.now = 60_000;
+    await files.put("a", one(2), { ...text, keep: 2 });
+    const [last, first] = await files.versions!("a");
+    expect([first, last]).toMatchObject([{ metadata: { plant: "p1" }, time: "1970-01-01T00:00:01.000Z" }, { time: "1970-01-01T00:01:00.000Z" }]);
+    expect(last).not.toHaveProperty("metadata");
+    expect((await files.get("a", { version: first!.version }))?.info).toEqual(first);
+  });
+
   it("stay as they were after a write that fails, and the new bytes go", async () => {
     const { files, bytes } = bucketOf();
     const first = await files.put("a", one(1), text);

@@ -201,6 +201,7 @@ describe("the catalog of the catalog", () => {
         "col-ixname0000",
         "col-ixfields00",
         "col-ixkind0000",
+        "col-ixmodel000",
         "col-ixdropped0",
         "col-ixby000000",
         "col-ixat000000",

@@ -181,7 +181,7 @@ describe("datastore.capabilities", () => {
 
   it("has the procedures of the module in a description, and writes nothing", () => {
     const own = describeRegistry(host).procedures.filter(({ path }) => path[0] === "datastore");
-    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.change", "datastore.catalog.check", "datastore.catalog.fromSchemas", "datastore.catalog.needs", "datastore.catalog.toSchemas", "datastore.data.delete", "datastore.data.get", "datastore.data.list", "datastore.data.patch", "datastore.data.transact", "datastore.data.write", "datastore.document.indexes", "datastore.document.map", "datastore.document.query", "datastore.document.search", "datastore.document.span", "datastore.document.unmap", "datastore.explain", "datastore.file.list", "datastore.file.read", "datastore.graph.delete", "datastore.graph.find", "datastore.graph.get", "datastore.graph.indexes", "datastore.graph.list", "datastore.graph.set", "datastore.migration.plan", "datastore.migration.run", "datastore.query.bind", "datastore.query.expand", "datastore.query.name", "datastore.store.change", "datastore.store.drift", "datastore.store.import"]);
+    expect(own.map(({ path }) => path.join(".")).sort()).toEqual(["datastore.capabilities", "datastore.catalog.change", "datastore.catalog.check", "datastore.catalog.fromGraphql", "datastore.catalog.fromSchemas", "datastore.catalog.needs", "datastore.catalog.toSchemas", "datastore.data.delete", "datastore.data.get", "datastore.data.list", "datastore.data.patch", "datastore.data.transact", "datastore.data.write", "datastore.document.indexes", "datastore.document.map", "datastore.document.query", "datastore.document.search", "datastore.document.span", "datastore.document.unmap", "datastore.explain", "datastore.file.list", "datastore.file.read", "datastore.graph.delete", "datastore.graph.find", "datastore.graph.get", "datastore.graph.indexes", "datastore.graph.list", "datastore.graph.set", "datastore.migration.plan", "datastore.migration.run", "datastore.query.bind", "datastore.query.expand", "datastore.query.name", "datastore.search", "datastore.store.change", "datastore.store.drift", "datastore.store.import"]);
     expect(own.find(({ path }) => path[1] === "capabilities")?.effects).toMatchObject({ writes: [], idempotent: true, destructive: false });
   });
 });
@@ -201,8 +201,8 @@ describe("datastore.catalog.needs", () => {
     expect(JSON.parse(JSON.stringify(answer))).toEqual(answer);
   });
 
-  it("tells the shapes whose data no open datastore gives", async () => {
-    expect(await needs({ store: "garden", changes: [api] })).toMatchObject({ ok: true, needs: [{ capability: "commit" }, { capability: "define-container" }], noData: ["graphql"] });
+  it("tells the line of a new shape, and no shape is with no data", async () => {
+    expect(await needs({ store: "garden", changes: [api] })).toMatchObject({ ok: true, needs: [{ capability: "commit" }, { capability: "define-container" }, { capability: "type-rows" }], noData: [] });
   });
 
   it("gives the problems of a change that does not fit, and NOT_FOUND for a store or a catalog that is not there", async () => {

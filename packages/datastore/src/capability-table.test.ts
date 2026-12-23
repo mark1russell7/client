@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { TABLE_FILE } from "../test/capability-table.js";
 import { CAPABILITY_IDS, type CapabilityList } from "./contract/index.js";
+import { EVENT_CAPABILITIES } from "./events/index.js";
 import { GRAPH_CAPABILITIES } from "./graph/index.js";
+import { GRAPHQL_CAPABILITIES } from "./graphql/index.js";
 import { MEMORY_CAPABILITIES } from "./memory/index.js";
 import { MONGO_REPLICA_CAPABILITIES, MONGO_SINGLE_CAPABILITIES } from "./mongo/index.js";
 import { MARIADB_CAPABILITIES, MYSQL_CAPABILITIES } from "./mysql/index.js";
@@ -17,6 +19,7 @@ import { ETCD_CAPABILITIES } from "./etcd/index.js";
 import { FOLDER_CAPABILITIES } from "./folder/index.js";
 import { REDIS_CAPABILITIES } from "./redis/index.js";
 import { S3_PROVIDERS, s3Capabilities } from "./s3/index.js";
+import { SERIES_CAPABILITIES } from "./series/index.js";
 import { SQLITE_CAPABILITIES } from "./sqlite/index.js";
 import { capabilityTable, readCapabilityTable } from "./testing/index.js";
 
@@ -34,6 +37,9 @@ const LISTS: Readonly<Record<string, CapabilityList>> = {
   "Nodes and edges": GRAPH_CAPABILITIES,
   "MongoDB, replica set": MONGO_REPLICA_CAPABILITIES,
   "MongoDB, single server": MONGO_SINGLE_CAPABILITIES,
+  "Event log": EVENT_CAPABILITIES,
+  "Series": SERIES_CAPABILITIES,
+  "GraphQL": GRAPHQL_CAPABILITIES,
 };
 const levels = Object.fromEntries(Object.entries(LISTS).map(([name, list]) => [name, Object.fromEntries(CAPABILITY_IDS.map((id) => [id, list[id].level]))]));
 

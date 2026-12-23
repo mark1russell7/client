@@ -27,10 +27,10 @@ import {
 } from "@mark1russell7/coeval/query";
 import { isRecord } from "@mark1russell7/optional/read";
 import * as filters from "@procedures/client/query";
-import type { Catalog } from "../catalog/records.js";
-import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
+import { CORE_ROWS, type CapabilityId, type CapabilityLevel, type CapabilityList } from "./capabilities.js";
+import { DATA } from "./definitions.js";
 import { DatastoreRefusal } from "./refusal.js";
-import { schemaOf, type Schema, type TableView } from "./schema.js";
+import type { Schema, TableView } from "./schema.js";
 
 /** The steps of a query, in the order of the work. Each one has the name of a part of the `query/1` document. */
 export const PLAN_STEPS = ["from", "joins", "compute", "where", "group", "order", "limit", "select"] as const;
@@ -45,11 +45,6 @@ export interface PlanStep {
   /** The steps `from` and `select` need no capability. */
   readonly capability?: CapabilityId;
 }
-
-/** The plan of a query as data, or the problems of a bad query. */
-export type QueryExplanation =
-  | { readonly ok: true; readonly columns: readonly QueryColumn[]; readonly steps: readonly PlanStep[] }
-  | { readonly ok: false; readonly problems: readonly QueryProblem[] };
 
 /** The capability of each step that needs one. A computed column goes with the filter of its rows. */
 const STEP_CAPABILITIES = { joins: "link", compute: "filter", where: "filter", group: "totals", order: "filter", limit: "filter" } as const;
@@ -202,6 +197,15 @@ export function finishInCore(columns: readonly QueryColumn[], { query, fields, r
 /** The words of a line of a query over keys. */
 const OVER_KEYS = { level: "core", how: "The core reads the keys and evaluates the query.", evidence: "contract" } as const;
 
+/** This function makes the refusal of a call that needs a capability with the level `none`. */
+export const noCapability = (capability: CapabilityId, capabilities: CapabilityList): DatastoreRefusal => new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: ${capability}. ${capabilities[capability].how}`, { capability });
+
+/** This function gives the capabilities that the keys and the rows of the containers need, each one time. */
+export function sourceNeeds(tables: readonly TableView[]): readonly CapabilityId[] {
+  const needs = tables.flatMap(({ container, source }): CapabilityId[] => (container !== undefined ? ["key-scan"] : source === undefined ? [] : [DATA[source.shape]!, ...(source.shape === "file" ? (["file-list"] as const) : [])]));
+  return [...new Set(needs)];
+}
+
 /**
  * This function plans a good query for the capability list of a store. A query that reads a container of keys is for the
  * core, and it needs the list of the keys only.
@@ -210,22 +214,23 @@ const OVER_KEYS = { level: "core", how: "The core reads the keys and evaluates t
  */
 export function planQuery(prepared: PreparedQuery, lines: CapabilityList): QuerySplit {
   const { query } = prepared;
-  const refuse = (capability: CapabilityId): never => {
-    throw new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: ${capability}. ${lines[capability].how}`, { capability });
-  };
-  const readsKeys = prepared.tables.some(([, { container }]) => container !== undefined);
-  if (readsKeys && lines["key-scan"].level === "none") refuse("key-scan");
+  const tables = prepared.tables.map(([, table]) => table);
+  for (const capability of sourceNeeds(tables)) if (lines[capability].level === "none") throw noCapability(capability, lines);
+  const readsKeys = tables.some(({ container }) => container !== undefined);
   const capabilities: CapabilityList = readsKeys ? { ...lines, filter: OVER_KEYS, totals: OVER_KEYS, link: OVER_KEYS } : lines;
+  // The store has no table for the rows that a container gives, so the core does the steps.
+  const hasSource = tables.some(({ source }) => source !== undefined);
+  const levelOf = (capability: CapabilityId): CapabilityLevel => (hasSource && capabilities[capability].level === "store" ? "core" : capabilities[capability].level);
   const work = (Object.keys(STEP_CAPABILITIES) as WorkStep[]).filter((step) => (step === "joins" ? Boolean(query.joins?.length) : step === "order" ? Boolean(query.order?.length) : query[step] !== undefined));
   for (const step of work) {
     const capability = STEP_CAPABILITIES[step];
     // The core computes a column also for a store with no filter.
-    if (step !== "compute" && capabilities[capability].level === "none") refuse(capability);
+    if (step !== "compute" && levelOf(capability) === "none") throw noCapability(capability, capabilities);
   }
-  const firstOfCore = work.findIndex((step) => capabilities[STEP_CAPABILITIES[step]].level !== "store");
+  const firstOfCore = work.findIndex((step) => levelOf(STEP_CAPABILITIES[step]) !== "store");
   let count = firstOfCore < 0 ? work.length : firstOfCore;
   // With no step of work, a store that filters gives the rows.
-  let reads = count > 0 || (work.length === 0 && capabilities.filter.level === "store");
+  let reads = count > 0 || (work.length === 0 && levelOf("filter") === "store");
   const parts = reads && count < work.length ? divide(prepared, new Set(work.slice(0, count))) : undefined;
   if (reads && count < work.length && parts === undefined) [count, reads] = [0, false];
   const by = (ofStore: boolean): PlanStep["by"] => (ofStore ? "store" : "core");
@@ -236,15 +241,4 @@ export function planQuery(prepared: PreparedQuery, lines: CapabilityList): Query
   ];
   if (!reads) return { steps };
   return parts === undefined ? { steps, store: query } : { steps, ...parts };
-}
-
-/**
- * This function gives the plan of a query for a store with a catalog and a capability list. It reads no row.
- *
- * @param value - A `query/1` document with the names of a person.
- * @throws DatastoreRefusal with the code `NO_CAPABILITY` when no program does a step
- */
-export function explainQuery(value: unknown, catalog: Catalog, capabilities: CapabilityList): QueryExplanation {
-  const prepared = prepareQuery(value, schemaOf(catalog));
-  return prepared.ok ? { ok: true, columns: prepared.columns, steps: planQuery(prepared, capabilities).steps } : prepared;
 }

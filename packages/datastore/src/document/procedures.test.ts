@@ -75,7 +75,7 @@ describe("datastore.store.change", () => {
     const changes = making(documentCatalog());
     expect(await callIn(openStoreHost(() => plain), "datastore.store.change", { store: "garden", changes })).toMatchObject({ ok: false, code: "NO_CHANGE_LANGUAGE" });
     const shape = { op: "add-record", collection: "containers", record: { id: "ctr-api0000000", shape: "graphql", name: "api", title: "API" } };
-    expect(await callIn(openStoreHost(() => open()), "datastore.store.change", { store: "garden", changes: [shape] })).toMatchObject({ ok: false, code: "NO_CAPABILITY", capability: "define-container" });
+    expect(await callIn(openStoreHost(() => open()), "datastore.store.change", { store: "garden", changes: [shape] })).toMatchObject({ ok: false, code: "NO_CAPABILITY", capability: "type-rows" });
     const conflict = Object.assign(new Error("a newer record"), { code: "VERSION_CONFLICT" });
     const broken = (error: unknown): OpenStoreHost => () => ({ ...open(), change: () => Promise.reject(error) });
     expect(await callIn(openStoreHost(broken(conflict)), "datastore.store.change", { store: "garden", changes })).toEqual({ ok: false, code: "VERSION_CONFLICT", message: "a newer record" });

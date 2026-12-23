@@ -10,9 +10,11 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
 | `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
 | `./etcd` | An adapter that keeps keys in etcd. It operates in Node.js. |
+| `./events` | An adapter that gives an event log as tables. It reads the log of `@procedures/eventlog`, or an other log with the same form. |
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./folder` | An adapter that keeps files in a folder of the host. It operates in Node.js, and it needs `@mark1russell7/backup`, `@mark1russell7/sqlite` and `@procedures/fs`. |
 | `./graph` | An adapter that keeps the tables of a catalog as a graph, and follows links many steps. Its store on SQLite operates in Node.js, and it needs `@mark1russell7/sqlite`. |
+| `./graphql` | An adapter that gives a GraphQL service as tables, and the import of its schema. |
 | `./import` | The definitions of a store that exists as catalog records, and the drift check. Its readers are `./import/sqlite` and `./import/mongo`, and they operate in Node.js. |
 | `./memory` | An adapter that keeps its rows, keys and files in memory. |
 | `./migrate` | The plan of a change of a live store, and the run of a plan with a stop and a way back. |
@@ -22,6 +24,8 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./postgres` | An adapter that keeps the tables of a catalog in one schema of Postgres. The caller gives a pool of `pg`. |
 | `./redis` | An adapter that keeps keys in Redis or Valkey. The caller gives the connection. |
 | `./s3` | An adapter that keeps files in a bucket with the S3 interface. It operates in Node.js, and it needs `@mark1russell7/backup` and `polite-crawler`. |
+| `./series` | An adapter that gives values over time as tables, for example the metrics of `@procedures/sink`. |
+| `./source` | The common part of the adapters of others: the import of their definitions, and the reads in pages. |
 | `./sql` | The SQL layer of the three SQL adapters, for an adapter of a different SQL store. |
 | `./sqlite` | An adapter that keeps the tables and the keys of a catalog in one SQLite file. It operates in Node.js, and it needs `@mark1russell7/sqlite`. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
@@ -52,10 +56,10 @@ A store holds namespaces, a namespace holds containers, and each container has o
 | Collection | What one record is |
 | --- | --- |
 | `namespaces` | A group of containers with their own names, for example a schema or a database. |
-| `containers` | One container of the shape `document`, `key`, `file`, `graph` or `graphql`, with its settings. |
+| `containers` | One container of the shape `document`, `key`, `file`, `graph`, `graphql`, `event` or `time`, with its settings. |
 | `fields` | One field of a container. It can have a parent, so an object and a list of objects hold nested fields. |
 | `keys` | Columns or fields whose values are in the container one time. |
-| `indexes` | Columns or fields that a read finds fast. |
+| `indexes` | Columns or fields that a read finds fast, by their order, their words or their nearest vectors. |
 | `rules` | A JSON Schema for a value, or for the full record. |
 | `relations` | A relation between two containers of any shape. |
 
@@ -213,7 +217,7 @@ Thus a catalog with random ids does not go back to documents. The place of a rec
 
 ## The capability list
 
-Each adapter gives a capability list: one line for each of the 63 capabilities. A line has a level, the words of how, and the evidence.
+Each adapter gives a capability list: one line for each of the 67 capabilities. A line has a level, the words of how, and the evidence.
 
 - `store`: the store does the work.
 - `core`: the core of this package does the work, on 10,000 rows at most.
@@ -221,7 +225,7 @@ Each adapter gives a capability list: one line for each of the 63 capabilities. 
 
 | Group | Capabilities |
 | --- | --- |
-| Read | `filter`, `totals`, `link`, `full-join`, `sets`, `path`, `nested`, `search` |
+| Read | `filter`, `totals`, `link`, `full-join`, `sets`, `path`, `nested`, `search`, `vector` |
 | Write | `commit`, `version`, `values`, `unique`, `keys` |
 | Transaction | `one-record`, `one-container`, `snapshot`, `serial` |
 | Live | `feed`, `kept` |
@@ -231,6 +235,7 @@ Each adapter gives a capability list: one line for each of the 63 capabilities. 
 | File | `file-value`, `file-range`, `file-list`, `file-versions`, `file-expiry`, `file-swap`, `file-grace`, `file-feed` |
 | Document | `document-value`, `document-list`, `document-swap`, `document-key`, `document-guard`, `document-index`, `document-search`, `document-expiry`, `document-size`, `document-time` |
 | Nodes and edges | `graph-value`, `graph-ends`, `graph-list`, `graph-swap`, `graph-key`, `graph-index` |
+| Shape | `event-rows`, `time-rows`, `type-rows` |
 
 [`CAPABILITIES.md`](https://github.com/mark1russell7/client/blob/main/packages/datastore/CAPABILITIES.md) has the level of each line for each adapter. Its levels come from the results of the contract tests.
 
@@ -238,7 +243,7 @@ Each adapter gives a capability list: one line for each of the 63 capabilities. 
 - A batch needs the smallest level of a transaction that holds it: `one-record`, `one-container` or `commit`.
 - A change of the catalog needs `commit` and the definition lines of its records. `changeNeeds` gives them for two catalogs.
 
-The core can do 15 lines: `filter`, `totals`, `link`, `nested`, `values`, `unique`, `keys` and eight definition lines. Its checks of a write are correct when one datastore writes to the store. An adapter of a shared store does them in its commit, or its level is `none`.
+The core can do 18 lines: `filter`, `totals`, `link`, `nested`, `search`, `vector`, `values`, `unique`, `keys` and nine definition lines. Its checks of a write are correct when one datastore writes to the store. An adapter of a shared store does them in its commit, or its level is `none`.
 
 ## Open a store
 
@@ -256,6 +261,7 @@ await store.query({ format: "query/1", from: { table: "plants" }, order: [{ colu
 - `write` writes rows of many tables in one commit, and follows the delete rule of each link.
 - `query` gives the result of a `query/1` document of `@mark1russell7/coeval`, with the names of a person. The planner splits it between the store and the core. A `ref` column joins the `_id` of its table, or a `ref` column of the same table.
 - `explain` gives the plan of a query: the program that does each step. It reads no row.
+- `search` gives the best rows of an index, by words or by the nearest vectors.
 - `keySpace`, `bucket` and `documents` give the keys, the files and the documents of a container.
 - `data` gives one set of operations for a table, a container of keys or a container of files. `transact` writes many records as one transaction.
 - `change` changes the catalog. The option `changes` gives the language of the changes: `schemaAlgebra` of the entry `./catalog`.
@@ -298,6 +304,26 @@ await photos.get("fern.png", { range: { start: 0, end: 8 } });
 - `sweep` removes the bytes of the files whose time ended. A host starts it from time to time.
 - `stream` gives a file in chunks of one version. A newer version stops the stream with a `VersionConflictError`.
 - A container of the shape `graphql` is a description only. An open datastore has no data for it, and it refuses a change that adds one.
+
+### Rows of the files
+
+Each container of the shape `file` is also a table of a query. A row is one file, and it has no bytes. A store with files needs no code for it.
+
+```ts
+await shopStore.query({
+  format: "query/1",
+  from: { table: "photos" },
+  where: { "photos.folder": "2026" },
+  order: [{ column: "photos.size", desc: true }],
+  limit: 10,
+});
+```
+
+- The columns are `name`, `folder`, `type`, `size`, `time` and `metadata`. The folder is the part of the name before the last `/`.
+- Add a field to the container for a key of the metadata. It becomes a column, and a query can join it to the `_id` of a table.
+- A filter on the name or the folder goes to the bucket as a prefix. The core does each other filter.
+- The table is read-only. Write a file through its bucket.
+- A metadata text that is not of the type of its column is an empty cell of a query.
 
 ### Documents
 
@@ -553,6 +579,32 @@ await store.explain({ format: "query/1", from: { table: "plants" }, order: [{ co
 ```
 
 The planner does not compare the cost of two good plans.
+
+An adapter with the method `select` gets the plain conditions of a query, and it can give fewer rows. The core does the filter again, so a rough answer is permitted. The field `conditions` of a plan names the program that filters with each condition first, with the reason for the core.
+
+## Search
+
+An index of the kind `text` finds rows by words. An index of the kind `vector` finds the nearest vectors, and it has the model of its vectors.
+
+```ts
+const searchable: Catalog = {
+  ...catalog,
+  indexes: [{ id: "idx-words00000", container: "tbl-plants0000", name: "words", fields: ["col-name000000"], kind: "text" }],
+};
+
+const garden = openDatastore({ catalog: searchable, adapter: memoryAdapter() });
+await garden.search({ table: "plants", index: "words", words: "fern shade", limit: 5 });
+// { rows: [{ id, score, values }] }, the best row first
+```
+
+- The core ranks the words with BM25, and the vectors with the cosine. It reads 10,000 rows at most.
+- A vector is a cell of the type `vector`: a list of numbers. A model outside makes it, because the package calls no model.
+- A vector from a different model, or with a different length, gives the refusal `WRONG_MODEL`.
+- Equal scores have the order of the ids. Thus each store gives the same result.
+- Each adapter that keeps tables has the two lines: memory, SQLite, Postgres, MySQL, MariaDB, MongoDB and the graph. The adapters of others have them too. A store of keys or of files has no rows to search.
+- An open store gets a new index through a change of its catalog. The index is a record only, so the change writes no row.
+- `CORE_SEARCH` gives the lines to an adapter of a different store whose collections give their rows.
+- A container of documents has its own index of words, and no index of vectors. A graph has none of the two.
 
 ## A SQLite file
 
@@ -843,6 +895,86 @@ const adapter = s3Adapter({ endpoint: "https://s3.eu-central-1.amazonaws.com", b
 - The S3 interface has no feed, so `file-feed` has the level `none`.
 - No request, record or error has the secret of the account.
 
+## The systems of others
+
+An event log, a store of series and a GraphQL service have their own definitions. An import reads them into the catalog, and an adapter gives their records as rows. A query then operates on them as on each other table.
+
+| Shape | One table | One row | Writes |
+| --- | --- | --- | --- |
+| `event` | The full log, one type of the events, or the readers of the log. | An event, or the position of a reader. | None. The producer appends a new event. |
+| `time` | One series. | A value with its time, hour, day and labels. | None. |
+| `graphql` | One object type with an `id`. | An object of the service. | The mutations of the service. |
+
+- Each write that the system does not take gives a refusal with the reason. An event does not change.
+- `importChanges` compares a draft with the catalog, and gives the typed changes. An equal system gives no change.
+- An import keeps the names that a person gave. A definition that the system drops becomes a dropped record.
+- The definitions belong to the system. The adapter refuses a different change of them, because it has no commit.
+- A name that a query does not permit gets a permitted form. For example, the type `OrderLine` is the table `order-line`.
+
+### A GraphQL service
+
+```ts
+import { applyChanges } from "@procedures/datastore/catalog";
+import { openDatastore } from "@procedures/datastore/contract";
+import { graphqlAdapter, graphqlAnswer, graphqlDraft, graphqlPost, readGraphqlSchema, type GraphqlCall } from "@procedures/datastore/graphql";
+import { importChanges } from "@procedures/datastore/source";
+
+const call: GraphqlCall = async (request) => {
+  const { url, ...init } = graphqlPost("https://api.example.com/graphql", request, headers);
+  const answer = await fetch(url, init);
+  return graphqlAnswer(answer.status, await answer.text());
+};
+
+const schema = await readGraphqlSchema(call);
+const imported = applyChanges(catalog, importChanges(catalog, graphqlDraft({ name: "library", title: "The library", schema })));
+if (imported.tag === "err") throw new Error("The catalog does not take the service");
+
+const library = openDatastore({ catalog: imported.value, adapter: graphqlAdapter({ schema, call }) });
+await library.query({ format: "query/1", from: { table: "book" }, where: { "book.genre": "NOVEL" } });
+```
+
+- The adapter finds the operations of a type by their names and their forms, for example `books`, `book`, `createBook` and `deleteBook`. The option `operations` names each different one.
+- It reads a list in pages: a connection with a cursor, a limit with an offset, or one list.
+- A filter that the service has goes to the service. The core does each other filter, and the plan has the reason.
+- A field with an object of a different table is a link. A field that needs an argument has no column.
+- A write is one mutation. A service has no commit of many mutations, so a batch with two writes is refused.
+- The subscriptions give the feed, with the options `subscribe` and `container`. The feed needs the new, the changed and the deleted objects of each type.
+- The host gives the transport, with its access, its retries and its reconnects. After an error of the feed, read the rows again.
+
+### An event log
+
+```ts
+import { eventAdapter, eventLogDraft } from "@procedures/datastore/events";
+
+const draft = eventLogDraft({ name: "log", title: "The log", types: eventTypes });
+const log = openDatastore({ catalog: catalogOfLog, adapter: eventAdapter({ log: source, readable: ["garden"] }) });
+await log.query({ format: "query/1", from: { table: "log" }, where: { "log.type": "plant.moved" } });
+```
+
+- `readable` is the access rule of the caller: a list of workspaces, or `all`. An event of a different workspace is not a row.
+- The log filters by the type, the workspace and the start of the subject. The core does each other filter.
+- The table `log-readers` has the position and the lag of each reader. Only a caller with `all` gets it.
+
+### Values over time
+
+```ts
+import { seriesAdapter, seriesDraft, seriesOfPoints, sinkSeries } from "@procedures/datastore/series";
+
+const adapter = seriesAdapter({ source: sinkSeries((input) => call("sink.points", input)) });
+const draft = seriesDraft({ name: "metrics", title: "Metrics", keptSeconds: 604_800, series: seriesOfPoints(points) });
+
+// The mean of each hour
+const hours = {
+  format: "query/1",
+  from: { table: "cpu" },
+  group: { by: ["cpu.hour"], totals: [{ as: "mean", fn: "mean", column: "cpu.value" }] },
+  order: [{ column: "cpu.hour" }],
+};
+```
+
+- A filter on the time or the day goes to the source as a time range.
+- The setting `timeLimit` of the container shows the time that the source keeps a value.
+
 ## A live query
 
 A live query keeps the rows of a query current for a reader. The messages have the format `live-query/1`, and each transport sends the same messages.
@@ -1012,6 +1144,7 @@ An adapter has only the differences of its store. The common part is in `src/key
 | `datastore.graph.delete` | `{ store, container, part, kind, id }` | It gives `{ ok, changed }`. `changed` is `false` when no node or edge had the id. |
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
+| `datastore.catalog.fromGraphql` | `{ catalog, name, introspection }` | It gives `{ ok, changes, counts }`: the typed changes that put the schema of a GraphQL service into the catalog. The caller asks the service, and it applies the changes. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
 | `datastore.data.get` | `{ store, container, id }` | It gives `{ ok, record }`. An answer with no `record` tells that the id is not there. |
 | `datastore.data.list` | `{ store, container, prefix, after, limit }` | It gives `{ ok, records }`: a page in the order of the ids. |
@@ -1019,7 +1152,7 @@ An adapter has only the differences of its store. The common part is in `src/key
 | `datastore.data.patch` | `{ store, container, id, fields }` | It changes some fields, and gives `{ ok, record }` with the new record. |
 | `datastore.data.delete` | `{ store, container, id, expectedVersion }` | It removes one record, and gives `{ ok, changed }`. |
 | `datastore.data.transact` | `{ store, level, writes }` | It does all writes or none, and gives `{ ok, changed }` with one answer for each write. |
-| `datastore.explain` | `{ store, query }` | It gives `{ ok, system, columns, steps }`: the plan of a query. A step that no program does gives the code `NO_CAPABILITY`, the capability and the reason. |
+| `datastore.explain` | `{ store, query }` | It gives `{ ok, system, columns, steps, conditions }`: the plan of a query. A step that no program does gives the code `NO_CAPABILITY`, the capability and the reason. |
 | `datastore.file.list` | `{ store, table, row, column }` | It gives `{ ok, files, missing }`: the name, the type, the size and the state of each file of a cell. |
 | `datastore.file.read` | `{ store, table, row, column, document, offset, length }` | It gives `{ ok, type, size, offset, base64 }`: at most 4 MiB of a file of a cell. |
 | `datastore.migration.plan` | `{ store, changes }` | It gives `{ ok, plan }` or `{ ok, problems }`. It changes nothing. |
@@ -1029,8 +1162,11 @@ An adapter has only the differences of its store. The common part is in `src/key
 | `datastore.query.expand` | `{ store, query }` or `{ catalog, query }` | It gives `{ ok, query }`: the query with plain joins in the place of each step along a link. |
 | `datastore.store.drift` | `{ store }` | It gives `{ ok, system, drift }`: each difference between the catalog and the store. |
 | `datastore.store.import` | `{ store }` | It gives `{ ok, system, changes, inferred, notes }`. `changes` adds the containers of the store to its catalog. |
+| `datastore.search` | `{ store, table, index, words, limit }` or `{ store, table, index, vector, limit }` | It gives `{ ok, system, rows }`: the best rows of an index. A refusal has its code and the reason. |
 
 A broken rule is an answer, not an error. A record of a wrong form is an input error.
+
+The result of `datastore.search` has the cells of rows. Thus the host gives a search with its own function `searchOf`, only to a caller that can read each row of the store. Without it, each search gives `NOT_FOUND`.
 
 ### The data of a host
 
@@ -1083,9 +1219,13 @@ The name of a span of a call to the store is the operation and the id of the tab
 
 | Metric | What it holds |
 | --- | --- |
-| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `explain`, `change`, `check`, `definitions` and `path`. A `check` is a change with `dryRun`. |
+| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `search`, `explain`, `change`, `check`, `definitions` and `path`. A `check` is a change with `dryRun`. |
 | `db.client.operation.duration` | The duration of each call to the store. |
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
+
+The span of a search has the count of the rows, or the code of the refusal. No signal has the words or the vector.
+
+An error of the feed of a service gives one log record with the class of the error, because no caller waits for it.
 
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
 

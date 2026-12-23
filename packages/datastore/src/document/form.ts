@@ -5,7 +5,7 @@
 
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { isLive, type Catalog, type CatalogRecord } from "../catalog/records.js";
-import { holdsFields, recordsIn, type ContainerRecord, type FieldRecord, type SizeLimit, type ValueType } from "../catalog/shapes.js";
+import { holdsFields, recordsIn, type ContainerRecord, type FieldRecord, type IndexRecord, type SizeLimit, type ValueType } from "../catalog/shapes.js";
 
 /** One field of a level of a document, with its nested fields. */
 export interface DocumentField {
@@ -88,6 +88,19 @@ export function addPaths(paths: Map<string, DocumentPath>, level: readonly Docum
   }
 }
 
+/** An index that a container of documents or a graph can have. */
+type FormIndex = IndexRecord & { readonly kind: "text" | "value" };
+
+/** This function gives the live indexes of a container that the form of its documents has: the order of the values, and the words. */
+export const indexesOf = (catalog: Catalog, container: string): FormIndex[] =>
+  recordsIn(catalog, "indexes").filter((index): index is FormIndex => index.container === container && isLive(index) && index.kind !== "vector");
+
+/** This function gives a problem for each index of vectors of a container of documents or of a graph. */
+export const vectorProblems = (catalog: Catalog, container: string): string[] =>
+  recordsIn(catalog, "indexes")
+    .filter((index) => index.container === container && isLive(index) && index.kind === "vector")
+    .map(({ id }) => `The container ${container}: the index ${id} is an index of vectors, and only a table has a search by vectors.`);
+
 function formOf(catalog: Catalog, record: ContainerRecord): DocumentForm {
   const own = <T extends CatalogRecord & { readonly container: string }>(records: readonly T[]): T[] => records.filter((one) => one.container === record.id && isLive(one));
   const fields = levelOf(recordsIn(catalog, "fields").filter(({ container }) => container === record.id).sort((a, b) => a.order - b.order), undefined);
@@ -102,7 +115,7 @@ function formOf(catalog: Catalog, record: ContainerRecord): DocumentForm {
     stored,
     fields,
     keys: own(recordsIn(catalog, "keys")).map((key) => ({ id: key.id, fields: key.fields.map(at) })),
-    indexes: own(recordsIn(catalog, "indexes")).map((index) => ({ id: index.id, kind: index.kind, fields: index.fields.map(at) })),
+    indexes: indexesOf(catalog, record.id).map((index) => ({ id: index.id, kind: index.kind, fields: index.fields.map(at) })),
     rules: own(recordsIn(catalog, "rules")).map(({ id: rule, field, schema }) => ({ id: rule, schema, ...(field === undefined ? {} : { field: at(field) }) })),
     ...(sizeLimit === undefined ? {} : { sizeLimit }),
     ...(timeField === undefined ? {} : { timeField: at(timeField) }),
@@ -143,6 +156,7 @@ export function documentFormProblems(catalog: Catalog): string[] {
   const problems: string[] = [];
   for (const form of documentForms(catalog).values()) {
     const name = `The container ${form.id}`;
+    problems.push(...vectorProblems(catalog, form.id));
     for (const { id, stored } of allFields(form.fields)) if (stored.includes(".") || stored.startsWith("$") || stored.includes("\0")) problems.push(`${name}: the stored name of the field ${id} has a dot or starts with $, so no path can have it.`);
     for (const { id, stored } of form.fields) if (stored.startsWith("_")) problems.push(`${name}: the stored name of the field ${id} starts with _. The store has its own fields with such names.`);
     for (const { id, fields } of form.keys) if (fields.some(({ lists, type }) => lists > 0 || !KEY_TYPES.includes(type))) problems.push(`${name}: the key ${id} has a field that is not one text, one number or one yes-no value.`);

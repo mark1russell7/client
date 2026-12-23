@@ -8,7 +8,7 @@ import { memoryAdapter } from "../memory/index.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
 import { permitsType } from "./bucket.js";
-import { DatastoreClosedError, isDatastoreRefusal, openDatastore, PAGE_LIMIT, type StoreAdapter } from "./index.js";
+import { builtOn, CAPABILITY_IDS, DatastoreClosedError, isDatastoreRefusal, openDatastore, PAGE_LIMIT, type StoreAdapter } from "./index.js";
 
 const png = { type: "image/png" };
 const bytes = new Uint8Array(1);
@@ -60,11 +60,14 @@ describe("the containers of an open datastore", () => {
   });
 });
 
-describe("a container of a shape with no data", () => {
-  it.each(["graphql"] as const)("of the shape %s is not permitted in a change, and nothing changes", async (shape) => {
-    const store = open();
+describe("a container of a shape that the store does not have", () => {
+  it.each([["document", "document-value"], ["graph", "graph-value"], ["event", "event-rows"], ["time", "time-rows"], ["graphql", "type-rows"]] as const)("of the shape %s is refused in a change with the line %s of the store, and nothing changes", async (shape, capability) => {
+    const adapter = memoryAdapter();
+    const line = { level: "none", how: "The store has no such container.", evidence: "contract" } as const;
+    const none = Object.fromEntries(CAPABILITY_IDS.filter((id) => builtOn(id).includes(capability)).map((id) => [id, line]));
+    const store = open(SHAPES_CATALOG, { ...adapter, capabilities: { ...adapter.capabilities, ...none } });
     const next = withContainers((all) => [...all, { id: "ctr-new0000000", name: "new", title: "New", stored: "new", shape }]);
-    expect(await rejects(() => store.change([next]), "the change")).toMatchObject({ code: "NO_CAPABILITY", capability: "define-container", message: expect.stringContaining(`the shape ${shape}`) });
+    expect(await rejects(() => store.change([next]), "the change")).toMatchObject({ code: "NO_CAPABILITY", capability });
     expect(store.catalog).toBe(SHAPES_CATALOG);
   });
 });

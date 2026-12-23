@@ -18,6 +18,10 @@ CatalogChangeOutputSchema: dist/types.d.ts#CatalogChangeOutputSchema
 CatalogCheckInput: dist/types.d.ts#CatalogCheckInput
 CatalogCheckInputSchema: dist/types.d.ts#CatalogCheckInputSchema
 CatalogCheckOutputSchema: dist/types.d.ts#CatalogCheckOutputSchema
+CatalogFromGraphqlInput: dist/types.d.ts#CatalogFromGraphqlInput
+CatalogFromGraphqlInputSchema: dist/types.d.ts#CatalogFromGraphqlInputSchema
+CatalogFromGraphqlOutput: dist/types.d.ts#CatalogFromGraphqlOutput
+CatalogFromGraphqlOutputSchema: dist/types.d.ts#CatalogFromGraphqlOutputSchema
 CatalogFromSchemasInput: dist/types.d.ts#CatalogFromSchemasInput
 CatalogFromSchemasInputSchema: dist/types.d.ts#CatalogFromSchemasInputSchema
 CatalogFromSchemasOutputSchema: dist/types.d.ts#CatalogFromSchemasOutputSchema
@@ -110,6 +114,7 @@ GraphSetInputSchema: dist/graph/procedure-schemas.d.ts#GraphSetInputSchema
 GraphWriteOutput: dist/graph/procedure-schemas.d.ts#GraphWriteOutput
 GraphWriteOutputSchema: dist/graph/procedure-schemas.d.ts#GraphWriteOutputSchema
 type HostRow: dist/file-cell/read.d.ts#HostRow
+HostSearch: dist/module.d.ts#HostSearch
 HostStore: dist/module.d.ts#HostStore
 MigrationPlanInput: dist/owner-types.d.ts#MigrationPlanInput
 MigrationPlanInputSchema: dist/owner-types.d.ts#MigrationPlanInputSchema
@@ -132,7 +137,12 @@ QueryNamesOutput: dist/types.d.ts#QueryNamesOutput
 QueryNamesOutputSchema: dist/types.d.ts#QueryNamesOutputSchema
 QueryNamesProblem: dist/types.d.ts#QueryNamesProblem
 RefusedSchema: dist/document/procedure-schemas.d.ts#RefusedSchema
+SEARCH_REFUSALS: dist/types.d.ts#SEARCH_REFUSALS
 SchemaChangeSchema: dist/catalog/schema.d.ts#SchemaChangeSchema
+SearchInput: dist/types.d.ts#SearchInput
+SearchInputSchema: dist/types.d.ts#SearchInputSchema
+SearchOutput: dist/types.d.ts#SearchOutput
+SearchOutputSchema: dist/types.d.ts#SearchOutputSchema
 StoreChangeInput: dist/document/procedure-schemas.d.ts#StoreChangeInput
 StoreChangeInputSchema: dist/document/procedure-schemas.d.ts#StoreChangeInputSchema
 StoreChangeOutput: dist/document/procedure-schemas.d.ts#StoreChangeOutput
@@ -240,7 +250,9 @@ TableKind: dist/catalog/records.d.ts#TableKind
 TableRecord: dist/catalog/records.d.ts#TableRecord
 TimeLimit: dist/catalog/shapes.d.ts#TimeLimit
 VALUE_TYPES: dist/catalog/shapes.d.ts#VALUE_TYPES
+VECTOR_TYPE: dist/catalog/records.d.ts#VECTOR_TYPE
 ValueType: dist/catalog/shapes.d.ts#ValueType
+VectorModel: dist/catalog/shapes.d.ts#VectorModel
 applyChanges: dist/catalog/changes.d.ts#applyChanges
 catalogRows: dist/catalog/self.d.ts#catalogRows
 changeText: dist/catalog/algebra.d.ts#changeText
@@ -269,8 +281,10 @@ CAPABILITIES: dist/contract/capabilities.d.ts#CAPABILITIES
 CAPABILITY_GROUPS: dist/contract/capabilities.d.ts#CAPABILITY_GROUPS
 CAPABILITY_IDS: dist/contract/capabilities.d.ts#CAPABILITY_IDS
 CAPABILITY_NEEDS: dist/contract/capabilities.d.ts#CAPABILITY_NEEDS
+CONDITION_OPERATORS: dist/contract/adapter.d.ts#CONDITION_OPERATORS
 CORE_CAPABILITIES: dist/contract/capabilities.d.ts#CORE_CAPABILITIES
 CORE_ROWS: dist/contract/capabilities.d.ts#CORE_ROWS
+CORE_SEARCH: dist/contract/definition-lines.d.ts#CORE_SEARCH
 CapabilityGroup: dist/contract/capabilities.d.ts#CapabilityGroup
 CapabilityId: dist/contract/capabilities.d.ts#CapabilityId
 CapabilityLevel: dist/contract/capabilities.d.ts#CapabilityLevel
@@ -281,7 +295,9 @@ CatalogChanges: dist/contract/datastore.d.ts#CatalogChanges
 ChangeOptions: dist/contract/datastore.d.ts#ChangeOptions
 ClosedContext: dist/contract/closed.d.ts#ClosedContext
 ClosedPart: dist/contract/closed.d.ts#ClosedPart
+type ConditionTakers: dist/contract/explain.d.ts#ConditionTakers
 type ContainerData: dist/contract/operations.d.ts#ContainerData
+type ContainerTables: dist/contract/container-tables.d.ts#ContainerTables
 DEFAULT_LIVE_BEAT_MS: dist/contract/live/source.d.ts#DEFAULT_LIVE_BEAT_MS
 DIFFERENCES: dist/contract/capabilities.d.ts#DIFFERENCES
 DOCUMENT_CELLS: dist/document/query.d.ts#DOCUMENT_CELLS
@@ -327,6 +343,7 @@ type FileContent: dist/contract/bucket.d.ts#FileContent
 type FileDeleteOptions: dist/contract/bucket.d.ts#FileDeleteOptions
 type FileGetOptions: dist/contract/bucket.d.ts#FileGetOptions
 type FileInfo: dist/contract/bucket.d.ts#FileInfo
+type FileMetadata: dist/contract/bucket.d.ts#FileMetadata
 type FilePutOptions: dist/contract/bucket.d.ts#FilePutOptions
 type FileRange: dist/contract/bucket.d.ts#FileRange
 type FileSource: dist/contract/bucket.d.ts#FileSource
@@ -405,17 +422,22 @@ type Nodes: dist/contract/graphs.d.ts#Nodes
 PAGE_LIMIT: dist/contract/key-space.d.ts#PAGE_LIMIT
 PLAN_STEPS: dist/contract/planner.d.ts#PLAN_STEPS
 type PageOptions: dist/contract/key-space.d.ts#PageOptions
+type PlanCondition: dist/contract/explain.d.ts#PlanCondition
 type PlanStep: dist/contract/planner.d.ts#PlanStep
 type PlanStepName: dist/contract/planner.d.ts#PlanStepName
-type QueryExplanation: dist/contract/planner.d.ts#QueryExplanation
+type QueryExplanation: dist/contract/explain.d.ts#QueryExplanation
 RowProblem: dist/contract/refusal.d.ts#RowProblem
 STORE_FAULT_CODES: dist/contract/faults.d.ts#STORE_FAULT_CODES
 STREAM_BYTES: dist/contract/bucket.d.ts#STREAM_BYTES
+type SearchRequest: dist/contract/search.d.ts#SearchRequest
+type SearchResult: dist/contract/search.d.ts#SearchResult
+type SearchRow: dist/contract/search.d.ts#SearchRow
 type StopFeed: dist/contract/key-space.d.ts#StopFeed
 StoreAdapter: dist/contract/adapter.d.ts#StoreAdapter
 type StoreBucket: dist/contract/bucket.d.ts#StoreBucket
 StoreChange: dist/contract/adapter.d.ts#StoreChange
 StoreCollection: dist/contract/adapter.d.ts#StoreCollection
+StoreCondition: dist/contract/adapter.d.ts#StoreCondition
 StoreContainer: dist/contract/adapter.d.ts#StoreContainer
 type StoreDocumentWrite: dist/contract/documents.d.ts#StoreDocumentWrite
 type StoreDocuments: dist/contract/documents.d.ts#StoreDocuments
@@ -430,10 +452,13 @@ type StorePage: dist/contract/key-space.d.ts#StorePage
 StorePlan: dist/contract/adapter.d.ts#StorePlan
 StorePlanColumn: dist/contract/adapter.d.ts#StorePlanColumn
 StorePlanTable: dist/contract/adapter.d.ts#StorePlanTable
+StoreRead: dist/contract/adapter.d.ts#StoreRead
 StoreReshape: dist/contract/adapter.d.ts#StoreReshape
 StoreWork: dist/contract/faults.d.ts#StoreWork
 StoreWrite: dist/contract/adapter.d.ts#StoreWrite
 TRANSACTION_LEVELS: dist/contract/operations.d.ts#TRANSACTION_LEVELS
+type TablePlace: dist/contract/container-tables.d.ts#TablePlace
+type TableSource: dist/contract/container-tables.d.ts#TableSource
 type TransactionLevel: dist/contract/operations.d.ts#TransactionLevel
 adapterProblems: dist/contract/adapter.d.ts#adapterProblems
 applyLiveMessage: dist/contract/live/apply.d.ts#applyLiveMessage
@@ -441,11 +466,12 @@ builtOn: dist/contract/capabilities.d.ts#builtOn
 catalogHash: dist/contract/definitions.d.ts#catalogHash
 changeNeeds: dist/contract/definitions.d.ts#changeNeeds
 compareNames: dist/contract/order.d.ts#compareNames
+containerTables: dist/contract/container-tables.d.ts#containerTables
 definitionNeeds: dist/contract/definitions.d.ts#definitionNeeds
 documentMapping: dist/document/mapping.d.ts#documentMapping
 documentOfRows: dist/document/table-rows.d.ts#documentOfRows
 emptyLiveState: dist/contract/live/apply.d.ts#emptyLiveState
-explainQuery: dist/contract/planner.d.ts#explainQuery
+explainQuery: dist/contract/explain.d.ts#explainQuery
 finishDocuments: dist/document/query.d.ts#finishDocuments
 isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
 liveAbort: dist/contract/live/format.d.ts#liveAbort
@@ -460,12 +486,14 @@ mappedDocuments: dist/document/mapped.d.ts#mappedDocuments
 mappingRecords: dist/document/mapping.d.ts#mappingRecords
 memoryLiveSource: dist/contract/live/source.d.ts#memoryLiveSource
 openDatastore: dist/contract/datastore.d.ts#openDatastore
+placeOf: dist/contract/container-tables.d.ts#placeOf
 pollStrategy: dist/contract/live/reader.d.ts#pollStrategy
 prepareDocumentQuery: dist/document/query.d.ts#prepareDocumentQuery
 readLiveMessage: dist/contract/live/format.d.ts#readLiveMessage
 readLiveQuery: dist/contract/live/reader.d.ts#readLiveQuery
 rowsOfDocument: dist/document/table-rows.d.ts#rowsOfDocument
 storeFaultCode: dist/contract/faults.d.ts#storeFaultCode
+storedOf: dist/contract/container-tables.d.ts#storedOf
 streamStrategy: dist/contract/live/reader.d.ts#streamStrategy
 withFaults: dist/contract/faults.d.ts#withFaults
 withMappedTables: dist/document/mapping.d.ts#withMappedTables
@@ -478,6 +506,19 @@ EtcdFetch: dist/etcd/index.d.ts#EtcdFetch
 EtcdResponse: dist/etcd/index.d.ts#EtcdResponse
 etcdAdapter: dist/etcd/index.d.ts#etcdAdapter
 etcdRecords: dist/etcd/index.d.ts#etcdRecords
+
+## ./events (dist/events/index.d.ts): names
+
+EVENT_CAPABILITIES: dist/events/index.d.ts#EVENT_CAPABILITIES
+EventAdapterOptions: dist/events/index.d.ts#EventAdapterOptions
+EventLogSource: dist/events/index.d.ts#EventLogSource
+EventTopic: dist/events/index.d.ts#EventTopic
+EventTypeSource: dist/events/index.d.ts#EventTypeSource
+LogAnswer: dist/events/index.d.ts#LogAnswer
+LogEvent: dist/events/index.d.ts#LogEvent
+LogReader: dist/events/index.d.ts#LogReader
+eventAdapter: dist/events/index.d.ts#eventAdapter
+eventLogDraft: dist/events/index.d.ts#eventLogDraft
 
 ## ./file-cell (dist/file-cell/index.d.ts): names
 
@@ -529,6 +570,33 @@ type NodeShape: dist/graph/model.d.ts#NodeShape
 type SqliteGraphOptions: dist/graph/sqlite.d.ts#SqliteGraphOptions
 graphAdapter: dist/graph/index.d.ts#graphAdapter
 sqliteGraph: dist/graph/sqlite.d.ts#sqliteGraph
+
+## ./graphql (dist/graphql/index.d.ts): names
+
+GRAPHQL_CAPABILITIES: dist/graphql/index.d.ts#GRAPHQL_CAPABILITIES
+GraphqlAdapterOptions: dist/graphql/index.d.ts#GraphqlAdapterOptions
+type GraphqlAnswer: dist/graphql/call.d.ts#GraphqlAnswer
+type GraphqlCall: dist/graphql/call.d.ts#GraphqlCall
+GraphqlError: dist/graphql/call.d.ts#GraphqlError
+type GraphqlField: dist/graphql/schema.d.ts#GraphqlField
+type GraphqlInput: dist/graphql/schema.d.ts#GraphqlInput
+type GraphqlKind: dist/graphql/schema.d.ts#GraphqlKind
+type GraphqlPost: dist/graphql/call.d.ts#GraphqlPost
+type GraphqlProblem: dist/graphql/call.d.ts#GraphqlProblem
+type GraphqlRef: dist/graphql/schema.d.ts#GraphqlRef
+type GraphqlRequest: dist/graphql/call.d.ts#GraphqlRequest
+type GraphqlSchema: dist/graphql/schema.d.ts#GraphqlSchema
+type GraphqlSubscribe: dist/graphql/call.d.ts#GraphqlSubscribe
+type GraphqlType: dist/graphql/schema.d.ts#GraphqlType
+INTROSPECTION_QUERY: dist/graphql/schema.d.ts#INTROSPECTION_QUERY
+type TypeOperations: dist/graphql/model.d.ts#TypeOperations
+graphqlAdapter: dist/graphql/index.d.ts#graphqlAdapter
+graphqlAnswer: dist/graphql/call.d.ts#graphqlAnswer
+graphqlCapabilities: dist/graphql/index.d.ts#graphqlCapabilities
+graphqlDraft: dist/graphql/definitions.d.ts#graphqlDraft
+graphqlPost: dist/graphql/call.d.ts#graphqlPost
+graphqlSchemaOf: dist/graphql/schema.d.ts#graphqlSchemaOf
+readGraphqlSchema: dist/graphql/schema.d.ts#readGraphqlSchema
 
 ## ./import (dist/import/index.d.ts): names
 
@@ -614,6 +682,7 @@ runMigration: dist/migrate/run.d.ts#runMigration
 
 DATASTORE_MODULE_NAME: dist/module.d.ts#DATASTORE_MODULE_NAME
 DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
+HostSearch: dist/module.d.ts#HostSearch
 HostStore: dist/module.d.ts#HostStore
 createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
@@ -683,6 +752,7 @@ redisRecords: dist/redis/index.d.ts#redisRecords
 
 DATASTORE_MODULE_NAME: dist/module.d.ts#DATASTORE_MODULE_NAME
 DatastoreHostOptions: dist/module.d.ts#DatastoreHostOptions
+HostSearch: dist/module.d.ts#HostSearch
 HostStore: dist/module.d.ts#HostStore
 createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
@@ -699,6 +769,35 @@ S3_NAME_BYTES: dist/s3/index-records.d.ts#S3_NAME_BYTES
 S3_PROVIDERS: dist/s3/providers.d.ts#S3_PROVIDERS
 s3Adapter: dist/s3/index.d.ts#s3Adapter
 s3Capabilities: dist/s3/index.d.ts#s3Capabilities
+
+## ./series (dist/series/index.d.ts): names
+
+SERIES_CAPABILITIES: dist/series/index.d.ts#SERIES_CAPABILITIES
+SeriesPoint: dist/series/index.d.ts#SeriesPoint
+SeriesRange: dist/series/index.d.ts#SeriesRange
+SeriesSource: dist/series/index.d.ts#SeriesSource
+SeriesType: dist/series/index.d.ts#SeriesType
+SinkPoint: dist/series/index.d.ts#SinkPoint
+SinkPointsCall: dist/series/index.d.ts#SinkPointsCall
+seriesAdapter: dist/series/index.d.ts#seriesAdapter
+seriesDraft: dist/series/index.d.ts#seriesDraft
+seriesOfPoints: dist/series/index.d.ts#seriesOfPoints
+sinkSeries: dist/series/index.d.ts#sinkSeries
+
+## ./source (dist/source/index.d.ts): names
+
+type ContainerDraft: dist/source/import.d.ts#ContainerDraft
+type FieldDraft: dist/source/import.d.ts#FieldDraft
+type ImportOptions: dist/source/import.d.ts#ImportOptions
+type OperationDraft: dist/source/import.d.ts#OperationDraft
+type PageSource: dist/contract/page-source.d.ts#PageSource
+type SourceAdapterOptions: dist/source/adapter.d.ts#SourceAdapterOptions
+type TypeDraft: dist/source/import.d.ts#TypeDraft
+fieldsOfSchema: dist/source/json-fields.d.ts#fieldsOfSchema
+importChanges: dist/source/import.d.ts#importChanges
+sourceAdapter: dist/source/adapter.d.ts#sourceAdapter
+sourceCapabilities: dist/source/adapter.d.ts#sourceCapabilities
+valueOfSchema: dist/source/json-fields.d.ts#valueOfSchema
 
 ## ./sql (dist/sql/index.d.ts): names
 
@@ -1170,6 +1269,9 @@ export interface TableRecord extends CatalogRecord {
     readonly query?: Readonly<Record<string, unknown>>;
 }
 
+### dist/catalog/records.d.ts#VECTOR_TYPE
+export declare const VECTOR_TYPE = "vector";
+
 ### dist/catalog/records.d.ts#isLive
 export declare function isLive(record: CatalogRecord): boolean;
 
@@ -1213,7 +1315,7 @@ export declare const COLLECTION_NAMES: readonly CollectionName[];
 export declare const CONTAINER_SETTINGS: readonly (keyof ContainerSettings)[];
 
 ### dist/catalog/shapes.d.ts#CONTAINER_SHAPES
-export declare const CONTAINER_SHAPES: readonly ["document", "key", "file", "graph", "graphql"];
+export declare const CONTAINER_SHAPES: readonly ["document", "key", "file", "graph", "graphql", "event", "time"];
 
 ### dist/catalog/shapes.d.ts#CatalogRecords
 export interface CatalogRecords extends ShapeRecords {
@@ -1295,7 +1397,7 @@ export interface FieldView {
 }
 
 ### dist/catalog/shapes.d.ts#INDEX_KINDS
-export declare const INDEX_KINDS: readonly ["value", "text"];
+export declare const INDEX_KINDS: readonly ["value", "text", "vector"];
 
 ### dist/catalog/shapes.d.ts#IndexRecord
 export interface IndexRecord extends CatalogRecord {
@@ -1303,6 +1405,7 @@ export interface IndexRecord extends CatalogRecord {
     readonly name: string;
     readonly fields: readonly string[];
     readonly kind: (typeof INDEX_KINDS)[number];
+    readonly model?: VectorModel;
 }
 
 ### dist/catalog/shapes.d.ts#KeyRecord
@@ -1356,7 +1459,7 @@ export interface RuleRecord extends CatalogRecord {
 }
 
 ### dist/catalog/shapes.d.ts#SHAPES
-export declare const SHAPES: readonly ["table", "document", "key", "file", "graph", "graphql"];
+export declare const SHAPES: readonly ["table", "document", "key", "file", "graph", "graphql", "event", "time"];
 
 ### dist/catalog/shapes.d.ts#SHAPE_COLLECTIONS
 export declare const SHAPE_COLLECTIONS: Readonly<Record<ShapeCollection, string>>;
@@ -1415,6 +1518,12 @@ export interface ValueType {
     readonly items?: ValueType;
 }
 
+### dist/catalog/shapes.d.ts#VectorModel
+export interface VectorModel {
+    readonly name: string;
+    readonly dimensions: number;
+}
+
 ### dist/catalog/shapes.d.ts#containersOf
 export declare function containersOf(catalog: Catalog): ContainerView[];
 
@@ -1456,6 +1565,9 @@ export interface AdapterProblem {
     readonly problem: string;
 }
 
+### dist/contract/adapter.d.ts#CONDITION_OPERATORS
+export declare const CONDITION_OPERATORS: readonly ["$eq", "$in", "$gt", "$gte", "$lt", "$lte"];
+
 ### dist/contract/adapter.d.ts#DatastoreRow
 export interface DatastoreRow {
     readonly id: string;
@@ -1471,6 +1583,8 @@ export interface StoreAdapter {
     write(batch: readonly StoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
     versionOf?(row: DatastoreRow): string | undefined;
     run?(plan: StorePlan): Promise<readonly Readonly<Record<string, QueryCell | null>>[]>;
+    select?(read: StoreRead): Promise<readonly DatastoreRow[]>;
+    takes?(collection: string, condition: StoreCondition): true | string;
     reshape?(change: StoreReshape): Promise<void>;
     observe?(listener: (changes: readonly StoreChange[]) => void): () => void;
     keySpace?(container: StoreContainer): StoreKeySpace;
@@ -1488,6 +1602,14 @@ export type StoreChange = StorageChangeEvent<DatastoreRow> & {
 
 ### dist/contract/adapter.d.ts#StoreCollection
 export type StoreCollection = Pick<CollectionStorage<DatastoreRow>, "get" | "getAll" | "getBatch" | "find" | "has" | "size" | "getEntries" | "getIds" | "getChangesSince" | "query" | "getMetadata">;
+
+### dist/contract/adapter.d.ts#StoreCondition
+export interface StoreCondition {
+    readonly column: string;
+    readonly type: string;
+    readonly operator: (typeof CONDITION_OPERATORS)[number];
+    readonly value: unknown;
+}
 
 ### dist/contract/adapter.d.ts#StoreContainer
 export interface StoreContainer {
@@ -1513,6 +1635,13 @@ export interface StorePlanColumn {
 export interface StorePlanTable {
     readonly collection: string;
     readonly columns: Readonly<Record<string, StorePlanColumn>>;
+}
+
+### dist/contract/adapter.d.ts#StoreRead
+export interface StoreRead {
+    readonly collection: string;
+    readonly where: readonly StoreCondition[];
+    readonly maxRows: number;
 }
 
 ### dist/contract/adapter.d.ts#StoreReshape
@@ -1575,12 +1704,18 @@ export interface FileInfo {
     readonly type: string;
     readonly size: number;
     readonly version: string;
+    readonly time?: string;
+    readonly metadata?: FileMetadata;
 }
+
+### dist/contract/bucket.d.ts#FileMetadata
+export type FileMetadata = Readonly<Record<string, string>>;
 
 ### dist/contract/bucket.d.ts#FilePutOptions
 export interface FilePutOptions extends ExpectedOptions {
     readonly type: string;
     readonly seconds?: number | undefined;
+    readonly metadata?: FileMetadata | undefined;
 }
 
 ### dist/contract/bucket.d.ts#FileRange
@@ -1608,6 +1743,7 @@ export declare const STREAM_BYTES: number;
 
 ### dist/contract/bucket.d.ts#StoreBucket
 export interface StoreBucket {
+    readonly metadata?: true;
     get(name: string, options: FileGetOptions): Promise<FileContent | undefined>;
     put(name: string, source: FileSource, options: FilePutOptions & {
         readonly keep: number;
@@ -1653,6 +1789,10 @@ export declare const CAPABILITIES: {
     readonly search: {
         readonly group: "read";
         readonly title: "Search the text with a rank";
+    };
+    readonly vector: {
+        readonly group: "read";
+        readonly title: "Find the nearest vectors";
     };
     readonly commit: {
         readonly group: "write";
@@ -1874,10 +2014,22 @@ export declare const CAPABILITIES: {
         readonly group: "graph";
         readonly title: "Find nodes and edges by an index";
     };
+    readonly "event-rows": {
+        readonly group: "shape";
+        readonly title: "Give the events of a log as rows";
+    };
+    readonly "time-rows": {
+        readonly group: "shape";
+        readonly title: "Give the values of a series as rows";
+    };
+    readonly "type-rows": {
+        readonly group: "shape";
+        readonly title: "Give the objects of a service as rows";
+    };
 };
 
 ### dist/contract/capabilities.d.ts#CAPABILITY_GROUPS
-export declare const CAPABILITY_GROUPS: readonly ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph"];
+export declare const CAPABILITY_GROUPS: readonly ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph", "shape"];
 
 ### dist/contract/capabilities.d.ts#CAPABILITY_IDS
 export declare const CAPABILITY_IDS: readonly CapabilityId[];
@@ -1949,6 +2101,38 @@ export declare class DatastoreClosedError extends Error {
     constructor(part: ClosedPart, context: ClosedContext);
 }
 
+### dist/contract/container-tables.d.ts#ContainerTables
+export interface ContainerTables {
+    readonly tables: readonly TableRecord[];
+    readonly columns: readonly ColumnRecord[];
+    readonly links: readonly LinkRecord[];
+    readonly sources: ReadonlyMap<string, TableSource>;
+}
+
+### dist/contract/container-tables.d.ts#TablePlace
+export interface TablePlace {
+    readonly container: string;
+    readonly type?: string;
+    readonly readers?: true;
+}
+
+### dist/contract/container-tables.d.ts#TableSource
+export interface TableSource {
+    readonly container: string;
+    readonly stored: string;
+    readonly shape: Shape;
+    readonly readOnly?: string;
+}
+
+### dist/contract/container-tables.d.ts#containerTables
+export declare function containerTables(catalog: Catalog): ContainerTables;
+
+### dist/contract/container-tables.d.ts#placeOf
+export declare function placeOf(stored: string): TablePlace | undefined;
+
+### dist/contract/container-tables.d.ts#storedOf
+export declare const storedOf: (container: string, type?: string) => string;
+
 ### dist/contract/datastore.d.ts#CatalogChange
 export type CatalogChange = {
     readonly ok: true;
@@ -1986,6 +2170,8 @@ export interface Datastore<C = never> {
     write(batch: readonly DatastoreWrite[], options?: StorageWriteOptions): Promise<readonly boolean[]>;
     query(query: unknown): Promise<QueryResult>;
     explain(query: unknown): Promise<QueryExplanation>;
+    readonly takesOf: ConditionTakers;
+    search(request: SearchRequest): Promise<SearchResult>;
     change(changes: readonly C[], options?: ChangeOptions): Promise<CatalogChange>;
     readonly readsDefinitions: boolean;
     definitions(): Promise<StoreDefinitions>;
@@ -2001,6 +2187,9 @@ export interface DatastoreOptions<C = never, P = unknown> {
 
 ### dist/contract/datastore.d.ts#openDatastore
 export declare function openDatastore<C = never, P = unknown>(options: DatastoreOptions<C, P>): Datastore<C>;
+
+### dist/contract/definition-lines.d.ts#CORE_SEARCH
+export declare const CORE_SEARCH: Lines<"search" | "vector">;
 
 ### dist/contract/definitions.d.ts#catalogHash
 export declare function catalogHash(catalog: Catalog): string;
@@ -2077,6 +2266,32 @@ export interface StoreIndex {
     readonly id: string;
     readonly kind: "key" | "value" | "text";
 }
+
+### dist/contract/explain.d.ts#ConditionTakers
+export type ConditionTakers = (stored: string) => ((condition: StoreCondition) => true | string) | undefined;
+
+### dist/contract/explain.d.ts#PlanCondition
+export interface PlanCondition {
+    readonly table: string;
+    readonly column: string;
+    readonly operator: StoreCondition["operator"];
+    readonly by: "store" | "core";
+    readonly why?: string;
+}
+
+### dist/contract/explain.d.ts#QueryExplanation
+export type QueryExplanation = {
+    readonly ok: true;
+    readonly columns: readonly QueryColumn[];
+    readonly steps: readonly PlanStep[];
+    readonly conditions?: readonly PlanCondition[];
+} | {
+    readonly ok: false;
+    readonly problems: readonly QueryProblem[];
+};
+
+### dist/contract/explain.d.ts#explainQuery
+export declare function explainQuery(value: unknown, catalog: Catalog, capabilities: CapabilityList, takesOf?: ConditionTakers): QueryExplanation;
 
 ### dist/contract/faults.d.ts#STORE_FAULT_CODES
 export declare const STORE_FAULT_CODES: readonly ["STORE_UNREACHABLE", "STORE_CUT", "STORE_TIMEOUT", "STORE_BUSY"];
@@ -2593,6 +2808,14 @@ export type TransactionLevel = (typeof TRANSACTION_LEVELS)[number];
 ### dist/contract/order.d.ts#compareNames
 export declare function compareNames(a: string, b: string): number;
 
+### dist/contract/page-source.d.ts#PageSource
+export interface PageSource {
+    pages(collection: string, where: readonly StoreCondition[]): AsyncIterable<readonly DatastoreRow[]>;
+    takes?(collection: string, condition: StoreCondition): true | string;
+    get?(collection: string, id: string): Promise<DatastoreRow | undefined>;
+    hasGet?(collection: string): boolean;
+}
+
 ### dist/contract/planner.d.ts#PLAN_STEPS
 export declare const PLAN_STEPS: readonly ["from", "joins", "compute", "where", "group", "order", "limit", "select"];
 
@@ -2605,19 +2828,6 @@ export interface PlanStep {
 
 ### dist/contract/planner.d.ts#PlanStepName
 export type PlanStepName = (typeof PLAN_STEPS)[number];
-
-### dist/contract/planner.d.ts#QueryExplanation
-export type QueryExplanation = {
-    readonly ok: true;
-    readonly columns: readonly QueryColumn[];
-    readonly steps: readonly PlanStep[];
-} | {
-    readonly ok: false;
-    readonly problems: readonly QueryProblem[];
-};
-
-### dist/contract/planner.d.ts#explainQuery
-export declare function explainQuery(value: unknown, catalog: Catalog, capabilities: CapabilityList): QueryExplanation;
 
 ### dist/contract/refusal.d.ts#DatastoreRefusal
 export declare class DatastoreRefusal extends Error {
@@ -2633,7 +2843,7 @@ export declare class DatastoreRefusal extends Error {
 }
 
 ### dist/contract/refusal.d.ts#DatastoreRefusalCode
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "WRONG_MODEL" | "WRONG_INDEX" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
 
 ### dist/contract/refusal.d.ts#RowProblem
 export interface RowProblem {
@@ -2647,6 +2857,30 @@ export interface RowProblem {
 
 ### dist/contract/refusal.d.ts#isDatastoreRefusal
 export declare function isDatastoreRefusal(error: unknown): boolean;
+
+### dist/contract/search.d.ts#SearchRequest
+export interface SearchRequest {
+    readonly table: string;
+    readonly index: string;
+    readonly words?: string | undefined;
+    readonly vector?: {
+        readonly model: string;
+        readonly values: readonly number[];
+    } | undefined;
+    readonly limit?: number | undefined;
+}
+
+### dist/contract/search.d.ts#SearchResult
+export interface SearchResult {
+    readonly rows: readonly SearchRow[];
+}
+
+### dist/contract/search.d.ts#SearchRow
+export interface SearchRow {
+    readonly id: string;
+    readonly score: number;
+    readonly values: Readonly<Record<string, unknown>>;
+}
 
 ### dist/data/procedures.d.ts#DataHost
 export type DataHost = (place: DataPlace & {
@@ -3170,6 +3404,82 @@ export declare function etcdAdapter(options: EtcdAdapterOptions): StoreAdapter;
 ### dist/etcd/index.d.ts#etcdRecords
 export declare function etcdRecords(options: EtcdAdapterOptions, start: string): KeyRecords;
 
+### dist/events/index.d.ts#EVENT_CAPABILITIES
+export declare const EVENT_CAPABILITIES: CapabilityList;
+
+### dist/events/index.d.ts#EventAdapterOptions
+export interface EventAdapterOptions {
+    readonly log: EventLogSource;
+    readonly readable: readonly string[] | "all";
+    readonly pageSize?: number | undefined;
+}
+
+### dist/events/index.d.ts#EventLogSource
+export interface EventLogSource {
+    read(request: {
+        readonly topic: EventTopic;
+        readonly cursor?: string | undefined;
+        readonly limit: number;
+        readonly readable: readonly string[] | "all";
+    }): LogAnswer | Promise<LogAnswer>;
+    get(id: string): LogEvent | undefined | Promise<LogEvent | undefined>;
+    positions(): readonly LogReader[] | Promise<readonly LogReader[]>;
+}
+
+### dist/events/index.d.ts#EventTopic
+export interface EventTopic {
+    readonly types: readonly string[];
+    readonly workspaces?: readonly string[] | undefined;
+    readonly subjectPrefix?: string | undefined;
+}
+
+### dist/events/index.d.ts#EventTypeSource
+export interface EventTypeSource {
+    readonly type: string;
+    readonly versions: readonly {
+        readonly schema: unknown;
+    }[];
+    readonly retention?: "keep" | {
+        readonly maxAgeDays: number;
+    } | undefined;
+}
+
+### dist/events/index.d.ts#LogAnswer
+export type LogAnswer = Result<{
+    readonly events: readonly LogEvent[];
+    readonly next: string;
+}, string>;
+
+### dist/events/index.d.ts#LogEvent
+export interface LogEvent {
+    readonly id: string;
+    readonly type: string;
+    readonly time: string;
+    readonly source: string;
+    readonly workspace: string;
+    readonly subject?: string | undefined;
+    readonly authid?: string | undefined;
+    readonly data?: unknown;
+}
+
+### dist/events/index.d.ts#LogReader
+export interface LogReader {
+    readonly consumer: string;
+    readonly position: number;
+    readonly lag: number;
+    readonly at: string;
+}
+
+### dist/events/index.d.ts#eventAdapter
+export declare function eventAdapter({ log, readable, pageSize }: EventAdapterOptions): StoreAdapter;
+
+### dist/events/index.d.ts#eventLogDraft
+export declare function eventLogDraft({ name, title, types }: {
+    readonly name: string;
+    readonly title: string;
+    readonly types: readonly EventTypeSource[];
+}): ContainerDraft;
+
 ### dist/file-cell/cell.d.ts#CellFileRecord
 export interface CellFileRecord {
     readonly cell: FileCell;
@@ -3542,6 +3852,150 @@ export interface GraphStore {
     close(): Promise<void>;
 }
 
+### dist/graphql/call.d.ts#GraphqlAnswer
+export interface GraphqlAnswer {
+    readonly data?: unknown;
+    readonly errors?: readonly GraphqlProblem[] | undefined;
+}
+
+### dist/graphql/call.d.ts#GraphqlCall
+export type GraphqlCall = (request: GraphqlRequest) => Promise<GraphqlAnswer>;
+
+### dist/graphql/call.d.ts#GraphqlError
+export declare class GraphqlError extends Error {
+    readonly name = "GraphqlError";
+    readonly code: string;
+    readonly errors: readonly GraphqlProblem[];
+    constructor(errors: readonly GraphqlProblem[]);
+}
+
+### dist/graphql/call.d.ts#GraphqlPost
+export interface GraphqlPost {
+    readonly url: string;
+    readonly method: "POST";
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body: string;
+}
+
+### dist/graphql/call.d.ts#GraphqlProblem
+export interface GraphqlProblem {
+    readonly message: string;
+    readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+}
+
+### dist/graphql/call.d.ts#GraphqlRequest
+export interface GraphqlRequest {
+    readonly query: string;
+    readonly variables: Readonly<Record<string, unknown>>;
+    readonly operationName: string;
+}
+
+### dist/graphql/call.d.ts#GraphqlSubscribe
+export type GraphqlSubscribe = (request: GraphqlRequest, listener: {
+    readonly next: (answer: GraphqlAnswer) => void;
+    readonly error: (error: unknown) => void;
+}) => () => void;
+
+### dist/graphql/call.d.ts#graphqlAnswer
+export declare function graphqlAnswer(status: number, body: string): GraphqlAnswer;
+
+### dist/graphql/call.d.ts#graphqlPost
+export declare const graphqlPost: (url: string, request: GraphqlRequest, headers?: Readonly<Record<string, string>>) => GraphqlPost;
+
+### dist/graphql/definitions.d.ts#graphqlDraft
+export declare function graphqlDraft({ name, title, schema }: {
+    readonly name: string;
+    readonly title: string;
+    readonly schema: GraphqlSchema;
+}): ContainerDraft;
+
+### dist/graphql/index.d.ts#GRAPHQL_CAPABILITIES
+export declare const GRAPHQL_CAPABILITIES: CapabilityList;
+
+### dist/graphql/index.d.ts#GraphqlAdapterOptions
+export interface GraphqlAdapterOptions {
+    readonly schema: GraphqlSchema;
+    readonly call: GraphqlCall;
+    readonly subscribe?: GraphqlSubscribe | undefined;
+    readonly container?: string | undefined;
+    readonly types?: Readonly<Record<string, string>> | undefined;
+    readonly operations?: Readonly<Record<string, TypeOperations>> | undefined;
+    readonly pageSize?: number | undefined;
+}
+
+### dist/graphql/index.d.ts#graphqlAdapter
+export declare function graphqlAdapter(options: GraphqlAdapterOptions): StoreAdapter;
+
+### dist/graphql/index.d.ts#graphqlCapabilities
+export declare function graphqlCapabilities({ write, feed }?: {
+    readonly write?: string | undefined;
+    readonly feed?: string | undefined;
+}): CapabilityList;
+
+### dist/graphql/model.d.ts#TypeOperations
+export interface TypeOperations {
+    readonly list?: string | undefined;
+    readonly get?: string | undefined;
+    readonly save?: string | undefined;
+    readonly create?: string | undefined;
+    readonly update?: string | undefined;
+    readonly delete?: string | undefined;
+    readonly changed?: readonly string[] | undefined;
+    readonly deleted?: readonly string[] | undefined;
+}
+
+### dist/graphql/schema.d.ts#GraphqlField
+export interface GraphqlField {
+    readonly name: string;
+    readonly type: GraphqlRef;
+    readonly args: readonly GraphqlInput[];
+}
+
+### dist/graphql/schema.d.ts#GraphqlInput
+export interface GraphqlInput {
+    readonly name: string;
+    readonly type: GraphqlRef;
+    readonly isNeeded: boolean;
+}
+
+### dist/graphql/schema.d.ts#GraphqlKind
+export type GraphqlKind = "SCALAR" | "OBJECT" | "INTERFACE" | "UNION" | "ENUM" | "INPUT_OBJECT";
+
+### dist/graphql/schema.d.ts#GraphqlRef
+export interface GraphqlRef {
+    readonly name: string;
+    readonly kind: GraphqlKind;
+    readonly isList: boolean;
+    readonly isRequired: boolean;
+    readonly text: string;
+}
+
+### dist/graphql/schema.d.ts#GraphqlSchema
+export interface GraphqlSchema {
+    readonly types: ReadonlyMap<string, GraphqlType>;
+    readonly query?: string;
+    readonly mutation?: string;
+    readonly subscription?: string;
+}
+
+### dist/graphql/schema.d.ts#GraphqlType
+export interface GraphqlType {
+    readonly name: string;
+    readonly kind: GraphqlKind;
+    readonly fields: readonly GraphqlField[];
+    readonly inputs: readonly GraphqlInput[];
+    readonly values: readonly string[];
+}
+
+### dist/graphql/schema.d.ts#INTROSPECTION_QUERY
+export declare const INTROSPECTION_QUERY: string;
+
+### dist/graphql/schema.d.ts#graphqlSchemaOf
+export declare function graphqlSchemaOf(data: unknown): GraphqlSchema;
+
+### dist/graphql/schema.d.ts#readGraphqlSchema
+export declare const readGraphqlSchema: (call: GraphqlCall) => Promise<GraphqlSchema>;
+
 ### dist/import/attach.d.ts#DefinitionsReader
 export type DefinitionsReader = () => Promise<StoreDefinitions>;
 
@@ -3887,15 +4341,19 @@ export declare const DATASTORE_MODULE_NAME = "@procedures/datastore";
 ### dist/module.d.ts#DatastoreHostOptions
 export interface DatastoreHostOptions extends OwnerHostOptions {
     readonly storeOf?: (id: string, context: ProcedureContext) => HostStore | undefined | Promise<HostStore | undefined>;
+    readonly searchOf?: (id: string, context: ProcedureContext) => HostSearch | undefined | Promise<HostSearch | undefined>;
     readonly files?: FileCellHost;
     readonly dataOf?: DataHost;
     readonly openStoreOf?: OpenStoreHost;
 }
 
+### dist/module.d.ts#HostSearch
+export type HostSearch = Pick<Datastore, "system" | "search">;
+
 ### dist/module.d.ts#HostStore
 export type HostStore = Pick<Datastore, "system" | "capabilities"> & {
     readonly catalog?: Catalog | undefined;
-};
+} & Partial<Pick<Datastore, "takesOf">>;
 
 ### dist/module.d.ts#createDatastoreModule
 export declare function createDatastoreModule(options?: DatastoreHostOptions): ProcedureModule;
@@ -4287,6 +4745,132 @@ export type S3ProviderName = "aws" | "b2" | "minio" | "r2" | "versitygw";
 
 ### dist/s3/providers.d.ts#S3_PROVIDERS
 export declare const S3_PROVIDERS: Readonly<Record<S3ProviderName, S3Provider>>;
+
+### dist/series/index.d.ts#SERIES_CAPABILITIES
+export declare const SERIES_CAPABILITIES: CapabilityList;
+
+### dist/series/index.d.ts#SeriesPoint
+export interface SeriesPoint {
+    readonly time: number;
+    readonly value: number | null;
+    readonly labels: Readonly<Record<string, unknown>>;
+    readonly id?: string | undefined;
+}
+
+### dist/series/index.d.ts#SeriesRange
+export interface SeriesRange {
+    readonly since?: number | undefined;
+    readonly until?: number | undefined;
+}
+
+### dist/series/index.d.ts#SeriesSource
+export interface SeriesSource {
+    pages(series: string, range: SeriesRange): AsyncIterable<readonly SeriesPoint[]>;
+}
+
+### dist/series/index.d.ts#SeriesType
+export interface SeriesType {
+    readonly name: string;
+    readonly labels: readonly string[];
+}
+
+### dist/series/index.d.ts#SinkPoint
+export interface SinkPoint {
+    readonly timeMs: number;
+    readonly service: string;
+    readonly metric: string;
+    readonly attributes: Readonly<Record<string, unknown>>;
+    readonly value: number | null;
+}
+
+### dist/series/index.d.ts#SinkPointsCall
+export type SinkPointsCall = (input: {
+    readonly name: string;
+    readonly since: number;
+    readonly until?: number | undefined;
+    readonly limit: number;
+}) => Promise<{
+    readonly points: readonly SinkPoint[];
+}>;
+
+### dist/series/index.d.ts#seriesAdapter
+export declare function seriesAdapter({ source, system }: {
+    readonly source: SeriesSource;
+    readonly system?: string | undefined;
+}): StoreAdapter;
+
+### dist/series/index.d.ts#seriesDraft
+export declare function seriesDraft({ name, title, keptSeconds, series }: {
+    readonly name: string;
+    readonly title: string;
+    readonly keptSeconds?: number | undefined;
+    readonly series: readonly SeriesType[];
+}): ContainerDraft;
+
+### dist/series/index.d.ts#seriesOfPoints
+export declare function seriesOfPoints(points: readonly SinkPoint[]): SeriesType[];
+
+### dist/series/index.d.ts#sinkSeries
+export declare function sinkSeries(call: SinkPointsCall, { limit }?: {
+    readonly limit?: number | undefined;
+}): SeriesSource;
+
+### dist/source/adapter.d.ts#SourceAdapterOptions
+export interface SourceAdapterOptions extends Pick<StoreAdapter, "system" | "capabilities">, Partial<Pick<StoreAdapter, "write" | "observe" | "close">> {
+    readonly source: PageSource;
+}
+
+### dist/source/adapter.d.ts#sourceAdapter
+export declare function sourceAdapter({ system, capabilities, source, write, observe, close }: SourceAdapterOptions): StoreAdapter;
+
+### dist/source/adapter.d.ts#sourceCapabilities
+export declare const sourceCapabilities: (reason: string, own: Readonly<Partial<Record<CapabilityId, CapabilityLine>>>) => CapabilityList;
+
+### dist/source/import.d.ts#ContainerDraft
+export interface ContainerDraft {
+    readonly shape: Extract<ContainerRecord["shape"], "event" | "time" | "graphql">;
+    readonly name: string;
+    readonly title: string;
+    readonly timeLimit?: TimeLimit | undefined;
+    readonly types: readonly TypeDraft[];
+    readonly operations?: readonly OperationDraft[] | undefined;
+}
+
+### dist/source/import.d.ts#FieldDraft
+export interface FieldDraft {
+    readonly name: string;
+    readonly value?: ValueType | undefined;
+    readonly of?: string | undefined;
+    readonly required?: boolean | undefined;
+    readonly arguments?: readonly FieldDraft[] | undefined;
+}
+
+### dist/source/import.d.ts#ImportOptions
+export interface ImportOptions {
+    readonly container?: string | undefined;
+    readonly stamp?: Stamp | undefined;
+}
+
+### dist/source/import.d.ts#OperationDraft
+export interface OperationDraft extends FieldDraft {
+    readonly operation: NonNullable<FieldRecord["operation"]>;
+}
+
+### dist/source/import.d.ts#TypeDraft
+export interface TypeDraft {
+    readonly name: string;
+    readonly value?: ValueType | undefined;
+    readonly fields: readonly FieldDraft[];
+}
+
+### dist/source/import.d.ts#importChanges
+export declare function importChanges(catalog: Catalog, draft: ContainerDraft, { container, stamp }?: ImportOptions): readonly SchemaChange[];
+
+### dist/source/json-fields.d.ts#fieldsOfSchema
+export declare function fieldsOfSchema(schema: unknown): FieldDraft[];
+
+### dist/source/json-fields.d.ts#valueOfSchema
+export declare function valueOfSchema(schema: unknown): ValueType;
 
 ### dist/sql/adapter.d.ts#SqlAdapterOptions
 export interface SqlAdapterOptions {
@@ -4681,6 +5265,7 @@ export interface AdapterContractCase extends ContractCase {
 export interface AdapterContractOptions {
     create(catalog: Catalog): StoreAdapter | Promise<StoreAdapter>;
     readonly pass?: (ms: number) => Promise<void>;
+    readonly fill?: (adapter: StoreAdapter, stored: string, rows: readonly DatastoreRow[]) => Promise<void>;
     readonly table?: {
         readonly text: string;
         readonly column: string;
@@ -4844,6 +5429,35 @@ export declare const CatalogCheckInputSchema: z.ZodType<CatalogCheckInput>;
 ### dist/types.d.ts#CatalogCheckOutputSchema
 export declare const CatalogCheckOutputSchema: z.ZodType<CatalogCheck>;
 
+### dist/types.d.ts#CatalogFromGraphqlInput
+export interface CatalogFromGraphqlInput {
+    readonly catalog: Catalog;
+    readonly name: string;
+    readonly title?: string | undefined;
+    readonly container?: string | undefined;
+    readonly introspection: Readonly<Record<string, unknown>>;
+}
+
+### dist/types.d.ts#CatalogFromGraphqlInputSchema
+export declare const CatalogFromGraphqlInputSchema: z.ZodType<CatalogFromGraphqlInput>;
+
+### dist/types.d.ts#CatalogFromGraphqlOutput
+export type CatalogFromGraphqlOutput = {
+    readonly ok: true;
+    readonly changes: readonly SchemaChange[];
+    readonly counts: {
+        readonly types: number;
+        readonly operations: number;
+    };
+} | {
+    readonly ok: false;
+    readonly code: "BAD_INTROSPECTION" | "NO_CONTAINER";
+    readonly message: string;
+};
+
+### dist/types.d.ts#CatalogFromGraphqlOutputSchema
+export declare const CatalogFromGraphqlOutputSchema: z.ZodType<CatalogFromGraphqlOutput>;
+
 ### dist/types.d.ts#CatalogFromSchemasInput
 export interface CatalogFromSchemasInput {
     readonly workspace: string;
@@ -4906,6 +5520,7 @@ export type ExplainOutput = {
     readonly system: string;
     readonly columns: readonly QueryColumn[];
     readonly steps: readonly PlanStep[];
+    readonly conditions?: readonly PlanCondition[] | undefined;
 } | {
     readonly ok: false;
     readonly problems: readonly QueryNamesProblem[];
@@ -5006,3 +5621,32 @@ export interface QueryNamesProblem {
     readonly path: string;
     readonly problem: string;
 }
+
+### dist/types.d.ts#SEARCH_REFUSALS
+export declare const SEARCH_REFUSALS: readonly ["NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "WRONG_MODEL", "WRONG_INDEX", "BAD_ROWS"];
+
+### dist/types.d.ts#SearchInput
+export interface SearchInput extends SearchRequest {
+    readonly store: string;
+}
+
+### dist/types.d.ts#SearchInputSchema
+export declare const SearchInputSchema: z.ZodType<SearchInput>;
+
+### dist/types.d.ts#SearchOutput
+export type SearchOutput = {
+    readonly ok: true;
+    readonly system: string;
+    readonly rows: readonly SearchRow[];
+} | {
+    readonly ok: false;
+    readonly code: "NOT_FOUND";
+} | {
+    readonly ok: false;
+    readonly code: (typeof SEARCH_REFUSALS)[number];
+    readonly capability?: CapabilityId | undefined;
+    readonly message: string;
+};
+
+### dist/types.d.ts#SearchOutputSchema
+export declare const SearchOutputSchema: z.ZodType<SearchOutput>;

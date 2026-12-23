@@ -45,7 +45,7 @@ function stubClient(hello: Record<string, unknown>, indexes: Record<string, stri
 describe("the capability lists of the MongoDB adapter", () => {
   it("differ in the lines of a batch, of a change of the catalog and of the feed, and each line of a replica set that the single server does not have needs a replica set", () => {
     const changed = CAPABILITY_IDS.filter((id) => JSON.stringify(MONGO_REPLICA_CAPABILITIES[id]) !== JSON.stringify(MONGO_SINGLE_CAPABILITIES[id]));
-    expect(changed).toEqual(["commit", "keys", "one-container", "feed", "define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-rule", "define-link"]);
+    expect(changed).toEqual(["commit", "keys", "one-container", "feed", "define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-index", "define-rule", "define-link"]);
     for (const id of changed) {
       expect(MONGO_REPLICA_CAPABILITIES[id].needs).toBe(REPLICA_SET);
       expect(MONGO_SINGLE_CAPABILITIES[id].level).toBe("none");

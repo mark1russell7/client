@@ -17,7 +17,7 @@ import { changesOfBatch } from "../batch-changes.js";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from "../contract/adapter.js";
 import { CORE_ROWS, type CapabilityLine, type CapabilityList } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 import { withFaults } from "../contract/faults.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { copyOf } from "../copy.js";
@@ -48,7 +48,7 @@ export const GRAPH_CAPABILITIES: CapabilityList = {
   "sets": line("none", NO_STEP),
   "path": line("none", `${NO_STEP} The method path of the adapter follows links many steps in the store.`),
   "nested": line("none", NO_STEP),
-  "search": line("none", NO_STEP),
+  ...CORE_SEARCH,
   "commit": line("store", "One transaction of the graph store writes the nodes and the edges of a batch."),
   "version": line("store", "The version is a hash of the row, and the transaction tests it before the writes."),
   "values": line("core", "The core reads the types of the catalog before the write."),
@@ -66,6 +66,7 @@ export const GRAPH_CAPABILITIES: CapabilityList = {
   "define-key": line("core", "The core reads the rows of the table before the change and before each write."),
   "define-link": line("store", "The adapter gives the graph store the new kind of edges."),
   ...CORE_DEFINITIONS,
+  ...CORE_INDEX,
   ...NO_CALL,
   ...ONE_NAMESPACE,
   ...TABLES_ONLY,

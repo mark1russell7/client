@@ -32,11 +32,11 @@ const NEXT: CatalogChanges<Catalog | string, string> = {
 const openWithChanges = (adapter: StoreAdapter, catalog = CONTRACT_CATALOG) => openDatastore({ catalog, adapter, changes: NEXT });
 
 describe("the capability list", () => {
-  it("has 63 capabilities, and the core can do 15 of them", () => {
-    expect(CAPABILITY_IDS).toHaveLength(63);
+  it("has 67 capabilities, and the core can do 18 of them", () => {
+    expect(CAPABILITY_IDS).toHaveLength(67);
     const groups = Object.values(CAPABILITIES).map(({ group }) => group);
-    expect(CAPABILITY_GROUPS.map((group) => groups.filter((one) => one === group).length)).toEqual([8, 5, 4, 2, 2, 12, 6, 8, 10, 6]);
-    expect(CORE_CAPABILITIES).toHaveLength(15);
+    expect(CAPABILITY_GROUPS.map((group) => groups.filter((one) => one === group).length)).toEqual([9, 5, 4, 2, 2, 12, 6, 8, 10, 6, 3]);
+    expect(CORE_CAPABILITIES).toHaveLength(18);
     expect(adapterProblems(memoryAdapter())).toEqual([]);
   });
 
@@ -55,7 +55,7 @@ describe("the capability list", () => {
   it("finds a line with no line below it, and gives the lines that a line is built on", () => {
     const problem = (line: string) => `it needs the capability ${line}, and the level of ${line} is none`;
     expect(adapterProblems(withLines({ "key-value": says("none"), "commit": says("none") })).map((one) => [one.capability, one.problem])).toEqual([
-      ...CAPABILITY_IDS.filter((id) => id.startsWith("define-") && !["define-index", "define-relation"].includes(id)).map((id) => [id, problem("commit")]),
+      ...CAPABILITY_IDS.filter((id) => id.startsWith("define-") && id !== "define-relation").map((id) => [id, problem("commit")]),
       ...["key-scan", "key-expiry", "key-swap", "key-count", "key-feed"].map((id) => [id, problem("key-value")]),
     ]);
     expect(builtOn("define-key")).toEqual(["define-key", "commit", "one-container", "one-record", "unique"]);

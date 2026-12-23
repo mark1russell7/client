@@ -16,6 +16,7 @@ export {
   type FileDeleteOptions,
   type FileGetOptions,
   type FileInfo,
+  type FileMetadata,
   type FilePutOptions,
   type FileRange,
   type FileSource,
@@ -23,6 +24,8 @@ export {
   type FileStreamOptions,
   type StoreBucket,
 } from "./bucket.js";
+export { containerTables, placeOf, storedOf, type ContainerTables, type TablePlace, type TableSource } from "./container-tables.js";
+export { CORE_SEARCH } from "./definition-lines.js";
 export { catalogHash, changeNeeds, definitionNeeds } from "./definitions.js";
 export {
   PAGE_LIMIT,
@@ -79,5 +82,7 @@ export type { GraphForm, GraphKind, GraphPair } from "../graph/form.js";
 export type { EdgeEnd, EdgeEntry, EdgeInput, Edges, GraphData, GraphWriteOptions, NodeEntry, Nodes, StoreEnds, StoreGraph, StoreGraphEntry } from "./graphs.js";
 export * from "./datastore.js";
 export { TRANSACTION_LEVELS, type ContainerData, type DataRecord, type DatastoreWrite, type DataWrite, type TransactionLevel } from "./operations.js";
-export { explainQuery, PLAN_STEPS, type PlanStep, type PlanStepName, type QueryExplanation } from "./planner.js";
+export type { SearchRequest, SearchResult, SearchRow } from "./search.js";
+export { explainQuery, type ConditionTakers, type PlanCondition, type QueryExplanation } from "./explain.js";
+export { PLAN_STEPS, type PlanStep, type PlanStepName } from "./planner.js";
 export * from "./live/index.js";

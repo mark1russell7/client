@@ -63,6 +63,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.capabilities",
       "datastore.catalog.check",
       "datastore.catalog.change",
+      "datastore.catalog.fromGraphql",
       "datastore.catalog.fromSchemas",
       "datastore.catalog.needs",
       "datastore.catalog.toSchemas",
@@ -84,6 +85,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.graph.list",
       "datastore.graph.find",
       "datastore.graph.indexes",
+      "datastore.search",
     ],
     write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete"],
     // The definitions of a store show each of its containers, so a read of them is not in the level read

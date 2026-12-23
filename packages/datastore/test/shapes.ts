@@ -58,6 +58,8 @@ const SETTINGS: Readonly<Record<ContainerRecord["shape"], Partial<ContainerRecor
   file: { types: ["image/*"], maxBytes: 1000, versions: 3, timeLimit: { seconds: 5 } },
   graph: {},
   graphql: {},
+  event: { timeLimit: { seconds: 60 } },
+  time: { timeLimit: { seconds: 60 } },
 };
 
 /** The mutable lists of the records of the shapes. */
@@ -149,6 +151,8 @@ function withShapes(catalog: Catalog, plan: ShapePlan): Catalog {
     const list = [...new Set(fields.map((field) => itemAt(own, field)!))];
     const first = flag && !dropped && !primary.has(owner);
     if (collection === "keys") lists.keys.push({ ...common, fields: list, ...(first ? { primary: true } : {}) });
+    // An index with one field is an index of vectors for a part of the draws.
+    else if (collection === "indexes" && list.length === 1 && n % 2 === 0) lists.indexes.push({ ...common, fields: list, kind: "vector", model: { name: `model-${n}`, dimensions: 2 } });
     else if (collection === "indexes") lists.indexes.push({ ...common, fields: list, kind: flag ? "text" : "value" });
     else lists.rules.push({ ...common, ...(flag ? { field: list[0]! } : {}), schema: flag ? { minLength: 1 } : { required: [list[0]!] } });
     if (collection === "keys" && first) primary.add(owner);
@@ -178,6 +182,8 @@ export const fullShapeCatalogs: fc.Arbitrary<Catalog> = fc.tuple(fullCatalogs, s
       container("file"),
       container("graph", [field(0, 0), field(0, 1), field(1, 0, 1)]),
       container("graphql", [field(0, 0), field(1, 0), field(0, 1), field(2, 0)]),
+      container("event", [field(0, 0), field(1, 0, 4)]),
+      container("time", [field(0, 0), field(1, 0, 1)]),
       ...plan.containers,
     ],
     parts: [
@@ -300,5 +306,11 @@ export const SHAPE_BREAKS: readonly Break[] = [
   }),
   adds("S6", "a container has two primary keys", "keys", "/primary", (catalog) => ({ ...live(catalog, "keys", ({ primary }) => primary === true), id: "key-fresh00000", name: "fresh" })),
   edits("S6", "a rule has a schema that no checker reads", "rules", always, "/schema", () => ({ schema: { type: 5 } })),
+  edits("S6", "an index of vectors has no model", "indexes", always, "/model", ({ fields }) => ({ kind: "vector" as const, fields: fields.slice(0, 1), model: undefined as never })),
+  adds("S6", "an index of vectors has two fields", "indexes", "/fields", (catalog) => {
+    const [container, own] = [...valuesOf(catalog)].find(([, fields]) => fields.length > 1)!;
+    return { id: "idx-fresh00000", container, name: "fresh", fields: own.slice(0, 2), kind: "vector", model: { name: "small-1", dimensions: 2 } };
+  }),
+  edits("S6", "an index of texts has a model", "indexes", always, "/model", () => ({ kind: "text" as const, model: { name: "small-1", dimensions: 2 } })),
   edits("S6", "a pattern is not a regular expression", "containers", ofShape("key"), "/keyPattern", () => ({ keyPattern: "(" })),
 ];
