@@ -3,6 +3,7 @@
  *
  * - Each query gives the rows of the memory adapter, for each split of its steps between SQLite and the core.
  * - A file that follows a walk of changes of its catalog has the rows of the memory adapter, and the tables of a new file.
+ *   A change that needs a capability with the level `none` in SQLite gives a refusal, and it changes nothing.
  *
  * The seeds come from `rigor-generators`, so each run checks the same cases.
  */
@@ -17,7 +18,7 @@ import { describe, expect, it } from "vitest";
 import { schemaAlgebra } from "../catalog/index.js";
 import { isLive, type Catalog } from "../catalog/records.js";
 import type { CapabilityId } from "../contract/capabilities.js";
-import { openDatastore, type StoreAdapter } from "../contract/index.js";
+import { DatastoreRefusal, openDatastore, type StoreAdapter } from "../contract/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import { fullCatalogs } from "../../test/arbitraries.js";
 import { contents, sortedRows, stepOn, steps, tablesOf } from "../../test/cases.js";
@@ -90,18 +91,30 @@ describe("a live file that follows a walk of changes", () => {
 
   it("has the rows of the memory adapter after each change, and the tables of a new file at the end", async () => {
     let changed = 0;
+    const refused = new Set<string>();
     await fc.assert(
       fc.asyncProperty(cases, steps, changeSteps, async (catalog, plan, list) => {
         const folder = mkdtempSync(join(tmpdir(), "datastore-walk-"));
         const file = join(folder, "store.db");
         const memory = openDatastore({ catalog, adapter: memoryAdapter(), changes: schemaAlgebra("walk") });
-        const sqlite = openDatastore({ catalog, adapter: sqliteAdapter({ catalog, path: file, open: QUICK }), changes: schemaAlgebra("walk") });
+        const adapter = sqliteAdapter({ catalog, path: file, open: QUICK });
+        const sqlite = openDatastore({ catalog, adapter, changes: schemaAlgebra("walk") });
         let now = catalog;
         try {
           for (const step of plan) expect(await stepOn(sqlite, catalog, step)).toBe(await stepOn(memory, catalog, step));
           for (const [n, step] of list.entries()) {
             const change = changeOf(now, step, n);
-            const [expected, result] = [await memory.change([change]), await sqlite.change([change])];
+            const result = await sqlite.change([change]).catch((error: unknown) => (error instanceof DatastoreRefusal ? error : Promise.reject(error)));
+            if (result instanceof DatastoreRefusal) {
+              // The list of the adapter tells each refusal before the change, and a refusal changes nothing
+              expect(result, `the refusal of ${JSON.stringify(change)}`).toMatchObject({ code: "NO_CAPABILITY" });
+              expect(adapter.capabilities[result.capability!].level).toBe("none");
+              expect(sqlite.catalog).toEqual(now);
+              expect(await contents(sqlite, now), `the rows after the refusal of ${JSON.stringify(change)}`).toEqual(await contents(memory, now));
+              refused.add(result.capability!);
+              continue;
+            }
+            const expected = await memory.change([change]);
             expect(result, `the result of ${JSON.stringify(change)}`).toEqual(expected);
             if (!expected.ok) continue;
             now = expected.catalog;
@@ -124,5 +137,6 @@ describe("a live file that follows a walk of changes", () => {
       { seed: seedOf("datastore: a live file follows its catalog"), numRuns: 40 },
     );
     expect(changed).toBeGreaterThan(40);
+    expect([...refused].sort()).toEqual(["define-namespace", "event-rows", "graph-value", "index", "time-rows"]);
   });
 });
