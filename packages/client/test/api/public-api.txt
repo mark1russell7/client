@@ -7646,7 +7646,7 @@ export interface CallTelemetrySpec {
     readonly name: string;
     readonly registry: ProcedureRegistry | (() => ProcedureRegistry);
     readonly capture: CallTelemetryCapture;
-    readonly contextManager?: ContextManager | undefined;
+    readonly registerContext?: (() => void) | undefined;
     readonly commandScope?: string | undefined;
     readonly cases: readonly CallTelemetryCase[];
 }

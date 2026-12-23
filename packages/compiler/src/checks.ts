@@ -106,7 +106,7 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
           diagnostics.push({
             severity: "error",
             code: "capability-refused",
-            message: `The capability refuses a call that ${node.key} runs (${refusal.reason}): ${refusal.message.replace(node.key, `the program of ${node.key}`)}.`,
+            message: `The capability refuses a call that ${node.key} runs (${refusal.reason}): ${refusal.message.replace(node.key, () => `the program of ${node.key}`)}.`,
             pointer: node.pointer,
           });
         }

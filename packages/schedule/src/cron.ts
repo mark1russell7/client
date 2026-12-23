@@ -49,7 +49,7 @@ const withRanges = (source: string): string => {
     .map((field, index) =>
       field
         .split(",")
-        .map((item) => (index < LAST.length ? item.replace(/^(\w+)\/(\d+)$/, `$1-${LAST[index]}/$2`) : item))
+        .map((item) => (index < LAST.length ? item.replace(/^(\w+)\/(\d+)$/, (_step, first: string, size: string) => `${first}-${LAST[index]}/${size}`) : item))
         .join(","),
     )
     .join(" ");

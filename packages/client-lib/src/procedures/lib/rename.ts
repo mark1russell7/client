@@ -131,7 +131,7 @@ async function updatePackageJsonDependencies(
         // The repository of a git dependency has the name of the package without its scope
         const bare = (name: string): string => name.replace(/^@[^/]+\//, "");
         if (oldValue.includes(`github:mark1russell7/${bare(oldName)}`)) {
-          newValue = oldValue.replace(`github:mark1russell7/${bare(oldName)}`, `github:mark1russell7/${bare(newName)}`);
+          newValue = oldValue.replace(`github:mark1russell7/${bare(oldName)}`, () => `github:mark1russell7/${bare(newName)}`);
         }
 
         if (!dryRun) {
@@ -202,7 +202,7 @@ function updateTypeScriptImports(
       // Check if this import matches the old package name
       // Match exact name or subpath imports (e.g., "client" or "client/something")
       if (moduleSpecifier === oldName || moduleSpecifier.startsWith(`${oldName}/`)) {
-        const newSpecifier = moduleSpecifier.replace(oldName, newName);
+        const newSpecifier = moduleSpecifier.replace(oldName, () => newName);
 
         changes.push({
           type: "import",
@@ -231,7 +231,7 @@ function updateTypeScriptImports(
           if (arg.getKind() === SyntaxKind.StringLiteral) {
             const value = arg.getText().slice(1, -1); // Remove quotes
             if (value === oldName || value.startsWith(`${oldName}/`)) {
-              const newValue = value.replace(oldName, newName);
+              const newValue = value.replace(oldName, () => newName);
 
               changes.push({
                 type: "dynamic-import",

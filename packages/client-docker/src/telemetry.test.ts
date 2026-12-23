@@ -1,6 +1,7 @@
 /** The telemetry of the docker procedures: the command span is in the trace of the call, and no image, filter or argument goes into it. */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry } from "@procedures/client";
@@ -21,7 +22,7 @@ describeCallTelemetry(
     name: "@procedures/docker",
     registry: createRegistry(shell.module, dockerModule),
     capture: captureTelemetry(),
-    contextManager: new AsyncLocalStorageContextManager(),
+    registerContext: () => void context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable()),
     commandScope: CLI_TOOL_SCOPE,
     cases: [
       { path: ["docker", "ps"], input: { filter: `name=${SECRET}` }, commands: ["docker"], secret: SECRET },

@@ -117,7 +117,7 @@ export const OWN_NAMES: Readonly<Record<OwnColumn, string>> = { digest: "digest"
 const idOf = (prefix: "tbl" | "col" | "lnk", ...parts: readonly string[]): string => `${prefix}-${canonicalHash(parts).slice(0, 10)}`;
 
 /** This function gives a name of small letters, digits and one sign between the words. The first step leaves no two signs in a row. */
-const slug = (text: string, sign: "-" | "_"): string => text.toLowerCase().replace(/[^a-z0-9]+/g, sign).replace(/^[^a-z]+|[-_]$/g, "").slice(0, 28).replace(/[-_]$/, "");
+const slug = (text: string, sign: "-" | "_"): string => text.toLowerCase().replace(/[^a-z0-9]+/g, () => sign).replace(/^[^a-z]+|[-_]$/g, "").slice(0, 28).replace(/[-_]$/, "");
 
 /** This function gives a stored name: a part to read, and a part of the hash of the ids. */
 const storedOf = (text: string, ...ids: readonly string[]): string => `${slug(text, "_") || "x"}_${canonicalHash(ids).slice(0, 8)}`;

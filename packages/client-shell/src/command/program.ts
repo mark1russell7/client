@@ -149,7 +149,7 @@ export function nameStartError(error: StartError, command: string, file: string,
   error.syscall = commandCall;
   if (error.path === file) error.path = command;
   if (error.message.startsWith(fileCall)) error.message = commandCall + error.message.slice(fileCall.length);
-  if (error.stack !== undefined) error.stack = error.stack.replace(fileCall, commandCall);
+  if (error.stack !== undefined) error.stack = error.stack.replace(fileCall, () => commandCall);
 }
 
 /**

@@ -17,7 +17,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
-import { createServer } from "node:net";
+import { Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fakeClock, fakeProcess, scriptedCheck, seeded } from "@mark1russell7/service/testing";
@@ -64,15 +64,6 @@ afterEach(async () => {
     await life.done;
   }
 });
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  const address = server.address();
-  const port = typeof address === "object" && address ? address.port : 0;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
-}
 
 /** The options of a host with one listener on a free port, and its token. */
 function hostOptions(id: string) {
@@ -406,7 +397,12 @@ describe("runProcedureHost: the probes (CLI-9, decision D5)", () => {
   }, 20000);
 
   it("answers 503 with the Retry-After of the option while the startup runs", async () => {
-    const port = await freePort();
+    // The port 0 takes a free port. The probe server is the first server that listens, and the test reads its port.
+    const listen = vi.spyOn(Server.prototype, "listen");
+    const port = (): number => {
+      const address = (listen.mock.contexts[0] as Server | undefined)?.address();
+      return typeof address === "object" && address ? address.port : 0;
+    };
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
     const slow: TransportImpl = { start: () => held, stopIntake: () => undefined, drain: () => undefined, inFlight: () => 0, close: () => undefined };
@@ -414,28 +410,30 @@ describe("runProcedureHost: the probes (CLI-9, decision D5)", () => {
       name: "starting",
       mode: "background",
       host: hostOptions("peer-starting"),
-      probes: { port, retryAfter: seconds(3) },
+      probes: { port: 0, retryAfter: seconds(3) },
       declare: (svc) => void svc.server("app.slow", {}, slow),
       run: { process: fakeProcess() },
     });
     // The probe server starts first, so it answers while the parts start
-    let answer = await probe(`http://127.0.0.1:${port}/readiness`).catch(() => null);
+    let answer = await probe(`http://127.0.0.1:${port()}/readiness`).catch(() => null);
     for (let attempt = 0; answer === null && attempt < 200; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 10));
-      answer = await probe(`http://127.0.0.1:${port}/readiness`).catch(() => null);
+      answer = await probe(`http://127.0.0.1:${port()}/readiness`).catch(() => null);
     }
+    const bound = port();
+    listen.mockRestore();
     expect(answer).toMatchObject({ status: 503, retryAfter: "3", body: { status: "fail", probe: "readiness" } });
-    expect(await probe(`http://127.0.0.1:${port}/startup`)).toMatchObject({ status: 503, retryAfter: "3" });
+    expect(await probe(`http://127.0.0.1:${bound}/startup`)).toMatchObject({ status: 503, retryAfter: "3" });
     release();
     const running = await starting;
     lives.push(running.life);
-    expect(await probe(`http://127.0.0.1:${port}/readiness`)).toMatchObject({ status: 200, retryAfter: null });
+    expect(running.probes()).toEqual([`http://127.0.0.1:${bound}`]);
+    expect(await probe(`http://127.0.0.1:${bound}/readiness`)).toMatchObject({ status: 200, retryAfter: null });
   }, 20000);
 });
 
 describe("runServer (CLI-8)", () => {
   it("installs no signal handler: a signal of the process port stops the server in stages", async () => {
-    const port = await freePort();
     const signals = { SIGINT: globalThis.process.listenerCount("SIGINT"), SIGTERM: globalThis.process.listenerCount("SIGTERM") };
     const process = fakeProcess();
     const lines: string[] = [];
@@ -445,7 +443,7 @@ describe("runServer (CLI-8)", () => {
     });
     let ended = false;
     try {
-      const running = run.runServer(["--port", String(port), "--token", "t", "--transport", "http"], { run: { process } }).then(() => {
+      const running = run.runServer(["--port", "0", "--token", "t", "--transport", "http"], { run: { process } }).then(() => {
         ended = true;
       });
       const until = Date.now() + 15000;

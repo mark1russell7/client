@@ -8,6 +8,7 @@ import { createPsModule } from "./module.js";
 const module = createPsModule({ executable: "/usr/bin/ps", platform: "linux" });
 
 const COLUMNS = "   42     1    42  1000 Sl   2048    01:00 node\n   43    42    42  1000 S     100    00:05 sh\n";
+// test-ports: the command line of a recorded process, and no server binds it
 const COMMANDS = "   42 node server.js --port 80\n";
 
 async function list(shell: FakeShell, input: unknown, chosen = module): Promise<unknown> {
@@ -22,6 +23,7 @@ describe("ps.list", () => {
       ["/usr/bin/ps", "-ww -o pid= -o ppid= -o pgid= -o uid= -o stat= -o rss= -o etime= -o comm= -A", { LC_ALL: "C" }],
       ["/usr/bin/ps", "-ww -o pid= -o args= -A", { LC_ALL: "C" }],
     ]);
+    // test-ports: the command line of a recorded process, and no server binds it
     expect(output).toMatchObject({ processes: [{ pid: 42, name: "node", commandLine: "node server.js --port 80" }, { pid: 43, ppid: 42 }] });
     expect(output).not.toHaveProperty(["processes", 1, "commandLine"]);
   });

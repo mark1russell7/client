@@ -1,6 +1,7 @@
 /** The telemetry of the OCR procedures: the command span is in the trace of the call. No path of a file and no text of a page goes into it. */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry } from "@procedures/client";
@@ -21,7 +22,7 @@ describeCallTelemetry(
     name: "@procedures/ocr",
     registry: createRegistry(shell.module, createOcrModule({ executables: { tesseract: "/opt/tesseract" } })),
     capture: captureTelemetry(),
-    contextManager: new AsyncLocalStorageContextManager(),
+    registerContext: () => void context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable()),
     commandScope: CLI_TOOL_SCOPE,
     cases: [
       { path: ["ocr", "image"], input: { file: `${SECRET}.png` }, commands: ["tesseract"], secret: SECRET, output: (output) => expect(output).toMatchObject({ text: SECRET }) },

@@ -6,7 +6,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as z from "zod";
-import { ROOT_CONTEXT, trace } from "@opentelemetry/api";
+import { context, ROOT_CONTEXT, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createProcedure, createRegistry } from "../index.js";
@@ -53,7 +53,7 @@ async function failureOf(one: CallTelemetryCase): Promise<string | undefined> {
     name: "test",
     registry,
     capture: captureTelemetry(),
-    contextManager: new AsyncLocalStorageContextManager(),
+    registerContext: () => void context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable()),
     commandScope: COMMANDS,
     cases: [one],
   });
@@ -102,7 +102,7 @@ describeCallTelemetry(
     name: "a test module",
     registry: () => registry,
     capture: captureTelemetry(),
-    contextManager: new AsyncLocalStorageContextManager(),
+    registerContext: () => void context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable()),
     commandScope: COMMANDS,
     cases: [
       { path: ["test", "echo"], input: { text: "zq-private" }, secret: "zq-private", output: (output) => expect(output).toBe("zq-private") },

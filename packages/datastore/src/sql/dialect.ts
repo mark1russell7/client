@@ -146,7 +146,7 @@ export interface SqlDialect {
 }
 
 /** This function gives a name in the quotes of a dialect. */
-export const quotedName = ({ quote }: Pick<SqlDialect, "quote">, name: string): string => `${quote}${name.replaceAll(quote, quote + quote)}${quote}`;
+export const quotedName = ({ quote }: Pick<SqlDialect, "quote">, name: string): string => `${quote}${name.replaceAll(quote, () => quote + quote)}${quote}`;
 
 /** This function gives the name of a table with its schema. */
 export const tableName = (dialect: Pick<SqlDialect, "quote" | "schema">, stored: string): string => `${dialect.schema === undefined ? "" : `${quotedName(dialect, dialect.schema)}.`}${quotedName(dialect, stored)}`;

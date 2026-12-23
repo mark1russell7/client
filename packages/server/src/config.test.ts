@@ -57,6 +57,7 @@ describe("parseConfig", () => {
 
   it("reads the port of the probe server (CLI-9)", () => {
     expect(parseConfig(["--probe-port", "9090"]).probePort).toBe(9090);
+    // test-ports: the parser reads this port, and no server binds it
     expect(parseConfig(["--probe-port=9091", "--port", "4000"]).probePort).toBe(9091);
     expect(parseConfig([]).probePort).toBeUndefined();
     expect(() => parseConfig(["--probe-port", "probes"])).toThrow('Invalid port: "probes"');
@@ -81,6 +82,7 @@ describe("parseConfig", () => {
   });
 
   it("reads the options in any order", () => {
+    // test-ports: the parser reads this port, and no server binds it
     const config = parseConfig(["--cors", "--port=4000", "-t", "http,websocket", "--host", "::1", "-p", "a,b"]);
     expect(config.procedures).toEqual(["a", "b"]);
     expect(config.transports).toEqual([
@@ -91,6 +93,7 @@ describe("parseConfig", () => {
 
   it("reports an invalid port, a missing value, an unknown transport and an unknown option", () => {
     expect(() => parseConfig(["--port", "abc"])).toThrow('Invalid port: "abc"');
+    // test-ports: the parser reads this port, and no server binds it
     expect(() => parseConfig(["--port", "70000"])).toThrow('Invalid port: "70000"');
     expect(() => parseConfig(["--port=-1"])).toThrow('Invalid port: "-1"');
     expect(() => parseConfig(["--port"])).toThrow("--port needs a value");

@@ -43,7 +43,7 @@ export function memoryDocuments(form: () => DocumentForm): DocumentRecords {
       return found && copyOf(found);
     },
     insert: async (record) => (records.has(record.id) ? "there" : save(record)),
-    replace: async (record, version) => (version !== undefined && records.get(record.id)?.version !== version ? "missing" : save(record)),
+    overwrite: async (record, version) => (version !== undefined && records.get(record.id)?.version !== version ? "missing" : save(record)),
     remove: async (id) => records.delete(id),
     sweep: async (now) => {
       for (const { id, ends } of [...records.values()]) if (ends !== undefined && ends <= now) records.delete(id);
