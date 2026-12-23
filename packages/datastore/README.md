@@ -306,6 +306,7 @@ await photos.get("fern.png", { range: { start: 0, end: 8 } });
 - `observe` tells each change of a key or a file to a listener. It needs `key-feed` or `file-feed`.
 - `delete` of a file with `graceSeconds` keeps the bytes for that time, and `restore` gives the file back.
 - `sweep` removes the bytes of the files whose time ended. A host starts it from time to time.
+- The procedures `datastore.key.*` and `datastore.bucket.*` do the same for a caller in a different process.
 - `stream` gives a file in chunks of one version. A newer version stops the stream with a `VersionConflictError`.
 - A container of the shape `graphql` is a description only. An open datastore has no data for it, and it refuses a change that adds one.
 
@@ -318,7 +319,7 @@ await shopStore.query({
   format: "query/1",
   from: { table: "photos" },
   where: { "photos.folder": "2026" },
-  order: [{ column: "photos.size", desc: true }],
+  order: [{ column: "photos.size", direction: "desc" }],
   limit: 10,
 });
 ```
@@ -326,6 +327,8 @@ await shopStore.query({
 - The columns are `name`, `folder`, `type`, `size`, `time` and `metadata`. The folder is the part of the name before the last `/`.
 - Add a field to the container for a key of the metadata. It becomes a column, and a query can join it to the `_id` of a table.
 - A filter on the name or the folder goes to the bucket as a prefix. The core does each other filter.
+- A row links to its file when a column of a table has the name of the file. Join that column to `photos._id`.
+- A store that keeps files and no tables answers such a query too, for example a folder or a store with the S3 interface. The core does the steps.
 - The table is read-only. Write a file through its bucket.
 - A metadata text that is not of the type of its column is an empty cell of a query.
 
@@ -1335,6 +1338,15 @@ An adapter has only the differences of its store. The common part of each group 
 | `datastore.graph.indexes` | `{ store, container }` | It gives `{ ok, indexes }`: the keys and the indexes that the store holds. |
 | `datastore.graph.set` | `{ store, container, part, kind, id, value, from, to, expectedVersion }` | It writes a node or an edge. An edge has `from` and `to`. |
 | `datastore.graph.delete` | `{ store, container, part, kind, id }` | It gives `{ ok, changed }`. `changed` is `false` when no node or edge had the id. |
+| `datastore.key.scan` | `{ store, container, prefix, after, limit }` | It gives `{ ok, entries }`: a page of keys, each with its value, its version and the parts of its name. |
+| `datastore.key.set` | `{ store, container, key, value, seconds, expectedVersion }` | It writes a key. `seconds` is its time limit. |
+| `datastore.key.add` | `{ store, container, key, by, seconds }` | It adds to a number, and gives `{ ok, sum }`. Two calls at one time lose no count. |
+| `datastore.bucket.read` | `{ store, container, name, version, offset, length }` | It gives `{ ok, file }`: the data of a file and at most 4 MiB of its bytes, or `null`. |
+| `datastore.bucket.put` | `{ store, container, name, type, metadata, base64, seconds, expectedVersion }`, or `upload` for `base64` | It writes a file, and gives `{ ok, info }`. `upload` is the SHA-256 of a complete upload. |
+| `datastore.bucket.versions` | `{ store, container, name }` | It gives `{ ok, versions }`: the versions that the store keeps, the newest one first. |
+| `datastore.bucket.delete` | `{ store, container, name, graceSeconds, expectedVersion }` | It gives `{ ok, changed }`. The bytes stay for `graceSeconds`. |
+| `datastore.bucket.restore` | `{ store, container, name }` | It gives `{ ok, changed }`: a file in its grace time comes back. |
+| `datastore.bucket.sweep` | `{ store, container }` | It gives `{ ok, count }`: the count of the files whose bytes it removed. |
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.catalog.fromGraphql` | `{ catalog, name, introspection }` | It gives `{ ok, changes, counts }`: the typed changes that put the schema of a GraphQL service into the catalog. The caller asks the service, and it applies the changes. |
@@ -1390,8 +1402,23 @@ const module = createDatastoreModule({
 ```
 
 - The option `openStoreOf` gives an open store for a caller and a use. The use `define` is a change of the definitions, and the uses `read` and `write` name the container.
-- Without the option, `datastore.store.change`, `datastore.document.*` and `datastore.graph.*` open no store. The two pure procedures of the mapping need none. `storeOf` alone gives no caller a write.
+- Without the option, `datastore.store.change`, `datastore.document.*`, `datastore.graph.*`, `datastore.key.*` and `datastore.bucket.*` open no store. The two pure procedures of the mapping need none. `storeOf` alone gives no caller a write.
 - A refused change gives `{ ok: false, code }`. The code `PROBLEMS` has the problems in words, and the first 100 rows or documents with a problem.
+
+### A large file
+
+A file of more than 4 MiB comes through the uploads of `@procedures/media`. An upload continues after a cut. Then `datastore.bucket.put` puts its bytes into the bucket.
+
+```ts
+const module = createDatastoreModule({
+  openStoreOf,
+  uploadsOf: ({ store, container, id }, context) => (ownsUpload(context, id) ? media : undefined),
+});
+```
+
+- The option `uploadsOf` gives the media store for one upload and one caller. The hash of a file is not a right: give only an upload of the caller.
+- Without the option, or with no such upload, the answer has the code `NOT_FOUND`. An upload that is not complete has the code `NOT_COMPLETE`.
+- `datastore.bucket.read` gives a large file in parts. Start again with the `version` of the first part, so each part is of the same version.
 
 ### The owner of a store
 
@@ -1429,7 +1456,7 @@ An error of the feed of a service gives one log record with the class of the err
 
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
 
-The span of `datastore.store.change` has the count of the written records of the catalog, or the count of the problems. The spans of `datastore.document.*` have the count of the documents, the rows or the indexes. The spans of the mapping have the count of the documents, the tables or the problems. The spans of `datastore.graph.*` have the count of the nodes or edges.
+The span of `datastore.store.change` has the count of the written records of the catalog, or the count of the problems. The spans of `datastore.document.*` have the count of the documents, the rows or the indexes. The spans of the mapping have the count of the documents, the tables or the problems. The spans of `datastore.graph.*` have the count of the nodes or edges. The spans of `datastore.key.*` have the count of the keys. The spans of `datastore.bucket.*` have the count of the files, and a read or a put has also the count of the bytes.
 
 The span of `datastore.file.list` has the count of the files, and the span of `datastore.file.read` has the count of the bytes.
 

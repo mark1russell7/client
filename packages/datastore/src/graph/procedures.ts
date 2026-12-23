@@ -1,10 +1,9 @@
 /** The procedures `datastore.graph.*`: the nodes and the edges of a graph container of an open store. */
 
 import type { AnyProcedure, Effects } from "@procedures/client";
-import type { ZodType } from "zod";
 import type { Edges, GraphData, Nodes } from "../contract/graphs.js";
-import { DocumentIndexesOutputSchema, type DocumentIndexesOutput, type DocumentPlace, type OpenStoreRefusal } from "../document/procedure-schemas.js";
-import { READ_EFFECTS, type MakeOpenProcedure, type OpenAnswer } from "../document/procedures.js";
+import { DocumentIndexesOutputSchema, type DocumentIndexesOutput, type DocumentPlace } from "../document/procedure-schemas.js";
+import { containerProcedures, READ_EFFECTS, type MakeOpenProcedure } from "../document/procedures.js";
 import {
   GraphContainerSchema,
   GraphFindInputSchema,
@@ -35,23 +34,7 @@ const entriesOf = (graph: GraphData, { part, kind }: GraphPlace): Nodes | Edges 
 
 /** This function makes the procedures `datastore.graph.*` with the function that makes each procedure of an open store. */
 export function graphProcedures(make: MakeOpenProcedure): AnyProcedure[] {
-  const onGraph = <I extends DocumentPlace, O extends OpenAnswer>(
-    name: string,
-    schemas: readonly [ZodType<I>, ZodType<O | OpenStoreRefusal>],
-    args: string[],
-    effects: Effects,
-    description: string,
-    run: (graph: GraphData, input: I) => Promise<O>,
-    count: (answer: Extract<O, { readonly ok: true }>) => number,
-  ): AnyProcedure =>
-    make(
-      ["datastore", "graph", name],
-      schemas,
-      { description, tags: ["datastore", "graph", name], args, effects },
-      ({ store, container }) => ({ store, container, use: effects === READ_EFFECTS ? "read" : "write" }),
-      async (store, input) => run(store.graph(input.container), input),
-      count,
-    );
+  const onGraph = containerProcedures(make, "graph", (store, container) => store.graph(container));
 
   return [
     onGraph<GraphIdInput, GraphGetOutput>(

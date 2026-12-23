@@ -6,6 +6,25 @@
 
 ## . (dist/index.d.ts): names
 
+BucketDeleteInput: dist/blob/procedure-schemas.d.ts#BucketDeleteInput
+BucketDeleteInputSchema: dist/blob/procedure-schemas.d.ts#BucketDeleteInputSchema
+BucketFileInput: dist/blob/procedure-schemas.d.ts#BucketFileInput
+BucketFileInputSchema: dist/blob/procedure-schemas.d.ts#BucketFileInputSchema
+BucketPlaceSchema: dist/blob/procedure-schemas.d.ts#BucketPlaceSchema
+BucketPutInput: dist/blob/procedure-schemas.d.ts#BucketPutInput
+BucketPutInputSchema: dist/blob/procedure-schemas.d.ts#BucketPutInputSchema
+BucketPutOutput: dist/blob/procedure-schemas.d.ts#BucketPutOutput
+BucketPutOutputSchema: dist/blob/procedure-schemas.d.ts#BucketPutOutputSchema
+BucketReadInput: dist/blob/procedure-schemas.d.ts#BucketReadInput
+BucketReadInputSchema: dist/blob/procedure-schemas.d.ts#BucketReadInputSchema
+BucketReadOutput: dist/blob/procedure-schemas.d.ts#BucketReadOutput
+BucketReadOutputSchema: dist/blob/procedure-schemas.d.ts#BucketReadOutputSchema
+BucketSweepOutput: dist/blob/procedure-schemas.d.ts#BucketSweepOutput
+BucketSweepOutputSchema: dist/blob/procedure-schemas.d.ts#BucketSweepOutputSchema
+BucketVersionsOutput: dist/blob/procedure-schemas.d.ts#BucketVersionsOutput
+BucketVersionsOutputSchema: dist/blob/procedure-schemas.d.ts#BucketVersionsOutputSchema
+BucketWriteOutput: dist/blob/procedure-schemas.d.ts#BucketWriteOutput
+BucketWriteOutputSchema: dist/blob/procedure-schemas.d.ts#BucketWriteOutputSchema
 CHANGE_ROWS: dist/document/procedure-schemas.d.ts#CHANGE_ROWS
 CapabilitiesInput: dist/types.d.ts#CapabilitiesInput
 CapabilitiesInputSchema: dist/types.d.ts#CapabilitiesInputSchema
@@ -141,6 +160,19 @@ GraphqlSchemaOutputSchema: dist/graphql-face/procedure-schemas.d.ts#GraphqlSchem
 type HostRow: dist/file-cell/read.d.ts#HostRow
 HostSearch: dist/module.d.ts#HostSearch
 HostStore: dist/module.d.ts#HostStore
+KeyAddInput: dist/key/procedure-schemas.d.ts#KeyAddInput
+KeyAddInputSchema: dist/key/procedure-schemas.d.ts#KeyAddInputSchema
+KeyAddOutput: dist/key/procedure-schemas.d.ts#KeyAddOutput
+KeyAddOutputSchema: dist/key/procedure-schemas.d.ts#KeyAddOutputSchema
+KeyScanInput: dist/key/procedure-schemas.d.ts#KeyScanInput
+KeyScanInputSchema: dist/key/procedure-schemas.d.ts#KeyScanInputSchema
+KeyScanOutput: dist/key/procedure-schemas.d.ts#KeyScanOutput
+KeyScanOutputSchema: dist/key/procedure-schemas.d.ts#KeyScanOutputSchema
+KeySetInput: dist/key/procedure-schemas.d.ts#KeySetInput
+KeySetInputSchema: dist/key/procedure-schemas.d.ts#KeySetInputSchema
+KeySetOutput: dist/key/procedure-schemas.d.ts#KeySetOutput
+KeySetOutputSchema: dist/key/procedure-schemas.d.ts#KeySetOutputSchema
+type MediaReader: dist/blob/from-media.d.ts#MediaReader
 MigrationPlanInput: dist/owner-types.d.ts#MigrationPlanInput
 MigrationPlanInputSchema: dist/owner-types.d.ts#MigrationPlanInputSchema
 MigrationPlanOutput: dist/owner-types.d.ts#MigrationPlanOutput
@@ -179,6 +211,8 @@ StoreImportOutputSchema: dist/owner-types.d.ts#StoreImportOutputSchema
 StoreInput: dist/owner-types.d.ts#StoreInput
 StoreInputSchema: dist/owner-types.d.ts#StoreInputSchema
 StoreRefusal: dist/owner-types.d.ts#StoreRefusal
+type UploadHost: dist/blob/procedures.d.ts#UploadHost
+type UploadUse: dist/blob/procedures.d.ts#UploadUse
 WRITE_MANY_LIMIT: dist/data/schemas.d.ts#WRITE_MANY_LIMIT
 createDatastoreModule: dist/module.d.ts#createDatastoreModule
 datastoreModule: dist/module.d.ts#datastoreModule
@@ -188,10 +222,11 @@ registerDatastoreProcedures: dist/module.d.ts#registerDatastoreProcedures
 
 BlobFileBytesOptions: dist/blob/index.d.ts#BlobFileBytesOptions
 type FileBytes: dist/blob/family.d.ts#FileBytes
+type MediaReader: dist/blob/from-media.d.ts#MediaReader
 blobFileBytes: dist/blob/index.d.ts#blobFileBytes
 bucketFamily: dist/blob/family.d.ts#bucketFamily
 checkedNames: dist/blob/family.d.ts#checkedNames
-fileFromMedia: dist/blob/index.d.ts#fileFromMedia
+fileFromMedia: dist/blob/from-media.d.ts#fileFromMedia
 
 ## ./catalog (dist/catalog/index.d.ts): names
 
@@ -1009,6 +1044,12 @@ export declare function bucketFamily(records: KeyRecords, bytes: FileBytes, cloc
 ### dist/blob/family.d.ts#checkedNames
 export declare function checkedNames(container: string, files: StoreBucket, problemOf: (name: string) => string | undefined): StoreBucket;
 
+### dist/blob/from-media.d.ts#MediaReader
+export type MediaReader = Pick<ReadableMediaStore, "read">;
+
+### dist/blob/from-media.d.ts#fileFromMedia
+export declare function fileFromMedia(media: MediaReader, id: string): AsyncIterable<Uint8Array>;
+
 ### dist/blob/index.d.ts#BlobFileBytesOptions
 export interface BlobFileBytesOptions {
     readonly chunkBytes?: number | undefined;
@@ -1017,8 +1058,105 @@ export interface BlobFileBytesOptions {
 ### dist/blob/index.d.ts#blobFileBytes
 export declare function blobFileBytes(bytes: ByteStore, folder: string, { chunkBytes }?: BlobFileBytesOptions): FileBytes;
 
-### dist/blob/index.d.ts#fileFromMedia
-export declare function fileFromMedia(media: ReadableMediaStore, id: string): AsyncIterable<Uint8Array>;
+### dist/blob/procedure-schemas.d.ts#BucketDeleteInput
+export interface BucketDeleteInput extends BucketFileInput {
+    readonly graceSeconds?: number | undefined;
+    readonly expectedVersion?: string | null | undefined;
+}
+
+### dist/blob/procedure-schemas.d.ts#BucketDeleteInputSchema
+export declare const BucketDeleteInputSchema: z.ZodType<BucketDeleteInput>;
+
+### dist/blob/procedure-schemas.d.ts#BucketFileInput
+export interface BucketFileInput extends DocumentPlace {
+    readonly name: string;
+}
+
+### dist/blob/procedure-schemas.d.ts#BucketFileInputSchema
+export declare const BucketFileInputSchema: z.ZodType<BucketFileInput>;
+
+### dist/blob/procedure-schemas.d.ts#BucketPlaceSchema
+export declare const BucketPlaceSchema: z.ZodType<DocumentPlace>;
+
+### dist/blob/procedure-schemas.d.ts#BucketPutInput
+export interface BucketPutInput extends BucketFileInput {
+    readonly type: string;
+    readonly base64?: string | undefined;
+    readonly upload?: string | undefined;
+    readonly metadata?: FileMetadata | undefined;
+    readonly seconds?: number | undefined;
+    readonly expectedVersion?: string | null | undefined;
+}
+
+### dist/blob/procedure-schemas.d.ts#BucketPutInputSchema
+export declare const BucketPutInputSchema: z.ZodType<BucketPutInput>;
+
+### dist/blob/procedure-schemas.d.ts#BucketPutOutput
+export type BucketPutOutput = {
+    readonly ok: true;
+    readonly info: FileInfo;
+} | OpenStoreRefusal;
+
+### dist/blob/procedure-schemas.d.ts#BucketPutOutputSchema
+export declare const BucketPutOutputSchema: z.ZodType<BucketPutOutput>;
+
+### dist/blob/procedure-schemas.d.ts#BucketReadInput
+export interface BucketReadInput extends BucketFileInput {
+    readonly offset?: number | undefined;
+    readonly length?: number | undefined;
+    readonly version?: string | undefined;
+}
+
+### dist/blob/procedure-schemas.d.ts#BucketReadInputSchema
+export declare const BucketReadInputSchema: z.ZodType<BucketReadInput>;
+
+### dist/blob/procedure-schemas.d.ts#BucketReadOutput
+export type BucketReadOutput = {
+    readonly ok: true;
+    readonly file: {
+        readonly info: FileInfo;
+        readonly offset: number;
+        readonly base64: string;
+    } | null;
+} | OpenStoreRefusal;
+
+### dist/blob/procedure-schemas.d.ts#BucketReadOutputSchema
+export declare const BucketReadOutputSchema: z.ZodType<BucketReadOutput>;
+
+### dist/blob/procedure-schemas.d.ts#BucketSweepOutput
+export type BucketSweepOutput = {
+    readonly ok: true;
+    readonly count: number;
+} | OpenStoreRefusal;
+
+### dist/blob/procedure-schemas.d.ts#BucketSweepOutputSchema
+export declare const BucketSweepOutputSchema: z.ZodType<BucketSweepOutput>;
+
+### dist/blob/procedure-schemas.d.ts#BucketVersionsOutput
+export type BucketVersionsOutput = {
+    readonly ok: true;
+    readonly versions: readonly FileInfo[];
+} | OpenStoreRefusal;
+
+### dist/blob/procedure-schemas.d.ts#BucketVersionsOutputSchema
+export declare const BucketVersionsOutputSchema: z.ZodType<BucketVersionsOutput>;
+
+### dist/blob/procedure-schemas.d.ts#BucketWriteOutput
+export type BucketWriteOutput = {
+    readonly ok: true;
+    readonly changed: boolean;
+} | OpenStoreRefusal;
+
+### dist/blob/procedure-schemas.d.ts#BucketWriteOutputSchema
+export declare const BucketWriteOutputSchema: z.ZodType<BucketWriteOutput>;
+
+### dist/blob/procedures.d.ts#UploadHost
+export type UploadHost = (upload: UploadUse, context: ProcedureContext) => MediaReader | undefined | Promise<MediaReader | undefined>;
+
+### dist/blob/procedures.d.ts#UploadUse
+export interface UploadUse extends DocumentPlace {
+    readonly id: string;
+}
 
 ### dist/catalog/algebra.d.ts#SchemaAlgebra
 export type SchemaAlgebra = ChangeAlgebra<Catalog, SchemaChange, ChangeProblem>;
@@ -3504,7 +3642,7 @@ export interface DocumentSpanInput extends DocumentPlace, DocumentSpan {
 export declare const DocumentSpanInputSchema: z.ZodType<DocumentSpanInput>;
 
 ### dist/document/procedure-schemas.d.ts#OPEN_STORE_CODES
-export declare const OPEN_STORE_CODES: readonly ["NOT_FOUND", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS"];
+export declare const OPEN_STORE_CODES: readonly ["NOT_FOUND", "NOT_COMPLETE", "VERSION_CONFLICT", "NO_CHANGE_LANGUAGE", "NO_TABLE", "NO_CAPABILITY", "TOO_MANY_ROWS", "BAD_ROWS", "READ_ONLY"];
 
 ### dist/document/procedure-schemas.d.ts#OpenStoreRefusal
 export interface OpenStoreRefusal {
@@ -3542,7 +3680,7 @@ export type StoreChangeOutput = {
 export declare const StoreChangeOutputSchema: z.ZodType<StoreChangeOutput>;
 
 ### dist/document/procedures.d.ts#OpenHostStore
-export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph">;
+export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph" | "keySpace" | "bucket">;
 
 ### dist/document/procedures.d.ts#OpenStoreHost
 export type OpenStoreHost = (use: OpenStoreUse, context: ProcedureContext) => OpenHostStore | undefined | Promise<OpenHostStore | undefined>;
@@ -4609,6 +4747,61 @@ export declare function sqliteDefinitions(db: SqliteReads): StoreDefinitions;
 ### dist/import/sqlite.d.ts#sqliteReader
 export declare function sqliteReader(path: string, open?: Pick<OpenOptions, "busyTimeoutMs" | "trace">): DefinitionsReader;
 
+### dist/key/procedure-schemas.d.ts#KeyAddInput
+export interface KeyAddInput extends Pick<KeySetInput, "store" | "container" | "key" | "seconds"> {
+    readonly by: number;
+}
+
+### dist/key/procedure-schemas.d.ts#KeyAddInputSchema
+export declare const KeyAddInputSchema: z.ZodType<KeyAddInput>;
+
+### dist/key/procedure-schemas.d.ts#KeyAddOutput
+export type KeyAddOutput = {
+    readonly ok: true;
+    readonly sum: number;
+} | OpenStoreRefusal;
+
+### dist/key/procedure-schemas.d.ts#KeyAddOutputSchema
+export declare const KeyAddOutputSchema: z.ZodType<KeyAddOutput>;
+
+### dist/key/procedure-schemas.d.ts#KeyScanInput
+export interface KeyScanInput extends DocumentPlace {
+    readonly prefix?: string | undefined;
+    readonly after?: string | undefined;
+    readonly limit?: number | undefined;
+}
+
+### dist/key/procedure-schemas.d.ts#KeyScanInputSchema
+export declare const KeyScanInputSchema: z.ZodType<KeyScanInput>;
+
+### dist/key/procedure-schemas.d.ts#KeyScanOutput
+export type KeyScanOutput = {
+    readonly ok: true;
+    readonly entries: readonly KeySpaceEntry[];
+} | OpenStoreRefusal;
+
+### dist/key/procedure-schemas.d.ts#KeyScanOutputSchema
+export declare const KeyScanOutputSchema: z.ZodType<KeyScanOutput>;
+
+### dist/key/procedure-schemas.d.ts#KeySetInput
+export interface KeySetInput extends DocumentPlace {
+    readonly key: string;
+    readonly value: unknown;
+    readonly seconds?: number | undefined;
+    readonly expectedVersion?: string | null | undefined;
+}
+
+### dist/key/procedure-schemas.d.ts#KeySetInputSchema
+export declare const KeySetInputSchema: z.ZodType<KeySetInput>;
+
+### dist/key/procedure-schemas.d.ts#KeySetOutput
+export type KeySetOutput = {
+    readonly ok: true;
+} | OpenStoreRefusal;
+
+### dist/key/procedure-schemas.d.ts#KeySetOutputSchema
+export declare const KeySetOutputSchema: z.ZodType<KeySetOutput>;
+
 ### dist/memory/index.d.ts#MEMORY_CAPABILITIES
 export declare const MEMORY_CAPABILITIES: CapabilityList;
 
@@ -4754,6 +4947,7 @@ export interface DatastoreHostOptions extends OwnerHostOptions {
     readonly files?: FileCellHost;
     readonly dataOf?: DataHost;
     readonly openStoreOf?: OpenStoreHost;
+    readonly uploadsOf?: UploadHost;
     readonly graphqlOf?: GraphqlHost;
 }
 

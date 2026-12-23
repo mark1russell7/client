@@ -6,6 +6,7 @@
  * host opens its stores with a decision of its own only.
  */
 
+import type { Attributes } from "@opentelemetry/api";
 import { createProcedure, pathToKey, type AnyProcedure, type Effects, type ProcedureContext } from "@procedures/client";
 import type { ZodType } from "zod";
 import type { SchemaChange } from "../catalog/change.js";
@@ -41,7 +42,7 @@ import {
 export type OpenStoreUse = { readonly store: string; readonly use: "read" | "write"; readonly container: string } | { readonly store: string; readonly use: "define" };
 
 /** An open store, as the procedures use it. Its option `changes` is `schemaAlgebra` of the entry `./catalog`. */
-export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph">;
+export type OpenHostStore = Pick<Datastore<SchemaChange>, "change" | "documents" | "graph" | "keySpace" | "bucket">;
 
 /**
  * This function of a host gives an open store when the caller of the context has the right for the use. It gives
@@ -68,23 +69,27 @@ function refusalOf(error: unknown): OpenStoreRefusal {
 /** The answer of a procedure of an open store. */
 export type OpenAnswer = { readonly ok: true } | OpenStoreRefusal | { readonly ok: false; readonly code: "PROBLEMS"; readonly problems: readonly unknown[] };
 
+/** This function gives the number of the rows of a good answer, or the span attributes with its counts. */
+export type CountOf<O> = (answer: Extract<O, { readonly ok: true }>) => number | Attributes;
+
 /** This function gives the report of an answer: counts and codes, and no name or value. The operation of the store gives the log record of a refusal. */
-function reportOf<O extends OpenAnswer>(answer: O | OpenStoreRefusal, count: (answer: Extract<O, { readonly ok: true }>) => number): CallReport {
+function reportOf<O extends OpenAnswer>(answer: O | OpenStoreRefusal, count: CountOf<O>): CallReport {
   if (!answer.ok) {
     const codes = { [DATASTORE_ATTRIBUTES.problemCodes]: [answer.code] };
     return { outcome: "problems", spanAttributes: "problems" in answer ? { ...codes, [DATASTORE_ATTRIBUTES.problems]: answer.problems.length } : codes };
   }
-  return { outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.rows]: count(answer as Extract<O, { readonly ok: true }>) } };
+  const own = count(answer as Extract<O, { readonly ok: true }>);
+  return { outcome: "ok", spanAttributes: typeof own === "number" ? { [DATASTORE_ATTRIBUTES.rows]: own } : own };
 }
 
-/** This function makes one procedure of an open store. A refusal is an answer, and a fault goes to the caller. `count` gives the number of rows of the report. */
+/** This function makes one procedure of an open store. A refusal is an answer, and a fault goes to the caller. `count` gives the counts of the report. */
 export type MakeOpenProcedure = <I, O extends OpenAnswer>(
   path: string[],
   schemas: readonly [ZodType<I>, ZodType<O | OpenStoreRefusal>],
   meta: { readonly description: string; readonly tags: string[]; readonly args: string[]; readonly effects: Effects },
   useOf: (input: I) => OpenStoreUse,
-  run: (store: OpenHostStore, input: I) => Promise<O>,
-  count: (answer: Extract<O, { readonly ok: true }>) => number,
+  run: (store: OpenHostStore, input: I, context: ProcedureContext) => Promise<O>,
+  count: CountOf<O>,
 ) => AnyProcedure;
 
 /** This function gives the function that makes each procedure for the open stores of a host. */
@@ -101,12 +106,36 @@ export const openProcedures =
           pathToKey(path),
           async () => {
             const store = await openStoreOf?.(useOf(own), context);
-            return store === undefined ? NOT_FOUND : run(store, own).catch(refusalOf);
+            return store === undefined ? NOT_FOUND : run(store, own, context).catch(refusalOf);
           },
           (answer) => reportOf(answer, count),
         ),
       )
       .build();
+
+/** This function makes one procedure on the data of one container. `S` is the data of the shape, for example a `KeySpace`. */
+export type MakeContainerProcedure<S> = <I extends DocumentPlace, O extends OpenAnswer>(
+  name: string,
+  schemas: readonly [ZodType<I>, ZodType<O | OpenStoreRefusal>],
+  args: string[],
+  effects: Effects,
+  description: string,
+  run: (data: S, input: I, context: ProcedureContext) => Promise<O>,
+  count: CountOf<O>,
+) => AnyProcedure;
+
+/** This function gives the function that makes the procedures `datastore.<family>.*`. Their use of the store follows from their effects. */
+export const containerProcedures =
+  <S>(make: MakeOpenProcedure, family: string, dataOf: (store: OpenHostStore, container: string) => S): MakeContainerProcedure<S> =>
+  (name, schemas, args, effects, description, run, count) =>
+    make(
+      ["datastore", family, name],
+      schemas,
+      { description, tags: ["datastore", family, name], args, effects },
+      ({ store, container }) => ({ store, container, use: effects === READ_EFFECTS ? "read" : "write" }),
+      async (store, input, context) => run(dataOf(store, input.container), input, context),
+      count,
+    );
 
 /** This function makes `datastore.store.change` and the procedures `datastore.document.*`. */
 export function documentProcedures(make: MakeOpenProcedure): AnyProcedure[] {
