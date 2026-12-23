@@ -50,6 +50,10 @@ describe("APP_FAMILIES", () => {
     ["datastore.query.name", "tables.read"],
     ["datastore.query.expand", "tables.read"],
     ["datastore.explain", "tables.read"],
+    ["datastore.document.indexes", "tables.read"],
+    ["datastore.document.search", "tables.read"],
+    ["datastore.document.span", "tables.read"],
+    ["datastore.store.change", "tables.manage"],
   ])("gives %s the right %s", (procedure, right) => {
     expect(rightOfProcedure(procedure)).toBe(right);
   });

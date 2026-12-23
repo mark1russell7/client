@@ -351,7 +351,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   };
 
   /** This function gives a container of a shape to the functions of its keys, its files or its documents. */
-  const containerHost = <S>(name: string, shape: "key" | "file" | "document", source: (container: StoreContainer) => S): ContainerHost<S> => {
+  const containerHost = <S>(name: string, shape: "key" | "file" | "document", source: (container: StoreContainer, record: () => ContainerRecord) => S): ContainerHost<S> => {
     checkOpen();
     need(`${shape}-value`);
     const live = (): ContainerRecord[] => recordsIn(catalog, "containers").filter((record) => isLive(record) && record.shape === shape);
@@ -361,15 +361,16 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     const first = found[0];
     if (first === undefined) throw new DatastoreRefusal("NO_TABLE", `The catalog has no live container of the shape ${shape} with the name ${name}`);
     const { id, stored } = first;
+    const record = (): ContainerRecord => {
+      checkOpen();
+      const now = live().find((one) => one.id === id);
+      if (now === undefined) throw new DatastoreRefusal("NO_TABLE", `The catalog has no live container ${id}`);
+      return now;
+    };
     return {
-      source: source({ id, stored }),
+      source: source({ id, stored }, record),
       need,
-      record: () => {
-        checkOpen();
-        const now = live().find((record) => record.id === id);
-        if (now === undefined) throw new DatastoreRefusal("NO_TABLE", `The catalog has no live container ${id}`);
-        return now;
-      },
+      record,
       read: (operation, run) => telemetry.store(`${shape}.${operation}`, run, { alone: true, table: id }),
       write: (operation, check) =>
         telemetry.operation(
@@ -383,12 +384,9 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
 
   /** This function gives the documents of a container. */
   const documents = (name: string): Documents => {
-    let form = (): DocumentForm => {
-      throw new Error("the container has no form before its host");
-    };
-    const host = containerHost(name, "document", (container) => adapter.documents!(container, () => form()));
-    form = () => documentForms(catalog).get(host.record().id)!;
-    return documentsOf({ ...host, form });
+    const formOf = (record: () => ContainerRecord) => (): DocumentForm => documentForms(catalog).get(record().id)!;
+    const host = containerHost(name, "document", (container, record) => adapter.documents!(container, formOf(record)));
+    return documentsOf({ ...host, form: formOf(host.record) });
   };
 
   /** This function gives the documents of the store that break a stricter container of a new catalog. A new container has no documents. */

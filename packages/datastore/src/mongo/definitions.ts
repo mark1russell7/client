@@ -3,7 +3,7 @@
  * its indexes and its blocks. The document family gives the steps of a change, and this file gives each step to the server.
  */
 
-import type { CollectionInfo, CreateCollectionOptions, Db, Document, IndexDescription } from "mongodb";
+import type { CreateCollectionOptions, Db, Document, IndexDescription } from "mongodb";
 import { REF_TYPE, type Catalog } from "../catalog/records.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { schemaOf } from "../contract/schema.js";
@@ -139,8 +139,9 @@ function readBlocks({ capped, size, max, timeseries, expireAfterSeconds }: Docum
 /** This function reads the definitions of the wanted collections that are in the database. */
 export async function readState(db: Db, want: readonly CollectionDefinition<{ readonly name: string }>[]): Promise<Map<string, CollectionState>> {
   const defined = want.filter(({ validator, blocks }) => validator !== undefined || blocks !== undefined).map(({ name }) => name);
-  const infos = defined.length === 0 ? [] : ((await db.listCollections({ name: { $in: defined } }, { nameOnly: false }).toArray()) as CollectionInfo[]);
-  const options = new Map(infos.map((info): [string, Document] => [info.name, info.options ?? {}]));
+  // The server gives the options of each collection when the call does not ask for the names only.
+  const infos = defined.length === 0 ? [] : ((await db.listCollections({ name: { $in: defined } }, { nameOnly: false }).toArray()) as unknown as { readonly name: string; readonly options: Document }[]);
+  const options = new Map(infos.map((info) => [info.name, info.options]));
   const state = new Map<string, CollectionState>();
   for (const { name } of want) {
     const indexes = await db

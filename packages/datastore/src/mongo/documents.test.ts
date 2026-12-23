@@ -42,6 +42,14 @@ describe("the definitions of the collections", () => {
     expect(server.steps).toHaveLength(steps);
   });
 
+  it("have the type of each key field, so an empty value has no place in the key", async () => {
+    const server = new FakeServer();
+    const catalog = documentCatalog({ fields: [fieldOf("n", { type: "integer" })], keys: [{ id: "key-n000000000", container: DOCS, name: "n", fields: ["fld-n000000000"] }] });
+    const store = await open(server, catalog);
+    expect(server.indexes.get(NAME)![0]).toMatchObject({ key: { n: 1 }, unique: true, partialFilterExpression: { n: { $type: "number" } } });
+    await store.close();
+  });
+
   it("follow a change: a new validator, a changed index, and no step for a table that stays", async () => {
     const server = new FakeServer();
     const store = await open(server, FULL);

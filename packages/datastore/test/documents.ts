@@ -110,3 +110,6 @@ export const NESTED: { readonly fields: readonly FieldRecord[]; readonly keys: r
     { id: "idx-words00000", container: DOCS, name: "words", fields: ["fld-title00000", "fld-tags000000"], kind: "text" },
   ],
 };
+
+/** A container with an index of the words and no index on a field. The memory adapter keeps it. */
+export const WORDS = documentCatalog({ fields: NESTED.fields, indexes: NESTED.indexes.filter(({ kind }) => kind === "text") });

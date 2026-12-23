@@ -87,7 +87,8 @@ export function collectionOf(form: DocumentForm, name: string, own: readonly str
   };
 }
 
-const same = (a: unknown, b: unknown): boolean => canonicalJson(a ?? null) === canonicalJson(b ?? null);
+/** This function tells if a store has a wanted definition. */
+const same = (have: unknown, want: object): boolean => canonicalJson(have ?? null) === canonicalJson(want);
 
 /** This function gives the steps from the state of a store to the wanted collections, in their order. A collection that no definition names stays as it is. */
 export function definitionSteps<I extends { readonly name: string }>(have: ReadonlyMap<string, CollectionState>, want: readonly CollectionDefinition<I>[]): DefinitionStep<I>[] {

@@ -88,6 +88,7 @@ describe("the check of a document", () => {
 
   it.each<[string, unknown, string]>([
     ["a list", [], "the document is not an object of JSON values"],
+    ["a text in the place of an object", { title: "abc", buyer: "a@b" }, "the value is not of the type object"],
     ["a date object", { title: new Date(0) }, "the document is not an object of JSON values"],
     ["a function", { title: () => 1 }, "the document is not an object of JSON values"],
     ["a number with no end", { title: "abc", free: Number.NaN }, "the document is not an object of JSON values"],
@@ -123,6 +124,22 @@ describe("the check of a document", () => {
     for (const text of ["2026-02-30", "1970-01-01T00:00", "tomorrow", "2026-13-01T00:00Z"]) expect(read(text), text).toBeNaN();
   });
 
+  it("needs the time of a container in the order of the time, and permits an empty start of a time limit", () => {
+    const fields = [fieldOf("day", { type: "string" })];
+    const [ordered, limited] = [{ timeField: "fld-day0000000" }, { timeLimit: { seconds: 5, field: "fld-day0000000" } }].map((settings) => documentCatalog({ fields }, settings)) as [Catalog, Catalog];
+    expect(words(ordered, {})).toEqual([expect.stringContaining("the value is missing, and the store keeps the documents in the order of it")]);
+    expect(words(limited, {})).toEqual([]);
+    for (const catalog of [ordered, limited]) expect(words(catalog, { day: "tomorrow" })).toEqual(["the value is not a date, and not a time with its zone"]);
+  });
+
+  it("gives a field with no type each value, and a form the stored name of its namespace", () => {
+    const { value: _value, ...free } = fieldOf("free", {});
+    const catalog = documentCatalog({ namespaces: [{ id: "nsp-space00000", name: "space", stored: "s1" }], fields: [free] }, { namespace: "nsp-space00000" });
+    expect(checkCatalog(catalog).problems).toEqual([]);
+    expect(formIn(catalog)).toMatchObject({ namespace: "s1", fields: [{ value: {} }] });
+    for (const value of ["a", 1, [1], { a: 1 }]) expect(words(catalog, { free: value })).toEqual([]);
+  });
+
   it("tells a JSON value, also an object with no prototype", () => {
     expect([isJson(Object.assign(Object.create(null) as object, { a: [1, "b", false, null] })), isJson(undefined), isJson(1n)]).toEqual([true, false, false]);
   });
@@ -146,6 +163,7 @@ describe("a container that no store of documents can hold", () => {
     ["an index with a field of any type", one({ indexes: [index(["fld-title00000", "fld-free000000"])] }), "one of them has no type"],
     ["two indexes of the words", one({ indexes: [index(["fld-title00000"], "text"), { ...index(["fld-tags000000"], "text"), id: "idx-more000000" }] }), "more than one index of the words"],
     ["a time in a list", one({}, { timeField: "fld-tags000000" }), "of the time is not one text"],
+    ["a field of any type in an index of a container with a time", one({ indexes: [index(["fld-free000000"])] }, { timeField: "fld-day0000000" }), "in the order of the time"],
     ["a list in an index of a container with a time", one({ indexes: [index(["fld-tags000000"])] }, { timeField: "fld-day0000000" }), "in the order of the time"],
   ])("has %s", (_name, problems, text) => {
     expect(problems).toEqual([expect.stringContaining(text)]);

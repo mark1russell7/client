@@ -75,14 +75,16 @@ describe("the collection of a container", () => {
   });
 
   it("gives a changed index a new name with the same record", () => {
-    const names = (type: "string" | "number"): string[] => {
-      const fields = [fieldOf("a", { type })];
+    const names = (type?: "string" | "number"): string[] => {
+      const fields = [fieldOf("a", type === undefined ? {} : { type })];
       const indexes = [{ id: "idx-a000000000", container: "ctr-docs000000", name: "a", fields: ["fld-a000000000"], kind: "value" as const }];
       return collectionOf(formIn(documentCatalog({ fields, indexes })), "docs", []).indexes.map(({ name }: IndexDefinition) => name);
     };
     const [first, second] = [names("string"), names("number")];
     expect(first[0]).not.toBe(second[0]);
     expect([first, second].map(([name]) => recordOfIndex(name!))).toEqual(["idx-a000000000", "idx-a000000000"]);
+    // An index of one field can have values of each type.
+    expect([first[0], second[0]]).not.toContain(names()[0]);
     // The index of the end times has no record.
     expect([recordOfIndex(first[1]!), recordOfIndex("ux:a")]).toEqual([undefined, undefined]);
   });

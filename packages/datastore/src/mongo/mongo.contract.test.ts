@@ -7,8 +7,10 @@
 import { MongoClient } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Catalog } from "../catalog/records.js";
+import { schemaAlgebra } from "../catalog/index.js";
 import { openDatastore } from "../contract/index.js";
 import { tableOf } from "../../test/capability-table.js";
+import { makeAndRefuse } from "../../test/open-store.js";
 import { describeAdapterContract } from "../testing/index.js";
 import { definitionSteps } from "../document/steps.js";
 import { DOCUMENTS_CATALOG } from "../testing/document-proofs.js";
@@ -87,6 +89,17 @@ describe.runIf(live)("the MongoDB adapter on a real server", () => {
       expect(definitionSteps(await readState(db, want), want)).toEqual([]);
     } finally {
       await adapter.close();
+    }
+  });
+
+  // A change of the definitions writes many collections of the catalog, so it needs a transaction.
+  it.runIf(topology === "replica-set")("makes a container with nested fields and indexes through the procedures, and refuses a document that breaks its rules", async () => {
+    const catalog: Catalog = { workspace: "docs", tables: [], columns: [], links: [] };
+    const store = openDatastore({ catalog, adapter: await create(catalog), changes: schemaAlgebra("docs") });
+    try {
+      await makeAndRefuse(store);
+    } finally {
+      await store.close();
     }
   });
 
