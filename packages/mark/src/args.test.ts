@@ -50,6 +50,7 @@ describe("global flags and procedure flags (CLI-7)", () => {
   });
 
   it("reads the leading global flags without the procedures", () => {
+    // test-ports: the parser reads this port, and no server binds it
     expect(parseLeadingGlobals(["--server", "--port=4000", "--host", "::1"])).toEqual({
       globals: { server: true, port: "4000", host: "::1" },
       rest: [],
@@ -63,6 +64,7 @@ describe("global flags and procedure flags (CLI-7)", () => {
   });
 
   it("collects a repeated --events, keeps the last value of another flag, and reads --fs-root", () => {
+    // test-ports: the parser reads this port, and no server binds it
     expect(parseLeadingGlobals(["--server", "--events", "orders.*", "--events=audit.created", "--port", "1", "--port", "2"]).globals).toEqual({
       server: true,
       events: "orders.*,audit.created",

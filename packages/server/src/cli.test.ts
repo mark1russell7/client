@@ -7,40 +7,16 @@
 
 import { describe, it, expect } from "vitest";
 import { spawn, type ChildProcess } from "node:child_process";
-import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  const address = server.address();
-  const port = typeof address === "object" && address ? address.port : 0;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
-}
-
-/** The number of starts before a port taken by another process fails the test. */
-const STARTS = 3;
-
 /**
  * Start the CLI and wait for "Server started!". The output is what it printed until then.
- * The CLI refuses `--port 0`, so the helper finds a free port and closes it before the start.
- * Another process can take that port in the gap. Then the CLI exits with EADDRINUSE, and the helper starts it again on a new port.
+ * The CLI listens on `--port 0`, and the helper reads the port from the endpoint that the CLI prints.
  */
 async function startServer(args: string[], env: NodeJS.ProcessEnv = {}): Promise<{ port: number; child: ChildProcess; output: () => string }> {
-  for (let start = 1; ; start++) {
-    try {
-      return await startOnce(await freePort(), args, env);
-    } catch (error) {
-      if (start === STARTS || !String(error).includes("EADDRINUSE")) throw error;
-    }
-  }
-}
-
-async function startOnce(port: number, args: string[], env: NodeJS.ProcessEnv): Promise<{ port: number; child: ChildProcess; output: () => string }> {
-  const child = spawn(process.execPath, [CLI, "--port", String(port), ...args], {
+  const child = spawn(process.execPath, [CLI, "--port", "0", ...args], {
     windowsHide: true,
     env: { ...process.env, SERVER_TOKEN: "", ...env },
   });
@@ -61,6 +37,8 @@ async function startOnce(port: number, args: string[], env: NodeJS.ProcessEnv): 
       reject(new Error(`The server exited with ${code}:\n${output}`));
     });
   });
+  const port = Number(/\[http\] http:\/\/127\.0\.0\.1:(\d+)/.exec(output)?.[1]);
+  expect(port).toBeGreaterThan(0);
   return { port, child, output: () => output };
 }
 

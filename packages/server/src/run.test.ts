@@ -38,9 +38,7 @@ afterEach(async () => {
 });
 
 async function start(args: string[]): Promise<{ server: RunningServer; port: number }> {
-  // The CLI refuses --port 0, so the config gets port 0 after the parse
-  const config = parseConfig(["--port", "3000", "--token", "t", ...args]);
-  config.transports = config.transports.map((transport) => ({ ...transport, port: 0 }));
+  const config = parseConfig(["--port", "0", "--token", "t", ...args]);
   const server = await startServer(config, () => {});
   running.push(server);
   return { server, port: portOf(server, "http") };
@@ -62,7 +60,8 @@ async function post(port: number, path: string, input: unknown): Promise<{ statu
 
 /** A server with an HTTP and a WebSocket transport, each on a free port. */
 async function startBoth(args: string[]): Promise<{ server: RunningServer; http: number; ws: number }> {
-  const config = parseConfig(["--port", "3000", "--token", "t", "-t", "http,websocket", ...args]);
+  // --port is the port of the first transport, so the second one gets port 0 after the parse
+  const config = parseConfig(["--port", "0", "--token", "t", "-t", "http,websocket", ...args]);
   config.transports = config.transports.map((transport) => ({ ...transport, port: 0 }));
   const server = await startServer(config, () => {});
   running.push(server);
@@ -230,7 +229,7 @@ describe("the root of the file procedures (--fs-root, roadmap R33)", () => {
 
   it("does not start with a root that does not exist", async () => {
     const missing = join(tmpdir(), `server-fs-root-missing-${Date.now()}`);
-    const config = parseConfig(["--port", "3000", "--token", "t", "--procedures", "@procedures/fs", "--fs-root", missing]);
+    const config = parseConfig(["--port", "0", "--token", "t", "--procedures", "@procedures/fs", "--fs-root", missing]);
     await expect(startServer(config, () => {})).rejects.toThrow("does not exist");
   });
 });

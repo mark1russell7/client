@@ -237,6 +237,7 @@ describe("createProcedureCli", () => {
         },
       }),
     });
+    // test-ports: a fake client takes this port, and no server binds it
     expect(await program.run(["--port", "4730", "job", "status", "j9", "-a"])).toBe(0);
     expect(out).toEqual(["from the daemon"]);
     expect(calls).toHaveLength(1);
