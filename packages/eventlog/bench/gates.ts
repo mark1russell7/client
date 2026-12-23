@@ -160,7 +160,7 @@ async function controlOf(path: string): Promise<LoopSpan> {
 }
 
 /** The longest gap of a read, with the CPU time of each block over the limit. */
-function textOf({ longestMs, blocks }: LoopSpan): string {
+function spanLine({ longestMs, blocks }: LoopSpan): string {
   const cpu = blocks.map((block) => (block.cpuMs === undefined ? "no read" : `${block.cpuMs.toFixed(0)} ms`));
   return `${longestMs.toFixed(0)} ms${cpu.length > 0 ? ` (CPU ${cpu.join(", ")})` : ""}`;
 }
@@ -215,7 +215,7 @@ const wait = flip ? lagVerdict(waits, BLOCK_LIMIT_MS) : undefined;
 const direct = lagVerdict(directs, BLOCK_LIMIT_MS);
 const directWall = directs[0]!.longestMs <= BLOCK_LIMIT_MS;
 const directWork = direct.workMs <= BLOCK_LIMIT_MS;
-const rows = threads.map((read, index) => `  read ${String(index + 1)}: thread ${textOf(read)}, direct ${textOf(directs[index]!)}, control ${textOf(controls[index]!)}${flip ? `, wait ${textOf(waits[index]!)}` : ""}\n`);
+const rows = threads.map((read, index) => `  read ${String(index + 1)}: thread ${spanLine(read)}, direct ${spanLine(directs[index]!)}, control ${spanLine(controls[index]!)}${flip ? `, wait ${spanLine(waits[index]!)}` : ""}\n`);
 const word = (pass: boolean): string => (pass ? "within" : "beyond");
 const evidence = ({ longestMs, medianMs, workMs }: LagVerdict): string => `longest ${longestMs.toFixed(0)} ms, median ${medianMs.toFixed(0)} ms, most work in one block over the limit ${workMs.toFixed(0)} ms`;
 process.stdout.write(
