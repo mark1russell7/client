@@ -1,5 +1,82 @@
 # @procedures/mcp-dev-tools
 
+## 0.74.0
+
+### Patch Changes
+
+- f6887c1: `MCP_PEERS` and `mark mcp --peers` take a JSON array of peers. Each entry has `name`, `source` and an optional `tools` list of patterns.
+  
+  - Only the procedures of the peer that match a pattern go into the registry of the server. Thus no tool and no `call_tool` reaches the other procedures, for example the store of a site.
+  - `host.peers` gives the count of the hidden procedures of each peer in `hidden`.
+  - When the patterns match no procedure of the manifest, the peer gives no tools, and its state tells why.
+  - The text form `name=source` does not change.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 9d401f4: The doc comments, the descriptions and the change logs use plain words in place of internal references. No API and no behavior changes.
+- 333fc00: The dev-tools server refuses a global pnpm change, and a new bundle serves only the pnpm tools.
+  
+  - `mcp-dev-tools` refuses each call of a `pnpm` procedure with `global: true`, for example `pnpm.add` and `pnpm.remove`. The error has the code `FORBIDDEN`, and the command does not start. The refusal holds inside a program of `client.chain` too. A call with no `global` option works as before.
+  - `bundle-mcp` has the new entry `@procedures/bundle-mcp/pnpm`. Its `mcpNamespaces` is `["pnpm"]`, and its `mcpExclude` is the `pnpm.*` list of the full bundle. Set `MCP_BUNDLES=@procedures/bundle-mcp/pnpm` to serve only the six pnpm tools. At start, the host holds approximately 114 MB of resident memory, against approximately 205 MB for the full bundle.
+  - The exclusions of `pnpm.*` are in `pnpm-exclude.ts`, shared by the two bundles.
+  
+  A patch: the rule of decision D13 gives a PATCH to an additive change, and the new entry and the refusal do not change a tool of the full bundle.
+- f6887c1: The operations of the workflow builder are tools of the dev-tools MCP server.
+  
+  - `bundle-mcp` adds the module of `@procedures/workflow`, and `workflow` joins `mcpNamespaces`. The server gets these tools: `workflow.create`, one tool for each operation of the table `OPERATIONS`, and `workflow.check`.
+  - Each workflow tool is read only: it gives a new document and stores nothing. Its catalog is the tool list of the call.
+  - `@procedures/workflow` gives each input field a description. The new export `FIELD_DESCRIPTIONS` holds the texts for the fields of the core table.
+  - The new parity test of `mcp-dev-tools` fails when an operation of the builder has no procedure, no tool or no pin in the snapshots.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- f6887c1: `workflow.outputChoices` is a new procedure and a new tool of the dev-tools MCP server. It takes `{ doc, at }` and gives the values of other jobs that `workflow.takeOutput` can write at the path. Each choice has the `label` that `takeOutput` takes. The right `workflows.read` of `@procedures/apps` permits it, because it changes nothing.
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [3850c2e]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [333fc00]
+- Updated dependencies [6d09833]
+- Updated dependencies [92e9dd3]
+- Updated dependencies [0050a3b]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [d420311]
+- Updated dependencies [333fc00]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+  - @procedures/compiler@0.74.0
+  - @procedures/client@0.74.0
+  - @procedures/bundle-mcp@0.74.0
+  - @procedures/pnpm@0.74.0
+  - @procedures/fs@0.74.0
+  - @procedures/mcp-server@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

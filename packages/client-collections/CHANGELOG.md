@@ -1,5 +1,90 @@
 # @procedures/collections
 
+## 0.74.0
+
+### Patch Changes
+
+- 333fc00: A `Date` in the type of a function has a JSON form: the codec `date`.
+  
+  - The decision: a `Date` is a text in the format `date-time` (ISO 8601, RFC 3339), not epoch milliseconds. It is the form that `JSON.stringify` gives, and the schema checks the calendar. An input has the offset `Z` or a numeric offset, and the loader makes a `Date` of the instant. An output is in UTC with milliseconds, as `toISOString()` gives it. A `Date` that is not valid or past the year 9999 has no text, so the check of the output fails.
+  - `ExportsCodec` has the new member `"date"`. The generator gives the codec to a `Date` in an input and in an output, also in a list, a record and a union. A function that took a `Date` has a procedure now, and an export with another reason for its exemption keeps it.
+  - `collections.dateCompare` compares two dates that come as texts.
+  - `sqlite.quarantine` takes its option `now` as a text. The wrap marks the procedure as destructive and not idempotent. A host with a root refuses it, because its option `folder` can name any folder.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 333fc00: An `Iterable` input takes a list or a handle of an iterable class of the package.
+  
+  - The generator gives a parameter of an `Iterable` type the schema `anyOf`: first the handle of each iterable class of the package, then the list. When the type of the items holds a type parameter, the input takes each iterable class. Else the class must agree with the type of the items.
+  - The loader gets an object from the handle scope only for a value with the form of a handle. Before, a procedure with a handle input needed a scope also for a call with a list.
+  - A procedure with such an input stays an operator of sub-programs. The operator takes only the list, because a sub-program has no handle scope.
+  - `@procedures/collections`: `collections.toArray`, `collect`, `count`, `reduce` and the other functions of an iterable take the handle that `collections.range` or a constructor of a collection gives. Their effects now read the scope `handles`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature, and a list input works as before.
+- 613eae8: Four packages take `@mark1russell7/collections` `^0.12.6`, the range of the other packages: `@procedures/client` and `@procedures/mongo` (before: `^0.10.0`), `@procedures/fs` (before: `^0.11.1`) and `@procedures/dag` (before: `^0.11.3`). An install of these packages thus has one version of the library from them. The timer of a cache with a time to live does not keep a Node.js process alive (0.11.6), and the error of an event listener is a log record of OpenTelemetry (0.12.6).
+  
+  The manifest of `@procedures/dag` comes from 0.12.6. Its procedures and their schemas are equal. The README of `@procedures/collections` tells why storage, overlay and undo stay in that package.
+  
+  PATCH: a dependency update with no change of the API of these packages.
+- 333fc00: A record handle takes two forms in an input: a handle or the inline object. The inline object is the record with a sub-program for each function field. Before, a record that no pure factory gives was a handle only, so the inline form was dropped, for example the record `Handler` of a package with effects that are not pure.
+  
+  - The input schema of such a record is `anyOf` a handle or the inline object. The handle stays the first member. An output stays a handle only.
+  - The loader opens each form. A value with the one key `handle` comes from the handle scope of the caller. Any other object is the inline form, and its sub-programs become functions. An inline record with its own field `handle` is no longer read as a handle.
+  - The generator gives no inline form in three cases: the input names more than one record, another member of the input has a sub-program, or the record is not JSON in an input.
+  - The manifests of `@procedures/collections` and `@procedures/collections-summary-tree` are written again. Each procedure that takes a record accepts the inline form too, and no procedure changes its output. The manifests grow, because each use of a generic record has its own definition.
+  
+  PATCH for each package: before 1.0.0, a backward-compatible feature raises PATCH. Each input accepts more values than before, and no value that was accepted is refused.
+- 20898a9: `SignalDbStorage` takes a collection of SignalDB 1 (`^1.8.1`) or SignalDB 2 (`^2.0.1`). The writes of SignalDB 2 give promises, and the storage waits for them. The observers get the changes of one id in their order, also when the app writes during a write of the storage. With SignalDB 1, a write that the app makes during the last read of the first load is not lost.
+  
+  Breaking for the types: `SignalDbCollection` is now an interface with the members that the storage uses, not the class `Collection` of SignalDB 1. A `Collection` of the two versions fits it. Code that reads other members through `SignalDbCollection` must use the type `Collection` of `@signaldb/core`.
+  
+  `@procedures/collections` has the new function `valuesEqual(a, b)`: it compares two JSON values by their content.
+- 20898a9: More functions of the libraries are procedures.
+  
+  - `@procedures/collections`: the functions of a lazy sequence (`map`, `filter`, `flatMap`, `take`, `skip`, `chunk`, `window`, `zip` and the others), `toMap`, `ttlCache`, `lruCache` and `hasCapability`. A sequence gives a list of at most 100,000 items.
+  - `@procedures/collections-summary-tree`: `leaves`.
+  - `@procedures/cue`: `resolveFeatures`.
+  - `@procedures/optional`: `filter` and `tryCatch`. The error of `tryCatch` is a record with no stack.
+  - `@procedures/service`: `quotaStep`.
+  - `@procedures/sqlite`: `ensureProjection`, `listRecoveries` and `sqliteFault`. A host with a root refuses the first two.
+  - `@procedures/text`: `text.lines.textLines`, `text.redact.findSecretShapes`, `text.redact.findSecretShapesInValue` and `text.redact.redactSecretShapes`.
+  - `@procedures/bundle-mcp`: the list of the tools does not change. `mcpExclude` names the three new procedures of `@procedures/sqlite`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. No export goes or changes its type.
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [3850c2e]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [333fc00]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+  - @procedures/compiler@0.74.0
+  - @procedures/client@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

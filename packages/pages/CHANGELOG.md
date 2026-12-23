@@ -1,5 +1,100 @@
 # @procedures/pages
 
+## 0.74.0
+
+### Patch Changes
+
+- 908a648: A file reference that any document can hold, and the read of the file through the document.
+  
+  - A document of any type holds a stored file as the value `{ "$file": <id> }`, with the optional fields `type` and `name`. `findMediaRefs` examines each reference of a document, and `mediaRefAt` gives the reference at a JSON Pointer.
+  - The new option `holders` of `createMediaModule` gives a holder for each kind of document. With it, the module has the read procedure `media.ref.read` in place of `media.read`. A reader gets the bytes only through a document that references the file, with the rights of that document.
+  - Each call of `media.ref.read` gives a span, a point of `procedures.media.duration`, and a log record for a failure.
+  - `pages.change` refuses a bad file reference in the props or the rows of a block. `pageMediaHolder` of `@procedures/pages` gives the holder of the pages.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 333fc00: One home for the telemetry wrapper of a package of procedures.
+  
+  - The new entry `@procedures/client/observed` has `createProcedureTelemetry`, `errorTypeOf`, `OBSERVED_ATTRIBUTES` and `OBSERVED_DURATION_BUCKETS`. It gives a span, a duration point and a log record for each call.
+  - The packages `apps`, `pages` and `workflow` each had a copy of `observed`. They now call the new entry. Their names, their metrics and their attributes stay the same.
+  - A failed call of `pages` now has an exception event with the type of the error only. The event had the message and the stack of the error before. The status of a failed call of `apps` now has the type of the error as its message.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 5034113: Two procedures for chart documents: `charts.check` and `charts.propose`.
+  
+  - `charts.check` gives the result of `checkChart` of `@mark1russell7/splay/chart`: the chart, or the path of its first bad field. With a catalog of the host, it also checks the viewer and its options.
+  - `charts.propose` gives the result of `proposeCharts`: the charts that fit the fields of a source, the best first.
+  - Each call has a span, a point of `procedures.pages.duration` and a log record for a failure.
+  - In `@procedures/apps`, the two procedures need the right `pages.read`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 333fc00: A store of the pages on a datastore, in the new entry `@procedures/pages/datastore`.
+  
+  - `withPageTable` adds the table of the page documents to a catalog. Each page, version document and proposal document is one row of it.
+  - `datastorePageStore` gives a `PageStore` on a datastore of `@procedures/datastore`. A commit is one write of the datastore with the row versions that it read.
+  - `addPage` writes a new page and the document of its first version.
+  - The contract tests of a `PageStore` run on the memory store of the tests and on a datastore with the memory and the SQLite adapters.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- cb2cc5e: A draw reads only the procedures that its caller can call.
+  
+  - `pages.draw` applies the expose rule of the server to each source of the kind `procedure`, before the cache. A closed procedure gives the failure `REFUSED`, and its block shows the reason with no rows.
+  - `pages.read` withholds the same bindings and actions. `components.draw` gives a problem at `/binding/source/name`.
+  - The span of `pages.draw` has the count of the refused reads in `procedures.pages.refused`.
+  
+  Before this change, a source with `cached: true` and an adapter of `components.draw` did not go through the rule.
+  
+  A patch: a server with no expose rule keeps its behavior.
+- 177e0b6: `pages.read` hides each text of a page that names a workspace that the reader or the page cannot read.
+  
+  - The title, the tab labels, the title and note of a block, and the label and icon of an action get the marker `HIDDEN_TEXT`.
+  - The props and rows of a block, and the initial value and schema of a state field, get the marker `HIDDEN_VALUE`.
+  - The value of a `set` action gets `HIDDEN_ARGUMENTS`. A binding with such a text is withheld.
+  - The note and the words of an open proposal get `HIDDEN_TEXT`.
+  - Each marker has an entry in `withheld` with its JSON Pointer. The words name no workspace.
+  - `pages.change` refuses a change with a marker in any place, and a proposal note that is a marker.
+  - The function `workspaces` of a host has the time budget of the store. A stalled host gives `STORE_TIMEOUT` with the operation `workspaces`, not a held read.
+  - The new option `storeClock` sets the timer of the store budget.
+  
+  A patch: the rule for 0.x gives a PATCH for a bug fix.
+- Updated dependencies [1e99222]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [b161e9f]
+- Updated dependencies [f93ffc2]
+- Updated dependencies [20898a9]
+- Updated dependencies [954ffd3]
+- Updated dependencies [dc9420c]
+- Updated dependencies [7734263]
+- Updated dependencies [3ec54c7]
+- Updated dependencies [f6887c1]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [908a648]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [333fc00]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/access@0.74.0
+  - @procedures/client@0.74.0
+  - @procedures/datastore@0.74.0
+  - @procedures/media@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

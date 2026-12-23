@@ -274,7 +274,7 @@ if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathS
   }
   const workflow = readFileSync(join(".github", "workflows", "ci.yml"), "utf8");
   const siteBuild = (JSON.parse(readFileSync(join(".github", "site.json"), "utf8")) as { build?: string }).build ?? "";
-  const blocked = kind !== "size" ? cannotFail(workflow, "checks", "node scripts/coverage.ts") : cannotFail(workflow, "site", "@procedures/site test:e2e", siteBuild);
+  const blocked = kind !== "size" ? cannotFail(workflow, "coverage-floors", "node scripts/coverage.ts") : cannotFail(workflow, "site", "@procedures/site test:e2e", siteBuild);
   const flips = blocked ? [{ name: kind, held: false, reason: blocked }] : kind === "coverage" ? coverageFlips() : kind === "live-close" ? liveCloseFlips() : sizeFlips();
   for (const flip of flips) console.log(`${flip.held ? "HELD" : "NOT HELD"}: ${flip.name}: ${flip.reason}`);
   if (out) writeFileSync(out, `${JSON.stringify({ schema: "check-flips/1", kind, flips }, null, 2)}\n`);

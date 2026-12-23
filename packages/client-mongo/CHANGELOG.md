@@ -1,5 +1,67 @@
 # @procedures/mongo
 
+## 0.74.0
+
+### Patch Changes
+
+- dc9420c: The entry `@procedures/datastore/mongo`: an adapter that keeps the tables of a catalog in one MongoDB database, through `MongoDocumentStorage` of `@procedures/mongo`.
+  
+  - Each table is one collection. A join table and a link from one to one have a unique index with a partial filter.
+  - At its start, the adapter asks the server if it is a replica set. The capability list follows the answer: `commit`, `keys` and `feed` need a replica set.
+  - On a replica set, one transaction writes a batch over many collections, and a change stream of each table tells the writes of other programs.
+  - The contract tests pass on a single server and on a replica set. The job `mongo` of CI runs them on each topology.
+  - `@procedures/mongo` and `mongodb` are optional peer dependencies. Only the entry `./mongo` needs them.
+  
+  `@procedures/mongo` gets two exports:
+  
+  - `MongoDocumentStorage.writeInTransaction` does the sets, deletes and clears of one collection in a transaction of the caller. Thus one transaction can write many collections.
+  - `databaseHasTransactions` tells if the server of a database is a replica set or a sharded cluster.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 6d09833: `MongoDocumentStorage` gives the version of each item as a field, with the new option `versionField`.
+  
+  - Each read gives the field, for example `_version`: the number of the last write as text, or `0` for a document without a write through the storage.
+  - The change log and the answer of `patch` have the field too. So an item and its version come from one read.
+  - The field is read only. A write leaves it out, and the stored document does not have it.
+  - With the option, `set`, `setBatch` and `delete` test an expected version against that number, in one step with the write.
+  - A storage without the option does not change.
+  
+  A patch: an additive change of the server stack ships as a PATCH.
+- 613eae8: Four packages take `@mark1russell7/collections` `^0.12.6`, the range of the other packages: `@procedures/client` and `@procedures/mongo` (before: `^0.10.0`), `@procedures/fs` (before: `^0.11.1`) and `@procedures/dag` (before: `^0.11.3`). An install of these packages thus has one version of the library from them. The timer of a cache with a time to live does not keep a Node.js process alive (0.11.6), and the error of an event listener is a log record of OpenTelemetry (0.12.6).
+  
+  The manifest of `@procedures/dag` comes from 0.12.6. Its procedures and their schemas are equal. The README of `@procedures/collections` tells why storage, overlay and undo stay in that package.
+  
+  PATCH: a dependency update with no change of the API of these packages.
+- 9d401f4: The doc comments, the descriptions and the change logs use plain words in place of internal references. No API and no behavior changes.
+- 20898a9: The measured numbers in the README come from the newest nightly run. The page of the package on the site shows them with their date, their commit and a freshness limit.
+- 20898a9: The slow views of a tenant do not hold back the views of the other tenants. `ViewMaterializer` runs at most 32 passes at one time. Before, 32 tenants with slow views took each place, and all other tenants waited until a slow pass ended. Now the passes of a partition with a slow view (its last run took more than 1 s) use at most half of the places. The materializer logs each view that becomes slow. The order of the passes of one partition stays the same.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [333fc00]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+- Updated dependencies [20898a9]
+  - @procedures/client@0.74.0
+  - @procedures/collections@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

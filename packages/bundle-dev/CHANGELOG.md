@@ -1,5 +1,60 @@
 # @procedures/bundle-dev
 
+## 0.74.0
+
+### Patch Changes
+
+- 20898a9: The wraps gate is two procedures: `compiler.wraps.check` and `compiler.wraps.generate`. The new entry `@procedures/compiler/wraps/module` gives them, and `@procedures/bundle-dev` has them. The bin `procedures-wraps` is their command line, with the same output and the same exit codes. Each run gives a span, a point of the duration metric and one log record with the number of problems.
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [97ccd66]
+- Updated dependencies [20898a9]
+- Updated dependencies [3850c2e]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [333fc00]
+- Updated dependencies [fc64133]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [20898a9]
+- Updated dependencies [d420311]
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+  - @procedures/compiler@0.74.0
+  - @procedures/client@0.74.0
+  - @procedures/cli-run@0.74.0
+  - @procedures/dag@0.74.0
+  - @procedures/git@0.74.0
+  - @procedures/shell@0.74.0
+  - @procedures/pnpm@0.74.0
+  - @procedures/lib@0.74.0
+  - @procedures/fs@0.74.0
+  - @procedures/procedure@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

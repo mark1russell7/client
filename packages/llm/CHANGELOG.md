@@ -1,5 +1,50 @@
 # @procedures/llm
 
+## 0.74.0
+
+### Patch Changes
+
+- 3850c2e: Three wraps of outside APIs.
+  
+  - `llm.embed` gives one vector for each text, from the embeddings route of an OpenAI-shape API (the OpenAI API or `llama-server`). It sends the texts in batches. A module with another server sends no OpenAI key.
+  - `geo.weatherAlerts` gives the active alerts of the US National Weather Service at a point.
+  - `geo.earthquakes` gives the earthquakes around a point from the U.S. Geological Survey.
+  - The two `geo` procedures are tools of the assistant bundle.
+  - The new error code `NO_MODEL` of `LlmError` tells that `llm.embed` has no model.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 20898a9: A host can call the Anthropic API with no API key, through workload identity federation.
+  
+  - The new entry `@procedures/llm/federation` has `federatedCredential`, `googleIdentityToken` and `federationRuleFromEnv`. The credential exchanges the identity token of the host for an access token with a short life, and keeps it until one minute before its end.
+  - `createLlmModule` gets the option `credential`. With it, a request sends `authorization: Bearer` and reads no key. After an answer 401, it gets a new token one time.
+  - Each exchange gives a span and a duration. No attribute and no error message holds a token.
+  
+  A PATCH, as the rule for 0.x gives for a compatible feature. Without a `credential`, the requests do not change.
+- 9d401f4: The doc comments, the descriptions and the change logs use plain words in place of internal references. No API and no behavior changes.
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [333fc00]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+  - @procedures/json@0.74.0
+  - @procedures/http@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

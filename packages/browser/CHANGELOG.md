@@ -1,5 +1,39 @@
 # @procedures/browser
 
+## 0.74.0
+
+### Minor Changes
+
+- 20898a9: A render starts the next found browser one time when a browser makes no file. During an update, Edge ends with the exit code 0 and makes no file, though Chrome works with the same flags. The field `noFileFrom` of the result names the browser that made no file. When the two browsers fail, the error names each one and its cause.
+  
+  A browser that `executable`, `PDF_BROWSER` or `CHROME_PATH` names gets no second try. The new function `findBrowsers` gives each found browser in the order of `findBrowser`. It has the new optional option `realPath`.
+  
+  A MINOR: a new export, a new optional option and a new optional field. The calls of before keep their result.
+
+### Patch Changes
+
+- b161e9f: A table column of the type `file`: a cell holds media documents.
+  
+  - A cell of the type `file` is a list of names of media documents. The datastore refuses each other value.
+  - The procedures `datastore.file.list` and `datastore.file.read` give the files of a cell and their bytes. The rights of a file are the rights of its row. The host gives them with the new option `files` of `createDatastoreModule`.
+  - The new entry `@procedures/datastore/file-cell` is the client part: the upload after a drop, the value of the cell, the read of a file, and the types that a page can open.
+  - The store of `@procedures/media/store` has the method `open`. It gives the status of a document to a host with no owner token.
+  - `@procedures/browser` exports `CdpConnection`, for a test that drops a file or clicks.
+  - The right `tables.read` of an app permits the two new procedures.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 20898a9: New: `launchChromium(chromium, options)` starts the bundled Chromium of Playwright, then the browser of the system. When no browser starts, its `BrowserLaunchError` names the build that Playwright wants, the installed builds and the system browser. `chromiumBuilds` and `playwrightBrowsersFolder` give the parts of that answer.
+- 20898a9: `renderScreenshot` and `renderScreenshotBytes` give the page the width that `size` asks for. Before, the flag `--window-size` set the size, and a page of 390 px had the layout of approximately 500 px, because the window of a browser has a minimum width. The size comes from the Chrome DevTools Protocol, as for `session.screenshot`.
+  
+  New, with the old behavior as the default: the option `launcher` of a screenshot, the options `budget` and `errorPage` of `session.screenshot`, and one command span for each browser of a session. A session keeps the scale of the flag `--force-device-scale-factor`. `@procedures/shell/command` exports `startCommandSpan` for a program that a package starts with `spawnProgram`.
+  
+  Deprecated: `screenshotArgs`, and the option `runner` of a screenshot. With `runner`, the flags still set the size.
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+  - @procedures/shell@0.74.0
+  - @procedures/http@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes

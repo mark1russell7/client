@@ -1,5 +1,54 @@
 # @procedures/access
 
+## 0.74.0
+
+### Minor Changes
+
+- 1e99222: The entry `./workspaces` has custom roles. A model can have `memberRoles`. Each role is a name for a set of rights, in one workspace or in each workspace. A role can include other roles. The roles `owner`, `member` and `reader` are built in, and they keep their rights. A model with no `memberRoles` gives the same decisions as before.
+  
+  `modelProblems` refuses an unknown right and a loop of inclusions. It also refuses a member whose role does not apply in the workspace. The new functions are `rolesOf`, `roleApplies`, `roleRights`, `roleGives` and `roleProblems`. The new constant is `DEFAULT_ROLES`, and the new types are `Role` and `BuiltInRole`.
+  
+  Only a member with the role `owner` can change members and grants. A custom role with `admin` or `share` cannot confirm a change, so it cannot make an owner. In `peopleView`, `canAdmin` and `canShare` are true only for an owner. `explainRight` and `recordLists` use the rights of custom roles.
+  
+  A MINOR, as the rule for 0.x gives for a breaking change. The type `MemberRole` is the id of any role, and not only one of the three built-in names. Code that reads `ROLE_RIGHTS` with a `MemberRole` as its key must use `roleRights`.
+
+### Patch Changes
+
+- 333fc00: The changes of members and grants as typed records and as procedures.
+  
+  - The entry `@procedures/access/workspaces` gets `checkChange`, `applyChange`, `explainRight`, `peopleView` and `changeEvent`.
+  - The guard needs `admin` for a member and `share` for a grant. It refuses a raise of the own role and a change with no passkey step-up of an owner.
+  - The guard refuses a change that gives the model a new problem. Thus no change removes the last owner of a workspace.
+  - The root entry gets `peopleProcedures`, the procedures `access.people.*` of a store that the host gives, and `createPeopleModule`, their module.
+  - The procedure `explain` refuses a workspace that the caller does not read.
+  - Each change is a span, a count, a duration and an event with its `traceparent`. A refusal is a log record.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 4395c07: Add pipelines of workspaces to the entry `./workspaces`. A pipeline has the stages of the work and the moves between them through a join. The new functions are `pipelineFindings`, `pipelineTable`, `pipelineMove`, `pipelinePlan` and `withPipelinePlan`. Add the procedures `access.pipeline.check`, `access.pipeline.plan` and `access.pipeline.move`, with the entries `./module` and `./register`.
+- 333fc00: The add-on `@procedures/access/workspaces` has the policy of the scopes of single records.
+  
+  The new exports are `RECORD_POLICY`, `recordAccess`, `recordLists`, the scope helpers (`recordScope`, `homeOfScope`) and the state of a record grant (`recordGrantState`, `recordGrantWaitsFor`).
+- Updated dependencies [333fc00]
+- Updated dependencies [20898a9]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [f6887c1]
+- Updated dependencies [20898a9]
+- Updated dependencies [4395c07]
+- Updated dependencies [4395c07]
+- Updated dependencies [20898a9]
+- Updated dependencies [c8c697b]
+- Updated dependencies [20898a9]
+- Updated dependencies [613eae8]
+- Updated dependencies [333fc00]
+- Updated dependencies [018ab2b]
+- Updated dependencies [9d401f4]
+- Updated dependencies [37bdbf0]
+- Updated dependencies [e3af251]
+- Updated dependencies [9b66de8]
+- Updated dependencies [d420311]
+  - @procedures/client@0.74.0
+
 ## 0.73.0
 
 ### Patch Changes
