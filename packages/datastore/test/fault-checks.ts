@@ -1,14 +1,17 @@
 /**
  * The checks of an SQL store behind faults of its connections. The store of the test has the faults, and the adapter `direct`
  * reads the same tables with no fault. The tests with an engine in memory and the tests with a real server use the same checks.
+ * The last part has the checks of the stores of keys, files, documents and graphs, whose faults come at each call.
  */
 
+import { faultPlan, faultPlanOf, type FaultPlan } from "@mark1russell7/rigor-chaos";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { expect } from "vitest";
 import { applyChanges, schemaAlgebra, type Catalog, type SchemaChange } from "../src/catalog/index.js";
 import { openDatastore, StoreFault, type Datastore, type StoreAdapter } from "../src/contract/index.js";
 import { CONTRACT_CATALOG, PEOPLE, TASKS } from "../src/testing/fixtures.js";
+import { STORE_SECRET } from "./faulty-adapter.js";
 
 /** One batch of writes. A task and its owner are in one batch, so a half batch breaks a link. */
 export interface FaultBatch {
@@ -100,4 +103,51 @@ export async function checkFaultyChange(store: Datastore<SchemaChange>, directWi
   await after.collection("plants").set("x", { id: "x", values: {} });
   await adapter.close();
   return faults;
+}
+
+/** This function gives a plan that stops about one call of five. Each call to the store is one connection of the plan. */
+export function callPlan(seed: number): FaultPlan {
+  const plan = faultPlan({ connections: 400, perConnection: 1, kinds: { cut: 1, reset: 1, delay: 8 }, within: { frame: 1 }, ranges: { delayMs: [1, 1], delayForMs: [1, 1] } }, seed);
+  // A delay changes nothing here: the calls of a test come one after the other.
+  return faultPlanOf(plan.faults.filter(({ kind }) => kind !== "delay"));
+}
+
+/** What occurred in some writes: the success answers, the faults that changed nothing, and the faults that lost only the answer. */
+export interface Counts {
+  done: number;
+  none: number;
+  kept: number;
+}
+
+/**
+ * This function does one write, and compares the store with the state before it and with the state that the write must give. The
+ * error of a fault tells the truth, and it has no text of the store.
+ */
+export async function checkWrite<S>(count: Counts, state: () => Promise<S>, wanted: (before: S) => S, call: () => Promise<unknown>): Promise<void> {
+  const before = await state();
+  const answer = await call().then(() => "ok" as const, (error: unknown) => error);
+  const after = await state();
+  if (answer === "ok") {
+    count.done++;
+    expect(after).toEqual(wanted(before));
+    return;
+  }
+  expect(answer).toBeInstanceOf(StoreFault);
+  const { changed, retryable, message } = answer as StoreFault;
+  expect(message).not.toContain(STORE_SECRET);
+  expect(retryable).toBe(changed === "nothing");
+  if (changed === "nothing" || canonicalJson(after) === canonicalJson(before)) {
+    count.none++;
+    expect(after).toEqual(before);
+  } else {
+    count.kept++;
+    expect(after).toEqual(wanted(before));
+  }
+}
+
+/** This function reads through the faults, and gives the answer or the fault of a read. */
+export async function checkRead<T, S = Datastore>(read: (store: S) => Promise<T>, faulty: S, clean: S): Promise<void> {
+  const answer = await read(faulty).catch((error: unknown) => error);
+  if (answer instanceof Error) expect(answer).toMatchObject({ name: "StoreFault", work: "read", changed: "nothing", retryable: true });
+  else expect(answer).toEqual(await read(clean));
 }
