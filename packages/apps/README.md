@@ -86,10 +86,12 @@ A power gets a line when one real app needs it. Import and export waits for its 
 
 An app calls typed procedures of the platform. `APP_FAMILIES` is the one list of these procedures, and it gives the right that each procedure needs. A right has the form `<family>.<level>`.
 
+The list and the check of a call are in the entry `@procedures/access/app-rights`. This package exports them too, and it has no copy.
+
 | Family | Rights | Procedures |
 | --- | --- | --- |
 | `tables` | `tables.read`, `tables.write`, `tables.manage` | the procedures `datastore.*` for tables and rows |
-| `workflows` | `workflows.read`, `workflows.write` | the procedures `workflow.*` of `@procedures/workflow` |
+| `workflows` | `workflows.read`, `workflows.write` | the procedures `workflow.*` of `@procedures/workflow`, and the procedures `workflows.*` of a host for its saved workflows |
 | `pages` | `pages.read`, `pages.write` | the procedures `components.*`, `charts.*` and `pages.*` of `@procedures/pages` |
 | `apps` | `apps.read` | the procedures `apps.*` of this package |
 
@@ -107,7 +109,8 @@ permitsProcedure(rights, "datastore.rowSave"); // false, also when the caller is
 ```
 
 - No right gives another right: `tables.write` does not give `tables.read`.
-- A procedure outside the families is refused, also with each right.
+- A procedure outside the families is refused, also with each right. `refusalOfCall` gives the reason in words.
+- A host that opens only some procedures gives their names. See the README of `@procedures/access`.
 - `datastore.capabilities` needs `tables.read`. `pages.read` and `pages.draw` need `pages.read`, and `pages.change` needs `pages.write`.
 - These functions only calculate. The host gives the rights of the caller, and the host refuses the call.
 

@@ -13,8 +13,7 @@ import { createPagesModule, procedureSource, type PageSource, type PagesStoreOpt
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
-import { APP_RIGHTS, rightOfProcedure } from "./families.js";
-import { exposeOfRights, rightsOfCall } from "./rights.js";
+import { APP_RIGHTS, exposeOfRights, rightOfProcedure, rightsOfCall } from "./families.js";
 
 /** A value of a row. An app with no right to the tables must not get it. */
 const SECRET = "row-5d21";

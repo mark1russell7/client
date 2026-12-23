@@ -187,6 +187,23 @@ workspaceSubject: dist/workspaces/policy.d.ts#workspaceSubject
 writable: dist/workspaces/checks.d.ts#writable
 writeChoices: dist/workspaces/checks.d.ts#writeChoices
 
+## ./app-rights (dist/app-rights.d.ts): names
+
+APP_FAMILIES: dist/app-rights.d.ts#APP_FAMILIES
+APP_RIGHTS: dist/app-rights.d.ts#APP_RIGHTS
+AppFamily: dist/app-rights.d.ts#AppFamily
+AppProcedure: dist/app-rights.d.ts#AppProcedure
+AppRightsNeeds: dist/app-rights.d.ts#AppRightsNeeds
+WAITING_FAMILIES: dist/app-rights.d.ts#WAITING_FAMILIES
+exposeOfRights: dist/app-rights.d.ts#exposeOfRights
+permitsProcedure: dist/app-rights.d.ts#permitsProcedure
+proceduresOfRights: dist/app-rights.d.ts#proceduresOfRights
+readRights: dist/app-rights.d.ts#readRights
+refusalOfCall: dist/app-rights.d.ts#refusalOfCall
+rightOfProcedure: dist/app-rights.d.ts#rightOfProcedure
+rightsOfCall: dist/app-rights.d.ts#rightsOfCall
+rightsOfProcedures: dist/app-rights.d.ts#rightsOfProcedures
+
 ## ./module (dist/module.d.ts): names
 
 PEOPLE_MODULE_NAME: dist/module.d.ts#PEOPLE_MODULE_NAME
@@ -309,6 +326,57 @@ export declare function accessWriteGuard(options: AccessWriteGuardOptions): Coll
 
 ### dist/admit.d.ts#subjectOf
 export declare function subjectOf(principal: Principal | undefined, options?: SubjectOfOptions): AccessSubject;
+
+### dist/app-rights.d.ts#APP_FAMILIES
+export declare const APP_FAMILIES: readonly AppFamily[];
+
+### dist/app-rights.d.ts#APP_RIGHTS
+export declare const APP_RIGHTS: readonly string[];
+
+### dist/app-rights.d.ts#AppFamily
+export interface AppFamily {
+    readonly name: string;
+    readonly title: string;
+    readonly procedures: readonly AppProcedure[];
+}
+
+### dist/app-rights.d.ts#AppProcedure
+export interface AppProcedure {
+    readonly name: string;
+    readonly right: string;
+}
+
+### dist/app-rights.d.ts#AppRightsNeeds
+export interface AppRightsNeeds {
+    readonly rights?: readonly string[] | undefined;
+}
+
+### dist/app-rights.d.ts#WAITING_FAMILIES
+export declare const WAITING_FAMILIES: readonly string[];
+
+### dist/app-rights.d.ts#exposeOfRights
+export declare function exposeOfRights(rights: readonly string[]): (path: ProcedurePath) => boolean;
+
+### dist/app-rights.d.ts#permitsProcedure
+export declare function permitsProcedure(rights: readonly string[], procedure: string): boolean;
+
+### dist/app-rights.d.ts#proceduresOfRights
+export declare function proceduresOfRights(rights: readonly string[]): string[];
+
+### dist/app-rights.d.ts#readRights
+export declare function readRights(rights: readonly string[]): string[];
+
+### dist/app-rights.d.ts#refusalOfCall
+export declare function refusalOfCall(rights: readonly string[], procedure: string, open?: ReadonlySet<string>): string | undefined;
+
+### dist/app-rights.d.ts#rightOfProcedure
+export declare function rightOfProcedure(procedure: string): string | undefined;
+
+### dist/app-rights.d.ts#rightsOfCall
+export declare function rightsOfCall(needs: AppRightsNeeds, callerRights: readonly string[]): string[];
+
+### dist/app-rights.d.ts#rightsOfProcedures
+export declare function rightsOfProcedures(procedures: Iterable<string>): string[];
 
 ### dist/module.d.ts#PEOPLE_MODULE_NAME
 export declare const PEOPLE_MODULE_NAME = "@procedures/access/people";

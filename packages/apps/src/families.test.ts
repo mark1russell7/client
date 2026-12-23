@@ -8,7 +8,7 @@ import { datastoreModule } from "@procedures/datastore";
 import { pagesModule } from "@procedures/pages";
 import { workflowModule } from "@procedures/workflow";
 import { describe, expect, it } from "vitest";
-import { APP_FAMILIES, APP_RIGHTS, rightOfProcedure, servedFamilies, WAITING_FAMILIES } from "./families.js";
+import { APP_FAMILIES, APP_RIGHTS, readRights, rightOfProcedure, servedFamilies, WAITING_FAMILIES } from "./families.js";
 import { appsModule } from "./module.js";
 import { OPERATION_PATTERN } from "./schema.js";
 
@@ -85,11 +85,22 @@ describe("APP_FAMILIES", () => {
   });
 
   it.each([
-    ["workflows", workflowModule],
     ["pages", pagesModule],
     ["apps", appsModule],
   ])("names each procedure of the package of the family %s, and no other one", (family, module) => {
     expect([...namesOf(family)].sort()).toEqual(keysOf(module).sort());
+  });
+
+  it("names each procedure of @procedures/workflow, and those that the host makes for its saved workflows", () => {
+    const host = ["workflows.list", "workflows.read", "workflows.readRun", "workflows.save", "workflows.remove", "workflows.run"];
+    expect([...namesOf("workflows")].sort()).toEqual([...keysOf(workflowModule), ...host].sort());
+  });
+
+  it("gives a right that only reads to no procedure whose package declares a write", () => {
+    const procedures = [datastoreModule, pagesModule, workflowModule, appsModule].flatMap((module) => module.procedures);
+    const writers = procedures.filter((procedure) => (procedure.metadata.effects?.writes ?? []).length > 0).map((procedure) => procedure.path.join("."));
+    expect(writers).toContain("pages.change");
+    for (const name of writers) expect(readRights([rightOfProcedure(name)!])).toEqual([]);
   });
 
   it("names each procedure of @procedures/datastore. The host makes the other procedures of the tables", () => {
@@ -102,7 +113,7 @@ describe("servedFamilies", () => {
     const families = servedFamilies(describeRegistry(createRegistry(workflowModule)).procedures);
     expect(families.map((family) => family.name)).toEqual(APP_FAMILIES.map((family) => family.name));
     const workflows = families.find((family) => family.name === "workflows")!;
-    for (const procedure of workflows.procedures) {
+    for (const procedure of workflows.procedures.filter((one) => one.name.startsWith("workflow."))) {
       expect(procedure.served).toBe(true);
       expect(procedure.description).not.toBe("");
       expect(procedure.input).toMatchObject({ type: "object" });
