@@ -119,7 +119,7 @@ export const mcpNamespaces: readonly string[] = [
  *   `docker.push` can carry an image out to any registry (roadmap R41);
  * - `mongo.watch` is a stream without an end, `mongo.documents.bulk` and `sqlite.transaction`
  *   change data in bulk, and `sqlite.migrate` and `sqlite.backup` change or copy the database
- *   file (roadmap R44);
+ *   file (roadmap R44). `mongo.collections.moveSequence` is a step of an operator with all processes stopped;
  * - `sqlite.clearDatabase` drops each table of a database, `sqlite.snapshot` replaces the file
  *   at its path, and `sqlite.quarantine` moves the file into a quarantine folder.
  *   `sqlite.ensureProjection` drops the tables of a projection with an old version;
@@ -162,6 +162,7 @@ export const mcpExclude: readonly string[] = [
   "sqlite.ensureProjection",
   "sqlite.listRecoveries",
   "sqlite.sqliteFault",
+  "mongo.collections.moveSequence",
   "mongo.documents.bulk",
   "mongo.watch",
   "vitest.watch",
