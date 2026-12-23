@@ -18,9 +18,17 @@
         "kind": "object-output",
         "reason": "Its result holds a `URL`. JSON cannot carry it."
       },
+      "decideTransparency": {
+        "kind": "object-output",
+        "reason": "Its result holds a `URL`. JSON cannot carry it."
+      },
       "defineProbe": {
         "kind": "object-input",
         "reason": "It takes a probe, an object with methods."
+      },
+      "diagnosisPort": {
+        "kind": "object-output",
+        "reason": "It takes a clock and gives a recovery port, an object with methods for a service."
       },
       "domainQuery": {
         "kind": "object-input",
@@ -92,6 +100,14 @@
       "tlsProbe": {
         "kind": "object-output",
         "reason": "It gives a probe, an object with methods. The HTTP probe of netdiag.visitTarget gives the same fact."
+      },
+      "transparencyProbe": {
+        "kind": "callback",
+        "reason": "It takes the function that sends the request to the search service of the logs."
+      },
+      "transparencyQuery": {
+        "kind": "object-output",
+        "reason": "Its result is a `URL`. JSON cannot carry it."
       },
       "visitTarget": {
         "kind": "hand-written",

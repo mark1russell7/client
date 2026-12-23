@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/netdiag",
-  "version": "0.73.0",
+  "version": "0.74.0",
   "description": "The functions of @mark1russell7/netdiag as procedures, made from its types: the cause of a network fault from typed facts, the next probe, the scope of a probe, and a visit of a target that you name, as typed calls, MCP tools and CLI commands.",
   "keywords": [
     "network",

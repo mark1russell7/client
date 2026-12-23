@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/netdiag 0.13.4, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/netdiag 0.13.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/netdiag",
-  "version": "0.13.4",
+  "version": "0.13.6",
   "entry": "./tools",
   "namespace": [
     "netdiag",
@@ -150,7 +150,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "address": {
-          "type": "string"
+          "type": "string",
+          "description": "The IP address of the target."
         },
         "outcome": {
           "enum": [
@@ -158,7 +159,8 @@ export const manifest: ExportsManifest = {
             "none",
             "reply",
             "unreachable"
-          ]
+          ],
+          "description": "The outcome: `reply`, `none`, `unreachable` or `error`."
         },
         "sent": {
           "type": "number",
@@ -289,7 +291,8 @@ export const manifest: ExportsManifest = {
             "none",
             "reply",
             "too-big"
-          ]
+          ],
+          "description": "The result: `reply`, `too-big`, `none` or `error`."
         },
         "mtu": {
           "type": "number",
@@ -341,7 +344,8 @@ export const manifest: ExportsManifest = {
             "captured",
             "error",
             "none"
-          ]
+          ],
+          "description": "The outcome: `captured`, `none` or `error`."
         },
         "epoch": {
           "type": "string",
@@ -375,7 +379,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "address": {
-          "type": "string"
+          "type": "string",
+          "description": "The IP address of the target."
         },
         "outcome": {
           "enum": [
@@ -394,7 +399,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ReportHop"
-          }
+          },
+          "description": "The hops in the order of their TTL."
         },
         "detail": {
           "type": "string",
@@ -412,16 +418,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "address": {
-          "type": "string"
+          "type": "string",
+          "description": "The IP address of the server."
         },
         "port": {
-          "type": "number"
+          "type": "number",
+          "description": "The port of the server."
         },
         "protocol": {
           "enum": [
             "tcp",
             "udp"
-          ]
+          ],
+          "description": "The transport protocol of the test."
         },
         "reverse": {
           "type": "boolean",
@@ -441,7 +450,8 @@ export const manifest: ExportsManifest = {
             "error",
             "measured",
             "refused"
-          ]
+          ],
+          "description": "The outcome: `measured`, `refused`, `busy` or `error`."
         },
         "sentBitsPerSecond": {
           "type": "number",
@@ -452,10 +462,12 @@ export const manifest: ExportsManifest = {
           "description": "The rate of the receiver over the test, in bits per second. A UDP report before iperf3 3.10 does not have it."
         },
         "sentBytes": {
-          "type": "number"
+          "type": "number",
+          "description": "The bytes that the sender sent."
         },
         "receivedBytes": {
-          "type": "number"
+          "type": "number",
+          "description": "The bytes that the receiver got."
         },
         "retransmits": {
           "type": "number",
@@ -500,7 +512,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "address": {
-          "type": "string"
+          "type": "string",
+          "description": "The IP address of the target."
         },
         "outcome": {
           "enum": [
@@ -508,7 +521,8 @@ export const manifest: ExportsManifest = {
             "reached",
             "stopped",
             "unreachable"
-          ]
+          ],
+          "description": "The outcome: `reached`, `stopped`, `unreachable` or `error`."
         },
         "maxHops": {
           "type": "number",
@@ -556,7 +570,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "ttl": {
-          "type": "number"
+          "type": "number",
+          "description": "The TTL (IPv4) or the hop limit (IPv6) of the probes, from 1."
         },
         "address": {
           "type": "string",
@@ -601,10 +616,12 @@ export const manifest: ExportsManifest = {
           "description": "The end of the interval, in milliseconds from the start of the test."
         },
         "bytes": {
-          "type": "number"
+          "type": "number",
+          "description": "The bytes of the interval."
         },
         "bitsPerSecond": {
-          "type": "number"
+          "type": "number",
+          "description": "The rate of the interval, in bits per second."
         },
         "retransmits": {
           "type": "number",
@@ -634,23 +651,27 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "command": {
-          "type": "string"
+          "type": "string",
+          "description": "The program."
         },
         "args": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The arguments of the program."
         },
         "timeoutMs": {
-          "type": "number"
+          "type": "number",
+          "description": "The time limit, in milliseconds."
         },
         "env": {
           "type": "object",
           "properties": {},
           "additionalProperties": {
             "type": "string"
-          }
+          },
+          "description": "The environment variables to add."
         }
       },
       "required": [

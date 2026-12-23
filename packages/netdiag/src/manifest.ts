@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/netdiag 0.13.4, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/netdiag 0.13.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/netdiag",
-  "version": "0.13.4",
+  "version": "0.13.6",
   "entry": ".",
   "namespace": [
     "netdiag"
@@ -118,7 +118,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "action": {
-          "$ref": "#/$defs/Action"
+          "$ref": "#/$defs/Action",
+          "description": "The action with the least expected cost."
         },
         "confidence": {
           "type": "number",
@@ -203,16 +204,19 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Reach"
-          }
+          },
+          "description": "The reaches that the rule applies to."
         },
         "degrees": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The ids of the degrees that the rule applies to."
         },
         "action": {
-          "$ref": "#/$defs/Action"
+          "$ref": "#/$defs/Action",
+          "description": "The action for these variants."
         },
         "harmful": {
           "type": "array",
@@ -291,6 +295,11 @@ export const manifest: ExportsManifest = {
         "inner"
       ]
     },
+    "Attributes": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {}
+    },
     "BandwidthEstimate": {
       "type": "object",
       "properties": {
@@ -347,6 +356,33 @@ export const manifest: ExportsManifest = {
         "variant": {
           "type": "number",
           "description": "The temperature of the share of each variant in its cause: its reach and its degree."
+        },
+        "scale": {
+          "type": "object",
+          "properties": {
+            "none": {
+              "$ref": "#/$defs/KindScale"
+            },
+            "retry": {
+              "$ref": "#/$defs/KindScale"
+            },
+            "back-off": {
+              "$ref": "#/$defs/KindScale"
+            },
+            "change-path": {
+              "$ref": "#/$defs/KindScale"
+            },
+            "change-copy": {
+              "$ref": "#/$defs/KindScale"
+            },
+            "wait-network": {
+              "$ref": "#/$defs/KindScale"
+            },
+            "stop": {
+              "$ref": "#/$defs/KindScale"
+            }
+          },
+          "description": "The scale of each kind of action. The map applies the scales to the probability of each kind after the temperatures."
         }
       },
       "required": [
@@ -483,19 +519,22 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "probability": {
-          "type": "number"
+          "type": "number",
+          "description": "The probability of the cause."
         },
         "reaches": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ReachShare"
-          }
+          },
+          "description": "The probability of each reach."
         },
         "degrees": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/DegreeShare"
-          }
+          },
+          "description": "The probability of each degree."
         },
         "variants": {
           "type": "array",
@@ -575,14 +614,16 @@ export const manifest: ExportsManifest = {
             "shared",
             "target",
             "upstream"
-          ]
+          ],
+          "description": "The reach of the variant."
         },
         "degree": {
           "type": "string",
           "description": "The degree of the variant. Only a fault with degrees has it."
         },
         "probability": {
-          "type": "number"
+          "type": "number",
+          "description": "The probability of the variant."
         }
       },
       "required": [
@@ -593,13 +634,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "address": {
-          "type": "string"
+          "type": "string",
+          "description": "The address of the network."
         },
         "prefix": {
-          "type": "number"
+          "type": "number",
+          "description": "The length of the prefix, in bits."
         },
         "family": {
-          "$ref": "#/$defs/AddressFamily"
+          "$ref": "#/$defs/AddressFamily",
+          "description": "The address family."
         }
       },
       "required": [
@@ -769,10 +813,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "degree": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the degree."
         },
         "probability": {
-          "type": "number"
+          "type": "number",
+          "description": "The probability of the degree."
         }
       },
       "required": [
@@ -788,16 +834,20 @@ export const manifest: ExportsManifest = {
           "description": "The number of delays."
         },
         "minMs": {
-          "type": "number"
+          "type": "number",
+          "description": "The least delay."
         },
         "medianMs": {
-          "type": "number"
+          "type": "number",
+          "description": "The median delay."
         },
         "meanMs": {
-          "type": "number"
+          "type": "number",
+          "description": "The mean delay."
         },
         "maxMs": {
-          "type": "number"
+          "type": "number",
+          "description": "The largest delay."
         },
         "sdMs": {
           "type": "number",
@@ -832,13 +882,15 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Cause"
-          }
+          },
+          "description": "The causes, from the most probable."
         },
         "used": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Evidence"
-          }
+          },
+          "description": "The evidence that the model used."
         },
         "ignored": {
           "type": "array",
@@ -856,7 +908,8 @@ export const manifest: ExportsManifest = {
               "evidence",
               "reason"
             ]
-          }
+          },
+          "description": "The evidence that the model did not use, with the reason."
         }
       },
       "required": [
@@ -987,7 +1040,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "address": {
-          "type": "string"
+          "type": "string",
+          "description": "The IP address of the target."
         },
         "loss": {
           "$ref": "#/$defs/LossEstimate",
@@ -1035,23 +1089,77 @@ export const manifest: ExportsManifest = {
         "error"
       ]
     },
+    "Estimate": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/EstimateName"
+        },
+        "value": {
+          "type": "number",
+          "description": "The value in the unit of `ESTIMATE_METRICS`."
+        },
+        "samples": {
+          "type": "number",
+          "description": "The number of samples: replies, packets, ACKs or packet pairs."
+        },
+        "low": {
+          "type": "number",
+          "description": "The interval of the value at 95 %. Only the loss and the bandwidth have it."
+        },
+        "high": {
+          "type": "number"
+        },
+        "probe": {
+          "type": "string",
+          "description": "The id of the probe of the fact, for example `icmp.ping`."
+        },
+        "family": {
+          "enum": [
+            "ipv4",
+            "ipv6"
+          ],
+          "description": "The family of the address of the fact."
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "samples",
+        "probe"
+      ]
+    },
+    "EstimateName": {
+      "enum": [
+        "netdiag.bandwidth",
+        "netdiag.delay",
+        "netdiag.delay.variation",
+        "netdiag.jitter",
+        "netdiag.loss",
+        "netdiag.rto"
+      ]
+    },
     "Evidence": {
       "type": "object",
       "properties": {
         "feature": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the feature."
         },
         "value": {
-          "type": "string"
+          "type": "string",
+          "description": "The value of the feature."
         },
         "primary": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "The value `true` tells that the observation is of the primary target."
         },
         "facts": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The ids of the facts that gave the observation."
         }
       },
       "required": [
@@ -1211,13 +1319,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "probe": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the probe."
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "description": "The version of the probe."
         },
         "tool": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the outside tool."
         }
       },
       "required": [
@@ -1229,10 +1340,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "start": {
-          "type": "number"
+          "type": "number",
+          "description": "The start, in milliseconds."
         },
         "end": {
-          "type": "number"
+          "type": "number",
+          "description": "The end, in milliseconds."
         }
       },
       "required": [
@@ -1248,7 +1361,8 @@ export const manifest: ExportsManifest = {
           "description": "The id is unique in the facts of one runner, for example `f12`."
         },
         "kind": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the kind of the fact."
         },
         "layer": {
           "enum": [
@@ -1261,18 +1375,24 @@ export const manifest: ExportsManifest = {
             "tcp",
             "tls",
             "wifi"
-          ]
+          ],
+          "description": "The layer of the network stack."
         },
         "subject": {
-          "$ref": "#/$defs/Target"
+          "$ref": "#/$defs/Target",
+          "description": "The target that the fact is about."
         },
         "time": {
-          "$ref": "#/$defs/FactTime"
+          "$ref": "#/$defs/FactTime",
+          "description": "The time of the fact."
         },
         "source": {
-          "$ref": "#/$defs/FactSource"
+          "$ref": "#/$defs/FactSource",
+          "description": "The source of the fact."
         },
-        "value": {}
+        "value": {
+          "description": "The value, of the type that the kind names."
+        }
       },
       "required": [
         "id",
@@ -1291,7 +1411,8 @@ export const manifest: ExportsManifest = {
           "description": "The id is unique in the facts of one runner, for example `f12`."
         },
         "kind": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the kind of the fact."
         },
         "layer": {
           "enum": [
@@ -1304,19 +1425,24 @@ export const manifest: ExportsManifest = {
             "tcp",
             "tls",
             "wifi"
-          ]
+          ],
+          "description": "The layer of the network stack."
         },
         "subject": {
-          "$ref": "#/$defs/Target"
+          "$ref": "#/$defs/Target",
+          "description": "The target that the fact is about."
         },
         "time": {
-          "$ref": "#/$defs/FactTime"
+          "$ref": "#/$defs/FactTime",
+          "description": "The time of the fact."
         },
         "source": {
-          "$ref": "#/$defs/FactSource"
+          "$ref": "#/$defs/FactSource",
+          "description": "The source of the fact."
         },
         "value": {
-          "$ref": "#/$defs/WifiLink"
+          "$ref": "#/$defs/WifiLink",
+          "description": "The value, of the type that the kind names."
         }
       },
       "required": [
@@ -1702,19 +1828,24 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "kind": {
-          "const": "host"
+          "const": "host",
+          "description": "The kind of the grant: `host`."
         },
         "host": {
-          "type": "string"
+          "type": "string",
+          "description": "The DNS name."
         },
         "subdomains": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "The value `true` puts each name under the DNS name in the scope."
         },
         "basis": {
-          "$ref": "#/$defs/GrantBasis"
+          "$ref": "#/$defs/GrantBasis",
+          "description": "The reason that the name is in the scope."
         },
         "note": {
-          "type": "string"
+          "type": "string",
+          "description": "A note for a person."
         }
       },
       "required": [
@@ -1763,7 +1894,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "address": {
-          "type": "string"
+          "type": "string",
+          "description": "The IP address of the target."
         },
         "outcome": {
           "enum": [
@@ -1771,7 +1903,8 @@ export const manifest: ExportsManifest = {
             "none",
             "reply",
             "unreachable"
-          ]
+          ],
+          "description": "The outcome: `reply`, `none`, `unreachable` or `error`."
         },
         "sent": {
           "type": "number",
@@ -1836,11 +1969,29 @@ export const manifest: ExportsManifest = {
         "internal"
       ]
     },
+    "KindScale": {
+      "type": "object",
+      "properties": {
+        "slope": {
+          "type": "number",
+          "description": "The slope. A slope over 1 makes the kind more certain where its probability is high. It must be over 0."
+        },
+        "bias": {
+          "type": "number",
+          "description": "The bias, as a natural logarithm. A bias over 0 moves probability to the kind."
+        }
+      },
+      "required": [
+        "slope",
+        "bias"
+      ]
+    },
     "KindShare": {
       "type": "object",
       "properties": {
         "kind": {
-          "$ref": "#/$defs/ActionKind"
+          "$ref": "#/$defs/ActionKind",
+          "description": "The kind of action."
         },
         "probability": {
           "type": "number",
@@ -2099,13 +2250,15 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the interface."
         },
         "addresses": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The addresses of the interface, as CIDR ranges."
         }
       },
       "required": [
@@ -2120,7 +2273,8 @@ export const manifest: ExportsManifest = {
           "enum": [
             "down",
             "up"
-          ]
+          ],
+          "description": "The state of the link: `up` or `down`."
         },
         "interfaces": {
           "type": "array",
@@ -2143,14 +2297,40 @@ export const manifest: ExportsManifest = {
         "interfaces"
       ]
     },
+    "LoggedCertificates": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "number",
+          "description": "The number of the certificates."
+        },
+        "issuers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The names of the issuers, each one time, in order."
+        },
+        "newest": {
+          "type": "string",
+          "description": "The last start of the validity of a certificate, as the service gives it."
+        }
+      },
+      "required": [
+        "count",
+        "issuers"
+      ]
+    },
     "LossEstimate": {
       "type": "object",
       "properties": {
         "sent": {
-          "type": "number"
+          "type": "number",
+          "description": "The count of the packets that the sender sent."
         },
         "lost": {
-          "type": "number"
+          "type": "number",
+          "description": "The count of the lost packets."
         },
         "ratio": {
           "type": "number",
@@ -2177,13 +2357,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "ttl": {
-          "type": "number"
+          "type": "number",
+          "description": "The TTL of the hop."
         },
         "address": {
-          "type": "string"
+          "type": "string",
+          "description": "The address of the hop."
         },
         "loss": {
-          "$ref": "#/$defs/LossEstimate"
+          "$ref": "#/$defs/LossEstimate",
+          "description": "The loss at the hop."
         }
       },
       "required": [
@@ -2300,7 +2483,8 @@ export const manifest: ExportsManifest = {
             "none",
             "reply",
             "too-big"
-          ]
+          ],
+          "description": "The result: `reply`, `too-big`, `none` or `error`."
         },
         "mtu": {
           "type": "number",
@@ -2596,6 +2780,21 @@ export const manifest: ExportsManifest = {
         "value"
       ]
     },
+    "Ok_LoggedCertificates": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok"
+        },
+        "value": {
+          "$ref": "#/$defs/LoggedCertificates"
+        }
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
     "Ok_OwnerNetwork": {
       "type": "object",
       "properties": {
@@ -2776,7 +2975,8 @@ export const manifest: ExportsManifest = {
             "captured",
             "error",
             "none"
-          ]
+          ],
+          "description": "The outcome: `captured`, `none` or `error`."
         },
         "epoch": {
           "type": "string",
@@ -2810,14 +3010,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "address": {
-          "type": "string"
+          "type": "string",
+          "description": "The IP address of the target."
         },
         "outcome": {
           "enum": [
             "error",
             "measured",
             "none"
-          ]
+          ],
+          "description": "The outcome: `measured`, `none` or `error`."
         },
         "ceiling": {
           "type": "number",
@@ -2945,7 +3147,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "address": {
-          "type": "string"
+          "type": "string",
+          "description": "The IP address of the target."
         },
         "outcome": {
           "enum": [
@@ -2964,7 +3167,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ReportHop"
-          }
+          },
+          "description": "The hops in the order of their TTL."
         },
         "detail": {
           "type": "string",
@@ -3108,6 +3312,32 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "ProbeValue": {
+      "type": "object",
+      "properties": {
+        "candidate": {
+          "$ref": "#/$defs/Candidate"
+        },
+        "after": {
+          "type": "number",
+          "description": "The expected cost of the action that the policy chooses after the probe. It is not more than the cost of the action before the probe."
+        },
+        "price": {
+          "type": "number",
+          "description": "The cost of the probe itself: `candidate.cost` multiplied by the price."
+        },
+        "net": {
+          "type": "number",
+          "description": "The cost that the probe saves: the cost of the best action before it, minus `after`, minus `price`."
+        }
+      },
+      "required": [
+        "candidate",
+        "after",
+        "price",
+        "net"
+      ]
+    },
     "Proportion": {
       "type": "object",
       "properties": {
@@ -3127,16 +3357,20 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "kind": {
-          "const": "range"
+          "const": "range",
+          "description": "The kind of the grant: `range`."
         },
         "cidr": {
-          "type": "string"
+          "type": "string",
+          "description": "The CIDR range."
         },
         "basis": {
-          "$ref": "#/$defs/GrantBasis"
+          "$ref": "#/$defs/GrantBasis",
+          "description": "The reason that the range is in the scope."
         },
         "note": {
-          "type": "string"
+          "type": "string",
+          "description": "A note for a person."
         }
       },
       "required": [
@@ -3235,10 +3469,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "reach": {
-          "$ref": "#/$defs/Reach"
+          "$ref": "#/$defs/Reach",
+          "description": "The reach."
         },
         "probability": {
-          "type": "number"
+          "type": "number",
+          "description": "The probability of the reach."
         }
       },
       "required": [
@@ -3299,13 +3535,15 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Evidence"
-          }
+          },
+          "description": "The evidence for the model."
         },
         "skipped": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Skipped"
-          }
+          },
+          "description": "The facts that gave no evidence."
         }
       },
       "required": [
@@ -3356,7 +3594,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "ttl": {
-          "type": "number"
+          "type": "number",
+          "description": "The TTL (IPv4) or the hop limit (IPv6) of the probes, from 1."
         },
         "address": {
           "type": "string",
@@ -3456,6 +3695,16 @@ export const manifest: ExportsManifest = {
         },
         {
           "$ref": "#/$defs/Ok_LabScore"
+        }
+      ]
+    },
+    "Result_LoggedCertificates_string": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_string_2"
+        },
+        {
+          "$ref": "#/$defs/Ok_LoggedCertificates"
         }
       ]
     },
@@ -3567,10 +3816,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "rule": {
-          "$ref": "#/$defs/ActionRule"
+          "$ref": "#/$defs/ActionRule",
+          "description": "The rule of the variant."
         },
         "probability": {
-          "type": "number"
+          "type": "number",
+          "description": "The probability of the variant, after the calibration map."
         }
       },
       "required": [
@@ -3585,10 +3836,12 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Grant"
-          }
+          },
+          "description": "The grants of the scope."
         },
         "maxPortsPerHost": {
-          "type": "number"
+          "type": "number",
+          "description": "The largest number of ports for each host."
         }
       },
       "required": [
@@ -3634,10 +3887,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "fact": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the fact."
         },
         "reason": {
-          "type": "string"
+          "type": "string",
+          "description": "The reason, in plain words."
         }
       },
       "required": [
@@ -3666,6 +3921,74 @@ export const manifest: ExportsManifest = {
         "serial"
       ]
     },
+    "Step": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "act"
+            },
+            "choice": {
+              "$ref": "#/$defs/ActionChoice"
+            },
+            "probes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProbeValue"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "choice",
+            "probes"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "probe"
+            },
+            "probe": {
+              "$ref": "#/$defs/ProbeValue"
+            },
+            "choice": {
+              "$ref": "#/$defs/ActionChoice"
+            },
+            "probes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProbeValue"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "probe",
+            "choice",
+            "probes"
+          ]
+        }
+      ]
+    },
+    "StepOptions": {
+      "type": "object",
+      "properties": {
+        "price": {
+          "type": "number",
+          "description": "The price of one unit of `Candidate.cost`, in the unit of `ActionCosts`. For example, a price of 0.02 with the costs in seconds makes 50 seconds of probes as bad as one useless action."
+        },
+        "policy": {
+          "$ref": "#/$defs/ActionPolicy",
+          "description": "The policy of the action. The default is `STANDARD_POLICY`."
+        }
+      },
+      "required": [
+        "price"
+      ]
+    },
     "Strength": {
       "enum": [
         "strong",
@@ -3678,18 +4001,88 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "host": {
-          "type": "string"
+          "type": "string",
+          "description": "The host, in its canonical form."
         },
         "kind": {
-          "$ref": "#/$defs/HostKind"
+          "$ref": "#/$defs/HostKind",
+          "description": "The kind of the host."
         },
         "port": {
-          "type": "number"
+          "type": "number",
+          "description": "The port."
         }
       },
       "required": [
         "host",
         "kind"
+      ]
+    },
+    "VisitHost": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "port": {
+          "type": "number",
+          "description": "The port of the HTTP request. The default is the port of the scheme."
+        },
+        "history": {
+          "$ref": "#/$defs/HostHistory",
+          "description": "The facts of the last good check of the host. A first check has no history."
+        }
+      },
+      "required": [
+        "host"
+      ]
+    },
+    "VisitInput": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/VisitHost"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VisitHost"
+          }
+        },
+        "gateway": {
+          "type": "string",
+          "description": "The address of the default gateway, when the caller knows it. The visit sends it ICMP echo requests only."
+        },
+        "resolver": {
+          "$ref": "#/$defs/VisitResolver",
+          "description": "A name of the visit needs a resolver. Without it, the visit gives a problem for each name."
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Grant"
+          },
+          "description": "The grants of the scope. Each probe sends packets only to a peer in the scope."
+        }
+      },
+      "required": [
+        "target",
+        "grants"
+      ]
+    },
+    "VisitResolver": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "port": {
+          "type": "number",
+          "description": "The default is 53."
+        }
+      },
+      "required": [
+        "address"
       ]
     },
     "VisitStep": {
@@ -5169,6 +5562,79 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "chooseStep",
+      "path": [
+        "netdiag",
+        "chooseStep"
+      ],
+      "description": "This function chooses between a probe and an action, by the least expected cost.",
+      "params": [
+        "catalog",
+        "diagnosis",
+        "rules",
+        "candidates",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "catalog": {
+            "type": "object",
+            "properties": {
+              "spec": {
+                "$ref": "#/$defs/CatalogSpec"
+              }
+            },
+            "required": [
+              "spec"
+            ],
+            "additionalProperties": false,
+            "description": "The input of compileCatalog: the procedure makes the Catalog with compileCatalog(spec) before the call.",
+            "x-procedures-construct": {
+              "function": "compileCatalog",
+              "params": [
+                "spec"
+              ],
+              "result": true
+            }
+          },
+          "diagnosis": {
+            "$ref": "#/$defs/Diagnosis"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ActionRule"
+            }
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Candidate"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/StepOptions"
+          }
+        },
+        "required": [
+          "catalog",
+          "diagnosis",
+          "rules",
+          "candidates",
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Step"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "cidrContains",
       "path": [
         "netdiag",
@@ -5714,6 +6180,78 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "estimateAttributes",
+      "path": [
+        "netdiag",
+        "estimateAttributes"
+      ],
+      "description": "This function gives the attributes of an estimate: the probe, the role of the host and the family of the address. No attribute names a host, because a target can be the name of a private host. Thus each metric also has few series.",
+      "params": [
+        "estimate",
+        "role"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "estimate": {
+            "$ref": "#/$defs/Estimate"
+          },
+          "role": {
+            "enum": [
+              "gateway",
+              "local",
+              "reference",
+              "target"
+            ]
+          }
+        },
+        "required": [
+          "estimate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Attributes"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "estimatesOf",
+      "path": [
+        "netdiag",
+        "estimatesOf"
+      ],
+      "description": "This function gives the estimates of a fact.",
+      "params": [
+        "fact"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "$ref": "#/$defs/Fact_V"
+          }
+        },
+        "required": [
+          "fact"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Estimate"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "expand",
       "path": [
         "netdiag",
@@ -6242,6 +6780,39 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HostKind"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "identitiesOf",
+      "path": [
+        "netdiag",
+        "identitiesOf"
+      ],
+      "description": "This function gives the identities of the certificates that are valid for a name: the name, then the wildcard of its parent. The parent of a name with two labels is a top-level domain, so such a name has no wildcard.",
+      "params": [
+        "name"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       },
       "effects": {
         "reads": [],
@@ -7385,6 +7956,39 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "probeBytes",
+      "path": [
+        "netdiag",
+        "probeBytes"
+      ],
+      "description": "This function gives the bytes that a probe can move, as a high estimate from its input. The adapter takes them from the budget before the probe starts.",
+      "params": [
+        "id",
+        "input"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "input": {}
+        },
+        "required": [
+          "id",
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "rankProbes",
       "path": [
         "netdiag",
@@ -7691,6 +8295,41 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "readTransparency",
+      "path": [
+        "netdiag",
+        "readTransparency"
+      ],
+      "description": "This function reads an answer of the search service. It counts only the certificates that have the identity, because the service also finds the identity in other fields.",
+      "params": [
+        "body",
+        "identity"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "identity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "identity"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_LoggedCertificates_string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "readWhois",
       "path": [
         "netdiag",
@@ -7719,6 +8358,48 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/WhoisRead"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "recordEstimates",
+      "path": [
+        "netdiag",
+        "recordEstimates"
+      ],
+      "description": "This function records each estimate of a fact in the gauge of its name, and gives the estimates. The meter comes from the global provider at each record, so a provider that the program registers later also gets the values.",
+      "params": [
+        "fact",
+        "role"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "$ref": "#/$defs/Fact_V"
+          },
+          "role": {
+            "enum": [
+              "gateway",
+              "local",
+              "reference",
+              "target"
+            ]
+          }
+        },
+        "required": [
+          "fact"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Estimate"
+        }
       },
       "effects": {
         "reads": [],
@@ -8263,6 +8944,39 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "transparencyGrants",
+      "path": [
+        "netdiag",
+        "transparencyGrants"
+      ],
+      "description": "This function gives the grant by name of the search service of the logs of Certificate Transparency. The probe sends the name of a target to this host, so a check grants it only on request.",
+      "params": [
+        "reason"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/HostGrant"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "triesOf",
       "path": [
         "netdiag",
@@ -8361,6 +9075,41 @@ export const manifest: ExportsManifest = {
         "items": {
           "$ref": "#/$defs/LinkInterface"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "waitKey",
+      "path": [
+        "netdiag",
+        "waitKey"
+      ],
+      "description": "This function gives the key of a wait: the part of the network that is down. The loops of all targets wait on one key for the network of the host and for its provider. A resolver has a key of its own for each address.",
+      "params": [
+        "on",
+        "input"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "$ref": "#/$defs/WaitOn"
+          },
+          "input": {
+            "$ref": "#/$defs/VisitInput"
+          }
+        },
+        "required": [
+          "on",
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
       },
       "effects": {
         "reads": [],
@@ -8615,14 +9364,24 @@ export const manifest: ExportsManifest = {
       "detail": "next: URL"
     },
     {
+      "name": "decideTransparency",
+      "reason": "output-not-json",
+      "detail": "next: URL"
+    },
+    {
       "name": "defineProbe",
       "reason": "input-not-json",
       "detail": "probe: an object with the method peers"
     },
     {
-      "name": "domainQuery",
+      "name": "diagnosisPort",
       "reason": "input-not-json",
-      "detail": "base: URL"
+      "detail": "options.clock: an object with the method now"
+    },
+    {
+      "name": "domainQuery",
+      "reason": "output-not-json",
+      "detail": "URL"
     },
     {
       "name": "historyKey",
@@ -8656,8 +9415,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "networkQuery",
-      "reason": "input-not-json",
-      "detail": "base: URL"
+      "reason": "output-not-json",
+      "detail": "URL"
     },
     {
       "name": "nodeResolveTxt",
@@ -8705,6 +9464,16 @@ export const manifest: ExportsManifest = {
       "detail": "an object with the method peers"
     },
     {
+      "name": "transparencyProbe",
+      "reason": "function-parameter",
+      "detail": "get: RdapGet"
+    },
+    {
+      "name": "transparencyQuery",
+      "reason": "output-not-json",
+      "detail": "URL"
+    },
+    {
       "name": "visitTarget",
       "reason": "input-not-json",
       "detail": "options.clock: an object with the method now"
@@ -8727,7 +9496,7 @@ export const manifest: ExportsManifest = {
   ],
   "others": {
     "classes": [],
-    "values": 150,
-    "types": 232
+    "values": 164,
+    "types": 253
   }
 };
