@@ -199,7 +199,7 @@ interface Reader<S, E extends CopilotHostEvent> {
   readonly uploads: readonly CopilotUpload[];
 }
 
-/** The time that the scope of a question stays. The read of each tracker takes approximately 0.1 s, and the start of one answer needs the scope three times. */
+/** The time that the scope of a question stays. The read of a large project takes approximately 0.1 s, and the start of one answer needs the scope three times. */
 export const COPILOT_SCOPE_MS = 2_000;
 
 /** The attribute of the open project, or none. */
