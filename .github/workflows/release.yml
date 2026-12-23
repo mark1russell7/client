@@ -397,7 +397,7 @@ jobs:
       # skips each version that is on npm, so a new start after a partial publish is safe.
       # A push run has no inputs, so it gets the default "error".
       - id: publish
-        uses: mark1russell7/template/.github/actions/npm-publish@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        uses: mark1russell7/template/.github/actions/npm-publish@a2a880b353b5c334a6994277e181c8742141eb3a # main
         with:
           new-packages: ${{ inputs.new-packages || 'error' }}
 
