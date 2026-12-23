@@ -1,13 +1,14 @@
 /** The documents of the MongoDB adapter: the small steps of the document family, as calls of one collection. */
 
+import type { QueryCell } from "@mark1russell7/coeval/query";
 import { ObjectId, type Collection, type Db, type Document, type Filter } from "mongodb";
-import type { StoreDocuments } from "../contract/documents.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
-import { documentFamily, type DocumentRecord, type DocumentRecords, type WriteOutcome } from "../document/family.js";
+import { documentFamily, type DocumentRecord, type DocumentRecords, type FamilyDocuments, type WriteOutcome } from "../document/family.js";
 import type { DocumentForm } from "../document/form.js";
 import { recordOfIndex } from "../document/steps.js";
 import { documentCollection, OWN_FIELDS } from "./definitions.js";
 import { isDuplicateKey } from "./errors.js";
+import { pipelineOf, type PipelineRow } from "./query.js";
 
 /** One document as the server keeps it: the fields of the document and the own fields of the adapter. */
 interface Stored extends Document {
@@ -42,6 +43,9 @@ const fromStored = ({ _id: id, _version: version, _ends: ends, _at: at, ...value
 
 /** This filter gives the documents whose time did not end. A document with no end is one of them. */
 const live = (now: number): Filter<Stored> => ({ _ends: { $not: { $lte: dateOf(now) } } });
+
+/** This function gives a cell of an answer. The number -0 becomes 0. */
+const cellOfAnswer = (cell: QueryCell | null): QueryCell | null => (typeof cell === "number" ? cell + 0 : cell);
 
 /** This function gives the result of a write that the server refused, or throws its error. */
 function outcomeOf(error: unknown): WriteOutcome {
@@ -95,11 +99,13 @@ function mongoRecords(documents: () => Collection<Stored>, form: () => DocumentF
         const id = recordOfIndex(String(name));
         return id === undefined ? [] : [{ id, kind: String(name).split(":")[1] as "key" | "value" | "text" }];
       }),
+    // A sort or a group of many documents can need more memory than one step has, so the server can use its disk.
+    query: async (plan, time) => (await documents().aggregate<PipelineRow>([{ $match: live(time) }, ...pipelineOf(plan)], { allowDiskUse: true }).toArray()).map(({ row }) => row.map(cellOfAnswer)),
   };
 }
 
 /** This function gives the documents of a container in a database. The form gives the name of the collection, so the first use finds it. */
-export function mongoDocuments(db: Db, form: () => DocumentForm, prefix: string, now: () => number): Required<StoreDocuments> {
+export function mongoDocuments(db: Db, form: () => DocumentForm, prefix: string, now: () => number): FamilyDocuments {
   let collection: Collection<Stored> | undefined;
   return documentFamily(mongoRecords(() => (collection ??= db.collection<Stored>(documentCollection(form(), prefix))), form, now), form, { now, version: () => new ObjectId().toHexString() });
 }

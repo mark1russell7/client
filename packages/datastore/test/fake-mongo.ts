@@ -2,9 +2,13 @@
  * A fake of the MongoDB driver and its server, for the tests with no server. It has only the calls that the adapter, the
  * storage and the change watcher make. It does not do an update pipeline: it reads the two updates of the counter from
  * their form. It knows the options of a collection: the validator, the size and the time series.
+ *
+ * The package `mingo` does the pipeline of an aggregation. It is a different program than the server, so a test with it does not
+ * prove the answer of a server.
  */
 
 import { EventEmitter } from "node:events";
+import { aggregate } from "mingo";
 import type { Document, MongoClient } from "mongodb";
 import { wordsOf } from "../src/contract/documents.js";
 import { testOf } from "../src/contract/schema.js";
@@ -191,6 +195,7 @@ function fakeCollection(server: FakeServer, namespace: string) {
       server.indexes.set(namespace, indexesOf().filter((index) => index["name"] !== name));
     },
     find: (filter: Document) => cursor(search(filter)),
+    aggregate: (pipeline: Document[]) => ({ toArray: async () => aggregate(structuredClone(all()), pipeline) }),
     insertOne: async (doc: Document) => {
       if (!isTimed() && server.docs(namespace).has(doc["_id"])) throw duplicate(0, { _id: 1 });
       save(doc, true);

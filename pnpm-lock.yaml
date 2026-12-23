@@ -2149,6 +2149,9 @@ importers:
       fast-check:
         specifier: ^4.10.2
         version: 4.11.1
+      mingo:
+        specifier: ^7.2.8
+        version: 7.2.8
       mongodb:
         specifier: ^7.0.0
         version: 7.10.1(socks@2.8.11)

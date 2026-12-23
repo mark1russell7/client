@@ -36,7 +36,7 @@ export const MEMORY_CAPABILITIES: CapabilityList = {
   "full-join": line("none", NO_STEP),
   "sets": line("none", NO_STEP),
   "path": line("none", NO_STEP),
-  "nested": line("none", NO_STEP),
+  "nested": line("core", "The core reads the documents, opens the lists and evaluates the query."),
   "search": line("none", NO_STEP),
   "commit": line("store", "One step changes the maps of all the tables."),
   "version": line("store", "The version is a hash of the row, and one step tests it and writes."),

@@ -15,7 +15,7 @@ the column of the adapter. The build stops for a level that no test shows.
 | read | `full-join` | Keep the rows of each side | none | none | none | none | none | none | none | none | none | none | none | none | none |
 | read | `sets` | Union, intersect and except | none | none | none | none | none | none | none | none | none | none | none | none | none |
 | read | `path` | Follow a link many steps | none | none | none | none | none | none | none | none | none | none | none | none | none |
-| read | `nested` | Open a list in a row | none | none | none | none | none | none | none | none | none | none | none | none | none |
+| read | `nested` | Open a list in a row | core | none | none | none | none | none | none | none | none | none | none | store | store |
 | read | `search` | Search the text with a rank | none | none | none | none | none | none | none | none | none | none | none | none | none |
 | write | `commit` | Write many rows in one commit | store | store | store | store | store | none | none | none | none | none | store | store | none |
 | write | `version` | Refuse a write over a newer row | store | store | store | store | store | none | none | none | none | none | store | store | store |

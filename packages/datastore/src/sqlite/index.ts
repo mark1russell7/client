@@ -40,6 +40,7 @@ export const SQLITE_CAPABILITIES: CapabilityList = {
     container: "The adapter makes a STRICT table in one transaction.",
     type: "The adapter makes the table again with the new type.",
     feed: contractLine("store", "The adapter reads the rows that a delete rule changes, and tells each commit to its listeners."),
+    totals: ["sum-rounding"],
   }),
   "key-value": contractLine("store", "One table has the keys of all containers, with the JSON text and the end time of each value."),
   "key-scan": contractLine("store", "The index of the keys gives them in their order."),

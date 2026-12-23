@@ -6,11 +6,12 @@
 
 import { setImmediate } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
-import { evaluateQuery } from "@mark1russell7/coeval/query";
+import { evaluateQuery, type QueryCell } from "@mark1russell7/coeval/query";
 import * as filters from "@procedures/client/query";
 import { builtOn, CAPABILITY_IDS, type CapabilityId, type CapabilityLine, type CapabilityList, type StoreAdapter, type StoreBucket, type StoreContainer, type StoreDocuments, type StoreGraph, type StoreKeySpace, type StorePlan, type StoreReshape, type StoreWrite } from "../contract/index.js";
 import { CATALOG_OF_CATALOG, type Catalog } from "../catalog/index.js";
 import type { DocumentForm } from "../document/form.js";
+import { finishDocuments, type DocumentPlan } from "../document/query.js";
 import type { GraphForm } from "../graph/form.js";
 import { graphAdapter, sqliteGraph } from "../graph/index.js";
 import { memoryAdapter } from "../memory/index.js";
@@ -100,13 +101,19 @@ const graphWith = (edit: (graph: StoreGraph) => Partial<StoreGraph>, form: (form
 const GRAPH_LINES = CAPABILITY_IDS.filter((id) => id.startsWith("graph-"));
 
 /** This function changes the documents of each container. */
-const documentsWith = (edit: (documents: StoreDocuments) => Partial<StoreDocuments>, form: (form: DocumentForm) => DocumentForm = (own) => own): (() => StoreAdapter) => () =>
-  changed({}, ({ documents }) => ({
+const documentsWith = (edit: (documents: StoreDocuments) => Partial<StoreDocuments>, form: (form: DocumentForm) => DocumentForm = (own) => own, lines: Partial<CapabilityList> = {}): (() => StoreAdapter) => () =>
+  changed(lines, ({ documents }) => ({
     documents: (container, own) => {
       const all = documents!(container, () => form(own()));
       return { ...all, ...edit(all) };
     },
   }));
+
+/** This function does a query of documents as a store that has no step `left` over a list. */
+const innerOnly = async (documents: StoreDocuments, plan: DocumentPlan): Promise<(QueryCell | null)[][]> => {
+  const found = finishDocuments({ ...plan, lists: plan.lists.map((list) => ({ ...list, kind: "inner" })) }, await documents.list!({ limit: 1000 }));
+  return found.ok ? found.rows.map((row) => plan.columns.map(({ name }) => row[name] ?? null)) : [];
+};
 
 /** This function changes each batch before the store gets it. */
 const writesWith = (edit: (batch: readonly StoreWrite[]) => readonly StoreWrite[]): (() => StoreAdapter) => () => changed({}, (adapter) => ({ write: (batch, options) => adapter.write(edit(batch), options) }));
@@ -214,7 +221,7 @@ const FALSE_LINES: readonly FalseLine[] = [
   ["graph-key", "the store does not know the keys", graphWith(() => ({}), (form) => ({ ...form, kinds: form.kinds.map((kind) => ({ ...kind, form: { ...kind.form, keys: [] } })) }))],
   ["graph-index", "the store gives the first node only", graphWith((graph) => ({ find: async (...call) => (await graph.find!(...call)).slice(0, 1) }))],
   ["document-value", "a delete does not tell if the document was there", documentsWith((documents) => ({ delete: async (id) => (await documents.delete(id), true) })), ["document-expiry"]],
-  ["document-value", "the store has no method for it", () => changed({}, () => ({ documents: undefined }) as unknown as Partial<StoreAdapter>), ["document-list", "document-swap", "document-key", "document-search", "document-expiry", "document-size", "document-time"]],
+  ["document-value", "the store has no method for it", () => changed({}, () => ({ documents: undefined }) as unknown as Partial<StoreAdapter>), ["nested", "document-list", "document-swap", "document-key", "document-search", "document-expiry", "document-size", "document-time"]],
   ["document-list", "the store gives the documents with no order", documentsWith((documents) => ({ list: async (page) => [...(await documents.list!(page))].reverse() }))],
   ["document-swap", "the store does not read the expected version", documentsWith((documents) => ({ set: (id, value, { expectedVersion: _version, ...rest }) => documents.set(id, value, rest) }))],
   ["document-key", "the store does not know the keys", documentsWith(() => ({}), (form) => ({ ...form, keys: [] })), ["document-value"]],
@@ -245,7 +252,8 @@ const FALSE_LINES: readonly FalseLine[] = [
   ["index", "the datastore has no call for it", () => changed({ index: says("store") })],
   ["full-join", "the datastore has no call for it", () => changed({ "full-join": says("store") })],
   ["path", "the datastore has no call for it", () => changed({ path: says("store") })],
-  ["nested", "the datastore has no call for it", () => changed({ nested: says("store") })],
+  ["nested", "the store has no method for a query of documents", () => changed({ nested: says("store") })],
+  ["nested", "the store drops each document with an empty list", documentsWith((documents) => ({ query: (plan) => innerOnly(documents, plan) }), undefined, { nested: says("store") })],
   ["kept", "the datastore has no call for it", () => changed({ kept: says("store") })],
   ["explain", "the datastore has no call for it", () => changed({ explain: says("store") })],
 ];

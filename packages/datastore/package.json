@@ -222,6 +222,7 @@
     "esbuild": "^0.28.2",
     "express": "^5.2.1",
     "fast-check": "^4.10.2",
+    "mingo": "^7.2.8",
     "mongodb": "^7.0.0",
     "pg": "^8.23.1",
     "polite-crawler": "^0.8.0",

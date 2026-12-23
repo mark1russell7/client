@@ -25,6 +25,7 @@ import {
   type QueryResult,
   type QueryRow,
 } from "@mark1russell7/coeval/query";
+import { isRecord } from "@mark1russell7/optional/read";
 import * as filters from "@procedures/client/query";
 import type { Catalog } from "../catalog/records.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
@@ -108,24 +109,25 @@ export interface QuerySplit {
 /** The id of the table of the rows of the store in the query of the core. No name of a column or a total can have a `-`. */
 export const STORE_ROWS_TABLE = "of-store";
 
-/** This function gives an expression with new names of its columns. */
+/** This function gives an expression with new names of its columns. An expression of a wrong form keeps that form, so the check of the query still finds it. */
 function renamedExpression(expression: QueryExpression, rename: (column: string) => string): QueryExpression {
-  if ("column" in expression) return { column: rename(expression.column) };
-  if ("value" in expression) return expression;
-  return { op: expression.op, args: expression.args.map((arg) => renamedExpression(arg, rename)) };
+  return {
+    ...expression,
+    ...("column" in expression && { column: rename(expression.column) }),
+    ...("args" in expression && { args: expression.args.map((arg) => renamedExpression(arg, rename)) }),
+  };
 }
 
-/** This function gives a filter with new names of its columns. */
+/** This function gives a filter with new names of its columns. A part of a wrong form stays as it is, so the check of the query still finds it. */
 function renamedFilter(filter: QueryFilter, rename: (column: string) => string): QueryFilter {
+  if (!isRecord(filter)) return filter;
   return Object.fromEntries(
-    Object.entries(filter).map(([key, condition]) =>
-      key === "$and" || key === "$or" || key === "$nor" ? [key, (condition as readonly QueryFilter[]).map((one) => renamedFilter(one, rename))] : [rename(key), condition],
-    ),
+    Object.entries(filter).map(([key, condition]) => (key.startsWith("$") ? [key, Array.isArray(condition) ? condition.map((one: QueryFilter) => renamedFilter(one, rename)) : condition] : [rename(key), condition])),
   );
 }
 
 /** This function gives the steps of the core of a query, with new names of their columns. It has no `from`, `joins` or `select`. */
-function renamedSteps({ compute, where, group, order, limit }: Partial<QueryDocument>, rename: (column: string) => string): Partial<QueryDocument> {
+export function renamedSteps({ compute, where, group, order, limit }: Partial<QueryDocument>, rename: (column: string) => string): Partial<QueryDocument> {
   const computed = (columns: NonNullable<QueryDocument["compute"]>) => columns.map(({ as, value }) => ({ as, value: renamedExpression(value, rename) }));
   return {
     ...(compute && { compute: computed(compute) }),
@@ -182,12 +184,15 @@ function divide(prepared: PreparedQuery, ofStore: ReadonlySet<PlanStepName>): Re
   };
 }
 
+/** This function gives the result of a query that needs more rows than the core reads. */
+export const tooManyRows = (cause: string): QueryResult => ({ ok: false, problems: [{ path: "", problem: `the core reads ${CORE_ROWS} rows at most, and ${cause}` }], stopped: "rows" });
+
 /**
  * This function does the work of the core over the rows that the store gives. It gives the columns of the query of the
  * person. More than `CORE_ROWS` rows stop the query.
  */
 export function finishInCore(columns: readonly QueryColumn[], { query, fields, result }: CoreWork, rows: readonly QueryRow["values"][]): QueryResult {
-  if (rows.length > CORE_ROWS) return { ok: false, problems: [{ path: "", problem: `the core reads ${CORE_ROWS} rows at most, and the store gives more rows for the steps of the core` }], stopped: "rows" };
+  if (rows.length > CORE_ROWS) return tooManyRows("the store gives more rows for the steps of the core");
   const table = { fields, rows: rows.map((values, index) => ({ id: String(index), values })) };
   const done = evaluateQuery(query, new Map([[STORE_ROWS_TABLE, table]]), filters, { rows: CORE_ROWS });
   if (!done.ok) return done;

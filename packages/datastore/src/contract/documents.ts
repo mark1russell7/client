@@ -3,8 +3,10 @@
  * fields, the rules and the settings of the container, and the store gets them as a `DocumentForm`.
  */
 
+import type { QueryCell, QueryResult } from "@mark1russell7/coeval/query";
 import { documentProblems, timeAt } from "../document/check.js";
 import { inBlocks, type DocumentForm } from "../document/form.js";
+import type { DocumentPlan } from "../document/query.js";
 import { DatastoreRefusal } from "./refusal.js";
 import { pageOf, refuseEntry, secondsOf, type ContainerHost, type PageOptions } from "./key-space.js";
 
@@ -73,6 +75,11 @@ export interface StoreDocuments {
   span?(span: DocumentSpan & { readonly limit: number }): Promise<readonly DocumentEntry[]>;
   /** This method gives the current keys and indexes of the store. A store with the capability `document-index` has it. */
   indexes?(): Promise<readonly StoreIndex[]>;
+  /**
+   * This method does a query over the documents, with each step over a list. It gives the cells of each row in the order of the
+   * columns of the plan. A store with the level `store` for the capability `nested` has it.
+   */
+  query?(plan: DocumentPlan): Promise<readonly (readonly (QueryCell | null)[])[]>;
 }
 
 /** The documents of one container, as a caller of the datastore uses them. */
@@ -96,12 +103,21 @@ export interface Documents {
   span(span?: DocumentSpan): Promise<readonly DocumentEntry[]>;
   /** This method gives the keys and the indexes that the store holds for the container. */
   indexes(): Promise<readonly StoreIndex[]>;
+  /**
+   * This method gives the result of a `document-query/1` document with the names of a person. A path goes into nested fields, and a
+   * step over a list gives a row for each item. A bad query gives its problems.
+   *
+   * @throws DatastoreRefusal with the code `NO_CAPABILITY` when no program does the query
+   */
+  query(query: unknown): Promise<QueryResult>;
 }
 
 /** What the documents of a container get from the open datastore. */
 export interface DocumentHost extends ContainerHost<StoreDocuments> {
   /** This function gives the current form of the container. */
   readonly form: () => DocumentForm;
+  /** This function does a query over the documents, in the store or in the core. */
+  readonly query: (query: unknown) => Promise<QueryResult>;
 }
 
 /** This function gives the different words of a text in small letters. A word has letters and digits. */
@@ -110,8 +126,22 @@ export const wordsOf = (text: string): string[] => [...new Set(text.toLowerCase(
 /** This function refuses a call that the settings of the container do not permit. */
 const refuseCall = (form: DocumentForm, problem: string): never => refuseEntry(form.id, "", problem);
 
+/**
+ * This function refuses a document that breaks a rule of its container.
+ *
+ * @throws DatastoreRefusal with the code `BAD_ROWS` and each problem
+ */
+export function refuseBadDocument(form: DocumentForm, id: string, value: DocumentValue): void {
+  if (id === "") refuseEntry(form.id, id, "the id is empty");
+  const problems = documentProblems(form, value);
+  if (problems.length === 0) return;
+  throw new DatastoreRefusal("BAD_ROWS", `A document breaks a rule of the catalog: ${[...new Set(problems.map(({ problem }) => problem))].join(". ")}`, {
+    problems: problems.map((problem) => ({ capability: "values", table: form.id, row: id, ...problem })),
+  });
+}
+
 /** This function makes the documents of one container with the checks of the core. */
-export function documentsOf({ record, form, source, need, read, write }: DocumentHost): Documents {
+export function documentsOf({ record, form, source, need, read, write, query }: DocumentHost): Documents {
   /** This function gives the options of the end of a document, and refuses them for a store that keeps each document. */
   const endOf = (id: string, value: DocumentValue, seconds: number | undefined): Pick<StoreDocumentWrite, "seconds" | "from"> => {
     const { timeLimit, timeField, sizeLimit } = form();
@@ -131,14 +161,8 @@ export function documentsOf({ record, form, source, need, read, write }: Documen
     },
     set: (id, value, { seconds, expectedVersion } = {}) =>
       write("set", () => {
-        const own = record();
-        if (id === "") refuseEntry(own.id, id, "the id is empty");
-        const problems = documentProblems(form(), value);
-        if (problems.length > 0) {
-          throw new DatastoreRefusal("BAD_ROWS", `A document breaks a rule of the catalog: ${[...new Set(problems.map(({ problem }) => problem))].join(". ")}`, {
-            problems: problems.map((problem) => ({ capability: "values", table: own.id, row: id, ...problem })),
-          });
-        }
+        record();
+        refuseBadDocument(form(), id, value);
         if (expectedVersion !== undefined) need("document-swap");
         const { timeField } = form();
         const at = timeField === undefined ? undefined : timeAt(value, timeField);
@@ -176,5 +200,6 @@ export function documentsOf({ record, form, source, need, read, write }: Documen
       need("document-index");
       return read("indexes", () => source.indexes!());
     },
+    query,
   };
 }

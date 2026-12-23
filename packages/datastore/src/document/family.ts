@@ -8,6 +8,7 @@ import type { DocumentEntry, DocumentSpan, StoreDocuments, StoreIndex } from "..
 import type { PageOptions } from "../contract/key-space.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { inBlocks, type DocumentForm } from "./form.js";
+import type { DocumentPlan } from "./query.js";
 
 /** One document as a store keeps it. The times are in milliseconds. */
 export interface DocumentRecord extends DocumentEntry {
@@ -41,7 +42,12 @@ export interface DocumentRecords {
   search(words: readonly string[], limit: number, now: number): Promise<readonly DocumentRecord[]>;
   span(span: DocumentSpan & { readonly limit: number }, now: number): Promise<readonly DocumentRecord[]>;
   indexes(): Promise<readonly StoreIndex[]>;
+  /** This method does a plan of a query over the records whose time did not end. A store with no query of its own has no such method, and the core does the plan. */
+  query?(plan: DocumentPlan, now: number): ReturnType<NonNullable<StoreDocuments["query"]>>;
 }
+
+/** The documents that the family makes. The query is there when the store has one. */
+export type FamilyDocuments = Required<Omit<StoreDocuments, "query">> & Pick<StoreDocuments, "query">;
 
 /** The clock and the versions of a store of documents. */
 export interface DocumentFamilyOptions {
@@ -52,12 +58,13 @@ export interface DocumentFamilyOptions {
 }
 
 const entryOf = ({ id, value, version }: DocumentRecord): DocumentEntry => ({ id, value, version });
-const conflict = (id: string, expected: string | null, current: DocumentRecord | undefined): never => {
+/** This function throws the conflict of a write with its expected version. The conflict has the current document. */
+export const documentConflict = (id: string, expected: string | null, current: DocumentRecord | undefined): never => {
   throw new VersionConflictError([{ id, expected, ...(current === undefined ? { found: false as const } : { found: true as const, value: entryOf(current) }) }]);
 };
 
 /** This function makes the documents of a container from the small steps of a store. */
-export function documentFamily(records: DocumentRecords, form: () => DocumentForm, { now, version: next }: DocumentFamilyOptions): Required<StoreDocuments> {
+export function documentFamily(records: DocumentRecords, form: () => DocumentForm, { now, version: next }: DocumentFamilyOptions): FamilyDocuments {
   /** This function gives a record whose time did not end. */
   const current = async (id: string): Promise<DocumentRecord | undefined> => {
     const found = await records.read(id);
@@ -82,7 +89,7 @@ export function documentFamily(records: DocumentRecords, form: () => DocumentFor
       const record: DocumentRecord = { id, value, version: next(), ...(seconds === undefined ? {} : { ends: (from ?? now()) + seconds * 1000 }), ...(at === undefined ? {} : { at }) };
       if (inBlocks(form()) || expectedVersion === null) {
         if ((await write(() => records.insert(record))) === "done") return;
-        if (expectedVersion === null) conflict(id, null, await current(id));
+        if (expectedVersion === null) documentConflict(id, null, await current(id));
         throw new DatastoreRefusal("BAD_ROWS", "A container with a size limit or a field of the time writes a document one time, and a document has this id");
       }
       if (expectedVersion === undefined) {
@@ -90,7 +97,7 @@ export function documentFamily(records: DocumentRecords, form: () => DocumentFor
         return;
       }
       const found = await current(id);
-      if (found?.version !== expectedVersion || (await write(() => records.replace(record, expectedVersion))) !== "done") conflict(id, expectedVersion, found?.version === expectedVersion ? await current(id) : found);
+      if (found?.version !== expectedVersion || (await write(() => records.replace(record, expectedVersion))) !== "done") documentConflict(id, expectedVersion, found?.version === expectedVersion ? await current(id) : found);
     },
     delete: async (id) => {
       const found = await current(id);
@@ -100,5 +107,6 @@ export function documentFamily(records: DocumentRecords, form: () => DocumentFor
     search: async (words, limit) => (await records.search(words, limit, now())).map(entryOf),
     span: async (span) => (await records.span(span, now())).map(entryOf),
     indexes: () => records.indexes(),
+    ...(records.query && { query: (plan) => records.query!(plan, now()) }),
   };
 }

@@ -142,7 +142,7 @@ const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versio
   "full-join": "run",
   "sets": "run",
   "path": "run",
-  "nested": "run",
+  "nested": "documents",
   "search": "run",
   "version": "versionOf",
   "feed": "observe",

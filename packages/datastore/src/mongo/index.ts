@@ -10,7 +10,7 @@
  *   replica set, one transaction writes a batch over many collections. On a single server, a batch has one write.
  * - Each document container is one collection too. The document family gives the validator, the indexes and the steps of
  *   a change, and `definitions.ts` and `documents.ts` hold the calls to the server.
- * - The core does each step of a query. A step in the database waits for a compiler of the pipeline form.
+ * - The core does each step of a query over tables. A query over documents is one pipeline, from `query.ts`.
  */
 
 import { canonicalHash } from "@mark1russell7/rigor-generators";
@@ -69,6 +69,7 @@ const DOCUMENTS = {
   "document-expiry": line("store", "Each document has its end time, and an index of the end times removes it. A read leaves out an ended document."),
   "document-size": line("store", "A capped collection keeps the newest documents."),
   "document-time": line("store", "A time series collection keeps the documents in the order of their times."),
+  "nested": { ...line("store", "The adapter makes one pipeline from the query. A step over a list is a step of the pipeline."), differs: ["text-order", "sum-rounding"] },
 } as const;
 
 /** The reason of each change of the definitions on a single server. */
@@ -92,7 +93,6 @@ export function mongoCapabilities(replicaSet: boolean): CapabilityList {
     "full-join": line("none", NO_STEP),
     "sets": line("none", NO_STEP),
     "path": line("none", NO_STEP),
-    "nested": line("none", NO_STEP),
     "search": line("none", NO_STEP),
     "commit": replicaSet
       ? line("store", "One transaction writes the batch over many collections.", REPLICA_SET)

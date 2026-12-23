@@ -104,6 +104,18 @@ export const CAPABILITY_IDS = /* @__PURE__ */ Object.keys(CAPABILITIES) as reado
 /** The evidence of a line: a contract test on this adapter, or the documents of the product with no test. */
 export const EVIDENCE = ["contract", "product"] as const;
 
+/**
+ * The known differences between the answer of a store and the answer of the core for the same query. A line of a capability list names
+ * each difference of its store, and the differential test of the entry `@procedures/datastore/testing` shows it.
+ */
+export const DIFFERENCES = {
+  "text-order": "The store compares texts by their code points, and the core compares them by their UTF-16 code units. The answer is different only for a character after U+FFFF next to one from U+E000 to U+FFFF.",
+  "sum-rounding": "The store adds the numbers of a total with a smaller error of rounding than the core. The last digits of a sum or a mean can be different.",
+} as const;
+
+/** The id of a known difference. */
+export type DifferenceId = keyof typeof DIFFERENCES;
+
 /** One line of a capability list. */
 export interface CapabilityLine {
   readonly level: CapabilityLevel;
@@ -112,6 +124,8 @@ export interface CapabilityLine {
   readonly evidence: (typeof EVIDENCE)[number];
   /** The setting that the store needs for this level, for example a replica set. */
   readonly needs?: string;
+  /** The known differences between the answer of the store and the answer of the core. */
+  readonly differs?: readonly DifferenceId[];
 }
 
 /** The capability list of one store, with its current settings. */
@@ -119,7 +133,7 @@ export type CapabilityList = Readonly<Record<CapabilityId, CapabilityLine>>;
 
 /** The capabilities that the core can do for a store that cannot. A different line cannot have the level `core`. */
 export const CORE_CAPABILITIES: readonly CapabilityId[] = [
-  ...(["filter", "totals", "link", "values", "unique", "keys"] as const),
+  ...(["filter", "totals", "link", "nested", "values", "unique", "keys"] as const),
   ...(["define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-rule", "define-link"] as const),
 ];
 
@@ -131,6 +145,8 @@ const COMMITTED = ["container", "field", "type", "rename", "move", "drop", "inde
  * level `none`. For example, a change of the definitions is one commit of its records.
  */
 export const CAPABILITY_NEEDS: Readonly<Partial<Record<CapabilityId, readonly CapabilityId[]>>> = {
+  // The core reads the documents from the list.
+  "nested": ["document-list"],
   "one-container": ["one-record"],
   "commit": ["one-container"],
   ...(Object.fromEntries(COMMITTED.map((kind) => [`define-${kind}`, ["commit"]])) as Partial<Record<CapabilityId, readonly CapabilityId[]>>),

@@ -18,21 +18,22 @@ import { CATALOG_PREFIX, isLive, type Catalog } from "../catalog/records.js";
 import { catalogRows } from "../catalog/self.js";
 import { COLLECTION_NAMES, recordsIn, type ContainerRecord } from "../catalog/shapes.js";
 import { documentProblems, keyText } from "../document/check.js";
+import { finishDocuments, prepareDocumentQuery, resultOfRows, stepsOfPlan } from "../document/query.js";
 import { documentFormProblems, documentForms, documentHistoryProblems, permitsAll, type DocumentForm } from "../document/form.js";
 import { graphFormProblems, graphForms, graphHistoryProblems, onceOf, permitsKind, type GraphForm, type GraphKind } from "../graph/form.js";
 import { serial } from "../serial.js";
-import { DATASTORE_ATTRIBUTES, datastoreTelemetry, planAttributes } from "../telemetry.js";
+import { DATASTORE_ATTRIBUTES, datastoreTelemetry, planAttributes, type CallReport } from "../telemetry.js";
 import { adapterProblems, type DatastoreRow, type StoreAdapter, type StoreContainer, type StorePlan, type StoreWrite } from "./adapter.js";
 import { bucketOf, type Bucket } from "./bucket.js";
 import { CORE_ROWS, type CapabilityId, type CapabilityList } from "./capabilities.js";
 import { DatastoreClosedError } from "./closed.js";
 import { changeNeeds, shapesWithNoData } from "./definitions.js";
-import { documentsOf, type DocumentEntry, type Documents } from "./documents.js";
+import { documentsOf, type DocumentEntry, type Documents, type StoreDocuments } from "./documents.js";
 import { entryProblems, graphOf, NO_PAIR, type GraphData } from "./graphs.js";
 import { keyParts, VALUE_COLUMN } from "./key-parts.js";
-import { keySpaceOf, PAGE_LIMIT, refuseEntry, type ContainerHost, type KeySpace, type NamedKeyEntry } from "./key-space.js";
+import { keySpaceOf, PAGE_LIMIT, refuseEntry, type ContainerHost, type KeySpace, type NamedKeyEntry, type StorePage } from "./key-space.js";
 import { type DatastoreWrite, cellsOf, checkLevel, fileData, keyData, tableData, type ContainerData, type DataWrite, type TransactionLevel } from "./operations.js";
-import { finishInCore, planQuery, prepareQuery, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
+import { finishInCore, planQuery, prepareQuery, tooManyRows, type CoreWork, type PlanStep, type PreparedQuery, type QueryExplanation } from "./planner.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
 import { schemaOf, type TableView } from "./schema.js";
@@ -421,7 +422,42 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
   const documents = (name: string): Documents => {
     const formOf = (record: () => ContainerRecord) => (): DocumentForm => documentForms(catalog).get(record().id)!;
     const host = containerHost(name, "document", (container, record) => adapter.documents!(container, formOf(record)));
-    return documentsOf({ ...host, form: formOf(host.record) });
+    return documentsOf({ ...host, form: formOf(host.record), query: (value) => queryDocuments(host, value) });
+  };
+
+  /**
+   * This function reads the records of a container for the steps of a query, page by page. It gives one record more than
+   * `CORE_ROWS` at most, and the caller then stops the query.
+   */
+  const readForQuery = async <E>(table: string, operation: string, list: (page: StorePage) => Promise<readonly E[]>, nameOf: (entry: E) => string): Promise<readonly E[]> => {
+    const entries: E[] = [];
+    for (;;) {
+      const limit = Math.min(PAGE_LIMIT, CORE_ROWS + 1 - entries.length);
+      const page = await telemetry.store(operation, () => list({ limit, ...(entries.length === 0 ? {} : { after: nameOf(entries.at(-1)!) }) }), { table });
+      entries.push(...page);
+      if (page.length < limit || entries.length > CORE_ROWS) break;
+    }
+    telemetry.coreRows(entries.length);
+    return entries;
+  };
+
+  /** This function does a query over the documents of a container. The store does each step, or the core reads the documents and does each step. */
+  const queryDocuments = ({ record, source }: ContainerHost<StoreDocuments>, value: unknown): Promise<QueryResult> => {
+    let steps: readonly PlanStep[] = [];
+    return telemetry.operation(
+      "query",
+      async (): Promise<QueryResult> => {
+        const { id } = record();
+        need("nested");
+        const plan = prepareDocumentQuery(value, catalog, id);
+        if (!plan.ok) return plan;
+        const inStore = level("nested") === "store";
+        steps = stepsOfPlan(plan, inStore ? "store" : "core");
+        if (inStore) return resultOfRows(plan, await telemetry.store("document.query", () => source.query!(plan), { table: id }));
+        return finishDocuments(plan, await readForQuery(id, "document.list", (page) => source.list!(page), (entry) => entry.id));
+      },
+      reportOf(() => steps),
+    );
   };
 
   /** This function gives the nodes and the edges of a container. */
@@ -524,21 +560,10 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     return telemetry.store("query", () => adapter.run!({ ...plan, tables: names }), { table: only });
   };
 
-  /**
-   * This function reads the entries of a container of keys for the core, page by page. It gives one entry more than
-   * `CORE_ROWS` at most, and the caller then stops the query.
-   */
-  const readKeys = async ({ id, stored }: ContainerRecord): Promise<readonly NamedKeyEntry[]> => {
+  /** This function reads the entries of a container of keys for the core. */
+  const readKeys = ({ id, stored }: ContainerRecord): Promise<readonly NamedKeyEntry[]> => {
     const source = adapter.keySpace!({ id, stored });
-    const entries: NamedKeyEntry[] = [];
-    for (;;) {
-      const limit = Math.min(PAGE_LIMIT, CORE_ROWS + 1 - entries.length);
-      const page = await telemetry.store("key.entries", () => source.entries!({ limit, ...(entries.length === 0 ? {} : { after: entries.at(-1)!.key }) }), { table: id });
-      entries.push(...page);
-      if (page.length < limit || entries.length > CORE_ROWS) break;
-    }
-    telemetry.coreRows(entries.length);
-    return entries;
+    return readForQuery(id, "key.entries", (page) => source.entries!(page), ({ key }) => key);
   };
 
   /** This function reads the rows of the tables of a query, and does each step in the core. */
@@ -556,7 +581,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     };
     // Two reads can have a commit between them, so a query over many tables waits for its place in the queue.
     const stored = await (tables.length > 1 ? inOrder(load) : load());
-    if (stored === undefined) return { ok: false, problems: [{ path: "", problem: `the core reads ${CORE_ROWS} rows at most, and the tables of the query have more` }], stopped: "rows" };
+    if (stored === undefined) return tooManyRows("the tables of the query have more");
     const data = new Map(
       tables.map(([name, { record, columns, container }]): [string, QueryTableData] => [
         name,
@@ -575,6 +600,11 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
     return finishInCore(prepared.columns, later, rows);
   };
 
+  /** This function gives the report of a query, with the steps of its plan. */
+  const reportOf =
+    (steps: () => readonly PlanStep[]) =>
+    (result: QueryResult): CallReport => ({ outcome: result.ok ? "ok" : "problems", spanAttributes: { ...planAttributes(steps()), ...(result.ok ? { [DATASTORE_ATTRIBUTES.rows]: result.rows.length } : {}) } });
+
   const query = (value: unknown): Promise<QueryResult> => {
     let steps: readonly PlanStep[] = [];
     return telemetry.operation(
@@ -589,7 +619,7 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
         if (plan.core !== undefined) return runAfterStore(prepared, plan.store, plan.core);
         return { ok: true, columns: prepared.columns, rows: await runInStore(prepared, { query: plan.store }) };
       },
-      (result) => ({ outcome: result.ok ? "ok" : "problems", spanAttributes: { ...planAttributes(steps), ...(result.ok ? { [DATASTORE_ATTRIBUTES.rows]: result.rows.length } : {}) } }),
+      reportOf(() => steps),
     );
   };
 

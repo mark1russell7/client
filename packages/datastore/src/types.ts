@@ -7,7 +7,7 @@ import { QUERY_COLUMN_TYPES, type QueryColumn } from "@mark1russell7/coeval/quer
 import { isMediaName, MAX_READ_BYTES, MEDIA_STATES, type MediaState } from "@procedures/media";
 import * as z from "zod";
 import { CATALOG_RULES, type CatalogCheck, type CatalogProblem, type CatalogRule } from "./catalog/check.js";
-import { CAPABILITY_IDS, EVIDENCE, LEVELS, type CapabilityId, type CapabilityLine, type CapabilityList } from "./contract/capabilities.js";
+import { CAPABILITY_IDS, DIFFERENCES, EVIDENCE, LEVELS, type CapabilityId, type CapabilityLine, type CapabilityList, type DifferenceId } from "./contract/capabilities.js";
 import { PLAN_STEPS, type PlanStep } from "./contract/planner.js";
 import type { SchemaChange } from "./catalog/change.js";
 import { CHANGE_PROBLEM_CODES, type ChangeProblem } from "./catalog/step.js";
@@ -145,6 +145,10 @@ const CapabilityLineSchema = z.object({
   how: z.string().describe("The words for a person: how it is done, or the reason why no program does it"),
   evidence: z.enum(EVIDENCE).describe("A contract test on this adapter, or only the documents of the product"),
   needs: z.string().optional().describe("The setting that the store needs for this level"),
+  differs: z
+    .array(z.enum(Object.keys(DIFFERENCES) as [DifferenceId, ...DifferenceId[]]))
+    .optional()
+    .describe(`The known differences between the answer of the store and the answer of the core. ${Object.entries(DIFFERENCES).map(([id, words]) => `${id}: ${words}`).join(" ")}`),
 });
 
 /** The output schema of `datastore.catalog.needs`. */

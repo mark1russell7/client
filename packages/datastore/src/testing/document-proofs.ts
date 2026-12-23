@@ -127,8 +127,46 @@ async function definitions(store: Datastore<Catalog>): Promise<void> {
   if (can("document-list")) assert.deepEqual((await parcels.get("a"))?.value, order("one", "same@example.com"), "a document after the restore");
 }
 
+/** A query over the documents of the container `orders` with a path into an object and a step over a list. */
+const LINES = {
+  format: "document-query/1",
+  lists: [{ path: "doc.lines", as: "line", kind: "left" }],
+  where: { "doc.title": { $ne: "none" } },
+  order: [{ column: "doc.title" }, { column: "line._place" }],
+  select: [{ column: "doc._id", as: "id" }, { column: "doc.buyer.mail", as: "mail" }, { column: "line._place", as: "place" }, { column: "line.sku", as: "sku" }, { column: "line.n", as: "n" }],
+};
+
 /** The proofs of the documents. */
 export const DOCUMENT_PROOFS: Proofs = {
+  "nested": proof(
+    "nested",
+    async (store) => {
+      const orders = store.documents("orders");
+      await orders.set("a", FULL);
+      await orders.set("b", order("A blue kite", undefined, { s_lines: [] }));
+      await orders.set("c", order("none", undefined, { s_lines: [{ s_sku: "k-1", s_n: 5 }] }));
+      const lines = await orders.query(LINES);
+      assert.deepEqual(
+        lines,
+        {
+          ok: true,
+          columns: [{ name: "id", type: "text" }, { name: "mail", type: "text" }, { name: "place", type: "number" }, { name: "sku", type: "text" }, { name: "n", type: "number" }],
+          rows: [
+            { id: "b", mail: null, place: null, sku: null, n: null },
+            { id: "a", mail: "ada@example.com", place: 0, sku: "k-1", n: 2 },
+            { id: "a", mail: "ada@example.com", place: 1, sku: "k-2", n: null },
+          ],
+        },
+        "a row for each item of a list, with the values of the document",
+      );
+      const { order: _order, where: _where, ...all } = LINES;
+      const totals = await orders.query({ ...all, group: { by: ["line.sku"], totals: [{ as: "sum", fn: "sum", column: "line.n" }] }, order: [{ column: "sum", direction: "desc" }], limit: 1, select: [{ column: "line.sku", as: "sku" }, { column: "sum" }] });
+      assert.deepEqual(totals.ok && totals.rows, [{ sku: "k-1", sum: 7 }], "a total over the items of all documents");
+      const bad = await orders.query({ ...LINES, select: [{ column: "doc.lines.sku" }] });
+      assert.equal(bad.ok, false, "a path through a list with no step over it");
+    },
+    (documents) => documents("orders").query(LINES),
+  ),
   "document-value": proof(
     "document-value",
     async (store) => {

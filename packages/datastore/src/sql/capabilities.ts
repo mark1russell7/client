@@ -1,6 +1,6 @@
 /** The capability list of an adapter on the SQL layer. The layer gives the lines that each SQL store has, and an adapter gives the words of its product. */
 
-import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
+import type { CapabilityLine, CapabilityList, DifferenceId } from "../contract/capabilities.js";
 import { CORE_DEFINITIONS, NO_CALL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 
 /** This function makes a line that a contract test shows. */
@@ -19,18 +19,20 @@ export interface SqlWords {
   readonly type: string;
   /** The line of the feed: the store tells the changes of other programs, or it does not. */
   readonly feed: CapabilityLine;
+  /** The known differences of the totals of the product, next to the order of the texts. */
+  readonly totals?: readonly DifferenceId[];
   /** The words at the end of each line of a definition that the store changes. For example: it has no rollback. */
   readonly definitions?: string;
 }
 
 /** This function gives the capability list of an adapter on the SQL layer. */
-export function sqlCapabilities({ product, values, keys, container, type, feed, definitions }: SqlWords): CapabilityList {
+export function sqlCapabilities({ product, values, keys, container, type, feed, totals = [], definitions }: SqlWords): CapabilityList {
   const compiled = contractLine("store", `The SQL layer writes the SQL text, and ${product} does the query.`);
   const batch = contractLine("store", `One transaction of ${product} does the writes of a batch.`);
   const changed = (level: CapabilityLine["level"], how: string): CapabilityLine => contractLine(level, definitions === undefined ? how : `${how} ${definitions}`);
   return {
-    "filter": compiled,
-    "totals": compiled,
+    "filter": { ...compiled, differs: ["text-order"] },
+    "totals": { ...compiled, differs: ["text-order", ...totals] },
     "link": compiled,
     "full-join": contractLine("none", NO_STEP),
     "sets": contractLine("none", NO_STEP),
