@@ -5,7 +5,8 @@ name: Workflow speed
 # A dispatch with eager: true is the flip test: each operation makes the catalog, and the gate must fail on renameJob.
 
 on:
-  pull_request:
+  # A pull request starts this gate from gates.yml, when it changes an input of the gate
+  workflow_call:
   schedule:
     - cron: "28 4 * * *"
   workflow_dispatch:
@@ -19,30 +20,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: workflow-speed-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/workflow/**
-            packages/client/src/procedures/**
-            .github/workflows/workflow-speed.yml
-
   bench:
-    needs: changes
-    if: needs.changes.outputs.match == 'true'
     name: workflow speed (job ${{ matrix.job }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -102,16 +84,3 @@ jobs:
           name: workflow-capacity-laws
           path: packages/workflow/laws-out/
           if-no-files-found: ignore
-
-  workflow-speed-ok:
-    name: Workflow speed OK
-    if: ${{ !cancelled() }}
-    needs: [changes, bench, gate]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: {}
-    steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          needs: ${{ toJSON(needs) }}
-          gate: speed

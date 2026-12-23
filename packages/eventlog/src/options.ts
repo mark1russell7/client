@@ -11,9 +11,8 @@
  */
 
 import { err, ok } from "@mark1russell7/optional";
-import { isRecord, type Decoder } from "@mark1russell7/optional/read";
+import { decodeError, isRecord, type Decoder } from "@mark1russell7/optional/read";
 import { canonicalConfig, checkConfig, configId, type SpaceConstraint, type SpaceParam, type StageChoice, type StageOption, type StrategyConfig, type StrategySpace } from "@mark1russell7/strategy-space";
-import { problem } from "./read.js";
 
 /** The name of the space. A config names the space with it. */
 export const OPTIONS_SPACE_NAME = "event-options";
@@ -383,24 +382,24 @@ export function settingsOf(entry: EntryOptions): EventSettings {
  * `params`. It refuses an unknown switch, a bad value and a contradiction, and it names the switch and the reason.
  */
 export const decodeEventOptions: Decoder<EventOptions> = (value) => {
-  if (!isRecord(value)) return err(problem([], "a record of switches", value));
+  if (!isRecord(value)) return err(decodeError([], "a record of switches", value));
   const options: Partial<Record<SwitchName, StageChoice>> = {};
   for (const [name, given] of Object.entries(value)) {
     const known = SWITCHES.find((one) => one.name === name);
-    if (known === undefined) return err(problem([name], `a switch: ${SWITCH_NAMES.join(", ")}`, given));
+    if (known === undefined) return err(decodeError([name], `a switch: ${SWITCH_NAMES.join(", ")}`, given));
     const option = isRecord(given) ? given["option"] : given;
     const { values } = known;
     const chosen = values.find((one) => one.id === option);
-    if (chosen === undefined) return err(problem([name], `one of ${values.map((one) => one.id).join(", ")}`, given));
+    if (chosen === undefined) return err(decodeError([name], `one of ${values.map((one) => one.id).join(", ")}`, given));
     const params = isRecord(given) ? given["params"] : undefined;
-    if (params !== undefined && !isRecord(params)) return err(problem([name, "params"], "a record of numbers", params));
+    if (params !== undefined && !isRecord(params)) return err(decodeError([name, "params"], "a record of numbers", params));
     options[known.name] = params === undefined ? { option: chosen.id } : { option: chosen.id, params: params as Record<string, number> };
   }
   const [first] = optionsProblems(options);
   if (first === undefined) return ok(options);
   // The defaults have no problem, so the input sets one of the switches of the problem.
   const at = first.switches.find((name) => options[name] !== undefined)!;
-  return err(problem([at], first.text, value[at]));
+  return err(decodeError([at], first.text, value[at]));
 };
 
 /** The causes of the loss of an event. */

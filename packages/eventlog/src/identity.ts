@@ -9,11 +9,11 @@
  */
 
 import { err, flatMapResult, ok, tryCatch, type Result } from "@mark1russell7/optional";
-import { fieldOf, type DecodeError } from "@mark1russell7/optional/read";
+import { decodeError, fieldOf, type DecodeError } from "@mark1russell7/optional/read";
 import { canonicalHash, canonicalJson } from "@mark1russell7/rigor-generators";
 import { keySegments, type EventTypeEntry } from "./catalog.js";
 import { DATA_CONTENT_TYPE, SPEC_VERSION, decodeEvent, eventDecoder, type EventDecoderOptions, type EventEnvelope, type JsonValue } from "./envelope.js";
-import { present, problem } from "./read.js";
+import { present } from "./read.js";
 
 /** The start of each event id. The number is the version of the id rule. */
 export const ID_PREFIX: string = "e1-";
@@ -74,7 +74,7 @@ export function eventKey(event: EventEnvelope, key: readonly string[]): Result<r
     const segments = keySegments(field);
     let value: unknown = event;
     for (const segment of segments) value = fieldOf(value, segment);
-    if (value === undefined) return err(problem(segments, "a value of the key field", value));
+    if (value === undefined) return err(decodeError(segments, "a value of the key field", value));
     // Each value of a decoded envelope is a JSON value.
     values.push(value as JsonValue);
   }
@@ -110,20 +110,20 @@ export function encodeEvent(event: EventEnvelope): string {
 export function parseEvent(text: string, options: EventDecoderOptions = {}): Result<EventEnvelope, DecodeError> {
   const value = tryCatch(
     (): unknown => JSON.parse(text),
-    () => problem([], "a JSON text", text),
+    () => decodeError([], "a JSON text", text),
   );
   return flatMapResult(value, eventDecoder(options));
 }
 
 /** This function finds the first field of an event that its catalog entry refuses, without the id. */
 function typeProblem(event: EventEnvelope, entry: EventTypeEntry, producer: string | undefined): DecodeError | undefined {
-  if (event.type !== entry.type) return problem(["type"], `the type ${entry.type}`, event.type);
+  if (event.type !== entry.type) return decodeError(["type"], `the type ${entry.type}`, event.type);
   const version = entry.versions.find((candidate) => candidate.version === event.schemaversion);
-  if (version === undefined || version.retired === true) return problem(["schemaversion"], "a version of the type that is not retired", event.schemaversion);
+  if (version === undefined || version.retired === true) return decodeError(["schemaversion"], "a version of the type that is not retired", event.schemaversion);
   // With no producer in the options, each producer of the type is a candidate.
   const producers = entry.producers.filter((candidate) => producer === undefined || candidate.id === producer);
-  if (producers.length === 0) return problem([], `a producer of the type ${entry.type}`, producer);
-  if (!producers.some((candidate) => candidate.sources.includes(event.source))) return problem(["source"], "a source of the producer", event.source);
+  if (producers.length === 0) return decodeError([], `a producer of the type ${entry.type}`, producer);
+  if (!producers.some((candidate) => candidate.sources.includes(event.source))) return decodeError(["source"], "a source of the producer", event.source);
   return undefined;
 }
 
@@ -144,7 +144,7 @@ export function checkEventOfType(event: EventEnvelope, entry: EventTypeEntry, op
   if (bad !== undefined) return err(bad);
   const key = eventKey(event, entry.key);
   if (key.tag === "err") return key;
-  return event.id === eventId(event.source, event.type, key.value) ? ok(event) : err(problem(["id"], "the id of the key fields of the event", event.id));
+  return event.id === eventId(event.source, event.type, key.value) ? ok(event) : err(decodeError(["id"], "the id of the key fields of the event", event.id));
 }
 
 /**
