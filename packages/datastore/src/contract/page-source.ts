@@ -18,8 +18,25 @@ export interface PageSource {
   get?(collection: string, id: string): Promise<DatastoreRow | undefined>;
 }
 
+/** The most ids that a source reads one by one. For more ids, it reads the pages. */
+const ID_READS = 20;
+
+/** This function gives the id of a condition on the id of the row, or nothing. */
+const idOf = ({ column, operator, value }: StoreCondition): string | undefined => (column === "_id" && operator === "$eq" && typeof value === "string" ? value : undefined);
+
+/** This function tells if a source filters with a condition: `true`, or the reason why the core does it. */
+export function takesCondition(source: PageSource, collection: string, condition: StoreCondition): true | string {
+  if (source.get !== undefined && idOf(condition) !== undefined) return true;
+  return source.takes?.(collection, condition) ?? "The store gives each row.";
+}
+
 /** This function gives the rows of a narrowed read, one more than `maxRows` at most. Then the caller knows that there are more. */
 export async function selectRows(source: PageSource, { collection, where, maxRows }: StoreRead): Promise<readonly DatastoreRow[]> {
+  const id = source.get === undefined ? undefined : where.map(idOf).find((one) => one !== undefined);
+  if (id !== undefined) {
+    const row = await source.get!(collection, id);
+    return row === undefined ? [] : [row];
+  }
   const taken = where.filter((condition) => source.takes?.(collection, condition) === true);
   const rows: DatastoreRow[] = [];
   for await (const page of source.pages(collection, taken)) {
@@ -49,6 +66,10 @@ export function pagedCollection(source: PageSource, collection: string): StoreCo
     getAll: () => all(),
     getBatch: async (ids) => {
       const wanted = new Set(ids);
+      if (source.get !== undefined && wanted.size <= ID_READS) {
+        const rows = await Promise.all([...wanted].map(get));
+        return new Map(rows.flatMap((row) => (row === undefined ? [] : [[row.id, row]])));
+      }
       return new Map((await all(({ id }) => wanted.has(id))).map((row) => [row.id, row]));
     },
     find: (predicate) => all(predicate),

@@ -3,7 +3,7 @@
 import type { DatastoreRow, StoreAdapter, StoreCollection, StoreCondition, StoreRead } from "./adapter.js";
 import type { FileInfo, StoreBucket } from "./bucket.js";
 import { PAGE_LIMIT } from "./key-space.js";
-import { pagedCollection, selectRows, type PageSource } from "./page-source.js";
+import { pagedCollection, selectRows, takesCondition, type PageSource } from "./page-source.js";
 import type { TableView } from "./schema.js";
 
 /** This function gives the value of a column from the text of the metadata. A text that is not of the type stays a text. */
@@ -74,7 +74,7 @@ export function storeTables(adapter: StoreAdapter, tableOf: (stored: string) => 
     },
     takesOf: (stored) => {
       const source = sourceOf(stored);
-      if (source !== undefined) return (condition) => source.takes!(stored, condition);
+      if (source !== undefined) return (condition) => takesCondition(source, stored, condition);
       return adapter.takes === undefined ? undefined : (condition) => adapter.takes!(stored, condition);
     },
   };
