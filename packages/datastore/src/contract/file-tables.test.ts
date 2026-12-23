@@ -32,7 +32,7 @@ function opened(now = () => Date.UTC(2026, 0, 2, 8)) {
     return { ...own, list: (options) => (lists.push(options), own.list!(options)) };
   };
   const store = openDatastore({ catalog: CATALOG, adapter: { ...adapter, bucket } });
-  return { store, files: store.bucket("photos"), lists };
+  return { adapter, store, files: store.bucket("photos"), lists };
 }
 
 const bytes = (count: number): Uint8Array => new Uint8Array(count);
@@ -62,6 +62,33 @@ describe("the files of a container in a query", () => {
       { table: "photos", column: "folder", operator: "$eq", by: "store" },
       { table: "photos", column: "size", operator: "$gt", by: "core", why: "A bucket lists its files by the start of the name only." },
     ]);
+  });
+
+  it("follows a link from a row to its file, and a row with no file stays in the result", async () => {
+    const { store, files } = opened();
+    for (const [id, name] of [["p1", "2026/rose.png"], ["p2", "2026/gone.png"]] as const) await store.collection("plants").set(id, { id, values: { name } });
+    await files.put("2026/rose.png", bytes(7), { type });
+    const query = {
+      format: "query/1",
+      from: { table: "plants" },
+      joins: [{ table: "photos", kind: "left", on: [{ left: "plants.name", right: "photos._id" }] }],
+      order: [{ column: "plants.name", direction: "desc" }],
+      select: [{ column: "plants.name", as: "plant" }, { column: "photos.size", as: "size" }],
+    };
+    expect(await rowsOf(store, query)).toEqual([{ plant: "2026/rose.png", size: 7 }, { plant: "2026/gone.png", size: null }]);
+  });
+
+  it("answers a filter, an order, a total and a link in a store that keeps files and no tables", async () => {
+    const { adapter } = opened();
+    const none = { level: "none", how: "The adapter keeps no tables.", evidence: "contract" } as const;
+    const store = openDatastore({ catalog: CATALOG, adapter: { ...adapter, capabilities: { ...adapter.capabilities, filter: none, totals: none, link: none } } });
+    const files = store.bucket("photos");
+    for (const [name, size, width] of [["a.png", 1, "1"], ["b.png", 2, "1"], ["c.png", 3, "2"]] as const) await files.put(name, bytes(size), { type, metadata: { width } });
+    const large = { format: "query/1", from: { table: "photos" }, where: { "photos.size": { $gt: 1 } }, order: [{ column: "photos.size", direction: "desc" }], limit: 1, select: [{ column: "photos.name", as: "name" }] };
+    expect(await rowsOf(store, large)).toEqual([{ name: "c.png" }]);
+    expect(await store.explain(large)).toMatchObject({ ok: true, steps: ["from", "where", "order", "limit", "select"].map((step) => ({ step, by: "core" })) });
+    const linked = { format: "query/1", from: { table: "photos" }, joins: [{ table: "photos", as: "other", on: [{ left: "photos.width", right: "other.width" }] }], group: { totals: [{ as: "pairs", fn: "count" }] } };
+    expect(await rowsOf(store, linked)).toEqual([{ pairs: 5 }]);
   });
 
   it("gives each metadata text the type of its column, and a text that is not of the type is empty in a query", async () => {
