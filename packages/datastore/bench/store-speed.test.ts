@@ -75,14 +75,13 @@ describe("the capacity laws of a datastore", () => {
     return { ms: cost * callers * spread, cpuMs: cost * spread, bytes: (20_000 + cost * 50_000) * spread };
   });
 
-  it("gives each law an interval at each rung", () => {
-    for (const item of LAWS) {
-      const made = storeLaw(item, jobs, run);
-      if ("problems" in made) throw new Error(`${item.store} ${item.measure}-by-${item.variable}: ${made.problems.join(" ")}`);
-      const values = rungValues(made.law);
-      expect(values).toHaveLength(5);
-      expect(values.every(({ low, value, high }) => low <= value && value <= high)).toBe(true);
-    }
+  // One test for each law: the intervals of the twelve laws take more than 30 seconds on a runner with coverage
+  it.each(LAWS)("gives an interval at each rung: $measure by $variable on $store", (item) => {
+    const made = storeLaw(item, jobs, run);
+    if ("problems" in made) throw new Error(made.problems.join(" "));
+    const values = rungValues(made.law);
+    expect(values).toHaveLength(5);
+    expect(values.every(({ low, value, high }) => low <= value && value <= high)).toBe(true);
   });
 
   it("gives a law only the cases of its variable", () => {

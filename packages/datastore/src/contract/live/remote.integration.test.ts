@@ -5,7 +5,7 @@
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,6 +22,9 @@ const linuxCi = process.platform === "linux" && process.env["CI"] !== undefined;
 const extra = linuxCi || (process.platform !== "win32" && process.getuid?.() === 0) ? ["--no-sandbox"] : [];
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>A live query</title><p id="rows"></p><script type="module" src="/page.js"></script>`;
+
+/** This function cuts the connection of a request. `request.destroy()` keeps the socket open after the end of the body. */
+const cut = (request: IncomingMessage): void => void request.socket.destroy();
 
 /** This function gives the script of the page as one bundle for a browser. */
 const bundle = async (): Promise<string> =>
@@ -52,10 +55,10 @@ describe.skipIf(browser === undefined)("the saved copy of a live query in a real
         const input = JSON.parse(Buffer.concat((await request.toArray()) as Buffer[]).toString()) as LiveReadInput;
         if (!online) {
           refused++;
-          return request.destroy();
+          return cut(request);
         }
         const messages = await liveAnswer(source, input.since, input.waitMs);
-        if (!online) return request.destroy();
+        if (!online) return cut(request);
         reads.push({ input, messages });
         return response.setHeader("content-type", "application/json").end(JSON.stringify({ messages }));
       })().catch((error: unknown) => response.writeHead(500).end(String(error)));
