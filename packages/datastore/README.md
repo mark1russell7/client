@@ -1312,7 +1312,7 @@ const { findings } = await runDifferential([tableContender("SQLite", (catalog) =
 
 ### The size of an adapter
 
-An adapter has only the differences of its store. The common part is in `src/key/family.ts` and `src/blob/family.ts`. The test `src/adapter-size.test.ts` prints one row for each adapter of keys or files. It fails for an adapter that is larger than its budget, and for one that repeats code of its family.
+An adapter has only the differences of its store. The common part of each group is a family: keys, files, documents, graphs, the systems of others, and the SQL products. The test `src/adapter-size.test.ts` names the files of each family, and it prints one row for each adapter. It fails for an adapter that is larger than its budget, and for one that repeats code of its family.
 
 ## The procedures
 
