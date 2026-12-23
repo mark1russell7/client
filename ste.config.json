@@ -7,6 +7,8 @@
     "packages/documentation/*.md",
     "packages/client/docs/CAPABILITIES.md",
     "packages/apps/README.md",
+    "packages/apps/src/datastore/*.ts",
+    "packages/apps/src/engine/*.ts",
     "packages/room-view/README.md",
     "packages/room-view/src/*.ts",
     "packages/electrical/README.md",
