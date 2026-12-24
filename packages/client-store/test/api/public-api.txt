@@ -163,6 +163,9 @@ type QueuedOperation: dist/storage/queue.d.ts#QueuedOperation
 
 DEFAULT_PROGRAM_DATABASE: dist/indexeddb/program-store.d.ts#DEFAULT_PROGRAM_DATABASE
 type IdbFactoryLike: dist/indexeddb/idb.d.ts#IdbFactoryLike
+type IdbObjectStoreLike: dist/indexeddb/idb.d.ts#IdbObjectStoreLike
+type IdbRequestLike: dist/indexeddb/idb.d.ts#IdbRequestLike
+IdbStoreConnection: dist/indexeddb/idb.d.ts#IdbStoreConnection
 type IndexedDbOptions: dist/indexeddb/idb.d.ts#IndexedDbOptions
 IndexedDbProgramStore: dist/indexeddb/program-store.d.ts#IndexedDbProgramStore
 IndexedDbQueueStore: dist/indexeddb/queue-store.d.ts#IndexedDbQueueStore
@@ -206,6 +209,9 @@ type HybridMode: dist/storage/hybrid.d.ts#HybridMode
 HybridStorage: dist/storage/hybrid.d.ts#HybridStorage
 type HybridStorageOptions: dist/storage/hybrid.d.ts#HybridStorageOptions
 type IdbFactoryLike: dist/indexeddb/idb.d.ts#IdbFactoryLike
+type IdbObjectStoreLike: dist/indexeddb/idb.d.ts#IdbObjectStoreLike
+type IdbRequestLike: dist/indexeddb/idb.d.ts#IdbRequestLike
+IdbStoreConnection: dist/indexeddb/idb.d.ts#IdbStoreConnection
 type IndexedDbOptions: dist/indexeddb/idb.d.ts#IndexedDbOptions
 IndexedDbProgramStore: dist/indexeddb/program-store.d.ts#IndexedDbProgramStore
 IndexedDbQueueStore: dist/indexeddb/queue-store.d.ts#IndexedDbQueueStore
@@ -314,6 +320,41 @@ export interface IndexedDbStorageOptions<T = unknown> extends IndexedDbOptions {
 ### dist/indexeddb/idb.d.ts#IdbFactoryLike
 export interface IdbFactoryLike {
     open(name: string, version?: number): IdbOpenRequestLike;
+}
+
+### dist/indexeddb/idb.d.ts#IdbObjectStoreLike
+export interface IdbObjectStoreLike {
+    get(key: string): IdbRequestLike<unknown>;
+    getAll(): IdbRequestLike<unknown[]>;
+    count(key?: string): IdbRequestLike<number>;
+    put(value: unknown, key?: string): IdbRequestLike<unknown>;
+    add(value: unknown, key?: string): IdbRequestLike<unknown>;
+    delete(key: string): IdbRequestLike<unknown>;
+    clear(): IdbRequestLike<unknown>;
+    index(name: string): IdbIndexLike;
+    createIndex(name: string, keyPath: string, options?: {
+        unique?: boolean;
+    }): unknown;
+}
+
+### dist/indexeddb/idb.d.ts#IdbRequestLike
+export interface IdbRequestLike<R = unknown> {
+    readonly result: R;
+    readonly error: unknown;
+    onsuccess: ((event: any) => void) | null;
+    onerror: ((event: any) => void) | null;
+}
+
+### dist/indexeddb/idb.d.ts#IdbStoreConnection
+export declare class IdbStoreConnection {
+    readonly database: string;
+    readonly store: string;
+    constructor(database: string, store: string, storeOptions: {
+        keyPath?: string;
+        autoIncrement?: boolean;
+    }, factory: IdbFactoryLike | undefined);
+    run<R>(mode: "readonly" | "readwrite", work: (store: IdbObjectStoreLike, fail: (error: unknown) => void) => () => R): Promise<R>;
+    close(): Promise<void>;
 }
 
 ### dist/indexeddb/idb.d.ts#IndexedDbOptions

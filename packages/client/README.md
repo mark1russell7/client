@@ -188,6 +188,7 @@ The metrics use `@opentelemetry/api` only. With no registered meter provider, th
 - A refusal at the door is a point: no credentials, a limit, a drain or a path outside the expose rule. A stop by the signal is a point too.
 - A path with no procedure gives `rpc.method` the value `_OTHER`, so a caller cannot make a series for each text that it sends.
 - The repeat of a keyed call gets the first result without a handler, and it gives its own point.
+- The context of a point has the span of the call or of the try. An SDK with exemplars reads the trace and the span ids there, and no attribute has them.
 
 The depth of a call has these metrics too:
 
