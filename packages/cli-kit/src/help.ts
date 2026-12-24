@@ -5,6 +5,7 @@
  * Each function gives the text and prints nothing. The caller prints it.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type { GlobalFlag } from "./args.js";
 import { findChildren } from "./args.js";
 import {
@@ -237,5 +238,5 @@ export function validationMessage(error: unknown): string {
       .map((issue) => `${(issue.path ?? []).join(".") || "input"}: ${issue.message ?? "invalid"}`)
       .join("\n  ");
   }
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }

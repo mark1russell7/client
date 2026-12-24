@@ -16,9 +16,10 @@ A host registers the procedures with `createRegistry(optionalSchemaModule)`, or 
 
 ## Procedures
 
-The package has 2 procedures in the namespace `optional.schema`. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 3 procedures in the namespace `optional.schema`. Each procedure has no effects: it reads nothing and writes nothing.
 
 - `optional.schema.pointerText` gives the JSON Pointer of a path, for example the path of an error of `optional.read`.
+- `optional.schema.checkSchema` checks one value against a schema in one call. It gives the value, the problems of the schema or the errors of the value.
 - `optional.schema.schemaDecoder` is one procedure with the inputs of two calls. It makes a decoder from a checker, and it decodes the input `value`. The checker is a sub-program: one call of a pure procedure, as data. It reads the value as `{ "$ref": "value" }`.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 
@@ -37,7 +38,7 @@ const pointer = await outputValue(output); // "/items/0/id"
 
 ## The function with no procedure
 
-`schemaChecker` gives a checker, and a checker is a function. JSON cannot carry it. The entry in `wraps.unwrapped.json` holds the decision. The next MINOR of the home has `checkSchema`, which gives the result of the check in one call. After that update, the generator makes its procedure.
+`schemaChecker` gives a checker, and a checker is a function. JSON cannot carry it. The entry in `wraps.unwrapped.json` holds the decision. `optional.schema.checkSchema` gives the result of the check in one call.
 
 ## Update the manifest
 

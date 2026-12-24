@@ -10,7 +10,7 @@
  */
 
 import type { PageAction, PageValue } from "@mark1russell7/render-page";
-import { isRecord } from "@mark1russell7/optional/read";
+import { formatPointer, isRecord } from "@mark1russell7/optional/read";
 import { HIDDEN_ARGUMENTS, type JsonValue } from "./page-actions.js";
 
 /** The marker of a hidden JSON value: props, rows, the initial value and the schema of a state field. */
@@ -53,7 +53,7 @@ export function holdsWorkspace(value: unknown, ids: readonly string[]): boolean 
 }
 
 /** This function gives a step of a JSON Pointer (RFC 6901). */
-const step = (key: string | number): string => `/${String(key).replaceAll("~", "~0").replaceAll("/", "~1")}`;
+const step = (key: string | number): string => formatPointer([key]);
 
 /** The value of a page with its hidden texts, and the pointer of each one. */
 export interface HiddenTexts {

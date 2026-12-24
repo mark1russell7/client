@@ -7,6 +7,7 @@
  */
 
 import { Worker } from "node:worker_threads";
+import { errorMessage } from "@mark1russell7/text";
 import type { FileTextOptions } from "./file-text.js";
 import type { FileText, FileTextRead } from "./media-text.js";
 
@@ -79,7 +80,7 @@ export function fileTextReader(options: FileTextReaderOptions = {}): FileTextRea
       const message = (answer: FileTextAnswer): void => {
         if (answer.id === job.id) done(answer.result, false);
       };
-      const failed = (error: unknown): void => done({ state: "failed", why: `the reader stopped: ${error instanceof Error ? error.message : String(error)}`.slice(0, 300) }, true);
+      const failed = (error: unknown): void => done({ state: "failed", why: `the reader stopped: ${errorMessage(error)}`.slice(0, 300) }, true);
       const exited = (): void => failed(new Error("the worker ended"));
       const limit = setTimeout(() => done({ state: "failed", why: `the read of the text took more than ${limitMs / 1000} seconds` }, true), limitMs);
       current.on("message", message);

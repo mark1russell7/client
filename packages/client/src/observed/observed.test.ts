@@ -58,8 +58,7 @@ const keyOf = (attributes: Record<string, unknown>): string => JSON.stringify(at
 
 /** The count of the points of a histogram for each set of attributes. */
 async function counts(name: string): Promise<Map<string, number>> {
-  const { resourceMetrics } = await capture.metricReader.collect();
-  const points = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics.filter((metric) => metric.descriptor.name === name).flatMap((metric) => [...metric.dataPoints]));
+  const points = (await capture.metricPoints()).filter((point) => point.name === name);
   return new Map(points.map((point) => [keyOf(point.attributes), (point.value as { count: number }).count]));
 }
 

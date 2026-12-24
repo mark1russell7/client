@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "@mark1russell7/algebra": "^0.9.6",
-    "@mark1russell7/optional": "^1.6.0",
+    "@mark1russell7/optional": "^1.10.1",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5"
   },

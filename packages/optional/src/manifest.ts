@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/optional 1.7.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/optional 1.10.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/optional",
-  "version": "1.7.0",
+  "version": "1.10.1",
   "entry": ".",
   "namespace": [
     "optional"
@@ -14,9 +14,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "err"
+          "const": "err",
+          "description": "The mark of a result with an error."
         },
-        "error": {}
+        "error": {
+          "description": "The error."
+        }
       },
       "required": [
         "tag"
@@ -26,9 +29,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "err"
+          "const": "err",
+          "description": "The mark of a result with an error."
         },
-        "error": {}
+        "error": {
+          "description": "The error."
+        }
       },
       "required": [
         "tag",
@@ -50,9 +56,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
-        "value": {}
+        "value": {
+          "description": "The value."
+        }
       },
       "required": [
         "tag"
@@ -102,7 +111,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "some"
+          "const": "some",
+          "description": "The mark of a value that is present."
         },
         "value": {
           "type": [
@@ -111,7 +121,8 @@ export const manifest: ExportsManifest = {
             "string",
             "array",
             "object"
-          ]
+          ],
+          "description": "The value."
         }
       },
       "required": [
@@ -123,9 +134,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "some"
+          "const": "some",
+          "description": "The mark of a value that is present."
         },
-        "value": {}
+        "value": {
+          "description": "The value."
+        }
       },
       "required": [
         "tag"

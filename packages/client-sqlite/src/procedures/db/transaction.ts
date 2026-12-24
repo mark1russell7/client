@@ -6,8 +6,9 @@
  * result, so a later statement can follow an earlier one in the same transaction.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type { DbStatementResult, DbTransactionInput, DbTransactionOutput } from "../../types.js";
-import { databasePath, errorText, runStatements, toSqlParams, withDatabase } from "./shared.js";
+import { databasePath, runStatements, toSqlParams, withDatabase } from "./shared.js";
 
 /**
  * Run statements in one transaction
@@ -23,13 +24,13 @@ export async function dbTransaction(input: DbTransactionInput): Promise<DbTransa
           try {
             results.push(runStatements(sqlite, db, statement.sql, toSqlParams(statement.params, label), label));
           } catch (error) {
-            const message = errorText(error);
+            const message = errorMessage(error);
             throw new Error(message.startsWith(label) ? message : `${label}: ${message}`);
           }
         });
       });
     } catch (error) {
-      throw new Error(`${errorText(error)}. The transaction was rolled back.`);
+      throw new Error(`${errorMessage(error)}. The transaction was rolled back.`);
     }
     return { results, changes: results.reduce((sum, result) => sum + result.changes, 0) };
   });

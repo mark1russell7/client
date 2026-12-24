@@ -132,6 +132,7 @@ import {
 } from "@procedures/collections";
 import { semaphore, type Semaphore } from "@mark1russell7/collections";
 import { optionalMs, toMs, type Duration } from "@procedures/client";
+import { isPlainObject } from "@mark1russell7/optional/read";
 import { ensureConnection } from "../connection.js";
 import { noteOwnNumbers, notePrunedIds, ownerOf } from "./own-writes.js";
 import { boundPipeline, cutResults, DEFAULT_PIPELINE_LIMITS, scopePipeline, type PipelineLimits } from "./pipeline-scope.js";
@@ -789,13 +790,6 @@ export function storageWriteTarget<T>(storage: MongoDocumentStorage<T>): Storage
   return writeTargetOfStorage(storage);
 }
 
-/** True for a plain object. */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const proto = Object.getPrototypeOf(value) as unknown;
-  return proto === Object.prototype || proto === null;
-}
-
 /** This function sets an own field (a key `__proto__` does not change the prototype). */
 function put(target: Record<string, unknown>, key: string, value: unknown): void {
   Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
@@ -1178,7 +1172,7 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
 
   /** The item with its version in the version field. Without the option, and for an item that is not a plain object, it is the item. */
   private withVersion(item: unknown, version: string): unknown {
-    if (this.versionField !== undefined && isPlainObject(item)) item[this.versionField] = version;
+    if (this.versionField !== undefined && isPlainObject(item)) (item as Record<string, unknown>)[this.versionField] = version;
     return item;
   }
 

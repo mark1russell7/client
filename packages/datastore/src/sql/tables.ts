@@ -9,6 +9,7 @@
  */
 
 import { canonicalHash } from "@mark1russell7/rigor-generators";
+import { utf8Size } from "@mark1russell7/text/unicode";
 import type { Catalog, DeleteRule } from "../catalog/records.js";
 import { CATALOG_OF_CATALOG } from "../catalog/self.js";
 import type { DatastoreRow } from "../contract/adapter.js";
@@ -92,12 +93,9 @@ function referencesOf({ record, refs }: TableView, tables: ReadonlyMap<string, T
   }));
 }
 
-/** The class `TextEncoder` of the standard globals. The types of this package have no DOM and no Node.js. */
-const { TextEncoder } = globalThis as unknown as { readonly TextEncoder: new () => { encode(text: string): { readonly length: number } } };
-
 /** This function checks a stored name of a catalog. A store that cuts a long name can mix two tables. */
 function checkName({ nameBytes }: SqlDialect, name: string): void {
-  if (nameBytes !== undefined && new TextEncoder().encode(name).length > nameBytes) throw new DatastoreRefusal("BAD_CATALOG", `A stored name has more than ${nameBytes} bytes, and the store cannot hold it`);
+  if (nameBytes !== undefined && utf8Size(name) > nameBytes) throw new DatastoreRefusal("BAD_CATALOG", `A stored name has more than ${nameBytes} bytes, and the store cannot hold it`);
 }
 
 /** This function gives the table of a store of one table of a catalog. */

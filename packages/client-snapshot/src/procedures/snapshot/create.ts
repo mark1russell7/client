@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import * as tar from "tar";
 import type { ProcedureContext } from "@procedures/client";
 import { isOutsideRoot, realPathIsInside, resolveRoot } from "@procedures/fs/root";
+import { errorMessage } from "@mark1russell7/text";
 import { assertSnapshotName, isExcluded } from "./names.js";
 import { readPart, sha256File } from "./archive-io.js";
 import { gitCall, pnpmVersion } from "./commands.js";
@@ -347,7 +348,7 @@ async function multipartUpload(
       });
     } catch (abortError) {
       throw new Error(
-        `${messageOf(error)} (the abort of upload ${uploadId} also failed: ${messageOf(abortError)})`,
+        `${errorMessage(error)} (the abort of upload ${uploadId} also failed: ${errorMessage(abortError)})`,
         { cause: error }
       );
     }
@@ -357,6 +358,3 @@ async function multipartUpload(
   }
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}

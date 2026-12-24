@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/collections 0.12.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/collections 0.13.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/collections",
-  "version": "0.12.6",
+  "version": "0.13.3",
   "entry": "./graph",
   "namespace": [
     "collections",
@@ -204,7 +204,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/AlternativePath_Node"
-          }
+          },
+          "description": "The paths, with the cheapest path first. The list is empty when no path goes to the target."
         },
         "rounds": {
           "anyOf": [
@@ -219,7 +220,8 @@ export const manifest: ExportsManifest = {
               ],
               "x-procedures-codec": "non-finite"
             }
-          ]
+          ],
+          "description": "The count of the searches."
         }
       },
       "required": [
@@ -256,6 +258,56 @@ export const manifest: ExportsManifest = {
         "nodes",
         "weight"
       ]
+    },
+    "ComponentHeightsOptions": {
+      "type": "object",
+      "properties": {
+        "isJoint": {
+          "type": "object",
+          "description": "This function tells if a node is a joint. A joint stands for a set of edges, not for a real node. A component with only joints adds no height, and it passes the height of its highest target on. The default has no joint.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "node"
+            ],
+            "inputs": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
+              }
+            ],
+            "output": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
     },
     "CriticalPath_K": {
       "anyOf": [
@@ -1849,7 +1901,8 @@ export const manifest: ExportsManifest = {
             "exact",
             "local",
             "none"
-          ]
+          ],
+          "description": "The kind of the result: `exact`, `local` or `none`."
         },
         "visits": {
           "type": "array",
@@ -2679,6 +2732,92 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "componentHeights",
+      "path": [
+        "collections",
+        "graph",
+        "componentHeights"
+      ],
+      "description": "This function gives the height of each strongly connected component of a directed graph. The heights are the order of a schedule that evaluates each node after the nodes that its edges reach.",
+      "params": [
+        "components",
+        "start",
+        "targets",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "components": {
+            "$ref": "#/$defs/StrongComponents",
+            "description": "The components from `strongComponentsCompact` of the same graph. The deepest component is first."
+          },
+          "start": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            },
+            "description": "The first edge of each node: the edges of `v` go from `start[v]` up to `start[v + 1]`."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            },
+            "description": "The node that each edge reaches."
+          },
+          "options": {
+            "$ref": "#/$defs/ComponentHeightsOptions",
+            "description": "The option `isJoint` marks the nodes that add no height."
+          }
+        },
+        "required": [
+          "components",
+          "start",
+          "targets"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "x-procedures-codec": "typed-array",
+        "x-procedures-typed-array": "Int32Array"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "criticalPath",
       "path": [
         "collections",
@@ -2711,6 +2850,83 @@ export const manifest: ExportsManifest = {
       "generics": [
         "K"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "cyclicComponents",
+      "path": [
+        "collections",
+        "graph",
+        "cyclicComponents"
+      ],
+      "description": "This function tells which strongly connected components have a cycle. Such a component has two or more nodes, or one node with an edge to itself.",
+      "params": [
+        "components",
+        "start",
+        "targets"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "components": {
+            "$ref": "#/$defs/StrongComponents",
+            "description": "The components from `strongComponentsCompact` of the same graph."
+          },
+          "start": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            },
+            "description": "The first edge of each node: the edges of `v` go from `start[v]` up to `start[v + 1]`."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            },
+            "description": "The node that each edge reaches."
+          }
+        },
+        "required": [
+          "components",
+          "start",
+          "targets"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "boolean"
+        }
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -3169,6 +3385,192 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "postorder",
+      "path": [
+        "collections",
+        "graph",
+        "postorder"
+      ],
+      "description": "This function gives a node and the nodes that it reaches, each after the nodes that its edges reach. This order is the postorder of a depth-first search. Only an edge that closes a cycle goes to a node that is later in the order.",
+      "params": [
+        "from",
+        "successors"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "description": "The node where the search starts. It is the last node of the order."
+          },
+          "successors": {
+            "type": "object",
+            "description": "The function that gives the nodes that an edge from a node reaches.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "node"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              },
+              "undefinedForNull": true
+            }
+          }
+        },
+        "required": [
+          "from",
+          "successors"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {}
+      },
+      "generics": [
+        "Id"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "reachableCompact",
+      "path": [
+        "collections",
+        "graph",
+        "reachableCompact"
+      ],
+      "description": "This function gives the nodes that a set of nodes reaches in a directed graph, in its compact form. The set itself is in the answer. The edges of the node `v` go to the items of `targets` from `start[v]` up to `start[v + 1]`.",
+      "params": [
+        "n",
+        "start",
+        "targets",
+        "from"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ],
+            "description": "The count of the nodes."
+          },
+          "start": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            },
+            "description": "The first edge of each node, and the end of the last edges."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            },
+            "description": "The node that each edge reaches."
+          },
+          "from": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            },
+            "x-procedures-codec": "iterable",
+            "description": "The nodes where the search starts. A repeated node counts one time."
+          }
+        },
+        "required": [
+          "n",
+          "start",
+          "targets",
+          "from"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "x-procedures-codec": "typed-array",
+        "x-procedures-typed-array": "Uint8Array"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "shortestPath",
       "path": [
         "collections",
@@ -3467,6 +3869,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 2,
-    "types": 35
+    "types": 36
   }
 };

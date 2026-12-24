@@ -6,6 +6,7 @@
  *
  * These functions make the request and read the answer. They use no network, so a browser bundle can use them.
  */
+import { isRecord } from "@mark1russell7/optional/read";
 import { mean } from "@mark1russell7/rigor-statistics";
 import type { Exchange } from "polite-crawler/api";
 
@@ -144,15 +145,10 @@ function withoutTrailingSlashes(url: string): string {
   return url.slice(0, end);
 }
 
-/** This function tells if a value is an object that is not a list. */
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** This function gives a field of an object, or undefined. */
 function field(value: unknown, ...names: string[]): unknown {
   let at: unknown = value;
-  for (const name of names) at = isObject(at) ? at[name] : undefined;
+  for (const name of names) at = isRecord(at) ? at[name] : undefined;
   return at;
 }
 
@@ -188,7 +184,7 @@ function slopeOf(answer: unknown, name: string): number | null {
  * @throws Error when the answer is not an answer of `MRcalc`, when a field is absent or wrong, or when a month has no row.
  */
 export function solarRadiation(answer: unknown, plane = false): SolarRadiation {
-  if (!isObject(answer)) throw new Error("The answer of PVGIS is not an object");
+  if (!isRecord(answer)) throw new Error("The answer of PVGIS is not an object");
   const database = field(answer, "inputs", "meteo_data", "radiation_db");
   if (typeof database !== "string" || database === "") throw new Error("The answer of PVGIS has no radiation database (inputs.meteo_data.radiation_db)");
   const first = wholeNumber(field(answer, "inputs", "meteo_data", "year_min"), "inputs.meteo_data.year_min");
@@ -196,7 +192,7 @@ export function solarRadiation(answer: unknown, plane = false): SolarRadiation {
   const monthly = field(answer, "outputs", "monthly");
   if (!Array.isArray(monthly) || monthly.length === 0) throw new Error("The answer of PVGIS has no list of monthly rows (outputs.monthly)");
   const rows = monthly.map((row: unknown, index): SolarMonthRow => {
-    if (!isObject(row)) throw new Error(`The row ${index} of the answer of PVGIS is not an object`);
+    if (!isRecord(row)) throw new Error(`The row ${index} of the answer of PVGIS is not an object`);
     const month = wholeNumber(row["month"], `the month of the row ${index}`);
     if (month < 1 || month > 12) throw new Error(`The row ${index} of the answer of PVGIS has the month ${month}, not a month from 1 to 12`);
     return {

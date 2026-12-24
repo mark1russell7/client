@@ -30,6 +30,7 @@
  * The SDK marks its task API as experimental, so this part follows the SDK when it changes.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { randomUUID } from "node:crypto";
 import type { CreateTaskOptions, TaskStore } from "@modelcontextprotocol/sdk/experimental/tasks/interfaces.js";
 import { ErrorCode, McpError, type Request, type RequestId, type Result, type Task } from "@modelcontextprotocol/sdk/types.js";
@@ -270,7 +271,7 @@ export class McpTaskStore implements TaskStore {
     try {
       key = this.shareKey(context);
     } catch (error) {
-      throw new McpError(ErrorCode.InternalError, `The share key of the task store failed: ${error instanceof Error ? error.message : String(error)}`);
+      throw new McpError(ErrorCode.InternalError, `The share key of the task store failed: ${errorMessage(error)}`);
     }
     if (typeof key !== "string") throw new McpError(ErrorCode.InternalError, "The share key of the task store gave no string");
     return key;

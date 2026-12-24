@@ -134,6 +134,20 @@ describe("@procedures/collections", () => {
     await expect(call("toArray", { iterable: collector }, handles)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
+  it("splits a list into parts, by a count of values and by a weight that a sub-program gives", async () => {
+    expect(await call("partsOf", { values: [1, 2, 3, 4, 5], limit: { count: 2 } })).toEqual([[1, 2], [3, 4], [5]]);
+    // The weight of a value is the sum of its numbers
+    const bytesOf = { $proc: ["collections", "sum"], input: { iterable: { $ref: "value" } }, $when: "$never" };
+    const values = [[3], [1, 1], [4], [5]];
+    const weigh = (value: number[]): number => home.sum(value);
+    expect(await call("partsOf", { values, limit: { bytes: 6, bytesOf } })).toEqual(home.partsOf(values, { bytes: 6, bytesOf: weigh }));
+  });
+
+  it("compares two values deeply: the order of the keys has no weight, and the order of the items has", async () => {
+    expect(await call("deepEq", { a: { x: 1, y: [1, 2] }, b: { y: [1, 2], x: 1 } })).toBe(true);
+    expect(await call("deepEq", { a: [1, 2], b: [2, 1] })).toBe(false);
+  });
+
   it("gives the same items for the handle of a range and for its JSON array", async () => {
     const handles = new HandleScope();
     await fc.assert(
@@ -179,7 +193,7 @@ describe("@procedures/collections", () => {
     expect(isHandleRef(await call("ttlCache", { ttl: 1000 }, handles))).toBe(true);
     await expect(call("lruCache", { capacity: 2, onEvict: hash }, handles)).rejects.toThrow(/onEvict/);
     const omitted = Object.fromEntries(collectionsManifest.procedures.flatMap(({ name, omitted: left }) => (left === undefined ? [] : [[name, left]])));
-    expect(omitted).toEqual({ lruCache: ["onEvict"], ttlCache: ["options.onExpire", "options.clock"] });
+    expect(omitted).toEqual({ lruCache: ["capacity.onEvict", "onEvict"], ttlCache: ["options.onExpire", "options.clock"] });
     await handles.end();
   });
 

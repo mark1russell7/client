@@ -16,6 +16,7 @@
  * A secret is a key. Do not log a secret, and do not put it in a URL.
  */
 
+import { encodeBase64 } from "@mark1russell7/text/base64";
 import { callApi, retryAfterMs, type ApiFetch, type ApiRequest, type ApiResponse } from "./call.js";
 
 /** The prefix of a secret of a symmetric signature. */
@@ -152,7 +153,7 @@ export function webhookSecretText(bytes: Uint8Array): string {
   if (bytes.length < WEBHOOK_SECRET_BYTES.min || bytes.length > WEBHOOK_SECRET_BYTES.max) {
     throw new RangeError(`A secret has ${String(WEBHOOK_SECRET_BYTES.min)} to ${String(WEBHOOK_SECRET_BYTES.max)} bytes, not ${String(bytes.length)}.`);
   }
-  return `${WEBHOOK_SECRET_PREFIX}${toBase64(bytes)}`;
+  return `${WEBHOOK_SECRET_PREFIX}${encodeBase64(bytes)}`;
 }
 
 /** This function gives the body of an event in the form of the spec, with the time in ISO 8601. */
@@ -165,7 +166,7 @@ export function webhookBody<Data>(type: string, atMs: number, data: Data): strin
 export async function signWebhook(secret: WebhookSecret, id: string, timestampSeconds: number, body: string): Promise<string> {
   const key = await hmacKey(secret, "sign");
   const signature = await crypto.subtle.sign("HMAC", key, signedContent(id, timestampSeconds, body));
-  return `v1,${toBase64(new Uint8Array(signature))}`;
+  return `v1,${encodeBase64(new Uint8Array(signature))}`;
 }
 
 /**
@@ -272,13 +273,6 @@ function signedContent(id: string, timestampSeconds: number, body: string): Uint
 // The key of WebCrypto for one secret and one use.
 function hmacKey(secret: WebhookSecret, use: "sign" | "verify"): ReturnType<typeof crypto.subtle.importKey> {
   return crypto.subtle.importKey("raw", secret.bytes, { name: "HMAC", hash: "SHA-256" }, false, [use]);
-}
-
-// The standard base64 of bytes, with padding.
-function toBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
 }
 
 // The bytes of a standard base64 text with padding, or undefined for another text.

@@ -44,8 +44,7 @@ it("has the counts of the files and the bytes, and the code of a refusal", async
     [READ, { ...point(READ, "ok"), [DATASTORE_ATTRIBUTES.fileBytes]: 3 }],
     [READ, { ...point(READ, "problems"), [DATASTORE_ATTRIBUTES.problemCodes]: ["NOT_FOUND"] }],
   ]);
-  const { resourceMetrics } = await capture.metricReader.collect();
-  const points = resourceMetrics.scopeMetrics.flatMap(({ metrics }) => metrics.filter(({ descriptor }) => descriptor.name === DATASTORE_DURATION).flatMap(({ dataPoints }) => dataPoints.map(({ attributes }) => attributes)));
+  const points = (await capture.metricPoints()).filter(({ name }) => name === DATASTORE_DURATION).map(({ attributes }) => attributes);
   expect(points).toEqual([point(LIST, "ok"), point(READ, "ok"), point(READ, "problems")]);
   const text = JSON.stringify([spans.map(({ attributes, events, status }) => ({ attributes, events, status })), points, await capture.logRecords().then((records) => records.map(({ body, attributes }) => ({ body, attributes })))]);
   for (const secret of ["7f3a", name!, "ada", "ben"]) expect(text).not.toContain(secret);

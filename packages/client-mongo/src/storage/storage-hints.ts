@@ -68,6 +68,7 @@
  * - Change streams need a replica set or a sharded cluster. The watcher asks the server (`hello`)
  *   before the first open: on a single server, `ready` rejects (code 40573).
  */
+import { chunk } from "@mark1russell7/collections";
 import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
 import { MongoAPIError, MongoParseError, BSON, type ChangeStream, type Db, type Document } from "mongodb";
 import {
@@ -799,9 +800,8 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     const jobs = [...redo.values()];
     redo.clear();
     redoFull = false;
-    for (let start = 0; start < jobs.length; start += redoChunk) {
+    for (const part of chunk(jobs, redoChunk)) {
       if (stopped) return;
-      const part = jobs.slice(start, start + redoChunk);
       let docs: Document[];
       try {
         docs = await source.storedDocuments(part.map((job) => job.raw.storedId));

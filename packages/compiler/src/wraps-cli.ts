@@ -22,6 +22,7 @@
 
 import { extractSchemaFields, parseCommandLine, type CommandLike, type GlobalFlag, type SchemaFieldInfo } from "@procedures/cli-kit";
 import { Client, createRegistry, LocalTransport, pathToMethod } from "@procedures/client/browser";
+import { errorMessage } from "@mark1russell7/text";
 import { createWrapsModule, WrapsInputSchema, type WrapsCheckOutput, type WrapsGateLoad, type WrapsGenerateOutput, type WrapsInput } from "./wraps-module.js";
 
 /** The name of the bin, for the messages. */
@@ -122,7 +123,7 @@ export async function runWrapsCli(args: readonly string[], io: WrapsCliIo): Prom
     if (result.ok) io.out("The manifest is current, and each function with no procedure names an item.\n");
     return result.ok ? 0 : 1;
   } catch (error) {
-    io.err(`${error instanceof Error ? error.message : String(error)}\n`);
+    io.err(`${errorMessage(error)}\n`);
     return 2;
   }
 }

@@ -9,6 +9,7 @@
  * `@mark1russell7/rigor-testkit` is an optional peer dependency. This entry imports only its types.
  */
 import type { ScriptedReply, ScriptedRequest, ScriptedRoute, ScriptedServerOptions } from "@mark1russell7/rigor-testkit/http";
+import { escapeRegExp } from "@mark1russell7/text";
 import { PUSHOVER_API, type PushoverFetch } from "../pushover.js";
 
 /** The path of the version of the Pushover API, from `PUSHOVER_API`. */
@@ -174,7 +175,7 @@ export interface PushoverLedger {
  * the caller.
  */
 export function pushoverLedgerOf(requests: readonly ScriptedRequest[]): PushoverLedger {
-  const escaped = VERSION.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  const escaped = escapeRegExp(VERSION);
   const READ = new RegExp(`^${escaped}/receipts/([A-Za-z0-9]{30})\\.json$`);
   const CANCEL = new RegExp(`^${escaped}/receipts/([A-Za-z0-9]{30})/cancel\\.json$`);
   const TAG_CANCEL = new RegExp(`^${escaped}/receipts/cancel_by_tag/([^/]+)\\.json$`);

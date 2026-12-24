@@ -41,7 +41,7 @@ import {
   type ProcedureRegistry,
   createProcedure,
 } from "@procedures/client";
-import { base64Size } from "./base64.js";
+import { base64Size } from "@mark1russell7/text/base64";
 import type { MediaStore } from "./media-store.js";
 import { storedText, type FileText, type MediaTexts } from "./media-text.js";
 import { holderOf, readMediaRef, readMediaRefText, type MediaHolders } from "./ref-read.js";

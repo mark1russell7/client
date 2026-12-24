@@ -27,6 +27,7 @@ import { probeServer, type ProbeKind } from "@mark1russell7/service/http";
 import { hostPolicy, realClock, seconds, type Duration, type HostPolicy, type Interceptor } from "@procedures/client";
 import { LOCAL_LISTENER_KNOBS, createProcedureHost, type ProcedureHost, type ProcedureHostOptions } from "@procedures/peer";
 import { lockfileHandle, writeLockfile, type LockfileData } from "@procedures/peer/lockfile";
+import { errorMessage } from "@mark1russell7/text";
 import { idleInterceptor, idleTimer, idleTimes, type HostIdle } from "./idle.js";
 
 /** The mode of a run: in the foreground of a terminal, or as the background host of `mark`. */
@@ -231,7 +232,7 @@ export async function runProcedureHost(config: ProcedureHostRunConfig): Promise<
       writeLockfile(bound);
       written = bound;
     } catch (error) {
-      config.log?.(error instanceof Error ? error.message : String(error));
+      config.log?.(errorMessage(error));
       void life.shutdown("the host has no lockfile", { code: 1 });
     }
   }

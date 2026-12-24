@@ -39,6 +39,7 @@ import {
   prepare,
   walk,
 } from "@mark1russell7/coeval";
+import { errorMessage } from "@mark1russell7/text";
 import {
   LITERAL_KEY,
   MAX_DATA_DEPTH,
@@ -853,7 +854,7 @@ function hostCall(start: () => unknown): unknown {
 /** The message of a failed result, as the control-flow procedures read an error. */
 function messageOf(error: EvalError): string {
   const value = thrownValue(error);
-  return value instanceof Error ? value.message : String(value);
+  return errorMessage(value);
 }
 
 /** The values of the parts, one after the other or at the same time. It stops at the first failure. */

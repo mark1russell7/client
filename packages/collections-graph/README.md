@@ -16,13 +16,15 @@ A host registers the procedures with `createRegistry(collectionsGraphModule)`, o
 
 ## Procedures
 
-The package has 13 procedures in the namespace `collections.graph`, one for each function of the entry. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 17 procedures in the namespace `collections.graph`, one for each function of the entry. Each procedure has no effects: it reads nothing and writes nothing.
 
 JSON has no number that is not finite. So `Infinity`, `-Infinity` and `NaN` are the strings `"Infinity"`, `"-Infinity"` and `"NaN"` in each input and output. For example, with no time windows, the field `slack` of each visit of `stopOrder` is `"Infinity"`. The field `nonFinite` of the overlay in `wrap.json` sets this codec.
 
 - The input is an object with one property for each parameter of the function, by its name. For example, `collections.graph.shortestPath` takes `{ "edges": [{ "from": "a", "to": "b", "weight": 2 }], "from": "a", "to": "b" }`.
 - A `Map` in an output is a list of `[key, value]` entries, and a `Set` is a list.
 - An `Int32Array` in an output is a list of numbers, for example the field `of` of `strongComponentsCompact`. An `ArrayLike` in an input is a list, for example the fields `start` and `targets` of `strongComponentsCompact`.
+- The output of `strongComponentsCompact` is an input of `componentHeights` and `cyclicComponents`. The first gives the order of a schedule, and the second gives the components with a cycle.
+- `reachableCompact` gives a list with 1 for each node that a set of nodes reaches, and 0 for each other node. `postorder` gives a node after the nodes that it reaches.
 - A property whose value can be undefined can be absent, for example the field `resource` of a task of `listSchedule` with no resource.
 - A function in an input is a sub-program: one call of a pure procedure, as data. For example, each operation of the `ring` of `twoTerminalReliability` can call a procedure of `@procedures/rational`, so the reliability is an exact fraction.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.

@@ -30,10 +30,7 @@ export function useTelemetry(): CopilotCapture {
     await capture.shutdown();
     context.disable();
   });
-  const points = async (): Promise<Point[]> => {
-    const { resourceMetrics } = await capture.metricReader.collect();
-    return resourceMetrics.scopeMetrics.flatMap(({ metrics }) =>
-      metrics.flatMap(({ descriptor, dataPoints }) => dataPoints.map(({ attributes, value }) => ({ name: descriptor.name, attributes, value: typeof value === "number" ? value : (value as { count: number }).count }))));
-  };
+  const points = async (): Promise<Point[]> =>
+    (await capture.metricPoints()).map(({ name, attributes, value }) => ({ name, attributes, value: typeof value === "number" ? value : value.count }));
   return Object.assign(capture, { points });
 }

@@ -4,6 +4,7 @@
  * In-process RPC with handler registry - no network calls!
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type { Transport, Message, ResponseItem, Method } from "../../../client/types.js";
 import type { Handler, LocalTransportOptions } from "./types.js";
 import { methodKey } from "./types.js";
@@ -167,7 +168,7 @@ export class LocalTransport implements Transport {
         procedure = await this.registry.resolve(methodToPath(message.method));
       } catch (error) {
         // A package of the path did not load: the item has the load error, not NOT_FOUND
-        yield errorItem<TRes>(message.id, errorCodeOf(error), error instanceof Error ? error.message : String(error));
+        yield errorItem<TRes>(message.id, errorCodeOf(error), errorMessage(error));
         return;
       }
     }

@@ -8,6 +8,7 @@
  * last text block.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { pathToKey } from "../index.js";
 import { contractDescription, type ContractCaller } from "./transport-contract.js";
 
@@ -44,7 +45,7 @@ function errorOf(result: ToolResult): Error {
  * body of the refusal in its message. Its `data.code` is the code of the refusal.
  */
 function refusalOf(error: unknown): unknown {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   const start = message.indexOf("{");
   if (start < 0) return error;
   try {

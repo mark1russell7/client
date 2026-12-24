@@ -6,12 +6,13 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
 import type { StoredProgram } from "@procedures/store/indexeddb";
+import { errorMessage } from "@mark1russell7/text";
 import type { Json } from "../lib/program";
 import { savedPrograms, toStoredProgram, type SavedPrograms as Store } from "../lib/saved-programs";
 
 type State = { status: "opening" } | { status: "ready"; saved: Store; list: StoredProgram[] } | { status: "failed"; reason: string };
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const messageOf = (error: unknown): string => (errorMessage(error));
 
 export function SavedPrograms({
   program,

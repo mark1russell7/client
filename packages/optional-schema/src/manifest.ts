@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/optional 1.7.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/optional 1.10.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/optional",
-  "version": "1.7.0",
+  "version": "1.10.1",
   "entry": "./schema",
   "namespace": [
     "optional",
@@ -47,10 +47,29 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "err"
+          "const": "err",
+          "description": "The mark of a result with an error."
         },
         "error": {
-          "$ref": "#/$defs/DecodeError"
+          "$ref": "#/$defs/DecodeError",
+          "description": "The error."
+        }
+      },
+      "required": [
+        "tag",
+        "error"
+      ]
+    },
+    "Err_SchemaRefusal": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "err",
+          "description": "The mark of a result with an error."
+        },
+        "error": {
+          "$ref": "#/$defs/SchemaRefusal",
+          "description": "The error."
         }
       },
       "required": [
@@ -62,13 +81,15 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "err"
+          "const": "err",
+          "description": "The mark of a result with an error."
         },
         "error": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/SchemaError"
-          }
+          },
+          "description": "The error."
         }
       },
       "required": [
@@ -80,9 +101,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
-        "value": {}
+        "value": {
+          "description": "The value."
+        }
       },
       "required": [
         "tag"
@@ -102,6 +126,16 @@ export const manifest: ExportsManifest = {
       "anyOf": [
         {
           "$ref": "#/$defs/Err_readonly_SchemaError"
+        },
+        {
+          "$ref": "#/$defs/Ok_T_2"
+        }
+      ]
+    },
+    "Result_unknown_SchemaRefusal": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_SchemaRefusal"
         },
         {
           "$ref": "#/$defs/Ok_T_2"
@@ -155,6 +189,84 @@ export const manifest: ExportsManifest = {
         "found"
       ]
     },
+    "SchemaOptions": {
+      "type": "object",
+      "properties": {
+        "schemas": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "description": "More schema documents, each at its address. A `$ref` of the schema can refer to them. The checker does not fetch a document. An address is the base URI of its document, and an `$id` of the document adds a second address."
+        }
+      }
+    },
+    "SchemaProblem": {
+      "type": "object",
+      "properties": {
+        "document": {
+          "type": "string",
+          "description": "The address of the document of the problem: a key of the option `schemas`, or an empty text for the schema of the call."
+        },
+        "pointer": {
+          "type": "string",
+          "description": "The JSON Pointer of the keyword in its document."
+        },
+        "keyword": {
+          "type": "string",
+          "description": "The keyword of the problem. A value that is not a schema gives an empty text."
+        },
+        "problem": {
+          "type": "string",
+          "description": "The problem, in words."
+        }
+      },
+      "required": [
+        "document",
+        "pointer",
+        "keyword",
+        "problem"
+      ]
+    },
+    "SchemaRefusal": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "tag": {
+              "const": "schema"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SchemaProblem"
+              }
+            }
+          },
+          "required": [
+            "tag",
+            "problems"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tag": {
+              "const": "value"
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SchemaError"
+              }
+            }
+          },
+          "required": [
+            "tag",
+            "errors"
+          ]
+        }
+      ]
+    },
     "ValueKind": {
       "enum": [
         "array",
@@ -171,6 +283,47 @@ export const manifest: ExportsManifest = {
     }
   },
   "procedures": [
+    {
+      "name": "checkSchema",
+      "path": [
+        "optional",
+        "schema",
+        "checkSchema"
+      ],
+      "description": "This function checks one value against a schema of draft 2020-12, in one call. Its parameters and its result are data, so a remote caller can use it. It reads the schema at each call: for many values, make one checker with `schemaChecker`.",
+      "params": [
+        "schema",
+        "value",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "schema": {
+            "description": "The schema: a record of keywords or a boolean, as for `schemaChecker`."
+          },
+          "value": {
+            "description": "The value to check. The result holds the same value, with no copy."
+          },
+          "options": {
+            "$ref": "#/$defs/SchemaOptions",
+            "description": "The documents that a `$ref` refers to."
+          }
+        },
+        "required": [
+          "schema",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_unknown_SchemaRefusal"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
     {
       "name": "pointerText",
       "path": [
@@ -290,6 +443,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 3,
-    "types": 5
+    "types": 6
   }
 };

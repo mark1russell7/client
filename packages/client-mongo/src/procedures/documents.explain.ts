@@ -10,6 +10,7 @@
 import { createProcedure, type Effects, type Procedure, type ProcedureContext } from "@procedures/client";
 import type { Document, ExplainVerbosityLike, FindOptions } from "mongodb";
 import * as z from "zod";
+import { isRecord } from "@mark1russell7/optional/read";
 import { collectionFor, copyScope, SCOPE_FIELDS, type ScopeInput } from "../scope.js";
 import { described, documentObject, scopeFields } from "./input-schemas.js";
 import { writingStage } from "./documents.aggregate.js";
@@ -45,13 +46,9 @@ interface ExplainOutput {
 const PROCEDURE = "mongo.documents.explain";
 const INPUT_FIELDS = new Set<string>(["query", "projection", "sort", "limit", "pipeline", "verbosity", ...SCOPE_FIELDS]);
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** This function checks the input of an explain. */
 export function parseExplainInput(data: unknown): ExplainInput {
-  if (!isPlainObject(data)) throw new Error(`${PROCEDURE}: input must be an object`);
+  if (!isRecord(data)) throw new Error(`${PROCEDURE}: input must be an object`);
   for (const key of Object.keys(data)) {
     if (!INPUT_FIELDS.has(key)) throw new Error(`${PROCEDURE}: unknown field "${key}". The fields are: ${[...INPUT_FIELDS].join(", ")}`);
   }
@@ -62,7 +59,7 @@ export function parseExplainInput(data: unknown): ExplainInput {
     for (const field of ["query", "projection", "sort", "limit"]) {
       if (data[field] !== undefined) throw new Error(`${PROCEDURE}: give a pipeline or the fields of a find (${field}), not both`);
     }
-    if (!Array.isArray(pipeline) || !pipeline.every(isPlainObject)) throw new Error(`${PROCEDURE}: pipeline must be a list of stages`);
+    if (!Array.isArray(pipeline) || !pipeline.every(isRecord)) throw new Error(`${PROCEDURE}: pipeline must be a list of stages`);
     const stage = writingStage(pipeline);
     if (stage) throw new Error(`${PROCEDURE} is read only: the stage ${stage} writes to a collection`);
     result.pipeline = pipeline as AggregationStage[];
@@ -70,7 +67,7 @@ export function parseExplainInput(data: unknown): ExplainInput {
   for (const field of ["query", "projection", "sort"] as const) {
     const value = data[field];
     if (value === undefined) continue;
-    if (!isPlainObject(value)) throw new Error(`${PROCEDURE}: ${field} must be an object`);
+    if (!isRecord(value)) throw new Error(`${PROCEDURE}: ${field} must be an object`);
     (result as Record<string, unknown>)[field] = value;
   }
   const limit = data["limit"];

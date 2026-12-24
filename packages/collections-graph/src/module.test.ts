@@ -93,6 +93,30 @@ describe("@procedures/collections-graph", () => {
     expect(components).toEqual(asJson(home.strongComponentsCompact(4, start, targets)));
   });
 
+  it("gives the heights, the cycles and the reach of the components, from the output of strongComponentsCompact", async () => {
+    // The cycle 0-1, the edge 1 to 2, the edge 2 to 3 and the node 4 alone
+    const start = [0, 1, 3, 4, 4, 4];
+    const targets = [1, 0, 2, 3];
+    const components = await call<{ of: number[]; list: number[][] }>("strongComponentsCompact", { n: 5, start, targets });
+    const ofHome = home.strongComponentsCompact(5, start, targets);
+    const heights = await call<number[]>("componentHeights", { components, start, targets });
+    expect(heights).toEqual(asJson(home.componentHeights(ofHome, start, targets)));
+    expect([0, 1, 2, 3, 4].map((node) => heights[components.of[node] ?? -1])).toEqual([2, 2, 1, 0, 0]);
+    const cyclic = await call<boolean[]>("cyclicComponents", { components, start, targets });
+    expect(cyclic).toEqual(home.cyclicComponents(ofHome, start, targets));
+    expect(cyclic.filter(Boolean)).toHaveLength(1);
+    expect(await call("reachableCompact", { n: 5, start, targets, from: [2] })).toEqual([0, 0, 1, 1, 0]);
+  });
+
+  it("gives the postorder of a graph whose edges are a sub-program", async () => {
+    // reachableCompact with no edges gives [1, 0] for the node 0, and [0, 1] for the node 1: the nodes that each one reaches
+    const input = { n: 2, start: [0, 0, 0], targets: [] };
+    const successors = { $proc: ["collections", "graph", "reachableCompact"], input: { ...input, from: [{ $ref: "node" }] }, $when: "$never" };
+    const order = home.postorder(1, (node) => home.reachableCompact(input.n, input.start, input.targets, [node]));
+    expect(order).toEqual([0, 1]);
+    expect(await call("postorder", { from: 1, successors })).toEqual(order);
+  });
+
   it("gives the exact reliability with the ring of the rationals, whose operations are sub-programs", async () => {
     // Two paths from s to t, each of two edges with the chance 1/2: 1 - (1 - 1/4)^2 = 7/16
     const network = [
@@ -160,7 +184,7 @@ describe("@procedures/collections-graph", () => {
 
   it("has a procedure with no effect for each function of the entry", () => {
     expect(collectionsGraphManifest.entry).toBe("./graph");
-    expect(collectionsGraphManifest.procedures).toHaveLength(13);
+    expect(collectionsGraphManifest.procedures).toHaveLength(17);
     for (const procedure of collectionsGraphManifest.procedures) {
       expect(procedure.path.slice(0, 2)).toEqual(["collections", "graph"]);
       expect(procedure.effects).toEqual({ reads: [], writes: [] });

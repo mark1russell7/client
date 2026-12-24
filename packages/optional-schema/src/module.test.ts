@@ -34,6 +34,15 @@ describe("@procedures/optional-schema", () => {
     );
   });
 
+  it("checks a value against a schema in one call", async () => {
+    const schema = { type: "object", properties: { id: { type: "string" } }, required: ["id"] };
+    for (const [document, value] of [[schema, { id: "a" }], [schema, { id: 4 }], [schema, {}], [{ type: "colour" }, 1], [{ $ref: "https://example.com/id" }, "a"]] as const) {
+      expect(await call("checkSchema", { schema: document, value })).toEqual(home.checkSchema(document, value));
+    }
+    const schemas = { "https://example.com/id": { type: "string" } };
+    expect(await call("checkSchema", { schema: { $ref: "https://example.com/id" }, value: 4, options: { schemas } })).toMatchObject({ tag: "err", error: { tag: "value" } });
+  });
+
   it("makes a decoder from a checker that is a sub-program, and decodes the value", async () => {
     const accepts = { $proc: ["optional", "ok"], input: { value: { $ref: "value" } }, $when: "$never" };
     expect(await call("schemaDecoder", { checker: accepts, value: { id: "a" } })).toEqual({ tag: "ok", value: { id: "a" } });
@@ -49,7 +58,7 @@ describe("@procedures/optional-schema", () => {
 
   it("has procedures with no effect", () => {
     expect(optionalSchemaManifest.entry).toBe("./schema");
-    expect(optionalSchemaManifest.procedures.map((p) => p.name)).toEqual(["pointerText", "schemaDecoder"]);
+    expect(optionalSchemaManifest.procedures.map((p) => p.name)).toEqual(["checkSchema", "pointerText", "schemaDecoder"]);
     for (const procedure of optionalSchemaManifest.procedures) {
       expect(procedure.path.slice(0, 2)).toEqual(["optional", "schema"]);
       expect(procedure.effects).toEqual({ reads: [], writes: [] });

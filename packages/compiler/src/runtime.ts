@@ -7,6 +7,7 @@
  * for the source text. Importing this module registers nothing.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import {
   createRefScope,
   isAnyProcedureRef,
@@ -93,7 +94,7 @@ export function items(value: unknown): unknown[] {
 
 /** The message of an error, as the control-flow procedures read it. */
 export function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 /** An object from its entries: each key is an own property, also `__proto__`. */

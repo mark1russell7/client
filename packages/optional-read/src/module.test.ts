@@ -93,13 +93,44 @@ describe("@procedures/optional-read", () => {
     }
   });
 
+  it("reads and writes a JSON Pointer as the home does", async () => {
+    const document = { items: [{ "a/b~c": 7 }] };
+    const path = ["items", "0", "a/b~c"];
+    const pointer = await call<string>("formatPointer", { path });
+    expect(pointer).toBe("/items/0/a~1b~0c");
+    expect(await call("parsePointer", { pointer })).toEqual(asJson(home.parsePointer(pointer)));
+    expect(await call("readPointer", { document, pointer })).toBe(7);
+    expect(await call("readStep", { value: document.items, step: "0" })).toEqual({ "a/b~c": 7 });
+    expect(await call("readStep", { value: document.items, step: "00" })).toBeNull();
+    expect(await call("isUnsafeKey", { value: "__proto__" })).toBe(true);
+  });
+
+  it("gives the result of the decoders of JSON values, times, patterns and lists", async () => {
+    const text = { $proc: ["optional", "read", "decodeText"], input: { value: { $ref: "value" } }, $when: "$never" };
+    const same = { $proc: ["optional", "read", "readText"], input: { value: { $ref: "item" } }, $when: "$never" };
+    for (const value of ["2026-11-18T10:30:00Z", "yesterday", 7]) expect(await call("decodeTime", { value })).toEqual(asJson(home.decodeTime(value)));
+    for (const value of [{ a: [1, null] }, "a"]) {
+      expect(await call("decodeJson", { value })).toEqual(asJson(home.decodeJson(value)));
+      expect(await call("jsonDecoder", { options: { maxDepth: 1 }, value })).toEqual(asJson(home.jsonDecoder({ maxDepth: 1 })(value)));
+    }
+    for (const value of ["ab", "7"]) expect(await call("decodePattern", { pattern: "^[a-z]+$", expected: "a word", value })).toEqual(asJson(home.decodePattern("^[a-z]+$", "a word")(value)));
+    for (const value of [["a", "b"], ["a", "a"], []]) {
+      expect(await call("decodeUniqueList", { item: text, expected: "a name", keyOf: same, value })).toEqual(asJson(home.decodeUniqueList(home.decodeText, "a name", (item) => item)(value)));
+    }
+    for (const value of ["a", null]) expect(await call("decodeAbsentOr", { decoder: text, value })).toEqual(asJson(home.decodeAbsentOr(home.decodeText)(value)));
+    for (const value of [{ id: "a" }, { id: 7, size: 1 }]) {
+      expect(await call("checkFields", { shape: { id: text }, options: { unknown: "refuse" }, value })).toEqual(asJson(home.checkFields({ id: home.decodeText }, { unknown: "refuse" })(value)));
+    }
+    expect(await call("decodeError", { path: ["id"], expected: "text", value: 7 })).toEqual(asJson(home.decodeError(["id"], "text", 7)));
+  });
+
   it("has no function with no procedure", () => {
     expect(optionalReadManifest.exempt).toEqual([]);
   });
 
   it("has a procedure with no effect for each function of the entry", () => {
     expect(optionalReadManifest.entry).toBe("./read");
-    expect(optionalReadManifest.procedures).toHaveLength(30);
+    expect(optionalReadManifest.procedures).toHaveLength(42);
     for (const procedure of optionalReadManifest.procedures) {
       expect(procedure.path.slice(0, 2)).toEqual(["optional", "read"]);
       expect(procedure.effects).toEqual({ reads: [], writes: [] });

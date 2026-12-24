@@ -8,6 +8,7 @@
  */
 
 import { ObjectId, type Collection, type Document } from "mongodb";
+import { isRecord } from "@mark1russell7/optional/read";
 import { buildIdFilter, type DocumentQuery, type IdType } from "../types.js";
 import { SCOPE_FIELDS, copyScope, type ScopeInput } from "../scope.js";
 
@@ -27,10 +28,6 @@ export interface TargetInput extends ScopeInput {
 
 const TARGET_FIELDS = ["filter", "id", "idType", "multi", "confirm", ...SCOPE_FIELDS] as const;
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function optionalBoolean(procedure: string, raw: Record<string, unknown>, field: string): boolean | undefined {
   const value = raw[field];
   if (value === undefined) return undefined;
@@ -47,7 +44,7 @@ export function parseTarget(
   data: unknown,
   extraFields: readonly string[] = [],
 ): { target: TargetInput; raw: Record<string, unknown> } {
-  if (!isPlainObject(data)) {
+  if (!isRecord(data)) {
     throw new Error(`${procedure}: input must be an object`);
   }
   const raw = data;
@@ -76,7 +73,7 @@ export function parseTarget(
     target.id = id;
   } else {
     const filter = raw["filter"];
-    if (!isPlainObject(filter)) {
+    if (!isRecord(filter)) {
       throw new Error(`${procedure}: filter must be an object`);
     }
     target.filter = filter as DocumentQuery;

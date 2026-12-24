@@ -56,9 +56,8 @@ const ownSpans = async () => (await capture.spans()).filter((span) => span.instr
 
 /** This function reads the metrics one time, and gives a function that gives the points of one metric. */
 async function readPoints() {
-  const { resourceMetrics } = await capture.metricReader.collect();
-  return (name: string) =>
-    resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics.filter((metric) => metric.descriptor.name === name).flatMap((metric) => metric.dataPoints.map(({ attributes, value }) => ({ attributes, value }))));
+  const points = await capture.metricPoints();
+  return (name: string) => points.filter((point) => point.name === name).map(({ attributes, value }) => ({ attributes, value }));
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));

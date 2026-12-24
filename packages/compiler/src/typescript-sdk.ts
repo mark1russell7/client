@@ -14,6 +14,7 @@
  * the strict options of this repository.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import { MANIFEST_FORMAT, type ProcedureEntry, type ProcedureManifest } from "@procedures/client/browser";
 
 /** The options of `toTypeScriptSdk()`. */
@@ -25,10 +26,6 @@ export interface TypeScriptSdkOptions {
 type Schema = Record<string, unknown>;
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
-
-function isSchema(value: unknown): value is Schema {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 /** The name of a property in a type: an identifier as it is, else a string literal. */
 function propertyName(name: string): string {
@@ -63,7 +60,7 @@ function union(types: readonly string[]): string {
 
 /** True when an object schema has an empty `required` list, or none: then the input can be absent. */
 function noRequired(schema: unknown): boolean {
-  if (!isSchema(schema)) return false;
+  if (!isRecord(schema)) return false;
   if (schema["type"] !== "object") return false;
   const required = schema["required"];
   return !Array.isArray(required) || required.length === 0;
@@ -76,7 +73,7 @@ function noRequired(schema: unknown): boolean {
  */
 export function schemaToType(schema: unknown, indent: string = ""): string {
   if (schema === false) return "never";
-  if (!isSchema(schema)) return "unknown";
+  if (!isRecord(schema)) return "unknown";
   if ("const" in schema) return literalType(schema["const"]);
   const values = schema["enum"];
   if (Array.isArray(values)) return union(values.map(literalType));
@@ -106,22 +103,22 @@ export function schemaToType(schema: unknown, indent: string = ""): string {
 }
 
 function objectType(schema: Schema, indent: string): string {
-  const properties = isSchema(schema["properties"]) ? Object.entries(schema["properties"]) : [];
+  const properties = isRecord(schema["properties"]) ? Object.entries(schema["properties"]) : [];
   const required = new Set(Array.isArray(schema["required"]) ? schema["required"].filter((name): name is string => typeof name === "string") : []);
   const extra = schema["additionalProperties"];
   const inner = `${indent}  `;
   const lines: string[] = [];
   for (const [name, property] of properties) {
-    const description = isSchema(property) && typeof property["description"] === "string" ? commentText(property["description"]) : "";
+    const description = isRecord(property) && typeof property["description"] === "string" ? commentText(property["description"]) : "";
     if (description) lines.push(`${inner}/** ${description} */`);
     const optional = !required.has(name);
     lines.push(`${inner}${propertyName(name)}${optional ? "?" : ""}: ${schemaToType(property, inner)}${optional ? " | undefined" : ""};`);
   }
   // Absent additionalProperties: an object without properties is open, and an object with properties is closed
-  const open = extra === true || (isSchema(extra) && Object.keys(extra).length === 0) || (extra === undefined && properties.length === 0);
+  const open = extra === true || (isRecord(extra) && Object.keys(extra).length === 0) || (extra === undefined && properties.length === 0);
   if (open) {
     lines.push(`${inner}[key: string]: unknown;`);
-  } else if (isSchema(extra)) {
+  } else if (isRecord(extra)) {
     // An index signature must agree with each property, so a schema with properties gets unknown
     lines.push(`${inner}[key: string]: ${properties.length === 0 ? schemaToType(extra, inner) : "unknown"};`);
   }

@@ -5,6 +5,7 @@
  * Supports automatic reconnection, heartbeats, and streaming.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { ClientError, type Transport, type Message, type ResponseItem, type ServerAddress } from "../../../client/types.js";
 import { serverAddressOf } from "../../../tracing/otel.js";
 import type { WebSocketTransportOptions, WebSocketMessage, ServerRequestHandler, EventHandler, WebSocketClass } from "./types.js";
@@ -189,7 +190,7 @@ function legacyHandler(onServerRequest: ServerRequestHandler | undefined): Reque
       } catch (error) {
         return {
           id: request.id,
-          status: { type: "error", code: "HANDLER_ERROR", message: error instanceof Error ? error.message : String(error), retryable: false },
+          status: { type: "error", code: "HANDLER_ERROR", message: errorMessage(error), retryable: false },
           metadata: {},
         };
       }
@@ -925,13 +926,12 @@ export class WebSocketTransport implements Transport {
       };
       this.ws?.send(JSON.stringify(response));
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
       const response: WebSocketMessage = {
         id,
         type: "server-response",
         error: {
           code: "HANDLER_ERROR",
-          message: errorMessage,
+          message: errorMessage(error),
           retryable: false,
         },
       };
