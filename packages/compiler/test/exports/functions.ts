@@ -414,6 +414,10 @@ export function timeOf(at?: number | RegExp): number {
   return at instanceof RegExp ? at.source.length : (at ?? 0);
 }
 
+export function spanOf(plan: { readonly every: number } | { readonly period: number; readonly calendar?: { next(at: number): number } | null }): number {
+  return "every" in plan ? plan.every : plan.period + ("calendar" in plan ? 1 : 0);
+}
+
 export function millisecondsOf(at: Date): number {
   if (!(at instanceof Date)) throw new TypeError("The loader gives a Date");
   return at.getTime();

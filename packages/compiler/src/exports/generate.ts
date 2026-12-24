@@ -487,7 +487,9 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         if (constructed !== undefined && !("problem" in constructed)) schema = constructed;
         else if (constructed === undefined && handleOrAccepted !== undefined) schema = handleOrAccepted;
         else if (members !== undefined) {
-          schema = members;
+          schema = members.schema;
+          // The options of a member that is an options object: the call never gives them
+          for (const property of members.omitted) omitted.push(`${parameterName}.${property}`);
           narrowed = true;
         } else if (partial !== undefined) {
           const names = partial.omitted.map((property) => `${parameterName}.${property}`);
@@ -1157,12 +1159,17 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    * The procedure takes a part of the inputs of the function, so each input that it takes is correct.
    * Only a parameter gets this schema: a definition serves the outputs too, and there a member that is not
    * JSON can be the value. The function gives undefined for another type, and when only `undefined` stays.
+   *
+   * A member can be an options object with an optional property that is not JSON. It stays without that
+   * property, as a parameter of that type does (`withoutOptional`), and `omitted` has the name. This is for a
+   * union that keeps a JSON member: a parameter with only an options object is the work of `withoutOptional`.
    */
-  function jsonMembersSchema(of: TS.Type): ExportsJsonSchema | undefined {
+  function jsonMembersSchema(of: TS.Type): { readonly schema: ExportsJsonSchema; readonly omitted: readonly string[] } | undefined {
     // A type parameter takes the members of its constraint, for example the names of `K extends keyof any`
     const type = of.isTypeParameter() ? (checker.getBaseConstraintOfType(of) ?? of) : of;
     if (!type.isUnion()) return undefined;
     const kept: TS.Type[] = [];
+    const partial: { readonly name: string; readonly schema: ExportsJsonSchema; readonly omitted: readonly string[] }[] = [];
     const dropped: string[] = [];
     for (const member of unionMembers(type)) {
       // `undefined` is not JSON, but membersSchema makes it an optional value
@@ -1177,12 +1184,22 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         if (!(error instanceof NotJson)) throw error;
         // The name of the type, for example Uint8Array, not Uint8Array<ArrayBufferLike>
         const symbol = member.aliasSymbol ?? member.getSymbol();
-        dropped.push(symbol && !symbol.name.startsWith("__") ? symbol.name : checker.typeToString(member));
+        const name = symbol && !symbol.name.startsWith("__") ? symbol.name : checker.typeToString(member);
+        const options = withoutOptional(member);
+        if (options === undefined) dropped.push(name);
+        else partial.push({ name, ...options });
       }
     }
-    if (dropped.length === 0 || kept.every((member) => member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void))) return undefined;
+    if (dropped.length + partial.length === 0 || kept.every((member) => member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void))) return undefined;
+    partial.sort((a, b) => compare(a.name, b.name));
+    const schemas = [...anyOfMembers(membersSchema(kept, false)), ...partial.map(({ schema }) => schema)];
+    const omitted = [...new Set(partial.flatMap((one) => one.omitted))].sort(compare);
     const names = [...new Set(dropped)].sort();
-    return { ...membersSchema(kept, false), description: `The procedure does not take the members of the type that are not JSON: ${names.join(", ")}.` };
+    const notes = [
+      ...(names.length === 0 ? [] : [`The procedure does not take the members of the type that are not JSON: ${names.join(", ")}.`]),
+      ...partial.map((one) => `The procedure does not take ${one.omitted.map((property) => `${one.name}.${property}`).join(", ")}: ${one.omitted.length === 1 ? "it is" : "they are"} not JSON.`),
+    ];
+    return { schema: { ...(schemas.length === 1 ? schemas[0]! : { anyOf: schemas }), description: notes.join(" ") }, omitted };
   }
 
   /**

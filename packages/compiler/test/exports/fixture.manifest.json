@@ -3008,6 +3008,64 @@
       }
     },
     {
+      "name": "spanOf",
+      "path": [
+        "fixture",
+        "spanOf"
+      ],
+      "description": "The span of a poll or of a plan: a union keeps the plan, and the procedure does not take its calendar.",
+      "params": [
+        "plan"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "every": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "every"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "period"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "The procedure does not take Plan.calendar: it is not JSON."
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "omitted": [
+        "plan.calendar"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "squares",
       "path": [
         "fixture",
@@ -3707,6 +3765,6 @@
       "Reel"
     ],
     "values": 1,
-    "types": 18
+    "types": 19
   }
 }

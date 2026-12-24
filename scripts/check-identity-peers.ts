@@ -18,6 +18,10 @@
 // The identity types are `IDENTITY_TYPES` of service (0.6.7 and later). A test in service computes
 // that list from its declarations, so a new identity type of service reaches this check by itself.
 //
+// The script also reads pnpm-lock.yaml: each package of this workspace, and each package of npm that it
+// installs, uses one copy of service. A copy is a version with its set of peers, so two ranges that
+// overlap, or one package with another peer, make a second copy too. OWN_COPY has the exceptions.
+//
 // Start it after `pnpm build`: node scripts/check-identity-peers.ts. Exit code 1 on a failure.
 // The tests of the check: node --test scripts/check-identity-peers.test.ts.
 
@@ -97,6 +101,53 @@ export function identityPeerProblems(packages: readonly IdentityPackage[], ident
   return problems;
 }
 
+/**
+ * The packages of npm that can bring their own copy of service. `polite-crawler` has an old range (`^0.8.20`). It
+ * gives no value of service in its API, so its copy shares no state with the copy of this workspace.
+ */
+export const OWN_COPY: readonly string[] = ["polite-crawler"];
+
+/** One use of service in the lockfile: the workspace folder or the npm package that uses it, and the copy. */
+export interface ServiceUse {
+  readonly by: string;
+  readonly copy: string;
+}
+
+/** This function gives each use of service in the text of a pnpm lockfile. The copy is the version with its set of peers. */
+export function serviceUses(lock: string): ServiceUse[] {
+  const uses: ServiceUse[] = [];
+  let section = "";
+  let by = "";
+  let inService = false;
+  for (const line of lock.split(/\r?\n/)) {
+    const top = /^([A-Za-z]+):/.exec(line);
+    if (top) section = top[1]!;
+    const key = /^ {2}(\S.*?):(?: \{\})?$/.exec(line);
+    if (key) by = key[1]!.replace(/^'(.*)'$/, "$1");
+    if (section === "importers") {
+      if (/^ {6}\S/.test(line)) inService = line.trim() === `'${SERVICE}':`;
+      const version = /^ {8}version: (.+)$/.exec(line);
+      if (inService && version) uses.push({ by, copy: version[1]! });
+    } else if (section === "snapshots" && line.startsWith(`      '${SERVICE}': `)) {
+      uses.push({ by, copy: line.slice(line.indexOf("': ") + 3) });
+    }
+  }
+  return uses;
+}
+
+/** This function gives one problem when the uses of service have more than one copy, or when the lockfile has no use of it. */
+export function serviceCopyProblems(lock: string, own: readonly string[] = OWN_COPY): string[] {
+  const users = new Map<string, string[]>();
+  for (const { by, copy } of serviceUses(lock)) {
+    if (own.some((name) => by.startsWith(`${name}@`))) continue;
+    users.set(copy, [...(users.get(copy) ?? []), by]);
+  }
+  if (users.size === 1) return [];
+  if (users.size === 0) return [`pnpm-lock.yaml has no use of ${SERVICE}`];
+  const lines = [...users].map(([copy, by]) => `  ${copy.slice(0, 60)}: ${by.map((name) => name.slice(0, 60)).join(", ")}`);
+  return [`pnpm-lock.yaml has ${users.size} copies of ${SERVICE}, so one process can load two:\n${lines.join("\n")}`];
+}
+
 /** This function gives the text of each .d.ts file under a folder. */
 function declarationFiles(folder: string): string[] {
   if (!existsSync(folder)) return [];
@@ -115,10 +166,10 @@ function main(): void {
     if (dts.length === 0) unbuilt.push(name);
     packages.push({ name, manifest, dts, report: readFileSync(reportFile, "utf8") });
   }
-  const problems = [...unbuilt.map((name) => `${name}: no .d.ts files in dist, start pnpm build first`), ...identityPeerProblems(packages)];
+  const problems = [...unbuilt.map((name) => `${name}: no .d.ts files in dist, start pnpm build first`), ...identityPeerProblems(packages), ...serviceCopyProblems(readFileSync(new URL("../pnpm-lock.yaml", import.meta.url), "utf8"))];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
-  console.log(`identity peers: ${packages.length} packages, no problem`);
+  console.log(`identity peers: ${packages.length} packages, one copy of service, no problem`);
 }
 
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

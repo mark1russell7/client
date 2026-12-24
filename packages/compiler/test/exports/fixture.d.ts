@@ -287,6 +287,13 @@ export declare function textOrBytes(value: string | Uint8Array): string;
 export declare function byteSum(record: { readonly parts: readonly Uint8Array[] }): number;
 /** The time of a number of milliseconds or of a pattern: an optional union takes its JSON members. */
 export declare function timeOf(at?: number | RegExp): number;
+/** A plan of a round: an options object with an option that is not JSON. */
+export interface Plan {
+  readonly period: number;
+  readonly calendar?: { next(at: number): number } | null;
+}
+/** The span of a poll or of a plan: a union keeps the plan, and the procedure does not take its calendar. */
+export declare function spanOf(plan: { readonly every: number } | Plan): number;
 /** The milliseconds of a date: a Date is its text in JSON. */
 export declare function millisecondsOf(at: Date): number;
 /** The date of a count of milliseconds: a Date in the output is its text in UTC. */

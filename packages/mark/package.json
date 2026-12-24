@@ -64,7 +64,7 @@
     "test:e2e:watch": "vitest --config vitest.e2e.config.ts"
   },
   "dependencies": {
-    "@mark1russell7/service": "^0.13.7",
+    "@mark1russell7/service": "^0.15.1",
     "@mark1russell7/text": "^0.0.39",
     "@procedures/algebra": "workspace:*",
     "@procedures/api-report": "workspace:*",
@@ -122,7 +122,7 @@
   },
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.1",
-    "@mark1russell7/otel-ts": "^0.16.1",
+    "@mark1russell7/otel-ts": "^0.16.9",
     "@mark1russell7/rigor-testkit": "^0.2.10",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@opentelemetry/api": "^1.10.0",

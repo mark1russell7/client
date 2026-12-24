@@ -81,9 +81,9 @@
     "typescript": "^7.0.2",
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.1",
-    "@mark1russell7/service": "^0.13.7",
+    "@mark1russell7/service": "^0.15.1",
     "vitest": "^5.0.3",
-    "@mark1russell7/otel-ts": "^0.16.6",
+    "@mark1russell7/otel-ts": "^0.16.9",
     "@mark1russell7/rigor-testkit": "^0.2.10",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
@@ -105,11 +105,11 @@
   },
   "dependencies": {
     "@mark1russell7/files": "^0.0.4",
-    "@mark1russell7/otel-ts": "^0.16.6",
+    "@mark1russell7/otel-ts": "^0.16.9",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5"
   },
   "peerDependencies": {
-    "@mark1russell7/service": "^0.13.7"
+    "@mark1russell7/service": "^0.15.1"
   }
 }

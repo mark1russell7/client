@@ -82,7 +82,7 @@
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/rigor-testkit": "^0.2.10",
-    "@mark1russell7/service": "^0.13.7",
+    "@mark1russell7/service": "^0.15.1",
     "@procedures/fs": "workspace:*",
     "@types/node": "^22.0.0",
     "typescript": "^7.0.2",
@@ -95,7 +95,7 @@
     "@opentelemetry/sdk-trace": "^3.1.1"
   },
   "peerDependencies": {
-    "@mark1russell7/service": "^0.13.7",
+    "@mark1russell7/service": "^0.15.1",
     "@procedures/fs": "workspace:^"
   },
   "peerDependenciesMeta": {
