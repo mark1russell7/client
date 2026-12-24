@@ -186,6 +186,9 @@ overrides:
   '@stryker-mutator/core>minimatch': ^11.0.10
   htmlparser2>domutils: ^4.1.0
 
+patchedDependencies:
+  '@mark1russell7/rigor-proxy@0.5.3': 697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5
+
 importers:
 
   .:
@@ -289,7 +292,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -338,7 +341,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -384,7 +387,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -457,7 +460,7 @@ importers:
         version: 0.5.1
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.3(@cfworker/json-schema@4.1.9)(supports-color@7.2.0)(zod@4.6.7)
@@ -527,7 +530,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -573,7 +576,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -662,7 +665,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -711,7 +714,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -775,7 +778,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -836,7 +839,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -912,7 +915,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -964,7 +967,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -1016,7 +1019,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1074,7 +1077,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -1165,7 +1168,7 @@ importers:
         version: 0.1.29
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -1244,7 +1247,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1299,7 +1302,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -1357,7 +1360,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -1409,7 +1412,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1452,7 +1455,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1504,7 +1507,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1559,7 +1562,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/context-async-hooks':
         specifier: ^3.1.1
         version: 3.2.0(@opentelemetry/api@1.10.0)
@@ -1623,7 +1626,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1738,7 +1741,7 @@ importers:
         version: 0.1.29
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1790,7 +1793,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1864,7 +1867,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1916,7 +1919,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -1965,7 +1968,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -2017,7 +2020,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@mark1russell7/service':
         specifier: ^0.15.1
         version: 0.15.2(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(pg@8.23.1)(ws@8.23.4)(zod@4.6.7)
@@ -2087,7 +2090,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -2151,7 +2154,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -2194,7 +2197,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -2249,7 +2252,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -2310,10 +2313,10 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-proxy':
         specifier: ^0.5.3
-        version: 0.5.3(zod@4.6.7)
+        version: 0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7)
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -2371,7 +2374,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -2426,7 +2429,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -2475,7 +2478,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -2527,7 +2530,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -2579,7 +2582,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -2631,7 +2634,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -2701,7 +2704,7 @@ importers:
         version: 0.5.1
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.3(@cfworker/json-schema@4.1.9)(supports-color@7.2.0)(zod@4.6.7)
@@ -2780,7 +2783,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -2829,7 +2832,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -2908,10 +2911,10 @@ importers:
         version: 0.5.1
       '@mark1russell7/rigor-proxy':
         specifier: ^0.5.3
-        version: 0.5.3(zod@4.6.7)
+        version: 0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7)
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@mark1russell7/service':
         specifier: ^0.15.1
         version: 0.15.2(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(pg@8.23.1)(ws@8.23.4)(zod@4.6.7)
@@ -2969,7 +2972,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -3066,13 +3069,13 @@ importers:
         version: 0.5.1
       '@mark1russell7/rigor-proxy':
         specifier: ^0.5.3
-        version: 0.5.3(zod@4.6.7)
+        version: 0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7)
       '@mark1russell7/rigor-statistics':
         specifier: ^0.1.9
         version: 0.1.29
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@mark1russell7/sqlite':
         specifier: ^0.9.0
         version: 0.9.0(@opentelemetry/api@1.10.0)
@@ -3187,7 +3190,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@mark1russell7/room-view':
         specifier: ^0.7.6
         version: 0.7.7(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.3)
@@ -3236,7 +3239,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -3285,7 +3288,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -3376,13 +3379,13 @@ importers:
         version: 0.5.1
       '@mark1russell7/rigor-proxy':
         specifier: ^0.5.3
-        version: 0.5.3(zod@4.6.7)
+        version: 0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7)
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.19
         version: 0.2.48
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -3434,7 +3437,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -3486,7 +3489,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -3541,7 +3544,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -3593,7 +3596,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -3663,7 +3666,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -3727,7 +3730,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -3779,7 +3782,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -3825,7 +3828,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -3868,7 +3871,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -3926,7 +3929,7 @@ importers:
         version: 1.10.1
       '@mark1russell7/rigor-testkit':
         specifier: ^0.2.10
-        version: 0.2.16(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.2.16(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@mark1russell7/service':
         specifier: ^0.15.1
         version: 0.15.2(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(pg@8.23.1)(ws@8.23.4)(zod@4.6.7)
@@ -3981,7 +3984,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -4033,7 +4036,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -4085,7 +4088,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -4137,7 +4140,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -4195,7 +4198,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -4250,7 +4253,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -4329,7 +4332,7 @@ importers:
         version: 0.3.38(esbuild@0.28.2)
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -4375,7 +4378,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -4577,7 +4580,7 @@ importers:
         version: 0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.3)
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.3(@cfworker/json-schema@4.1.9)(supports-color@7.2.0)(zod@4.6.7)
@@ -4854,7 +4857,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -4912,7 +4915,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -4952,7 +4955,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -5040,7 +5043,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -5107,7 +5110,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -5162,7 +5165,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -5220,7 +5223,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -5272,7 +5275,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -5318,7 +5321,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -5361,7 +5364,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -5410,7 +5413,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -5462,7 +5465,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -5514,7 +5517,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -5605,7 +5608,7 @@ importers:
         version: 0.1.29
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.3(@cfworker/json-schema@4.1.9)(supports-color@7.2.0)(zod@4.6.7)
@@ -5666,7 +5669,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -5730,7 +5733,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.3(@cfworker/json-schema@4.1.9)(supports-color@7.2.0)(zod@4.6.7)
@@ -5794,7 +5797,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -5846,7 +5849,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -5886,7 +5889,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -5919,7 +5922,7 @@ importers:
     dependencies:
       '@mark1russell7/rigor-proxy':
         specifier: ^0.5.3
-        version: 0.5.3(zod@4.6.7)
+        version: 0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7)
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -5935,7 +5938,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -5984,7 +5987,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -6039,7 +6042,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -6079,7 +6082,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -6128,7 +6131,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -6177,7 +6180,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -6226,7 +6229,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -6306,7 +6309,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@mark1russell7/service':
         specifier: ^0.15.1
         version: 0.15.2(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(pg@8.23.1)(ws@8.23.4)(zod@4.6.7)
@@ -6358,7 +6361,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -6416,7 +6419,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@mark1russell7/service':
         specifier: ^0.15.1
         version: 0.15.2(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(pg@8.23.1)(ws@8.23.4)(zod@4.6.7)
@@ -6471,7 +6474,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -6514,7 +6517,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@procedures/store':
         specifier: workspace:*
         version: link:../client-store
@@ -6563,10 +6566,10 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-proxy':
         specifier: ^0.5.3
-        version: 0.5.3(zod@4.6.7)
+        version: 0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7)
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -7036,7 +7039,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -7091,7 +7094,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -7140,7 +7143,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@mark1russell7/system-stack':
         specifier: ^0.1.22
         version: 0.1.23(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.3)
@@ -7210,7 +7213,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -7256,7 +7259,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -7311,7 +7314,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -7363,7 +7366,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -7415,7 +7418,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -7467,7 +7470,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -7507,7 +7510,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -7540,7 +7543,7 @@ importers:
     dependencies:
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -7608,7 +7611,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -7663,7 +7666,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -7721,7 +7724,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -7782,7 +7785,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -7834,7 +7837,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -7886,7 +7889,7 @@ importers:
         version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.9.0
         version: 1.10.0
@@ -7935,7 +7938,7 @@ importers:
         version: 2.1.9
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -7993,7 +7996,7 @@ importers:
         version: 0.1.29
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
-        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+        version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -14325,7 +14328,7 @@ snapshots:
       '@mark1russell7/rigor-statistics': 0.2.48
       '@mark1russell7/text': 0.0.37
 
-  '@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7)':
+  '@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.9.23(zod@4.6.7)
       '@mark1russell7/rigor-chaos': 0.5.1
@@ -14341,13 +14344,13 @@ snapshots:
       '@mark1russell7/optional': 1.10.1
       '@mark1russell7/rigor-generators': 0.2.12
 
-  '@mark1russell7/rigor-testkit@0.2.16(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)':
+  '@mark1russell7/rigor-testkit@0.2.16(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)':
     dependencies:
       '@mark1russell7/files': 0.0.13
       '@mark1russell7/rigor-generators': 0.2.12
     optionalDependencies:
       '@mark1russell7/rigor-chaos': 0.5.1
-      '@mark1russell7/rigor-proxy': 0.5.3(zod@4.6.7)
+      '@mark1russell7/rigor-proxy': 0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7)
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/api-logs': 0.223.0
       '@opentelemetry/sdk-logs': 3.2.0(@opentelemetry/api@1.10.0)
@@ -14356,7 +14359,7 @@ snapshots:
       fast-check: 4.11.1
       vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.8)(tsx@4.23.16)(yaml@2.9.1))
 
-  '@mark1russell7/rigor-testkit@0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)':
+  '@mark1russell7/rigor-testkit@0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)':
     dependencies:
       '@mark1russell7/files': 0.0.14
       '@mark1russell7/optional': 1.10.1
@@ -14365,7 +14368,7 @@ snapshots:
       '@mark1russell7/text': 0.0.49
     optionalDependencies:
       '@mark1russell7/rigor-chaos': 0.5.1
-      '@mark1russell7/rigor-proxy': 0.5.3(zod@4.6.7)
+      '@mark1russell7/rigor-proxy': 0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7)
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/api-logs': 0.223.0
       '@opentelemetry/sdk-logs': 3.2.0(@opentelemetry/api@1.10.0)

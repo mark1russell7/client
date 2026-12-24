@@ -1,0 +1,30 @@
+diff --git a/build/proxy.js b/build/proxy.js
+index 5cd25d5..1f7bc77 100644
+--- a/build/proxy.js
++++ b/build/proxy.js
+@@ -5,6 +5,14 @@ import { connectionOf } from "./connection.js";
+ import { httpFramers, tcpFramers } from "./framers.js";
+ // src/proxy.ts
+ /**
++* This function resets a socket. Node.js refuses the reset of a socket whose shutdown still runs, and then the socket
++* gives no "close". Such a socket has no bytes to write, so its reset waits for the end of the shutdown.
++*/
++function resetSocket(socket) {
++	if (socket.writableEnded && !socket.writableFinished && socket.writableLength === 0) socket.once("finish", () => socket.resetAndDestroy());
++	else socket.resetAndDestroy();
++}
++/**
+ * This function starts a proxy that puts the faults of a plan into the connections between clients and a target. The
+ * proxy numbers the connections from 0, in the order that it accepts them. It throws a `RangeError` for a plan with problems.
+ * The rules of each connection come from `connectionOf`. The proxy adds the sockets, the timers and the back pressure.
+@@ -123,8 +131,8 @@ async function startFaultProxy(options) {
+ 				const t = now();
+ 				for (const s of sides) for (const send of model.due(s.direction, t)) s.to.write(send.bytes);
+ 				cancelTimers();
+-				client.resetAndDestroy();
+-				upstream.resetAndDestroy();
++				resetSocket(client);
++				resetSocket(upstream);
+ 				return;
+ 			}
+ 			for (const s of sides) {
