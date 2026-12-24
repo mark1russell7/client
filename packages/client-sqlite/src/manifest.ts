@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/sqlite 0.10.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/sqlite 0.10.8, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/sqlite",
-  "version": "0.10.1",
+  "version": "0.10.8",
   "entry": ".",
   "namespace": [
     "sqlite"
@@ -78,10 +78,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "rebuilt": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "The value is `true` when the projection opened empty, because its version or its check was not correct."
         },
         "from": {
-          "type": "number"
+          "type": "number",
+          "description": "The version of the projection in the file before the call. A new file has the version 0."
         }
       },
       "required": [
@@ -835,7 +837,7 @@ export const manifest: ExportsManifest = {
         "sqlite",
         "hasNoopCheckpoint"
       ],
-      "description": "This function tells if the SQLite of a connection has the checkpoint mode `NOOP`. Only a connection with it reads the counts of the log with no copy of pages.",
+      "description": "This function tells if the SQLite of a connection has the checkpoint mode `NOOP`. Only a connection with it reads the counts of the log with no copy of pages. A version text that is not whole numbers and dots gives `false`.",
       "params": [
         "db"
       ],
@@ -1567,6 +1569,6 @@ export const manifest: ExportsManifest = {
       "SchemaError"
     ],
     "values": 12,
-    "types": 95
+    "types": 100
   }
 };
