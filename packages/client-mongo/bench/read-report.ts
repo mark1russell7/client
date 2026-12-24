@@ -5,15 +5,16 @@
  * `base` gives the arm of each pair: with `before`, the candidate is `after`, and with `after`, the candidate is `before`.
  *
  * At the delay of the objective, the exit code is 1 for a block and 2 for no read. An annotation names each on the check line.
+ * At that delay, each outcome, also a pass, writes the gate record into the folder `GATE_RECORD_DIR`.
  */
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { aaBand, caseIntervals, gateLine, jobModels, poolRecords, type PairedTime, writeGateLine } from "@mark1russell7/rigor-bench";
+import { aaBand, caseIntervals, gateLine, gateRecord, gateRunPlace, jobModels, poolRecords, type PairedTime, writeGateLine, writeGateRecord } from "@mark1russell7/rigor-bench";
 import { median } from "@mark1russell7/rigor-statistics";
 import type { ReadCount } from "./read-cases.js";
-import { OBJECTIVE_ROUND_TRIPS, objectiveLine, objectiveRows, parseDelay } from "./read-objective.js";
+import { OBJECTIVE_ROUND_TRIPS, objectiveLine, objectiveRecordCases, objectiveRows, parseDelay } from "./read-objective.js";
 
 interface JobFile {
   readonly job: string;
@@ -113,6 +114,7 @@ writeFileSync(values.out, `${JSON.stringify(report, null, 2)}\n`);
 for (const row of objective.rows) console.log(objectiveLine(row));
 const misses = objective.rows.filter((row) => row.arm === "after" && !row.holds);
 const models = jobModels(jobs.flatMap(({ env }) => (env === undefined ? [] : [env])));
+if (objective.gate) writeGateRecord(gateRecord({ gate: "read-bound", title: "The read-bound objective", enforced: true, at: new Date(), ...gateRunPlace(process.env), cases: objectiveRecordCases(objective.rows) }));
 // An objective with no row of the arm after has no read. It is not a pass
 if (objective.gate && !objective.rows.some((row) => row.arm === "after")) {
   const reason = `at ${String(delay)} ms the arm after has no case with records`;

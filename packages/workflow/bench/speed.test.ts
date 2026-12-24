@@ -3,12 +3,18 @@
  * show that the gate blocks a cost of n x n, and an edit that makes the catalog. No test here reads a clock.
  */
 
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { lawValue } from "@mark1russell7/capacity";
+import { gateRecordOutcome, readGateRecord } from "@mark1russell7/rigor-bench";
 import { getIn } from "@mark1russell7/workflow";
 import { invokePath, outputValue } from "@procedures/client";
 import { benchHost, benchInput, benchWorkflow, CASES, OPERATIONS, parseCase, SIZES, type BenchOperation } from "./speed-cases.js";
-import { BUDGET_MS, lawOf, MIN_JOBS, speedVerdict, type SpeedJob } from "./speed.js";
+import { BUDGET_MS, lawOf, MIN_JOBS, speedRecordCases, speedVerdict, type SpeedJob } from "./speed.js";
 
 type Cost = (operation: BenchOperation, jobs: number) => number;
 
@@ -56,6 +62,43 @@ describe("the speed gate of the workflow procedures", () => {
     expect(speedVerdict(skipped("no build")).outcome).toBe("no read");
     expect(speedVerdict(others).outcome).toBe("no read");
     expect(speedVerdict([{ ...first!, records: first!.records.filter((record) => record.case !== "check-20") }, ...others])).toMatchObject({ outcome: "no read", reason: "a job has no record of a case: check-20 (job 1)" });
+  });
+});
+
+/** This function runs the command of a gate on the jobs, and gives its exit code and the gate record that it writes. */
+function runGate(gate: string, jobs: readonly SpeedJob[]) {
+  const folder = mkdtempSync(join(tmpdir(), "gate-record-"));
+  try {
+    for (const job of jobs) writeFileSync(join(folder, `${job.job}.json`), JSON.stringify(job));
+    const records = join(folder, "records");
+    const env = { ...process.env, GATE_RECORD_DIR: records, GITHUB_STEP_SUMMARY: "" };
+    const { status } = spawnSync(process.execPath, ["--import", "tsx", "bench/speed-gate.ts", "--jobs", folder], { cwd: fileURLToPath(new URL("..", import.meta.url)), env });
+    return { status, record: readGateRecord(JSON.parse(readFileSync(join(records, `${gate}.json`), "utf8"))) };
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+
+describe("the gate record of the workflow procedures", () => {
+  const [first, ...others] = runOf(linear);
+  const late = [{ ...first!, skipped: [{ case: "check-200", reason: "took more than 60000 ms" }] }, ...others];
+
+  it.each([
+    ["a pass", runOf(linear), "pass"],
+    ["a growth of n x n", runOf((operation, jobs) => (operation === "check" ? (jobs * jobs) / 4_000 : linear(operation, jobs))), "block"],
+    ["an edit over its budget", runOf((operation, jobs) => (operation === "renameJob" ? 19 : 0) + linear(operation, jobs)), "block"],
+    ["a child over its time limit", late, "block"],
+    ["too few jobs", others, "no read"],
+  ])("has the outcome of the gate for %s", (_name, jobs, outcome) => {
+    const speed = speedVerdict(jobs);
+    expect([speed.outcome, gateRecordOutcome(speedRecordCases(speed))]).toEqual([outcome, outcome]);
+  });
+
+  it.each([
+    ["a pass", runOf(linear), "pass", 0],
+    ["a no read", others, "no read", 1],
+  ])("is written by the command for %s", (_name, jobs, outcome, status) => {
+    expect(runGate("workflow-speed", jobs)).toMatchObject({ status, record: { outcome, enforced: true } });
   });
 });
 

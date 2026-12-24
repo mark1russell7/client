@@ -3,10 +3,12 @@
  * show that the gate blocks a cost of n x n and a call that is slower at each size. No test here reads a clock.
  */
 
+import { gateRecordOutcome } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { applyChanges, checkCatalog, diffCatalogs } from "../src/catalog/index.js";
 import { benchCatalog, benchChanges, CHANGE_CASES, CHANGES, parseCase, SIZES } from "./change-cases.js";
-import { BUDGET_MS, changeSpeed, type ChangeJob } from "./change-speed.js";
+import { BUDGET_MS, changeRecordCases, changeSpeed, type ChangeJob } from "./change-speed.js";
+import { runGate } from "./run-gate.js";
 import { MIN_JOBS } from "./runs.js";
 
 /** This function gives the jobs of a run whose calls have the cost `ms(columns)`, with a spread of 4 percent. */
@@ -51,6 +53,31 @@ describe("the speed gate of the typed changes", () => {
     expect(changeSpeed([{ ...first!, records: first!.records.filter((record) => record.case !== "diff-100") }, ...others])).toEqual({ outcome: "no read", reasons: ["no record of diff-100 (job 1)"] });
     const noisy = jobsOf(linear).map((job) => ({ ...job, records: job.records.map((record) => ({ ...record, b: record.b * 3 })) }));
     expect(changeSpeed(noisy)).toMatchObject({ outcome: "no read", budget: { outcome: "cannot decide" } });
+  });
+});
+
+describe("the gate record of the typed changes", () => {
+  const [first, ...others] = jobsOf(linear);
+  const late = [{ ...first!, skipped: [{ case: "diff-1000", reason: "took more than 90000 ms" }] }, ...others];
+  const noisy = jobsOf(linear).map((job) => ({ ...job, records: job.records.map((record) => ({ ...record, b: record.b * 3 })) }));
+
+  it.each([
+    ["a pass", jobsOf(linear), "pass"],
+    ["a growth of n x n", jobsOf((columns) => (columns * columns) / 10_000), "block"],
+    ["a call over the budget", jobsOf((columns) => linear(columns) * 20), "block"],
+    ["a child over its time limit", late, "block"],
+    ["too few jobs", others, "no read"],
+    ["too much noise", noisy, "no read"],
+  ])("has the outcome of the gate for %s", (_name, jobs, outcome) => {
+    const speed = changeSpeed(jobs);
+    expect([speed.outcome, gateRecordOutcome(changeRecordCases(speed))]).toEqual([outcome, outcome]);
+  });
+
+  it.each([
+    ["a pass", jobsOf(linear), "pass", 0],
+    ["a no read", others, "no read", 1],
+  ])("is written by the command for %s", (_name, jobs, outcome, status) => {
+    expect(runGate("bench/change-gate.ts", "schema-change-speed", jobs)).toMatchObject({ status, record: { outcome, enforced: true } });
   });
 });
 

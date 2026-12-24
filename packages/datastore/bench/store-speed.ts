@@ -15,9 +15,9 @@
  */
 
 import type { Run } from "@mark1russell7/capacity";
-import { budgetVerdict, growthVerdict, type BudgetVerdict, type GrowthVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
+import { budgetRecordCases, budgetVerdict, growthVerdict, type BudgetVerdict, type GateRecordCase, type GrowthVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
 import { median } from "@mark1russell7/rigor-statistics";
-import { dataFaults, makeLaw, type JobFile, type MadeLaw } from "./runs.js";
+import { dataFaults, makeLaw, unreadCases, type JobFile, type MadeLaw } from "./runs.js";
 import { BUDGET_ROWS, CASES, OPERATIONS, parseCase, STORES, USUAL, type Operation, type StoreName } from "./store-cases.js";
 
 /**
@@ -105,6 +105,13 @@ export function storeSpeed(jobs: readonly StoreJob[]): StoreSpeed {
   const beyond = reasonsOf("beyond");
   const open = reasonsOf("cannot decide");
   return { outcome: beyond.length > 0 ? "block" : open.length > 0 ? "no read" : "pass", reasons: beyond.length > 0 ? beyond : open, growths, budget, pairs };
+}
+
+/** This function gives the cases of the gate record: each step of the growth and the budget, with the value and the limit. */
+export function storeRecordCases({ outcome, growths, budget }: StoreSpeed): GateRecordCase[] {
+  if (growths === undefined || budget === undefined) return unreadCases(CASES.gate, outcome);
+  const steps = growths.flatMap(({ operation, store, verdict }) => verdict.steps.map(({ outcome, median, low, high, from, to }) => ({ case: `${operation} on ${store} ${from} to ${to} rows`, outcome, value: median, low, high, limit: MAX_GROWTH[operation], unit: "ratio" })));
+  return [...steps, ...budgetRecordCases(budget, "ms")];
 }
 
 /** One child of a run, with its case and its time. */
