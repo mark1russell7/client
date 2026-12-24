@@ -1,5 +1,11 @@
 # @procedures/eventlog
 
+## 0.76.1
+
+### Patch Changes
+
+- @procedures/client@0.76.1
+
 ## 0.76.0
 
 ### Minor Changes

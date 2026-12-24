@@ -1,5 +1,22 @@
 # @procedures/datastore
 
+## 0.76.1
+
+### Patch Changes
+
+- 64acfc1: The contract suite of `@procedures/datastore/testing` has one more case for each shape. One program writes, patches, lists, streams and deletes the records of a table, of keys, of documents and of files. It reads no shape, so each adapter proves that its records have the same operations. A store that does not keep a shape skips the case, and the skip tells the capability line.
+  
+  A patch: a feature before 1.0.0.
+- 64acfc1: The README tells how to start the contract tests on a real DuckDB, etcd, Redis and Valkey.
+  
+  A patch: a change of the documents only.
+- @procedures/client@0.76.1
+  - @procedures/collections@0.76.1
+  - @procedures/fs@0.76.1
+  - @procedures/mongo@0.76.1
+  - @procedures/eventlog@0.76.1
+  - @procedures/media@0.76.1
+
 ## 0.76.0
 
 ### Minor Changes
