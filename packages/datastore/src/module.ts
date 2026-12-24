@@ -9,6 +9,8 @@
  *   changes nothing.
  * - `datastore.catalog.fromSchemas` and `datastore.catalog.toSchemas` move the schema documents to a catalog, and back. They
  *   are the functions of the entry `@procedures/datastore/move`. They are pure, so a call is a dry run.
+ * - `datastore.catalog.fromRows` reads a catalog back from the rows of its tables in a store. It is the function `catalogOfRows`,
+ *   and it is pure.
  * - `datastore.catalog.fromGraphql` gives the typed changes that put the schema of a GraphQL service into a catalog. It is pure:
  *   the caller asks the service, and it applies the changes.
  * - `datastore.catalog.toText` writes a catalog as a text in GraphQL, SQL or JSON Schema. `datastore.catalog.fromText` gives the
@@ -47,11 +49,12 @@
 import { bindQuery, expandQuery, nameQuery, type QueryCatalog } from "@mark1russell7/coeval/query";
 import { createProcedure, defineModule, pathToKey, registerModules, PROCEDURE_REGISTRY, PURE_EFFECTS, type AnyProcedure, type Effects, type ProcedureContext, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
 import { base64Size } from "@procedures/media";
-import { changeText, readCatalog } from "./catalog/algebra.js";
+import { catalogOfRows, changeText, readCatalog } from "./catalog/algebra.js";
 import type { SchemaChange } from "./catalog/change.js";
 import type { Catalog } from "./catalog/records.js";
 import { applyChanges, applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
+import type { ChangeProblem } from "./catalog/step.js";
 import { bucketProcedures, type UploadHost } from "./blob/procedures.js";
 import { textProcedures } from "./definition-text/procedures.js";
 import { mappingProcedures } from "./document/mapping-procedures.js";
@@ -81,6 +84,8 @@ import {
   CatalogCheckOutputSchema,
   CatalogFromGraphqlInputSchema,
   CatalogFromGraphqlOutputSchema,
+  CatalogFromRowsInputSchema,
+  CatalogFromRowsOutputSchema,
   CatalogFromSchemasInputSchema,
   CatalogFromSchemasOutputSchema,
   CatalogNeedsInputSchema,
@@ -104,6 +109,8 @@ import {
   type CatalogCheckInput,
   type CatalogFromGraphqlInput,
   type CatalogFromGraphqlOutput,
+  type CatalogFromRowsInput,
+  type CatalogFromRowsOutput,
   type CatalogFromSchemasInput,
   type CatalogNeedsInput,
   type CatalogNeedsOutput,
@@ -163,6 +170,13 @@ function changeCatalog({ catalog, changes }: CatalogChangeInput): CatalogChangeO
   return applied.tag === "err" ? { ok: false, problems: applied.error } : { ok: true, catalog: applied.value, words, undo: undo.reverse() };
 }
 
+/** This function gives the attributes of the problems of a catalog: their count, their codes and the broken rules. */
+const problemAttributes = (problems: readonly ChangeProblem[]): CallReport["spanAttributes"] => ({
+  [DATASTORE_ATTRIBUTES.problems]: problems.length,
+  [DATASTORE_ATTRIBUTES.problemCodes]: [...new Set(problems.map(({ code }) => code))],
+  [DATASTORE_ATTRIBUTES.rules]: [...new Set(problems.flatMap(({ problem }) => (problem === undefined ? [] : [problem.rule])))],
+});
+
 const catalogChangeProcedure: AnyProcedure = createProcedure()
   .path(CHANGE_PATH)
   .input(CatalogChangeInputSchema)
@@ -184,14 +198,41 @@ const catalogChangeProcedure: AnyProcedure = createProcedure()
         spanAttributes: {
           [DATASTORE_ATTRIBUTES.changes]: input.changes.length,
           [DATASTORE_ATTRIBUTES.changeKinds]: [...new Set(input.changes.map(({ op }) => op))],
-          ...(answer.ok
-            ? {}
-            : {
-                [DATASTORE_ATTRIBUTES.problems]: answer.problems.length,
-                [DATASTORE_ATTRIBUTES.problemCodes]: [...new Set(answer.problems.map(({ code }) => code))],
-                [DATASTORE_ATTRIBUTES.rules]: [...new Set(answer.problems.flatMap(({ problem }) => (problem === undefined ? [] : [problem.rule])))],
-              }),
+          ...(answer.ok ? {} : problemAttributes(answer.problems)),
         },
+      }),
+    ),
+  )
+  .build();
+
+/** The path of `datastore.catalog.fromRows`. */
+const FROM_ROWS_PATH = ["datastore", "catalog", "fromRows"];
+
+/** This function reads a catalog back from the rows of its tables. */
+function catalogFromRows({ workspace, rows }: CatalogFromRowsInput): CatalogFromRowsOutput {
+  const read = catalogOfRows(workspace, rows);
+  return read.tag === "err" ? { ok: false, problems: read.error } : { ok: true, catalog: read.value };
+}
+
+const catalogFromRowsProcedure: AnyProcedure = createProcedure()
+  .path(FROM_ROWS_PATH)
+  .input(CatalogFromRowsInputSchema)
+  .output(CatalogFromRowsOutputSchema)
+  .meta({
+    description: "Read a catalog back from the rows of its tables in a store, for example catalog-tables and catalog-columns. A table that the store does not have is a collection with no record. The answer has the catalog, or the problems. It reads no store",
+    tags: ["datastore", "catalog", "rows"],
+    args: ["workspace", "rows"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: CatalogFromRowsInput) =>
+    observed(
+      pathToKey(FROM_ROWS_PATH),
+      () => catalogFromRows(input),
+      (answer) => ({
+        outcome: answer.ok ? "ok" : "problems",
+        spanAttributes: answer.ok ? { [DATASTORE_ATTRIBUTES.tables]: answer.catalog.tables.length, [DATASTORE_ATTRIBUTES.columns]: answer.catalog.columns.length, [DATASTORE_ATTRIBUTES.links]: answer.catalog.links.length } : problemAttributes(answer.problems),
       }),
     ),
   )
@@ -616,7 +657,7 @@ const searchProcedure = (options: DatastoreHostOptions): AnyProcedure =>
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
   const make = openProcedures(options.openStoreOf);
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogFromGraphqlProcedure, ...textProcedures, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), searchProcedure(options), ...documentProcedures(make), ...mappingProcedures, ...graphProcedures(make), ...keyProcedures(make), ...bucketProcedures(make, options.uploadsOf), ...graphqlProcedures(options.graphqlOf), ...ownerProcedures(options), ...nativeProcedures(make, options.callerOf)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromRowsProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogFromGraphqlProcedure, ...textProcedures, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), searchProcedure(options), ...documentProcedures(make), ...mappingProcedures, ...graphProcedures(make), ...keyProcedures(make), ...bucketProcedures(make, options.uploadsOf), ...graphqlProcedures(options.graphqlOf), ...ownerProcedures(options), ...nativeProcedures(make, options.callerOf)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

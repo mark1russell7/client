@@ -194,6 +194,32 @@ const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, par
 - `isRetryableUploadError` tells which errors get a new try. A refusal, for example `SIZE_CONFLICT` or `FORBIDDEN`, gets no new try.
 - `signal` stops the upload, also in a wait. `onProgress` gets the state of a file after each chunk.
 - The helper makes the token with `createOwnerToken()`, and the result gives it. To resume in a new process, make the token first, keep it secret, and give it as `token`.
+- While the browser has no network, a failed step waits for the network and does not count as a try. The option `network` replaces the network state of the browser.
+- Each upload gives a span `media.upload`, a point of the histogram `procedures.media.upload.duration` and a count of `procedures.media.upload.bytes`. A failure gives a log record with the trace context. No signal holds a name, an id or a token.
+
+### An upload that goes on after a reload
+
+The entry `./resume` keeps each open upload in IndexedDB: its name, its owner token, its document and its files. It operates in a browser.
+
+```ts
+import { indexedDbUploadJournal, keepUploadsGoing, uploadKept } from "@procedures/media/resume";
+
+const journal = indexedDbUploadJournal();
+const going = keepUploadsGoing(call, { journal, onResumed: show });
+await uploadKept(call, { journal, name: "shelf-3", document, files: [{ id, source: file }] });
+```
+
+1. `uploadKept` writes the upload in the journal before its first call. It removes the upload from the journal at the end.
+2. `keepUploadsGoing` goes on with the open uploads when the page loads and when the network is back. While an upload stays open, it tries again after 60 seconds (`againMs`).
+3. A new page asks `media.status` for the ranges of the store, and sends only the missing chunks. It does not send the document again, so a newer document stays.
+
+- `source` is a `File`, a `Blob` or a file handle of the browser. IndexedDB keeps a copy of a `File`, and only a reference with a handle.
+- After a reload, a browser can ask for the permission of a file handle again. The upload then has the state `open` with the code `NO_BYTES`. Call `resume()` after the permission.
+- Two tabs do not send one upload at the same time. The lock is the Web Locks API, and `uploadKept` gives the code `BUSY` when another tab has it.
+- A refusal that stays, for example `NOT_OWNER`, removes the upload from the journal. A cut or an ended session keeps it. An upload that is older than 7 days (`maxAgeMs`) goes away.
+- A chunk that is on its way at the instant of the reload can go again. The store takes it one time.
+- When the journal fails, the upload goes on, and its result has `kept: false`.
+- The journal holds owner tokens. Call `journal.clear()` at a sign-out, and use one `database` name for each person.
 
 ### The id of a file, with no large read
 
@@ -211,9 +237,46 @@ const id = await mediaIdOf(
 - `crypto.subtle.digest` of a browser takes the whole file at once. Use it only for a small file.
 - `chunkBytes` sets the size of a part, from 1 byte to 4 MiB. A part with a wrong number of bytes causes a `RangeError`.
 
+## The second copy of the store
+
+The entry `./copy` keeps a second copy of the files and the documents on a second blob store of `@mark1russell7/backup`. It operates in Node.js only. The host gives the two blob stores, with their folders or keys.
+
+```ts
+import { blobStore, folderBytes } from "@mark1russell7/backup";
+import { createMediaCopyModule, mediaCopyLoop } from "@procedures/media/copy";
+
+const first = blobStore(folderBytes(folder));
+const second = blobStore(folderBytes(otherDisk));
+const operator = createMediaCopyModule({ first, second, before: requireOperator });
+const loop = mediaCopyLoop(first, second, { record });
+loop.start();
+```
+
+| Procedure | Function | Work |
+| --- | --- | --- |
+| `media.copy` | `runMediaCopy` | copies the files that the second store does not have and the changed documents, then checks the two copies |
+| `media.verify` | `verifyMedia` | reads each chunk of each file in both copies, and checks the SHA-256 of each chunk and of each file. It writes nothing |
+| `media.repair` | `repairMedia` | writes the lost and bad files of one copy (`first` or `second`) from the other copy |
+
+- The copy writes the chunks of a file first, then its record. After a stop, the next round goes on.
+- The check gives each problem with its copy, its file, its chunk and its state: `missing` or `bad`.
+- A copy does not repair a file that the second store has a record of. Thus each round fails until a person starts `media.repair`.
+- `mediaCopyLoop` starts one round each 24 hours (`interval`), with a time limit of 6 hours (`timeout`). A round with a problem fails with a `MediaCopyError` with the code `COPY_BROKEN`.
+- With `strict: true`, `media.copy` and `media.verify` give the same error. A scheduled program uses it. Without it, the answer has `ok: false` and the first 100 problems.
+- `media.verify` also finds a file that completed after the last copy. The check of a round examines only the files that its copy saw.
+- The procedures are for the operator of the store. `createMediaModule()` does not have them, and the hook `before` refuses each other caller.
+- To restore, give the second store to `mediaStore()`, or copy it to a new empty store with `copyMedia(second, empty)`.
+- Each step gives a span, a point of the histogram `procedures.media.copy.duration` and, for a problem, a log record. No signal holds an id or a name.
+
+The copy has these limits:
+
+- It does not copy the bytes of an open upload. The document of that upload has the state `pending` in the second copy, and the client sends the bytes again.
+- A document that goes from the first store stays in the second copy.
+- When the two stores lose the record of a file, the check does not know the file.
+
 ## Limits of this version
 
 - The core entry has no hash. The caller gives the SHA-256 of each file, for example from `mediaIdOf`. The store checks it.
 - Backup has no resumable write. Until it has one, the store keeps the parts of a file as refs, and gives them to `putChunks` after the check of the hash.
 - A lock in the process keeps the parallel chunks of one file. Two processes on one store do not share it.
-- The root entry and `./module` have no Node.js import, so a browser can use them. The browser check of the repository holds this (`client.browser` in `package.json`). Only `./store` imports backup.
+- The root entry and `./module` have no Node.js import, so a browser can use them. The browser check of the repository holds this (`client.browser` in `package.json`). Only `./store` and `./copy` import backup.

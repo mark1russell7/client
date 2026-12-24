@@ -8,10 +8,11 @@ import { describe, expect, it } from "vitest";
 import { catalogs } from "../../test/arbitraries.js";
 import { fullShapeCatalogs, shapeCatalogs } from "../../test/shapes.js";
 import { CatalogSchema } from "../types.js";
+import { catalogOfRows } from "./algebra.js";
 import { checkCatalog } from "./check.js";
 import { CATALOG_PREFIX, type Catalog, type ColumnRecord, type LinkRecord } from "./records.js";
 import { CATALOG_OF_CATALOG, catalogRows, type CatalogCell, type CatalogRow, type CatalogTableName } from "./self.js";
-import { COLLECTION_NAMES, SHAPE_COLLECTION_NAMES } from "./shapes.js";
+import { COLLECTION_NAMES } from "./shapes.js";
 
 const { tables, columns, links } = CATALOG_OF_CATALOG;
 
@@ -48,30 +49,6 @@ function rowFaults(catalog: Catalog): string[] {
     }
   }
   return faults;
-}
-
-/** This function makes the records again from the rows. A field that has no cell is then missing. */
-function recordsOf(workspace: string, rows: ReturnType<typeof catalogRows>): unknown {
-  const common = ({ id, cells: { changedBy, changedAt, ...cells } }: CatalogRow) => ({ ...cells, id, ...(changedBy === undefined ? {} : { changed: { by: changedBy, at: changedAt } }) });
-  const side = (table: unknown, name: unknown) => ({ table, ...(name === undefined ? {} : { name }) });
-  const shapes = SHAPE_COLLECTION_NAMES.map((collection) => [
-    collection,
-    rows[`catalog-${collection}`].map((row) => {
-      const { leftContainer, leftPart, rightContainer, rightPart, ...rest } = common(row) as Record<string, unknown>;
-      const end = (container: unknown, part: unknown) => ({ container, ...(part === undefined ? {} : { part }) });
-      return leftContainer === undefined ? rest : { ...rest, left: end(leftContainer, leftPart), right: end(rightContainer, rightPart) };
-    }),
-  ] as const);
-  return {
-    workspace,
-    ...Object.fromEntries(shapes.filter(([, records]) => records.length > 0)),
-    tables: rows["catalog-tables"].map(common),
-    columns: rows["catalog-columns"].map(common),
-    links: rows["catalog-links"].map((row) => {
-      const { left, leftName, right, rightName, ...rest } = common(row) as Record<string, unknown>;
-      return { ...rest, left: side(left, leftName), right: side(right, rightName) };
-    }),
-  };
 }
 
 describe("the catalog of the catalog", () => {
@@ -275,13 +252,27 @@ describe("the catalog of the catalog", () => {
     expect(rowFaults(CATALOG_OF_CATALOG)).toEqual([]);
   });
 
-  it("describes each row of a random catalog, and no field of a record is lost", () => {
+  it("describes each row of a random catalog, and catalogOfRows reads the same catalog back", () => {
     fc.assert(
       fc.property(fc.oneof(catalogs, shapeCatalogs, fullShapeCatalogs), (catalog) => {
         expect(rowFaults(catalog)).toEqual([]);
-        expect(recordsOf(catalog.workspace, catalogRows(catalog))).toEqual(catalog);
+        expect(catalogOfRows(catalog.workspace, catalogRows(catalog))).toEqual({ tag: "ok", value: catalog });
       }),
       { seed: seedOf("datastore: the rows of a catalog"), numRuns: 200 },
     );
+  });
+
+  it("reads the rows of an older store, which has no table for the newer collections", () => {
+    const { "catalog-tables": own, "catalog-columns": cells, "catalog-links": ends } = catalogRows(CATALOG_OF_CATALOG);
+    expect(catalogOfRows(CATALOG_OF_CATALOG.workspace, { "catalog-tables": own, "catalog-columns": cells, "catalog-links": ends })).toEqual({ tag: "ok", value: CATALOG_OF_CATALOG });
+    expect(catalogOfRows("empty", {})).toEqual({ tag: "ok", value: { workspace: "empty", tables: [], columns: [], links: [] } });
+  });
+
+  it("gives the problems of rows that are no catalog: a bad field, and a broken rule", () => {
+    const rows = catalogRows(CATALOG_OF_CATALOG);
+    const bad = catalogOfRows("w", { ...rows, "catalog-tables": [{ id: "tables", cells: { name: "x" } }] });
+    expect(bad).toMatchObject({ tag: "err", error: expect.arrayContaining([expect.objectContaining({ code: "BAD_CATALOG" })]) });
+    const broken = catalogOfRows("w", { ...rows, "catalog-links": [] });
+    expect(broken).toMatchObject({ tag: "err", error: expect.arrayContaining([expect.objectContaining({ code: "BROKEN_RULE" })]) });
   });
 });

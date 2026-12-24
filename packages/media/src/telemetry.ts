@@ -10,11 +10,17 @@
  *   answer of the rules, so its span has no error status.
  * - A failure is a log record of severity ERROR in the context of its span, so the record has the trace link.
  * - A read of a text also has the state of the text: `ready`, `none` or `failed`. Thus a rate of files with no text is visible.
+ * - Each upload of the entry `./upload` is one span `media.upload` too, and one point of `procedures.media.upload.duration`.
+ *   The counter `procedures.media.upload.bytes` counts the bytes that the store took. An upload that its signal stops has
+ *   the outcome `stopped`: it is no failure.
+ * - Each copy, verify and repair of the entry `./copy` is one span too, and one point of `procedures.media.copy.duration`.
+ *   A copy that lost a file or a chunk is a failure with the `error.type` `COPY_BROKEN`. The counts are on the span only.
+ * - A journal of open uploads that fails is a log record of severity WARN, because the upload goes on without it.
  * - No span, point or record holds the id of a document, the id of a file, a name, a path, a word or a byte. They can tell what a
  *   person has. The count of the bytes is on the span only.
  */
 
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider } from "@opentelemetry/api";
+import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Counter, type Histogram, type MeterProvider } from "@opentelemetry/api";
 
 /** The name of the tracer, the meter and the logger of the procedures `media.*`. */
 export const MEDIA_SCOPE = "@procedures/media";
@@ -22,8 +28,20 @@ export const MEDIA_SCOPE = "@procedures/media";
 /** The name of the histogram of the durations of the procedures `media.ref.*` and `media.text`. */
 export const MEDIA_DURATION = "procedures.media.duration";
 
+/** The name of the histogram of the durations of the uploads of a client. */
+export const MEDIA_UPLOAD_DURATION = "procedures.media.upload.duration";
+
+/** The name of the histogram of the durations of the copies, the verify checks and the repairs of a store. */
+export const MEDIA_COPY_DURATION = "procedures.media.copy.duration";
+
+/** The name of the counter of the bytes that a client sent and the store took. */
+export const MEDIA_UPLOAD_BYTES = "procedures.media.upload.bytes";
+
 /** The event name of the log record of a failed call. */
 export const MEDIA_FAILURE_EVENT = "procedures.media.failure";
+
+/** The event name of the log record of a journal of open uploads that failed. The upload goes on without it. */
+export const MEDIA_JOURNAL_EVENT = "procedures.media.upload.journal_failure";
 
 /** The names of the attributes. `rpc.method` and `error.type` are names of the semantic conventions. */
 export const MEDIA_ATTRIBUTES = {
@@ -39,30 +57,75 @@ export const MEDIA_ATTRIBUTES = {
   code: "procedures.media.code",
   /** The state of the text of a file: `ready`, `none` or `failed`. */
   textState: "procedures.media.text_state",
-  /** The count of the bytes of a read. Only the span has it. */
+  /** The count of the bytes of a read or an upload. Only the span has it. */
   bytes: "procedures.media.bytes",
+  /** The first step of an upload: `put` for a new upload, or `status` for an upload that goes on. */
+  uploadStart: "procedures.media.upload.start",
+  /** The count of the new tries of an upload after a failed call. Only the span has it. */
+  uploadRetries: "procedures.media.upload.retries",
+  /** The copy that a repair writes: `first` or `second`. */
+  copy: "procedures.media.copy",
+  /** The count of the files that a copy or a verify check examined. Only the span has it. */
+  files: "procedures.media.files",
+  /** The count of the chunks that a copy wrote or a verify check read. Only the span has it. */
+  chunks: "procedures.media.chunks",
+  /** The count of the files and chunks that a copy lost or that are bad. Only the span has it. */
+  problems: "procedures.media.problems",
+  /** The step of the journal of open uploads that failed: `put`, `stored` or `remove`. */
+  journalStep: "procedures.media.upload.journal_step",
 } as const;
 
 /** The bucket boundaries of the histogram, in seconds: from 0.1 millisecond to 10 seconds. */
 export const MEDIA_DURATION_BUCKETS: readonly number[] = [0.0001, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10];
 
+/** The bucket boundaries of the histograms of the uploads and the copies, in seconds: from 0.1 second to 1 hour. */
+export const MEDIA_UPLOAD_BUCKETS: readonly number[] = [0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600, 1800, 3600];
+
 /** The outcome of a call. */
-export type MediaOutcome = "ok" | "refused" | "error";
+export type MediaOutcome = "ok" | "refused" | "stopped" | "error";
 
-const histograms = new WeakMap<MeterProvider, Histogram>();
+/** The instruments of this module. */
+interface Instruments {
+  readonly calls: Histogram;
+  readonly uploads: Histogram;
+  readonly copies: Histogram;
+  readonly uploadBytes: Counter;
+}
 
-/** This function gives the histogram of the global meter provider. A test or a host can replace the provider. */
-function durationHistogram(): Histogram {
+const instruments = new WeakMap<MeterProvider, Instruments>();
+
+/** This function gives the instruments of the global meter provider. A test or a host can replace the provider. */
+function instrumentsOf(): Instruments {
   const provider = metrics.getMeterProvider();
-  const found =
-    histograms.get(provider) ??
-    provider.getMeter(MEDIA_SCOPE).createHistogram(MEDIA_DURATION, {
-      unit: "s",
-      description: "The duration of each call of a procedure media.ref.* or media.text. The count gives the rate, and the points with error.type give the errors.",
-      advice: { explicitBucketBoundaries: [...MEDIA_DURATION_BUCKETS] },
-    });
-  histograms.set(provider, found);
+  let found = instruments.get(provider);
+  if (found === undefined) {
+    const meter = provider.getMeter(MEDIA_SCOPE);
+    found = {
+      calls: meter.createHistogram(MEDIA_DURATION, {
+        unit: "s",
+        description: "The duration of each call of a procedure media.ref.* or media.text. The count gives the rate, and the points with error.type give the errors.",
+        advice: { explicitBucketBoundaries: [...MEDIA_DURATION_BUCKETS] },
+      }),
+      uploads: meter.createHistogram(MEDIA_UPLOAD_DURATION, {
+        unit: "s",
+        description: "The duration of each upload of a client, from its first call to its end. The points with error.type give the errors.",
+        advice: { explicitBucketBoundaries: [...MEDIA_UPLOAD_BUCKETS] },
+      }),
+      copies: meter.createHistogram(MEDIA_COPY_DURATION, {
+        unit: "s",
+        description: "The duration of each copy, verify check and repair of a media store. The points with error.type give the errors, and COPY_BROKEN is a lost or bad file.",
+        advice: { explicitBucketBoundaries: [...MEDIA_UPLOAD_BUCKETS] },
+      }),
+      uploadBytes: meter.createCounter(MEDIA_UPLOAD_BYTES, { unit: "By", description: "The bytes of the chunks of the uploads that got an answer of the store." }),
+    };
+    instruments.set(provider, found);
+  }
   return found;
+}
+
+/** This function counts the bytes of one chunk of an upload that the store took. */
+export function countUploadBytes(bytes: number, attributes: Attributes): void {
+  instrumentsOf().uploadBytes.add(bytes, { [MEDIA_ATTRIBUTES.method]: "media.upload", ...attributes });
 }
 
 /** This function gives the time in milliseconds from the clock of the host. */
@@ -75,11 +138,34 @@ export function errorTypeOf(error: unknown): string {
   return error instanceof Error && error.name !== "" ? error.name : "_OTHER";
 }
 
+/** This function records a failed step of the journal of the open uploads, as a log record in the context of the active span. */
+export function noteJournalFailure(step: "put" | "stored" | "remove", error: unknown): void {
+  const type = errorTypeOf(error);
+  logs.getLogger(MEDIA_SCOPE).emit({
+    eventName: MEDIA_JOURNAL_EVENT,
+    severityNumber: SeverityNumber.WARN,
+    severityText: "WARN",
+    body: `The journal of the open uploads failed at the step ${step}: ${type}`,
+    attributes: { [MEDIA_ATTRIBUTES.journalStep]: step, [MEDIA_ATTRIBUTES.errorType]: type },
+    context: context.active(),
+  });
+}
+
 /** The report of a result: the outcome, the attributes of the point and the span, and the attributes of the span only. */
 export interface MediaCallReport {
-  readonly outcome: Exclude<MediaOutcome, "error">;
+  readonly outcome: "ok" | "refused" | "error";
+  /** The `error.type` of a result with the outcome `error`: the call gave an answer, and the answer tells a failure. */
+  readonly errorType?: string;
   readonly attributes?: Attributes;
   readonly spanAttributes?: Attributes;
+}
+
+/** The options of `observedMediaCall()`. */
+export interface MediaObserveOptions {
+  /** The histogram of the point: of the calls of the procedures, of the uploads or of the copies. The default is `calls`. */
+  readonly histogram?: "calls" | "uploads" | "copies";
+  /** This function tells if an error is a stop that the caller wanted. A stop has no error status and no log record. */
+  readonly stopped?: (error: unknown) => boolean;
 }
 
 /**
@@ -90,23 +176,16 @@ export interface MediaCallReport {
  * @param attributes - The attributes of the point and the span from the input.
  * @param run - The call.
  * @param report - This function gives the outcome and the attributes of the result.
+ * @param options - The histogram of the point, and the errors that are a stop.
  */
-export function observedMediaCall<T>(method: string, attributes: Attributes, run: () => Promise<T>, report: (value: T) => MediaCallReport): Promise<T> {
+export function observedMediaCall<T>(method: string, attributes: Attributes, run: () => Promise<T>, report: (value: T) => MediaCallReport, options: MediaObserveOptions = {}): Promise<T> {
   const started = now();
   const base: Attributes = { [MEDIA_ATTRIBUTES.method]: method, ...attributes };
   return trace.getTracer(MEDIA_SCOPE).startActiveSpan(method, { kind: SpanKind.INTERNAL, attributes: base }, async (span) => {
     let point = base;
-    try {
-      const value = await run();
-      const result = report(value);
-      point = { ...point, ...result.attributes, [MEDIA_ATTRIBUTES.outcome]: result.outcome };
-      span.setAttributes({ ...point, ...result.spanAttributes });
-      return value;
-    } catch (error) {
-      const type = errorTypeOf(error);
+    const fail = (type: string): void => {
       point = { ...point, [MEDIA_ATTRIBUTES.outcome]: "error", [MEDIA_ATTRIBUTES.errorType]: type };
       span.setAttributes(point);
-      span.addEvent("exception", { "exception.type": type });
       span.setStatus({ code: SpanStatusCode.ERROR, message: type });
       logs.getLogger(MEDIA_SCOPE).emit({
         eventName: MEDIA_FAILURE_EVENT,
@@ -116,10 +195,27 @@ export function observedMediaCall<T>(method: string, attributes: Attributes, run
         attributes: point,
         context: context.active(),
       });
+    };
+    try {
+      const value = await run();
+      const result = report(value);
+      point = { ...point, ...result.attributes, [MEDIA_ATTRIBUTES.outcome]: result.outcome };
+      span.setAttributes({ ...point, ...result.spanAttributes });
+      if (result.outcome === "error") fail(result.errorType ?? "_OTHER");
+      return value;
+    } catch (error) {
+      if (options.stopped?.(error) === true) {
+        point = { ...point, [MEDIA_ATTRIBUTES.outcome]: "stopped" };
+        span.setAttributes(point);
+        throw error;
+      }
+      const type = errorTypeOf(error);
+      span.addEvent("exception", { "exception.type": type });
+      fail(type);
       throw error;
     } finally {
       span.end();
-      durationHistogram().record((now() - started) / 1000, point);
+      instrumentsOf()[options.histogram ?? "calls"].record((now() - started) / 1000, point);
     }
   });
 }

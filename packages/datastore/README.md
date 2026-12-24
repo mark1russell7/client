@@ -179,6 +179,8 @@ The order of the records in a collection has no meaning, and a replay can give a
 
 `CATALOG_OF_CATALOG` describes the ten collections in the form of each other catalog, for example the tables `catalog-tables` and `catalog-containers`. It passes the same checks. `catalogRows` gives the records of a catalog as rows of these tables.
 
+`catalogOfRows` reads the catalog back from the rows of a store. It gives the catalog, or the problems of its records. A store of an older version has fewer of these tables, and `catalogOfRows` accepts its rows.
+
 ## Move the schema documents
 
 A schema document is the older form of the schema of a table: one document for each table, with the names as the identity. `catalogOfSchemas` makes a catalog from the documents of one workspace, and `schemasOfCatalog` makes the same documents again.
@@ -508,7 +510,7 @@ const { catalog, changes, inferred, notes } = importCatalog(await read(), { work
 - The id of a record comes from its place in the store. Thus a second import gives the same ids.
 - `notes` has each part that a catalog cannot hold, for example an index with a filter.
 
-An imported catalog describes the store. Do not give it to `sqliteAdapter` for the same file. The adapter makes its own tables, and it can replace an empty table with the same name.
+An imported catalog describes the store. Do not give it to `sqliteAdapter` for the same file. The adapter makes its own tables, and it can change a table with the same name. The option `foreign: "refuse"` refuses such a table.
 
 ### Drift
 
@@ -644,6 +646,22 @@ const store = openDatastore({ catalog, adapter: sqliteAdapter({ catalog, path: "
 
 - The table `_datastore_keys` has the keys of all containers. A write removes the keys whose time ended.
 - Two processes can use one file at the same time. A call waits 5 seconds for the lock at most. The option `open` can give a different time.
+
+### A file with other programs
+
+A file can have the tables of a different program. `readSqliteCatalog` reads the catalog that a datastore wrote, and the names of the other tables and views. It writes nothing.
+
+```ts
+import { readSqliteCatalog, sqliteAdapter } from "@procedures/datastore/sqlite";
+
+const { catalog, foreign } = await readSqliteCatalog({ path: "garden.db", workspace: "garden" });
+const adapter = sqliteAdapter({ catalog: catalog ?? first, path: "garden.db", foreign: "refuse" });
+```
+
+- `catalog` is `undefined` when the file has no record of a catalog. Records that break a rule give the refusal `BAD_CATALOG`.
+- `foreign: "refuse"` stops an open or a change that needs the name of a table or a view of a different program. The refusal is `FOREIGN_TABLE`, and the file stays as it was.
+- The default is `foreign: "use"`: such a table follows the catalog, and a column that the catalog does not have goes.
+- With `open: { readOnly: true }`, the adapter makes no table. A file that does not have the tables of the catalog gives the refusal `OLD_DEFINITIONS`.
 
 `SQLITE_CAPABILITIES` gives its list. The core checks the values. The store does the reads, the commit, the versions, the unique values, the links and the feed.
 
@@ -1463,6 +1481,7 @@ Each run also has an arm with a planted delay. A gate that does not see the dela
 | `datastore.bucket.delete` | `{ store, container, name, graceSeconds, expectedVersion }` | It gives `{ ok, changed }`. The bytes stay for `graceSeconds`. |
 | `datastore.bucket.restore` | `{ store, container, name }` | It gives `{ ok, changed }`: a file in its grace time comes back. |
 | `datastore.bucket.sweep` | `{ store, container }` | It gives `{ ok, count }`: the count of the files whose bytes it removed. |
+| `datastore.catalog.fromRows` | `{ workspace, rows }` | It gives `{ ok, catalog }` from the rows of the tables of a catalog, or `{ ok, problems }`. It reads no store. |
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
 | `datastore.catalog.fromGraphql` | `{ catalog, name, introspection }` | It gives `{ ok, changes, counts }`: the typed changes that put the schema of a GraphQL service into the catalog. The caller asks the service, and it applies the changes. |
@@ -1566,13 +1585,15 @@ The name of a span of a call to the store is the operation and the id of the tab
 
 | Metric | What it holds |
 | --- | --- |
-| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `search`, `explain`, `change`, `check`, `definitions`, `features`, `native-read`, `native-write` and `path`. A `check` is a change with `dryRun`. |
+| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `search`, `explain`, `change`, `check`, `definitions`, `features`, `stored-catalog`, `native-read`, `native-write` and `path`. A `check` is a change with `dryRun`. |
 | `db.client.operation.duration` | The duration of each call to the store. |
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 
 The span of a search has the count of the rows, or the code of the refusal. No signal has the words or the vector.
 
 An error of the feed of a service gives one log record with the class of the error, because no caller waits for it.
+
+The span of `datastore.stored-catalog` has the count of the tables of the catalog. The span of `datastore.catalog.fromRows` has the counts of its tables, columns and links, or the codes of the problems.
 
 The span of a move has the counts of its documents, tables, columns, links and refusals, and the codes of the refusals.
 

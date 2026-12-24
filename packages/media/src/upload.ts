@@ -12,6 +12,9 @@
  * Each call after `media.put` sends the owner token. The helper makes the token before the put, so a new try of a put
  * with a lost answer has the same token. To resume an upload in a new process, give the token of the first upload.
  *
+ * While the browser has no network, a failed step waits for the network and does not count as a try. The entry
+ * `./resume` keeps each open upload in the browser, so an upload goes on after a reload of the page.
+ *
  * A wrong SHA-256 (`BAD_HASH`) stops the upload with a `MediaUploadError`: the same bytes give the same hash again.
  */
 
@@ -20,11 +23,14 @@ import { realClock, type Clock } from "@mark1russell7/service/clock";
 import { encodeBase64 } from "@mark1russell7/text/base64";
 import type { MediaDocument } from "./document.js";
 import { createOwnerToken, isOwnerToken, MAX_READ_BYTES } from "./media-store.js";
+import { browserNetwork, type MediaNetwork } from "./network.js";
 import { planChunks, type ByteRange } from "./ranges.js";
+import { countUploadBytes, MEDIA_ATTRIBUTES, observedMediaCall } from "./telemetry.js";
 import type { MediaChunkOutput, MediaPutOutput, MediaStatusOutput } from "./types.js";
 
 export { DEFAULT_HASH_CHUNK_BYTES, mediaIdOf, type MediaIdOptions } from "./media-id.js";
 export { createOwnerToken } from "./media-store.js";
+export { browserNetwork, type MediaNetwork } from "./network.js";
 
 /** This function starts a procedure by its path with an input, and gives its output. It throws the error of the call. */
 export type MediaCall = (path: readonly string[], input: unknown) => Promise<unknown>;
@@ -85,12 +91,25 @@ export interface UploadMediaOptions {
    * The default is a new token of `createOwnerToken()`. Keep the token secret.
    */
   readonly token?: string | undefined;
+  /**
+   * The first step. `put` sends the document, and it is the default. `status` goes on with an upload whose document is in
+   * the store. The helper then asks which bytes are missing, and it does not send the document again. Thus an old upload
+   * does not replace a newer document of the same owner. `status` needs the token of the first upload.
+   */
+  readonly start?: "put" | "status" | undefined;
+  /** This function runs after the store has the document. The upload waits for it. */
+  readonly onStored?: ((token: string) => void | Promise<void>) | undefined;
+  /**
+   * The network state. While it is offline, a failed step waits for the network and does not count as a try. The
+   * default is the network state of the browser. Node.js has none.
+   */
+  readonly network?: MediaNetwork | undefined;
 }
 
 /** The answer of `uploadMedia()`. */
 export interface MediaUploadResult {
   readonly name: string;
-  /** The ids of the files that the store did not have after `media.put`. At the end, the store has all of each file. */
+  /** The ids of the files that the store did not have after the first step. At the end, the store has all of each file. */
   readonly files: readonly string[];
   /** The number of bytes of the chunks that got an answer of the store. A chunk with a lost answer does not count. */
   readonly sentBytes: number;
@@ -108,6 +127,10 @@ export type MediaUploadErrorCode =
   | "TOO_MANY_TRIES"
   /** The function `bytesOf` gave a wrong number of bytes for a range. */
   | "BAD_BYTES"
+  /** A file of the device does not open. A person moved or changed it, or the browser has no permission for it. */
+  | "NO_BYTES"
+  /** Another tab or another call sends the upload with this name at this time. */
+  | "BUSY"
   /** The document of the store does not name a file of the upload. Another client replaced the document. */
   | "NO_FILE"
   /** The signal stopped the upload, and it had no reason. */
@@ -132,6 +155,9 @@ export const DEFAULT_UPLOAD_CHUNK_BYTES: number = 512 * 1024;
 
 /** The default wait before each new try: 250 ms that doubles up to 8 s, with a jitter that subtracts up to half. */
 export const DEFAULT_UPLOAD_BACKOFF: Backoff = { base: 250, factor: 2, cap: 8000, jitter: { kind: "subtract", fraction: 0.5 } };
+
+/** The longest wait for the network before a new try, in milliseconds: a host on this computer answers with no network. */
+export const OFFLINE_WAIT_MS = 30_000;
 
 /** The codes of a refusal that a new try does not change. */
 const FINAL_CODES: ReadonlySet<string> = new Set([
@@ -175,6 +201,17 @@ function requireCount(label: string, value: number, low: number, high: number): 
  * the error of a call that a new try does not change.
  */
 export async function uploadMedia(call: MediaCall, options: UploadMediaOptions): Promise<MediaUploadResult> {
+  const attributes = { [MEDIA_ATTRIBUTES.uploadStart]: options.start ?? "put" };
+  return observedMediaCall(
+    "media.upload",
+    attributes,
+    () => runUpload(call, options, (bytes) => countUploadBytes(bytes, attributes)),
+    (result) => ({ outcome: "ok", spanAttributes: { [MEDIA_ATTRIBUTES.bytes]: result.sentBytes, [MEDIA_ATTRIBUTES.uploadRetries]: result.retries } }),
+    { histogram: "uploads", stopped: () => options.signal?.aborted === true },
+  );
+}
+
+async function runUpload(call: MediaCall, options: UploadMediaOptions, onSent: (bytes: number) => void): Promise<MediaUploadResult> {
   const { name, document, bytesOf, signal, onProgress } = options;
   const chunkBytes = requireCount("chunkBytes", options.chunkBytes ?? DEFAULT_UPLOAD_CHUNK_BYTES, 1, MAX_READ_BYTES);
   const parallel = requireCount("parallel", options.parallel ?? 3, 1, Number.MAX_SAFE_INTEGER);
@@ -183,6 +220,9 @@ export async function uploadMedia(call: MediaCall, options: UploadMediaOptions):
   const clock = options.clock ?? realClock;
   const random = options.random ?? Math.random;
   const retryable = options.retryable ?? isRetryableUploadError;
+  const network = options.network ?? browserNetwork();
+  const start = options.start ?? "put";
+  if (start === "status" && options.token === undefined) throw new RangeError("uploadMedia: the start `status` needs the token of the first upload");
   if (options.token !== undefined && !isOwnerToken(options.token)) throw new RangeError("uploadMedia: token has 22 to 128 characters of A-Z a-z 0-9 _ -");
   let token = options.token ?? createOwnerToken();
 
@@ -197,18 +237,45 @@ export async function uploadMedia(call: MediaCall, options: UploadMediaOptions):
     if (fault !== undefined) throw fault.error;
   };
 
-  const pause = (tried: number): Promise<void> =>
+  /** This function waits for a time, or until the network is back when `forNetwork` is true. */
+  const pause = (delay: number, forNetwork: boolean): Promise<void> =>
     new Promise<void>((resolve, reject) => {
-      const onAbort = (): void => {
+      let forget: () => void = () => undefined;
+      const end = (): void => {
         cancel();
+        forget();
+        signal?.removeEventListener("abort", onAbort);
+      };
+      const wake = (): void => {
+        end();
+        resolve();
+      };
+      const onAbort = (): void => {
+        end();
         reject(signal?.reason ?? new MediaUploadError("ABORTED", `The signal stopped the upload of ${name}`));
       };
-      const cancel = clock.after(backoffDelay(backoff, tried, random), () => {
-        signal?.removeEventListener("abort", onAbort);
-        resolve();
-      });
+      const cancel = clock.after(delay, wake);
       signal?.addEventListener("abort", onAbort, { once: true });
+      if (forNetwork && network !== undefined) {
+        forget = network.onOnline(wake);
+        // The network can come back between the check and the listener
+        if (network.online()) wake();
+      }
     });
+
+  /** This function waits after a failed try. It gives false when the network was away: such a try does not count. */
+  const waitAfter = async (tried: number): Promise<boolean> => {
+    retries += 1;
+    if (network !== undefined && !network.online()) {
+      await pause(OFFLINE_WAIT_MS, true);
+      return false;
+    }
+    await pause(backoffDelay(backoff, tried, random), false);
+    return true;
+  };
+
+  /** This function tells if one more failed try is too many. A try with no network does not count. */
+  const tooMany = (tried: number): boolean => tried >= tries && network?.online() !== false;
 
   /** This function gives the error of a failed call, or `undefined` when a new try can succeed. */
   const finalError = (error: unknown, id?: string): unknown => {
@@ -222,29 +289,50 @@ export async function uploadMedia(call: MediaCall, options: UploadMediaOptions):
 
   /** This function makes a call with new tries after a backoff. */
   const withTries = async <T>(step: () => Promise<T>): Promise<T> => {
-    for (let tried = 1; ; tried += 1) {
+    let tried = 1;
+    for (;;) {
       stopIfDone();
       try {
         return await step();
       } catch (error) {
         const final = finalError(error);
         if (final !== undefined) throw final;
-        if (tried >= tries) throw new MediaUploadError("TOO_MANY_TRIES", `A call of the upload of ${name} failed ${tried} times`, { cause: error });
-        retries += 1;
-        await pause(tried);
+        if (tooMany(tried)) throw new MediaUploadError("TOO_MANY_TRIES", `A call of the upload of ${name} failed ${tried} times`, { cause: error });
+        if (await waitAfter(tried)) tried += 1;
       }
     }
   };
 
   const status = (): Promise<MediaStatusOutput> => withTries(async () => (await call(["media", "status"], { name, token })) as MediaStatusOutput);
 
-  const put = await withTries(async () => (await call(["media", "put"], { name, document, token })) as MediaPutOutput);
-  // A store without owners gives no token. Then the calls send the token of the helper, and the store ignores it.
-  token = put.token ?? token;
-  const missing = [...put.missing];
+  const put = async (value: MediaDocument): Promise<MediaPutOutput> => {
+    const answer = await withTries(async () => (await call(["media", "put"], { name, document: value, token })) as MediaPutOutput);
+    // A store without owners gives no token. Then the calls send the token of the helper, and the store ignores it.
+    token = answer.token ?? token;
+    return answer;
+  };
+
+  let first: MediaStatusOutput | undefined;
+  let missing: string[];
+  if (start === "put") {
+    missing = [...(await put(document)).missing];
+    await options.onStored?.(token);
+  } else {
+    first = await status();
+    // The document of the store can be newer. Its other files come from another upload.
+    missing = first.missing.filter((id) => document.$media[id] !== undefined);
+  }
   if (missing.length === 0) return { name, files: missing, sentBytes, retries, token };
 
-  const files = new Map((await status()).files.map((file) => [file.id, file]));
+  first ??= await status();
+  const files = new Map(first.files.map((file) => [file.id, file]));
+
+  /**
+   * The store forgets an upload with no write for a long time, but it keeps the document. This put makes the store wait
+   * for the bytes again. It sends the document of the store, so it changes no newer document. One put does it for all files.
+   */
+  let renewed: Promise<unknown> | undefined;
+  const renew = (): Promise<unknown> => (renewed ??= status().then((now) => put(now.document as MediaDocument)));
 
   const progress = (id: string, size: number, received: number, state: "partial" | "complete"): void => {
     if (state === "complete") complete += 1;
@@ -256,6 +344,7 @@ export async function uploadMedia(call: MediaCall, options: UploadMediaOptions):
     let file = files.get(id);
     let failures = 0;
     let stalls = 0;
+    let asked = start === "put";
     for (;;) {
       if (file === undefined) throw new MediaUploadError("NO_FILE", `The document ${name} of the store does not name the file ${id}`, { id });
       if (file.state === "complete") return progress(id, file.size, file.size, "complete");
@@ -269,6 +358,7 @@ export async function uploadMedia(call: MediaCall, options: UploadMediaOptions):
           }
           const answer = (await call(["media", "chunk"], { id, offset: range.start, base64: encodeBase64(bytes), token })) as MediaChunkOutput;
           sentBytes += bytes.length;
+          onSent(bytes.length);
           failures = 0;
           progress(id, size, answer.received, answer.state);
           if (answer.state === "complete") return;
@@ -277,12 +367,15 @@ export async function uploadMedia(call: MediaCall, options: UploadMediaOptions):
         stalls += 1;
         if (stalls >= tries) throw new MediaUploadError("TOO_MANY_TRIES", `The store did not keep all the bytes of the file ${id} after ${stalls} rounds`, { id });
       } catch (error) {
-        const final = finalError(error, id);
-        if (final !== undefined) throw final;
-        failures += 1;
-        if (failures >= tries) throw new MediaUploadError("TOO_MANY_TRIES", `A chunk of the file ${id} failed ${failures} times`, { cause: error, id });
-        retries += 1;
-        await pause(failures);
+        if (!asked && codeOf(error) === "NOT_OWNER") {
+          asked = true;
+          await renew();
+        } else {
+          const final = finalError(error, id);
+          if (final !== undefined) throw final;
+          if (tooMany(failures + 1)) throw new MediaUploadError("TOO_MANY_TRIES", `A chunk of the file ${id} failed ${failures + 1} times`, { cause: error, id });
+          if (await waitAfter(failures + 1)) failures += 1;
+        }
       }
       file = (await status()).files.find((entry) => entry.id === id);
     }

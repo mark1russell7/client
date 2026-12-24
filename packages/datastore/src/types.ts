@@ -15,9 +15,10 @@ import { PLAN_STEPS, type PlanStep } from "./contract/planner.js";
 import type { SearchRequest, SearchRow } from "./contract/search.js";
 import type { SchemaChange } from "./catalog/change.js";
 import { CHANGE_PROBLEM_CODES, type ChangeProblem } from "./catalog/step.js";
-import type { Catalog } from "./catalog/records.js";
-import { CONTAINER_SHAPES, type Shape } from "./catalog/shapes.js";
+import { CATALOG_PREFIX, type Catalog } from "./catalog/records.js";
+import { COLLECTION_NAMES, CONTAINER_SHAPES, type Shape } from "./catalog/shapes.js";
 import { CatalogSchema, document, name, SchemaChangeSchema } from "./catalog/schema.js";
+import type { StoredCatalogRows } from "./catalog/self.js";
 import type { FileCell } from "./file-cell/cell.js";
 import { SchemaDocumentsSchema } from "./move/documents.js";
 import { MOVE_CODES, type CatalogOfSchemas, type MoveCode, type SchemasOfCatalog } from "./move/move.js";
@@ -175,6 +176,31 @@ export const CapabilitiesOutputSchema: z.ZodType<CapabilitiesOutput> = z.discrim
   }),
   z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller") }),
 ]) as unknown as z.ZodType<CapabilitiesOutput>;
+
+/** The input of `datastore.catalog.fromRows`. */
+export interface CatalogFromRowsInput {
+  /** The id of the workspace of the catalog. The rows do not hold it. */
+  readonly workspace: string;
+  /** The rows of each table of the catalog, by the stored name of the table. */
+  readonly rows: StoredCatalogRows;
+}
+
+/** The output of `datastore.catalog.fromRows`: the catalog, or the problems of its records. */
+export type CatalogFromRowsOutput = { readonly ok: true; readonly catalog: Catalog } | { readonly ok: false; readonly problems: readonly ChangeProblem[] };
+
+/** The input schema of `datastore.catalog.fromRows`. */
+export const CatalogFromRowsInputSchema: z.ZodType<CatalogFromRowsInput> = z.strictObject({
+  workspace: name("The id of the workspace of the catalog. The rows do not hold it"),
+  rows: z
+    .strictObject(Object.fromEntries(COLLECTION_NAMES.map((collection) => [`${CATALOG_PREFIX}${collection}`, z.array(z.strictObject({ id: z.string(), cells: document("The cells of the row, by the stored name of the column") })).optional()])))
+    .describe("The rows of each table of the catalog. A table that the store does not have has no key"),
+}) as unknown as z.ZodType<CatalogFromRowsInput>;
+
+/** The output schema of `datastore.catalog.fromRows`. */
+export const CatalogFromRowsOutputSchema: z.ZodType<CatalogFromRowsOutput> = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), catalog: CatalogSchema }),
+  z.object({ ok: z.literal(false), problems: ChangeProblemsSchema }),
+]) as unknown as z.ZodType<CatalogFromRowsOutput>;
 
 /** The input of `datastore.catalog.fromSchemas`. */
 export interface CatalogFromSchemasInput {

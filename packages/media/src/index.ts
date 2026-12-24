@@ -54,7 +54,19 @@ export {
 } from "./reference.js";
 export { MAX_TEXT_FILE_BYTES, storedText, type FileText, type FileTextRead, type MediaTexts } from "./media-text.js";
 export { holderOf, readMediaRef, readMediaRefText, type MediaHolder, type MediaHolders, type MediaRefHost } from "./ref-read.js";
-export { MEDIA_ATTRIBUTES, MEDIA_DURATION, MEDIA_DURATION_BUCKETS, MEDIA_FAILURE_EVENT, MEDIA_SCOPE, type MediaOutcome } from "./telemetry.js";
+export {
+  MEDIA_ATTRIBUTES,
+  MEDIA_COPY_DURATION,
+  MEDIA_DURATION,
+  MEDIA_DURATION_BUCKETS,
+  MEDIA_FAILURE_EVENT,
+  MEDIA_JOURNAL_EVENT,
+  MEDIA_SCOPE,
+  MEDIA_UPLOAD_BUCKETS,
+  MEDIA_UPLOAD_BYTES,
+  MEDIA_UPLOAD_DURATION,
+  type MediaOutcome,
+} from "./telemetry.js";
 
 // The interface of the store of the procedures. The entry ./store has the store over a blob store of backup.
 export {

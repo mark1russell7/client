@@ -212,6 +212,24 @@ describe("the telemetry of an operation of an open datastore", () => {
   });
 });
 
+describe("the telemetry of datastore.catalog.fromRows", () => {
+  const FROM = "datastore.catalog.fromRows";
+  const call = (rows: unknown) => new Client({ transport: new LocalTransport({ registry }) }).call(pathToMethod(FROM.split(".")), { workspace: SECRET, rows });
+
+  it("gives a span with the counts of the catalog, or with the problems, and no name", async () => {
+    const table = { id: "tbl-plants0000", cells: { name: SECRET, title: SECRET, kind: "table", stored: SECRET, by: SECRET, at: SECRET } };
+    await call({ "catalog-tables": [table] });
+    await call({ "catalog-tables": [table, table] });
+    const spans = await ownSpans();
+    expect(spans.map(({ name, attributes }) => [name, attributes[DATASTORE_ATTRIBUTES.outcome], attributes[DATASTORE_ATTRIBUTES.tables], attributes[DATASTORE_ATTRIBUTES.problemCodes]])).toEqual([
+      [FROM, "ok", 1, undefined],
+      [FROM, "problems", undefined, ["BROKEN_RULE"]],
+    ]);
+    expect(spans[1]?.status.code).toBe(SpanStatusCode.UNSET);
+    expect(JSON.stringify(spans.map(({ attributes, events }) => [attributes, events]))).not.toContain(SECRET);
+  });
+});
+
 describe("the telemetry of the move of the schema documents", () => {
   const FROM = "datastore.catalog.fromSchemas";
   const TO = "datastore.catalog.toSchemas";

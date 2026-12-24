@@ -25,6 +25,7 @@ const EXPORTS = [
   "DEFAULT_PROGRAM_DATABASE",
   "EventsChangeFeed",
   "HybridStorage",
+  "IdbStoreConnection",
   "IndexedDbProgramStore",
   "IndexedDbQueueStore",
   "IndexedDbStorage",

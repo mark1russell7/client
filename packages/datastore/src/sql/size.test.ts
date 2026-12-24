@@ -6,8 +6,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
-/** The most lines of code of each adapter, with no comments and no empty lines. */
-const BUDGETS = { sqlite: 150, postgres: 290, mysql: 170, duckdb: 200 } as const;
+/**
+ * The most lines of code of each adapter, with no comments and no empty lines. SQLite has an open for reads only and a read of the
+ * catalog of a file, and the other products do not.
+ */
+const BUDGETS = { sqlite: 180, postgres: 290, mysql: 170, duckdb: 200 } as const;
 
 /**
  * The files of the layer that hold one product, with the most lines of code of each one. A product has a reader of its features

@@ -9,6 +9,10 @@
         "kind": "root-entry",
         "reason": "The root entry exports each function of the entry."
       },
+      "./tables": {
+        "kind": "not-wrapped-yet",
+        "reason": "The entry is new in 0.10. Its functions take a table schema as data and give texts, so a later wrap can cover each one."
+      },
       "./warning": {
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."

@@ -6,7 +6,7 @@
 export * from "./records.js";
 export * from "./shapes.js";
 export * from "./check.js";
-export * from "./self.js";
+export { CATALOG_OF_CATALOG, catalogRows, type CatalogCell, type CatalogRow, type CatalogTableName, type StoredCatalogRows } from "./self.js";
 export * from "./readers.js";
 export { usersOf, type ShapeUser } from "./shape-refs.js";
 export * from "./change.js";

@@ -316,7 +316,9 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     open.set(invocation.id, span);
     if (apiSpan !== undefined) apiOpen.set(invocation.id, apiSpan);
     if (options.apiSpans !== false && !invocation.parent) {
-      served.set(invocation.id, otelContext.active());
+      // The points of the call have its own span in their context. An SDK with exemplars reads the ids there.
+      const from = otelContext.active();
+      served.set(invocation.id, apiSpan === undefined ? from : trace.setSpan(from, apiSpan));
       trees.set(invocation.id, { deepest: 0, nested: 0 });
     } else if (invocation.parent && trees.size > 0) {
       // A nested call counts in the tree of its call of the host, while that call is open
