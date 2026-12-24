@@ -160,7 +160,9 @@ export function fakeRedis(clock: () => number): FakeRedis {
     if (key === undefined) throw new Error("ERR Error compiling script (new function): user_script:1: syntax error");
     if (name === "EXISTS") return find(key) === undefined ? 0 : 1;
     if (isRead) throw new Error("ERR Write commands are not allowed from read-only scripts. script: 0, on @user_script:1.");
-    return writeOf.get(name!)!(key, more === undefined ? [] : values) ?? (name === "SET" ? "OK" : 1);
+    const write = writeOf.get(name!);
+    if (typeof write !== "function") throw new Error("ERR Unknown Redis command called from script");
+    return write(key, more === undefined ? [] : values) ?? (name === "SET" ? "OK" : 1);
   };
 
   // The names of the commands can come from a socket, so a map has them: it has no name of its own.

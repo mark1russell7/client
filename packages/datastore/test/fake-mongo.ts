@@ -226,6 +226,9 @@ function fakeCollection(server: FakeServer, namespace: string) {
     find: (filter: Document) => cursor(search(filter)),
     aggregate: (pipeline: Document[], { session, let: own }: { session?: ReturnType<typeof fakeSession>; let?: Document } = {}) => {
       const answer = (): Document[] => {
+        // MongoDB reads the form of a stage before it looks at the transaction.
+        const words = pipeline.flatMap((one) => ((one["$merge"] as Document | undefined)?.["whenMatched"] as string | undefined) ?? []);
+        if (words.some((word) => !["replace", "keepExisting", "merge", "fail"].includes(word))) throw failure(2, "Enumeration value for field '$merge.whenMatched' is not a valid value");
         const stage = pipeline.flatMap((one) => Object.keys(one)).find((name) => name === "$out" || name === "$merge");
         if (stage !== undefined && session?.inTransaction()) throw failure(263, `Stage not supported inside of a multi-document transaction: ${stage}`);
         return aggregate(structuredClone(all()), pipeline, { variables: valuesOf(own) }) as Document[];

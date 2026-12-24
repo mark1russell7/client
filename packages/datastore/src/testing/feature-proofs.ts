@@ -111,7 +111,7 @@ const sqlTexts = ({ quote, mark }: Words): NativeTexts => ({
 const MONGO_TEXTS: NativeTexts = {
   names: JSON.stringify({ aggregate: "s-people", pipeline: [{ $match: { $expr: { $gte: ["$values.s_age", "$$v1"] } } }, { $sort: { "values.s_name": 1 } }, { $project: { _id: 0, name: "$values.s_name" } }] }),
   rename: JSON.stringify({ update: "s-people", updates: [{ q: { _id: "p1" }, u: [{ $set: { "values.s_name": "$$v1" } }] }] }),
-  writes: [{ $out: "s-people" }, { $out: "bad" }, { $merge: { into: "s-people", on: "_id", whenMatched: "delete" } }, { $merge: "s-tasks" }].map((stage) => JSON.stringify({ aggregate: "s-people", pipeline: [{ $match: {} }, stage] })),
+  writes: [{ $out: "s-people" }, { $out: "bad" }, { $merge: { into: "s-people", on: "_id", whenMatched: "replace" } }, { $merge: "s-tasks" }].map((stage) => JSON.stringify({ aggregate: "s-people", pipeline: [{ $match: {} }, stage] })),
 };
 
 const nativeTextsOf = (system: string): NativeTexts => (system === "mongodb" ? MONGO_TEXTS : sqlTexts(wordsOf(system)));
