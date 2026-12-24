@@ -523,6 +523,52 @@ export const manifest: ExportsManifest = {
         "key"
       ]
     },
+    "LRUSizeBound_K_V": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "type": "number",
+          "description": "The maximum sum of the sizes of the entries, a positive whole number in the unit of `of`."
+        },
+        "of": {
+          "type": "object",
+          "description": "This function gives the size of an entry, a whole number of 0 or more. The cache calls it one time for each `set` and keeps the result, so a later change of the value does not change the sum.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "value",
+              "key"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "required": [
+        "max",
+        "of"
+      ]
+    },
     "LinkedHashMapOptions_K_V": {
       "type": "object",
       "properties": {
@@ -4875,8 +4921,26 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "capacity": {
-            "type": "number",
-            "description": "The maximum number of entries, or the options: a capacity, a bound on the sum of the sizes, or the two. The procedure does not take the members of the type that are not JSON: LRUCacheOptions."
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "capacity": {
+                    "type": "number",
+                    "description": "The maximum number of entries, a positive whole number. With no `capacity`, only `size` bounds the cache."
+                  },
+                  "size": {
+                    "$ref": "#/$defs/LRUSizeBound_K_V",
+                    "description": "The bound on the sum of the sizes of the entries."
+                  }
+                },
+                "additionalProperties": false
+              }
+            ],
+            "description": "The maximum number of entries, or the options: a capacity, a bound on the sum of the sizes, or the two. The procedure does not take LRUCacheOptions.onEvict: it is not JSON."
           }
         },
         "required": [
@@ -4905,6 +4969,7 @@ export const manifest: ExportsManifest = {
         "V"
       ],
       "omitted": [
+        "capacity.onEvict",
         "onEvict"
       ],
       "effects": {
