@@ -1,5 +1,93 @@
 # @procedures/mark
 
+## 0.76.0
+
+### Minor Changes
+
+- 75d75e7: Each package takes `@mark1russell7/service` `^0.15.1` in place of `^0.13.7`, and `@mark1russell7/otel-ts` `^0.16.9`.
+  
+  `@procedures/client`, `@procedures/copilot`, `@procedures/eventlog` and `@procedures/llm` take `@mark1russell7/quantity` `^0.6.0`, the version of service. Thus a browser bundle holds one copy of it.
+  
+  A minor, because the change breaks a host that has service 0.13. `@procedures/peer`, `@procedures/server`, `@procedures/copilot` and `@procedures/mcp-dev-tools` have service as a peer, and the new range does not hold 0.13 or 0.14. No export and no type of these packages changes.
+  
+  To move a host:
+  
+  1. Set `@mark1russell7/service` to `^0.15.1` in the host.
+  2. If the host has `@mark1russell7/otel-ts`, set it to `>=0.16.9 <0.22.0`, the peer range of service 0.15.
+  3. Install, and read the lockfile: one process must have one copy of service. Two copies do not share the state of a lifecycle.
+  
+  New for a host with a tracer provider: `run()` of service makes the spans of requests, workers and jobs without code. The listeners of `createProcedureHost()` keep their own call context, so a call has one server span as before. The HTTP server of `runDevToolsServer()` had no span. With service 0.15 it has one server span for each request.
+
+### Patch Changes
+
+- b111fc9: The packages use the functions of `@mark1russell7/text` 0.0.49 and `@mark1russell7/optional` 1.10.1 in place of their own copies.
+  
+  - `errorMessage` gives the text of a thrown value. It does not throw. A thrown object with a text `message` gives that message, and not `[object Object]`.
+  - `isRecord` and `isPlainObject` check a record.
+  - The base64 codec of `@procedures/media` is the entry `/base64` of the library. The names `base64Size`, `encodeBase64` and `decodeBase64` stay. The type of the decoded bytes is `Uint8Array<ArrayBuffer>`, which each caller of `Uint8Array` accepts.
+  - `utf8Size`, `EXACT_TEXT_PATTERN`, `escapeRegExp`, `upperFirst` and `formatPointer` replace the last small copies.
+  - `@procedures/text` has 30 new procedures: the entries `/base64`, `/case`, `/css`, `/join`, `/plural`, `/template`, `/unicode` and `/word-index`, and `text.bm25.bm25RankTerms`, `text.redact.findHomeFolders` and `text.redact.redactHomeFolders`.
+  - `@procedures/optional-read` has 12 new procedures, for example `optional.read.checkFields` and `optional.read.formatPointer`. `@procedures/optional-schema` has `optional.schema.checkSchema`.
+  
+  This is a PATCH before 1.0.0: only new procedures, and no name or call changes.
+- Updated dependencies [410ed5c]
+- Updated dependencies [b111fc9]
+- Updated dependencies [75d75e7]
+- Updated dependencies [b111fc9]
+- Updated dependencies [b111fc9]
+- Updated dependencies [b111fc9]
+- Updated dependencies [75d75e7]
+- Updated dependencies [75d75e7]
+- Updated dependencies [7e29428]
+  - @procedures/client@0.76.0
+  - @procedures/collections-testing@0.76.0
+  - @procedures/service@0.76.0
+  - @procedures/layout-contract@0.76.0
+  - @procedures/collections@0.76.0
+  - @procedures/collections-graph@0.76.0
+  - @procedures/collections-summary-tree@0.76.0
+  - @procedures/fs@0.76.0
+  - @procedures/lib@0.76.0
+  - @procedures/testkit@0.76.0
+  - @procedures/cli-kit@0.76.0
+  - @procedures/coeval@0.76.0
+  - @procedures/mcp-dev-tools@0.76.0
+  - @procedures/netdiag@0.76.0
+  - @procedures/optional@0.76.0
+  - @procedures/optional-read@0.76.0
+  - @procedures/optional-schema@0.76.0
+  - @procedures/peer@0.76.0
+  - @procedures/procedure@0.76.0
+  - @procedures/server@0.76.0
+  - @procedures/algebra@0.76.0
+  - @procedures/market@0.76.0
+  - @procedures/package-id@0.76.0
+  - @procedures/api-report@0.76.0
+  - @procedures/bench@0.76.0
+  - @procedures/boundaries@0.76.0
+  - @procedures/chaos@0.76.0
+  - @procedures/cli-run@0.76.0
+  - @procedures/pnpm@0.76.0
+  - @procedures/shell@0.76.0
+  - @procedures/vitest@0.76.0
+  - @procedures/conventions@0.76.0
+  - @procedures/crawler@0.76.0
+  - @procedures/files@0.76.0
+  - @procedures/highways@0.76.0
+  - @procedures/ireko@0.76.0
+  - @procedures/market-sources@0.76.0
+  - @procedures/packing@0.76.0
+  - @procedures/predicates@0.76.0
+  - @procedures/proxy@0.76.0
+  - @procedures/quantity@0.76.0
+  - @procedures/rational@0.76.0
+  - @procedures/render-dsl@0.76.0
+  - @procedures/site-pages@0.76.0
+  - @procedures/ste-lint@0.76.0
+  - @procedures/typeset@0.76.0
+  - @procedures/vex@0.76.0
+  - @procedures/vex-compiler@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes

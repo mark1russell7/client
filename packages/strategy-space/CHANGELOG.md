@@ -1,5 +1,20 @@
 # @procedures/strategy-space
 
+## 0.76.0
+
+### Patch Changes
+
+- 75d75e7: The generator of a wrap keeps a member of a union that is an options object with an optional property that is not JSON. The member stays without that property, and `omitted` names it. Before, the generator dropped the full member. `service.failSpan` and `service.recoverSpan` thus keep their `Schedule` form with service 0.15.
+  
+  `@procedures/service` has four new procedures: `service.descriptionOf`, `service.edgesOf`, `service.graphOf` and `service.nodeId`. A patch: each change is an addition.
+- Updated dependencies [410ed5c]
+- Updated dependencies [75d75e7]
+- Updated dependencies [b111fc9]
+- Updated dependencies [b111fc9]
+- Updated dependencies [75d75e7]
+  - @procedures/client@0.76.0
+  - @procedures/compiler@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes

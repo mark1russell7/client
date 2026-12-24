@@ -1,5 +1,18 @@
 # @procedures/git
 
+## 0.76.0
+
+### Patch Changes
+
+- e91e142: A new entry `@procedures/git/join-branches` and its procedure `git.join.make` join many branches on one new branch. Only the join then goes through the checks. The merges use no work tree and no index, and they start no hook. A branch with a conflict stays out, and the answer names its files. `git.join.check` proves after the merge that no line is lost.
+- Updated dependencies [410ed5c]
+- Updated dependencies [b111fc9]
+- Updated dependencies [b111fc9]
+- Updated dependencies [75d75e7]
+  - @procedures/client@0.76.0
+  - @procedures/fs@0.76.0
+  - @procedures/shell@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes

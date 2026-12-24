@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/highways",
-  "version": "0.75.1",
+  "version": "0.76.0",
   "private": true,
   "description": "The functions of @mark1russell7/highways as procedures, made from its types: the route of each edge of a graph with a named strategy, the curves and the bundles of the routes, and their measures, as typed calls, MCP tools and CLI commands.",
   "keywords": [
