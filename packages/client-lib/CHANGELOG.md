@@ -1,5 +1,29 @@
 # @procedures/lib
 
+## 0.76.0
+
+### Patch Changes
+
+- b111fc9: The packages use `@mark1russell7/collections` 0.13.3, and its functions in place of three local copies.
+  
+  - `@procedures/lib` finds a cycle of packages with `stronglyConnectedComponents`. The local copy of the algorithm of Tarjan is gone.
+  - `@procedures/eventlog` and `@procedures/mongo` split a list with `chunk`.
+  - `@procedures/collections-graph` has four new procedures: `componentHeights`, `cyclicComponents`, `reachableCompact` and `postorder`. `@procedures/collections` has `collections.partsOf`.
+  - `defaultEq` of the library changed: `NaN` equals `NaN`, as in a native `Map`.
+  
+  This is a PATCH before 1.0.0: only new procedures, and no name or call changes.
+- Updated dependencies [410ed5c]
+- Updated dependencies [e91e142]
+- Updated dependencies [b111fc9]
+- Updated dependencies [b111fc9]
+- Updated dependencies [75d75e7]
+  - @procedures/client@0.76.0
+  - @procedures/git@0.76.0
+  - @procedures/dag@0.76.0
+  - @procedures/fs@0.76.0
+  - @procedures/pnpm@0.76.0
+  - @procedures/shell@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes

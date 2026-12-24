@@ -1,5 +1,29 @@
 # @procedures/access
 
+## 0.76.0
+
+### Patch Changes
+
+- 410ed5c: Read a stored catalog back, and refuse a table of a different program.
+  
+  - `catalogOfRows` of `@procedures/datastore/catalog` is the inverse of `catalogRows`. The procedure `datastore.catalog.fromRows` gives it as a typed call, and the right `tables.read` of an app permits it.
+  - `readSqliteCatalog` of `@procedures/datastore/sqlite` gives the catalog that a datastore wrote in a SQLite file, and the names of the tables of others. It writes nothing, and it reads a file of an older version too.
+  - `sqliteAdapter` has the option `foreign: "refuse"`. It stops an open or a change that needs the name of a table of a different program. The refusal is `FOREIGN_TABLE`. The default keeps the old behavior.
+  - An adapter with `open: { readOnly: true }` makes no table. A file with old tables gives the refusal `OLD_DEFINITIONS`, and before, it gave a fault of SQLite.
+- b111fc9: The packages use `@mark1russell7/collections` 0.13.3, and its functions in place of three local copies.
+  
+  - `@procedures/lib` finds a cycle of packages with `stronglyConnectedComponents`. The local copy of the algorithm of Tarjan is gone.
+  - `@procedures/eventlog` and `@procedures/mongo` split a list with `chunk`.
+  - `@procedures/collections-graph` has four new procedures: `componentHeights`, `cyclicComponents`, `reachableCompact` and `postorder`. `@procedures/collections` has `collections.partsOf`.
+  - `defaultEq` of the library changed: `NaN` equals `NaN`, as in a native `Map`.
+  
+  This is a PATCH before 1.0.0: only new procedures, and no name or call changes.
+- Updated dependencies [410ed5c]
+- Updated dependencies [b111fc9]
+- Updated dependencies [b111fc9]
+- Updated dependencies [75d75e7]
+  - @procedures/client@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes

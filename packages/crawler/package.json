@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/crawler",
-  "version": "0.75.1",
+  "version": "0.76.0",
   "private": true,
   "description": "The functions of polite-crawler as procedures: a crawler with a handle that fetches, keeps, searches and cites web pages politely, and the readers of robots.txt, HTML, opening hours and HTTP answers, as typed calls, MCP tools and CLI commands.",
   "keywords": [
