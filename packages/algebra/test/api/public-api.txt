@@ -6,24 +6,33 @@
 
 ## . (dist/index.d.ts): names
 
+algebraAvailabilityManifest: dist/manifests/availability.d.ts#manifest
 algebraClockManifest: dist/manifests/clock.d.ts#manifest
+algebraCronManifest: dist/manifests/cron.d.ts#manifest
 algebraManifest: dist/manifest.d.ts#manifest
 algebraModule: dist/module.d.ts#algebraModule
+algebraOpeningHoursManifest: dist/manifests/opening-hours.d.ts#manifest
 registerAlgebraProcedures: dist/module.d.ts#registerAlgebraProcedures
 
 ## ./module (dist/module.d.ts): names
 
+algebraAvailabilityManifest: dist/manifests/availability.d.ts#manifest
 algebraClockManifest: dist/manifests/clock.d.ts#manifest
+algebraCronManifest: dist/manifests/cron.d.ts#manifest
 algebraManifest: dist/manifest.d.ts#manifest
 algebraModule: dist/module.d.ts#algebraModule
+algebraOpeningHoursManifest: dist/manifests/opening-hours.d.ts#manifest
 default: dist/module.d.ts#algebraModule
 registerAlgebraProcedures: dist/module.d.ts#registerAlgebraProcedures
 
 ## ./register (dist/register.d.ts): names
 
+algebraAvailabilityManifest: dist/manifests/availability.d.ts#manifest
 algebraClockManifest: dist/manifests/clock.d.ts#manifest
+algebraCronManifest: dist/manifests/cron.d.ts#manifest
 algebraManifest: dist/manifest.d.ts#manifest
 algebraModule: dist/module.d.ts#algebraModule
+algebraOpeningHoursManifest: dist/manifests/opening-hours.d.ts#manifest
 registerAlgebraProcedures: dist/module.d.ts#registerAlgebraProcedures
 
 ## Declarations
@@ -31,7 +40,16 @@ registerAlgebraProcedures: dist/module.d.ts#registerAlgebraProcedures
 ### dist/manifest.d.ts#manifest
 export declare const manifest: ExportsManifest;
 
+### dist/manifests/availability.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
 ### dist/manifests/clock.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/cron.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/opening-hours.d.ts#manifest
 export declare const manifest: ExportsManifest;
 
 ### dist/module.d.ts#algebraModule

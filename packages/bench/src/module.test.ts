@@ -71,7 +71,7 @@ describe("@procedures/bench", () => {
   });
 
   it("refuses, under a file root, each procedure whose input can name a file outside the root", () => {
-    const refused = benchModule.procedures.filter((procedure) => (procedure.metadata as { fsRoot?: { refuse?: string } }).fsRoot?.refuse !== undefined);
+    const refused = benchModule.procedures.filter(({ path }) => path.length === 2).filter((procedure) => (procedure.metadata as { fsRoot?: { refuse?: string } }).fsRoot?.refuse !== undefined);
     expect(refused.map(({ path }) => path.at(-1)).sort()).toEqual(["writeGateLine"]);
   });
 
@@ -91,7 +91,7 @@ describe("@procedures/bench", () => {
   });
 
   it("keeps each procedure: 105 procedures, 3 exemptions", () => {
-    expect(benchModule.procedures).toHaveLength(105);
+    expect(benchManifest.procedures).toHaveLength(105);
     expect(benchManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "controlFactor",
       "gateLineCli",

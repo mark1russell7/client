@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rational 0.1.5, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rational 0.1.7, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rational",
-  "version": "0.1.5",
+  "version": "0.1.7",
   "entry": ".",
   "namespace": [
     "rational"
@@ -16,12 +16,14 @@ export const manifest: ExportsManifest = {
         "n": {
           "type": "string",
           "pattern": "^-?(0|[1-9][0-9]*)$",
-          "x-procedures-codec": "bigint"
+          "x-procedures-codec": "bigint",
+          "description": "The numerator. It has the sign of the value."
         },
         "d": {
           "type": "string",
           "pattern": "^-?(0|[1-9][0-9]*)$",
-          "x-procedures-codec": "bigint"
+          "x-procedures-codec": "bigint",
+          "description": "The denominator. It is above 0, and it has no common factor with the numerator."
         }
       },
       "required": [

@@ -45,6 +45,8 @@ import {
 } from "./procedures/db/shared.js";
 import { loadSqlite, type Sqlite } from "./load.js";
 import { manifest } from "./manifest.js";
+import { manifest as tableSpecsManifest } from "./manifests/tables.js";
+import { manifest as warningManifest } from "./manifests/warning.js";
 import {
   DbTablesInputSchema,
   DbTablesOutputSchema,
@@ -570,8 +572,8 @@ const sqliteProcedures: readonly AnyProcedure[] = [
 // Registration
 // =============================================================================
 
-/** The manifest of the generated procedures: the names, the schemas, the effects and each exemption with its reason. */
-export { manifest as sqliteManifest };
+/** The manifests of the generated procedures, one for each entry: the names, the schemas, the effects and each exemption with its reason. */
+export { manifest as sqliteManifest, tableSpecsManifest as sqliteTableSpecsManifest, warningManifest as sqliteWarningManifest };
 
 /**
  * The generated module of the functions of `@mark1russell7/sqlite`. The database of
@@ -580,8 +582,18 @@ export { manifest as sqliteManifest };
  */
 const sqliteHomeModule: ProcedureModule = exportsModule(manifest, loadSqlite, { name: "@procedures/sqlite" });
 
-/** The generated procedures `sqlite.*`: one for each function of the home with JSON inputs and a JSON output. */
-export const sqliteHomeProcedures: readonly AnyProcedure[] = sqliteHomeModule.procedures;
+/** The generated module of the entry `/tables`. It loads no `node:sqlite`. The name `sqlite.tables` is the list of the tables of a file. */
+const sqliteTableSpecsModule: ProcedureModule = exportsModule(tableSpecsManifest, () => import("@mark1russell7/sqlite/tables"), { name: "@procedures/sqlite" });
+
+/** The generated module of the entry `/warning`. It loads no `node:sqlite`. */
+const sqliteWarningModule: ProcedureModule = exportsModule(warningManifest, () => import("@mark1russell7/sqlite/warning"), { name: "@procedures/sqlite" });
+
+/**
+ * The generated procedures `sqlite.*`: one for each function of the home with JSON inputs and a JSON output. The test
+ * of the experimental warning of Node.js is `sqlite.warning.isSqliteWarning`. The checks of tables as data are
+ * `sqlite.tableSpecs.*`.
+ */
+export const sqliteHomeProcedures: readonly AnyProcedure[] = [...sqliteHomeModule.procedures, ...sqliteTableSpecsModule.procedures, ...sqliteWarningModule.procedures];
 
 // The generated procedures use handles, so the package requires the module of handle.list and handle.close
 const sqlitePackage: PackageDefinition = definePackage(

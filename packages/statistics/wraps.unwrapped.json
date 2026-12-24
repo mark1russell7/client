@@ -5,6 +5,10 @@
         "kind": "object-input",
         "reason": "Its model is an object with the method design."
       },
+      "crossedEffects": {
+        "kind": "object-output",
+        "reason": "Its result has the function predict, which gives the law of one cell of the table."
+      },
       "fitSeparable": {
         "kind": "object-input",
         "reason": "Its model is an object with the method design."

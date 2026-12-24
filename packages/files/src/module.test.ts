@@ -85,8 +85,8 @@ describe("@procedures/files", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 20 procedures, 5 exemptions", () => {
-    expect(filesModule.procedures).toHaveLength(20);
+  it("keeps each procedure of the root entry: 20 procedures, 5 exemptions", () => {
+    expect(filesManifest.procedures).toHaveLength(20);
     expect(filesManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "compileIgnore",
       "globToRegExp",

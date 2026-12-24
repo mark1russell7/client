@@ -77,6 +77,47 @@
         "kind": "object-output",
         "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
       }
+    },
+    "@mark1russell7/conventions/permissions": {
+      "callGaps": {
+        "kind": "callback",
+        "reason": "It needs read, a function that gives a file of the template at a commit. The procedure conventions.permissions.walkGaps does the same walk on the files of its input, and names the files that it needs."
+      },
+      "workflowGaps": {
+        "kind": "callback",
+        "reason": "It needs read, a function that gives a file of the template at a commit. The procedure conventions.permissions.walkGaps does the same walk on the files of its input, and names the files that it needs."
+      }
+    },
+    "@mark1russell7/conventions/workspace": {
+      "globFolders": {
+        "kind": "other-entry",
+        "procedure": "conventions.globFolders",
+        "reason": "The root entry exports the same function, and the wrap of the root covers it."
+      },
+      "globToRegExp": {
+        "kind": "object-output",
+        "reason": "The result is a RegExp. JSON cannot carry it."
+      },
+      "isWorkspaceFolder": {
+        "kind": "other-entry",
+        "procedure": "conventions.isWorkspaceFolder",
+        "reason": "The root entry exports the same function, and the wrap of the root covers it."
+      },
+      "packageFolders": {
+        "kind": "other-entry",
+        "procedure": "conventions.packageFolders",
+        "reason": "The root entry exports the same function, and the wrap of the root covers it."
+      },
+      "parseWorkspaceGlobs": {
+        "kind": "other-entry",
+        "procedure": "conventions.parseWorkspaceGlobs",
+        "reason": "The root entry exports the same function, and the wrap of the root covers it."
+      },
+      "workspaceGlobs": {
+        "kind": "other-entry",
+        "procedure": "conventions.workspaceGlobs",
+        "reason": "The root entry exports the same function, and the wrap of the root covers it."
+      }
     }
   }
 }

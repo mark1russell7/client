@@ -1,9 +1,38 @@
 {
   "homes": {
     "@mark1russell7/quantity": {
+      "divide": {
+        "item": "undescribed-home-fields",
+        "reason": "The fields value and unit of its result have no description in the library. The count of such fields can only go down. The fix is a doc comment in the library."
+      },
+      "multiply": {
+        "item": "undescribed-home-fields",
+        "reason": "The fields value and unit of its result have no description in the library. The count of such fields can only go down. The fix is a doc comment in the library."
+      },
       "unitSystem": {
         "kind": "object-output",
         "reason": "Its result holds lookupAtom, a function."
+      }
+    },
+    "@mark1russell7/quantity/schema": {
+      "extentSchema": {
+        "kind": "hand-written",
+        "procedure": "quantity.schema.extentSchema",
+        "reason": "Its result is a Zod schema, an object with methods. The procedure gives the JSON Schema of that schema."
+      },
+      "isQuantitySchema": {
+        "kind": "object-input",
+        "reason": "Its input is a Zod schema, an object with methods. The keyword quantity of the JSON Schema gives the same answer."
+      },
+      "quantitySchema": {
+        "kind": "hand-written",
+        "procedure": "quantity.schema.quantitySchema",
+        "reason": "Its result is a Zod schema, an object with methods. The procedure gives the JSON Schema of that schema."
+      },
+      "unitSchema": {
+        "kind": "hand-written",
+        "procedure": "quantity.schema.unitSchema",
+        "reason": "Its result is a Zod schema, an object with methods. The procedure gives the JSON Schema of that schema."
       }
     }
   }

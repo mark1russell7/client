@@ -1,12 +1,27 @@
 {
   "@mark1russell7/algebra": {
-    "procedures": 45,
-    "functions": 46,
-    "undescribed": 10
+    "procedures": 73,
+    "functions": 76,
+    "undescribed": 0
+  },
+  "@mark1russell7/algebra/availability": {
+    "procedures": 3,
+    "functions": 3,
+    "undescribed": 2
   },
   "@mark1russell7/algebra/clock": {
-    "procedures": 7,
-    "functions": 15,
+    "procedures": 29,
+    "functions": 37,
     "undescribed": 0
+  },
+  "@mark1russell7/algebra/cron": {
+    "procedures": 3,
+    "functions": 3,
+    "undescribed": 0
+  },
+  "@mark1russell7/algebra/opening-hours": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 1
   }
 }

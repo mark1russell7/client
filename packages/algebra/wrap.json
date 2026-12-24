@@ -26,6 +26,48 @@
           }
         }
       }
+    },
+    {
+      "entry": "./availability",
+      "namespace": [
+        "algebra",
+        "availability"
+      ],
+      "manifest": "src/manifests/availability.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./cron",
+      "namespace": [
+        "algebra",
+        "cron"
+      ],
+      "manifest": "src/manifests/cron.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./opening-hours",
+      "namespace": [
+        "algebra",
+        "openingHours"
+      ],
+      "manifest": "src/manifests/opening-hours.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
     }
   ],
   "pure": true

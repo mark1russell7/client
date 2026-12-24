@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/algebra 0.9.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/algebra 0.9.23, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/algebra",
-  "version": "0.9.6",
+  "version": "0.9.23",
   "entry": ".",
   "namespace": [
     "algebra"
@@ -25,6 +25,15 @@ export const manifest: ExportsManifest = {
       "required": [
         "low",
         "high"
+      ]
+    },
+    "ConntrackState": {
+      "enum": [
+        "established",
+        "invalid",
+        "new",
+        "related",
+        "untracked"
       ]
     },
     "Detection": {
@@ -117,10 +126,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "timer": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the name of the timer."
         },
         "fires": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the event that the timer fires."
         },
         "duration": {
           "anyOf": [
@@ -133,7 +144,8 @@ export const manifest: ExportsManifest = {
             {
               "$ref": "#/$defs/Unknown"
             }
-          ]
+          ],
+          "description": "This extent is how long the timer operates."
         },
         "beneath": {
           "type": "string",
@@ -144,6 +156,96 @@ export const manifest: ExportsManifest = {
         "timer",
         "fires",
         "duration"
+      ]
+    },
+    "DqlSettings": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "number",
+          "description": "This value is `limit_min`, in bytes. The default is 0."
+        },
+        "max": {
+          "type": "number",
+          "description": "This value is `limit_max`, in bytes. The default is `DQL_MAX_LIMIT`."
+        },
+        "hold": {
+          "type": "number",
+          "description": "This value is the hold time of the slack, in ticks of the kernel."
+        }
+      },
+      "required": [
+        "hold"
+      ]
+    },
+    "DqlState": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "number",
+          "description": "This value is the limit, in bytes."
+        },
+        "adjusted": {
+          "type": "number",
+          "description": "This value is the limit plus the bytes completed (`adj_limit`)."
+        },
+        "queued": {
+          "type": "number",
+          "description": "This value is each byte queued from the start."
+        },
+        "completed": {
+          "type": "number",
+          "description": "This value is each byte completed from the start."
+        },
+        "last": {
+          "type": "number",
+          "description": "This value is the bytes of the last hand-over."
+        },
+        "beforeQueued": {
+          "type": "number",
+          "description": "This value is the bytes queued at the completion before (`prev_num_queued`)."
+        },
+        "beforeOver": {
+          "type": "number",
+          "description": "This value is the bytes above the limit at the completion before (`prev_ovlimit`)."
+        },
+        "beforeLast": {
+          "type": "number",
+          "description": "This value is the last hand-over at the completion before (`prev_last_obj_cnt`)."
+        },
+        "slack": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "This value is the least slack since `slackSince`, or null with no slack yet."
+        },
+        "slackSince": {
+          "type": "number",
+          "description": "This value is the tick that starts the hold of the slack."
+        }
+      },
+      "required": [
+        "limit",
+        "adjusted",
+        "queued",
+        "completed",
+        "last",
+        "beforeQueued",
+        "beforeOver",
+        "beforeLast",
+        "slack",
+        "slackSince"
+      ]
+    },
+    "Duplex": {
+      "enum": [
+        "full",
+        "half"
       ]
     },
     "EgressOutcome": {
@@ -322,30 +424,453 @@ export const manifest: ExportsManifest = {
         "high"
       ]
     },
+    "FlowOutcome": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "enum": [
+            "card",
+            "slow"
+          ],
+          "description": "the card does all the work, or the packet goes to the slow path"
+        },
+        "reason": {
+          "$ref": "#/$defs/FlowReason"
+        },
+        "at": {
+          "type": "number"
+        },
+        "flow": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "reason",
+        "at",
+        "flow"
+      ]
+    },
+    "FlowPacket": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number"
+        },
+        "flow": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "flow"
+      ]
+    },
+    "FlowReason": {
+      "enum": [
+        "first",
+        "full",
+        "hit",
+        "installing"
+      ]
+    },
+    "FlowTableSchedule": {
+      "type": "object",
+      "properties": {
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FlowOutcome"
+          },
+          "description": "the path of each packet with its reason, in the sequence of the packets"
+        },
+        "most": {
+          "type": "number",
+          "description": "the largest count of entries, with the entries that do not operate yet"
+        },
+        "installs": {
+          "type": "number",
+          "description": "the entries that the host installed"
+        }
+      },
+      "required": [
+        "outcomes",
+        "most",
+        "installs"
+      ]
+    },
+    "FlowTableSettings": {
+      "type": "object",
+      "properties": {
+        "capacity": {
+          "type": "number",
+          "description": "the entries that the card holds"
+        },
+        "install": {
+          "type": "number",
+          "description": "the time from the first packet of a flow to its entry on the card"
+        },
+        "idle": {
+          "type": "number",
+          "description": "the time with no packet after which the entry goes away"
+        }
+      },
+      "required": [
+        "capacity",
+        "install",
+        "idle"
+      ]
+    },
+    "HostCosts": {
+      "type": "object",
+      "properties": {
+        "call": {
+          "type": "number",
+          "description": "a system call: the entry and the exit"
+        },
+        "stack": {
+          "type": "number",
+          "description": "the work of TCP, IP and the qdisc for one packet"
+        },
+        "cache": {
+          "type": "number",
+          "description": "one access to a line in the cache of the core"
+        },
+        "memory": {
+          "type": "number",
+          "description": "one access to a line in the memory of the same node"
+        },
+        "cross": {
+          "type": "number",
+          "description": "the time that a move between two nodes adds"
+        },
+        "mmio": {
+          "type": "number",
+          "description": "a write to a register of the card. The core does not wait for the card"
+        },
+        "dmaRead": {
+          "type": "number",
+          "description": "the round trip of a DMA read, with no data"
+        },
+        "dmaWrite": {
+          "type": "number",
+          "description": "a DMA write, with no data"
+        },
+        "interrupt": {
+          "type": "number",
+          "description": "from the interrupt message to the first instruction of NAPI"
+        },
+        "wake": {
+          "type": "number",
+          "description": "from the call that wakes a thread to its first instruction"
+        },
+        "copyRate": {
+          "type": "number",
+          "description": "the rate of a copy by a core, in bytes per second"
+        }
+      },
+      "required": [
+        "call",
+        "stack",
+        "cache",
+        "memory",
+        "cross",
+        "mmio",
+        "dmaRead",
+        "dmaWrite",
+        "interrupt",
+        "wake",
+        "copyRate"
+      ]
+    },
+    "HostPath": {
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "type": "number"
+        },
+        "costs": {
+          "$ref": "#/$defs/HostCosts"
+        },
+        "places": {
+          "$ref": "#/$defs/HostPlaces"
+        },
+        "link": {
+          "$ref": "#/$defs/PcieLink"
+        },
+        "held": {
+          "type": "number",
+          "description": "the time that the card holds an interrupt for this frame"
+        }
+      },
+      "required": [
+        "bytes",
+        "costs",
+        "places",
+        "link",
+        "held"
+      ]
+    },
+    "HostPlaces": {
+      "type": "object",
+      "properties": {
+        "program": {
+          "type": "number"
+        },
+        "interrupt": {
+          "type": "number"
+        },
+        "card": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "program",
+        "interrupt",
+        "card"
+      ]
+    },
+    "HostStep_ReceiveStepId": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ReceiveStepId"
+        },
+        "takes": {
+          "type": "number"
+        },
+        "copies": {
+          "type": "number"
+        },
+        "cross": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "takes",
+        "copies",
+        "cross"
+      ]
+    },
+    "HostStep_SendStepId": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/SendStepId"
+        },
+        "takes": {
+          "type": "number"
+        },
+        "copies": {
+          "type": "number"
+        },
+        "cross": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "takes",
+        "copies",
+        "cross"
+      ]
+    },
+    "LineCode": {
+      "type": "object",
+      "properties": {
+        "rate": {
+          "type": "number",
+          "description": "the rate of the frames, in bytes per second, as `ethernetWireTime` takes it"
+        },
+        "lanes": {
+          "type": "number",
+          "description": "the lanes that share the bits of one direction: the pairs of a copper cable, or the lanes of a module"
+        },
+        "symbolRate": {
+          "type": "number",
+          "description": "the symbols of one lane in one second"
+        },
+        "levels": {
+          "type": "number",
+          "description": "the voltages or the light levels of a symbol"
+        },
+        "bits": {
+          "type": "number",
+          "description": "`bits` bits of the frame go in `symbols` symbols of one lane"
+        },
+        "symbols": {
+          "type": "number"
+        },
+        "code": {
+          "type": "string",
+          "description": "the name of the code"
+        },
+        "clause": {
+          "type": "string",
+          "description": "the clause of IEEE Std 802.3"
+        },
+        "shared": {
+          "type": "boolean",
+          "description": "a shared lane carries the two directions at the same time"
+        }
+      },
+      "required": [
+        "rate",
+        "lanes",
+        "symbolRate",
+        "levels",
+        "bits",
+        "symbols",
+        "code",
+        "clause",
+        "shared"
+      ]
+    },
+    "LinkEnd": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "auto": {
+              "const": false
+            },
+            "speed": {
+              "type": "number"
+            },
+            "duplex": {
+              "$ref": "#/$defs/Duplex"
+            }
+          },
+          "required": [
+            "auto",
+            "speed",
+            "duplex"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "auto": {
+              "const": true
+            },
+            "modes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/LinkMode"
+              }
+            }
+          },
+          "required": [
+            "auto",
+            "modes"
+          ]
+        }
+      ]
+    },
+    "LinkMode": {
+      "type": "object",
+      "properties": {
+        "speed": {
+          "type": "number"
+        },
+        "duplex": {
+          "$ref": "#/$defs/Duplex"
+        }
+      },
+      "required": [
+        "speed",
+        "duplex"
+      ]
+    },
+    "LinkResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "up": {
+              "const": false
+            },
+            "why": {
+              "enum": [
+                "no common mode",
+                "the speed needs a negotiation",
+                "two speeds"
+              ]
+            }
+          },
+          "required": [
+            "up",
+            "why"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "up": {
+              "const": true
+            },
+            "speed": {
+              "type": "number"
+            },
+            "a": {
+              "$ref": "#/$defs/Duplex"
+            },
+            "b": {
+              "$ref": "#/$defs/Duplex"
+            },
+            "mismatch": {
+              "type": "boolean"
+            },
+            "why": {
+              "enum": [
+                "fixed",
+                "negotiated",
+                "sensed"
+              ]
+            }
+          },
+          "required": [
+            "up",
+            "speed",
+            "a",
+            "b",
+            "mismatch",
+            "why"
+          ]
+        }
+      ]
+    },
     "Machine": {
       "type": "object",
       "properties": {
         "format": {
-          "const": "mark1russell7.machine/1"
+          "const": "mark1russell7.machine/1",
+          "description": "This text is the name and the version of the format."
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "This text identifies the document."
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the name of the machine for a person."
         },
         "layer": {
-          "$ref": "#/$defs/Vantage"
+          "$ref": "#/$defs/Vantage",
+          "description": "This word is the layer that the machine is seen from."
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the version of the document."
         },
         "conditions": {
           "type": "object",
           "properties": {},
           "additionalProperties": {
             "type": "string"
-          }
+          },
+          "description": "These texts are the conditions that the document applies to, each by its name."
         },
         "sources": {
           "type": "array",
@@ -372,7 +897,8 @@ export const manifest: ExportsManifest = {
               "ref",
               "rung"
             ]
-          }
+          },
+          "description": "These records are the sources of the document, each with the strength of its evidence."
         },
         "states": {
           "type": "object",
@@ -393,7 +919,8 @@ export const manifest: ExportsManifest = {
                 "type": "string"
               }
             }
-          }
+          },
+          "description": "These are the states, each by its name."
         },
         "events": {
           "type": "object",
@@ -419,7 +946,8 @@ export const manifest: ExportsManifest = {
             "required": [
               "kind"
             ]
-          }
+          },
+          "description": "These are the events, each by its name."
         },
         "knobs": {
           "type": "object",
@@ -467,14 +995,16 @@ export const manifest: ExportsManifest = {
               "unit",
               "default"
             ]
-          }
+          },
+          "description": "These are the settings that change the timers and the guards, each by its name."
         },
         "timers": {
           "type": "object",
           "properties": {},
           "additionalProperties": {
             "$ref": "#/$defs/Timer"
-          }
+          },
+          "description": "These are the timers, each by its name."
         },
         "realizes": {
           "type": "object",
@@ -492,7 +1022,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/TransitionDef"
-          }
+          },
+          "description": "These are the transitions between the states."
         },
         "observe": {
           "type": "object",
@@ -529,7 +1060,8 @@ export const manifest: ExportsManifest = {
               "states",
               "fidelity"
             ]
-          }
+          },
+          "description": "These records tell what each observer shows of the states."
         },
         "generated": {
           "type": "object",
@@ -544,7 +1076,8 @@ export const manifest: ExportsManifest = {
           "required": [
             "from",
             "by"
-          ]
+          ],
+          "description": "This record tells the source and the program of a document that a program made."
         }
       },
       "required": [
@@ -847,10 +1380,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "first": {
-          "type": "number"
+          "type": "number",
+          "description": "This usage is the lowest usage that gives a sleep, in pages."
         },
         "capped": {
-          "type": "number"
+          "type": "number",
+          "description": "This usage is the lowest usage whose sleep is the cap of 2 s, in pages."
         }
       },
       "required": [
@@ -944,6 +1479,972 @@ export const manifest: ExportsManifest = {
         }
       },
       "required": [
+        "rate"
+      ]
+    },
+    "NetfilterChain": {
+      "type": "object",
+      "properties": {
+        "family": {
+          "enum": [
+            "arp",
+            "bridge",
+            "inet",
+            "ip",
+            "ip6",
+            "netdev"
+          ],
+          "description": "the family of the table. `inet` holds the two IP families"
+        },
+        "table": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "base": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "filter",
+                "nat",
+                "route"
+              ]
+            },
+            "hook": {
+              "anyOf": [
+                {
+                  "const": "forward"
+                },
+                {
+                  "const": "input"
+                },
+                {
+                  "const": "output"
+                },
+                {
+                  "const": "postrouting"
+                },
+                {
+                  "const": "prerouting"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "priority": {
+              "type": "number"
+            },
+            "policy": {
+              "enum": [
+                "accept",
+                "drop"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "hook",
+            "priority",
+            "policy"
+          ],
+          "description": "a base chain has a hook. The other chains wait for a jump. A hook that is not one of the five stays as text"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NetfilterRule"
+          }
+        }
+      },
+      "required": [
+        "family",
+        "table",
+        "name",
+        "rules"
+      ]
+    },
+    "NetfilterField": {
+      "enum": [
+        "destination",
+        "destination-port",
+        "draw",
+        "family",
+        "in",
+        "mark",
+        "out",
+        "protocol",
+        "source",
+        "source-port",
+        "state"
+      ]
+    },
+    "NetfilterHook": {
+      "enum": [
+        "forward",
+        "input",
+        "output",
+        "postrouting",
+        "prerouting"
+      ]
+    },
+    "NetfilterHost": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "enum": [
+            "program",
+            "wire"
+          ]
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Route"
+          }
+        },
+        "addresses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the addresses of the host"
+        },
+        "stored": {
+          "type": "object",
+          "properties": {
+            "prerouting": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "destination": {
+                  "type": "string"
+                },
+                "sourcePort": {
+                  "type": "number"
+                },
+                "destinationPort": {
+                  "type": "number"
+                }
+              }
+            },
+            "input": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "destination": {
+                  "type": "string"
+                },
+                "sourcePort": {
+                  "type": "number"
+                },
+                "destinationPort": {
+                  "type": "number"
+                }
+              }
+            },
+            "forward": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "destination": {
+                  "type": "string"
+                },
+                "sourcePort": {
+                  "type": "number"
+                },
+                "destinationPort": {
+                  "type": "number"
+                }
+              }
+            },
+            "output": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "destination": {
+                  "type": "string"
+                },
+                "sourcePort": {
+                  "type": "number"
+                },
+                "destinationPort": {
+                  "type": "number"
+                }
+              }
+            },
+            "postrouting": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "destination": {
+                  "type": "string"
+                },
+                "sourcePort": {
+                  "type": "number"
+                },
+                "destinationPort": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "description": "the changes that conntrack holds for this connection, from `storedChanges`"
+        }
+      },
+      "required": [
+        "from",
+        "routes",
+        "addresses"
+      ]
+    },
+    "NetfilterPacket": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "description": "the protocol above IP, for example `tcp`"
+        },
+        "source": {
+          "type": "string"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "sourcePort": {
+          "type": "number"
+        },
+        "destinationPort": {
+          "type": "number"
+        },
+        "state": {
+          "$ref": "#/$defs/ConntrackState"
+        },
+        "in": {
+          "type": "string",
+          "description": "the device that the packet came from"
+        },
+        "out": {
+          "type": "string",
+          "description": "the device that the packet goes to"
+        },
+        "mark": {
+          "type": "number"
+        },
+        "draw": {
+          "type": "number",
+          "description": "the random draw of a rule that chooses at random, from 0 to 1. The default is 0"
+        }
+      },
+      "required": [
+        "protocol",
+        "source",
+        "destination",
+        "state"
+      ]
+    },
+    "NetfilterPath": {
+      "type": "object",
+      "properties": {
+        "hooks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "$ref": "#/$defs/NetfilterResult",
+                "description": "the end of the walk. `uncertain` tells that a rule has a condition that the reader of the rules does not know"
+              },
+              "visits": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/NetfilterVisit"
+                },
+                "description": "the rules that the packet met, in their sequence"
+              },
+              "packet": {
+                "$ref": "#/$defs/NetfilterPacket",
+                "description": "the packet after the hook"
+              },
+              "hook": {
+                "$ref": "#/$defs/NetfilterHook"
+              }
+            },
+            "required": [
+              "result",
+              "visits",
+              "packet",
+              "hook"
+            ]
+          },
+          "description": "the hooks that the packet met, each with its walk, in their sequence"
+        },
+        "end": {
+          "enum": [
+            "drop",
+            "no route",
+            "program",
+            "uncertain",
+            "wire"
+          ],
+          "description": "where the packet ends: at a program of the host, on the wire, or at a drop. `no route` tells that no route matches"
+        },
+        "packet": {
+          "$ref": "#/$defs/NetfilterPacket",
+          "description": "the packet at its end"
+        }
+      },
+      "required": [
+        "hooks",
+        "end",
+        "packet"
+      ]
+    },
+    "NetfilterPattern": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/NetfilterPattern"
+              }
+            }
+          },
+          "required": [
+            "all"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/NetfilterPattern"
+              }
+            }
+          },
+          "required": [
+            "any"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "from": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "to": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "prefix": {
+              "type": "string"
+            },
+            "length": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "prefix",
+            "length"
+          ]
+        }
+      ]
+    },
+    "NetfilterResult": {
+      "enum": [
+        "accept",
+        "drop",
+        "uncertain"
+      ]
+    },
+    "NetfilterRule": {
+      "type": "object",
+      "properties": {
+        "statements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NetfilterStatement"
+          }
+        },
+        "handle": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "statements"
+      ]
+    },
+    "NetfilterStatement": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "map"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/NetfilterField"
+              }
+            },
+            "buckets": {
+              "type": "number"
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "$ref": "#/$defs/NetfilterPattern"
+                  },
+                  {
+                    "$ref": "#/$defs/NetfilterVerdict"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "fields",
+            "entries"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "mark"
+            },
+            "value": {
+              "type": "number"
+            },
+            "keep": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "match"
+            },
+            "mask": {
+              "type": "number"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/NetfilterField"
+              }
+            },
+            "op": {
+              "enum": [
+                "!=",
+                "<",
+                "<=",
+                "==",
+                ">",
+                ">="
+              ]
+            },
+            "pattern": {
+              "$ref": "#/$defs/NetfilterPattern"
+            }
+          },
+          "required": [
+            "kind",
+            "fields",
+            "op",
+            "pattern"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "note"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "notrack"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "unknown"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "verdict"
+            },
+            "verdict": {
+              "$ref": "#/$defs/NetfilterVerdict"
+            }
+          },
+          "required": [
+            "kind",
+            "verdict"
+          ]
+        }
+      ]
+    },
+    "NetfilterStoredChanges": {
+      "type": "object",
+      "properties": {
+        "prerouting": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "sourcePort": {
+              "type": "number"
+            },
+            "destinationPort": {
+              "type": "number"
+            }
+          },
+          "description": "the change at `prerouting`"
+        },
+        "input": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "sourcePort": {
+              "type": "number"
+            },
+            "destinationPort": {
+              "type": "number"
+            }
+          },
+          "description": "the change at `input`"
+        },
+        "forward": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "sourcePort": {
+              "type": "number"
+            },
+            "destinationPort": {
+              "type": "number"
+            }
+          },
+          "description": "the change at `forward`"
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "sourcePort": {
+              "type": "number"
+            },
+            "destinationPort": {
+              "type": "number"
+            }
+          },
+          "description": "the change at `output`"
+        },
+        "postrouting": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "sourcePort": {
+              "type": "number"
+            },
+            "destinationPort": {
+              "type": "number"
+            }
+          },
+          "description": "the change at `postrouting`"
+        }
+      }
+    },
+    "NetfilterVerdict": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "accept",
+                "continue",
+                "drop",
+                "masquerade",
+                "reject",
+                "return"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "dnat",
+                "redirect",
+                "snat"
+              ]
+            },
+            "address": {
+              "type": "string"
+            },
+            "port": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "goto",
+                "jump"
+              ]
+            },
+            "chain": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "chain"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "unknown"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        }
+      ]
+    },
+    "NetfilterVisit": {
+      "type": "object",
+      "properties": {
+        "hook": {
+          "$ref": "#/$defs/NetfilterHook"
+        },
+        "priority": {
+          "type": "number"
+        },
+        "chain": {
+          "$ref": "#/$defs/NetfilterChain"
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "accept",
+                    "continue",
+                    "drop",
+                    "masquerade",
+                    "reject",
+                    "return"
+                  ]
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "dnat",
+                    "redirect",
+                    "snat"
+                  ]
+                },
+                "address": {
+                  "type": "string"
+                },
+                "port": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "goto",
+                    "jump"
+                  ]
+                },
+                "chain": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "chain"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "unknown"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "text"
+              ]
+            }
+          ],
+          "description": "the verdict of the rule. `null` tells that the rule does not match, or that it has no verdict"
+        },
+        "matched": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "const": "unknown"
+            }
+          ]
+        },
+        "packet": {
+          "$ref": "#/$defs/NetfilterPacket",
+          "description": "the packet after the rule"
+        }
+      },
+      "required": [
+        "hook",
+        "priority",
+        "chain",
+        "rule",
+        "verdict",
+        "matched",
+        "packet"
+      ]
+    },
+    "NetfilterWalk": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "$ref": "#/$defs/NetfilterResult",
+          "description": "the end of the walk. `uncertain` tells that a rule has a condition that the reader of the rules does not know"
+        },
+        "visits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NetfilterVisit"
+          },
+          "description": "the rules that the packet met, in their sequence"
+        },
+        "packet": {
+          "$ref": "#/$defs/NetfilterPacket",
+          "description": "the packet after the hook"
+        }
+      },
+      "required": [
+        "result",
+        "visits",
+        "packet"
+      ]
+    },
+    "NicQueue": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "number",
+          "description": "This value is the most packets that the pfifo holds."
+        },
+        "rate": {
+          "type": "number",
+          "description": "This value is the rate of the link, in bytes per second."
+        },
+        "descriptors": {
+          "type": "number",
+          "description": "This value is the descriptors of the ring: `ethtool -G <device> tx <n>`. The default is 256."
+        },
+        "descriptorsPerFrame": {
+          "type": "number",
+          "description": "This value is the descriptors of one frame. The default is 2."
+        },
+        "interval": {
+          "type": "number",
+          "description": "This value is the least time between two interrupts, in nanoseconds. The default is 0."
+        },
+        "bql": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              }
+            }
+          ],
+          "description": "This choice sets the byte queue limits. The value null turns them off. The default is on, with the values of the kernel."
+        },
+        "hz": {
+          "type": "number",
+          "description": "This value is the ticks of the kernel in each second. The default is 1000."
+        }
+      },
+      "required": [
+        "limit",
         "rate"
       ]
     },
@@ -1109,14 +2610,79 @@ export const manifest: ExportsManifest = {
         "ends"
       ]
     },
+    "PathChange": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number"
+        },
+        "up": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "at",
+        "up"
+      ]
+    },
+    "PathSpan": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "path": {
+          "enum": [
+            "lost",
+            "primary",
+            "standby"
+          ]
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "path"
+      ]
+    },
+    "PcieLink": {
+      "type": "object",
+      "properties": {
+        "generation": {
+          "enum": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        "lanes": {
+          "type": "number"
+        },
+        "payload": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "generation",
+        "lanes",
+        "payload"
+      ]
+    },
     "PschedFactor": {
       "type": "object",
       "properties": {
         "mult": {
-          "type": "number"
+          "type": "number",
+          "description": "This value is the multiplier of the length, in 32 bits."
         },
         "shift": {
-          "type": "number"
+          "type": "number",
+          "description": "This value is the number of bits of the right shift after the product."
         }
       },
       "required": [
@@ -1155,10 +2721,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "value": {
-          "type": "number"
+          "type": "number",
+          "description": "This number is the amount, in the unit."
         },
         "unit": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the canonical symbol of the unit."
         }
       },
       "required": [
@@ -1172,12 +2740,14 @@ export const manifest: ExportsManifest = {
         "n": {
           "type": "string",
           "pattern": "^-?(0|[1-9][0-9]*)$",
-          "x-procedures-codec": "bigint"
+          "x-procedures-codec": "bigint",
+          "description": "The numerator. It has the sign of the value."
         },
         "d": {
           "type": "string",
           "pattern": "^-?(0|[1-9][0-9]*)$",
-          "x-procedures-codec": "bigint"
+          "x-procedures-codec": "bigint",
+          "description": "The denominator. It is above 0, and it has no common factor with the numerator."
         }
       },
       "required": [
@@ -1356,6 +2926,121 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "ReceiveOutcome": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "dropped"
+            },
+            "at": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "at"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "received"
+            },
+            "at": {
+              "type": "number"
+            },
+            "done": {
+              "type": "number"
+            },
+            "interrupt": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "at",
+            "done",
+            "interrupt"
+          ]
+        }
+      ]
+    },
+    "ReceiveRing": {
+      "type": "object",
+      "properties": {
+        "descriptors": {
+          "type": "number",
+          "description": "the descriptors of the ring: each one holds one frame"
+        },
+        "delay": {
+          "type": "number",
+          "description": "`rx-usecs`, in nanoseconds: the card holds an interrupt for this time after the first frame. 0 holds nothing"
+        },
+        "frames": {
+          "type": "number",
+          "description": "`rx-frames`: the card stops the wait at this count of frames. 0 is no limit"
+        },
+        "interrupt": {
+          "type": "number",
+          "description": "from the interrupt message to the first poll"
+        },
+        "perFrame": {
+          "type": "number",
+          "description": "the time of NAPI for one frame. The descriptor is free after it"
+        }
+      },
+      "required": [
+        "descriptors",
+        "delay",
+        "frames",
+        "interrupt",
+        "perFrame"
+      ]
+    },
+    "ReceiveSchedule": {
+      "type": "object",
+      "properties": {
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReceiveOutcome"
+          },
+          "description": "the outcome of each frame, in the sequence of the arrivals"
+        },
+        "interrupts": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "the time of each interrupt message"
+        },
+        "most": {
+          "type": "number",
+          "description": "the largest count of frames in the ring"
+        }
+      },
+      "required": [
+        "outcomes",
+        "interrupts",
+        "most"
+      ]
+    },
+    "ReceiveStepId": {
+      "enum": [
+        "call",
+        "copy",
+        "held",
+        "interrupt",
+        "poll",
+        "stack",
+        "wake",
+        "write-data",
+        "write-descriptor"
+      ]
+    },
     "Recovery": {
       "type": "object",
       "properties": {
@@ -1420,16 +3105,19 @@ export const manifest: ExportsManifest = {
                 "type": "string"
               }
             }
-          }
+          },
+          "description": "These are the states, each by its name."
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "This text identifies the document."
         },
         "transitions": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/TransitionDef"
-          }
+          },
+          "description": "These are the transitions between the states."
         }
       },
       "required": [
@@ -1437,6 +3125,246 @@ export const manifest: ExportsManifest = {
         "id",
         "transitions"
       ]
+    },
+    "RingCompletion": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number",
+          "description": "This value is the time of the poll, in nanoseconds."
+        },
+        "frames": {
+          "type": "number",
+          "description": "This count is the number of frames that the poll frees."
+        },
+        "bytes": {
+          "type": "number",
+          "description": "This count is the number of bytes of those frames."
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "This value is the byte limit after the completion, or null with no byte queue limits."
+        }
+      },
+      "required": [
+        "at",
+        "frames",
+        "bytes",
+        "limit"
+      ]
+    },
+    "RingOutcome": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "dropped"
+            },
+            "why": {
+              "const": "limit"
+            },
+            "ahead": {
+              "type": "number"
+            },
+            "bytes": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "why",
+            "ahead",
+            "bytes"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "sent"
+            },
+            "at": {
+              "type": "number",
+              "description": "This value is the time that the packet leaves the pfifo and enters the ring."
+            },
+            "ahead": {
+              "type": "number",
+              "description": "This value is the packets in the pfifo at the arrival of the packet."
+            },
+            "bytes": {
+              "type": "number",
+              "description": "This value is the bytes in the pfifo at the arrival of the packet."
+            },
+            "starts": {
+              "type": "number",
+              "description": "This value is the start of the packet on the wire, rounded up."
+            },
+            "ends": {
+              "type": "number",
+              "description": "This value is the end of the packet on the wire, rounded up."
+            },
+            "freed": {
+              "type": "number",
+              "description": "This value is the time that the driver frees the descriptors of the packet."
+            }
+          },
+          "required": [
+            "kind",
+            "at",
+            "ahead",
+            "bytes",
+            "starts",
+            "ends",
+            "freed"
+          ]
+        }
+      ]
+    },
+    "RingSchedule": {
+      "type": "object",
+      "properties": {
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RingOutcome"
+          },
+          "description": "These are the outcomes of the packets, in the order of the packets."
+        },
+        "completions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RingCompletion"
+          },
+          "description": "These are the completions, in the order of time."
+        }
+      },
+      "required": [
+        "outcomes",
+        "completions"
+      ]
+    },
+    "Route": {
+      "type": "object",
+      "properties": {
+        "prefix": {
+          "type": "string"
+        },
+        "length": {
+          "type": "number"
+        },
+        "device": {
+          "type": "string"
+        },
+        "via": {
+          "type": "string",
+          "description": "the next hop. Without it, the destination is a neighbour on the device"
+        },
+        "metric": {
+          "type": "number",
+          "description": "the kernel takes the smaller metric between two routes with the same prefix. The default is 0"
+        }
+      },
+      "required": [
+        "prefix",
+        "length",
+        "device"
+      ]
+    },
+    "RouteConvergence": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": "string",
+          "description": "The detector with the earliest latest time, or `link` for a link that goes down."
+        },
+        "low": {
+          "type": "number",
+          "description": "The low end, in seconds. The time is more than this value."
+        },
+        "high": {
+          "type": "number",
+          "description": "The high end, in seconds. The time is this value or less."
+        }
+      },
+      "required": [
+        "by",
+        "low",
+        "high"
+      ]
+    },
+    "RouteDetector": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the detector, for example `bfd`."
+        },
+        "interval": {
+          "type": "number",
+          "description": "The interval of the packets that restart the timer, in seconds."
+        },
+        "length": {
+          "type": "number",
+          "description": "The length of the timer from the last packet, in seconds."
+        }
+      },
+      "required": [
+        "name",
+        "interval",
+        "length"
+      ]
+    },
+    "RouteFailure": {
+      "enum": [
+        "link-down",
+        "silence"
+      ]
+    },
+    "RouteInterval": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number",
+          "description": "The low end, in seconds. The time is more than this value."
+        },
+        "high": {
+          "type": "number",
+          "description": "The high end, in seconds. The time is this value or less."
+        }
+      },
+      "required": [
+        "low",
+        "high"
+      ]
+    },
+    "RouteTerms": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "number",
+          "description": "The time of one message from the neighbor to the next router, for example a withdraw of BGP."
+        },
+        "routers": {
+          "type": "number",
+          "description": "The count of the routers that the message goes through one after the other. The default is 0: the neighbor itself moves."
+        },
+        "compute": {
+          "type": "number",
+          "description": "The time from the first message until the routes are computed, for example the delay of SPF."
+        },
+        "install": {
+          "type": "number",
+          "description": "The time of the write of the routes from the daemon into the kernel."
+        }
+      }
     },
     "ScheduleOptions": {
       "type": "object",
@@ -1488,6 +3416,21 @@ export const manifest: ExportsManifest = {
       "required": [
         "fired",
         "at"
+      ]
+    },
+    "SendStepId": {
+      "enum": [
+        "call",
+        "completion",
+        "copy",
+        "descriptor",
+        "doorbell",
+        "free",
+        "held",
+        "interrupt",
+        "read-data",
+        "read-descriptor",
+        "stack"
       ]
     },
     "Situation": {
@@ -1785,7 +3728,8 @@ export const manifest: ExportsManifest = {
             {
               "$ref": "#/$defs/Unknown"
             }
-          ]
+          ],
+          "description": "This extent is how long the timer operates."
         },
         "lateness": {
           "anyOf": [
@@ -1798,7 +3742,8 @@ export const manifest: ExportsManifest = {
             {
               "$ref": "#/$defs/Unknown"
             }
-          ]
+          ],
+          "description": "This extent is how late the timer can fire."
         },
         "early": {
           "anyOf": [
@@ -1811,7 +3756,8 @@ export const manifest: ExportsManifest = {
             {
               "$ref": "#/$defs/Unknown"
             }
-          ]
+          ],
+          "description": "This extent is how early the timer can fire."
         }
       },
       "required": [
@@ -1918,10 +3864,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "value": {
-          "const": "infinite"
+          "const": "infinite",
+          "description": "This word tells that the extent has no limit."
         },
         "unit": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the unit that a limit has."
         }
       },
       "required": [
@@ -1933,10 +3881,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "unknown": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the reason that nobody can give the value."
         },
         "unit": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the unit of the value, when it is known."
         }
       },
       "required": [
@@ -2094,6 +4044,170 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "bfdDetector",
+      "path": [
+        "algebra",
+        "bfdDetector"
+      ],
+      "description": "This function gives BFD as a detector: `multiplier` intervals with no packet are a failure.",
+      "params": [
+        "interval",
+        "multiplier"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "interval": {
+            "type": "number"
+          },
+          "multiplier": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "interval",
+          "multiplier"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/RouteDetector"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bgpHold",
+      "path": [
+        "algebra",
+        "bgpHold"
+      ],
+      "description": "This function gives the hold timer of BGP as a detector. A KEEPALIVE comes each `keepalive`. A hold of 0 is no timer.",
+      "params": [
+        "keepalive",
+        "hold"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "keepalive": {
+            "type": "number"
+          },
+          "hold": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "keepalive",
+          "hold"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/RouteDetector"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "chainsAt",
+      "path": [
+        "algebra",
+        "chainsAt"
+      ],
+      "description": "This function gives the base chains of a hook for the family of a packet, in the sequence of their priorities.",
+      "params": [
+        "chains",
+        "hook",
+        "packet"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "chains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/NetfilterChain"
+            }
+          },
+          "hook": {
+            "$ref": "#/$defs/NetfilterHook"
+          },
+          "packet": {
+            "$ref": "#/$defs/NetfilterPacket"
+          }
+        },
+        "required": [
+          "chains",
+          "hook",
+          "packet"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/NetfilterChain"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "chooseRoute",
+      "path": [
+        "algebra",
+        "chooseRoute"
+      ],
+      "description": "This function gives the route of a destination: the longest prefix that holds it, and then the smallest metric. No route gives `null`, and a connect then fails with `ENETUNREACH`.",
+      "params": [
+        "routes",
+        "destination"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "destination": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "routes",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/$defs/Route"
+          }
+        ]
+      },
+      "generics": [
+        "R"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "conntrackFloor",
       "path": [
         "algebra",
@@ -2219,6 +4333,150 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "dqlCompleted",
+      "path": [
+        "algebra",
+        "dqlCompleted"
+      ],
+      "description": "This function gives the state after a completion of `bytes` bytes at a tick (`dql_completed`). The limit grows when the queue was above its limit and the card then had no more work. It falls by the least slack when the card had work for longer than the hold time.",
+      "params": [
+        "state",
+        "bytes",
+        "settings",
+        "tick"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/$defs/DqlState"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "settings": {
+            "$ref": "#/$defs/DqlSettings"
+          },
+          "tick": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "state",
+          "bytes",
+          "settings",
+          "tick"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/DqlState"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "dqlFree",
+      "path": [
+        "algebra",
+        "dqlFree"
+      ],
+      "description": "This function gives the bytes that the limit has free (`dql_avail`). Below 0, the queue is stopped.",
+      "params": [
+        "state"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/$defs/DqlState"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "dqlQueued",
+      "path": [
+        "algebra",
+        "dqlQueued"
+      ],
+      "description": "This function gives the state after the driver takes a frame of `bytes` bytes (`dql_queued`).",
+      "params": [
+        "state",
+        "bytes"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/$defs/DqlState"
+          },
+          "bytes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "state",
+          "bytes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/DqlState"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "dqlStart",
+      "path": [
+        "algebra",
+        "dqlStart"
+      ],
+      "description": "This function gives the state at the start of the device (`dql_init` and `dql_reset`, lines 190-216).",
+      "params": [
+        "settings",
+        "tick"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/$defs/DqlSettings"
+          },
+          "tick": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/DqlState"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "errnoOf",
       "path": [
         "algebra",
@@ -2276,6 +4534,41 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "ethernetWireTime",
+      "path": [
+        "algebra",
+        "ethernetWireTime"
+      ],
+      "description": "This function gives the time of one frame on an Ethernet link, in nanoseconds, rounded up. The wire adds 24 bytes to the qdisc length. A frame of 1,514 bytes at 1 Gbit/s takes 12,304 ns.",
+      "params": [
+        "length",
+        "rate"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "number"
+          },
+          "rate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "length",
+          "rate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -2403,6 +4696,52 @@ export const manifest: ExportsManifest = {
         "type": "array",
         "items": {
           "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "failoverSpans",
+      "path": [
+        "algebra",
+        "failoverSpans"
+      ],
+      "description": "This function gives the path of one direction of the traffic from the time 0 to `until`. The side that selects the path sees each change `delay` later. For a send, that side is the failover device of the guest. For a receive, it is the switch in the card or in the network. While that side does not know that the primary path is away, the traffic is lost.",
+      "params": [
+        "changes",
+        "delay",
+        "until"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/PathChange"
+            }
+          },
+          "delay": {
+            "type": "number"
+          },
+          "until": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "changes",
+          "delay",
+          "until"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PathSpan"
         }
       },
       "effects": {
@@ -2547,6 +4886,153 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "flowOutage",
+      "path": [
+        "algebra",
+        "flowOutage"
+      ],
+      "description": "This function gives the longest time without service of a flow with TCP that starts to retransmit at the failure. The retransmission timer doubles from `rto` to `cap`, thus the first retransmission after the move gets through. The low end is the first retransmission after `convergence.low`, and the high end is the first one after `convergence.high`.",
+      "params": [
+        "convergence",
+        "rto",
+        "cap"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "convergence": {
+            "$ref": "#/$defs/RouteInterval"
+          },
+          "rto": {
+            "type": "number"
+          },
+          "cap": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "convergence",
+          "rto"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/RouteInterval"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "flowTableSchedule",
+      "path": [
+        "algebra",
+        "flowTableSchedule"
+      ],
+      "description": "This function gives the path of each packet. The packets are in the sequence of their times. A packet with no entry takes the slow path, and it asks for an entry when the table has room. A full table keeps its entries: it does not remove an entry that is in use for a new flow. A flow that got no entry asks again with its next packet.",
+      "params": [
+        "packets",
+        "settings"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "packets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FlowPacket"
+            }
+          },
+          "settings": {
+            "$ref": "#/$defs/FlowTableSettings"
+          }
+        },
+        "required": [
+          "packets",
+          "settings"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/FlowTableSchedule"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "frameErrorChance",
+      "path": [
+        "algebra",
+        "frameErrorChance"
+      ],
+      "description": "This function gives the chance that the receiver drops a frame, from the bit error rate after the line code. One wrong bit in the frame or in its checksum makes the check fail. The errors are independent, thus a burst of errors gives a smaller chance.",
+      "params": [
+        "length",
+        "bitErrorRate"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "number"
+          },
+          "bitErrorRate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "length",
+          "bitErrorRate"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "frameSymbols",
+      "path": [
+        "algebra",
+        "frameSymbols"
+      ],
+      "description": "This function gives the symbols of one frame on each lane, with its checksum, its preamble and its gap. A frame of 60 bytes takes 168 symbols on each pair of 1000BASE-T.",
+      "params": [
+        "length",
+        "line"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "number"
+          },
+          "line": {
+            "$ref": "#/$defs/LineCode"
+          }
+        },
+        "required": [
+          "length",
+          "line"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "fromStates",
       "path": [
         "algebra",
@@ -2582,7 +5068,8 @@ export const manifest: ExportsManifest = {
                       "type": "string"
                     }
                   }
-                }
+                },
+                "description": "These are the states, each by its name."
               }
             },
             "required": [
@@ -2654,6 +5141,72 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "hostReceive",
+      "path": [
+        "algebra",
+        "hostReceive"
+      ],
+      "description": "This function gives the steps of one receive, from the card to the program. The card writes the frame into a buffer that the driver gave it before. The core copies the data one time, from that buffer to the program.",
+      "params": [
+        "path"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/HostPath"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/HostStep_ReceiveStepId"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "hostSend",
+      "path": [
+        "algebra",
+        "hostSend"
+      ],
+      "description": "This function gives the steps of one send, from the call of the program to the free of the buffers. The core copies the data one time, into the buffer of the socket. The card is the bus master: it reads the descriptor and the data.",
+      "params": [
+        "path"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/HostPath"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/HostStep_SendStepId"
+        }
       },
       "effects": {
         "reads": [],
@@ -2918,6 +5471,41 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "negotiateLink",
+      "path": [
+        "algebra",
+        "negotiateLink"
+      ],
+      "description": "This function gives the link of two ends on a twisted pair. IEEE Std 802.3, clause 28 and annex 28B, has the rules:",
+      "params": [
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/LinkEnd"
+          },
+          "b": {
+            "$ref": "#/$defs/LinkEnd"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/LinkResult"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "netemPacketTime",
       "path": [
         "algebra",
@@ -2987,6 +5575,49 @@ export const manifest: ExportsManifest = {
         "items": {
           "$ref": "#/$defs/EgressOutcome"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "netfilterPath",
+      "path": [
+        "algebra",
+        "netfilterPath"
+      ],
+      "description": "This function walks a packet through the hooks of a host. A packet from the wire meets `prerouting`. Then the route of its destination, which NAT can change, gives `input` or `forward`. A packet that leaves meets `postrouting`. A packet of a program has its route before `output`, and a new route when NAT changes its destination there.",
+      "params": [
+        "chains",
+        "packet",
+        "host"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "chains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/NetfilterChain"
+            }
+          },
+          "packet": {
+            "$ref": "#/$defs/NetfilterPacket"
+          },
+          "host": {
+            "$ref": "#/$defs/NetfilterHost"
+          }
+        },
+        "required": [
+          "chains",
+          "packet",
+          "host"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/NetfilterPath"
       },
       "effects": {
         "reads": [],
@@ -3082,6 +5713,41 @@ export const manifest: ExportsManifest = {
             "type": "null"
           }
         ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "ospfDead",
+      "path": [
+        "algebra",
+        "ospfDead"
+      ],
+      "description": "This function gives the dead interval of OSPF as a detector. A Hello comes each `hello`.",
+      "params": [
+        "hello",
+        "dead"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "hello": {
+            "type": "number"
+          },
+          "dead": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hello",
+          "dead"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/RouteDetector"
       },
       "effects": {
         "reads": [],
@@ -3261,6 +5927,79 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "pcieRate",
+      "path": [
+        "algebra",
+        "pcieRate"
+      ],
+      "description": "This function gives the rate of a PCIe link in one direction, before the headers. Generation 3 with 8 lanes gives 7,876,923,076 bytes per second.",
+      "params": [
+        "link"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "$ref": "#/$defs/PcieLink"
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "pcieTime",
+      "path": [
+        "algebra",
+        "pcieTime"
+      ],
+      "description": "This function gives the time that the packets of a DMA transfer take on the link. A read has also the round trip of its request, which is a cost of the machine.",
+      "params": [
+        "bytes",
+        "link",
+        "kind"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "bytes": {
+            "type": "number"
+          },
+          "link": {
+            "$ref": "#/$defs/PcieLink"
+          },
+          "kind": {
+            "enum": [
+              "read",
+              "write"
+            ]
+          }
+        },
+        "required": [
+          "bytes",
+          "link",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "portSearchChain",
       "path": [
         "algebra",
@@ -3423,6 +6162,41 @@ export const manifest: ExportsManifest = {
         "items": {
           "$ref": "#/$defs/Quantity"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "propagationTime",
+      "path": [
+        "algebra",
+        "propagationTime"
+      ],
+      "description": "This function gives the time of a signal on a cable, in nanoseconds, rounded up. The velocity is a share of the speed of light, from the data sheet of the cable. A share of 0.68 on 100 m gives 491 ns.",
+      "params": [
+        "metres",
+        "velocity"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "metres": {
+            "type": "number"
+          },
+          "velocity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "metres",
+          "velocity"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -3651,6 +6425,44 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "receiveSchedule",
+      "path": [
+        "algebra",
+        "receiveSchedule"
+      ],
+      "description": "This function gives the time that the kernel is done with each frame, or its drop. NAPI turns the interrupts off, and it polls until the ring is empty. Thus a fast train of frames gives few interrupts. A frame that arrives at a full ring is lost: the card counts it as `rx_missed`. One core polls the ring, with no other work.",
+      "params": [
+        "arrivals",
+        "ring"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "arrivals": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "ring": {
+            "$ref": "#/$defs/ReceiveRing"
+          }
+        },
+        "required": [
+          "arrivals",
+          "ring"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ReceiveSchedule"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "recovery",
       "path": [
         "algebra",
@@ -3789,6 +6601,130 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "ringSchedule",
+      "path": [
+        "algebra",
+        "ringSchedule"
+      ],
+      "description": "This function gives the outcome of each packet in a pfifo in front of the ring of a network card, and each completion. A packet leaves the pfifo when the ring has room and the byte queue limits have room. Each packet that arrives at the time of a completion comes after it.",
+      "params": [
+        "packets",
+        "queue"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "packets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/EgressPacket"
+            }
+          },
+          "queue": {
+            "$ref": "#/$defs/NicQueue"
+          }
+        },
+        "required": [
+          "packets",
+          "queue"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/RingSchedule"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "routeConvergence",
+      "path": [
+        "algebra",
+        "routeConvergence"
+      ],
+      "description": "This function gives the convergence after a failure. The first detector that fires wins, thus the interval of the detection has the smallest `low` and the smallest `high` of the detectors. It gives null when nothing finds the failure: a silence with no detector is a black hole that no route leaves.",
+      "params": [
+        "failure",
+        "detectors",
+        "terms"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "failure": {
+            "$ref": "#/$defs/RouteFailure"
+          },
+          "detectors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RouteDetector"
+            }
+          },
+          "terms": {
+            "$ref": "#/$defs/RouteTerms"
+          }
+        },
+        "required": [
+          "failure",
+          "detectors"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/$defs/RouteConvergence"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "silenceDetection",
+      "path": [
+        "algebra",
+        "silenceDetection"
+      ],
+      "description": "This function gives the interval in which one detector finds a silence, or null when its length is 0: the detector is off.",
+      "params": [
+        "detector"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "detector": {
+            "$ref": "#/$defs/RouteDetector"
+          }
+        },
+        "required": [
+          "detector"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/$defs/RouteInterval"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "stackedDetection",
       "path": [
         "algebra",
@@ -3919,6 +6855,41 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Detection"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "storedChanges",
+      "path": [
+        "algebra",
+        "storedChanges"
+      ],
+      "description": "This function gives the changes that conntrack keeps after the first packet of a connection, for each later packet in the same direction.",
+      "params": [
+        "first",
+        "path"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "$ref": "#/$defs/NetfilterPacket"
+          },
+          "path": {
+            "$ref": "#/$defs/NetfilterPath"
+          }
+        },
+        "required": [
+          "first",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/NetfilterStoredChanges"
       },
       "effects": {
         "reads": [],
@@ -4330,18 +7301,94 @@ export const manifest: ExportsManifest = {
         "reads": [],
         "writes": []
       }
+    },
+    {
+      "name": "walkHook",
+      "path": [
+        "algebra",
+        "walkHook"
+      ],
+      "description": "This function walks a packet through the base chains of one hook. `own` is the address that `masquerade` and `redirect` write. `stored` is the change that conntrack holds for a later packet of the connection. A jump to an absent chain, or a circle of jumps, throws an `Error`: the kernel refuses such rules.",
+      "params": [
+        "chains",
+        "hook",
+        "packet",
+        "own",
+        "stored"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "chains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/NetfilterChain"
+            }
+          },
+          "hook": {
+            "$ref": "#/$defs/NetfilterHook"
+          },
+          "packet": {
+            "$ref": "#/$defs/NetfilterPacket"
+          },
+          "own": {
+            "type": "string"
+          },
+          "stored": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "destination": {
+                "type": "string"
+              },
+              "sourcePort": {
+                "type": "number"
+              },
+              "destinationPort": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "required": [
+          "chains",
+          "hook",
+          "packet",
+          "own"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/NetfilterWalk"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
     }
   ],
   "exempt": [
     {
+      "name": "recordTrace",
+      "reason": "output-not-json",
+      "detail": "an object with the method event"
+    },
+    {
       "name": "runMachine",
       "reason": "input-not-json",
       "detail": "options.clock: an object with the method now"
+    },
+    {
+      "name": "watchFields",
+      "reason": "function-parameter",
+      "detail": "changed: (value: string) => void"
     }
   ],
   "others": {
     "classes": [],
-    "values": 2,
-    "types": 38
+    "values": 8,
+    "types": 92
   }
 };

@@ -21,6 +21,12 @@
         "kind": "object-output",
         "reason": "Each entry of the walk holds a Stats object with methods. The procedure files.findEntries gives the entries as data."
       }
+    },
+    "@mark1russell7/files/archive": {
+      "streamZipEntry": {
+        "kind": "iterator-output",
+        "reason": "The result streams the bytes of one entry as an AsyncIterable of chunks. The procedure files.archive.readZipEntries gives the bytes of each entry."
+      }
     }
   }
 }

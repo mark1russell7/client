@@ -59,8 +59,8 @@
  * Run: node scripts/wraps.ts generate|check [--package <folder>]
  */
 
-import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -563,6 +563,8 @@ async function main(argv: readonly string[]): Promise<number> {
     const share = `${now.procedures} of ${now.functions} functions have a procedure, ${now.undescribed} output fields have no description`;
     homes.push({ dir: `packages/${pkg.dir}`, key, exempt: manifest.exempt });
     if (command === "generate") {
+      // The first entry of a package makes its folder of manifests
+      mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, source);
       ratchet[key] = raisedRatchet(before, now);
       console.log(`packages/${pkg.dir}: ${key}, ${share}`);

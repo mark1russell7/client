@@ -52,6 +52,14 @@
         "projection"
       ],
       "manifest": "src/manifests/projection.ts"
+    },
+    {
+      "entry": "./shapefile",
+      "namespace": [
+        "geo",
+        "shapefile"
+      ],
+      "manifest": "src/manifests/shapefile.ts"
     }
   ],
   "pure": true

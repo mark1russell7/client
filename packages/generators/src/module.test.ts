@@ -99,6 +99,11 @@ describe("@procedures/generators", () => {
     expect(await call("coveringSubset", { candidates, dimensions, strength: 2 })).toEqual(generators.coveringSubset(candidates, dimensions, 2));
   });
 
+  it("gives the Mills ratio of the home, also where the tail of the normal law is below the smallest double", async () => {
+    for (const z of [0, 0.5, 2, 60]) expect(await call("millsRatio", { z })).toBe(generators.millsRatio(z));
+    expect(generators.millsRatio(60)).toBeGreaterThan(0);
+  });
+
   it("gives the log gamma, the log beta and the beta shares of the home", async () => {
     expect(await call("logGamma", { x: 5 })).toBe(generators.logGamma(5));
     expect(await call("logBeta", { a: 2, b: 3 })).toBe(generators.logBeta(2, 3));

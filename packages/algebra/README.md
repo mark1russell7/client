@@ -16,16 +16,20 @@ A host registers the procedures with `createRegistry(algebraModule)`, or with `i
 
 ## Procedures
 
-The package has 45 procedures in the namespace `algebra`, one for each function of the root entry with JSON inputs and a JSON output. It also has 7 procedures in the namespace `algebra.clock`, from the entry `/clock`. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 73 procedures in the namespace `algebra`, one for each function of the root entry with JSON inputs and a JSON output. It also has 29 procedures in the namespace `algebra.clock`, from the entry `/clock`. The entries `/availability`, `/cron` and `/opening-hours` give 7 procedures. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 - A parameter of the type `KnobValues` is a sub-program: one call of a pure procedure that gives the value of a knob from its name.
 - `overValues` gives a `KnobValues`, which is a function. Its procedure also takes the input `name` of that function, and gives the value of the knob.
 - The models of the kernel, for example `netemPacketTime` and `oomBadness`, take numbers and plain records, and give numbers.
-- The procedures `algebra.clock.*` calculate civil time. `localTime` gives the wall-clock time of an instant in an IANA time zone. `instantsOf` is its inverse. `inWindow` and `nextBoundary` examine a daily window, also across midnight.
+- The procedures `algebra.clock.*` calculate civil time. `localTime` gives the wall-clock time of an instant in an IANA time zone. `instantsOf` is its inverse. `inWindow` and `nextBoundary` examine a daily window, also across midnight. `inSchedule` and `nextScheduleBoundary` examine a schedule with weekdays, dates and holidays.
+- `algebra.cron.parseCron` reads a cron expression into data. `algebra.cron.nextFire` gives its next fire time in a time zone.
+- `algebra.openingHours.parseOpeningHours` reads the `opening_hours` text of OpenStreetMap into a schedule of `algebra.clock.*`.
+- `algebra.availability.sendChance` gives the chance that copies with shared causes send in time.
+- The models of a network give each step of a packet. `algebra.netfilterPath` gives its path through the rules of a host, and `algebra.ringSchedule` gives its wait in the queue of a card.
 
-`algebraManifest` and `algebraClockManifest` give the names, the schemas and the effects of each procedure.
+`algebraManifest`, `algebraAvailabilityManifest`, `algebraClockManifest`, `algebraCronManifest` and `algebraOpeningHoursManifest` give the names, the schemas and the effects of each procedure.
 
 ## Example
 
@@ -40,11 +44,13 @@ const value = await outputValue(output);
 
 ## The functions with no procedure
 
-9 functions of the library have no procedure. The manifests give each with its reason:
+11 functions of the library have no procedure. The manifests give each with its reason:
 
 | Functions | Reason | The cause |
 | --- | --- | --- |
 | `runMachine` | `input-not-json` | The option `clock` is an object with methods. A clock reads the time, so it is not pure. |
+| `recordTrace` | `output-not-json` | The result is a recorder of a running object, with methods. |
+| `watchFields` | `function-parameter` | It changes the fields of a live object, and it tells each write to a function. |
 | `delay`, `frameClock` | `input-not-json` | The input is a clock, an object with methods. |
 | `unrefClock` | `overload` | The input and the result are a clock. |
 | `isFrameClock` | `overlay` | The input is a clock. A clock that went through JSON has no method, so the result is always `false`. |

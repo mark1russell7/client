@@ -271,6 +271,143 @@
       "feature"
     ]
   },
+  "cue.cueEvalArgs": {
+    "type": "object",
+    "properties": {
+      "files": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The names of the CUE files, from `cueFiles`."
+      },
+      "target": {
+        "type": "string",
+        "enum": [
+          "ignore",
+          "package"
+        ],
+        "description": "The output of CUE that the command gives: `package` or `ignore`."
+      }
+    },
+    "required": [
+      "files",
+      "target"
+    ],
+    "additionalProperties": false
+  },
+  "cue.cueFileOf": {
+    "type": "object",
+    "properties": {
+      "feature": {
+        "type": "string",
+        "description": "The name of a feature, for example `vite-react`."
+      },
+      "target": {
+        "type": "string",
+        "enum": [
+          "ignore",
+          "package"
+        ],
+        "description": "The output of CUE that the file is for: `package` or `ignore`."
+      }
+    },
+    "required": [
+      "feature",
+      "target"
+    ],
+    "additionalProperties": false
+  },
+  "cue.cueFiles": {
+    "type": "object",
+    "properties": {
+      "resolvedFeatures": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The names of the features, with all the features that they need."
+      },
+      "target": {
+        "type": "string",
+        "enum": [
+          "ignore",
+          "package"
+        ],
+        "description": "The output of CUE that the files are for: `package` or `ignore`."
+      },
+      "has": {
+        "type": "object",
+        "properties": {
+          "$proc": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "input": {},
+          "$when": {
+            "type": "string",
+            "const": "$never"
+          }
+        },
+        "required": [
+          "$proc"
+        ],
+        "additionalProperties": {},
+        "x-procedures-program": {
+          "params": [
+            "file"
+          ],
+          "inputs": [
+            {
+              "type": "string"
+            }
+          ],
+          "output": {
+            "type": "boolean"
+          }
+        },
+        "description": "The function that tells if the folder of the target has a file."
+      }
+    },
+    "required": [
+      "resolvedFeatures",
+      "target",
+      "has"
+    ],
+    "additionalProperties": false
+  },
+  "cue.dependenciesJsonText": {
+    "type": "object",
+    "properties": {
+      "dependencies": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The names of the features that the project asks for."
+      }
+    },
+    "required": [
+      "dependencies"
+    ],
+    "additionalProperties": false
+  },
+  "cue.featureToFieldName": {
+    "type": "object",
+    "properties": {
+      "feature": {
+        "type": "string",
+        "description": "The name of a feature, for example `vite-react`."
+      }
+    },
+    "required": [
+      "feature"
+    ],
+    "additionalProperties": false
+  },
   "cue.generate": {
     "type": "object",
     "properties": {
@@ -279,6 +416,119 @@
         "type": "string"
       }
     }
+  },
+  "cue.generateFiles": {
+    "type": "object",
+    "properties": {
+      "resolvedFeatures": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The names of the features, with all the features that they need."
+      },
+      "cue": {
+        "type": "object",
+        "properties": {
+          "packageJson": {
+            "type": "object",
+            "properties": {
+              "$schema": {
+                "type": "string",
+                "description": "The address of the JSON Schema of the file. An editor uses it to check the file."
+              },
+              "name": {
+                "type": "string",
+                "description": "The name of the package."
+              },
+              "version": {
+                "type": "string",
+                "description": "The version of the package, as `MAJOR.MINOR.PATCH`."
+              }
+            },
+            "additionalProperties": {},
+            "description": "The `package.json` that CUE gave (`output`)."
+          },
+          "patterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The patterns of the `.gitignore` that CUE gave (`patterns`)."
+          }
+        },
+        "required": [
+          "packageJson",
+          "patterns"
+        ],
+        "additionalProperties": {},
+        "description": "The output of CUE for the features."
+      },
+      "existingPkg": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "$schema": {
+                "type": "string",
+                "description": "The address of the JSON Schema of the file. An editor uses it to check the file."
+              },
+              "name": {
+                "type": "string",
+                "description": "The name of the package."
+              },
+              "version": {
+                "type": "string",
+                "description": "The version of the package, as `MAJOR.MINOR.PATCH`."
+              }
+            },
+            "additionalProperties": {}
+          }
+        ],
+        "description": "The `package.json` of the project, or null when the project has none."
+      }
+    },
+    "required": [
+      "resolvedFeatures",
+      "cue",
+      "existingPkg"
+    ],
+    "additionalProperties": false
+  },
+  "cue.generateTsconfigFiles": {
+    "type": "object",
+    "properties": {
+      "resolvedFeatures": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The names of the features, with all the features that they need."
+      }
+    },
+    "required": [
+      "resolvedFeatures"
+    ],
+    "additionalProperties": false
+  },
+  "cue.gitignoreText": {
+    "type": "object",
+    "properties": {
+      "patterns": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The patterns of the `.gitignore`, one for each line."
+      }
+    },
+    "required": [
+      "patterns"
+    ],
+    "additionalProperties": false
   },
   "cue.init": {
     "type": "object",
@@ -299,6 +549,122 @@
       }
     }
   },
+  "cue.mergePackageJson": {
+    "type": "object",
+    "properties": {
+      "generated": {
+        "type": "object",
+        "properties": {
+          "$schema": {
+            "type": "string",
+            "description": "The address of the JSON Schema of the file. An editor uses it to check the file."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the package."
+          },
+          "version": {
+            "type": "string",
+            "description": "The version of the package, as `MAJOR.MINOR.PATCH`."
+          }
+        },
+        "additionalProperties": {},
+        "description": "The `package.json` that CUE gave."
+      },
+      "existingPkg": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "$schema": {
+                "type": "string",
+                "description": "The address of the JSON Schema of the file. An editor uses it to check the file."
+              },
+              "name": {
+                "type": "string",
+                "description": "The name of the package."
+              },
+              "version": {
+                "type": "string",
+                "description": "The version of the package, as `MAJOR.MINOR.PATCH`."
+              }
+            },
+            "additionalProperties": {}
+          }
+        ],
+        "description": "The `package.json` of the project, or null when the project has none."
+      }
+    },
+    "required": [
+      "generated",
+      "existingPkg"
+    ],
+    "additionalProperties": false
+  },
+  "cue.presetFeatures": {
+    "type": "object",
+    "properties": {
+      "preset": {
+        "type": "string",
+        "description": "The name of the preset, for example `lib`."
+      },
+      "manifest": {
+        "type": "object",
+        "properties": {
+          "features": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "dependencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The names of the other features that this feature needs."
+                }
+              },
+              "required": [
+                "dependencies"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "The features, by name."
+          },
+          "presets": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "The presets, by name. Each preset is the list of its features."
+          }
+        },
+        "required": [
+          "features",
+          "presets"
+        ],
+        "additionalProperties": {},
+        "description": "The content of `features.json`. The default is the file of the package."
+      }
+    },
+    "required": [
+      "preset"
+    ],
+    "additionalProperties": false
+  },
+  "cue.readFeatures": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
   "cue.remove": {
     "type": "object",
     "properties": {
@@ -314,6 +680,107 @@
     "required": [
       "feature"
     ]
+  },
+  "cue.resolveFeatures": {
+    "type": "object",
+    "properties": {
+      "requested": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The names of the features that the project asks for."
+      },
+      "manifest": {
+        "type": "object",
+        "properties": {
+          "features": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "dependencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The names of the other features that this feature needs."
+                }
+              },
+              "required": [
+                "dependencies"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "The features, by name."
+          },
+          "presets": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "The presets, by name. Each preset is the list of its features."
+          }
+        },
+        "required": [
+          "features",
+          "presets"
+        ],
+        "additionalProperties": {},
+        "description": "The content of `features.json`: the features and the presets."
+      }
+    },
+    "required": [
+      "requested",
+      "manifest"
+    ],
+    "additionalProperties": false
+  },
+  "cue.tsconfigPresetOf": {
+    "type": "object",
+    "properties": {
+      "resolvedFeatures": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The names of the features, with all the features that they need."
+      }
+    },
+    "required": [
+      "resolvedFeatures"
+    ],
+    "additionalProperties": false
+  },
+  "cue.tsconfigPresetPath": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "enum": [
+          "base",
+          "cjs",
+          "esm",
+          "lib",
+          "node",
+          "node-cjs",
+          "react",
+          "test",
+          "ts",
+          "vite"
+        ],
+        "description": "The name of the tsconfig preset, for example `lib`."
+      }
+    },
+    "required": [
+      "name"
+    ],
+    "additionalProperties": false
   },
   "cue.validate": {
     "type": "object",
@@ -3022,11 +3489,6 @@
         "type": "string",
         "pattern": "^(?:[^*]+\\*?|\\*)$",
         "description": "The event names: one name, or a prefix with a last *, for example deploy.*"
-      },
-      "order": {
-        "description": "An attribute key: the events with the largest numbers of the key first, each with its number in rank (default: the newest first)",
-        "pattern": "^[^\"]+$",
-        "type": "string"
       },
       "distinct": {
         "description": "An attribute key: only the newest event of each name and each value of the key",

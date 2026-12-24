@@ -49,6 +49,176 @@
         "kind": "object-input",
         "reason": "The input options is an object with the method pages. JSON cannot carry it."
       }
+    },
+    "@mark1russell7/site-pages/chrome": {
+      "applyTheme": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "byId": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "copyText": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "copyToClipboard": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "currentTheme": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "followHash": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "h": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "nextTheme": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "setThemeAttribute": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "setupTheme": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "showBuild": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "svg": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      },
+      "watchOffline": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      }
+    },
+    "@mark1russell7/site-pages/explorer": {
+      "mountExplorer": {
+        "item": "browser-parts",
+        "reason": "It reads or changes the document of a browser page. A host of procedures has no document."
+      }
+    },
+    "@mark1russell7/site-pages/offline": {
+      "siteOffline": {
+        "kind": "object-output",
+        "reason": "The plugin of Vite is an object with methods."
+      }
+    },
+    "@mark1russell7/site-pages/vite": {
+      "commitTime": {
+        "item": "program-argument-inputs",
+        "reason": "It gives a variable of its input to git as an argument, and an argument that starts with two dashes is an option of git."
+      },
+      "rehypeScrollCue": {
+        "item": "changes-in-place",
+        "reason": "It changes the tree of its input in place, and it gives no result. A call through JSON changes only a copy."
+      },
+      "siteKpi": {
+        "kind": "object-output",
+        "reason": "The plugin of Vite is an object with methods."
+      },
+      "siteShell": {
+        "kind": "object-output",
+        "reason": "The plugin of Vite is an object with methods."
+      },
+      "siteStamps": {
+        "kind": "object-output",
+        "reason": "The plugin of Vite is an object with methods."
+      }
+    },
+    "@mark1russell7/site-pages/react": {
+      "Callout": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "ContentRegistryProvider": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "PageFooter": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "PreferenceStoreProvider": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "SectionSidebar": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "SiteLinkProvider": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "Tab": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "TableOfContents": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "Tabs": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "ThemeProvider": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "ThemeToggle": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "createBrowserPreferenceStore": {
+        "kind": "object-output",
+        "reason": "The store is an object with the methods get and set."
+      },
+      "createContentRegistry": {
+        "kind": "callback",
+        "reason": "Each entry of its input has the function load, which gives the module of a page."
+      },
+      "createMemoryPreferenceStore": {
+        "kind": "object-output",
+        "reason": "The store is an object with the methods get and set."
+      },
+      "useContentRegistry": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "usePreferenceStore": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "useSiteLinks": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "useStoredFlag": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "useTheme": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      },
+      "useThemeColors": {
+        "item": "browser-parts",
+        "reason": "It is a component or a hook of React. It works only in the render of a page."
+      }
     }
   }
 }

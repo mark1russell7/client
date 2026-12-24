@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/conventions 0.69.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/conventions 0.69.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/conventions",
-  "version": "0.69.0",
+  "version": "0.69.1",
   "entry": ".",
   "namespace": [
     "conventions"
@@ -1173,6 +1173,29 @@ export const manifest: ExportsManifest = {
           "description": "The private patterns, from `privatePatterns`."
         }
       }
+    },
+    "RawLoop": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "number",
+          "description": "The line, from 1."
+        },
+        "kind": {
+          "$ref": "#/$defs/RawLoopKind"
+        }
+      },
+      "required": [
+        "line",
+        "kind"
+      ]
+    },
+    "RawLoopKind": {
+      "enum": [
+        "await-timer",
+        "interval",
+        "timeout-again"
+      ]
     },
     "RepoRef": {
       "type": "object",
@@ -4050,6 +4073,36 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "maskText",
+      "path": [
+        "conventions",
+        "maskText"
+      ],
+      "description": "This function gives the text with each comment and the content of each string, template and regular expression replaced by spaces. Each line break stays, so each offset and each line keep their place.",
+      "params": [
+        "text"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "matchesAny",
       "path": [
         "conventions",
@@ -5661,6 +5714,82 @@ export const manifest: ExportsManifest = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/Break"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "rawLoopBreaks",
+      "path": [
+        "conventions",
+        "rawLoopBreaks"
+      ],
+      "description": "This function gives the breaks of one source file of a server package. A break is a raw loop with no valid marker. A marker with no reason, no end, an end that is past, or no loop is a break too.",
+      "params": [
+        "file",
+        "text",
+        "today"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "text",
+          "today"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Break"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "rawLoops",
+      "path": [
+        "conventions",
+        "rawLoops"
+      ],
+      "description": "This function gives each raw loop of a source text, by its line, in the order of the lines.",
+      "params": [
+        "text"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RawLoop"
         }
       },
       "effects": {
@@ -7678,7 +7807,7 @@ export const manifest: ExportsManifest = {
     "classes": [
       "PrivateNameListError"
     ],
-    "values": 114,
-    "types": 74
+    "values": 115,
+    "types": 76
   }
 };
