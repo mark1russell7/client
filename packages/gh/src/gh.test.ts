@@ -102,7 +102,7 @@ describe("the gh procedures (R42)", () => {
   it("declare the effects and the call of shell.run of each procedure", () => {
     const { registry } = fake();
     const all = registry.getAll().filter((procedure) => procedure.path[0] === "gh");
-    expect(all).toHaveLength(22);
+    expect(all).toHaveLength(24);
     // gh.pr.ref is a pure function of its input: no effect, and no call of shell.run
     const pure = all.filter((procedure) => (procedure.metadata as { calls?: string[] }).calls === undefined);
     expect(pure.map((procedure) => procedure.path.join("."))).toEqual(["gh.pr.ref"]);

@@ -7,6 +7,7 @@
 
 import type { CommitPull, CommitPullsRead, MergeableRead } from "./late-reads.js";
 import type { PullCommit } from "./states.js";
+import type { LoggedTestFile } from "./test-log.js";
 import type { PullRefForm, PullTextRef } from "./pull-ref.js";
 
 /** The fields of each gh procedure. */
@@ -214,6 +215,44 @@ export interface GhRunWaitingOutput {
   waiting: Array<{ run: number; status: string }>;
   /** The reason to hold a merge. Absent when no run waits */
   hold?: string;
+}
+
+export interface GhRunTestsInput extends GhCommonInput {
+  /** The id of the run */
+  run: number;
+  /** Only the jobs with this text in their name */
+  name?: string | undefined;
+}
+export interface GhRunTestJob {
+  job: number;
+  name: string;
+  conclusion: string | null;
+  /** False when GitHub has no log of the job */
+  read: boolean;
+  /** The count of the test files in the log */
+  files: number;
+  /** The sum of the times of the test files */
+  seconds: number;
+}
+export interface GhRunTestFile extends LoggedTestFile {
+  /** The id of the job that ran the file */
+  readonly job: number;
+}
+export interface GhRunTestsOutput {
+  run: number;
+  jobs: GhRunTestJob[];
+  files: GhRunTestFile[];
+}
+
+export interface GhRunMergedInput extends GhCommonInput {
+  /** The number of the merged pull request */
+  pr: number;
+}
+export interface GhRunMergedOutput {
+  pr: number;
+  runs: Array<{ run: number; workflow: string; branch: string; event: string; status: string; url: string }>;
+  /** The count of the commits that the call did not compare. With 0, the list is complete */
+  unread: number;
 }
 
 export interface GhRunLogInput extends GhCommonInput {

@@ -32,6 +32,7 @@ gitDirsOf: dist/procedures/git/files.d.ts#gitDirsOf
 gitFetch: dist/procedures/git/fetch.d.ts#gitFetch
 gitInit: dist/procedures/git/init.d.ts#gitInit
 gitJoinCheck: dist/procedures/git/join/check.d.ts#gitJoinCheck
+gitJoinMake: dist/procedures/git/join/make.d.ts#gitJoinMake
 gitLog: dist/procedures/git/log.d.ts#gitLog
 gitMerge: dist/procedures/git/merge.d.ts#gitMerge
 gitMergeAbort: dist/procedures/git/merge/abort.d.ts#gitMergeAbort
@@ -128,6 +129,17 @@ probeMerge: dist/merge-probe.d.ts#probeMerge
 pullRef: dist/merge-probe.d.ts#pullRef
 reasonOf: dist/merge-probe.d.ts#reasonOf
 
+## ./join-branches (dist/join-branches.d.ts): names
+
+BranchJoin: dist/join-branches.d.ts#BranchJoin
+BranchJoinResult: dist/join-branches.d.ts#BranchJoinResult
+BranchToJoin: dist/join-branches.d.ts#BranchToJoin
+JOIN_BRANCHES_ATTRIBUTES: dist/join-branches.d.ts#JOIN_BRANCHES_ATTRIBUTES
+JOIN_BRANCHES_COUNTER: dist/join-branches.d.ts#JOIN_BRANCHES_COUNTER
+JOIN_BRANCHES_SCOPE: dist/join-branches.d.ts#JOIN_BRANCHES_SCOPE
+JoinedBranch: dist/join-branches.d.ts#JoinedBranch
+joinBranches: dist/join-branches.d.ts#joinBranches
+
 ## ./join-check (dist/join-check.d.ts): names
 
 COMMIT_MARK: dist/join-check.d.ts#COMMIT_MARK
@@ -215,6 +227,60 @@ gitModule: dist/module.d.ts#gitModule
 registerGitProcedures: dist/module.d.ts#registerGitProcedures
 
 ## Declarations
+
+### dist/join-branches.d.ts#BranchJoin
+export interface BranchJoin {
+    readonly base: string;
+    readonly members: readonly BranchToJoin[];
+    readonly branch?: string | undefined;
+}
+
+### dist/join-branches.d.ts#BranchJoinResult
+export interface BranchJoinResult {
+    base: string;
+    head: string;
+    branch: string | null;
+    members: JoinedBranch[];
+    left: number;
+}
+
+### dist/join-branches.d.ts#BranchToJoin
+export interface BranchToJoin {
+    readonly head: string;
+    readonly name?: string | undefined;
+}
+
+### dist/join-branches.d.ts#JOIN_BRANCHES_ATTRIBUTES
+export declare const JOIN_BRANCHES_ATTRIBUTES: {
+    readonly outcome: "procedure.git.join_branches.outcome";
+    readonly members: "procedure.git.join_branches.members";
+    readonly left: "procedure.git.join_branches.left";
+    readonly conflicts: "procedure.git.join_branches.conflicts";
+    readonly errorType: "error.type";
+};
+
+### dist/join-branches.d.ts#JOIN_BRANCHES_COUNTER
+export declare const JOIN_BRANCHES_COUNTER = "procedure.git.join_branches.merged";
+
+### dist/join-branches.d.ts#JOIN_BRANCHES_SCOPE
+export declare const JOIN_BRANCHES_SCOPE = "@procedures/git/join-branches";
+
+### dist/join-branches.d.ts#JoinedBranch
+export type JoinedBranch = {
+    name: string;
+    head: string;
+} & ({
+    outcome: "joined";
+    commit: string;
+} | {
+    outcome: "present";
+} | {
+    outcome: "conflict";
+    conflicts: string[];
+});
+
+### dist/join-branches.d.ts#joinBranches
+export declare function joinBranches(input: BranchJoin, run?: GitRunOptions): Promise<BranchJoinResult>;
 
 ### dist/join-check.d.ts#COMMIT_MARK
 export declare const COMMIT_MARK = "\u0001commit ";
@@ -638,6 +704,9 @@ export declare function gitInit(input: GitInitInput, ctx?: GitContext): Promise<
 
 ### dist/procedures/git/join/check.d.ts#gitJoinCheck
 export declare function gitJoinCheck(input: GitJoinCheckInput, ctx?: GitContext): Promise<GitJoinCheckOutput>;
+
+### dist/procedures/git/join/make.d.ts#gitJoinMake
+export declare function gitJoinMake(input: GitJoinMakeInput, ctx?: GitContext): Promise<GitJoinMakeOutput>;
 
 ### dist/procedures/git/log.d.ts#gitLog
 export declare function gitLog(input: GitLogInput, ctx?: GitContext): Promise<GitLogOutput>;

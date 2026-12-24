@@ -47,6 +47,11 @@
       "import": "./dist/job-log.js",
       "default": "./dist/job-log.js"
     },
+    "./test-log": {
+      "types": "./dist/test-log.d.ts",
+      "import": "./dist/test-log.js",
+      "default": "./dist/test-log.js"
+    },
     "./pull-ref": {
       "types": "./dist/pull-ref.d.ts",
       "import": "./dist/pull-ref.js",

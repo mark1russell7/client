@@ -15,8 +15,9 @@
  * registers no procedures. The procedure of the check is `git.join.check`.
  */
 
-import { metrics, SpanKind, SpanStatusCode, trace, type Span } from "@opentelemetry/api";
+import { metrics } from "@opentelemetry/api";
 import { readObjects } from "./objects.js";
+import { tracedStep } from "./traced-step.js";
 import { commitOf } from "./procedures/git/refs.js";
 import { git, GitError, gitTry, type GitRunOptions } from "./procedures/git/run.js";
 
@@ -348,20 +349,8 @@ async function examine(member: JoinMember, trees: Trees, run: GitRunOptions): Pr
   return { ...known, ...content, removals, holds: [...(joined ? [] : [`the head ${head.slice(0, 10)} is no ancestor of the join ${join.slice(0, 10)}`]), ...contentHolds(content, removals, limits)] };
 }
 
-/** This function runs a step in a span. A failure gives the span the outcome `failed` and the class of the error, with no text of git. */
-async function traced<T>(name: string, step: (span: Span) => Promise<T>): Promise<T> {
-  return trace.getTracer(JOIN_CHECK_SCOPE).startActiveSpan(name, { kind: SpanKind.INTERNAL }, async (span) => {
-    try {
-      return await step(span);
-    } catch (error) {
-      span.setAttributes({ [JOIN_CHECK_ATTRIBUTES.outcome]: "failed", [JOIN_CHECK_ATTRIBUTES.errorType]: error instanceof Error ? error.name : "unknown" });
-      span.setStatus({ code: SpanStatusCode.ERROR });
-      throw error;
-    } finally {
-      span.end();
-    }
-  });
-}
+/** The spans of the check */
+const STEPS = { scope: JOIN_CHECK_SCOPE, outcome: JOIN_CHECK_ATTRIBUTES.outcome } as const;
 
 const outcomeOf = (held: number): string => (held > 0 ? "held" : "passed");
 
@@ -377,7 +366,7 @@ const outcomeOf = (held: number): string => (held > 0 ? "held" : "passed");
  * ```
  */
 export async function checkJoin(check: JoinCheck, run: GitRunOptions = {}): Promise<JoinCheckResult> {
-  return traced("git.join_check", async (span) => {
+  return tracedStep(STEPS, "git.join_check", async (span) => {
     const target = await commitOf(check.target, run);
     const top = { ...run, cwd: (await git(["rev-parse", "--show-cdup"], run)).trim() === "" ? run.cwd : (await git(["rev-parse", "--show-toplevel"], run)).trim() };
     const trees: Trees = {
@@ -390,7 +379,7 @@ export async function checkJoin(check: JoinCheck, run: GitRunOptions = {}): Prom
     const members: JoinMemberCheck[] = [];
     for (const member of check.members) {
       members.push(
-        await traced("git.join_check.member", async (child) => {
+        await tracedStep(STEPS, "git.join_check.member", async (child) => {
           const answer = await examine(member, trees, top);
           const outcome = outcomeOf(answer.holds.length);
           child.setAttributes({ [JOIN_CHECK_ATTRIBUTES.outcome]: outcome, [JOIN_CHECK_ATTRIBUTES.added]: answer.added, [JOIN_CHECK_ATTRIBUTES.missing]: answer.missing });

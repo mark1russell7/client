@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod";
+import type { BranchJoinResult } from "./join-branches.js";
 import type { JoinCheckResult } from "./join-check.js";
 
 // =============================================================================
@@ -1293,6 +1294,44 @@ export const GitMergeProbeOutputSchema: z.ZodType<GitMergeProbeOutput> = z.discr
     conflicts: z.array(z.string()).describe("The files with conflicts"),
   }),
 ]);
+
+export const GitJoinMakeInputSchema: z.ZodObject<{
+  base: z.ZodString;
+  members: z.ZodArray<z.ZodObject<{ head: z.ZodString; name: z.ZodOptional<z.ZodString> }>>;
+  branch: z.ZodOptional<z.ZodString>;
+  cwd: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  base: z.string().min(1).describe("The commit or the ref that the join starts from, for example origin/main"),
+  members: z
+    .array(
+      z.object({
+        head: z.string().min(1).describe("The commit or the ref of the head of the branch"),
+        name: z.string().min(1).optional().describe("The name of the branch in the answer and in the merge commit (default: head)"),
+      }),
+    )
+    .min(1)
+    .describe("The branches to join, in the order of their merges"),
+  branch: z.string().min(1).optional().describe("The short name of the new branch. With no name, the join is a commit that no branch has"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export type GitJoinMakeInput = z.infer<typeof GitJoinMakeInputSchema>;
+
+export type GitJoinMakeOutput = BranchJoinResult;
+
+export const GitJoinMakeOutputSchema: z.ZodType<GitJoinMakeOutput> = z.looseObject({
+  base: z.string().describe("The hash of the base"),
+  head: z.string().describe("The hash of the join. It is the base when no branch merged"),
+  branch: z.string().nullable().describe("The new branch, or null when the call made none"),
+  members: z.array(
+    z.discriminatedUnion("outcome", [
+      z.looseObject({ name: z.string(), head: z.string(), outcome: z.literal("joined"), commit: z.string().describe("The hash of the merge commit") }),
+      z.looseObject({ name: z.string(), head: z.string(), outcome: z.literal("present").describe("The join has the commits of the branch already") }),
+      z.looseObject({ name: z.string(), head: z.string(), outcome: z.literal("conflict"), conflicts: z.array(z.string()).describe("The files with a conflict") }),
+    ]),
+  ),
+  left: z.number().describe("The count of the branches that stay out"),
+});
 
 export const GitJoinCheckInputSchema: z.ZodObject<{
   target: z.ZodString;

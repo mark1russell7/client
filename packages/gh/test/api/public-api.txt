@@ -85,8 +85,14 @@ GhRunLogInput: dist/types.d.ts#GhRunLogInput
 GhRunLogLine: dist/types.d.ts#GhRunLogLine
 GhRunLogOutput: dist/types.d.ts#GhRunLogOutput
 GhRunLogStep: dist/types.d.ts#GhRunLogStep
+GhRunMergedInput: dist/types.d.ts#GhRunMergedInput
+GhRunMergedOutput: dist/types.d.ts#GhRunMergedOutput
 GhRunRerunInput: dist/types.d.ts#GhRunRerunInput
 GhRunRerunOutput: dist/types.d.ts#GhRunRerunOutput
+GhRunTestFile: dist/types.d.ts#GhRunTestFile
+GhRunTestJob: dist/types.d.ts#GhRunTestJob
+GhRunTestsInput: dist/types.d.ts#GhRunTestsInput
+GhRunTestsOutput: dist/types.d.ts#GhRunTestsOutput
 GhRunViewInput: dist/types.d.ts#GhRunViewInput
 GhRunViewOutput: dist/types.d.ts#GhRunViewOutput
 GhRunWaitingInput: dist/types.d.ts#GhRunWaitingInput
@@ -104,6 +110,7 @@ LONGEST_RATE_WAIT_MS: dist/rest.d.ts#LONGEST_RATE_WAIT_MS
 LateGet: dist/late-reads.d.ts#LateGet
 LateReadIo: dist/late-reads.d.ts#LateReadIo
 LateReadPolicy: dist/late-reads.d.ts#LateReadPolicy
+LoggedTestFile: dist/test-log.d.ts#LoggedTestFile
 MergeableRead: dist/late-reads.d.ts#MergeableRead
 MergeableState: dist/late-reads.d.ts#MergeableState
 PULL_COMMITS_MAX: dist/states.d.ts#PULL_COMMITS_MAX
@@ -132,6 +139,7 @@ RestRequest: dist/rest.d.ts#RestRequest
 RestTransport: dist/rest.d.ts#RestTransport
 STATES_BATCH: dist/states.d.ts#STATES_BATCH
 StatesQuery: dist/states.d.ts#StatesQuery
+TestLogOptions: dist/test-log.d.ts#TestLogOptions
 accountRepositoriesList: dist/lists.d.ts#accountRepositoriesList
 backstopAction: dist/behind-merge.d.ts#backstopAction
 baseAgeHours: dist/behind-merge.d.ts#baseAgeHours
@@ -194,6 +202,8 @@ registerGhProcedures: dist/module.d.ts#registerGhProcedures
 repositoryInstallationRequest: dist/app-token.d.ts#repositoryInstallationRequest
 restBehindMergeGet: dist/behind-merge.d.ts#restBehindMergeGet
 stampOf: dist/job-log.d.ts#stampOf
+testFileOfLine: dist/test-log.d.ts#testFileOfLine
+testFilesOfLog: dist/test-log.d.ts#testFilesOfLog
 usageAmounts: dist/billing.d.ts#usageAmounts
 usageAmountsBy: dist/billing.d.ts#usageAmountsBy
 usageDay: dist/billing.d.ts#usageDay
@@ -243,6 +253,13 @@ jobLogSteps: dist/job-log.d.ts#jobLogSteps
 logLineText: dist/job-log.d.ts#logLineText
 outputLines: dist/job-log.d.ts#outputLines
 stampOf: dist/job-log.d.ts#stampOf
+
+## ./test-log (dist/test-log.d.ts): names
+
+LoggedTestFile: dist/test-log.d.ts#LoggedTestFile
+TestLogOptions: dist/test-log.d.ts#TestLogOptions
+testFileOfLine: dist/test-log.d.ts#testFileOfLine
+testFilesOfLog: dist/test-log.d.ts#testFilesOfLog
 
 ## ./pull-ref (dist/pull-ref.d.ts): names
 
@@ -1420,6 +1437,25 @@ export declare function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery;
 ### dist/states.d.ts#readPullCommits
 export declare function readPullCommits(pulls: readonly PullRef[], send: (query: string) => Promise<unknown>, last?: number): Promise<Map<string, PullCommits | "missing" | null>>;
 
+### dist/test-log.d.ts#LoggedTestFile
+export interface LoggedTestFile {
+    readonly file: string;
+    readonly seconds: number;
+    readonly tests: number | null;
+    readonly failed: boolean;
+}
+
+### dist/test-log.d.ts#TestLogOptions
+export interface TestLogOptions {
+    readonly patterns?: readonly RegExp[] | undefined;
+}
+
+### dist/test-log.d.ts#testFileOfLine
+export declare function testFileOfLine(line: string, { patterns }?: TestLogOptions): LoggedTestFile | null;
+
+### dist/test-log.d.ts#testFilesOfLog
+export declare function testFilesOfLog(lines: Iterable<string>, options?: TestLogOptions): LoggedTestFile[];
+
 ### dist/time-zone.d.ts#ChildEnv
 export type ChildEnv = Record<string, string | undefined>;
 
@@ -1673,6 +1709,25 @@ export interface GhRunLogStep {
     seconds: number | null;
 }
 
+### dist/types.d.ts#GhRunMergedInput
+export interface GhRunMergedInput extends GhCommonInput {
+    pr: number;
+}
+
+### dist/types.d.ts#GhRunMergedOutput
+export interface GhRunMergedOutput {
+    pr: number;
+    runs: Array<{
+        run: number;
+        workflow: string;
+        branch: string;
+        event: string;
+        status: string;
+        url: string;
+    }>;
+    unread: number;
+}
+
 ### dist/types.d.ts#GhRunRerunInput
 export interface GhRunRerunInput extends GhCommonInput {
     run: number;
@@ -1682,6 +1737,34 @@ export interface GhRunRerunInput extends GhCommonInput {
 ### dist/types.d.ts#GhRunRerunOutput
 export interface GhRunRerunOutput {
     run: number;
+}
+
+### dist/types.d.ts#GhRunTestFile
+export interface GhRunTestFile extends LoggedTestFile {
+    readonly job: number;
+}
+
+### dist/types.d.ts#GhRunTestJob
+export interface GhRunTestJob {
+    job: number;
+    name: string;
+    conclusion: string | null;
+    read: boolean;
+    files: number;
+    seconds: number;
+}
+
+### dist/types.d.ts#GhRunTestsInput
+export interface GhRunTestsInput extends GhCommonInput {
+    run: number;
+    name?: string | undefined;
+}
+
+### dist/types.d.ts#GhRunTestsOutput
+export interface GhRunTestsOutput {
+    run: number;
+    jobs: GhRunTestJob[];
+    files: GhRunTestFile[];
 }
 
 ### dist/types.d.ts#GhRunViewInput
