@@ -8,6 +8,7 @@
  * `fs.read.json`, so a root of the host confines it as it confines `lib.scan`.
  */
 
+import { stronglyConnectedComponents } from "@mark1russell7/collections/graph";
 import { join } from "node:path";
 import { buildLeveledDAG, type DAGNode } from "@procedures/dag";
 import type { ProcedureContext } from "@procedures/client";
@@ -31,60 +32,20 @@ interface FsReaddirOutput {
 }
 
 /**
- * The cycles of a graph: each strongly connected component with more than one node, and each
- * node with an edge to itself (Tarjan's algorithm). Each cycle and the list are in name order.
- * The search keeps its own stack, so a long chain of edges (the imports of a large source tree)
- * does not overflow the call stack.
+ * This function gives the cycles of a graph: each strongly connected component with more than one node, and each
+ * node with an edge to itself. Each cycle and the list are in name order. A target that is not in `names` is also a
+ * node. The search is `stronglyConnectedComponents` of `@mark1russell7/collections/graph`. It keeps its own stack, so
+ * a long chain of edges (the imports of a large source tree) does not overflow the call stack.
  */
 export function findCycles(names: readonly string[], edges: ReadonlyMap<string, readonly string[]>): string[][] {
-  let counter = 0;
-  const index = new Map<string, number>();
-  const low = new Map<string, number>();
-  const stack: string[] = [];
-  const onStack = new Set<string>();
-  const cycles: string[][] = [];
-  const open = (name: string): void => {
-    index.set(name, counter);
-    low.set(name, counter);
-    counter++;
-    stack.push(name);
-    onStack.add(name);
-  };
-  for (const start of names) {
-    if (index.has(start)) continue;
-    open(start);
-    // Each frame: a node, and the position of its next edge
-    const work: Array<{ name: string; next: number }> = [{ name: start, next: 0 }];
-    while (work.length > 0) {
-      const frame = work[work.length - 1]!;
-      const targets = edges.get(frame.name) ?? [];
-      if (frame.next < targets.length) {
-        const target = targets[frame.next++]!;
-        if (!index.has(target)) {
-          open(target);
-          work.push({ name: target, next: 0 });
-        } else if (onStack.has(target)) {
-          low.set(frame.name, Math.min(low.get(frame.name)!, index.get(target)!));
-        }
-        continue;
-      }
-      work.pop();
-      const parent = work[work.length - 1];
-      if (parent) low.set(parent.name, Math.min(low.get(parent.name)!, low.get(frame.name)!));
-      if (low.get(frame.name) === index.get(frame.name)) {
-        const component: string[] = [];
-        let member: string;
-        do {
-          member = stack.pop()!;
-          onStack.delete(member);
-          component.push(member);
-        } while (member !== frame.name);
-        const selfEdge = component.length === 1 && targets.includes(frame.name);
-        if (component.length > 1 || selfEdge) cycles.push(component.sort());
-      }
-    }
-  }
-  return cycles.sort((a, b) => a[0]!.localeCompare(b[0]!));
+  const targetsOf = (name: string): readonly string[] => edges.get(name) ?? [];
+  // A set gives the names that the loop adds too, so the loop finds each node that the names reach
+  const nodes = new Set(names);
+  for (const name of nodes) for (const target of targetsOf(name)) nodes.add(target);
+  return stronglyConnectedComponents(nodes, targetsOf)
+    .filter((component) => component.length > 1 || targetsOf(component[0]!).includes(component[0]!))
+    .map((component) => component.sort())
+    .sort((a, b) => a[0]!.localeCompare(b[0]!));
 }
 
 /**

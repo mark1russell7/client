@@ -88,7 +88,7 @@
     "@opentelemetry/sdk-trace": "^3.1.1"
   },
   "dependencies": {
-    "@mark1russell7/collections": "^0.12.6",
+    "@mark1russell7/collections": "^0.13.3",
     "@procedures/client": "workspace:*",
     "@procedures/compiler": "workspace:*",
     "zod": "^4.6.5"

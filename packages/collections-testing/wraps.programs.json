@@ -1,16 +1,16 @@
 {
   "programs": [
     {
-      "name": "median-of-a-sample-in-any-order",
-      "description": "A metamorphic check: the median of a sample does not change when the order of the sample changes. statistics gives the two medians, and collections.testing compares them.",
+      "name": "text-of-a-median",
+      "description": "The text of a result for a message. statistics gives the median, and collections.testing gives its text.",
       "program": {
         "$proc": [
           "collections",
           "testing",
-          "deepEqual"
+          "show"
         ],
         "input": {
-          "actual": {
+          "value": {
             "$proc": [
               "statistics",
               "median"
@@ -27,28 +27,10 @@
                 6
               ]
             }
-          },
-          "expected": {
-            "$proc": [
-              "statistics",
-              "median"
-            ],
-            "input": {
-              "values": [
-                9,
-                6,
-                5,
-                4,
-                3,
-                2,
-                1,
-                1
-              ]
-            }
           }
         }
       },
-      "result": true
+      "result": "3.5"
     }
   ]
 }

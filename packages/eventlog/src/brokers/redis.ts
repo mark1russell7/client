@@ -10,6 +10,7 @@
  *   before the answer. The connection reads the two settings, and then the durability is `sync`. Each other setting is `memory`.
  */
 
+import { chunk } from "@mark1russell7/collections";
 import { type Broker, type BrokerRecord, type BrokerTopic } from "../broker.js";
 import { type SwitchValueId } from "../options.js";
 import { BrokerError, logName, openWire, type BrokerAddress, type WireSession } from "./wire.js";
@@ -222,8 +223,8 @@ export async function connectRedis(address: BrokerAddress): Promise<Broker> {
           });
         },
         async remove(gone) {
-          for (let start = 0; start < gone.length; start += MOST_REMOVED) {
-            await command("EVAL", REMOVE_SCRIPT, 2, stream, keys, ...gone.slice(start, start + MOST_REMOVED).flatMap(({ position, key }) => [position, key]));
+          for (const part of chunk(gone, MOST_REMOVED)) {
+            await command("EVAL", REMOVE_SCRIPT, 2, stream, keys, ...part.flatMap(({ position, key }) => [position, key]));
           }
         },
         head: async () => Number((await command("GET", counter)) ?? 0),

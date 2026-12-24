@@ -36,20 +36,18 @@ function messageOf(check: () => void): string | undefined {
 }
 
 describe("@procedures/collections-testing", () => {
-  it("compares two JSON values as the home compares them", async () => {
+  it("gives the text of a JSON value as the home gives it", async () => {
     await fc.assert(
-      fc.asyncProperty(json, json, async (actual, expected) => {
-        expect(await call("deepEqual", { actual, expected })).toBe(home.deepEqual(actual, expected));
-        expect(await call("deepEqual", { actual, expected: actual })).toBe(true);
-        expect(await call("show", { value: actual })).toBe(home.show(actual));
+      fc.asyncProperty(json, async (value) => {
+        expect(await call("show", { value })).toBe(home.show(value));
       }),
-      { seed: seedOf("collections-testing: deepEqual"), numRuns: RUNS },
+      { seed: seedOf("collections-testing: show"), numRuns: RUNS },
     );
   });
 
   it("gives the order of the keys no weight, and the order of the items of an array weight", async () => {
-    expect(await call("deepEqual", { actual: { a: 1, b: [1, 2] }, expected: { b: [1, 2], a: 1 } })).toBe(true);
-    expect(await call("deepEqual", { actual: [1, 2], expected: [2, 1] })).toBe(false);
+    await call("same", { actual: { a: 1, b: [1, 2] }, expected: { b: [1, 2], a: 1 }, what: "the keys" });
+    await expect(call("same", { actual: [1, 2], expected: [2, 1], what: "the items" })).rejects.toThrow("the items");
   });
 
   it("passes a check that holds, and fails a check that does not hold with the message of the home", async () => {
@@ -73,7 +71,7 @@ describe("@procedures/collections-testing", () => {
       expect(procedure.path.slice(0, 2)).toEqual(["collections", "testing"]);
       expect(procedure.effects ?? { reads: [], writes: [] }).toEqual({ reads: [], writes: [] });
     }
-    expect(collectionsTestingManifest.procedures.map(({ name }) => name).sort()).toEqual(expect.arrayContaining(["deepEqual", "holds", "same", "show"]));
+    expect(collectionsTestingManifest.procedures.map(({ name }) => name).sort()).toEqual(["holds", "same", "show"]);
   });
 });
 
@@ -98,11 +96,11 @@ describe("the telemetry of a call", () => {
     const interceptors = [tracingInterceptor({ onSpan: () => undefined })];
     const traced = async (name: string, input: unknown): Promise<unknown> =>
       outputValue(await invokePath(["collections", "testing", name], input, { registry, interceptors }));
-    expect(await traced("deepEqual", { actual: { key: SECRET }, expected: { key: SECRET } })).toBe(true);
+    await traced("same", { actual: { key: SECRET }, expected: { key: SECRET }, what: "the key" });
     expect(await traced("show", { value: [SECRET] })).toBe(home.show([SECRET]));
 
     const spans = (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/client" && span.kind === SpanKind.SERVER);
-    for (const name of ["deepEqual", "show"]) {
+    for (const name of ["same", "show"]) {
       const named = spans.filter((span) => span.name === `collections.testing.${name}`);
       expect(named).toHaveLength(1);
       expect(named[0]?.attributes["rpc.method"]).toBe(`collections.testing.${name}`);

@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/collections 0.12.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/collections 0.13.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/collections",
-  "version": "0.12.6",
+  "version": "0.13.3",
   "entry": "./testing",
   "namespace": [
     "collections",
@@ -12,38 +12,6 @@ export const manifest: ExportsManifest = {
   ],
   "$defs": {},
   "procedures": [
-    {
-      "name": "deepEqual",
-      "path": [
-        "collections",
-        "testing",
-        "deepEqual"
-      ],
-      "description": "This function compares two values deeply: JSON values, arrays, plain objects and maps. Two maps are equal when they have the same keys with equal values, in any order.",
-      "params": [
-        "actual",
-        "expected"
-      ],
-      "input": {
-        "type": "object",
-        "properties": {
-          "actual": {},
-          "expected": {}
-        },
-        "required": [
-          "actual",
-          "expected"
-        ],
-        "additionalProperties": false
-      },
-      "output": {
-        "type": "boolean"
-      },
-      "effects": {
-        "reads": [],
-        "writes": []
-      }
-    },
     {
       "name": "holds",
       "path": [
@@ -87,7 +55,7 @@ export const manifest: ExportsManifest = {
         "testing",
         "same"
       ],
-      "description": "This function throws `ContractViolation` when the two values are not deeply equal.",
+      "description": "This function throws `ContractViolation` when the two values are not equal by `deepEq`, the deep equality of the root entry.",
       "params": [
         "actual",
         "expected",

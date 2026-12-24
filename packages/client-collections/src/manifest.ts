@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/collections 0.12.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/collections 0.13.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/collections",
-  "version": "0.12.6",
+  "version": "0.13.3",
   "entry": ".",
   "namespace": [
     "collections"
@@ -674,6 +674,67 @@ export const manifest: ExportsManifest = {
           }
         }
       }
+    },
+    "PartsLimit_T": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "count"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "bytes": {
+              "type": "number"
+            },
+            "bytesOf": {
+              "type": "object",
+              "description": "One call of a pure procedure, as data, for the function (value: T) => number. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+              "required": [
+                "$proc"
+              ],
+              "properties": {
+                "$proc": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "input": {},
+                "$when": {
+                  "const": "$never"
+                }
+              },
+              "x-procedures-program": {
+                "params": [
+                  "value"
+                ],
+                "inputs": [
+                  {}
+                ],
+                "output": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "required": [
+            "bytes",
+            "bytesOf"
+          ]
+        }
+      ]
     },
     "Point": {
       "type": "object",
@@ -2302,7 +2363,7 @@ export const manifest: ExportsManifest = {
         "collections",
         "defaultEq"
       ],
-      "description": "Default equality using strict equality (===). Works for primitives and reference equality for objects.",
+      "description": "The default equality of each collection: SameValueZero, the equality of a native `Map` and `Set`.",
       "params": [
         "a",
         "b"
@@ -2730,7 +2791,7 @@ export const manifest: ExportsManifest = {
         "collections",
         "eqBy"
       ],
-      "description": "Equality by comparing a specific property. The procedure calls the function that it gives with the inputs a, b, and gives the result.",
+      "description": "Equality by one property or one function of the values. The results compare with `defaultEq`. The procedure calls the function that it gives with the inputs a, b, and gives the result.",
       "params": [
         "keyOrFn"
       ],
@@ -4814,7 +4875,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "capacity": {
-            "type": "number"
+            "type": "number",
+            "description": "The maximum number of entries, or the options: a capacity, a bound on the sum of the sizes, or the two. The procedure does not take the members of the type that are not JSON: LRUCacheOptions."
           }
         },
         "required": [
@@ -6013,6 +6075,82 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "partsOf",
+      "path": [
+        "collections",
+        "partsOf"
+      ],
+      "description": "This function splits a list into parts, each under a limit of values or bytes. A sender with a limit for each request sends one part in each request.",
+      "params": [
+        "values",
+        "limit"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A handle of a @mark1russell7/collections#ArrayDeque or a @mark1russell7/collections#ArrayList or a @mark1russell7/collections#HashMap or a @mark1russell7/collections#HashSet or a @mark1russell7/collections#LinkedHashMap or a @mark1russell7/collections#LinkedList or a @mark1russell7/collections#PriorityQueue$1 or a @mark1russell7/collections#TreeMap or a @mark1russell7/collections#TreeSet. The procedure that opens it gives it, and handle.close closes it.",
+                "properties": {
+                  "handle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The id of the handle. The procedure that opens the object gives it."
+                  }
+                },
+                "required": [
+                  "handle"
+                ],
+                "additionalProperties": false,
+                "x-procedures-handle": [
+                  "@mark1russell7/collections#ArrayDeque",
+                  "@mark1russell7/collections#ArrayList",
+                  "@mark1russell7/collections#HashMap",
+                  "@mark1russell7/collections#HashSet",
+                  "@mark1russell7/collections#LinkedHashMap",
+                  "@mark1russell7/collections#LinkedList",
+                  "@mark1russell7/collections#PriorityQueue$1",
+                  "@mark1russell7/collections#TreeMap",
+                  "@mark1russell7/collections#TreeSet"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            ]
+          },
+          "limit": {
+            "$ref": "#/$defs/PartsLimit_T"
+          }
+        },
+        "required": [
+          "values",
+          "limit"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {}
+        }
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
       "name": "pipe",
       "path": [
         "collections",
@@ -7075,7 +7213,7 @@ export const manifest: ExportsManifest = {
         "collections",
         "shallowEq"
       ],
-      "description": "Structural equality for objects (shallow comparison of properties). This function compares own enumerable properties using ===.",
+      "description": "Structural equality for objects (shallow comparison of properties). This function compares own enumerable properties with `defaultEq`.",
       "params": [
         "a",
         "b"
@@ -9259,6 +9397,6 @@ export const manifest: ExportsManifest = {
       "TreeSet"
     ],
     "values": 1,
-    "types": 82
+    "types": 85
   }
 };
