@@ -5,7 +5,10 @@
  * `initialize` with the server info of the configuration.
  */
 
-import { describe, it, expect } from "vitest";
+import { afterAll, beforeAll, describe, it, expect } from "vitest";
+import { context, SpanKind } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { fakeProcess } from "@mark1russell7/service/testing";
 import type { McpServerConfig } from "./config.js";
 import { runDevToolsServer } from "./host.js";
@@ -99,6 +102,45 @@ describe("runDevToolsServer", () => {
     });
     expect(gone.status).toBe(404);
     await gone.text();
+    proc.signal("SIGTERM");
+    await life.done;
+  }, 60_000);
+});
+
+describe("the spans of a request to the HTTP face", () => {
+  const capture = captureTelemetry();
+  let unregister: () => void = () => undefined;
+
+  beforeAll(() => {
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+    unregister = capture.register();
+  });
+
+  afterAll(async () => {
+    unregister();
+    await capture.shutdown();
+    context.disable();
+  });
+
+  it("gives a tool call one SERVER span, from the call context of the runner", async () => {
+    const proc = fakeProcess();
+    const { life, url } = await runDevToolsServer({ ...config, debug: false }, { process: proc });
+    const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+    const opened = await fetch(url!, { method: "POST", headers, body: INITIALIZE });
+    await opened.text();
+    const session = opened.headers.get("mcp-session-id") ?? "";
+    await capture.reset();
+
+    const called = await fetch(url!, {
+      method: "POST",
+      headers: { ...headers, "mcp-session-id": session },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "procedure.list", arguments: {} } }),
+    });
+    expect(await called.text()).toContain('"id":2');
+    const servers = (await capture.spans()).filter((span) => span.kind === SpanKind.SERVER);
+    expect(servers.map((span) => span.name)).toEqual(["POST"]);
+    expect(servers[0]?.attributes).toMatchObject({ "http.request.method": "POST", "url.path": "/mcp", "http.response.status_code": 200 });
+
     proc.signal("SIGTERM");
     await life.done;
   }, 60_000);

@@ -80,8 +80,8 @@ describe("@procedures/service", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 52 procedures, 17 exemptions", () => {
-    expect(serviceModule.procedures).toHaveLength(52);
+  it("keeps each procedure: 56 procedures, 17 exemptions", () => {
+    expect(serviceModule.procedures).toHaveLength(56);
     expect(serviceManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "consoleLogger",
       "embeddedProcess",
