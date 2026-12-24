@@ -10,18 +10,21 @@ describe("lagVerdict", () => {
   // The lengths are the eight runs of one day in CI. Those runs had no witness, so the 310 ms are an assumption
   it("passes when the witness stopped at the same time, so a slow computer does not fail a good change", () => {
     const reads = [read(14), read(18), read(18), read(31), read(84), read(146), read(226), read(319, 9, 310)];
-    expect(lagVerdict(reads, LIMIT)).toEqual({ pass: true, chargedMs: 226, stalled: 1, longestMs: 319, medianMs: 57.5, workMs: 9 });
+    expect(lagVerdict(reads, LIMIT)).toEqual({ pass: true, chargedMs: 226, stalled: 1, waits: 0, longestMs: 319, medianMs: 57.5, workMs: 9 });
   });
 
-  it("fails for one wait that the witness does not share", () => {
-    expect(lagVerdict([...quiet, read(319, 9, 0)], LIMIT)).toMatchObject({ pass: false, chargedMs: 319, stalled: 0 });
-    // A read with no witness has no stall, so a missing value is not a pass
+  it("fails for a wait that comes in a second read, and not for a lone one", () => {
+    const wait = read(319, 9, 0);
+    expect(lagVerdict([...quiet, wait], LIMIT)).toMatchObject({ pass: true, chargedMs: 146, waits: 1, longestMs: 319 });
+    expect(lagVerdict([...quiet, wait, wait], LIMIT)).toMatchObject({ pass: false, chargedMs: 319, waits: 2, stalled: 0 });
+    // A read with no CPU time can be work, so one such read fails
     expect(lagVerdict([...quiet, read(319)], LIMIT)).toMatchObject({ pass: false, chargedMs: 319, workMs: 319 });
   });
 
   it("subtracts only the shared part, so a wait of the code next to a stall fails", () => {
-    expect(lagVerdict([...quiet, read(600, 3, 349)], LIMIT)).toMatchObject({ pass: false, chargedMs: 251 });
-    expect(lagVerdict([...quiet, read(600, 3, 350)], LIMIT)).toMatchObject({ pass: true, chargedMs: 250 });
+    const twice = (stallMs: number): LagRead[] => [...quiet, read(600, 3, stallMs), read(600, 3, stallMs)];
+    expect(lagVerdict(twice(349), LIMIT)).toMatchObject({ pass: false, chargedMs: 251, waits: 2 });
+    expect(lagVerdict(twice(350), LIMIT)).toMatchObject({ pass: true, chargedMs: 250, stalled: 2 });
   });
 
   it("fails for one block of work in one read, at each place and also in a stall of the host", () => {
@@ -45,7 +48,8 @@ describe("lagVerdict", () => {
   });
 
   it("gives one verdict in ten runs of one commit, with stalls of the host in each run (property)", () => {
-    // At most three of the eight reads of a run have a stall of the host. It starts at the end of the block of the code
+    // At most three of the eight reads of a run have a stall of the host. It starts at the end of the block of the code.
+    // One more read has a stall that hits only the process of the read
     const run = fc.array(fc.integer({ min: 1, max: 5000 }), { maxLength: 3 });
     fc.assert(
       fc.property(fc.array(run, { minLength: 10, maxLength: 10 }), fc.constantFrom(14, 2 * LIMIT), (runs, own) => {
@@ -53,7 +57,7 @@ describe("lagVerdict", () => {
           const reads = Array.from({ length: 8 }, (_, index) => {
             const stall = { startedAt: own, durationMs: stalls[index] ?? 0 };
             const block = { startedAt: 0, durationMs: own + stall.durationMs };
-            return read(block.durationMs, 5, stallOf(block, [stall]));
+            return index === 3 ? read(own + 300, 5, 0) : read(block.durationMs, 5, stallOf(block, [stall]));
           });
           return lagVerdict(reads, LIMIT).pass;
         });

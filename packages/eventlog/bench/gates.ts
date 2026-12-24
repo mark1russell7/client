@@ -128,7 +128,7 @@ async function lagGate(): Promise<readonly boolean[]> {
   return LOG_ARMS.map(({ id }) => {
     const reads = readsOf(id);
     const verdict = lagVerdict(reads, BLOCK_LIMIT_MS, base);
-    process.stdout.write(`  ${id}: ${reads.map(readText).join(", ")}\n    ${verdict.pass ? "within" : "beyond"}: ${verdict.chargedMs.toFixed(0)} ms count for the code, the host explains ${String(verdict.stalled)} reads\n`);
+    process.stdout.write(`  ${id}: ${reads.map(readText).join(", ")}\n    ${verdict.pass ? "within" : "beyond"}: ${verdict.chargedMs.toFixed(0)} ms count for the code, the host explains ${String(verdict.stalled)} reads, ${String(verdict.waits)} reads have a wait of their own\n`);
     return verdict.pass;
   });
 }
