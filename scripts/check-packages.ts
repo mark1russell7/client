@@ -1,11 +1,13 @@
 // The package check: the packages as a user gets them from npm.
 //
-// For each public package of packages/, this script:
+// First, this script checks the held packages (scripts/lib/held-packages.ts): no published package
+// needs a held one, and npm has each public package. Then, for each public package of packages/, it:
 // 1. packs it with pnpm (pnpm writes the versions of the workspace:* dependencies);
 // 2. reads the packed package.json: no workspace: specifier, no git dependency, the metadata;
 // 3. checks the tarball with publint --strict and attw (the ESM-only profile);
 // 4. installs all the tarballs together in an empty project, as from npm;
 // 5. imports each package root, runs a program with the client, and starts the bins.
+// A held package gets steps 1 to 3 only: npm does not have it, so no user installs it.
 //
 // Usage: node scripts/check-packages.ts [--allow-git-deps] [--no-install] [--keep]
 // --allow-git-deps: accept the github: dependencies of the general packages (cue, splay)
@@ -19,17 +21,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
+import { checkHeldPackages, groupPackages, readHeldInput } from "./lib/held-packages.ts";
 import { gitDependencies, publicPackages, readFromTarball, root, run, type Manifest } from "./lib/workspace.ts";
 
 const line = readCommandLine(process.argv.slice(2), { switches: ["allow-git-deps", "no-install", "keep"] }, "node scripts/check-packages.ts [--allow-git-deps] [--no-install] [--keep]");
 const allowGitDeps = line.on("allow-git-deps");
 const install = !line.on("no-install");
 const keep = line.on("keep");
-
-/** The parts of `.changeset/config.json` that the check reads. */
-interface ChangesetConfig {
-  readonly fixed?: readonly (readonly string[])[];
-}
 
 const problems: string[] = [];
 const fail = (message: string): void => {
@@ -46,17 +44,24 @@ const outputOf = (error: unknown): string => {
 const work = mkdtempSync(join(tmpdir(), "client-pack-"));
 try {
   const packages = publicPackages();
-  const versions = new Set(packages.map((p) => p.version));
-  if (versions.size !== 1) fail(`the public packages have more than one version: ${[...versions].join(", ")}`);
+  // The public packages and the held ones
+  const group = groupPackages();
+  const versions = new Set(group.map((p) => p.version));
+  if (versions.size !== 1) fail(`the packages of the group have more than one version: ${[...versions].join(", ")}`);
 
-  // Changesets gives the public packages one version: each one must be in the fixed group
-  const changesets = JSON.parse(readFileSync(join(root, ".changeset", "config.json"), "utf8")) as ChangesetConfig;
-  const fixed = new Set<string>(changesets.fixed?.[0] ?? []);
-  for (const pkg of packages) {
+  // The held packages. A public package that npm does not have fails the job "publish" of a release,
+  // after that job published the other packages.
+  const heldCheck = await checkHeldPackages({ npm: true });
+  for (const problem of heldCheck.problems) fail(problem);
+  for (const warning of heldCheck.warnings) console.log(`::warning title=Held packages::${warning}`);
+
+  // Changesets gives the packages of the group one version: each one must be in the fixed group
+  const fixed = new Set(readHeldInput().fixed);
+  for (const pkg of group) {
     if (!fixed.has(pkg.name)) fail(`${pkg.name} is not in the "fixed" group of .changeset/config.json`);
   }
   for (const name of fixed) {
-    if (!packages.some((p) => p.name === name)) fail(`.changeset/config.json names ${name}, which is not a public package`);
+    if (!group.some((p) => p.name === name)) fail(`.changeset/config.json names ${name}, which is not a public or held package`);
   }
   // Only the shell package starts a program: the import rule program-start-outside-shell holds the
   // imports of child_process. The analysis of imports does not read node_modules, so this step reads
@@ -73,10 +78,10 @@ try {
     }
   }
 
-  console.log(`Packing ${packages.length} public packages (version ${[...versions].join(", ")})`);
+  console.log(`Packing ${packages.length} public packages and ${group.length - packages.length} held packages (version ${[...versions].join(", ")})`);
 
   const tarballs: string[] = [];
-  for (const pkg of packages) {
+  for (const pkg of group) {
     const out = join(work, "tarballs", pkg.dir);
     mkdirSync(out, { recursive: true });
     run("pnpm", ["pack", "--pack-destination", out], pkg.path, true);
@@ -86,7 +91,7 @@ try {
       continue;
     }
     const tgz = join(out, file);
-    tarballs.push(tgz);
+    if (pkg.manifest.private !== true) tarballs.push(tgz);
 
     // The packed manifest
     const packed = JSON.parse(readFromTarball(tgz, "package/package.json")) as Manifest;

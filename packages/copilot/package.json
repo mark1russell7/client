@@ -2,6 +2,7 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/copilot",
   "version": "0.74.1",
+  "private": true,
   "description": "A copilot for an app: one AI session for each person that reads the records of a host with the rights of the person, streams its answers, and proposes changes that the person keeps or drops. The host gives its people, its projects and its tools.",
   "keywords": [
     "copilot",

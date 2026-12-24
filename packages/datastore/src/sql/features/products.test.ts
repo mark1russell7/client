@@ -170,6 +170,18 @@ describe("the features of Postgres", () => {
     ]);
   });
 
+  it("make an index of a table before the indexes of its partitions, at each depth", () => {
+    const partition = (stored: string, owner: string, text: string): StoreFeature => ({ kind: "partition", stored, owner, text });
+    const index = (stored: string, owner: string): StoreFeature => ({ kind: "index", stored, owner, head: "btree", text: "(day)" });
+    const indexes = [index("a_days", "a_hash"), index("b_days", "visits_2026"), index("c_days", "visits"), index("d_days", "a_hash")];
+    const parts = [partition("a_hash", "visits_2026", "FOR VALUES WITH (MODULUS 1, REMAINDER 0)")];
+    const divided = found.map((one) => (one.stored === "visits_2026" ? { ...one, text: `${one.text!} PARTITION BY HASH (day)` } : one));
+    const catalog = { ...CONTRACT_CATALOG, features: featureRecords(CONTRACT_CATALOG, POSTGRES.system, [...indexes, ...parts, ...divided]) };
+    const made = featureUnits(POSTGRES, catalog).map(({ feature }) => feature.stored);
+    // Postgres takes an equal index of a partition as a part of a new index of its table, and that index then goes from the list.
+    expect(made.filter((name) => name.endsWith("_days"))).toEqual(["c_days", "b_days", "a_days", "d_days"]);
+  });
+
   it("go with the names of their tables and the types of their arguments", () => {
     const drop = (name: string): string => dropText(POSTGRES, found.find(({ stored }) => stored === name)!);
     expect(["planted", "loud", "kept", "ticket", "live name"].map(drop)).toEqual([

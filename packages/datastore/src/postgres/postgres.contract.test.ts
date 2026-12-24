@@ -9,8 +9,9 @@ import { tableOf } from "../../test/capability-table.js";
 import { describeFeatures } from "../../test/feature-round-trip.js";
 import { describeServerStore } from "../../test/server-store.js";
 import type { Catalog } from "../catalog/records.js";
-import type { StoreAdapter, StoreChange } from "../contract/index.js";
-import { CONTRACT_CATALOG, NEXT_CATALOG, row } from "../testing/fixtures.js";
+import type { FeatureRecord } from "../catalog/shapes.js";
+import { openDatastore, type Datastore, type StoreAdapter, type StoreChange } from "../contract/index.js";
+import { CONTRACT_CATALOG, NEXT_CATALOG, row, TO_CATALOG } from "../testing/fixtures.js";
 import { describeAdapterContract } from "../testing/index.js";
 import { postgresAdapter } from "./index.js";
 
@@ -126,6 +127,79 @@ describeFeatures("Postgres", {
     "COMMIT; INSERT INTO log (words) VALUES ('bad')",
   ],
   rows: "SELECT * FROM log",
+});
+
+describe.runIf(live)("the indexes of a partition of Postgres", () => {
+  const EMPTY: Catalog = { workspace: "indexes", tables: [], columns: [], links: [] };
+  const TABLES = [
+    "CREATE TABLE visits (day date NOT NULL, guests integer) PARTITION BY RANGE (day)",
+    "CREATE TABLE visits_2026 PARTITION OF visits FOR VALUES FROM ('2026-01-01') TO ('2027-01-01') PARTITION BY HASH (guests)",
+    "CREATE TABLE visits_2026_a PARTITION OF visits_2026 FOR VALUES WITH (MODULUS 1, REMAINDER 0)",
+    "CREATE TABLE visits_rest PARTITION OF visits DEFAULT",
+  ];
+  const store = async (schema: string, catalog: Catalog = EMPTY): Promise<Datastore<Catalog>> =>
+    openDatastore({ catalog, adapter: await open(catalog, schema), changes: TO_CATALOG, features: true });
+
+  /** This function does some statements in a schema. */
+  async function run(schema: string, statements: readonly string[]): Promise<void> {
+    const client = await pool.connect();
+    try {
+      await client.query({ text: "SELECT set_config('search_path', quote_ident($1), false)", values: [schema] });
+      for (const statement of statements) await client.query(statement);
+    } finally {
+      client.release(true);
+    }
+  }
+
+  /** This function gives each index of a schema from the lists of the server: its name, its table and the index that it is a part of. */
+  const indexesOf = async (schema: string): Promise<readonly string[]> =>
+    (
+      await pool.query(
+        `SELECT c.relname || ' on ' || t.relname || coalesce(' in ' || o.relname, '') AS line FROM pg_index AS x JOIN pg_class AS c ON c.oid = x.indexrelid JOIN pg_class AS t ON t.oid = x.indrelid
+          LEFT JOIN pg_inherits AS i ON i.inhrelid = c.oid LEFT JOIN pg_class AS o ON o.oid = i.inhparent WHERE t.relname LIKE 'visits%' AND c.relnamespace = (SELECT oid FROM pg_namespace WHERE nspname = $1) ORDER BY 1`,
+        [schema],
+      )
+    ).rows.map(({ line }) => String(line));
+
+  /** This function makes a place with some indexes, and gives the features of the place and the features of a copy of it. */
+  async function copied(indexes: readonly string[]): Promise<{ readonly first: string; readonly second: string; readonly features: readonly FeatureRecord[]; readonly copy: readonly FeatureRecord[] }> {
+    const [first, second] = [place(), place()];
+    await (await store(first)).close();
+    await run(first, [...TABLES, ...indexes]);
+    const source = await store(first);
+    const features = await source.features();
+    await source.close();
+    const target = await store(second);
+    expect(await target.change([{ ...EMPTY, features }])).toMatchObject({ ok: true });
+    const copy = await target.features();
+    await target.close();
+    return { first, second, features, copy };
+  }
+
+  const namesOf = (features: readonly FeatureRecord[]): string[] => {
+    const tables = new Map(features.filter(({ kind, text = "" }) => kind === "table" || (kind === "partition" && !text.startsWith("PARTITION BY"))).map(({ id, stored }) => [id, stored]));
+    return features.filter(({ kind }) => kind === "index").map(({ stored, container = "" }) => `${stored} on ${tables.get(container)}`);
+  };
+
+  it("are in the list when a statement made them on that partition only, at each depth", { timeout: 60_000 }, async () => {
+    const { first, second, features, copy } = await copied([
+      "CREATE INDEX visit_days ON visits (day)",
+      "CREATE INDEX rest_guests ON visits_rest (guests)",
+      "CREATE INDEX year_guests ON visits_2026 (guests)",
+      "CREATE UNIQUE INDEX deep_guests ON visits_2026_a (guests)",
+    ]);
+    // The server makes the index of each partition below an index of a table, so such an index is a part of the first one.
+    expect(namesOf(features)).toEqual(["deep_guests on visits_2026_a", "rest_guests on visits_rest", "visit_days on visits", "year_guests on visits_2026"]);
+    expect(copy).toEqual(features);
+    expect(await indexesOf(second)).toEqual(await indexesOf(first));
+  });
+
+  it("stay in the list of a copy when the table above has the same index", { timeout: 60_000 }, async () => {
+    const { first, second, features, copy } = await copied(["CREATE INDEX visit_days ON visits (day)", "CREATE INDEX deep_days ON visits_2026_a (day)", "CREATE INDEX rest_days ON visits_rest (day)"]);
+    expect(namesOf(features)).toEqual(["deep_days on visits_2026_a", "rest_days on visits_rest", "visit_days on visits"]);
+    expect(namesOf(copy)).toEqual(namesOf(features));
+    expect(await indexesOf(second)).toEqual(await indexesOf(first));
+  });
 });
 
 describe.runIf(live)("the feed of Postgres", () => {

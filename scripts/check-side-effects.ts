@@ -1,6 +1,6 @@
 // Importing a package registers nothing (ARCHITECTURE-PROPOSALS-2026-10, P9, decided 2026-10-13).
 //
-// For each public package, this script imports each entry of the exports map except `./register`
+// For each public or held package, this script imports each entry of the exports map except `./register`
 // in a new Node process. Then the global registry must have no procedure. Each `./register` entry,
 // in its own new process, must register at least one procedure. The `sideEffects` field of each
 // package must name only `./dist/register.js`, so that a bundler can drop the rest.
@@ -10,7 +10,8 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { publicPackages, type PublicPackage } from "./lib/workspace.ts";
+import { groupPackages } from "./lib/held-packages.ts";
+import type { PublicPackage } from "./lib/workspace.ts";
 
 const REGISTER = new Set(["./register", "./register.js"]);
 
@@ -42,7 +43,7 @@ function proceduresAfter(pkg: PublicPackage, files: readonly string[]): number |
 
 const failures: string[] = [];
 let checked = 0;
-for (const pkg of publicPackages()) {
+for (const pkg of groupPackages()) {
   const exportsMap = pkg.manifest.exports ?? {};
   const entries = typeof exportsMap === "string" ? { ".": exportsMap } : exportsMap;
   const plain: string[] = [];

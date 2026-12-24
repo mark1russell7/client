@@ -2,6 +2,7 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/people",
   "version": "0.74.1",
+  "private": true,
   "description": "People, workspaces and projects as records: proposed changes with a decision, record grants, an archive, a grid of rights, and projects of any records with members, merges, shares and a ledger. The engine runs on a store of the host.",
   "keywords": [
     "procedures",

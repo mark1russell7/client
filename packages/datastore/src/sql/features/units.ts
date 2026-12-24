@@ -57,11 +57,28 @@ export function clausesOfTable(dialect: SqlDialect, catalog: Catalog, table: str
 const needs = ({ feature, clauses }: FeatureUnit, stored: string): boolean =>
   !isValueList(feature) && (feature.owner === stored || [feature, ...clauses].some((one) => [one.text, one.where, one.options, one.type].some((text) => text !== undefined && mentions(text, stored))));
 
-/** This function gives the units in an order where each one comes after the units that its texts name. A loop keeps the order of the kinds. */
+/** This function gives the count of the tables above the owner of each unit. The owner of a partition is the table above it. */
+function depths(units: readonly FeatureUnit[]): (unit: FeatureUnit) => number {
+  const above = new Map(units.flatMap(({ feature }) => (feature.kind === "partition" ? [[feature.stored, feature.owner] as const] : [])));
+  return ({ feature }) => {
+    const tables = new Set<string>();
+    // The set stops a loop of a wrong catalog.
+    for (let table = feature.owner; table !== undefined && !tables.has(table); table = above.get(table)) tables.add(table);
+    return tables.size;
+  };
+}
+
+/**
+ * This function gives the units in an order where each one comes after the units that its texts name. A loop keeps the order of the kinds.
+ *
+ * In a kind, a unit of a table comes before the units of its partitions. In Postgres, a new index of a table takes each equal index of a
+ * partition as a part of itself. The index of the partition then goes from the list of the features.
+ */
 export function inOrder(units: readonly FeatureUnit[]): readonly FeatureUnit[] {
   const seen = new Set<string>();
   const ordered: FeatureUnit[] = [];
-  const byKind = [...units].sort((a, b) => ORDER.indexOf(a.feature.kind) - ORDER.indexOf(b.feature.kind));
+  const depthOf = depths(units);
+  const byKind = [...units].sort((a, b) => ORDER.indexOf(a.feature.kind) - ORDER.indexOf(b.feature.kind) || depthOf(a) - depthOf(b));
   const visit = (unit: FeatureUnit): void => {
     if (seen.has(unit.id)) return;
     seen.add(unit.id);
