@@ -3,5 +3,30 @@
     "procedures": 105,
     "functions": 108,
     "undescribed": 105
+  },
+  "@mark1russell7/rigor-bench/bandwidth": {
+    "procedures": 2,
+    "functions": 7,
+    "undescribed": 3
+  },
+  "@mark1russell7/rigor-bench/code-stamp": {
+    "procedures": 2,
+    "functions": 2,
+    "undescribed": 3
+  },
+  "@mark1russell7/rigor-bench/compute": {
+    "procedures": 1,
+    "functions": 2,
+    "undescribed": 3
+  },
+  "@mark1russell7/rigor-bench/fresh": {
+    "procedures": 15,
+    "functions": 28,
+    "undescribed": 5
+  },
+  "@mark1russell7/rigor-bench/stamp-gate": {
+    "procedures": 7,
+    "functions": 8,
+    "undescribed": 8
   }
 }
