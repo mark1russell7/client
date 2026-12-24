@@ -17,36 +17,75 @@ const TOOLS = [
   "geo.admin1.admin1OfIso3166",
   "geo.archivedAlerts",
   "geo.areaSquareMeters",
+  "geo.bboxCenter",
+  "geo.bboxContains",
+  "geo.bboxGrowKm",
+  "geo.bboxGrowMeters",
+  "geo.bboxIntersects",
+  "geo.bboxOfGeoJson",
+  "geo.bboxOfPoints",
   "geo.beamRatio",
+  "geo.bufferKm",
+  "geo.bufferMeters",
+  "geo.centralAngleRadians",
+  "geo.circleKm",
+  "geo.circleMeters",
   "geo.commonAreaSquareMeters",
   "geo.compassPoint",
+  "geo.decodeGeohash",
+  "geo.densify",
+  "geo.destinationKm",
+  "geo.destinationMeters",
   "geo.distance",
+  "geo.distanceBetweenGeometriesKm",
+  "geo.distanceBetweenGeometriesMeters",
   "geo.distanceKm",
+  "geo.distanceMeters",
+  "geo.distanceToGeometryKm",
+  "geo.distanceToGeometryMeters",
   "geo.earthquakes",
   "geo.fips.countryOfFips",
   "geo.fips.fipsOfCountry",
+  "geo.followsRightHandRule",
+  "geo.fromGeoJsonBBox",
+  "geo.fromPosition",
+  "geo.fromUnitVector",
   "geo.geocode",
   "geo.geodesicDirect",
   "geo.geodesicInverse",
   "geo.geohash",
+  "geo.geohashNeighbor",
+  "geo.geohashNeighbors",
+  "geo.geohashesInBBox",
   "geo.gridRegion",
   "geo.groupsWithinKm",
   "geo.horizonAngle",
   "geo.horizonAt",
   "geo.horizonShade",
+  "geo.initialBearing",
+  "geo.intermediatePoint",
   "geo.joinLines",
   "geo.latLon",
   "geo.lengthNearLines",
   "geo.lineOfSight",
+  "geo.locatePoint",
+  "geo.nearestNode",
   "geo.nearestOnLine",
+  "geo.normalizeLon",
   "geo.overlapAreaSquareMeters",
   "geo.places",
   "geo.planeFit",
   "geo.pointAlongLine",
+  "geo.polygonIntersectsBBox",
+  "geo.polygonsIntersect",
   "geo.projection.fromStatePlane",
   "geo.projection.statePlaneZone",
   "geo.projection.toStatePlane",
+  "geo.rewind",
+  "geo.ringWinding",
+  "geo.roadGraph",
   "geo.route",
+  "geo.routeLine",
   "geo.routeSteps",
   "geo.shapefile.dbfRecordOffset",
   "geo.shapefile.readDbfHeader",
@@ -59,15 +98,22 @@ const TOOLS = [
   "geo.simplifyLines",
   "geo.simplifyRegions",
   "geo.slopeAspect",
+  "geo.snapToRoad",
   "geo.soilAtPoint",
   "geo.solarAtPoint",
   "geo.sunDay",
   "geo.sunPath",
   "geo.sunPosition",
   "geo.table",
+  "geo.toGeoJsonBBox",
+  "geo.toPosition",
+  "geo.toUnitVector",
   "geo.trip",
+  "geo.usState",
+  "geo.usStateBox",
   "geo.usStatesNear",
   "geo.viewshed",
+  "geo.wayAccess",
   "geo.weatherAlerts",
   "ics.occurrences",
   "ics.parse",
@@ -75,12 +121,6 @@ const TOOLS = [
   "mail.parse",
   "weather.forecast",
 ];
-
-/**
- * The generated procedures that are tools with a field that has no description. They were tools
- * before the gate. Each key leaves this list when the home gives the text of its fields.
- */
-const TOOLS_WITHOUT_TEXT: ReadonlySet<string> = new Set(["geo.distanceKm"]);
 
 /** The fields of the input, and of an object output, of a registered procedure with no description, as the MCP server lists them. */
 function fieldsWithoutDescription(procedure: AnyProcedure): string[] {
@@ -121,7 +161,7 @@ describe("bundle-assistant", () => {
     expect(generated.length).toBeGreaterThan(1);
     for (const key of generated) {
       expect(registry.get(key.split("."))?.handler, key).toBeDefined();
-      expect(tools.includes(key), key).toBe(!withoutText.has(key) || TOOLS_WITHOUT_TEXT.has(key));
+      expect(tools.includes(key), key).toBe(!withoutText.has(key));
     }
   });
 
@@ -130,12 +170,10 @@ describe("bundle-assistant", () => {
   it("refuses a generated procedure in the tools when a field of its input or of its object output has no description", () => {
     const generated = new Set(geoManifest.procedures.map((procedure) => procedure.path.join(".")));
     const undescribed: string[] = [];
-    for (const key of tools.filter((tool) => generated.has(tool) && !TOOLS_WITHOUT_TEXT.has(tool))) {
+    for (const key of tools.filter((tool) => generated.has(tool))) {
       undescribed.push(...fieldsWithoutDescription(registry.get(key.split("."))!).map((field) => `${key} ${field}`));
     }
     expect(undescribed).toEqual([]);
-    // The rule of the bundle and the schemas agree: each key of TOOLS_WITHOUT_TEXT has a field with no text
-    for (const key of TOOLS_WITHOUT_TEXT) expect(fieldsWithoutDescription(registry.get(key.split("."))!), key).not.toEqual([]);
   });
 
   // Audit pass 2 (O55): before, these procedures fetched each URL of their caller with the global fetch
