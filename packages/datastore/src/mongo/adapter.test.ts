@@ -45,7 +45,7 @@ function stubClient(hello: Record<string, unknown>, indexes: Record<string, stri
 describe("the capability lists of the MongoDB adapter", () => {
   it("differ in the lines of a batch, of a change of the catalog and of the feed, and each line of a replica set that the single server does not have needs a replica set", () => {
     const changed = CAPABILITY_IDS.filter((id) => JSON.stringify(MONGO_REPLICA_CAPABILITIES[id]) !== JSON.stringify(MONGO_SINGLE_CAPABILITIES[id]));
-    expect(changed).toEqual(["commit", "keys", "one-container", "feed", "define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-index", "define-rule", "define-link"]);
+    expect(changed).toEqual(["commit", "keys", "one-container", "feed", "define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-index", "define-rule", "define-link", "native-read", "native-write"]);
     for (const id of changed) {
       expect(MONGO_REPLICA_CAPABILITIES[id].needs).toBe(REPLICA_SET);
       expect(MONGO_SINGLE_CAPABILITIES[id].level).toBe("none");
@@ -57,12 +57,15 @@ describe("the capability lists of the MongoDB adapter", () => {
 
   it("have one good line for each capability, with the methods of the adapter", () => {
     const methods = { system: MONGO_SYSTEM, collection: () => undefined as never, write: async () => [], versionOf: () => "v", documents: () => undefined as never, close: async () => undefined };
-    const replica: StoreAdapter = { ...methods, capabilities: MONGO_REPLICA_CAPABILITIES, observe: () => () => undefined };
+    const replica: StoreAdapter = { ...methods, capabilities: MONGO_REPLICA_CAPABILITIES, observe: () => () => undefined, native: { read: async () => ({ rows: [], changes: 0 }), write: async () => ({ rows: [], changes: 0 }) } };
     const single: StoreAdapter = { ...methods, capabilities: MONGO_SINGLE_CAPABILITIES };
     expect(adapterProblems(replica)).toEqual([]);
     expect(adapterProblems(single)).toEqual([]);
-    // The feed of a replica set needs the method observe.
-    expect(adapterProblems({ ...single, capabilities: MONGO_REPLICA_CAPABILITIES })).toEqual([{ capability: "feed", problem: "the adapter has no method observe" }]);
+    // The feed of a replica set needs the method observe, and a text needs the two sessions.
+    expect(adapterProblems({ ...single, capabilities: MONGO_REPLICA_CAPABILITIES })).toEqual([
+      { capability: "feed", problem: "the adapter has no method observe" },
+      ...["native-read", "native-write"].map((capability) => ({ capability, problem: "the adapter has no method native" })),
+    ]);
   });
 });
 

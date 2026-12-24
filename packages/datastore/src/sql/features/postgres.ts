@@ -2,7 +2,9 @@
  * The features of Postgres. The lists of Postgres have the parts of a definition, so one query writes the statement of each object.
  * The reader of a statement gives its feature.
  *
- * These parts are not in the records: types, domains, foreign tables, aggregates, grants, policies, comments, and the column that
+ * A type is a list of values or a list of parts. A column of a table has its name, and an array of it too.
+ *
+ * These parts are not in the records: domains, ranges, foreign tables, aggregates, grants, policies, comments, and the column that
  * owns a sequence. An object of an extension is not a feature, because its extension makes it.
  */
 
@@ -16,7 +18,7 @@ import type { SqlMarks } from "./tokens.js";
 export const POSTGRES_MARKS: SqlMarks = { names: '"', escapes: false };
 
 /** The condition of an object that is in the schema, and not in an extension. */
-const own = (list: "pg_class" | "pg_proc", id: string, namespace: string): string => `${namespace} = (SELECT oid FROM pg_namespace WHERE nspname = $1) AND NOT EXISTS (SELECT 1 FROM pg_depend AS e WHERE e.classid = '${list}'::regclass AND e.objid = ${id} AND e.deptype = 'e')`;
+const own = (list: "pg_class" | "pg_proc" | "pg_type", id: string, namespace: string): string => `${namespace} = (SELECT oid FROM pg_namespace WHERE nspname = $1) AND NOT EXISTS (SELECT 1 FROM pg_depend AS e WHERE e.classid = '${list}'::regclass AND e.objid = ${id} AND e.deptype = 'e')`;
 
 const NUMBERS = "'START WITH ' || s.seqstart || ' INCREMENT BY ' || s.seqincrement || ' MINVALUE ' || s.seqmin || ' MAXVALUE ' || s.seqmax || ' CACHE ' || s.seqcache || CASE WHEN s.seqcycle THEN ' CYCLE' ELSE '' END";
 /** The dependency of the sequence of an identity column. */
@@ -44,6 +46,11 @@ const STATEMENTS: readonly string[] = [
   `SELECT pg_get_indexdef(x.indexrelid) AS text FROM pg_index AS x JOIN pg_class AS c ON c.oid = x.indexrelid WHERE ${own("pg_class", "x.indrelid", "c.relnamespace")} AND NOT c.relispartition AND NOT EXISTS (SELECT 1 FROM pg_constraint AS k WHERE k.conindid = x.indexrelid AND k.contype IN ('p', 'u', 'x'))`,
   `SELECT pg_get_triggerdef(t.oid, true) AS text FROM pg_trigger AS t JOIN pg_class AS c ON c.oid = t.tgrelid WHERE ${own("pg_class", "c.oid", "c.relnamespace")} AND NOT t.tgisinternal AND t.tgparentid = 0`,
   `SELECT pg_get_functiondef(p.oid) AS text, pg_get_function_identity_arguments(p.oid) AS arguments FROM pg_proc AS p WHERE ${own("pg_proc", "p.oid", "p.pronamespace")} AND p.prokind <> 'a'`,
+  // Each table has a type with its name. Only a type with no table is in the list.
+  `SELECT 'CREATE TYPE ' || quote_ident(t.typname) || ' AS ' || CASE t.typtype
+    WHEN 'e' THEN 'ENUM (' || coalesce((SELECT string_agg(quote_literal(v.enumlabel), ', ' ORDER BY v.enumsortorder) FROM pg_enum AS v WHERE v.enumtypid = t.oid), '') || ')'
+    ELSE '(' || coalesce((SELECT string_agg(quote_ident(a.attname) || ' ' || format_type(a.atttypid, a.atttypmod), ', ' ORDER BY a.attnum) FROM pg_attribute AS a WHERE a.attrelid = t.typrelid AND a.attnum > 0 AND NOT a.attisdropped), '') || ')' END AS text
+    FROM pg_type AS t LEFT JOIN pg_class AS c ON c.oid = t.typrelid WHERE ${own("pg_type", "t.oid", "t.typnamespace")} AND (t.typtype = 'e' OR c.relkind = 'c')`,
 ];
 
 /** The partitions that are tables of their own. */

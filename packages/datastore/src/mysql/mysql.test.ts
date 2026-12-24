@@ -4,6 +4,8 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { CAPABILITY_IDS } from "../contract/index.js";
+import { dialectWords } from "../sql/capabilities.js";
 import type { SqlDialect } from "../sql/index.js";
 import { mysqlDatabases } from "../../test/mysql-databases.js";
 import { CONTRACT_CATALOG, PEOPLE } from "../testing/fixtures.js";
@@ -151,6 +153,18 @@ describe("the databases of the tests with a real server", () => {
     expect(steps).toEqual(["CREATE DATABASE `garden`", "first", "second"]);
     await databases.drop();
     expect(queries).toEqual(["CREATE DATABASE `garden`", "DROP DATABASE `garden`"]);
+  });
+});
+
+describe("the capability lists", () => {
+  it.each([["MySQL", MYSQL_CAPABILITIES], ["MariaDB", MARIADB_CAPABILITIES]])("of %s tell that a definition change has no rollback, at each definition that the store does", (_name, list) => {
+    const lines = CAPABILITY_IDS.filter((id) => list[id].how.endsWith("The change commits at once, and it has no rollback."));
+    expect(lines).toEqual(["define-container", "define-field", "define-type", "define-key", "define-link"]);
+  });
+
+  it("take the words from the dialect, so a store with a rollback does not have them", () => {
+    expect(dialectWords({ ...MYSQL_DIALECT, rollsBack: false }).definitions).toMatch(/no rollback/);
+    expect(dialectWords({ ...MYSQL_DIALECT, rollsBack: true }).definitions).toBeUndefined();
   });
 });
 

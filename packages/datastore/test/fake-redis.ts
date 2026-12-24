@@ -153,6 +153,18 @@ export function fakeRedis(clock: () => number): FakeRedis {
     },
   };
 
+  /** This function does a script of a person. No Lua is here, so it knows two forms: a list of the values, and one command of a key. */
+  const scriptOfPerson = (text: string, values: readonly string[], isRead: boolean): unknown => {
+    if (text === "return {ARGV[1], ARGV[2]}") return values;
+    const [, name, key, more] = /^return redis\.call\('(\w+)', '([^']+)'(, ARGV\[1\])?\)$/.exec(text) ?? [];
+    if (key === undefined) throw new Error("ERR Error compiling script (new function): user_script:1: syntax error");
+    if (name === "EXISTS") return find(key) === undefined ? 0 : 1;
+    if (isRead) throw new Error("ERR Write commands are not allowed from read-only scripts. script: 0, on @user_script:1.");
+    const write = writeOf.get(name!);
+    if (typeof write !== "function") throw new Error("ERR Unknown Redis command called from script");
+    return write(key, more === undefined ? [] : values) ?? (name === "SET" ? "OK" : 1);
+  };
+
   // The names of the commands can come from a socket, so a map has them: it has no name of its own.
   const [writeOf, scriptOf] = [new Map(Object.entries(writes)), new Map(Object.entries(scripts))];
 
@@ -161,6 +173,7 @@ export function fakeRedis(clock: () => number): FakeRedis {
     send: async (words) => {
       log.push(words);
       const [name, ...rest] = words as [string, ...string[]];
+      if (rest[1] === "0" && name.startsWith("EVAL")) return scriptOfPerson(rest[0]!, rest.slice(2), name === "EVAL_RO");
       if (name === "EVAL") {
         const [text, , key, ...own] = rest as [string, string, string, ...string[]];
         const script = scriptOf.get(text);

@@ -222,7 +222,7 @@ Thus a catalog with random ids does not go back to documents. The place of a rec
 
 ## The capability list
 
-Each adapter gives a capability list: one line for each of the 67 capabilities. A line has a level, the words of how, and the evidence.
+Each adapter gives a capability list: one line for each of the 81 capabilities. A line has a level, the words of how, and the evidence.
 
 - `store`: the store does the work.
 - `core`: the core of this package does the work, on 10,000 rows at most.
@@ -241,6 +241,8 @@ Each adapter gives a capability list: one line for each of the 67 capabilities. 
 | Document | `document-value`, `document-list`, `document-swap`, `document-key`, `document-guard`, `document-index`, `document-search`, `document-expiry`, `document-size`, `document-time` |
 | Nodes and edges | `graph-value`, `graph-ends`, `graph-list`, `graph-swap`, `graph-key`, `graph-index` |
 | Shape | `event-rows`, `time-rows`, `type-rows` |
+| Feature | `feature-table`, `feature-view`, `feature-kept-view`, `feature-check`, `feature-generated`, `feature-sequence`, `feature-index`, `feature-partial-index`, `feature-partition`, `feature-trigger`, `feature-routine`, `feature-type` |
+| Native | `native-read`, `native-write` |
 
 [`CAPABILITIES.md`](https://github.com/mark1russell7/client/blob/main/packages/datastore/CAPABILITIES.md) has the level of each line for each adapter. Its levels come from the results of the contract tests.
 
@@ -559,8 +561,13 @@ A step is `unknown` when the store can have it. Make a plan of `rest`: the first
 
 The count of a loss has these limits:
 
-- It has no count for the fields of a document.
-- It does not tell the files that a smaller `versions` removes, or the keys that a new `timeLimit` removes.
+- A field in the items of a list has a value for each item. A list, an empty text and a zero are one value each.
+- The core reads each document, node, edge or file of the container for the count of a field.
+- It does not tell the old versions of a file that a smaller `versions` removes. The store removes them at the next write of the file.
+- It does not tell the documents that a new `timeLimit` removes. A key and a file keep the end time of their last write.
+- A container of the shape `graphql`, `event` or `time` has no count.
+
+`STORE_LOCKS` has the locks of `memory`, `sqlite`, `mongodb`, `postgresql`, `mysql`, `mariadb` and `duckdb`.
 
 ## The planner
 
@@ -710,7 +717,7 @@ const adapter = await duckdbAdapter({
 - The option `files` has the files of a table, by the stored name of the table. The format is `parquet`, `csv` or `json`.
 - A file table is a view on its files, so a query reads the files with no import. A write to it gives the code `READ_ONLY`.
 - Each column of the catalog has its stored name in the files. Without `id`, the id of a row is its number.
-- DuckDB reads paths. A folder store or a bucket keeps a file in chunks, so copy the file to a path before the query.
+- DuckDB reads paths, and a file store keeps a file in chunks. `localFiles(bucket, { names, folder })` of the entry `/folder` copies the files of a bucket to a folder, and gives the paths. It copies each version one time.
 - The core holds the links and the unique values. Thus a table with a key and more than 10,000 rows takes no write.
 - The adapters of one instance write one after the other. One process at a time can open a database file for writes.
 - The adapter has no feed and no features. `DUCKDB_CAPABILITIES` gives the reason of each line.
@@ -728,6 +735,7 @@ An SQL store has more than tables. The collection `features` of a catalog has on
 | `sequence` | No | Yes | No | Yes |
 | `partition` | No | Yes | Yes | Yes |
 | `routine` | No | Yes | Yes | Yes |
+| `type` | No | Yes | No | No |
 
 A partial index is an `index` with a condition in `where`. MySQL and MariaDB have none.
 
@@ -746,8 +754,10 @@ await store.change([{ op: "set-records", features }]);
 - A text with the dialect of a different store is a refusal. No program translates it.
 - A feature is a program in the store, so the host gives the right with `features: true`. Without it, the code is `NO_RIGHT`.
 - A change of a view drops the view and its users, and makes them again. A table, a partition or a sequence with rows stays.
+- A type of Postgres is a list of values (`AS ENUM ('calm', 'sad')`) or a list of parts. A table with its own text can have a column of it, and a column with an array.
+- A type gets new values in place. A change that takes a value away is a refusal, because a row can have it.
 
-The features do not have the owners, the rights, the comments, the types and the events of a store. They do not have the state of a stopped trigger or the `sql_mode` of a routine.
+The features do not have the owners, the rights, the comments, the domains and the events of a store. They do not have the state of a stopped trigger or the `sql_mode` of a routine.
 
 ## A text in the language of the store
 
@@ -769,8 +779,25 @@ await store.native.write("DELETE FROM drafts", { confirm: first.confirm }); // {
 - The store holds its own rules for a write. The rules of the core do not check it.
 - A read can use each table and each function that the user of the database can use. Give the pool a user with few rights.
 
-`native-read` and `native-write` are lines of the capability list. The SQL adapters have them. SQLite needs Node.js 24.10 or later for them.
-An older Node.js cannot hold a text to reads. The two lines have the level `none` there, and the code is `NO_CAPABILITY`.
+`native-read` and `native-write` are lines of the capability list. A store without them gives the code `NO_CAPABILITY`.
+
+| Store | A text | The session that reads |
+| --- | --- | --- |
+| The SQL adapters | One statement. The marks of the values are the marks of the store. | A read-only transaction or connection. SQLite needs Node.js 24.10 or later. |
+| MongoDB, replica set | One command as Extended JSON. The values are `$$v1`, `$$v2` and so on. | A transaction with no commit. MongoDB refuses `$out` and `$merge` in it. |
+| Redis 7 or later, Valkey | One script in Lua. The values are `ARGV[1]`, `ARGV[2]` and so on. | `EVAL_RO`. The server refuses each command that writes. |
+
+```ts
+await mongo.native.read('{"aggregate": "plants", "pipeline": [{"$match": {"$expr": {"$gt": ["$values.height", "$$v1"]}}}]}', { values: [10] });
+await redis.native.read("return redis.call('HGETALL', ARGV[1])", { values: ["plants:1"] });
+```
+
+- A read of MongoDB takes only the command `aggregate` with `pipeline` and `let`. A different text has the code `BAD_TEXT`.
+- A write of MongoDB is each command that a transaction takes. Not each command takes values: `insert` has no variables.
+- The rows of MongoDB are Extended JSON, so a date is `{ "$date": "…" }`.
+- A script of Redis that fails keeps the writes before the error.
+- The feed tells a write of a text as a write of a different program.
+- The document stores with a single server, the graph store, `etcd`, the folder, the bucket and the systems of others have no such session.
 
 ## A MongoDB database
 
@@ -813,6 +840,7 @@ The two lists are different in these lines. Each of them needs a replica set.
 | The group Define | `store` or `core`: one transaction writes the records of the change. | `none`: a change writes many records. |
 | `keys` | `core`: the core checks a link, and one transaction does the writes of the delete rules. | `none`: a delete rule writes many rows. |
 | `feed` | `store`: the adapter tells its own commits, and a change stream of each table tells the writes of other programs. | `none`: a single server has no change stream. |
+| `native-read`, `native-write` | `store`: a transaction holds a text to reads, and one transaction does a write. | `none`: a single server has no transaction. |
 
 `MONGO_REPLICA_CAPABILITIES` and `MONGO_SINGLE_CAPABILITIES` give the two lists. The option `topology: "single-server"` selects the list of a single server on each server.
 

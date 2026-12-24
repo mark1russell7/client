@@ -56,3 +56,6 @@ export class DatastoreRefusal extends Error {
 export function isDatastoreRefusal(error: unknown): boolean {
   return error instanceof DatastoreRefusal || (error as { code?: unknown } | null | undefined)?.code === "VERSION_CONFLICT";
 }
+
+/** This function makes the refusal of a write in a text that reads. The store itself found the write. `more` is the text of the store. */
+export const refusedWrite = (more = ""): DatastoreRefusal => new DatastoreRefusal("READ_ONLY", `The store refused a write in a text that reads${more}`, { capability: "native-read" });

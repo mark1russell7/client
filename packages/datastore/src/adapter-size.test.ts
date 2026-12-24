@@ -23,7 +23,7 @@ const FAMILIES = {
 const ADAPTERS: readonly AdapterSize[] = [
   { name: "memory", family: "key", files: ["key/memory.ts"], budget: 420 },
   { name: "sqlite", family: "key", files: ["sqlite/keys.ts"], budget: 1100 },
-  { name: "redis", family: "key", files: ["redis/index.ts", "redis/kinds.ts", "redis/scripts.ts"], budget: 2700 },
+  { name: "redis", family: "key", files: ["redis/index.ts", "redis/kinds.ts", "redis/native.ts", "redis/scripts.ts"], budget: 2700 },
   { name: "etcd", family: "key", files: ["etcd/index.ts"], budget: 1650 },
   { name: "memory", family: "file", files: ["blob/memory.ts"], budget: 230 },
   { name: "folder", family: "file", files: ["folder/index.ts"], budget: 690 },

@@ -7,6 +7,7 @@ import { fakeRedis } from "../../test/fake-redis.js";
 import { followsModel } from "../../test/key-records.js";
 import { REDIS_VALUES } from "../../test/redis-values.js";
 import type { ContainerRecord } from "../catalog/index.js";
+import { storeFaultCode } from "../contract/faults.js";
 import { openDatastore, type EntryChange } from "../contract/index.js";
 import { describeAdapterContract } from "../testing/index.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
@@ -31,6 +32,34 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
 function open(options: Partial<RedisAdapterOptions> = {}, server = fakeRedis(() => time)) {
   return { server, store: openDatastore({ catalog: SHAPES_CATALOG, adapter: redisAdapter({ ...server, ...options }) }) };
 }
+
+describe("a script of a person", () => {
+  const { native } = redisAdapter(fakeRedis(() => 0));
+
+  it("gets each value as a text, and its reply gives the rows", async () => {
+    expect(await native!.read("return {ARGV[1], ARGV[2]}", [true, null], 10)).toEqual({ rows: [{ value: "true" }, { value: "" }], changes: 0 });
+    expect(await native!.write("return redis.call('SET', 'a', ARGV[1])", ["x"], 10)).toEqual({ rows: [{ value: "OK" }], changes: 0 });
+    const silent = redisAdapter({ send: async () => null });
+    expect(await silent.native!.read("return nil", [], 10)).toEqual({ rows: [], changes: 0 });
+  });
+
+  it("gets its session of reads from the command EVAL_RO, with no key", async () => {
+    const server = fakeRedis(() => 0);
+    await redisAdapter(server).native!.read("return {ARGV[1], ARGV[2]}", ["a", "b"], 10);
+    expect(server.log).toEqual([["EVAL_RO", "return {ARGV[1], ARGV[2]}", "0", "a", "b"]]);
+  });
+
+  it("gives an error of the server its first word as the code, and a fault stays a fault", async () => {
+    const error = await rejects(() => native!.read("retur 1", [], 10), "a wrong script");
+    expect(error).toMatchObject({ code: "ERR", message: expect.stringContaining("syntax error") });
+    const fault = Object.assign(new Error("The connection ended"), { code: "ECONNRESET" });
+    const cut = redisAdapter({ send: () => Promise.reject(fault) });
+    expect(await rejects(() => cut.native!.read("return 1", [], 10), "a cut connection")).toBe(fault);
+    // A server that a long script holds is busy, and the reason must stay with the new error.
+    const busy = redisAdapter({ send: () => Promise.reject(new Error("BUSY Redis is busy running a script")) });
+    expect(storeFaultCode(await rejects(() => busy.native!.read("return 1", [], 10), "a busy server"))).toBe("STORE_BUSY");
+  });
+});
 
 describe("the keys in Redis", () => {
   it("give the answers of the model", async () => {

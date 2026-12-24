@@ -12,6 +12,7 @@ import { openDatabase } from "@mark1russell7/sqlite";
 import fc from "fast-check";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { changeOf, steps } from "../../test/changes.js";
+import { checkMigrationCuts } from "../../test/migration-cuts.js";
 import { faultyAdapter, STORE_SECRET } from "../../test/faulty-adapter.js";
 import { applyChanges, catalogRows, containersOf, fieldsOf, schemaAlgebra, type Catalog, type SchemaChange } from "../catalog/index.js";
 import { CORE_ROWS, openDatastore, type Datastore, type StoreAdapter } from "../contract/index.js";
@@ -22,6 +23,9 @@ import { memoryAdapter } from "../memory/index.js";
 import { sqliteAdapter } from "../sqlite/index.js";
 import { CONTRACT_CATALOG, PEOPLE, row, TASKS } from "../testing/fixtures.js";
 import { GRAPH_CATALOG } from "../testing/graph-proofs.js";
+import { DUCKDB_DIALECT } from "../duckdb/dialect.js";
+import { MARIADB_DIALECT, MYSQL_DIALECT } from "../mysql/dialect.js";
+import { POSTGRES_SYSTEM } from "../postgres/dialect.js";
 import { planMigration, runMigration, STORE_LOCKS, type MigrationPlan, type MigrationRun, type StepState } from "./index.js";
 
 const folder = mkdtempSync(join(tmpdir(), "datastore-migrate-"));
@@ -288,6 +292,12 @@ describe.each(STORES)("a run on %s with a cut", (_name, make) => {
   }, 60_000);
 });
 
+describe("the cuts that the tests of the servers use", () => {
+  it("reach each step on SQLite", async () => {
+    expect([...(await checkMigrationCuts(async () => sqliteAdapter({ catalog: CONTRACT_CATALOG })))].sort()).toEqual([0, 1, 2, 3]);
+  }, 60_000);
+});
+
 describe("a migration", () => {
   it("does the changes of its plan for random changes, and the way back gives the first containers and fields", async () => {
     let ran = 0;
@@ -356,10 +366,81 @@ describe("a migration", () => {
     expect(answer).toEqual({ ok: false, problems: [{ step: 1, code: "BAD_CATALOG", message: expect.stringContaining("the key key-papers0000 has a field that is not one text") }] });
   });
 
-  it("gives an unknown count for a field of a document, and zero for a container of the same plan", async () => {
+  it("counts the values of a dropped field of the documents: in a nested field, in each item of a list, and page after page", async () => {
+    const at = (name: string, value: object, more: object = {}) => ({ id: `fld-${name}`.padEnd(14, "0"), container: "ctr-papers0000", kind: "field" as const, name, stored: `s_${name}`, value, order: 0, ...more });
+    const parent = at("parts", { type: "array", items: { type: "object" } });
+    const deep: Catalog = { ...papers, fields: [at("title", { type: "string" }), at("tags", { type: "array", items: { type: "string" } }), parent, at("size", { type: "number" }, { parent: parent.id })] };
+    const store = open(memoryAdapter(), deep);
+    const documents = store.documents("papers");
+    await documents.set("a", { s_title: "Water", s_tags: ["blue", "wet"], s_parts: [{ s_size: 1 }, {}, { s_size: 0 }] });
+    await documents.set("b", { s_tags: [], s_parts: [] });
+    for (let index = 0; index < 1001; index++) await documents.set(`c${index}`, { s_title: "" });
+    const dropped = ["title", "tags", "size", "parts"].map((name): SchemaChange => ({ op: "drop-record", record: deep.fields!.find((field) => field.name === name)!.id }));
+    const plan = await planOf(store, ...dropped);
+    // An empty text is a value. A list is one value, and a field in the items of a list has a value for each item.
+    expect(plan.steps.map(({ loses }) => loses.map(({ fieldName, values }) => [fieldName, values]))).toEqual([[["title", 1002]], [["tags", 2]], [["size", 2]], [["parts", 2]]]);
+  });
+
+  it("counts the values of a dropped field of the nodes, and the edges of a dropped kind", async () => {
+    const adapter = await graphAdapter({ catalog: GRAPH_CATALOG, store: sqliteGraph() });
+    cleanups.push(() => adapter.close());
+    const store = openDatastore({ catalog: GRAPH_CATALOG, adapter, changes: schemaAlgebra(GRAPH_CATALOG.workspace) });
+    const family = store.graph("family");
+    await family.nodes("person").set("a", { s_name: "a", s_home: { s_town: "Bern" } });
+    await family.nodes("person").set("b", { s_name: "b", s_age: 3 });
+    for (const [edge, from, to] of [["e", "a", "b"], ["f", "b", "a"]] as const) await family.edges("knows").set(edge, { from: { kind: "person", id: from }, to: { kind: "person", id: to }, value: { s_since: 2001 } });
+    const field = (name: string): string => GRAPH_CATALOG.fields!.find((one) => one.name === name)!.id;
+    const parts = [...GRAPH_CATALOG.rules!, ...GRAPH_CATALOG.indexes!, ...GRAPH_CATALOG.keys!].map(({ id: record }): SchemaChange => ({ op: "drop-record", record }));
+    const relation = GRAPH_CATALOG.relations!.find(({ name }) => name === "knows")!.id;
+    const plan = await planOf(store, ...parts, ...[field("town"), field("since"), relation, field("knows")].map((record): SchemaChange => ({ op: "drop-record", record })));
+    expect(plan.steps.slice(parts.length).map(({ loses }) => loses.map(({ fieldName, values }) => [fieldName, values]))).toEqual([[["town", 1]], [["since", 2]], [], expect.arrayContaining([["knows", 2]])]);
+  });
+
+  it("counts the files with a dropped word of their metadata", async () => {
+    const files: Catalog = { ...CONTRACT_CATALOG, containers: [{ id: "ctr-scans00000", shape: "file", name: "scans", title: "Scans", stored: "scans" }], fields: [{ id: "fld-owner00000", container: "ctr-scans00000", kind: "field", name: "owner", stored: "s_owner", value: { type: "string" }, order: 0 }] };
+    const store = open(memoryAdapter(), files);
+    const scans = store.bucket("scans");
+    await scans.put("a.txt", Uint8Array.of(1), { type: "text/plain", metadata: { s_owner: "Ada" } });
+    await scans.put("b.txt", Uint8Array.of(1), { type: "text/plain", metadata: { owner: "Ada" } });
+    await scans.put("c.txt", Uint8Array.of(1), { type: "text/plain" });
+    expect((await planOf(store, { op: "drop-record", record: "fld-owner00000" })).steps[0]!.loses).toEqual([{ container: "ctr-scans00000", name: "scans", field: "fld-owner00000", fieldName: "owner", values: 1 }]);
+  });
+
+  it("does not know the count of a field when no call reads its container, and a field of the same plan has no value", async () => {
+    const api = applied(papers, { op: "add-record", collection: "containers", record: { id: "ctr-api0000000", shape: "graphql", name: "api", title: "API" } }, { op: "add-record", collection: "fields", record: { id: "fld-query00000", container: "ctr-api0000000", kind: "type", name: "Query" } });
+    const store = open(memoryAdapter(), api);
+    const size: SchemaChange = { op: "add-record", collection: "fields", record: { id: "fld-size000000", container: "ctr-papers0000", kind: "field", name: "size", value: { type: "number" } } };
+    const plan = await planOf(store, { op: "drop-record", record: "fld-query00000" }, size, { op: "drop-record", record: "fld-size000000" });
+    expect(plan.steps.map(({ loses }) => loses.map(({ values }) => values))).toEqual([[null], [], [0]]);
+    // A container that the catalog dropped before the plan keeps its data, and no call reads it.
+    await store.documents("papers").set("a", { title: "Water" });
+    await store.change([{ op: "drop-record", record: "ctr-papers0000" }]);
+    const again = await planOf(store, { op: "restore", record: "ctr-papers0000", parts: ["fld-title00000"] }, { op: "drop-record", record: "fld-title00000" });
+    expect(again.steps.map(({ loses }) => loses.map(({ values }) => values))).toEqual([[], [null]]);
+  });
+
+  it("has a line of locks for each SQL store, by the name that its adapter gives", () => {
+    expect(Object.keys(STORE_LOCKS)).toEqual(expect.arrayContaining([POSTGRES_SYSTEM, MYSQL_DIALECT.system, MARIADB_DIALECT.system, DUCKDB_DIALECT.system]));
+  });
+
+  it.each([
+    ["postgresql", { "define-type": "reads-and-writes", "define-key": "writes" }],
+    ["mysql", { "define-type": "reads-and-writes", "define-key": "reads-and-writes" }],
+    ["mariadb", { "define-type": "reads-and-writes", "define-key": "reads-and-writes" }],
+    ["duckdb", { commit: "writes" }],
+  ] as const)("has the locks of %s", async (system, stops) => {
+    const store = await fill(open({ ...memoryAdapter(), system }));
+    const plan = await planOf(store, dropAge, keyOf(NAME));
+    expect(plan.steps.every(({ locks }) => locks !== null && locks.length > 0)).toBe(true);
+    const table = STORE_LOCKS[system]!;
+    expect(Object.fromEntries(Object.keys(stops).map((line) => [line, table[line as keyof typeof table]?.stops]))).toEqual(stops);
+    for (const { how } of Object.values(table)) expect(how).toMatch(/\.$/);
+  });
+
+  it("gives the count of a field of a document, and zero for a container of the same plan", async () => {
     const store = open(memoryAdapter(), papers);
     const plan = await planOf(store, { op: "drop-record", record: "fld-title00000" }, { op: "drop-record", record: "ctr-papers0000" }, addPlants, { ...addSize, id: "col-plantssize", table: "tbl-plants0000" }, { op: "drop-column", column: "col-plantssize" }, { op: "drop-table", table: "tbl-plants0000" });
-    expect(plan.steps.map(({ loses }) => loses.map(({ values }) => values))).toEqual([[null], [0], [], [], [0], [0]]);
+    expect(plan.steps.map(({ loses }) => loses.map(({ values }) => values))).toEqual([[0], [0], [], [], [0], [0]]);
   });
 
   it("has unknown locks for an unknown store, and the locks of the host in the place of the default", async () => {

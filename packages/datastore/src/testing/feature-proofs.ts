@@ -6,8 +6,10 @@
 import assert from "node:assert/strict";
 import type { Catalog } from "../catalog/records.js";
 import type { FeatureRecord } from "../catalog/shapes.js";
+import type { StoreAdapter } from "../contract/adapter.js";
 import type { CapabilityId } from "../contract/capabilities.js";
 import type { Datastore } from "../contract/datastore.js";
+import type { NativeRun } from "../contract/native.js";
 import { CONTRACT_CATALOG, PEOPLE, row } from "./fixtures.js";
 import { fill, keepsRows, refused, rejectsWith, set, type Proof, type Proofs } from "./proof.js";
 
@@ -89,8 +91,63 @@ const log = (system: string): FeatureRecord => feature(system, "log", { kind: "t
 const view = (kind: "view" | "kept-view") => ({ quote }: Words, system: string): readonly FeatureRecord[] => [feature(system, "names", { kind, text: `AS SELECT ${quote("_id")} AS a FROM ${quote("s-people")}` })];
 const index = (more: (words: Words) => Partial<FeatureRecord>) => (words: Words, system: string): readonly FeatureRecord[] => [feature(system, "index", { kind: "index", container: PEOPLE_ID, text: words.index, ...more(words) })];
 
-/** This function gives the text that reads the names of the people from an age. */
-const namesFrom = ({ quote, mark }: Words): string => `SELECT ${quote("s_name")} AS name FROM ${quote("s-people")} WHERE ${quote("s_age")} >= ${mark} ORDER BY ${quote("s_name")}`;
+/** The texts of a store with tables for the proofs of the group `native`. Each text is about the people. */
+interface NativeTexts {
+  /** This text reads the names of the people from an age, in their order. The first value is the age. */
+  readonly names: string;
+  /** This text gives a different name to the person `p1`. The first value is the name. */
+  readonly rename: string;
+  /** The texts that write. A session of reads refuses each of them. */
+  readonly writes: readonly string[];
+}
+
+const sqlTexts = ({ quote, mark }: Words): NativeTexts => ({
+  names: `SELECT ${quote("s_name")} AS name FROM ${quote("s-people")} WHERE ${quote("s_age")} >= ${mark} ORDER BY ${quote("s_name")}`,
+  rename: `UPDATE ${quote("s-people")} SET ${quote("s_name")} = ${mark} WHERE ${quote("_id")} = 'p1'`,
+  writes: [`UPDATE ${quote("s-people")} SET ${quote("s_name")} = 'Bad'`, `DELETE FROM ${quote("s-people")}`, `INSERT INTO ${quote("s-people")} (${quote("_id")}) VALUES ('bad')`, `CREATE TABLE ${quote("bad")} (a INTEGER)`, `DROP TABLE ${quote("s-tasks")}`],
+});
+
+/** The commands of MongoDB. A pipeline has two stages that write, and `$$v1` is the first value. */
+const MONGO_TEXTS: NativeTexts = {
+  names: JSON.stringify({ aggregate: "s-people", pipeline: [{ $match: { $expr: { $gte: ["$values.s_age", "$$v1"] } } }, { $sort: { "values.s_name": 1 } }, { $project: { _id: 0, name: "$values.s_name" } }] }),
+  rename: JSON.stringify({ update: "s-people", updates: [{ q: { _id: "p1" }, u: [{ $set: { "values.s_name": "$$v1" } }] }] }),
+  writes: [{ $out: "s-people" }, { $out: "bad" }, { $merge: { into: "s-people", on: "_id", whenMatched: "replace" } }, { $merge: "s-tasks" }].map((stage) => JSON.stringify({ aggregate: "s-people", pipeline: [{ $match: {} }, stage] })),
+};
+
+const nativeTextsOf = (system: string): NativeTexts => (system === "mongodb" ? MONGO_TEXTS : sqlTexts(wordsOf(system)));
+
+/** This function tells if a store keeps tables. A store of keys has different proofs. */
+const hasTables = ({ capabilities }: StoreAdapter): boolean => capabilities["one-record"].level !== "none";
+
+/** The key of the proofs of a store of keys. A script names its keys itself, so the key does not have the start of a container. */
+const SCRIPT_KEY = "datastore-native-proof";
+const script = (command: string, ...values: readonly string[]): string => `return redis.call('${command}', '${SCRIPT_KEY}'${values.map((value) => `, ${value}`).join("")})`;
+
+/** This function does a write of a text with its confirm step. */
+async function confirmed(store: Datastore<Catalog>, text: string, values: readonly string[] = []): Promise<unknown> {
+  const asked = await store.native.write(text, { values });
+  assert.equal(asked.done, false, "the first call of a write only asks");
+  return store.native.write(text, { values, confirm: (asked as { confirm: string }).confirm });
+}
+
+/** The proof of a session of reads in a store of keys. A script reads, and the server refuses each command that writes. */
+async function scriptReads(store: Datastore<Catalog>, runs: readonly NativeRun[]): Promise<void> {
+  const list = "return {ARGV[1], ARGV[2]}";
+  assert.deepEqual(await store.native.read(list, { values: ["a", 1], by: "reader" }), { rows: [{ value: "a" }, { value: "1" }], more: false }, "the rows of a text");
+  assert.deepEqual(await store.native.read(list, { values: ["a", "b"], limit: 1 }), { rows: [{ value: "a" }], more: true }, "the rows of a text with a limit");
+  const writes = [script("SET", "ARGV[1]"), script("SADD", "ARGV[1]"), script("DEL")];
+  for (const text of writes) await rejectsWith("READ_ONLY", text, () => store.native.read(text, { values: ["bad"] }));
+  assert.deepEqual(await store.native.read(script("EXISTS")), { rows: [{ value: 0 }], more: false }, "the key after the refused writes");
+  assert.deepEqual(runs.map(({ outcome, rows }) => [outcome, rows]), [["ok", 2], ["ok", 1], ...writes.map(() => ["refused", 0]), ["ok", 1]], "the records of the runs");
+}
+
+/** The proof of a write in a store of keys. The proof removes its key at the end. */
+async function scriptWrites(store: Datastore<Catalog>, runs: readonly NativeRun[]): Promise<void> {
+  assert.deepEqual(await confirmed(store, script("SADD", "ARGV[1]"), ["Ada"]), { done: true, rows: [{ value: 1 }], more: false, changes: 1 }, "the answer of a write");
+  assert.deepEqual(runs.map(({ mode, outcome }) => [mode, outcome]), [["write", "started"], ["write", "ok"]], "the records of the write");
+  assert.deepEqual(await store.native.read(script("EXISTS")), { rows: [{ value: 1 }], more: false }, "the key after the write");
+  assert.deepEqual(await confirmed(store, script("DEL")), { done: true, rows: [{ value: 1 }], more: false, changes: 1 }, "the answer of a delete");
+}
 
 /** The proofs of the features of an SQL store and of the texts in its language. */
 export const FEATURE_PROOFS: Proofs = {
@@ -114,14 +171,17 @@ export const FEATURE_PROOFS: Proofs = {
   }),
   "feature-trigger": featureProof("feature-trigger", ({ trigger }, system) => [feature(system, "trigger", { kind: "trigger", container: PEOPLE_ID, ...trigger })]),
   "feature-routine": featureProof("feature-routine", ({ routine }, system) => [feature(system, "routine", { kind: "routine", ...routine })]),
+  "feature-type": featureProof("feature-type", (_words, system) => [
+    feature(system, "mood", { kind: "type", text: "AS ENUM ('calm', 'sad')" }),
+    feature(system, "notes", { kind: "table", text: "(a f_mood, b f_mood[])" }),
+  ]),
   "native-read": {
     has: async (store, { adapter, runs }) => {
-      const words = wordsOf(adapter.system);
-      const { quote } = words;
+      if (!hasTables(adapter)) return scriptReads(store, runs);
+      const { names, writes } = nativeTextsOf(adapter.system);
       await fill(store, "people", PEOPLE);
-      assert.deepEqual(await store.native.read(namesFrom(words), { values: [25], by: "reader" }), { rows: [{ name: "Ada" }], more: false }, "the rows of a text");
-      assert.deepEqual(await store.native.read(namesFrom(words), { values: [0], limit: 1 }), { rows: [{ name: "Ada" }], more: true }, "the rows of a text with a limit");
-      const writes = [`UPDATE ${quote("s-people")} SET ${quote("s_name")} = 'Bad'`, `DELETE FROM ${quote("s-people")}`, `INSERT INTO ${quote("s-people")} (${quote("_id")}) VALUES ('bad')`, `CREATE TABLE ${quote("bad")} (a INTEGER)`, `DROP TABLE ${quote("s-tasks")}`];
+      assert.deepEqual(await store.native.read(names, { values: [25], by: "reader" }), { rows: [{ name: "Ada" }], more: false }, "the rows of a text");
+      assert.deepEqual(await store.native.read(names, { values: [0], limit: 1 }), { rows: [{ name: "Ada" }], more: true }, "the rows of a text with a limit");
       for (const text of writes) await rejectsWith("READ_ONLY", text, () => store.native.read(text));
       assert.deepEqual((await store.collection("people").getAll()).map(({ id }) => id).sort(), PEOPLE.map(({ id }) => id).sort(), "the people after the refused writes");
       assert.deepEqual(await store.collection("people").get("p1"), PEOPLE[0], "a row after the refused writes");
@@ -133,9 +193,9 @@ export const FEATURE_PROOFS: Proofs = {
   },
   "native-write": {
     has: async (store, { adapter, runs }) => {
-      const { quote, mark } = wordsOf(adapter.system);
+      if (!hasTables(adapter)) return scriptWrites(store, runs);
       await fill(store, "people", PEOPLE);
-      const [text, values] = [`UPDATE ${quote("s-people")} SET ${quote("s_name")} = ${mark} WHERE ${quote("_id")} = 'p1'`, ["Ada B."]];
+      const [text, values] = [nativeTextsOf(adapter.system).rename, ["Ada B."]];
       const asked = await store.native.write(text, { values });
       assert.equal(asked.done, false, "the first call of a write only asks");
       assert.deepEqual(await store.collection("people").get("p1"), PEOPLE[0], "the row before the confirm");

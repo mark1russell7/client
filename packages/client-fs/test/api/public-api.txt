@@ -167,7 +167,7 @@ export interface WriteFileAtomicOptions {
 }
 
 ### dist/files/atomic.d.ts#writeFileAtomic
-export declare function writeFileAtomic(path: string, data: string | Uint8Array, options?: WriteFileAtomicOptions): Promise<void>;
+export declare function writeFileAtomic(path: string, data: string | Uint8Array | AsyncIterable<Uint8Array>, options?: WriteFileAtomicOptions): Promise<void>;
 
 ### dist/files/atomic.d.ts#writeFileAtomicSync
 export declare function writeFileAtomicSync(path: string, data: string | Uint8Array, options?: WriteFileAtomicOptions): void;

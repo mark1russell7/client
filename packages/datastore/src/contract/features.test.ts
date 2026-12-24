@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Catalog } from "../catalog/records.js";
+import { FEATURE_KINDS } from "../catalog/shapes.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
 import { featureRecords, isAdapterName, type StoreFeature } from "./features.js";
 
@@ -44,6 +45,11 @@ describe("the records of the features of a store", () => {
     ]);
     expect(featureRecords(CONTRACT_CATALOG, "other", [...found].reverse())).toEqual(records);
     expect(featureRecords(CONTRACT_CATALOG, "other", [partOf("a", "b"), partOf("b", "a")])).toEqual([]);
+  });
+
+  it("come in the order of the list of kinds", () => {
+    const found = FEATURE_KINDS.map((kind): StoreFeature => ({ kind, stored: `a ${kind}`, text: "" }));
+    expect(featureRecords(CONTRACT_CATALOG, "other", [...found].reverse()).map(({ kind }) => kind)).toEqual(FEATURE_KINDS);
   });
 
   it("do not include a name of the adapter", () => {

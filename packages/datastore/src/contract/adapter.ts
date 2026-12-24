@@ -202,6 +202,7 @@ const METHODS: Readonly<Partial<Record<CapabilityId, "run" | "observe" | "versio
   "feature-partition": "features",
   "feature-trigger": "features",
   "feature-routine": "features",
+  "feature-type": "features",
   "native-read": "native",
   "native-write": "native",
 };

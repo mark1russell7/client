@@ -128,6 +128,7 @@ const FEATURE_FIELDS: Readonly<Record<FeatureKind, Partial<FeatureRecord>>> = {
   "partition": { text: "PARTITION BY HASH (a)" },
   "trigger": { event: "AFTER INSERT", text: "BEGIN SELECT 1; END" },
   "routine": { routine: "function", arguments: "integer", text: "RETURN 1" },
+  "type": { text: "AS ENUM ('a')" },
 };
 
 /** This function gives a correct kind and a correct place for a new feature, or nothing. */

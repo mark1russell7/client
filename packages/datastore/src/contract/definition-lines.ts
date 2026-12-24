@@ -125,6 +125,7 @@ export const NO_FEATURE_LINES: Lines<FeatureLine> = {
   "feature-partition": NO_FEATURE,
   "feature-trigger": NO_FEATURE,
   "feature-routine": NO_FEATURE,
+  "feature-type": NO_FEATURE,
 };
 
 const NO_NATIVE = line("none", "The adapter has no session that the store holds to reads, so it takes no text in the language of the store.");

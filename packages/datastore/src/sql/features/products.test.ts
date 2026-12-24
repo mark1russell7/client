@@ -116,6 +116,7 @@ const POSTGRES_ROWS: readonly (readonly [string, readonly SqlRecord[]])[] = [
   ["pg_get_functiondef", [{ text: `CREATE OR REPLACE FUNCTION "My garden".loud(words text)\n RETURNS text\n LANGUAGE sql\nAS $function$ SELECT upper(words) || ';' $function$\n`, arguments: "words text" }]],
   ["relpartbound", [{ stored: "visits_2026", owner: "visits", text: "FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')" }]],
 ];
+const TYPE_ROWS = [{ text: "CREATE TYPE mood AS ENUM ('calm', 'it''s')" }, { text: 'CREATE TYPE "Plant size" AS (tall integer, words text[])' }];
 const postgresServer = ({ text }: SqlStatement): readonly SqlRecord[] => POSTGRES_ROWS.find(([word]) => text.includes(word))?.[1] ?? [];
 
 describe("the features of Postgres", () => {
@@ -136,6 +137,12 @@ describe("the features of Postgres", () => {
       { kind: "routine", stored: "loud", routine: "function", arguments: "words text", text: "(words text)\n RETURNS text\n LANGUAGE sql\nAS $function$ SELECT upper(words) || ';' $function$" },
       { kind: "partition", stored: "visits_2026", owner: "visits", text: "FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')" },
     ]);
+  });
+
+  it("have the types that a table can use", () => {
+    const types = readWith(POSTGRES, (statement) => (statement.text.includes("pg_enum") ? TYPE_ROWS : []));
+    expect(types).toEqual([{ kind: "type", stored: "mood", text: "AS ENUM ('calm', 'it''s')" }, { kind: "type", stored: "Plant size", text: "AS (tall integer, words text[])" }]);
+    expect(types.map((one) => makeText(POSTGRES, one))).toEqual([`CREATE TYPE "My garden"."mood" AS ENUM ('calm', 'it''s')`, 'CREATE TYPE "My garden"."Plant size" AS (tall integer, words text[])']);
   });
 
   it("give statements in the schema of the adapter", () => {

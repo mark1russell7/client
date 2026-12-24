@@ -3,10 +3,13 @@
 import type { SchemaChange } from "../catalog/change.js";
 import { FORMULA_TYPE, isLive, type Catalog, type ColumnRecord } from "../catalog/records.js";
 import { containersOf, recordsIn, type ContainerView } from "../catalog/shapes.js";
+import type { FileMetadata } from "../contract/bucket.js";
 import type { Datastore } from "../contract/datastore.js";
+import { valuesAt } from "../document/check.js";
+import { addPaths, documentForms, type DocumentField, type DocumentPath } from "../document/form.js";
 import { PAGE_LIMIT, type PageOptions } from "../contract/key-space.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
-import { graphForms } from "../graph/form.js";
+import { graphForms, type GraphKind } from "../graph/form.js";
 
 /** The data that a step takes from the people: the values of one field, or the records of a full container. */
 export interface StepLoss {
@@ -65,15 +68,25 @@ async function orUnknown(count: () => Promise<number>): Promise<number | null> {
   }
 }
 
-/** This function counts the names of the records of a container, page after page. */
-async function countNames(page: (options: PageOptions) => Promise<readonly string[]>): Promise<number> {
+/** One record of a page: its name, and the count that it adds. */
+type Counted = readonly [name: string, count: number];
+
+/** This function adds the counts of the records of a container, page after page. */
+async function addPages(page: (options: PageOptions) => Promise<readonly Counted[]>): Promise<number> {
   let total = 0;
   for (let after: string | undefined; ; ) {
-    const names = await page({ limit: PAGE_LIMIT, ...(after === undefined ? {} : { after }) });
-    total += names.length;
-    if (names.length < PAGE_LIMIT) return total;
-    after = names.at(-1);
+    const records = await page({ limit: PAGE_LIMIT, ...(after === undefined ? {} : { after }) });
+    for (const [, count] of records) total += count;
+    if (records.length < PAGE_LIMIT) return total;
+    after = records.at(-1)![0];
   }
+}
+
+/** This function gives the place of a field in the documents of a level, or nothing. */
+function placeIn(level: readonly DocumentField[], field: string): DocumentPath | undefined {
+  const paths = new Map<string, DocumentPath>();
+  addPaths(paths, level, [], 0);
+  return paths.get(field);
 }
 
 /** The counts of the data of a store. Each count is done one time for a plan. */
@@ -82,6 +95,11 @@ export interface Counts {
   readonly records: (container: ContainerView) => Promise<number | null>;
   /** This function gives the count of the values of a column. An empty cell is not a value. */
   readonly values: (container: ContainerView, column: ColumnRecord) => Promise<number | null>;
+  /**
+   * This function gives the count of the values of a field of documents, nodes, edges or files. A field in the items of a list
+   * has a value for each item, and a list is one value. A dropped kind of nodes or edges has the count of its entries.
+   */
+  readonly fields: (container: ContainerView, field: string) => Promise<number | null>;
 }
 
 /** This function gives the counts of an open store. A container and a column that the store does not have at this time have no data. */
@@ -89,31 +107,56 @@ export function countsOf(store: Datastore<SchemaChange>): Counts {
   const now = store.catalog;
   const live = new Map(containersOf(now).map((container) => [container.id, container]));
   const columns = new Map(now.columns.map((column) => [column.id, column]));
+  const fields = new Map(recordsIn(now, "fields").map((field) => [field.id, field]));
   const known = new Map<string, Promise<number | null>>();
   const once = (id: string, count: () => Promise<number>): Promise<number | null> => {
     const found = known.get(id) ?? orUnknown(count);
     known.set(id, found);
     return found;
   };
+  /** This function tells if the store has a container at this time. A dropped container keeps its data, and a restore can come before the step. No call reads it. */
+  const isOpen = (id: string): boolean => {
+    if (live.has(id)) return true;
+    if ([...now.tables, ...recordsIn(now, "containers")].some((record) => record.id === id)) throw new DatastoreRefusal("NO_TABLE", `The container ${id} is dropped`);
+    return false;
+  };
+  const inDocuments = (id: string, countOf: (value: unknown) => number): Promise<number> => addPages(async (page) => (await store.documents(id).list(page)).map((entry) => [entry.id, countOf(entry.value)]));
+  const inFiles = (id: string, countOf: (metadata: FileMetadata) => number): Promise<number> => addPages(async (page) => (await store.bucket(id).list(page)).map(({ name, metadata = {} }) => [name, countOf(metadata)]));
+  const inKind = (id: string, { id: own, kind }: GraphKind, countOf: (value: unknown) => number): Promise<number> =>
+    addPages(async (page) => (await (kind === "node" ? store.graph(id).nodes(own) : store.graph(id).edges(own)).list(page)).map((entry) => [entry.id, countOf(entry.value)]));
+  const kindsOf = (id: string): readonly GraphKind[] => graphForms(now).get(id)!.kinds;
+  const each = (): number => 1;
+  /** This function makes the count of the values at a place. */
+  const at = ({ path }: DocumentPath) => (value: unknown): number => valuesAt(value, { path, lists: 0 }).length;
   return {
     records: ({ id, shape }) =>
       once(id, async () => {
-        if (!live.has(id)) {
-          // A dropped container keeps its data, and a restore can come before the step. No call reads a dropped container.
-          if ([...now.tables, ...recordsIn(now, "containers")].some((record) => record.id === id)) throw new DatastoreRefusal("NO_TABLE", `The container ${id} is dropped`);
-          return 0;
-        }
+        if (!isOpen(id)) return 0;
         if (shape === "table") return store.collection(id).size();
-        if (shape === "key") return countNames((page) => store.keySpace(id).keys(page));
-        if (shape === "file") return countNames(async (page) => (await store.bucket(id).list(page)).map(({ name }) => name));
-        if (shape === "document") return countNames(async (page) => (await store.documents(id).list(page)).map((entry) => entry.id));
+        if (shape === "key") return addPages(async (page) => (await store.keySpace(id).keys(page)).map((name) => [name, 1]));
+        if (shape === "file") return inFiles(id, each);
+        if (shape === "document") return inDocuments(id, each);
         if (shape === "graph") {
-          const data = store.graph(id);
           let total = 0;
-          for (const { id: own, kind } of graphForms(now).get(id)!.kinds) total += await countNames(async (page) => (await (kind === "node" ? data.nodes(own) : data.edges(own)).list(page)).map((entry) => entry.id));
+          for (const kind of kindsOf(id)) total += await inKind(id, kind, each);
           return total;
         }
         throw new DatastoreRefusal("NO_CAPABILITY", `The core counts no records of the shape ${shape}`);
+      }),
+    fields: ({ id, shape }, field) =>
+      once(field, async () => {
+        const record = fields.get(field);
+        if (!isOpen(id) || record === undefined) return 0;
+        if (shape === "file") return inFiles(id, (metadata) => (Object.hasOwn(metadata, record.stored) ? 1 : 0));
+        if (shape === "document") return inDocuments(id, at(placeIn(documentForms(now).get(id)!.fields, field)!));
+        if (shape === "graph") {
+          for (const kind of kindsOf(id)) {
+            if (kind.id === field) return inKind(id, kind, each);
+            const place = placeIn(kind.form.fields, field);
+            if (place !== undefined) return inKind(id, kind, at(place));
+          }
+        }
+        throw new DatastoreRefusal("NO_CAPABILITY", `The core counts no values of the field ${field} of the shape ${shape}`);
       }),
     values: ({ id }, { id: column }) =>
       once(column, async () => {

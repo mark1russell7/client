@@ -6,7 +6,7 @@ import { storeFeature, type StoreFeature } from "../../contract/features.js";
 import { DatastoreRefusal } from "../../contract/refusal.js";
 import type { SqlDialect, SqlFeatures } from "../dialect.js";
 import { mentions } from "./tokens.js";
-import { checkTexts, clauseOf, isDivision, makeText } from "./write.js";
+import { checkTexts, clauseOf, isDivision, isValueList, makeText } from "./write.js";
 
 /** One feature with the clauses of its statement. */
 export interface FeatureUnit {
@@ -17,7 +17,7 @@ export interface FeatureUnit {
 }
 
 /** The order of the kinds, when no text names a different feature. */
-const ORDER = ["sequence", "table", "partition", "routine", "generated", "check", "index", "view", "kept-view", "trigger"];
+const ORDER = ["type", "sequence", "table", "partition", "routine", "generated", "check", "index", "view", "kept-view", "trigger"];
 
 /** This function refuses a feature with its name and the reason. */
 const refuse = (name: string, reason: string): never => {
@@ -53,9 +53,9 @@ export function clausesOfTable(dialect: SqlDialect, catalog: Catalog, table: str
     });
 }
 
-/** This function tells if a text of a unit names a feature, or if the unit is a part of it. */
+/** This function tells if a text of a unit names a feature, or if the unit is a part of it. The values of a list are words of a person, so they name nothing. */
 const needs = ({ feature, clauses }: FeatureUnit, stored: string): boolean =>
-  feature.owner === stored || [feature, ...clauses].some((one) => [one.text, one.where, one.options, one.type].some((text) => text !== undefined && mentions(text, stored)));
+  !isValueList(feature) && (feature.owner === stored || [feature, ...clauses].some((one) => [one.text, one.where, one.options, one.type].some((text) => text !== undefined && mentions(text, stored))));
 
 /** This function gives the count of the tables above the owner of each unit. The owner of a partition is the table above it. */
 function depths(units: readonly FeatureUnit[]): (unit: FeatureUnit) => number {

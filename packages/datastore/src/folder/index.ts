@@ -1,6 +1,6 @@
 /**
  * The entry `@procedures/datastore/folder`: an adapter that keeps the containers of the shape `file` in a folder of the
- * host. It keeps no tables and no keys. It operates in Node.js only.
+ * host. It keeps no tables and no keys. It operates in Node.js only. `localFiles` copies the files of a bucket for a program that reads paths.
  *
  * - The file `index.db` of the folder has one record for each file, in SQLite. Two processes can use one folder at the
  *   same time.
@@ -23,6 +23,8 @@ import { listWithoutTables, WITHOUT_TABLES } from "../contract/no-tables.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import type { Clock } from "../key/memory.js";
 import { sqliteKeys } from "../sqlite/keys.js";
+
+export { localFiles, type LocalFilesOptions } from "./local.js";
 
 /** This function makes a line that a contract test shows. */
 const line = (how: string): CapabilityLine => ({ level: "store", how, evidence: "contract" });

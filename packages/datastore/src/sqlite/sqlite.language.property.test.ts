@@ -143,10 +143,10 @@ describe("a live file that follows a walk of changes", () => {
           rmSync(folder, { recursive: true, force: true });
         }
       }),
-      { seed: seedOf("datastore: a live file follows its catalog"), numRuns: 160 },
+      { seed: seedOf("datastore: a live file follows its catalog"), numRuns: 300 },
     );
     expect(changed).toBeGreaterThan(40);
     expect(heldByStore).toBeGreaterThan(0);
-    expect([...refused].sort()).toEqual(["define-namespace", "document-value", "event-rows", "feature-generated", "feature-index", "feature-kept-view", "feature-partition", "feature-routine", "feature-sequence", "feature-table", "feature-trigger", "feature-view", "file-value", "graph-value", "index", "time-rows", "type-rows"]);
+    expect([...refused].sort()).toEqual(["define-namespace", "document-value", "event-rows", "feature-check", "feature-generated", "feature-index", "feature-kept-view", "feature-partition", "feature-routine", "feature-sequence", "feature-table", "feature-trigger", "feature-type", "feature-view", "file-value", "graph-value", "index", "time-rows", "type-rows"]);
   });
 });

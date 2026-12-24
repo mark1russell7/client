@@ -55,6 +55,7 @@ const WITHOUT: Readonly<Record<FeatureLine, string>> = {
   "feature-partition": NOT_THERE,
   "feature-trigger": NOT_THERE,
   "feature-routine": NOT_READ,
+  "feature-type": NOT_READ,
 };
 
 /** The capability list of the DuckDB adapter. */

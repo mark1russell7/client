@@ -4,7 +4,7 @@
  * instance in memory, and two adapters on one place use one instance.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { tableOf } from "../../test/capability-table.js";
 import { describeServerStore } from "../../test/server-store.js";
 import type { Catalog } from "../catalog/records.js";
 import { openDatastore, type Datastore, type StoreAdapter } from "../contract/index.js";
-import { folderAdapter } from "../folder/index.js";
+import { folderAdapter, localFiles } from "../folder/index.js";
 import type { SqlRecord } from "../sql/index.js";
 import { CONTRACT_CATALOG, PEOPLE, TO_CATALOG } from "../testing/fixtures.js";
 import { describeAdapterContract } from "../testing/index.js";
@@ -113,13 +113,14 @@ describe.runIf(live)("a real DuckDB", () => {
 
   it("answers a query of a Parquet file from a file store", async () => {
     const instance = await instanceOf(place());
-    const [made, local] = [join(root, "made.parquet"), join(root, "local.parquet")];
+    const [made, copies] = [join(root, "made.parquet"), mkdtempSync(join(root, "copies-"))];
     await ask(instance, `COPY (${ROWS}) TO '${made}' (FORMAT parquet)`);
     const files = openDatastore({ catalog: SHAPES_CATALOG, adapter: await folderAdapter({ root: mkdtempSync(join(root, "store-")) }) });
     await files.bucket("papers").put("visits.parquet", readFileSync(made), { type: "application/vnd.apache.parquet" });
     // The file store keeps the chunks of a file, and DuckDB needs a path. Thus the bytes go to a local file first.
-    writeFileSync(local, (await files.bucket("papers").get("visits.parquet"))!.bytes);
-    expect(await sumsOf(await visits(instance, { format: "parquet", paths: [local], id: "visit" }))).toEqual(sums);
+    const paths = await localFiles(files.bucket("papers"), { names: ["visits.parquet"], folder: copies });
+    expect(await sumsOf(await visits(instance, { format: "parquet", paths, id: "visit" }))).toEqual(sums);
+    expect(await ask(instance, "SELECT table_name FROM duckdb_tables() WHERE table_name = 'visits'")).toEqual([]);
     await files.close();
   });
 

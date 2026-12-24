@@ -199,7 +199,7 @@ export interface RelationRecord extends CatalogRecord {
 }
 
 /** The kinds of a feature: the definitions that an SQL store has next to its plain tables. */
-export const FEATURE_KINDS = ["table", "view", "kept-view", "check", "generated", "sequence", "index", "partition", "trigger", "routine"] as const;
+export const FEATURE_KINDS = ["table", "view", "kept-view", "check", "generated", "sequence", "index", "partition", "trigger", "routine", "type"] as const;
 
 /** The kind of a feature. */
 export type FeatureKind = (typeof FEATURE_KINDS)[number];
@@ -281,6 +281,7 @@ export const FEATURE_FORMS: Readonly<Record<FeatureKind, FeatureForm>> = {
   "partition": { owner: "needs", parts: [], needs: ["text"] },
   "trigger": { owner: "needs", parts: ["head", "event"], needs: ["event", "text"] },
   "routine": { owner: "none", parts: ["head", "routine", "arguments"], needs: ["routine", "text"] },
+  "type": { owner: "none", parts: [], needs: ["text"] },
 };
 
 /** The names of the fields that only some kinds of a feature have. */

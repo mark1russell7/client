@@ -72,6 +72,47 @@ describe("a change of a feature with rows", () => {
   });
 });
 
+describe("a change of a type", () => {
+  const MOOD = record("mood", { kind: "type", text: "AS ENUM ('calm', 'it''s fine, (really)')" });
+  const NOTES = record("a notes", { kind: "table", text: "(id int, mood mood, moods mood[])" });
+  const to = (text: string): string[] => planOf(POSTGRES, unitsOf(POSTGRES, { ...MOOD, text }, NOTES), { units: unitsOf(POSTGRES, MOOD, NOTES), found: [] });
+
+  it("comes before the tables that use it, and stays when the catalog drops it", () => {
+    const units = unitsOf(POSTGRES, NOTES, MOOD);
+    expect(planOf(POSTGRES, units, NOTHING)).toEqual([`CREATE TYPE "garden"."mood" AS ENUM ('calm', 'it''s fine, (really)')`, 'CREATE TABLE "garden"."a notes" (id int, mood mood, moods mood[])']);
+    expect(planOf(POSTGRES, [], { units, found: [] })).toEqual([]);
+    // A table that changes does not take a type away from the rows that have it.
+    expect(planOf(POSTGRES, units, { units, found: [] }, true)).toEqual([]);
+  });
+
+  it("adds each new value at its place, and keeps the rows", () => {
+    expect(to("AS ENUM ('glad', 'calm', 'so so', 'it''s fine, (really)', 'sad')")).toEqual([
+      `ALTER TYPE "garden"."mood" ADD VALUE 'glad' BEFORE 'calm'`,
+      `ALTER TYPE "garden"."mood" ADD VALUE 'so so' BEFORE 'it''s fine, (really)'`,
+      `ALTER TYPE "garden"."mood" ADD VALUE 'sad'`,
+    ]);
+    expect(to("as enum('calm','it''s fine, (really)')")).toEqual([]);
+    expect(to(String.raw`AS ENUM ('calm', 'it''s fine, (really)', E'a\\b')`)).toEqual([String.raw`ALTER TYPE "garden"."mood" ADD VALUE E'a\\b'`]);
+  });
+
+  it.each(["AS ENUM ('calm')", "AS ENUM ('it''s fine, (really)', 'calm')", "AS (a int)"])("is refused when a value goes or moves: %s", (text) => {
+    expect(() => to(text)).toThrow(refusal('The type "mood" only gets new values'));
+  });
+
+  it("with parts is refused when its parts change", () => {
+    const [first, next] = ["AS (a int)", "AS (a int, b int)"].map((text) => unitsOf(POSTGRES, record("size", { kind: "type", text })));
+    expect(() => planOf(POSTGRES, next!, { units: first!, found: [] })).toThrow(refusal('The type "size" only gets new values'));
+  });
+
+  it("goes with its own statement", () => {
+    expect(dropText(POSTGRES, { kind: "type", stored: "mood" })).toBe('DROP TYPE IF EXISTS "garden"."mood"');
+  });
+
+  it.each([["MySQL", MYSQL_DIALECT], ["SQLite", SQLITE_DIALECT]] as const)("is refused on %s, which has none", (_name, dialect) => {
+    expect(() => unitsOf(dialect, MOOD)).toThrow(refusal("mood"));
+  });
+});
+
 describe("a change of a feature with no rows", () => {
   it("drops the features that use it, and makes them again in the order of their use", () => {
     const user = record("counts", { kind: "view", text: "AS SELECT count(*) FROM names" });

@@ -44,7 +44,6 @@ const capabilitiesOf = (product: string, dialect: typeof MYSQL_DIALECT): Capabil
     type: "The adapter fills a second column and gives it the name of the first one.",
     feed: contractLine("none", `${product} has no message for a write of a different program.`),
     ...dialectWords(dialect),
-    definitions: "The change commits at once, and it has no rollback.",
   });
 
 /** The capability list of the adapter on MySQL. */
