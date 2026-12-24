@@ -193,7 +193,7 @@ describe("@procedures/collections", () => {
     expect(isHandleRef(await call("ttlCache", { ttl: 1000 }, handles))).toBe(true);
     await expect(call("lruCache", { capacity: 2, onEvict: hash }, handles)).rejects.toThrow(/onEvict/);
     const omitted = Object.fromEntries(collectionsManifest.procedures.flatMap(({ name, omitted: left }) => (left === undefined ? [] : [[name, left]])));
-    expect(omitted).toEqual({ lruCache: ["onEvict"], ttlCache: ["options.onExpire", "options.clock"] });
+    expect(omitted).toEqual({ lruCache: ["capacity.onEvict", "onEvict"], ttlCache: ["options.onExpire", "options.clock"] });
     await handles.end();
   });
 
