@@ -140,7 +140,7 @@ async function namesOf(blobs: BlobStore, prefix: string): Promise<string[]> {
 const fileIds = async (blobs: BlobStore): Promise<string[]> => (await namesOf(blobs, FILE_PREFIX)).filter(isMediaId);
 
 /** This function gives the record of a file, or the state of a record that is not there or not correct. */
-async function recordOf(blobs: BlobStore, id: string): Promise<StoredBytes | Found["state"]> {
+async function readStoredBytes(blobs: BlobStore, id: string): Promise<StoredBytes | Found["state"]> {
   const bytes = await blobs.refs.get(fileRef(id));
   if (bytes === undefined) return "missing";
   try {
@@ -171,7 +171,7 @@ async function readFile(
   visit?: (chunk: StoredBytes["chunks"][number], bytes: Uint8Array) => Promise<void>,
 ): Promise<{ readonly record?: StoredBytes; readonly chunks: number; readonly problems: readonly Found[] }> {
   signal?.throwIfAborted();
-  const record = await recordOf(blobs, id);
+  const record = await readStoredBytes(blobs, id);
   if (typeof record === "string") return { chunks: 0, problems: [{ state: record }] };
   const problems: Found[] = [];
   const hash = createSha256();
