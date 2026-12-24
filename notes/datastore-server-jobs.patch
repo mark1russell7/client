@@ -1,8 +1,8 @@
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index 33f9c0013..7e4eddafc 100644
+index 33f9c0013..f2448e476 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
-@@ -577,6 +577,66 @@ jobs:
+@@ -577,6 +577,112 @@ jobs:
            MYSQL_TEST_PRODUCT: MariaDB
          run: pnpm --filter @procedures/datastore exec vitest run src/mysql
  
@@ -66,15 +66,61 @@ index 33f9c0013..7e4eddafc 100644
 +          REDIS_TEST_URL: redis://127.0.0.1:6380
 +        run: pnpm --filter @procedures/datastore exec vitest run src/redis src/key/faults.server.test.ts
 +
++  etcd:
++    # The etcd adapter of @procedures/datastore against real servers: the contract tests, and a network with faults between.
++    # The image has no shell, so a step waits for the servers in place of a health command.
++    name: etcd (the contract tests of the datastore)
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    services:
++      etcd-old:
++        image: quay.io/coreos/etcd:v3.4.37
++        env:
++          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
++          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
++        ports:
++          - 2334:2379
++      etcd-new:
++        image: quay.io/coreos/etcd:v3.5.21
++        env:
++          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
++          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
++        ports:
++          - 2335:2379
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 24
++          cache: pnpm
++      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
++      - run: pnpm --filter "@procedures/datastore^..." build
++      - name: Wait for the servers
++        run: |
++          curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:2334/health > /dev/null
++          curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:2335/health > /dev/null
++      - name: The contract tests and the faults on etcd 3.4
++        env:
++          ETCD_TEST_URL: http://127.0.0.1:2334
++        run: pnpm --filter @procedures/datastore exec vitest run src/etcd src/key/faults.server.test.ts
++      - name: The contract tests and the faults on etcd 3.5
++        if: ${{ !cancelled() }}
++        env:
++          ETCD_TEST_URL: http://127.0.0.1:2335
++        run: pnpm --filter @procedures/datastore exec vitest run src/etcd src/key/faults.server.test.ts
++
    # The two questions that a pull request answers before the work: the speed gate of the store, and the
    # mutation lane. They are one job, because each more job waits for a runner of its own.
    plan:
-@@ -826,7 +886,7 @@ jobs:
+@@ -826,7 +932,7 @@ jobs:
    ci-ok:
      name: CI OK
      if: ${{ !cancelled() }}
 -    needs: [ci, checks, coverage, coverage-floors, mongo, graph, sql, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation]
-+    needs: [ci, checks, coverage, coverage-floors, mongo, graph, sql, duckdb, redis, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation]
++    needs: [ci, checks, coverage, coverage-floors, mongo, graph, sql, duckdb, redis, etcd, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation]
      runs-on: ubuntu-latest
      timeout-minutes: 10
      permissions: {}

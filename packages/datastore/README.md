@@ -740,7 +740,7 @@ const adapter = await duckdbAdapter({
 - The adapters of one instance write one after the other. One process at a time can open a database file for writes.
 - The adapter has no feed and no features. `DUCKDB_CAPABILITIES` gives the reason of each line.
 
-The contract tests pass on DuckDB in CI.
+The contract tests on DuckDB start when `DUCKDB_TEST_FOLDER` is a folder with the package `@duckdb/node-api`.
 
 ## The features of an SQL store
 
@@ -999,6 +999,8 @@ const adapter = etcdAdapter({
 - The version of a value is the revision of its last change. One transaction tests it and writes.
 - A time limit is a lease in full seconds. The server removes the key a short time after its end.
 - The feed is a watch. After a cut, it continues at the next revision.
+
+The contract tests on a real etcd start when `ETCD_TEST_URL` is the address of the server. The contract tests on Redis and Valkey start with `REDIS_TEST_URL`.
 
 ## Files in a folder
 

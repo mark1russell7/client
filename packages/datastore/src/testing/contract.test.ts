@@ -334,6 +334,30 @@ describe("a false line of a capability list", () => {
   });
 });
 
+describe("the one program of the data operations", () => {
+  const NAME = "operations: one program writes, patches, lists and deletes the records of the shape ";
+  /** Each shape, with a store that tells of each delete that a record was there. */
+  const always = async (): Promise<true> => true;
+  const WRONG: readonly (readonly [shape: string, create: () => StoreAdapter])[] = [
+    ["table", () => changed({}, (adapter) => ({ write: async (batch, options) => (await adapter.write(batch, options)).map(() => true) }))],
+    ["key", keysWith(() => ({ delete: always }))],
+    ["document", documentsWith(() => ({ delete: always }))],
+    ["file", filesWith(() => ({ delete: always }))],
+  ];
+
+  it.each(WRONG)("fails for a store that gives a wrong answer for a record of the shape %s", async (shape, create) => {
+    const failed = Object.keys(await failures(create)).filter((name) => name.startsWith("operations:"));
+    expect(failed).toEqual([`${NAME}${shape}`]);
+  });
+
+  it("skips the case of a shape that the store does not keep, with the reason", async () => {
+    const none = { ...says("none"), evidence: "contract" } as const;
+    const skipped: (string | undefined)[] = [];
+    for (const { name, run } of adapterContract({ create: () => changed({ "key-value": none }) })) if (name === `${NAME}key`) await run({ skip: (why) => void skipped.push(why) });
+    expect(skipped).toEqual(["The list has the level none for key-value and key-scan"]);
+  });
+});
+
 describe("a store that has only the tables of its catalog", () => {
   const CHANGE = "a change of the catalog: the store takes rows of a new column and a new table, and keeps the rows before it";
   /** An adapter that refuses a write to a table that it does not know. `follows` tells if it follows a change of the catalog. */

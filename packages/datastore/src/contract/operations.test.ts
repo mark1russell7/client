@@ -7,9 +7,10 @@ import { rejects } from "@mark1russell7/rigor-testkit";
 import { describe, expect, it } from "vitest";
 import type { Catalog } from "../catalog/index.js";
 import { memoryAdapter } from "../memory/index.js";
+import { OPERATIONS_CASES, runOperations } from "../testing/operations-program.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
 import { SOURCES_CATALOG } from "../testing/source-proofs.js";
-import { openDatastore, type CapabilityId, type CapabilityList, type ContainerData, type DataRecord, type DataWrite, type StoreAdapter } from "./index.js";
+import { openDatastore, type CapabilityId, type CapabilityList, type DataWrite, type StoreAdapter } from "./index.js";
 
 const CATALOG: Catalog = { ...SHAPES_CATALOG, containers: [...SHAPES_CATALOG.containers!, { id: "ctr-letters000", shape: "document", name: "letters", title: "Letters", stored: "letters" }] };
 const open = (adapter: StoreAdapter = memoryAdapter(), catalog: Catalog = CATALOG) => openDatastore({ catalog, adapter });
@@ -22,37 +23,7 @@ const without = (...ids: readonly CapabilityId[]): StoreAdapter => {
   return { ...adapter, capabilities: { ...adapter.capabilities, ...(Object.fromEntries(none) as Partial<CapabilityList>) } };
 };
 
-const bytes = (...list: readonly number[]): Uint8Array => Uint8Array.from(list);
-
-/** The values of the program for each shape: the first value, a patch, the value after it, and the value in a list. */
-interface Values {
-  readonly first: unknown;
-  readonly fields: Readonly<Record<string, unknown>>;
-  readonly next: unknown;
-  readonly listed: unknown;
-}
-
-const CASES: readonly (readonly [container: string, shape: ContainerData["shape"], values: Values])[] = [
-  ["people", "table", { first: { s_name: "Ada", s_age: 36 }, fields: { s_age: 37 }, next: { s_name: "Ada", s_age: 37 }, listed: { s_name: "Ada", s_age: 37 } }],
-  ["cache", "key", { first: { name: "Ada", age: 36 }, fields: { age: 37 }, next: { name: "Ada", age: 37 }, listed: { name: "Ada", age: 37 } }],
-  ["letters", "document", { first: { title: "Ada", more: { pages: 1 } }, fields: { more: { pages: 2 } }, next: { title: "Ada", more: { pages: 2 } }, listed: { title: "Ada", more: { pages: 2 } } }],
-  ["papers", "file", { first: { type: "text/plain", bytes: bytes(1) }, fields: { bytes: bytes(1, 2) }, next: { type: "text/plain", bytes: bytes(1, 2) }, listed: { name: "a:1", type: "text/plain", size: 2, version: expect.any(String), time: expect.any(String) } }],
-];
-
-/** The one program. It gets the operations of a container, and it does not read the shape. */
-async function program(data: ContainerData, { first, fields }: Values): Promise<Record<string, unknown>> {
-  const valueOf = (record: DataRecord | undefined): unknown => record?.value;
-  const ids = (records: readonly DataRecord[]): string[] => records.map(({ id }) => id);
-  await data.write("a:1", first);
-  const written = valueOf(await data.get("a:1"));
-  const patched = valueOf(await data.patch("a:1", fields));
-  const many = await data.writeMany(["b:1", "a:2", "a:10"].map((id) => ({ id, value: first })));
-  const listed = (await data.list({ prefix: "a:1", limit: 1 }))[0]?.value;
-  const [all, page] = [ids(await data.list()), ids(await data.list({ prefix: "a:", after: "a:1", limit: 1 }))];
-  const streamed: string[] = [];
-  for await (const { id } of data.stream({ prefix: "a:" })) streamed.push(id);
-  return { written, patched, many, listed, all, page, streamed, missing: [await data.get("no"), await data.patch("no", fields)], deleted: [await data.delete("a:1"), await data.delete("a:1"), await data.get("a:1")] };
-}
+const CASES = OPERATIONS_CASES.map((one) => [one.container, one.shape, one] as const);
 
 describe("the rows of a system of others", () => {
   it("are read by the one set of operations, and each write is refused before the first one", async () => {
@@ -71,20 +42,11 @@ describe("the rows of a system of others", () => {
 });
 
 describe("one program on a container of each shape", () => {
-  it.each(CASES)("writes, patches, lists and deletes the records of %s, a container of the shape %s", async (container, shape, values) => {
+  it.each(CASES)("writes, patches, lists and deletes the records of %s, a container of the shape %s", async (container, shape, one) => {
     const data = open().data(container);
     expect(data.shape).toBe(shape);
-    expect(await program(data, values)).toEqual({
-      written: values.first,
-      patched: values.next,
-      many: 3,
-      listed: values.listed,
-      all: ["a:1", "a:10", "a:2", "b:1"],
-      page: ["a:10"],
-      streamed: ["a:1", "a:10", "a:2"],
-      missing: [undefined, undefined],
-      deleted: [true, false, undefined],
-    });
+    await runOperations(data, one);
+    expect((await data.list()).map(({ id }) => id)).toEqual(["a:10", "a:2", "b:1"]);
   });
 
   it.each(CASES)("refuses a write over a newer record of %s", async (container, _shape, { first, next }) => {

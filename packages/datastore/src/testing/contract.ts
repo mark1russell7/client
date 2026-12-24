@@ -39,6 +39,7 @@ import { DEFINE_PROOFS } from "./define-proofs.js";
 import { FEATURE_PROOFS } from "./feature-proofs.js";
 import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row, TASKS, TO_CATALOG } from "./fixtures.js";
 import { fill, keepsRows, refused, rowsOf, set, type Proof, type Proofs } from "./proof.js";
+import { OPERATIONS_CASES, runOperations } from "./operations-program.js";
 import { FILE_PROOFS, KEY_PROOFS } from "./shape-proofs.js";
 import { SOURCE_PROOFS } from "./source-proofs.js";
 import { provenLevels, readCapabilityTable, type LineResult } from "./table.js";
@@ -429,6 +430,26 @@ function itemStorage(table: CollectionStorage<DatastoreRow>, end: () => Promise<
   };
 }
 
+/** This function makes the cases of the one program of the data operations, one for each shape. A store that does not keep a shape skips its case. */
+function operationsCases(options: AdapterContractOptions): AdapterContractCase[] {
+  return OPERATIONS_CASES.map((one) => ({
+    name: `operations: one program writes, patches, lists and deletes the records of the shape ${one.shape}`,
+    run: (context) =>
+      withStore(
+        options,
+        (adapter) => goodLines(adapter),
+        async (store) => {
+          const missing = one.needs.filter((id) => store.capabilities[id].level === "none");
+          if (missing.length > 0) return context?.skip?.(`The list has the level none for ${missing.join(" and ")}`);
+          const data = store.data(one.container);
+          assert.equal(data.shape, one.shape, "the shape of the container");
+          await runOperations(data, one);
+        },
+        one.catalog,
+      ),
+  }));
+}
+
 /** This function makes the cases of `@procedures/collections/testing` for a collection of the datastore. */
 function collectionCases(options: AdapterContractOptions): AdapterContractCase[] {
   const create = async (): Promise<ContractStorage> => {
@@ -466,7 +487,8 @@ function tableCase({ text, column }: NonNullable<AdapterContractOptions["table"]
 
 /**
  * This function gives the cases of the contract for an adapter. These are the form of its list, one case for each line, a
- * change of the catalog, and the cases of a collection. With the option `table`, the last case checks the table.
+ * change of the catalog, and the cases of a collection. One more case for each shape starts the program of the data
+ * operations. With the option `table`, the last case checks the table.
  */
 export function adapterContract(options: AdapterContractOptions): AdapterContractCase[] {
   const results: LineResult[] = [];
@@ -485,6 +507,7 @@ export function adapterContract(options: AdapterContractOptions): AdapterContrac
     },
     ...CAPABILITY_IDS.map((capability) => lineCase(options, capability, (result) => results.push(result))),
     changeCase(options),
+    ...operationsCases(options),
     ...collectionCases(options),
     ...(options.table === undefined ? [] : [tableCase(options.table, results)]),
   ];

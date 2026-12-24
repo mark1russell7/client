@@ -271,6 +271,8 @@ The reasons for the nested call:
 - `spawnProgram` does not record the process, so the end of the host does not stop it.
 - The process starts with an argument list and no shell. This agrees with the rule "No shell strings" of `ARCHITECTURE.md`.
 
+The file `programs.json` at the root is the record of the outside programs. A row names the package and its start, or it gives the reason for no package. `pnpm check:programs` holds the record equal to the source of the packages.
+
 Only the shell package starts a program. On Windows, its helpers find a program name with no folder only in the folders of `PATH`, not in the working folder. Thus a `git.exe` in a cloned repository does not start when a tool runs `git` in its folder.
 
 - The import rule `program-start-outside-shell` of `.dependency-cruiser.ts` holds it. The rule fails each module of `packages/*/src` outside `client-shell` that imports `node:child_process` or `child_process`.

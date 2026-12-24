@@ -1,0 +1,277 @@
+{
+  "programs": [
+    {
+      "program": "node",
+      "package": "@procedures/node",
+      "start": "runCommand",
+      "reason": "The program is the Node.js of the host itself (`process.execPath`). node.run and node.spawn start it in the process of the host, so they also work in a host with no shell.run."
+    },
+    {
+      "program": "git",
+      "package": "@procedures/git",
+      "start": "runCommand",
+      "reason": "Each command gets the safe configuration of the package, a time limit for each transfer, and limits from the capability of the call. A synchronous reader and a worker thread also start it, and they have no call context."
+    },
+    {
+      "program": "gh",
+      "package": "@procedures/gh",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "taskkill",
+      "package": "@procedures/shell",
+      "start": "killTree",
+      "reason": "The package that starts a program also stops its process tree. shell.run and node.kill use it, and a separate wrap has no caller."
+    },
+    {
+      "program": "pnpm",
+      "package": "@procedures/pnpm",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "npm",
+      "package": "@procedures/npm",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "docker",
+      "package": "@procedures/docker",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "schtasks",
+      "package": "@procedures/schtasks",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "powershell",
+      "package": "@procedures/powershell",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "ps",
+      "package": "@procedures/ps",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "ffmpeg",
+      "package": "@procedures/ffmpeg",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "systemctl",
+      "package": "@procedures/systemctl",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "bash",
+      "package": "@procedures/shell",
+      "start": "shell.exec",
+      "reason": "A shell reads a command line, not an argument list. shell.exec is the one procedure for a command line, and a host with a root refuses it."
+    },
+    {
+      "program": "sh",
+      "package": "@procedures/shell",
+      "start": "shell.exec",
+      "reason": "A shell reads a command line, not an argument list. shell.exec is the one procedure for a command line, and a host with a root refuses it."
+    },
+    {
+      "program": "npx",
+      "reason": "It downloads a package and runs it at once, with no lockfile. pnpm.exec of @procedures/pnpm runs a program of the installed packages."
+    },
+    {
+      "program": "cue",
+      "package": "@procedures/cue",
+      "start": "runCommand",
+      "reason": "It runs in the folder of the installed cue package. That folder is outside the root of a confined host, so shell.run refuses it there."
+    },
+    {
+      "program": "etcdctl",
+      "package": "@procedures/etcdctl",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "etcd",
+      "reason": "It is a server that runs for a long time, not a command. The tests start it as a container, and @procedures/etcdctl speaks to it."
+    },
+    {
+      "program": "ss",
+      "reason": "One caller reads the open ports of its own computer with it. The output has another format on each system, and no second caller exists."
+    },
+    {
+      "program": "netstat",
+      "reason": "One caller reads the open ports of its own computer with it. The output has another format on each system, and no second caller exists."
+    },
+    {
+      "program": "lsof",
+      "reason": "One caller reads the open ports of its own computer with it. The output has another format on each system, and no second caller exists."
+    },
+    {
+      "program": "headroom",
+      "reason": "It is a system of our own. The job model of @procedures/client puts the words of its lease before a program (headroomLease)."
+    },
+    {
+      "program": "netsh",
+      "reason": "One caller reads the network adapters of Windows with it, and its text changes with the language of Windows. A new reader uses @procedures/powershell, which gives JSON."
+    },
+    {
+      "program": "tar",
+      "package": "@procedures/archive",
+      "start": "library",
+      "reason": "The package reads and writes the tar format in the process, so it starts no program."
+    },
+    {
+      "program": "bzip2",
+      "reason": "One caller unpacks one test file with it. The formats of @procedures/archive are tar, tar.gz and zip."
+    },
+    {
+      "program": "kill",
+      "package": "@procedures/node",
+      "start": "processes",
+      "reason": "Node.js sends the signal itself. node.kill stops a process that the host started, by its id."
+    },
+    {
+      "program": "pkill",
+      "reason": "It stops each process with a matching name, also a process of another user of the computer. node.kill stops a process by its id."
+    },
+    {
+      "program": "xcrun",
+      "reason": "It needs a Mac with the developer tools of Apple. One caller uses it, and no job of this repository has a Mac to test it."
+    },
+    {
+      "program": "sleep",
+      "reason": "It is a timer. A program waits with a timer of its own process, and a wait needs no second process."
+    },
+    {
+      "program": "tailscale",
+      "package": "@procedures/tailscale",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "icacls",
+      "reason": "It changes the access rights of files on Windows. One caller sets the rights of its own key file, and a general procedure would give each caller that power."
+    },
+    {
+      "program": "sudo",
+      "reason": "It gives a command the rights of the administrator. The person who starts the host gives the host its rights, not a call."
+    },
+    {
+      "program": "kubectl",
+      "package": "@procedures/kube",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "kind",
+      "package": "@procedures/kube",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "tc",
+      "package": "@procedures/linux-net",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "iptables",
+      "package": "@procedures/linux-net",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "ip6tables",
+      "package": "@procedures/linux-net",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "ffprobe",
+      "package": "@procedures/ffmpeg",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "pwsh",
+      "package": "@procedures/powershell",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "mark",
+      "package": "@procedures/cli-run",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "tesseract",
+      "package": "@procedures/ocr",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "pdftotext",
+      "package": "@procedures/ocr",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "pdftoppm",
+      "package": "@procedures/ocr",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "pdfinfo",
+      "package": "@procedures/ocr",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "pdfunite",
+      "package": "@procedures/pdf",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "whisper-cli",
+      "package": "@procedures/speech",
+      "start": "defineCliTool"
+    },
+    {
+      "program": "chrome",
+      "package": "@procedures/browser",
+      "start": "runCommand",
+      "reason": "A run has a temporary profile and a debug connection to the browser. The package deletes the profile after the end of the process tree."
+    },
+    {
+      "program": "claude",
+      "package": "@procedures/claude-cli",
+      "start": "spawnProgram",
+      "reason": "The output of a turn is a stream, and a turn can outlive its host. shell.run waits for the end of the program."
+    },
+    {
+      "program": "claude",
+      "package": "@procedures/copilot",
+      "start": "spawnProgram",
+      "reason": "The output of a turn is a stream, and the package writes the input during the turn. shell.run waits for the end of the program."
+    },
+    {
+      "program": "restic",
+      "package": "@procedures/restic",
+      "start": "runCommand",
+      "reason": "runRestic also works with no call context, and it takes a runner from a test. The host gives the password of the repository in the environment of the program only."
+    },
+    {
+      "program": "ping",
+      "package": "@procedures/netdiag",
+      "start": "runCommand",
+      "reason": "The probes of the home package start a tool through a function that the host gives, and a probe has no call context."
+    },
+    {
+      "program": "vite",
+      "package": "@procedures/vite",
+      "start": "runCommand",
+      "reason": "The build keeps the end of a long output, and shell.run keeps the start. The development server runs after the end of the call."
+    },
+    {
+      "program": "vitest",
+      "package": "@procedures/vitest",
+      "start": "runCommand",
+      "reason": "A run keeps the end of a long output, and shell.run keeps the start."
+    },
+    {
+      "program": "server",
+      "package": "@procedures/server",
+      "start": "spawnProgram",
+      "reason": "The server runs after the end of the call. shell.run waits for the end of the program."
+    }
+  ]
+}
