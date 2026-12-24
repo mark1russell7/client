@@ -1076,12 +1076,14 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
 
   /**
    * This method records one point of `rpc.server.call.duration` for a call with no invocation. A
-   * refusal at the door and a repeat of a keyed call are such calls. The interceptors do not see them. `method` is the key of the procedure, or `_OTHER` for an unknown path.
+   * refusal at the door and a repeat of a keyed call are such calls. The interceptors do not see them.
+   * `method` is the key of the procedure, or `_OTHER` for an unknown path. `from` is the context of the
+   * point: a repeat has its own span in it.
    */
-  private recordUninvoked(method: string, start: number, status: Status | Pick<Extract<Status, { type: "error" }>, "type" | "code" | "message">): void {
+  private recordUninvoked(method: string, start: number, status: Status | Pick<Extract<Status, { type: "error" }>, "type" | "code" | "message">, from: Context = otelContext.active()): void {
     if (!this.recordsCalls) return;
     const error = status.type === "error" ? Object.assign(new Error(status.message), { code: status.code }) : undefined;
-    recordServedCall(method, performance.now() - start, error, otelContext.active());
+    recordServedCall(method, performance.now() - start, error, from);
   }
 
   /** The expose rule of the principal of a request, or undefined when the server has none. */
@@ -1431,7 +1433,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
         ? duplicateStream(request.id)
         : { ...first, id: request.id };
     const { status } = response;
-    this.recordUninvoked(key, start, status);
+    this.recordUninvoked(key, start, status, active);
     if (first && active) {
       recordIdempotencyHit(key, source, active);
       span?.addEvent(IDEMPOTENCY_HITS, { [IDEMPOTENCY_SOURCE]: source });
