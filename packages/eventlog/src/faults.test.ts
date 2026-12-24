@@ -15,10 +15,43 @@ import { START, doc, idsOf } from "../test/logs.js";
 
 const EVENTS = 60;
 const folders: string[] = [];
-const stops: (() => unknown)[] = [];
+/** The parts that a test started, each with its name. */
+const stops: { readonly name: string; readonly stop: () => unknown }[] = [];
+/** The time for all the stops of a test. It is shorter than the time limit of a hook, so this error comes first. */
+const STOPS_MS = 9000;
+
+/**
+ * This function stops the parts, the newest first. When the stops pass the limit, it throws with the time of each part,
+ * so the error names the part that hangs or that blocks the thread (for example a close that waits for the disk).
+ */
+async function stopAll(parts: typeof stops, limitMs: number): Promise<void> {
+  const times: string[] = [];
+  const start = performance.now();
+  let open = "";
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error([...times, `${open}: did not stop in ${String(limitMs)} ms`].join(", ")));
+    }, limitMs);
+  });
+  const all = async (): Promise<void> => {
+    for (const part of parts.splice(0).reverse()) {
+      open = part.name;
+      const from = performance.now();
+      await part.stop();
+      times.push(`${part.name}: ${String(Math.round(performance.now() - from))} ms`);
+    }
+    if (performance.now() - start > limitMs) throw new Error(`The stops passed ${String(limitMs)} ms. ${times.join(", ")}`);
+  };
+  try {
+    await Promise.race([all(), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 afterEach(async () => {
-  for (const stop of stops.splice(0).reverse()) await stop();
+  await stopAll(stops, STOPS_MS);
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
@@ -46,10 +79,10 @@ describe.each([1, 2, 3])("the fault suite with the seed %i", (seed) => {
     const path = folder();
     const files = { log: join(path, "log.db"), outbox: join(path, "outbox.db"), consumer: join(path, "consumer.db") };
     let host = await startHost(files.log);
-    stops.push(() => host.stop());
+    stops.push({ name: "the host", stop: () => host.stop() });
     const plan = faultPlan({ connections: 40, perConnection: 2, kinds: { delay: 2, cut: 2, reset: 2, split: 2, duplicate: 1, reorder: 1, stall: 1 }, within: { frame: 6 } }, seed);
     const proxy = await startFaultProxy({ target: { port: host.port }, plan, protocol: "http" });
-    stops.push(() => proxy.close());
+    stops.push({ name: "the fault proxy", stop: () => proxy.close() });
     const restartHost = async (): Promise<void> => {
       const { port } = host;
       await host.stop();
@@ -59,7 +92,7 @@ describe.each([1, 2, 3])("the fault suite with the seed %i", (seed) => {
     let failures = 0;
     let producerDb = openDatabase(files.outbox);
     let outbox = openOutbox(producerDb);
-    stops.push(() => producerDb.close());
+    stops.push({ name: "the database of the producer", stop: () => producerDb.close() });
     const events = Array.from({ length: EVENTS }, (_, index) => doc(index + 1));
     for (const [index, event] of events.entries()) {
       outbox.put([event]);
@@ -79,7 +112,7 @@ describe.each([1, 2, 3])("the fault suite with the seed %i", (seed) => {
 
     const seen: string[] = [];
     let consumerDb = openDatabase(files.consumer);
-    stops.push(() => consumerDb.close());
+    stops.push({ name: "the database of the consumer", stop: () => consumerDb.close() });
     let rounds = 0;
     failures += await until(async () => {
       rounds += 1;
@@ -106,7 +139,7 @@ describe("a restore of the log from a snapshot", () => {
   it("gives the same reads up to the snapshot, and a reset to a cursor after it", () => {
     const path = folder();
     const db = openDatabase(join(path, "log.db"));
-    stops.push(() => db.close());
+    stops.push({ name: "the database of the log", stop: () => db.close() });
     const log = openLog({ db, catalog: [ENTRY], now: () => START });
     const appender = { producer: "site", authtype: "service", authid: "site" };
     log.append([doc(1), doc(2)], appender);
@@ -116,9 +149,24 @@ describe("a restore of the log from a snapshot", () => {
     const after = log.head();
     copyFileSync(join(path, "snapshot.db"), join(path, "restored.db"));
     const restored = openDatabase(join(path, "restored.db"));
-    stops.push(() => restored.close());
+    stops.push({ name: "the restored database", stop: () => restored.close() });
     const copy = openLog({ db: restored, catalog: [ENTRY], now: () => START });
     expect(idsOf(copy)).toEqual(before);
     expect(followStep(copy, { topic: { types: ["*"] }, cursor: after, readable: "all" })).toMatchObject({ kind: "reset", reason: "CURSOR_UNKNOWN" });
+  });
+});
+
+describe("the stops of a test", () => {
+  it("fail with the name of the part that does not stop", async () => {
+    const never = { name: "a part that hangs", stop: () => new Promise(() => undefined) };
+    await expect(stopAll([never, { name: "a part that stops", stop: () => undefined }], 20)).rejects.toThrow(
+      /^a part that stops: \d+ ms, a part that hangs: did not stop in 20 ms$/,
+    );
+  });
+
+  it("fail with the time of the part that blocks the thread", async () => {
+    const lock = new Int32Array(new SharedArrayBuffer(4));
+    const blocks = { name: "a part that blocks", stop: () => Atomics.wait(lock, 0, 0, 40) };
+    await expect(stopAll([blocks], 20)).rejects.toThrow(/^The stops passed 20 ms\. a part that blocks: \d+ ms$/);
   });
 });
