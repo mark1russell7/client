@@ -7,6 +7,8 @@
  *   the first connection of a page, Chromium can lose its gathering in a rollback: the connection then stays `new`, with no error.
  * - Each step of a connection runs after the step before it, in the sequence of the signals.
  * - A signal whose relay call fails goes to the relay again after a short wait (`SIGNAL_WAITS`), before the signals after it.
+ * - A connection that loses its path, for example at a change of the network, gets an ICE restart (`negotiation.ts`). The tracks and
+ *   the streams stay, so the page changes nothing.
  * - The local tracks go to each connection. The remote tracks of each member go to the state, so the page can play them.
  * - A lost relay (for example a new start of the host) gives the status `reconnecting`. The call closes its connections, joins
  *   again with a new peer id after a short wait, and connects again. The page shows the status.
@@ -15,7 +17,23 @@
  */
 
 import { realClock, type Cancel, type Clock } from "@mark1russell7/algebra/clock";
-import { NEW_NEGOTIATION, isPolite, offerEnded, offerStarted, onCandidateError, onDescription, remoteAnswerSet, type NegotiationState, type SignalingState } from "./negotiation.js";
+import {
+  NEW_NEGOTIATION,
+  NO_RESTART,
+  isPolite,
+  offerEnded,
+  offerStarted,
+  onCandidateError,
+  onConnectionState,
+  onDescription,
+  onRemoteOffer,
+  remoteAnswerSet,
+  restartDue,
+  type NegotiationState,
+  type RestartState,
+  type RestartStep,
+  type SignalingState,
+} from "./negotiation.js";
 import type { JoinAnswer, WaitAnswer } from "./relay-mailbox.js";
 import { applyEvents, joinView, type RoomAction, type RoomView } from "./room.js";
 import { decodeCandidate, decodeEvent, type IceCandidate, type PeerId, type RoomEvent, type RoomMember, type SessionDescription, type SignalBody } from "./signal.js";
@@ -42,6 +60,8 @@ export interface ConnectionLike {
   addIceCandidate(candidate: IceCandidate | null): Promise<void>;
   addTrack(track: TrackLike, stream: StreamLike): unknown;
   close(): void;
+  /** This method makes the next offer an ICE restart. With no such method, the call cannot repair a lost path. */
+  restartIce?(): void;
   onnegotiationneeded: (() => void) | null;
   onicecandidate: ((event: { readonly candidate: { toJSON(): unknown } | null }) => void) | null;
   ontrack: ((event: { readonly streams: readonly StreamLike[] }) => void) | null;
@@ -135,6 +155,9 @@ interface Link {
   sends: Promise<void>;
   /** The end of the wait of the polite side for the first offer of the member. */
   offerWait: Cancel | undefined;
+  restart: RestartState;
+  /** The end of the wait before a restart. */
+  restartWait: Cancel | undefined;
   /** The last description from the member. A sender whose reply was lost sends the same description again. */
   heard: SessionDescription | undefined;
 }
@@ -223,11 +246,26 @@ export function startCall(options: CallOptions): Call {
     send(link.member.peer, { kind: "description", description: { type: local.type, sdp: local.sdp } });
   };
 
+  /** This function does the decision about a restart. */
+  const restart = (link: Link, { state: next, decision }: RestartStep): void => {
+    link.restart = next;
+    if (decision.action === "none") return;
+    link.restartWait?.();
+    link.restartWait = undefined;
+    if (decision.action === "clear") return;
+    link.restartWait = clock.after(decision.ms, () => {
+      link.restartWait = undefined;
+      restart(link, restartDue(link.restart, link.polite));
+    });
+    // The browser then gives the event `negotiationneeded`, and the offer goes to the member as each other offer.
+    if (decision.action === "restart") link.pc.restartIce?.();
+  };
+
   const open = (member: RoomMember): void => {
     const me = view?.me;
     if (me === undefined || links.has(member.peer)) return;
     const pc = connect({ iceServers });
-    const link: Link = { member, pc, polite: isPolite(me, member.peer), negotiation: NEW_NEGOTIATION, streams: [], tail: Promise.resolve(), sends: Promise.resolve(), offerWait: undefined, heard: undefined };
+    const link: Link = { member, pc, polite: isPolite(me, member.peer), negotiation: NEW_NEGOTIATION, streams: [], tail: Promise.resolve(), sends: Promise.resolve(), offerWait: undefined, restart: NO_RESTART, restartWait: undefined, heard: undefined };
     links.set(member.peer, link);
     const offer = (): void =>
       step(link, async () => {
@@ -256,7 +294,11 @@ export function startCall(options: CallOptions): Call {
       for (const stream of event.streams) if (!link.streams.includes(stream)) link.streams.push(stream);
       tell();
     };
-    pc.onconnectionstatechange = tell;
+    pc.onconnectionstatechange = () => {
+      // The browser can give an event of a link that is closed. Such an event starts no wait.
+      if (links.get(member.peer) === link) restart(link, onConnectionState(link.restart, link.polite, pc.connectionState));
+      tell();
+    };
     for (const track of options.local.getTracks()) pc.addTrack(track, options.local);
     send(member.peer, { kind: "hello" });
     tell();
@@ -267,6 +309,7 @@ export function startCall(options: CallOptions): Call {
     if (link === undefined) return;
     links.delete(peer);
     link.offerWait?.();
+    link.restartWait?.();
     link.pc.close();
     tell();
   };
@@ -288,6 +331,7 @@ export function startCall(options: CallOptions): Call {
           const decided = onDescription(link.negotiation, link.polite, link.pc.signalingState as SignalingState, body.description);
           link.negotiation = decided.state;
           if (decided.decision.action === "ignore") return;
+          if (body.description.type === "offer" && links.get(from) === link) restart(link, onRemoteOffer(link.restart, link.polite));
           try {
             await link.pc.setRemoteDescription(body.description);
           } finally {
