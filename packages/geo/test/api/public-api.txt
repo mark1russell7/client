@@ -252,6 +252,7 @@ geoProcedures: dist/procedures.d.ts#geoProcedures
 geoProjectionManifest: dist/manifests/projection.d.ts#manifest
 geoRouteProcedure: dist/procedures.d.ts#geoRouteProcedure
 geoSend: dist/polite.d.ts#geoSend
+geoShapefileManifest: dist/manifests/shapefile.d.ts#manifest
 geoSoilAtPointProcedure: dist/procedures.d.ts#geoSoilAtPointProcedure
 geoSolarAtPointProcedure: dist/procedures.d.ts#geoSolarAtPointProcedure
 geoTableProcedure: dist/procedures.d.ts#geoTableProcedure
@@ -329,6 +330,7 @@ geoHomeProcedures: dist/module.d.ts#geoHomeProcedures
 geoManifest: dist/manifest.d.ts#manifest
 geoModule: dist/module.d.ts#geoModule
 geoProjectionManifest: dist/manifests/projection.d.ts#manifest
+geoShapefileManifest: dist/manifests/shapefile.d.ts#manifest
 registerGeoProcedures: dist/module.d.ts#registerGeoProcedures
 
 ## ./register (dist/register.d.ts): names
@@ -340,6 +342,7 @@ geoHomeProcedures: dist/module.d.ts#geoHomeProcedures
 geoManifest: dist/manifest.d.ts#manifest
 geoModule: dist/module.d.ts#geoModule
 geoProjectionManifest: dist/manifests/projection.d.ts#manifest
+geoShapefileManifest: dist/manifests/shapefile.d.ts#manifest
 registerGeoProcedures: dist/module.d.ts#registerGeoProcedures
 
 ## ./tiles (dist/tiles.d.ts): names
@@ -897,6 +900,9 @@ export declare const manifest: ExportsManifest;
 export declare const manifest: ExportsManifest;
 
 ### dist/manifests/projection.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/shapefile.d.ts#manifest
 export declare const manifest: ExportsManifest;
 
 ### dist/mercator.d.ts#FitZoomOptions

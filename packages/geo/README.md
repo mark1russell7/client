@@ -37,7 +37,7 @@ A host registers the procedures with `createRegistry(geoModule)`, or with `impor
 | `geo.parseGeoJson` | none | Examines a value against RFC 7946 (GeoJSON). |
 | `geo.lineReference` | none | Puts a line on a plane one time, and answers many queries of that line. |
 | 77 generated procedures | none | Each one calls one function of `@mark1russell7/geo`, for example `geo.distanceKm`, `geo.destinationKm` and `geo.bboxOfPoints`. |
-| 7 generated procedures of other entries | none | `geo.admin1.*` finds a state or a province. `geo.fips.*` converts the country codes of FIPS 10-4. `geo.projection.*` converts a point to a State Plane zone and back. |
+| 15 generated procedures of other entries | none | `geo.admin1.*` finds a state or a province. `geo.fips.*` converts the country codes of FIPS 10-4. `geo.projection.*` converts a point to a State Plane zone and back. `geo.shapefile.*` reads the bytes of a shapefile. |
 
 ## Example
 
@@ -50,14 +50,14 @@ const { found, result } = await client.exec(["geo", "geocode"], {
 
 ## The generated procedures
 
-The package has 77 procedures in the namespace `geo` that come from the types of `@mark1russell7/geo`. It also has 7 procedures from the entries `/admin1`, `/fips` and `/projection`. Each one calls one function of the library with JSON inputs and a JSON output. Each one has no effects: it reads nothing and writes nothing.
+The package has 77 procedures in the namespace `geo` that come from the types of `@mark1russell7/geo`. It also has 15 procedures from the entries `/admin1`, `/fips`, `/projection` and `/shapefile`. Each one calls one function of the library with JSON inputs and a JSON output. Each one has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 - A point is `{ lat, lon }` in degrees, for example `{ "lat": 42.3601, "lon": -71.0589 }`.
 - A function that gives a function is one procedure with the inputs of the two calls. For example, `geo.pointLocator` takes `polygon` and `point`, and `geo.regionSimplifier` takes `regions`, `radiusKm` and `toleranceKm`.
 
-`geoManifest`, `geoAdmin1Manifest`, `geoFipsManifest` and `geoProjectionManifest` give the names, the schemas and the effects of each generated procedure. `geoHomeProcedures` gives the procedures. `geoModule` and `createGeoModule()` have them.
+`geoManifest`, `geoAdmin1Manifest`, `geoFipsManifest`, `geoProjectionManifest` and `geoShapefileManifest` give the names, the schemas and the effects of each generated procedure. `geoHomeProcedures` gives the procedures. `geoModule` and `createGeoModule()` have them.
 
 ```ts
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
