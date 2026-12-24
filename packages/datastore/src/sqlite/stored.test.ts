@@ -66,6 +66,19 @@ describe("readSqliteCatalog", () => {
     expect(await readSqliteCatalog({ path: join(folder, "new.db"), workspace })).toEqual({ catalog: undefined, foreign: [] });
   });
 
+  it("does not name the table and the view that the adapter made for the features of a catalog", async () => {
+    write("CREATE TABLE log (at INTEGER PRIMARY KEY, words TEXT)", "CREATE VIEW seen AS SELECT words FROM log");
+    const empty: Catalog = { workspace, tables: [], columns: [], links: [] };
+    const theirs = openDatastore({ catalog: empty, adapter: sqliteAdapter({ catalog: empty, path }), features: true });
+    const catalog: Catalog = { ...empty, features: await theirs.features() };
+    await theirs.close();
+    const second = join(folder, "second.db");
+    // The second open finds the features that the first one made, so it refuses nothing.
+    for (const _ of [1, 2]) await sqliteAdapter({ catalog, path: second, foreign: "refuse" }).close();
+    expect(catalog.features!.map(({ stored }) => stored)).toEqual(["log", "seen"]);
+    expect(await readSqliteCatalog({ path: second, workspace })).toEqual({ catalog: undefined, foreign: [] });
+  });
+
   it("reads a file of an older version, which has three tables of the catalog and no table of the keys", async () => {
     const store = open();
     const changed = await store.change([{ op: "rename-table", table: "tbl-people0000", name: "folk" }]);
