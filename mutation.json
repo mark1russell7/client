@@ -61,17 +61,37 @@
     "datastore": {
       "dir": "packages/datastore",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/catalog/index.ts", "!src/contract/index.ts", "!src/move/index.ts", "!src/testing/index.ts", "!src/register.ts"],
+      "notRead": {
+        "src/adapter-size.test.ts": "it reads the text of the sources and loads none of them, so it finds no mutant",
+        "src/contract/faults.server.test.ts": "each test needs a real server, and the lane starts none",
+        "src/duckdb/duckdb.contract.test.ts": "each test needs a real DuckDB, and the lane starts none",
+        "src/etcd/etcd.contract.test.ts": "each test needs a real etcd, and the lane starts none",
+        "src/import/mongo.server.test.ts": "each test needs a real MongoDB, and the lane starts none",
+        "src/mongo/mongo.contract.test.ts": "each test needs a real MongoDB, and the lane starts none",
+        "src/mongo/mongo.search.test.ts": "each test needs a real MongoDB, and the lane starts none",
+        "src/mysql/faults.server.test.ts": "each test needs a real MySQL, and the lane starts none",
+        "src/mysql/mysql.contract.test.ts": "each test needs a real MySQL, and the lane starts none",
+        "src/postgres/faults.server.test.ts": "each test needs a real Postgres, and the lane starts none",
+        "src/postgres/postgres.contract.test.ts": "each test needs a real Postgres, and the lane starts none",
+        "src/redis/redis.contract.test.ts": "each test needs a real Redis, and the lane starts none"
+      },
+      "stryker": { "ignoreStatic": true },
       "gate": 80,
       "gateOver": "package",
       "parts": {
-        "catalog": ["src/catalog/**/*.ts", "src/move/**/*.ts"],
-        "core": ["src/contract/[a-d]*.ts", "src/*.ts"],
-        "contract": ["src/contract/[e-z]*.ts", "src/contract/live/**/*.ts", "src/live/**/*.ts"],
-        "documents": ["src/data/**/*.ts", "src/document/**/*.ts", "src/import/**/*.ts"],
-        "graphs": ["src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"],
-        "sql": ["src/duckdb/**/*.ts", "src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/native/**/*.ts", "src/postgres/**/*.ts", "src/sql/**/*.ts", "src/sqlite/**/*.ts"],
-        "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/eventlog/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"],
-        "testing": ["src/definition-text/**/*.ts", "src/testing/**/*.ts"]
+        "core": ["src/*.ts", "src/contract/datastore.ts"],
+        "contract": ["src/contract/[a-c]*.ts", "src/contract/d!(atastore).ts", "src/contract/[e-g]*.ts"],
+        "query": ["src/contract/[h-q]*.ts"],
+        "rows": ["src/contract/[r-z]*.ts", "src/contract/live/**/*.ts", "src/live/**/*.ts"],
+        "suite": ["src/testing/contract.ts"],
+        "proofs": ["src/testing/d*.ts", "src/definition-text/**/*.ts"],
+        "shapes": ["src/testing/[e-z]*.ts"],
+        "sql": ["src/sql/[a-q]*.ts"],
+        "tables": ["src/sql/[r-z]*.ts"],
+        "dialects": ["src/sql/features/**/*.ts", "src/sql/native/**/*.ts", "src/duckdb/**/*.ts", "src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/native/**/*.ts", "src/postgres/**/*.ts", "src/sqlite/**/*.ts"],
+        "catalog": ["src/catalog/**/*.ts", "src/data/**/*.ts", "src/import/**/*.ts", "src/move/**/*.ts"],
+        "documents": ["src/document/**/*.ts", "src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"],
+        "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/eventlog/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"]
       }
     },
     "apps": {
@@ -81,7 +101,20 @@
     },
     "access": {
       "dir": "packages/access",
-      "mutate": ["src/app-rights.ts"]
+      "mutate": ["src/app-rights.ts"],
+      "notRead": {
+        "src/access.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/collection.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/people.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/procedures.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/workspaces/changes.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/workspaces/joins.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/workspaces/pipeline.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/workspaces/records.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/workspaces/roles.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/workspaces/workspaces.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests"
+      },
+      "gate": 91
     },
     "pages": {
       "dir": "packages/pages",
@@ -90,11 +123,13 @@
     },
     "people": {
       "dir": "packages/people",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/projects/index.ts", "!src/workspaces/index.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/projects/index.ts", "!src/workspaces/index.ts"],
+      "gate": 76
     },
     "comments": {
       "dir": "packages/comments",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "gate": 81
     },
     "workflow": {
       "dir": "packages/workflow",
@@ -103,7 +138,44 @@
     },
     "copilot": {
       "dir": "packages/copilot",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"]
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],
+      "gate": 66,
+      "gateOver": "package",
+      "parts": {
+        "talk": [
+          "src/actions.ts",
+          "src/context.ts",
+          "src/copilot.ts",
+          "src/drafts.ts",
+          "src/errors.ts",
+          "src/memory.ts",
+          "src/session-telemetry.ts",
+          "src/stages.ts",
+          "src/stream.ts",
+          "src/talk.ts",
+          "src/telemetry.ts",
+          "src/tool.ts",
+          "src/turn.ts"
+        ],
+        "run": [
+          "src/broker.ts",
+          "src/claude.ts",
+          "src/file-limits.ts",
+          "src/files.ts",
+          "src/host.ts",
+          "src/keeper.ts",
+          "src/prestart.ts",
+          "src/procedure-tools.ts",
+          "src/procedures.ts",
+          "src/run-procedures.ts",
+          "src/run-telemetry.ts",
+          "src/run.ts",
+          "src/scope.ts",
+          "src/session-store.ts",
+          "src/session.ts",
+          "src/testing.ts"
+        ]
+      }
     }
   }
 }
