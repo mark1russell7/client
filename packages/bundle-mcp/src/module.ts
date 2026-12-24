@@ -146,10 +146,9 @@ export const mcpNamespaces: readonly string[] = [
  *   retire record. `sink.addSilence` and `sink.endSilence` write the silences of its alerts. The `sink` tools only read.
  * - The generated procedures of `@mark1russell7/cue` (`cueManifest`) with a field that has no
  *   description (`proceduresWithoutText` of `@procedures/compiler`). A tool shows the description of
- *   each field to the model, and the home gives these descriptions in its doc comments. The home
- *   does not give them yet, so the five hand-written procedures (`cue.init`, `add`, `remove`,
- *   `generate` and `validate`) are the cue tools. When the home gives the text of each field of a
- *   procedure, the procedure becomes a tool, and the pins of impl-mcp-dev take it.
+ *   each field to the model, and the home gives these descriptions in its doc comments. When the
+ *   home gives the text of each field of a procedure, the procedure becomes a tool, and the pins of
+ *   impl-mcp-dev take it. At this time, 14 of them are tools next to the five hand-written ones.
  */
 export const mcpExclude: readonly string[] = [
   "docker.prune",

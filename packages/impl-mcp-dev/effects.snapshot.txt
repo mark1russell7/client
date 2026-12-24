@@ -15,9 +15,23 @@ client.throw: read only
 client.trace: no hints (its operands decide)
 client.tryCatch: no hints (its operands decide)
 cue.add: destructive, idempotent
+cue.cueEvalArgs: read only
+cue.cueFileOf: read only
+cue.cueFiles: read only
+cue.dependenciesJsonText: read only
+cue.featureToFieldName: read only
 cue.generate: destructive, idempotent
+cue.generateFiles: read only
+cue.generateTsconfigFiles: read only
+cue.gitignoreText: read only
 cue.init: destructive, idempotent
+cue.mergePackageJson: read only
+cue.presetFeatures: read only
+cue.readFeatures: read only
 cue.remove: destructive, idempotent
+cue.resolveFeatures: read only
+cue.tsconfigPresetOf: read only
+cue.tsconfigPresetPath: read only
 cue.validate: read only
 docker.build: additive, open world
 docker.compose.build: additive, open world
