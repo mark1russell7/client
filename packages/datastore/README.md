@@ -741,6 +741,7 @@ await store.change([{ op: "set-records", features }]);
 - `store.features()` reads the definitions of the store. A definition that the catalog has keeps its id and its name.
 - The core reads the kind, the table, the names, the event, the condition and the numbers of a sequence. The other words stay in `text`, and `dialect` names the store that reads them.
 - An export is a change that adds the records to a different store. The adapter makes each feature after the features that it uses.
+- The list has an index of one partition of Postgres. An index that the server made for an index of the table is a part of that index, so it is not in the list. The adapter makes the index of a table before the indexes of its partitions.
 - A store that cannot have a kind refuses the change with the code `NO_CAPABILITY` and the reason of its line `feature-*`.
 - A text with the dialect of a different store is a refusal. No program translates it.
 - A feature is a program in the store, so the host gives the right with `features: true`. Without it, the code is `NO_RIGHT`.
