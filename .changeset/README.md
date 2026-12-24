@@ -4,6 +4,7 @@ A changeset records a change to the published packages and the version step that
 
 - The public packages have one version together. The `fixed` group of `config.json` names each one.
 - A new public package must go into the `fixed` group. `node scripts/check-packages.ts` fails when one is missing.
-- The private packages (`site`, `documentation` and the repository tool) get no version and no change log.
+- `held-packages.json` names the packages that no release publishes, with the reason. They are private, and they keep the version of the group.
+- The other private packages (`site`, `documentation` and the repository tool) get no version and no change log.
 
 [RELEASE.md](../packages/documentation/RELEASE.md) tells how to publish.

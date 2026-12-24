@@ -5,20 +5,23 @@ This document tells how the packages of the monorepo go to npm. The first releas
 ## The packages
 
 - The npm scope of the packages is `@procedures`. The npm name can differ from the folder (the root README has the table). Until 2026-10-12 the scope was `@mark1russell7`. `scripts/lib/old-names.ts` maps each old name to its new name.
-- The 30 public packages have one version together. The `fixed` group of `.changeset/config.json` names each one.
+- The public packages have one version together. The `fixed` group of `.changeset/config.json` names each one.
+- Some packages of the group are held: no release publishes them. Refer to "The held packages".
 - `site` and `documentation` are private. They are not published.
 - The MCP server of `packages/impl-mcp-dev` is published as `@procedures/mcp-dev-tools`, with the bin `mcp-dev-tools`.
 - Three packages use general packages from other repositories: `client-cue` uses `@mark1russell7/cue`, `client-splay` uses `@mark1russell7/splay`, and `client-sqlite` uses `@mark1russell7/docker-sqlite`.
 
 ## The package check
 
-`node scripts/check-packages.ts` examines the packages as a user gets them from npm. Start `pnpm build` first. For each public package, the script does these steps:
+`node scripts/check-packages.ts` examines the packages as a user gets them from npm. Start `pnpm build` first. The script first checks the held packages. For each public package, the script does these steps:
 
 1. It packs the package with pnpm. pnpm writes the versions of the `workspace:*` dependencies.
 2. It reads the packed `package.json`. A `workspace:` or git specifier is an error. The metadata, `LICENSE` and `README.md` must be in the tarball.
 3. It examines the tarball with `publint --strict`, and with `attw` and its ESM-only profile.
 4. It installs all the tarballs into an empty project.
 5. It imports each package root, runs a program with the client, and starts each bin with `--help`.
+
+A held package gets steps 1 to 3 only.
 
 The option `--allow-git-deps` accepts the `github:` dependencies of the general packages. CI uses it until the general packages are on npm. The release workflow does not use it, because npm 12 does not install git dependencies by default.
 
@@ -196,3 +199,38 @@ A version from the computer has no provenance statement.
 4. Add its name to the `fixed` group of `.changeset/config.json`. The package check fails without it.
 5. Before its first release, publish it from a terminal with `node scripts/npm-bootstrap.ts --publish --only <name>`. npm shows the new package some minutes later. Then connect it with `--trust --only <name>`.
 6. Start the next release soon. Since 2026-10-02, npm deletes a new trusted publisher that has no successful publish in 48 hours.
+
+If the first publish is not possible soon, hold the package before you merge it.
+
+## The held packages
+
+Only the owner can do the first publish of a package. A public package that npm does not have fails the job `publish` of each release. The other packages go to npm before that failure, but the run is red. Thus such a package is held.
+
+- `.changeset/held-packages.json` names each held package, the day of the hold and the reason.
+- The reason `first-publish`: npm does not have the package.
+- The reason `needs-held`: a dependency of the package is held, so npm cannot install a new version of it. Its old versions stay on npm.
+- A held package has `"private": true` in its `package.json`. It stays in the `fixed` group, so it keeps the version of the group and its change log.
+- A held package has no report of its public API, because `api-report` reads only public packages.
+
+`node scripts/check-held-packages.ts` fails when a published package needs a held one, or when the list and a `package.json` do not agree. With `--npm`, it also fails when npm does not have a public package. The package check does both parts in CI and in the release workflow.
+
+### Hold a package
+
+1. Add `"private": true` to its `package.json`, and add its name to `.changeset/held-packages.json`.
+2. Start `node scripts/check-held-packages.ts --npm`. Hold each published package that it names, with the reason `needs-held`.
+3. Remove `test/api/public-api.txt` of each held package.
+
+### Bring a package back
+
+The first publish comes before the merge. Until npm has the package, the package check of the pull request fails.
+
+1. Make a branch from `main`. Bring back the held dependencies of the package first, or in the same branch.
+2. Remove `"private": true` from its `package.json`, and remove its name from `.changeset/held-packages.json`.
+3. Start `node scripts/check-held-packages.ts`. It names each package that also can come back, and each dependency that is still held.
+4. Start `pnpm install` and `pnpm build`. Then start `pnpm exec api-report update packages/<folder>`, and commit the report.
+5. Give the package a changeset, and open the pull request.
+6. The owner starts `node scripts/npm-bootstrap.ts --publish --only <name>` on the branch, in a terminal. Give 25 names or fewer. The npm registry limits the number of new packages in 24 hours.
+7. The owner starts `node scripts/npm-bootstrap.ts --trust --only <name>`.
+8. Merge the pull request, and start the next release in 48 hours or less. The npm registry deletes a new trusted publisher that has no publish in that time.
+
+`@procedures/mark` has the reason `needs-held`. It comes back when each package that it needs is on npm. It needs no first publish.
