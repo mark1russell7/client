@@ -1,5 +1,23 @@
 # @procedures/notify
 
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: The new entry `@procedures/notify/twilio-sync` has the request builders and the extractors of Twilio Sync: the services, the maps and the items of a map. `twilioGatherTwiml` has the new option `finishOnKey`, the key that ends a code of many keys.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

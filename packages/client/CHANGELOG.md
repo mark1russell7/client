@@ -1,5 +1,58 @@
 # @procedures/client
 
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: The entry `./testing` has `describeCallTelemetry` and `captureCall`. They are a test suite for the telemetry of the procedures of a package. For each case, the suite makes one call and examines the span, the duration metric, the error code and the trace of each command. A case can name a secret text, and the suite fails when that text is in the telemetry.
+  
+  The suite takes the functions of the test runner and the capture as parameters, so the entry has no new dependency. A PATCH, because the exports are new and nothing else changes.
+- 7dae95b: The client applies the policy of `callShape` at each call through its transport, on HTTP, WebSocket, a port and in the process. A usual call stays a child span.
+  
+  - `callEdge` of `ClientOptions` and `CallOptions` gives the facts of a call, for example `{ crossesWorkspace: true }`. `callShapePolicy` replaces the default rules.
+  - For a link or a junction, the host starts a new trace with a link to the client span. For a junction, the client span also links to the new trace.
+  - A batch of 32 or more remote calls now gives one junction for each call.
+  
+  SemVer: PATCH. Before 1.0.0, a new feature raises PATCH.
+- 7dae95b: `callShape(edge, policy)` picks the trace shape of a call edge: `parent`, `link` or `junction`. The policy is JSON data, and `DEFAULT_CALL_SHAPE_POLICY` is the default. A workspace crossing, a durable wait and a fan-out of 32 or more give a junction. Detached work gives a link.
+  
+  SemVer: PATCH. Before 1.0.0, a new feature raises PATCH.
+- a631fca: `procedureHandler` of `@procedures/client/node` compresses its JSON answers. A JSON body of 1 KiB or more goes with `br` (quality 4) or `gzip` (level 6) when the `Accept-Encoding` header of the request accepts one of them. The largest q value wins, `br` wins a tie, and a coding with `q=0` is refused. The answer has `Content-Encoding`, the compressed length in `Content-Length` and `Vary: Accept-Encoding`. The compression runs on the thread pool of libuv, so a large body does not stop the event loop. An NDJSON stream goes without compression. The new option `compression` changes `minBytes`, `codings`, `brotliQuality` and `gzipLevel`, and `compression: false` turns the compression off. The new function `contentCodingOf(header)` gives the coding that a header accepts. The Express shim `HttpServerTransport` keeps the JSON answer of Express. The `httpFace()` of `@procedures/peer` takes the same option. A patch, as the rule for 0.x gives for a new feature.
+- 401947d: The client calls `send` of a transport in the span of the call.
+  
+  Before, only the read of the answer was in the span. A transport that starts its request in `send` itself had no parent span, so its request started a second trace. The transports of the package start their request at the first read, and they do not change. A patch: a fix with no change of the API.
+- a631fca: An effect can name one origin of the network, for example `network:api.example.com`. The name `network` covers each origin, and an origin does not cover `network`. Thus a host can permit one API and refuse each other origin. A narrowing gives the meet of the two names. The admission, `permitsEffects`, `checkEffects`, the narrowing of the wire, the tool hints and the cache rules use the same order.
+  
+  - New in `@procedures/client`: `networkResource(url)` gives the name of the origin of a URL. `coversResource`, `permitsResource`, `meetResource`, `joinResource` and `overlapsResource` give the order.
+  - New in `@procedures/compiler`: `apiOperationEffects(operation)` gives the effects of an `api-operation/1` document, with its origin. Two branches that read two origins have `network` in `mustEffects`.
+  - Each name with no part, for example `fs` or `collection:items`, has the same rules as before.
+- a631fca: `metricsInterceptor` and the procedure `host.metrics` tell more of the real traffic of a host.
+  
+  - `requests` counts the calls that came from a caller of the host, without the nested calls. It has their number, the sum and the maximum of their time, and `waitMs`: the part of the time in which the event loop had no work.
+  - `steps` of `client.chain` has the sum of the steps of the calls and the steps of the longest program.
+  
+  Each new field is optional. The new types are `RequestMetrics`, `ChainMetrics` and `MetricsInterceptorOptions`. A PATCH, as the rule for 0.x gives for a new field.
+- a631fca: The schemas of a procedure are built at their first use.
+  
+  - `lazySchema(build)` of `@procedures/client` gives a schema that calls `build` one time, at the first validation or description. The registration and a copy of a procedure build nothing. The entry `./browser` has it too.
+  - `builtSchema(schema)` gives the schema that a lazy one stands for. Use it for a library that reads the identity of a schema.
+  - `exportsModule` of `@procedures/compiler` uses it for the input and the output of each procedure. The load of 95 manifests with 2451 procedures took about 1000 ms and 185 MB of heap. It now takes about 50 ms and 7 MB.
+  - The core procedures use it too. Their JSON Schemas are the same as before.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- ca69b03: The entry `@procedures/client/observed` has the span of a part of a call and the time budget of a call of a host. `observedPart` puts a part in a child span with a point of its histogram and a log record of a failure. `withinBudget` ends the wait for a function after its time budget, on a clock that a test can give. The pages use the two functions, and their copy goes away. Their spans, metrics and errors stay the same.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- a631fca: A server on Node.js 22 keeps no record of a call after the call ends. Each call with a request signal joined the signal
+  of the server through `AbortSignal.any`. On Node.js 22, that function keeps a record of each call until the server stops:
+  approximately 100 bytes of objects for each call. Each call has a signal of its own, and a stop aborts the calls in flight.
+- a631fca: The heartbeat of the WebSocket server is a schedule of the loop core of `@mark1russell7/service`, not a raw `setInterval`.
+  
+  - A beat that is late does not move the later beats, and it does not cause a burst of beats.
+  - The new option `clock` of `WebSocketServerTransport` gives the clock of the heartbeat. A test gives a fake clock.
+  
+  A patch: the option is new and optional, and no released export changes.
+
 ## 0.74.1
 
 No changes in this release.

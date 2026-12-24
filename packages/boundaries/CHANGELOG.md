@@ -1,0 +1,25 @@
+# @procedures/boundaries
+
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: Three new packages wrap libraries as procedures: `@procedures/ste-lint`, `@procedures/api-report` and `@procedures/boundaries`. The generator makes each procedure from the types of its library. The command `mark` has the procedures.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/compiler@0.75.0

@@ -1,5 +1,72 @@
 # @procedures/bundle-mcp
 
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: `MongoDocumentStorage` has `moveToPartitionSequence()`, and the package has the procedure `mongo.collections.moveSequence`. With all processes stopped, they move a live collection from one counter to a counter for each partition. A reader from before the move gets a full result, and a process that still uses one counter gets a clear error.
+- 7dae95b: Two procedures write the silences of the alerts of the sink. `sink.addSilence` sends `POST /api/alerts/silences`, and `sink.endSilence` sends `DELETE /api/alerts/silences/{id}`. The host gives the headers of the request hook of the sink with the option `silenceHeaders`. A refusal gives a `SinkSilenceError` with a code. A sink older than otel-sink 0.6.0 gives `SINK_TOO_OLD`. The two procedures are not MCP tools.
+  
+  A correction: `SINK_ROUTE_SINCE` gave `0.5.1` for `/api/coverage/floors` and `/api/cardinality`. The sink has no release 0.5.1. The first release with these routes is `0.6.0`.
+  
+  SemVer: PATCH. Before 1.0.0, a new feature raises PATCH.
+- 7dae95b: The procedure `sink.stitchedTrace` reads `GET /api/trace/stitched` of the sink: one trace with each trace that continues its work, and the junctions between them. It takes `id` and `hidden`. `hidden` is the access rule of the caller: the answer has no span and no log record of these services. It is not an MCP tool. A sink older than otel-sink 0.6.0 gives a `SinkTooOldError`.
+  
+  `sink.events` takes `order`, an attribute key. The events with the largest numbers of the key come first, each with its number in `rank`. An older sink gives no `rank`. The rows of `sink.services` have `lastMs` and `newestMs` when the sink gives them.
+  
+  SemVer: PATCH. Before 1.0.0, a new feature raises PATCH.
+- a631fca: The new procedure `sink.traceShape` reads `GET /api/trace-shape` of the sink: the shape of the traces of each service in a window. It takes `since`, `until`, `limit` and `service`, as the other window routes. A sink older than otel-sink 0.4.14 gives `SINK_TOO_OLD`. The procedure reads only, and it is not an MCP tool of `@procedures/bundle-mcp` yet.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- a631fca: The SQLite procedures and `SqliteStorage` use `@mark1russell7/sqlite` 0.10.1, and each statement has a span.
+  
+  - Each database opens with the trace of `@mark1russell7/sqlite/otel`. Each statement and each transaction has a CLIENT span under the active span. The span has the file name as `db.namespace`, or `memory`. It has no folder, no SQL text and no value.
+  - The new procedures are `sqlite.checkIntegrityInBackground`, `sqlite.hasNoopCheckpoint`, `sqlite.setAutocheckpoint` and `sqlite.statementFacts`. They are not MCP tools of `@procedures/bundle-mcp` yet.
+  - `sqlite.checkIntegrityInBackground` reads a file only in the root of a host with a root.
+  - `sqlite.checkpoint` takes the mode `NOOP`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. No released export goes or changes its type.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [f9aa608]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/compiler@0.75.0
+  - @procedures/mongo@0.75.0
+  - @procedures/lib@0.75.0
+  - @procedures/sink@0.75.0
+  - @procedures/sqlite@0.75.0
+  - @procedures/json@0.75.0
+  - @procedures/cue@0.75.0
+  - @procedures/dag@0.75.0
+  - @procedures/docker@0.75.0
+  - @procedures/pnpm@0.75.0
+  - @procedures/procedure@0.75.0
+  - @procedures/vitest@0.75.0
+  - @procedures/workflow@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

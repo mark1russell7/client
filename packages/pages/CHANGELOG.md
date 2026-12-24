@@ -1,5 +1,56 @@
 # @procedures/pages
 
+## 0.75.0
+
+### Patch Changes
+
+- ca69b03: The entry `@procedures/client/observed` has the span of a part of a call and the time budget of a call of a host. `observedPart` puts a part in a child span with a point of its histogram and a log record of a failure. `withinBudget` ends the wait for a function after its time budget, on a clock that a test can give. The pages use the two functions, and their copy goes away. Their spans, metrics and errors stay the same.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- Updated dependencies [a631fca]
+- Updated dependencies [b1c6fae]
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [311b893]
+- Updated dependencies [311b893]
+- Updated dependencies [9562742]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [311b893]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [b81996c]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/access@0.75.0
+  - @procedures/client@0.75.0
+  - @procedures/datastore@0.75.0
+  - @procedures/media@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

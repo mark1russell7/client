@@ -1,5 +1,104 @@
 # @procedures/mark
 
+## 0.75.0
+
+### Patch Changes
+
+- 05a2b6a: The `mark` command line has the procedures of `@procedures/conventions`, `@procedures/site-pages` and `@procedures/bench`.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH.
+- a631fca: The diagnostics of these packages are log records with the trace context, and they do not go to the console.
+  
+  - `@procedures/shell`, `@procedures/peer`, `@procedures/mcp`, `@procedures/mcp-server`, `@procedures/lib` and `@procedures/better-auth` give their diagnostics to `diagnostics()` of `@mark1russell7/otel-ts/log`. A program with no logger provider gets no line.
+  - The default of `warn` of `SessionPrincipals` is a log record of the severity WARN.
+  - `lib.rename` gives its progress as log records. The first and the last record have the severity INFO.
+  - The servers and `mark` write their lines for a person through the printer of `@mark1russell7/text/print`. The printer hides each known form of a token.
+  - `mark --verbose` writes its lines about the load of the packages to stderr. Before, some lines went to stdout.
+  - The debug line of the MCP server with its configuration does not show the token of the HTTP endpoint.
+  
+  A patch: no export and no type changes.
+- a631fca: Three new packages wrap libraries as procedures: `@procedures/ste-lint`, `@procedures/api-report` and `@procedures/boundaries`. The generator makes each procedure from the types of its library. The command `mark` has the procedures.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [f9aa608]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/mcp-dev-tools@0.75.0
+  - @procedures/lib@0.75.0
+  - @procedures/shell@0.75.0
+  - @procedures/peer@0.75.0
+  - @procedures/server@0.75.0
+  - @procedures/bench@0.75.0
+  - @procedures/coeval@0.75.0
+  - @procedures/conventions@0.75.0
+  - @procedures/crawler@0.75.0
+  - @procedures/highways@0.75.0
+  - @procedures/ireko@0.75.0
+  - @procedures/layout-contract@0.75.0
+  - @procedures/ste-lint@0.75.0
+  - @procedures/api-report@0.75.0
+  - @procedures/boundaries@0.75.0
+  - @procedures/market-sources@0.75.0
+  - @procedures/netdiag@0.75.0
+  - @procedures/packing@0.75.0
+  - @procedures/render-dsl@0.75.0
+  - @procedures/site-pages@0.75.0
+  - @procedures/typeset@0.75.0
+  - @procedures/vex-compiler@0.75.0
+  - @procedures/vex@0.75.0
+  - @procedures/algebra@0.75.0
+  - @procedures/chaos@0.75.0
+  - @procedures/cli-kit@0.75.0
+  - @procedures/cli-run@0.75.0
+  - @procedures/collections@0.75.0
+  - @procedures/fs@0.75.0
+  - @procedures/pnpm@0.75.0
+  - @procedures/procedure@0.75.0
+  - @procedures/vitest@0.75.0
+  - @procedures/collections-graph@0.75.0
+  - @procedures/collections-summary-tree@0.75.0
+  - @procedures/collections-testing@0.75.0
+  - @procedures/files@0.75.0
+  - @procedures/market@0.75.0
+  - @procedures/optional@0.75.0
+  - @procedures/optional-read@0.75.0
+  - @procedures/optional-schema@0.75.0
+  - @procedures/package-id@0.75.0
+  - @procedures/predicates@0.75.0
+  - @procedures/proxy@0.75.0
+  - @procedures/quantity@0.75.0
+  - @procedures/rational@0.75.0
+  - @procedures/service@0.75.0
+  - @procedures/testkit@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

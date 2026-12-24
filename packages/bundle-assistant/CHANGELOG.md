@@ -1,5 +1,40 @@
 # @procedures/bundle-assistant
 
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: `geo.archivedAlerts` gives the archived public alerts of FEMA IPAWS whose area has a point, newest first, from the OpenFEMA dataset `IpawsArchivedAlerts`. The archive gets a message 24 hours after its sent time. The procedure is also a tool of the assistant bundle.
+  
+  The request and the check of the answer are data: the document `IPAWS_ARCHIVE_OPERATION`.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/compiler@0.75.0
+  - @procedures/geo@0.75.0
+  - @procedures/exif@0.75.0
+  - @procedures/http@0.75.0
+  - @procedures/ics@0.75.0
+  - @procedures/mail@0.75.0
+  - @procedures/weather@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

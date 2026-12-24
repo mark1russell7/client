@@ -1,0 +1,29 @@
+# @procedures/crawler
+
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: A new wrap made from the types of its home: `@procedures/crawler` has the functions of `polite-crawler`. It reads robots.txt, HTML, opening hours, sitemaps and the headers of an answer.
+  
+  Nine procedures are written by hand. `crawler.open` opens a crawler on a folder and gives its handle. `crawler.fetch`, `crawler.crawl` and `crawler.discover` read the web politely. `crawler.find`, `crawler.read`, `crawler.verify`, `crawler.versions` and `crawler.diff` read the pages that the crawler keeps. `createCrawlerModule({ open })` takes the function of the host that opens a crawler.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The new package adds procedures and changes no procedure of another package.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/compiler@0.75.0

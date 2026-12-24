@@ -1,5 +1,29 @@
 # @procedures/gh
 
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: A meter for the GraphQL calls of GitHub, in the new entry `@procedures/gh/graphql-meter`. `createGraphqlMeter` gives a transport for `createRestClient`. It counts each `POST /graphql` for a caller name, with the records of the conditional GET client. Under the floor of the GraphQL budget, the next request throws `GraphqlFloorError` before its call. A patch, as the rule for 0.x gives for a new feature.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/shell@0.75.0
+  - @procedures/fs@0.75.0
+  - @procedures/http@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

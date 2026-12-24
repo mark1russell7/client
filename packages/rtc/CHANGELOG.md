@@ -1,5 +1,28 @@
 # @procedures/rtc
 
+## 0.75.0
+
+### Patch Changes
+
+- 464140f: A call restarts ICE when a connection loses its path, for example at a change of the network. Before, the connection stayed in the state `failed`, and the call was silent until a new join. The connection, its tracks and its streams stay the same.
+  
+  `onConnectionState()`, `restartDue()` and `onRemoteOffer()` are the decisions, as pure functions. `DISCONNECTED_WAIT`, `POLITE_RESTART_WAIT` and `RESTART_WAITS` are the waits. `ConnectionLike` has the new optional method `restartIce()`. A patch: each change of the API is an addition.
+- 1cdf71b: A join of a call starts with one offer, from the impolite side. Before, the two sides made an offer at the same time, and the polite side rolled back its own offer. In the first connection of a page, Chromium can lose its ICE gathering in a rollback. Then the two connections stayed in the state `new`, with no error. The polite side makes the first offer when none comes for `OFFER_WAIT`, a new export of `@procedures/rtc/browser`.
+  
+  A call also sends a signal again when its relay call fails, for example on a cut connection. Before, the call dropped the signal, and a lost offer or answer stopped the connection. The waits are the new export `SIGNAL_WAITS`. A refused signal does not go again. A second copy of an offer or an answer, from a sender that lost the reply, does nothing.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

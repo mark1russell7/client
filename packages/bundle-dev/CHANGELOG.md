@@ -1,5 +1,41 @@
 # @procedures/bundle-dev
 
+## 0.75.0
+
+### Patch Changes
+
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [b81996c]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [f9aa608]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/compiler@0.75.0
+  - @procedures/git@0.75.0
+  - @procedures/lib@0.75.0
+  - @procedures/shell@0.75.0
+  - @procedures/cli-run@0.75.0
+  - @procedures/dag@0.75.0
+  - @procedures/fs@0.75.0
+  - @procedures/pnpm@0.75.0
+  - @procedures/procedure@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

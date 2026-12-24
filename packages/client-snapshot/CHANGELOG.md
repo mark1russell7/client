@@ -1,5 +1,28 @@
 # @procedures/snapshot
 
+## 0.75.0
+
+### Patch Changes
+
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [b81996c]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/git@0.75.0
+  - @procedures/fs@0.75.0
+  - @procedures/pnpm@0.75.0
+  - @procedures/s3@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

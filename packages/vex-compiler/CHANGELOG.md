@@ -1,0 +1,34 @@
+# @procedures/vex-compiler
+
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: A new wrap: `@procedures/vex-compiler` prints a formula as a standalone ES module. A build calls it, and the module needs no library at run time.
+  
+  - `vex.compiler.emitModule` gives the source of the module of one formula, or the reason that it has none.
+  - `vex.compiler.emitSheetModule` gives the source of the module of the formula columns of a sheet.
+  
+  The two are written by hand, because a domain of the home holds functions. The input names the domains, as the procedures of `@procedures/vex` do. That package has the names in its new entry `./domains`.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The new package adds procedures and changes no procedure of another package.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/compiler@0.75.0
+  - @procedures/vex@0.75.0
