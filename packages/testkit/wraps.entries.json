@@ -17,6 +17,14 @@
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
       },
+      "./flip": {
+        "kind": "callback",
+        "reason": "runFlip needs the functions of the fault that it puts in and takes out."
+      },
+      "./folder-fixture": {
+        "kind": "object-output",
+        "reason": "folderFixture gives an object with functions, which makes and removes a copy of a folder."
+      },
       "./git-fixture": {
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
@@ -24,6 +32,10 @@
       "./http": {
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./http-peer": {
+        "kind": "object-output",
+        "reason": "Each function gives a running peer with functions, which the test stops."
       },
       "./metamorphic": {
         "kind": "not-wrapped-yet",
@@ -41,6 +53,10 @@
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
       },
+      "./outcome-pins": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
       "./process-starts": {
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
@@ -48,6 +64,14 @@
       "./propagation": {
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./property-limit": {
+        "kind": "object-output",
+        "reason": "The entry sets the time limit of the properties in the process of the test. It gives no data to a caller."
+      },
+      "./property-limit/setup": {
+        "kind": "object-output",
+        "reason": "The entry is a setup file of Vitest. It exports no function."
       },
       "./rigs": {
         "kind": "not-wrapped-yet",
@@ -69,9 +93,33 @@
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
       },
+      "./test-inputs": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./test-inputs/child": {
+        "kind": "object-output",
+        "reason": "The entry is a file that a child process of a test loads. It exports no function."
+      },
+      "./test-inputs/setup": {
+        "kind": "object-output",
+        "reason": "The entry is a setup file of Vitest. It exports no function."
+      },
+      "./test-plan": {
+        "kind": "not-wrapped-yet",
+        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./test-plan/vitest": {
+        "kind": "object-output",
+        "reason": "The entry is a part of the configuration of Vitest, which holds classes and functions."
+      },
       "./tls": {
         "kind": "not-wrapped-yet",
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+      },
+      "./warm-pool": {
+        "kind": "object-output",
+        "reason": "Each function gives a pool or a resource with functions, which the tests of one process share."
       },
       "./xmpp": {
         "kind": "not-wrapped-yet",

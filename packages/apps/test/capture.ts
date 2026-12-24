@@ -29,7 +29,6 @@ export function captureOfFile(): { readonly capture: ReturnType<typeof captureTe
 export async function textOfSignals(capture: ReturnType<typeof captureTelemetry>): Promise<string> {
   const spans = (await capture.spans()).map((span) => [span.name, span.attributes, span.events, span.status]);
   const records = (await capture.logRecords()).map((record) => [record.body, record.attributes]);
-  const { resourceMetrics } = await capture.metricReader.collect();
-  const points = resourceMetrics.scopeMetrics.flatMap(({ metrics }) => metrics.map((metric) => [metric.descriptor.name, metric.dataPoints.map((point) => point.attributes)]));
+  const points = (await capture.metricPoints()).map((point) => [point.name, point.attributes]);
   return JSON.stringify([spans, records, points]);
 }

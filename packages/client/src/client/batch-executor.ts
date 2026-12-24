@@ -11,6 +11,7 @@
  * reader of a stream stops, or (with `continueOnError: false`) every call after the first failure.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type { ProcedurePath, ProcedureContext } from "../procedures/types.js";
 import type {
   Route,
@@ -401,7 +402,7 @@ export class BatchExecutor {
    * Create an error result from an exception.
    */
   private createErrorResult(path: ProcedurePath, error: unknown): ProcedureCallResult {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     const code = error instanceof Error && "code" in error
       ? String(error.code)
       : "EXECUTION_ERROR";

@@ -37,6 +37,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { hasAmbientCredentials, requestCredentials, type Admission, type Credentials } from "@procedures/client";
 import { BodyError, readJsonBody } from "@procedures/client/node";
+import { errorMessage } from "@mark1russell7/text";
 import type { HttpTransportOptions } from "../types.js";
 import { MCP_HTTP_LIMITS, guardMcpRequest } from "./guard.js";
 
@@ -392,7 +393,7 @@ export function createHttpTransport(
           parsed = await readJsonBody(req, maxBodyBytes);
         } catch (error) {
           const status = error instanceof BodyError ? error.httpStatus : 400;
-          refuse(res, status, status === 413 ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST", error instanceof Error ? error.message : String(error));
+          refuse(res, status, status === 413 ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST", errorMessage(error));
           return;
         }
       }
@@ -407,7 +408,7 @@ export function createHttpTransport(
       body = await readJsonBody(req, maxBodyBytes);
     } catch (error) {
       const status = error instanceof BodyError ? error.httpStatus : 400;
-      refuse(res, status, status === 413 ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST", error instanceof Error ? error.message : String(error));
+      refuse(res, status, status === 413 ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST", errorMessage(error));
       return;
     }
     const initializes = Array.isArray(body) ? body.some((message) => isInitializeRequest(message)) : isInitializeRequest(body);
@@ -465,7 +466,7 @@ export function createHttpTransport(
       return true;
     }
     admitAndServe(req, res).catch((error: unknown) => {
-      if (!res.headersSent) refuse(res, 500, "INTERNAL_ERROR", error instanceof Error ? error.message : String(error));
+      if (!res.headersSent) refuse(res, 500, "INTERNAL_ERROR", errorMessage(error));
     });
     return true;
   };

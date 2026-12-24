@@ -13,6 +13,7 @@
  */
 import { context, createContextKey, isSpanContextValid, propagation, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { Attributes, Context, Span, SpanOptions, TextMapSetter } from "@opentelemetry/api";
+import { errorMessage } from "@mark1russell7/text";
 import type { ServerAddress } from "../client/types.js";
 import { isCallerErrorCode } from "../client/errors/known-codes.js";
 import { newIdempotencyKey } from "../procedures/idempotency.js";
@@ -161,7 +162,7 @@ export function endApiSpan(span: Span, error?: unknown, kind?: SpanKind): void {
     const own = (error as { code?: unknown } | null)?.code;
     const code = typeof own === "string" ? own : undefined;
     if (kind === SpanKind.SERVER && code !== undefined && isCallerErrorCode(code)) setErrorAttributes(span, errorTypeOf(error), code);
-    else failApiSpan(span, errorTypeOf(error), error instanceof Error ? error.message : String(error), code);
+    else failApiSpan(span, errorTypeOf(error), errorMessage(error), code);
   }
   span.end();
 }

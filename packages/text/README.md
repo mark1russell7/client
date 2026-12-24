@@ -40,12 +40,16 @@ The functions of each other entry have the path `text.<entry>.<function>`. The f
 
 | Entry | Procedures |
 | --- | --- |
-| `/bm25` | `text.bm25.bm25Index`, `text.bm25.bm25Rank` |
+| `/base64` | `text.base64.base64Size`, `text.base64.decodeBase64`, `text.base64.decodeBase64Url`, `text.base64.encodeBase64`, `text.base64.encodeBase64Url` |
+| `/bm25` | `text.bm25.bm25Index`, `text.bm25.bm25Rank`, `text.bm25.bm25RankTerms` |
+| `/case` | `text.case.camelCase`, `text.case.caseWords`, `text.case.kebabCase`, `text.case.lowerFirst`, `text.case.pascalCase`, `text.case.sentenceCase`, `text.case.snakeCase`, `text.case.titleCase`, `text.case.upperFirst` |
 | `/chain` | `text.chain.errorChain` |
 | `/class-names` | `text.classNames.classNames` |
+| `/css` | `text.css.cssColor` |
 | `/english` | `text.english.agoOf`, `text.english.durationOf`, `text.english.listOf` |
 | `/english-search` | `text.englishSearch.sStem` |
 | `/html` | `text.html.scanHtml` |
+| `/join` | `text.join.joinPresent` |
 | `/length` | `text.length.pad`, `text.length.textLength`, `text.length.truncate` |
 | `/lines` | `text.lines.textLines` |
 | `/links` | `text.links.textLinks` |
@@ -53,15 +57,21 @@ The functions of each other entry have the path `text.<entry>.<function>`. The f
 | `/parts` | `text.parts.partsAt`, `text.parts.partsOf` |
 | `/passage` | `text.passage.findPassage`, `text.passage.passageKey`, `text.passage.splitPassages` |
 | `/plain-text` | `text.plainText.plainText` |
-| `/redact` | `text.redact.findSecretShapes`, `text.redact.findSecretShapesInValue`, `text.redact.isSecretName`, `text.redact.redactSecretShapes`, `text.redact.redactSecrets` |
+| `/plural` | `text.plural.pluralOf` |
+| `/redact` | `text.redact.findHomeFolders`, `text.redact.findSecretShapes`, `text.redact.findSecretShapesInValue`, `text.redact.isSecretName`, `text.redact.redactHomeFolders`, `text.redact.redactSecretShapes`, `text.redact.redactSecrets` |
 | `/references` | `text.references.decodeReferences` |
 | `/search` | `text.search.cosineSimilarity`, `text.search.inverseDocumentFrequency`, `text.search.matchKey`, `text.search.rankDocuments`, `text.search.rankerOf`, `text.search.searchWords`, `text.search.termVector` |
 | `/shell` | `text.shell.escapeShell` |
 | `/space` | `text.space.foldSpace` |
+| `/template` | `text.template.fillTemplate`, `text.template.templateVariables` |
 | `/typo` | `text.typo.editDistance`, `text.typo.typoEdits`, `text.typo.typoSearch` |
+| `/unicode` | `text.unicode.utf8Size` |
+| `/word-index` | `text.wordIndex.markRanges`, `text.wordIndex.searchTerms`, `text.wordIndex.snippetOf`, `text.wordIndex.termsIn`, `text.wordIndex.textWords`, `text.wordIndex.wordAgrees`, `text.wordIndex.wordCounts` |
 
 - A `Map` is a list of entries in JSON, and a `Set` is a list of values. An example is the IDF of `text.search.termVector`.
 - The path `text.search` is a procedure, and it is also the namespace of the entry `/search`.
+- Bytes are a list of numbers from 0 to 255 in JSON. `text.base64.encodeBase64` takes them, and `text.base64.decodeBase64` gives them.
+- The class `WordIndex` of the entry `/word-index` has no procedure. Its functions have one.
 - `text.lines.textLines` gives a list of the lines. A text with more than 100,000 lines is an error.
 - The secret shapes of the home hold a `RegExp`, and JSON has no form for it. So `findSecretShapes`, `findSecretShapesInValue` and `redactSecretShapes` use the shapes of the home, and they take no `shapes`.
 - An index of `text.bm25.bm25Index` drops the word `__proto__`, because the check of a value drops that key. To find that word, use `text.search`, which makes its index in process.

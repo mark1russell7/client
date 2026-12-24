@@ -5,6 +5,7 @@
  * Integrates with ProcedureRegistry and CollectionStorage backends.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { Server, type ServerOptions } from "./server.js";
 import { errorResponse } from "./error-response.js";
 
@@ -642,7 +643,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     // The limits of the calls: one keyed limiter for each limit, on the clock of the server (CLI-40)
     // A failed release of an in-flight bound goes to the logger: its units count until their lease ends (CLI-132)
     const onReleaseFailure = (limit: string, error: unknown): void => {
-      const message = `The limit ${limit} cannot release the units of a call: ${error instanceof Error ? error.message : String(error)}. The units count until their lease ends.`;
+      const message = `The limit ${limit} cannot release the units of a call: ${errorMessage(error)}. The units count until their lease ends.`;
       writeLog(options.logger, "warn", message, { limit }, `[ProcedureServer] ${message}`);
     };
     this.callLimits =
@@ -1254,7 +1255,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       const entry = await this.callLimits.enter(limitedCall(target, request));
       return entry.refused ? { refusal: rateLimitedResponse(request.id, entry.refused) } : { release: entry.release };
     } catch (error) {
-      const message = `The limits of the server cannot admit the call: ${error instanceof Error ? error.message : String(error)}`;
+      const message = `The limits of the server cannot admit the call: ${errorMessage(error)}`;
       return { refusal: errorResponse(request.id, Object.assign(new Error(message), { code: "INTERNAL_ERROR" }), request) };
     }
   }
@@ -1273,7 +1274,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
     try {
       entry = await limits.enter(limitedCall(invocation.procedure, request, { depth: invocation.depth, input: invocation.input }));
     } catch (error) {
-      const message = `The limits of the server cannot admit the nested call of ${pathToKey(invocation.path)}: ${error instanceof Error ? error.message : String(error)}`;
+      const message = `The limits of the server cannot admit the nested call of ${pathToKey(invocation.path)}: ${errorMessage(error)}`;
       throw Object.assign(new Error(message), { code: "INTERNAL_ERROR" });
     }
     if (entry.refused) throw new CallLimitError(rateLimitedResponse(request.id, entry.refused, `the nested call of ${pathToKey(invocation.path)}`));
@@ -1508,7 +1509,7 @@ export class ProcedureServer extends Server implements RepositoryProvider, StopP
       try {
         capability = this.capabilityOf(request);
       } catch (error) {
-        const message = `The server cannot narrow the capability of the request: ${error instanceof Error ? error.message : String(error)}`;
+        const message = `The server cannot narrow the capability of the request: ${errorMessage(error)}`;
         const refusal = errorResponse(request.id, Object.assign(new Error(message), { code: "INTERNAL_ERROR" }), request);
         this.recordUninvoked(pathToKey(procedure.path), start, refusal.status);
         return refusal;

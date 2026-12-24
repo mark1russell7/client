@@ -16,6 +16,7 @@
  *   status.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { InvocationError } from "../procedures/invoke.js";
 import { VERSION_CONFLICTS_METADATA_KEY, versionConflictsOf } from "../procedures/collection/precondition.js";
 import { errorCodeOf, retryableOf } from "../protocol.js";
@@ -83,7 +84,7 @@ export function errorResponse(id: string, error: unknown, request?: object): Ser
     status: {
       type: "error",
       code,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
       // An error that says it is retryable stays retryable: before, every error lost the flag (deep
       // dive TRN-7). Without a flag, the default of the code: UNAVAILABLE stays retryable, and
       // keeps HTTP 503 (CLI-48). No item went out before this response.

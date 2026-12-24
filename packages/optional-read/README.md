@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(optionalReadModule)`, or wi
 
 ## Procedures
 
-The package has 30 procedures in the namespace `optional.read`, one for each function of the entry. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 42 procedures in the namespace `optional.read`, one for each function of the entry. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name. For example, `optional.read.textOf` takes `{ "value": { "id": "a1" }, "key": "id" }`.
 - A read gives `null` when the function gives `undefined`, as a call over HTTP gives it.

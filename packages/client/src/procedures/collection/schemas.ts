@@ -5,6 +5,7 @@
  * These schemas are used for input/output validation in collection procedures.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import type { ZodLike, ZodErrorLike } from "../../client/validation/types.js";
 import {
   DEFAULT_FIND_LIMIT,
@@ -55,13 +56,6 @@ function isString(value: unknown): value is string {
  */
 function isArray(value: unknown): value is unknown[] {
   return Array.isArray(value);
-}
-
-/**
- * Simple object validation.
- */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The longest origin of a write, in characters. */
@@ -177,7 +171,7 @@ export interface GetInput {
 }
 
 export const getInputSchema : ZodLike<GetInput> = createSchema<GetInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -246,7 +240,7 @@ export interface SetInput {
 }
 
 export const setInputSchema : ZodLike<SetInput> = createSchema<SetInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -304,7 +298,7 @@ export interface DeleteInput {
 }
 
 export const deleteInputSchema : ZodLike<DeleteInput> = createSchema<DeleteInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -355,7 +349,7 @@ export interface HasInput {
 }
 
 export const hasInputSchema : ZodLike<HasInput> = createSchema<HasInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -402,7 +396,7 @@ export const hasOutputSchema : ZodLike<boolean> = createSchema<boolean>((data) =
 export interface GetAllInput {}
 
 export const getAllInputSchema : ZodLike<GetAllInput> = createSchema<GetAllInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -440,7 +434,7 @@ export const getAllOutputSchema : ZodLike<unknown[]> = createSchema<unknown[]>((
 export interface EntriesInput {}
 
 export const entriesInputSchema : ZodLike<EntriesInput> = createSchema<EntriesInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -463,7 +457,7 @@ export interface CollectionEntry {
  * only the values (roadmap R2).
  */
 export const entriesOutputSchema : ZodLike<CollectionEntry[]> = createSchema<CollectionEntry[]>((data) => {
-  if (isArray(data) && data.every((entry) => isObject(entry) && isString(entry["id"]) && "value" in entry)) {
+  if (isArray(data) && data.every((entry) => isRecord(entry) && isString(entry["id"]) && "value" in entry)) {
     return { success: true, data: data as CollectionEntry[] };
   }
   return {
@@ -520,7 +514,7 @@ export function findInputSchemaOf(policy: StorageQueryPolicy): ZodLike<FindInput
 
 /** The find input of the data, or the errors of the schema. */
 function findInputOf(data: unknown, policy: StorageQueryPolicy): { success: true; data: FindInput } | { success: false; error: ZodErrorLike } {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -564,7 +558,7 @@ export interface PatchInput {
 }
 
 export const patchInputSchema : ZodLike<PatchInput> = createSchema<PatchInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -602,7 +596,7 @@ export const patchInputSchema : ZodLike<PatchInput> = createSchema<PatchInput>((
  * new item.
  */
 export const patchOutputSchema : ZodLike<GetFoundOutput> = createSchema<GetFoundOutput>((data) => {
-  if (isObject(data) && typeof data["found"] === "boolean") {
+  if (isRecord(data) && typeof data["found"] === "boolean") {
     return { success: true, data: data as unknown as GetFoundOutput };
   }
   return {
@@ -622,7 +616,7 @@ export const patchOutputSchema : ZodLike<GetFoundOutput> = createSchema<GetFound
 export interface IdsInput {}
 
 export const idsInputSchema : ZodLike<IdsInput> = createSchema<IdsInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -662,7 +656,7 @@ export interface ChangesInput {
 }
 
 export const changesInputSchema : ZodLike<ChangesInput> = createSchema<ChangesInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -697,11 +691,11 @@ export interface ChangesOutput {
 
 export const changesOutputSchema : ZodLike<ChangesOutput> = createSchema<ChangesOutput>((data) => {
   if (
-    isObject(data) &&
+    isRecord(data) &&
     isString(data["version"]) &&
     typeof data["full"] === "boolean" &&
     isArray(data["changed"]) &&
-    data["changed"].every((entry) => isObject(entry) && isString(entry["id"]) && "value" in entry) &&
+    data["changed"].every((entry) => isRecord(entry) && isString(entry["id"]) && "value" in entry) &&
     isArray(data["deleted"]) &&
     data["deleted"].every((id) => isString(id))
   ) {
@@ -726,7 +720,7 @@ export const changesOutputSchema : ZodLike<ChangesOutput> = createSchema<Changes
 export interface SizeInput {}
 
 export const sizeInputSchema : ZodLike<SizeInput> = createSchema<SizeInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -767,7 +761,7 @@ export interface ClearInput {
 }
 
 export const clearInputSchema : ZodLike<ClearInput> = createSchema<ClearInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -800,7 +794,7 @@ export interface GetBatchInput {
 }
 
 export const getBatchInputSchema : ZodLike<GetBatchInput> = createSchema<GetBatchInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -825,7 +819,7 @@ export const getBatchInputSchema : ZodLike<GetBatchInput> = createSchema<GetBatc
  * Output for getBatch operation - object mapping ids to values.
  */
 export const getBatchOutputSchema : ZodLike<Record<string, unknown>> = createSchema<Record<string, unknown>>((data) => {
-  if (isObject(data)) {
+  if (isRecord(data)) {
     return { success: true, data: data as Record<string, unknown> };
   }
   return {
@@ -852,7 +846,7 @@ export interface SetBatchInput {
 }
 
 export const setBatchInputSchema : ZodLike<SetBatchInput> = createSchema<SetBatchInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {
@@ -872,7 +866,7 @@ export const setBatchInputSchema : ZodLike<SetBatchInput> = createSchema<SetBatc
   }
   for (let i = 0; i < data["items"].length; i++) {
     const item = data["items"][i];
-    if (!isObject(item) || !isString(item["id"]) || !("value" in item)) {
+    if (!isRecord(item) || !isString(item["id"]) || !("value" in item)) {
       return {
         success: false,
         error: {
@@ -911,7 +905,7 @@ export interface DeleteBatchInput {
 }
 
 export const deleteBatchInputSchema : ZodLike<DeleteBatchInput> = createSchema<DeleteBatchInput>((data) => {
-  if (!isObject(data)) {
+  if (!isRecord(data)) {
     return {
       success: false,
       error: {

@@ -6,6 +6,7 @@
  * Uses custom procedure-based routing with modern terminal utilities.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { print } from "./print.js";
 import type { Method, AnyProcedure, ProcedureRegistry } from "@procedures/client";
 import type { RequestEnd, RunOptions } from "@mark1russell7/service";
@@ -182,11 +183,6 @@ async function registryOf(ctx: CliContext): Promise<ProcedureRegistry> {
   return registry;
 }
 
-/** The text of an error. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /**
  * Initialize the CLI context (load ecosystem, create client)
  * This is the expensive part (~4s). Call once, reuse many times. With `fsRoot` (`--fs-root`),
@@ -328,7 +324,7 @@ export async function executeArgs(
     try {
       parsedJson = JSON.parse(String(globals.json));
     } catch (e) {
-      fail(`Failed to parse --json input: ${e instanceof Error ? e.message : String(e)}`);
+      fail(`Failed to parse --json input: ${errorMessage(e)}`);
       return;
     }
     if (!parsedJson || typeof parsedJson !== "object" || !("$proc" in parsedJson)) {
@@ -339,7 +335,7 @@ export async function executeArgs(
     try {
       runtime = await local();
     } catch (error) {
-      fail(`Error: ${messageOf(error)}`);
+      fail(`Error: ${errorMessage(error)}`);
       return;
     }
     const cold = await startCold(runtime, options);
@@ -360,9 +356,9 @@ export async function executeArgs(
         }
       } catch (error) {
         failed = true;
-        fail(`Error: ${messageOf(error)}`);
+        fail(`Error: ${errorMessage(error)}`);
       } finally {
-        for (const failure of (await handles.end()).failed) print.warning(`mark: the handle ${failure.handle} (${failure.kind}) did not close: ${messageOf(failure.error)}`);
+        for (const failure of (await handles.end()).failed) print.warning(`mark: the handle ${failure.handle} (${failure.kind}) did not close: ${errorMessage(failure.error)}`);
       }
     });
     await warmAfterCold(cold, options, path, globals.local === true, ctx);
@@ -475,7 +471,7 @@ export async function executeArgs(
   try {
     runtime = await local();
   } catch (error) {
-    fail(`Error: ${messageOf(error)}`);
+    fail(`Error: ${errorMessage(error)}`);
     return;
   }
   let target: AnyProcedure | undefined;
@@ -483,7 +479,7 @@ export async function executeArgs(
     target = await procedureOfCommand(runtime, path);
   } catch (error) {
     // A package of the path did not load: the error has the load error
-    fail(`Error: ${messageOf(error)}`);
+    fail(`Error: ${errorMessage(error)}`);
     return;
   }
   if (!target) {
@@ -530,7 +526,7 @@ export async function executeArgs(
     } catch (error) {
       // Before, a spinner kept its timer after an error
       spinner?.stop();
-      failCommand(`Error: ${messageOf(error)}`);
+      failCommand(`Error: ${errorMessage(error)}`);
     }
   });
   await warmAfterCold(cold, options, path, globals.local === true, ctx);
@@ -562,7 +558,7 @@ async function warmAfterCold(
       print.muted(decision.spawn ? `mark: the background host starts on port ${config.port} (${config.setting})` : `mark: no background host: ${decision.reason}`);
     }
   } catch (error) {
-    if (ctx.verbose) print.warning(`mark: the auto-warm failed: ${messageOf(error)}`);
+    if (ctx.verbose) print.warning(`mark: the auto-warm failed: ${errorMessage(error)}`);
   }
 }
 
@@ -574,7 +570,7 @@ function readAutoWarm(): AutoWarmConfig | undefined {
   try {
     return autoWarmConfig();
   } catch (error) {
-    print.error(`mark: no auto-warm: ${messageOf(error)}`);
+    print.error(`mark: no auto-warm: ${errorMessage(error)}`);
     return undefined;
   }
 }
@@ -590,7 +586,7 @@ async function startCold(runtime: CliContext, options: ExecuteOptions): Promise<
   try {
     started = await startColdCommand(await registryOf(runtime), options);
   } catch (error) {
-    fail(`Error: ${messageOf(error)}`);
+    fail(`Error: ${errorMessage(error)}`);
     return undefined;
   }
   if ("errors" in started) {
@@ -611,7 +607,7 @@ async function startCold(runtime: CliContext, options: ExecuteOptions): Promise<
 async function endCommand(command: CommandRun, end: RequestEnd, failed: boolean): Promise<void> {
   let code = failed ? 1 : 0;
   if (end.kind === "failed") {
-    fail(`Error: ${messageOf(end.error)}`);
+    fail(`Error: ${errorMessage(end.error)}`);
     code = 1;
   } else if (end.kind === "refused") {
     // The stop started before the command: a signal while the service started
@@ -836,7 +832,7 @@ async function run(argv: string[], options: RunCliOptions = {}): Promise<void> {
     await writeManifest(ctx.procedures, packageIndexOf(ctx.registry));
   } catch (error) {
     if (verbose) {
-      print.warning(`mark: the manifest was not written: ${error instanceof Error ? error.message : String(error)}`);
+      print.warning(`mark: the manifest was not written: ${errorMessage(error)}`);
     }
   }
   await executeArgs(argv, ctx, execute);
@@ -851,7 +847,7 @@ export async function main(argv: readonly string[], options: RunCliOptions = {})
   try {
     await run([...argv], options);
   } catch (error) {
-    print.error(error instanceof Error ? error.message : String(error));
+    print.error(errorMessage(error));
     if (wantsStack(argv) && error instanceof Error && error.stack) {
       print.muted(error.stack);
     }

@@ -18,9 +18,10 @@ A host registers the procedures with `createRegistry(collectionsTestingModule)`,
 
 The procedures are in the namespace `collections.testing`. They have no effects.
 
-- `deepEqual` tells if two JSON values are deeply equal. The order of the keys of an object has no weight. The order of the items of an array has weight.
 - `show` gives the text of a value for a message.
-- `same` fails when two values are not deeply equal. `holds` fails when a condition is false. The message of the error is the message of the check of the home, so a program can stop at the first check that fails.
+- `same` fails when two values are not deeply equal. The order of the keys of an object has no weight. The order of the items of an array has weight. `holds` fails when a condition is false. The message of the error is the message of the check of the home, so a program can stop at the first check that fails.
+
+The comparison with no error is `collections.deepEq` of [`@procedures/collections`](../client-collections/README.md).
 
 `collectionsTestingManifest` gives the names, the schemas and the effects of each procedure.
 
@@ -33,7 +34,7 @@ import { collectionsTestingModule } from "@procedures/collections-testing";
 const registry = createRegistry(collectionsTestingModule);
 const call = async (name: string, input: unknown) => outputValue(await invokePath(["collections", "testing", name], input, { registry }));
 
-await call("deepEqual", { actual: { a: 1, b: [2] }, expected: { b: [2], a: 1 } }); // true
+await call("show", { value: { a: 1, b: [2] } }); // {"a":1,"b":[2]}
 await call("same", { actual: [1, 2], expected: [2, 1], what: "the order" }); // fails: the order: expected [2,1], got [1,2]
 ```
 

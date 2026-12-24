@@ -18,6 +18,7 @@
  * rule of a server all use the registry of the invocation (`ctx.registry`).
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { PROCEDURE_REGISTRY, ProcedureRegistry, RegistryError, type RegistryResolver } from "./registry.js";
 import { coreProcedures } from "./core/index.js";
 import { metaProcedures as definitionProcedures } from "./define-procedure.js";
@@ -164,7 +165,7 @@ const MOST_WARNED_PATHS = 1000;
 
 /** The first line of the message of an error. */
 function firstLine(error: unknown): string {
-  return (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
+  return (errorMessage(error)).split("\n")[0] ?? "";
 }
 
 /**

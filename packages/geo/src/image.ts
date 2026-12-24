@@ -4,6 +4,7 @@
  */
 
 import type { Exchange } from "polite-crawler/api";
+import { isRecord } from "@mark1russell7/optional/read";
 import { MAX_URL_LENGTH } from "./features.js";
 
 /** The image service of the USGS 3DEP elevation: the best elevation at each point, in meters above the vertical datum NAVD88. */
@@ -95,11 +96,6 @@ export function imageSamplesExchange(points: readonly ImagePoint[], userAgent: s
   return { method: "GET", url: text, headers: { accept: "application/json", "user-agent": userAgent }, body: null };
 }
 
-/** This function tells if a value is an object that is not a list. */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** This function gives the number in a field, or null when the field is empty, `NoData` or not a number. */
 function numberOf(field: unknown): number | null {
   if (typeof field === "number") return Number.isFinite(field) ? field : null;
@@ -115,14 +111,14 @@ function numberOf(field: unknown): number | null {
  * @throws Error when the answer is an ArcGIS error, or when it has no list of samples.
  */
 export function imageSamples(answer: unknown, points: readonly ImagePoint[]): ImageSample[] {
-  if (isObject(answer) && isObject(answer["error"])) {
+  if (isRecord(answer) && isRecord(answer["error"])) {
     const error = answer["error"];
     throw new Error(`The image service refused the request: ${String(error["code"] ?? "no code")} ${String(error["message"] ?? "").slice(0, 300)}`.trim());
   }
-  if (!isObject(answer) || !Array.isArray(answer["samples"])) throw new Error("The answer of the image service has no list of samples");
+  if (!isRecord(answer) || !Array.isArray(answer["samples"])) throw new Error("The answer of the image service has no list of samples");
   const byLocation = new Map<number, { value: number | null; resolution: number | null }>();
   for (const sample of answer["samples"]) {
-    if (!isObject(sample)) throw new Error("The answer of the image service has a sample that is not an object");
+    if (!isRecord(sample)) throw new Error("The answer of the image service has a sample that is not an object");
     const id = sample["locationId"];
     // With returnFirstValueOnly, the service gives one sample for each point. Keep the first.
     if (typeof id === "number" && Number.isInteger(id) && !byLocation.has(id)) byLocation.set(id, { value: numberOf(sample["value"]), resolution: numberOf(sample["resolution"]) });

@@ -6,6 +6,7 @@
  * `invokeProcedure(procedure, input, { interceptors })`. See `invoke.ts` for the types.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { InvocationError, closableUnread, type Interceptor, type Invocation, type ProcedureOutput } from "./invoke.js";
 import { pathToKey, type ProcedurePath } from "./types.js";
 import { toMs, type Duration } from "../duration.js";
@@ -244,7 +245,7 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     span.durationMs = span.end - span.start;
     if (error !== undefined) {
       span.status = "error";
-      span.error = error instanceof Error ? error.message : String(error);
+      span.error = errorMessage(error);
       const code = (error as { code?: unknown }).code;
       if (typeof code === "string") span.code = code;
     } else {

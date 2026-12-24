@@ -13,6 +13,7 @@
 import { createProcedure, type Effects, type Procedure, type ProcedureContext } from "@procedures/client";
 import type { AnyBulkWriteOperation, Document } from "mongodb";
 import * as z from "zod";
+import { isRecord } from "@mark1russell7/optional/read";
 import { collectionFor, copyScope, SCOPE_FIELDS, type ScopeInput } from "../scope.js";
 import { described, documentObject, scopeFields } from "./input-schemas.js";
 import type { BulkOperation, DocumentQuery, DocumentUpdate } from "../types.js";
@@ -52,21 +53,17 @@ const KINDS: Record<string, { fields: readonly string[]; required: readonly stri
   deleteMany: { fields: ["filter"], required: ["filter"] },
 };
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** This function checks one operation, and gives it in the form of the driver. */
 function parseOperation(raw: unknown, index: number, confirm: boolean): BulkOperation {
   const at = `${PROCEDURE}: operations[${index}]`;
-  if (!isPlainObject(raw) || Object.keys(raw).length !== 1) {
+  if (!isRecord(raw) || Object.keys(raw).length !== 1) {
     throw new Error(`${at} must be an object with one of the keys ${Object.keys(KINDS).join(", ")}`);
   }
   const kind = Object.keys(raw)[0]!;
   const spec = KINDS[kind];
   if (!spec) throw new Error(`${at}: unknown operation "${kind}". The operations are: ${Object.keys(KINDS).join(", ")}`);
   const body = raw[kind];
-  if (!isPlainObject(body)) throw new Error(`${at}.${kind} must be an object`);
+  if (!isRecord(body)) throw new Error(`${at}.${kind} must be an object`);
   for (const key of Object.keys(body)) {
     if (!spec.fields.includes(key)) throw new Error(`${at}.${kind}: unknown field "${key}". The fields are: ${spec.fields.join(", ")}`);
   }
@@ -74,11 +71,11 @@ function parseOperation(raw: unknown, index: number, confirm: boolean): BulkOper
     if (body[key] === undefined) throw new Error(`${at}.${kind}: ${key} is required`);
   }
   if (kind === "insertOne") {
-    if (!isPlainObject(body["document"])) throw new Error(`${at}.insertOne: document must be an object`);
+    if (!isRecord(body["document"])) throw new Error(`${at}.insertOne: document must be an object`);
     return { insertOne: { document: body["document"] } };
   }
   const filter = body["filter"];
-  if (!isPlainObject(filter)) throw new Error(`${at}.${kind}: filter must be an object`);
+  if (!isRecord(filter)) throw new Error(`${at}.${kind}: filter must be an object`);
   if (Object.keys(filter).length === 0 && !confirm) {
     throw new Error(`${at}.${kind}: an empty filter matches every document. Set confirm: true to use it.`);
   }
@@ -96,7 +93,7 @@ function parseOperation(raw: unknown, index: number, confirm: boolean): BulkOper
 
 /** This function checks the input of a bulk write. */
 export function parseBulkInput(data: unknown): BulkInput {
-  if (!isPlainObject(data)) throw new Error(`${PROCEDURE}: input must be an object`);
+  if (!isRecord(data)) throw new Error(`${PROCEDURE}: input must be an object`);
   for (const key of Object.keys(data)) {
     if (!INPUT_FIELDS.has(key)) throw new Error(`${PROCEDURE}: unknown field "${key}". The fields are: ${[...INPUT_FIELDS].join(", ")}`);
   }

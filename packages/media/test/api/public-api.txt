@@ -96,13 +96,13 @@ type StrippedMedia: dist/transfer.d.ts#StrippedMedia
 addMedia: dist/transfer.d.ts#addMedia
 addRange: dist/ranges.d.ts#addRange
 assertMediaDocument: dist/document.d.ts#assertMediaDocument
-base64Size: dist/base64.d.ts#base64Size
+base64Size: @mark1russell7/text/base64#base64Size (external)
 checkMediaDocument: dist/document.d.ts#checkMediaDocument
 createMediaModule: dist/module.d.ts#createMediaModule
 createOwnerToken: dist/media-store.d.ts#createOwnerToken
-decodeBase64: dist/base64.d.ts#decodeBase64
+decodeBase64: @mark1russell7/text/base64#decodeBase64 (external)
 embedMedia: dist/transfer.d.ts#embedMedia
-encodeBase64: dist/base64.d.ts#encodeBase64
+encodeBase64: @mark1russell7/text/base64#encodeBase64 (external)
 findMediaRefs: dist/reference.d.ts#findMediaRefs
 holderOf: dist/ref-read.d.ts#holderOf
 isByteRange: dist/ranges.d.ts#isByteRange
@@ -181,15 +181,6 @@ fileTextReader: dist/file-text-reader.d.ts#fileTextReader
 officeXmlText: dist/file-text.d.ts#officeXmlText
 
 ## Declarations
-
-### dist/base64.d.ts#base64Size
-export declare function base64Size(text: string): number;
-
-### dist/base64.d.ts#decodeBase64
-export declare function decodeBase64(text: string): Uint8Array | undefined;
-
-### dist/base64.d.ts#encodeBase64
-export declare function encodeBase64(bytes: Uint8Array): string;
 
 ### dist/document.d.ts#MEDIA_STATES
 export declare const MEDIA_STATES: readonly ["pending", "partial", "complete", "embedded", "linked"];

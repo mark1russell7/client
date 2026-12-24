@@ -24,6 +24,7 @@ import {
   type ProcedureContext,
   type ProcedurePath,
 } from "@procedures/client";
+import { errorMessage } from "@mark1russell7/text";
 import type { ContentBlock, ToolParam } from "./anthropic.js";
 import { LlmError } from "./errors.js";
 import { deadlineLeft } from "./retry.js";
@@ -209,7 +210,7 @@ export async function runToolUse(use: LlmToolUse, tool: ProcedureTool, ctx: Tool
     };
   } catch (error) {
     if (stopsTheCall(error, ctx)) throw error;
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     const code = (error as { code?: unknown } | null)?.code;
     const content = typeof code === "string" ? `${code}: ${message}` : message;
     return {

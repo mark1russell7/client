@@ -58,6 +58,7 @@
 
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { chunk } from "@mark1russell7/collections";
 import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
 import { BSON, ObjectId, type AnyBulkWriteOperation, type ChangeStream, type ClientSession, type Collection, type Db, type Document } from "mongodb";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
@@ -302,12 +303,6 @@ interface StoredRow {
 
 /** The writes of a run go to the server in groups of this size. */
 const WRITE_GROUP = 1000;
-
-function groups<T>(items: readonly T[]): T[][] {
-  const result: T[][] = [];
-  for (let start = 0; start < items.length; start += WRITE_GROUP) result.push(items.slice(start, start + WRITE_GROUP));
-  return result;
-}
 
 /** The most tries of a run in a transaction after a write conflict (code 112). After them, the run gives way, and comes back after `rewatch`. */
 const CONFLICT_RETRIES = 3;
@@ -1553,7 +1548,7 @@ export class ViewMaterializer {
         stale.push(doc["_id"]);
         if (stale.length > this.maxTransactionRows) throw new Error(`more than ${this.maxTransactionRows} rows to remove`);
       }
-      for (const group of groups(stale)) await target.deleteMany({ [this.partitionField]: partition, _id: { $in: group } } as Document, { session });
+      for (const group of chunk(stale, WRITE_GROUP)) await target.deleteMany({ [this.partitionField]: partition, _id: { $in: group } } as Document, { session });
       if (stale.length > 0) changed = true;
       for (const storedId of stale) hint.deleted.push(this.rowIdOf(storedId));
       if (!current && !(await this.setGeneration(view, partition, generation, { expected: undefined, session }))) {
@@ -1772,7 +1767,7 @@ export class ViewMaterializer {
       count = writes.length + removals.length;
       removed = removals.length;
       const commit = async (first: number): Promise<void> => {
-        for (const operations of groups(this.storageOperations(storage, partition, writes, removals, first))) await target.bulkWrite(operations, { ordered: true, session });
+        for (const operations of chunk(this.storageOperations(storage, partition, writes, removals, first), WRITE_GROUP)) await target.bulkWrite(operations, { ordered: true, session });
         if (!current && !(await this.setGeneration(view, partition, generation, { expected: undefined, session }))) {
           throw new PassSuperseded("another process named the first generation of the view");
         }

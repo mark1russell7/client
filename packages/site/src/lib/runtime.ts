@@ -26,6 +26,7 @@ import {
   type ProcedureContext,
   type ProcedurePath,
 } from "@procedures/client/browser";
+import { errorMessage } from "@mark1russell7/text";
 import { snapshot } from "./display";
 import type { Json } from "./program";
 
@@ -149,7 +150,7 @@ export async function runProgram(program: Json, onCall?: (count: number) => void
           if (call) call.output = snapshot(output);
           return output;
         } catch (error) {
-          if (call) call.error = error instanceof Error ? error.message : String(error);
+          if (call) call.error = errorMessage(error);
           throw error;
         } finally {
           if (call) call.end = now();
@@ -163,7 +164,7 @@ export async function runProgram(program: Json, onCall?: (count: number) => void
     const value = await client.exec(program as never);
     return { ok: true, value, calls, dropped, duration: now() };
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error), calls, dropped, duration: now() };
+    return { ok: false, error: errorMessage(error), calls, dropped, duration: now() };
   } finally {
     stopObserving();
     linkConsumers(calls, callOfRef, consumerOf);

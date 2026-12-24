@@ -5,6 +5,7 @@
  * Without a server, the command runs in this process (the cold mode, `command.ts`).
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { currentBuild, findServer, type LockfileData } from "./lockfile.js";
 import { traceCarrierMetadata } from "./trace-carrier.js";
 
@@ -107,7 +108,7 @@ export async function cliServerConnection(
       } catch (error) {
         return {
           success: false,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         };
       }
     },

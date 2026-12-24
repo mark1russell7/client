@@ -7,6 +7,7 @@
  */
 
 import type { ServerResponse } from "node:http";
+import { errorMessage } from "@mark1russell7/text";
 import { realClock, type Cancel, type Clock } from "../../../clock.js";
 import { toMs, type Duration } from "../../../duration.js";
 import { PROTOCOL_HEADER, PROTOCOL_VERSION, errorCodeOf, retryableOf, stoppedCallError } from "../../../protocol.js";
@@ -73,7 +74,7 @@ export interface WriteNdjsonStreamOptions {
 export function defaultNdjsonError(error: unknown, items: number): NdjsonError {
   return {
     code: errorCodeOf(error),
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
     retryable: retryableOf(error, items),
   };
 }

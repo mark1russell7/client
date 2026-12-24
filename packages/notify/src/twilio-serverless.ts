@@ -13,6 +13,8 @@
  * A request holds the credentials in its `authorization` header. Do not log a request or its headers.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
+import { utf8Size } from "@mark1russell7/text/unicode";
 import {
   FORM,
   date,
@@ -463,7 +465,7 @@ export function twilioServerlessVariableListRequest(
 
 /** This function throws an error when a value has more than 450 bytes of UTF-8. The error does not hold the value. */
 function assertValue(value: string): void {
-  if (new TextEncoder().encode(value).length > TWILIO_SERVERLESS_LIMITS.variableValueBytes) {
+  if (utf8Size(value) > TWILIO_SERVERLESS_LIMITS.variableValueBytes) {
     throw new Error(`The value of the variable has more than ${TWILIO_SERVERLESS_LIMITS.variableValueBytes} bytes.`);
   }
 }
@@ -569,7 +571,6 @@ export function twilioServerlessBuildStep(
 
 type Reader<Item> = (body: Body) => Item | undefined;
 
-const isBody = (value: unknown): value is Body => typeof value === "object" && value !== null && !Array.isArray(value);
 const sidOf = (value: unknown, prefix: Prefix): string | undefined => {
   const found = text(value);
   return found !== undefined && SID[prefix].test(found) ? found : undefined;
@@ -672,12 +673,12 @@ function page<Item>(response: TwilioResponse, key: string, read: Reader<Item>, w
   if (!Array.isArray(entries)) return failure("server", response, undefined, `The answer of Twilio has no list ${key}.`);
   const items: Item[] = [];
   for (const entry of entries as readonly unknown[]) {
-    const item = isBody(entry) ? read(entry) : undefined;
+    const item = isRecord(entry) ? read(entry) : undefined;
     if (item === undefined) return failure("server", response, undefined, `An item of the list ${key} is not ${what}.`);
     items.push(item);
   }
   const meta = sorted.body["meta"];
-  return { ok: true, items, ...some("nextPageUrl", isBody(meta) ? text(meta["next_page_url"]) : undefined) };
+  return { ok: true, items, ...some("nextPageUrl", isRecord(meta) ? text(meta["next_page_url"]) : undefined) };
 }
 
 /** This function reads the response of `twilioServerlessServiceRequest` or `twilioServerlessServiceFetchRequest`. It does not throw. */

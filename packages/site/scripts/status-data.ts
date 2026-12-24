@@ -17,6 +17,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { upperFirst } from "@mark1russell7/text/case";
 import type { CommitLink, Finding, FindingStatus, JulyRegister, RoadmapItem, Severity, StatusArea, StatusData } from "../src/data/index.ts";
 
 const OWNER = "mark1russell7";
@@ -143,7 +144,7 @@ export function areaOf(title: string): { slug: string; label: string } {
     if (words.includes(word)) return { slug, label };
   }
   const first = words[0] ?? "other";
-  return { slug: first, label: first.charAt(0).toUpperCase() + first.slice(1) };
+  return { slug: first, label: upperFirst(first) };
 }
 
 /** The status word of a cell: "fixed", "partly", ... An unknown word is an error. */

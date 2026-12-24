@@ -7,6 +7,9 @@
  * always show the same program.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
+import { errorMessage } from "@mark1russell7/text";
+import { decodeBase64Url, encodeBase64Url } from "@mark1russell7/text/base64";
 import type { Field } from "../data/index.js";
 import { pathToKey } from "@procedures/client/browser";
 import { parseJson } from "./json-parse";
@@ -27,7 +30,7 @@ export type OutputRef = {
 };
 
 export function isPlainObject(value: unknown): value is { [key: string]: Json } {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return isRecord(value);
 }
 
 export function isProcRef(value: unknown): value is ProcRef {
@@ -177,7 +180,7 @@ function syntaxProblem(text: string, error: unknown): string {
   } catch (engineError) {
     if (engineError instanceof Error) return engineError.message;
   }
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 /** The program of a JSON text, or the reason why the text is not a program. */
@@ -304,10 +307,7 @@ export function toTypeScript(program: Json, packageOf: (key: string) => string |
 
 /** The program as base64url text for a share link. */
 export function encodeProgram(program: Json): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(program));
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return encodeBase64Url(new TextEncoder().encode(JSON.stringify(program)));
 }
 
 /** The program of a share link, or the reason why the text is not a valid program. */
@@ -318,9 +318,8 @@ export function readProgram(text: string): { ok: true; program: Json } | { ok: f
   }
   let json: string;
   try {
-    const base64 = text.replace(/-/g, "+").replace(/_/g, "/");
-    const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const bytes = decodeBase64Url(text.replace(/=+$/, ""));
+    if (bytes === undefined) throw new TypeError("not base64url");
     json = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
     return { ok: false, reason: "The link text is not a program (it is not base64url UTF-8 text)." };

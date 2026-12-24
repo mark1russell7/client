@@ -10,6 +10,7 @@
  */
 
 import type { IncomingMessage } from "node:http";
+import { isRecord } from "@mark1russell7/optional/read";
 import type { Method, Metadata, Status } from "../../../client/types.js";
 import type { RequestHandler, ServerRequest, ServerResponse } from "../../../server/types.js";
 import { lastResortError } from "../../../server/last-resort.js";
@@ -106,10 +107,6 @@ export function batchOptionsOf(option: boolean | HandlerBatchOptions | undefined
     return value;
   };
   return { maxCalls: count(given.maxCalls, BATCH_DEFAULTS.maxCalls, "maxCalls"), concurrency: count(given.concurrency, BATCH_DEFAULTS.concurrency, "concurrency") };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /**

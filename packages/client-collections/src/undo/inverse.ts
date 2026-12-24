@@ -1,12 +1,8 @@
 import { applyPatch, isPatchOperations, patchProblems, type StoragePatch, type StoragePatchOperations } from "@procedures/client/query";
+import { isRecord } from "@mark1russell7/optional/read";
 import { valuesEqual } from "../values.js";
 
 const INDEX = /^(?:0|[1-9][0-9]*)$/;
-
-/** True for an object that is not an array and not null. */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** The keys of an object whose values are not `undefined`. */
 function definedKeys(value: Readonly<Record<string, unknown>> | undefined): string[] {
@@ -18,7 +14,7 @@ function childOf(container: unknown, key: string): { found: boolean; value?: unk
   if (Array.isArray(container)) {
     return INDEX.test(key) && Number(key) < container.length ? { found: true, value: container[Number(key)] } : { found: false };
   }
-  return isObject(container) && Object.hasOwn(container, key) ? { found: true, value: container[key] } : { found: false };
+  return isRecord(container) && Object.hasOwn(container, key) ? { found: true, value: container[key] } : { found: false };
 }
 
 /** The value at a path, and whether it is there. */
@@ -64,7 +60,7 @@ export function touchedValues(after: unknown, patch: StoragePatch): Record<strin
     for (const [n, key] of path.entries()) {
       const child = childOf(source, key);
       if (!child.found) break;
-      if (n === path.length - 1 || !isObject(child.value)) {
+      if (n === path.length - 1 || !isRecord(child.value)) {
         define(target, key, child.value);
         break;
       }
@@ -103,7 +99,7 @@ interface Moves {
  */
 export function inversePatch(before: unknown, patch: StoragePatch): StoragePatchOperations | undefined {
   const after = applyPatch(before, patch);
-  if (!isObject(before)) return undefined;
+  if (!isRecord(before)) return undefined;
   const inverse = isPatchOperations(patch) ? inverseOfOperations(before, patch) : inverseOfMerge(before, patch);
   if (inverse === undefined || patchProblems(inverse).length > 0) return undefined;
   try {

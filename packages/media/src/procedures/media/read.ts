@@ -4,7 +4,7 @@
  * This procedure gives a range of the bytes of a complete file, at most 4 MiB in one call.
  */
 
-import { encodeBase64 } from "../../base64.js";
+import { encodeBase64 } from "@mark1russell7/text/base64";
 import type { ReadableMediaStore } from "../../media-store.js";
 import type { MediaReadInput, MediaReadOutput } from "../../types.js";
 

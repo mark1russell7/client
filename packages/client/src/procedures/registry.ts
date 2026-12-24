@@ -5,6 +5,7 @@
  * Supports auto-discovery via module self-registration pattern.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type {
   AnyProcedure,
   ProcedurePath,
@@ -521,7 +522,7 @@ export class ProcedureRegistry {
         try {
           listener(procedure);
         } catch (error) {
-          const message = `Registry listener error for ${event}: ${error instanceof Error ? error.message : String(error)}`;
+          const message = `Registry listener error for ${event}: ${errorMessage(error)}`;
           writeLog(this.logger, "error", message, { event, error }, `Registry listener error for ${event}:`, error);
         }
       }

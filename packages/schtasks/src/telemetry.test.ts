@@ -51,17 +51,8 @@ const pointKey = (attributes: Record<string, unknown>): string => JSON.stringify
 
 /** The count of the points of the histogram for each set of attributes */
 async function durationCounts(): Promise<Map<string, number>> {
-  const { resourceMetrics } = await capture.metricReader.collect();
-  const counts = new Map<string, number>();
-  for (const scope of resourceMetrics.scopeMetrics) {
-    for (const metric of scope.metrics) {
-      if (metric.descriptor.name !== CLI_TOOL_DURATION) continue;
-      for (const point of metric.dataPoints as readonly { attributes: Record<string, unknown>; value: unknown }[]) {
-        counts.set(pointKey(point.attributes), (point.value as { count: number }).count);
-      }
-    }
-  }
-  return counts;
+  const points = (await capture.metricPoints()).filter((point) => point.name === CLI_TOOL_DURATION);
+  return new Map(points.map(({ attributes, value }) => [pointKey(attributes), (value as { count: number }).count]));
 }
 
 /** The text of each part of the telemetry that an exporter sends */

@@ -31,6 +31,7 @@ import { ms } from "@procedures/client/client";
 // The data of the lab is in lab-info.ts: the page renders it without the client runtime
 export { DEFAULT_FAULTS, DEFAULT_SETTINGS, LAYER_INFO, layersOf } from "./lab-info";
 export type { BreakerState, Faults, LabEvent, LabSettings, LayerId } from "./lab-info";
+import { errorMessage } from "@mark1russell7/text";
 import { layersOf, type BreakerState, type Faults, type LabEvent, type LabSettings, type LayerId } from "./lab-info";
 
 const METHOD = { service: "lab", operation: "get" };
@@ -263,7 +264,7 @@ export class Lab {
           request,
           ok: false,
           code: codeOf(error),
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
           items,
           at: performance.now(),
         });

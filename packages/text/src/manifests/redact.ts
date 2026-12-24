@@ -1,16 +1,71 @@
-// The manifest of @mark1russell7/text 0.0.36, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/text 0.0.49, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/text",
-  "version": "0.0.36",
+  "version": "0.0.49",
   "entry": "./redact",
   "namespace": [
     "text",
     "redact"
   ],
   "$defs": {
+    "HomeFolderMatch": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "number",
+          "description": "The index of the first code unit of the folder, for example of the drive letter."
+        },
+        "nameStart": {
+          "type": "number",
+          "description": "The index of the first code unit of the name."
+        },
+        "end": {
+          "type": "number",
+          "description": "The index after the last code unit of the name. The folder also ends here."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the user."
+        }
+      },
+      "required": [
+        "start",
+        "nameStart",
+        "end",
+        "name"
+      ]
+    },
+    "HomeFolderOptions": {
+      "type": "object",
+      "properties": {
+        "anonymous": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "More names that name no person, after `ANONYMOUS_HOME_NAMES`. Case is not significant."
+        }
+      }
+    },
+    "RedactHomeOptions": {
+      "type": "object",
+      "properties": {
+        "mark": {
+          "type": "string",
+          "description": "The text in place of each name. The default is `<user>`."
+        },
+        "anonymous": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "More names that name no person, after `ANONYMOUS_HOME_NAMES`. Case is not significant."
+        }
+      }
+    },
     "RedactOptions": {
       "type": "object",
       "properties": {
@@ -108,6 +163,46 @@ export const manifest: ExportsManifest = {
     }
   },
   "procedures": [
+    {
+      "name": "findHomeFolders",
+      "path": [
+        "text",
+        "redact",
+        "findHomeFolders"
+      ],
+      "description": "This function finds the home folders of the users of a text: Windows `C:\\Users\\<name>`, macOS `/Users/<name>` and Linux `/home/<name>`. A Windows folder can have `\\`, `\\\\` or `/` and a drive letter in either case. The function skips a name that names no person. The forms are the forms of the rule `no-local-paths` of `@mark1russell7/conventions`.",
+      "params": [
+        "text",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The text, for example a log line or a crawled document."
+          },
+          "options": {
+            "$ref": "#/$defs/HomeFolderOptions",
+            "description": "More names that name no person."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/HomeFolderMatch"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
     {
       "name": "findSecretShapes",
       "path": [
@@ -218,6 +313,43 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "redactHomeFolders",
+      "path": [
+        "text",
+        "redact",
+        "redactHomeFolders"
+      ],
+      "description": "This function puts a mark in place of the name in each home folder of a text. The folder and the rest of its path stay. Use it on a crawled document or a log line before a public file or a report holds it. `findHomeFolders` tells which folders the function changes.",
+      "params": [
+        "text",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The text, for example a crawled document."
+          },
+          "options": {
+            "$ref": "#/$defs/RedactHomeOptions",
+            "description": "The mark in place of each name, and more names that name no person."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "redactSecretShapes",
       "path": [
         "text",
@@ -314,7 +446,7 @@ export const manifest: ExportsManifest = {
   "exempt": [],
   "others": {
     "classes": [],
-    "values": 2,
-    "types": 6
+    "values": 4,
+    "types": 9
   }
 };

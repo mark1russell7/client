@@ -11,7 +11,7 @@
  */
 
 import { applyPatch, arrayIndex, formatPointer, lookup, parsePointer } from "@procedures/json";
-import { decodeBase64, encodeBase64 } from "./base64.js";
+import { decodeBase64, encodeBase64 } from "@mark1russell7/text/base64";
 import { assertMediaDocument, isMediaId, isMediaUrl, type MediaDocument, type MediaEntry, type MediaEntryBase, type MediaTable } from "./document.js";
 
 /** The ids of a document, in sorted order. */

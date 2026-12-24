@@ -55,9 +55,8 @@ const ownSpans = async () => (await capture.spans()).filter((span) => span.instr
 
 /** The points of the duration histogram: the attributes, the count and the boundaries of each one. */
 async function durations() {
-  const { resourceMetrics } = await capture.metricReader.collect();
-  return resourceMetrics.scopeMetrics
-    .flatMap((scope) => scope.metrics.filter((metric) => metric.descriptor.name === DATASTORE_DURATION).flatMap((metric) => [...metric.dataPoints]))
+  return (await capture.metricPoints())
+    .filter((point) => point.name === DATASTORE_DURATION)
     .map(({ attributes, value }) => {
       const { count, sum, buckets } = value as { count: number; sum: number; buckets: { boundaries: number[] } };
       return { attributes, count, sum, boundaries: buckets.boundaries };

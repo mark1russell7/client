@@ -1060,13 +1060,15 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "err"
+          "const": "err",
+          "description": "The mark of a result with an error."
         },
         "error": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The error."
         }
       },
       "required": [
@@ -1078,10 +1080,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "err"
+          "const": "err",
+          "description": "The mark of a result with an error."
         },
         "error": {
-          "type": "string"
+          "type": "string",
+          "description": "The error."
         }
       },
       "required": [
@@ -2679,10 +2683,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/Cidr"
+          "$ref": "#/$defs/Cidr",
+          "description": "The value."
         }
       },
       "required": [
@@ -2694,10 +2700,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/CymruOrigin"
+          "$ref": "#/$defs/CymruOrigin",
+          "description": "The value."
         }
       },
       "required": [
@@ -2709,10 +2717,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/DnsBootstrap"
+          "$ref": "#/$defs/DnsBootstrap",
+          "description": "The value."
         }
       },
       "required": [
@@ -2724,10 +2734,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/Fact_V"
+          "$ref": "#/$defs/Fact_V",
+          "description": "The value."
         }
       },
       "required": [
@@ -2739,10 +2751,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/LabGate"
+          "$ref": "#/$defs/LabGate",
+          "description": "The value."
         }
       },
       "required": [
@@ -2754,10 +2768,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/LabRecord"
+          "$ref": "#/$defs/LabRecord",
+          "description": "The value."
         }
       },
       "required": [
@@ -2769,10 +2785,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/LabScore"
+          "$ref": "#/$defs/LabScore",
+          "description": "The value."
         }
       },
       "required": [
@@ -2784,10 +2802,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/LoggedCertificates"
+          "$ref": "#/$defs/LoggedCertificates",
+          "description": "The value."
         }
       },
       "required": [
@@ -2799,10 +2819,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/OwnerNetwork"
+          "$ref": "#/$defs/OwnerNetwork",
+          "description": "The value."
         }
       },
       "required": [
@@ -2814,10 +2836,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/RdapBootstrap"
+          "$ref": "#/$defs/RdapBootstrap",
+          "description": "The value."
         }
       },
       "required": [
@@ -2829,14 +2853,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
           "type": "object",
           "properties": {},
           "additionalProperties": {
             "type": "number"
-          }
+          },
+          "description": "The value."
         }
       },
       "required": [
@@ -2848,10 +2874,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/RegisteredDomain"
+          "$ref": "#/$defs/RegisteredDomain",
+          "description": "The value."
         }
       },
       "required": [
@@ -2863,10 +2891,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/Scope"
+          "$ref": "#/$defs/Scope",
+          "description": "The value."
         }
       },
       "required": [
@@ -2878,10 +2908,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/Target"
+          "$ref": "#/$defs/Target",
+          "description": "The value."
         }
       },
       "required": [

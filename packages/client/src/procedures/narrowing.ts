@@ -22,6 +22,8 @@
  * This module imports no Node code.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
+import { errorMessage } from "@mark1russell7/text";
 import type { Capability, CapabilityRequest, ClearanceOf, ClearanceOrder, PermittedEffects } from "./types.js";
 import { UNLIMITED_CAPABILITY, narrowCapability } from "./capability.js";
 import { permitsResource } from "./resources.js";
@@ -84,11 +86,6 @@ const MAX_DEPTH = 4;
 
 /** The value of `parseText` for a text that is not JSON. */
 const UNREADABLE: unique symbol = Symbol("unreadable");
-
-/** True for an object that is not an array and not null. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 /** True for a list of resource names. */
 function isNameList(value: unknown): value is readonly string[] {
@@ -274,7 +271,7 @@ function meetOf<C>(held: C | undefined, asked: readonly C[], order: ClearanceOrd
   try {
     return values.reduce((met, value) => order.meet(met, value));
   } catch (error) {
-    notes.push({ field: "clearance", kind: "refused", code: "FORBIDDEN", message: `The clearance order cannot meet the clearances: ${error instanceof Error ? error.message : String(error)}` });
+    notes.push({ field: "clearance", kind: "refused", code: "FORBIDDEN", message: `The clearance order cannot meet the clearances: ${errorMessage(error)}` });
     return NO_MEET;
   }
 }
@@ -349,7 +346,7 @@ export function narrowWithin<C>(
     try {
       capability = narrowCapability(capability, { clearance: met }, order, now);
     } catch (error) {
-      const refusal: NarrowingNote = { field: "clearance", kind: "refused", code: "FORBIDDEN", message: `The clearance order cannot meet the clearances: ${error instanceof Error ? error.message : String(error)}` };
+      const refusal: NarrowingNote = { field: "clearance", kind: "refused", code: "FORBIDDEN", message: `The clearance order cannot meet the clearances: ${errorMessage(error)}` };
       notes.push(refusal);
       return { capability: base, notes, refusal };
     }

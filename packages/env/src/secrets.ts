@@ -6,6 +6,7 @@
  * ignores the case of the names of variables.
  */
 
+import { escapeRegExp } from "@mark1russell7/text";
 import type { EnvSource } from "./types.js";
 
 /** The default patterns of secret names. */
@@ -15,7 +16,7 @@ export const DEFAULT_SECRET_PATTERNS: readonly string[] = Object.freeze(["*_TOKE
 function patternExpression(pattern: string): RegExp {
   const escaped = pattern
     .split("*")
-    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .map(escapeRegExp)
     .join(".*");
   return new RegExp(`^${escaped}$`, "i");
 }

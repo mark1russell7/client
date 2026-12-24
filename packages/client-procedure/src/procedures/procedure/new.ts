@@ -18,6 +18,7 @@
  */
 
 import { join } from "node:path";
+import { upperFirst } from "@mark1russell7/text/case";
 import { PROCEDURE_REGISTRY, type ProcedureContext } from "@procedures/client";
 import type { ProcedureNewInput, ProcedureNewOutput } from "../../types.js";
 
@@ -54,18 +55,11 @@ async function writeText(pathStr: string, content: string, ctx: ProcedureContext
 }
 
 /**
- * Convert camelCase to PascalCase
- */
-function toPascalCase(str: string): string {
-  return str.charAt(0).toUpperCase() + str.slice(1);
-}
-
-/**
  * Convert dot.notation to camelCase
  */
 function toCamelCase(segments: string[]): string {
   return segments
-    .map((s, i) => (i === 0 ? s : toPascalCase(s)))
+    .map((s, i) => (i === 0 ? s : upperFirst(s)))
     .join("");
 }
 
@@ -93,7 +87,7 @@ export function procedureLayout(name: string, namespace?: string): ProcedureLayo
     folders: segments.length > 2 ? segments.slice(1, -1) : [],
     fileBase: segments[segments.length - 1]!,
     camelName: toCamelCase(segments),
-    pascalName: segments.map(toPascalCase).join(""),
+    pascalName: segments.map(upperFirst).join(""),
   };
 }
 

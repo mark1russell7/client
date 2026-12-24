@@ -4,7 +4,7 @@
  * This procedure keeps the bytes of one file at an offset. After the last byte, it checks the SHA-256 of the file.
  */
 
-import { decodeBase64 } from "../../base64.js";
+import { decodeBase64 } from "@mark1russell7/text/base64";
 import type { MediaStore } from "../../media-store.js";
 import type { MediaChunkInput, MediaChunkOutput } from "../../types.js";
 

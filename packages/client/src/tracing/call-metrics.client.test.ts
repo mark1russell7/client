@@ -118,9 +118,8 @@ describe("the metric of a served call", () => {
     };
     /** The count of the calls after the last collection (the capture collects with the delta temporality) */
     const counts = async () => {
-      const { resourceMetrics } = await capture.metricReader.collect();
-      const found = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics).filter((metric) => metric.descriptor.name === CALL_DURATION);
-      return found.flatMap((metric) => metric.dataPoints.map((point) => (point.value as { count: number }).count));
+      const found = (await capture.metricPoints()).filter((point) => point.name === CALL_DURATION);
+      return found.map((point) => (point.value as { count: number }).count);
     };
 
     const items = await open();

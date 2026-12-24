@@ -125,7 +125,7 @@
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/rigor-generators": "^0.2.10",
-    "@mark1russell7/rigor-testkit": "^0.2.10",
+    "@mark1russell7/rigor-testkit": "^0.3.0",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/sdk-logs": "^3.1.1",
@@ -143,7 +143,7 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
-    "@mark1russell7/optional": "^1.5.0",
+    "@mark1russell7/optional": "^1.10.1",
     "@mark1russell7/service": "^0.15.1",
     "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:*",
