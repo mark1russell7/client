@@ -1006,26 +1006,32 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "format": {
-          "const": "mark1russell7.machine/1"
+          "const": "mark1russell7.machine/1",
+          "description": "This text is the name and the version of the format."
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "This text identifies the document."
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the name of the machine for a person."
         },
         "layer": {
-          "$ref": "#/$defs/Vantage"
+          "$ref": "#/$defs/Vantage",
+          "description": "This word is the layer that the machine is seen from."
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the version of the document."
         },
         "conditions": {
           "type": "object",
           "properties": {},
           "additionalProperties": {
             "type": "string"
-          }
+          },
+          "description": "These texts are the conditions that the document applies to, each by its name."
         },
         "sources": {
           "type": "array",
@@ -1052,7 +1058,8 @@ export const manifest: ExportsManifest = {
               "ref",
               "rung"
             ]
-          }
+          },
+          "description": "These records are the sources of the document, each with the strength of its evidence."
         },
         "states": {
           "type": "object",
@@ -1073,7 +1080,8 @@ export const manifest: ExportsManifest = {
                 "type": "string"
               }
             }
-          }
+          },
+          "description": "These are the states, each by its name."
         },
         "events": {
           "type": "object",
@@ -1099,7 +1107,8 @@ export const manifest: ExportsManifest = {
             "required": [
               "kind"
             ]
-          }
+          },
+          "description": "These are the events, each by its name."
         },
         "knobs": {
           "type": "object",
@@ -1147,14 +1156,16 @@ export const manifest: ExportsManifest = {
               "unit",
               "default"
             ]
-          }
+          },
+          "description": "These are the settings that change the timers and the guards, each by its name."
         },
         "timers": {
           "type": "object",
           "properties": {},
           "additionalProperties": {
             "$ref": "#/$defs/Timer"
-          }
+          },
+          "description": "These are the timers, each by its name."
         },
         "realizes": {
           "type": "object",
@@ -1172,7 +1183,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/TransitionDef"
-          }
+          },
+          "description": "These are the transitions between the states."
         },
         "observe": {
           "type": "object",
@@ -1209,7 +1221,8 @@ export const manifest: ExportsManifest = {
               "states",
               "fidelity"
             ]
-          }
+          },
+          "description": "These records tell what each observer shows of the states."
         },
         "generated": {
           "type": "object",
@@ -1224,7 +1237,8 @@ export const manifest: ExportsManifest = {
           "required": [
             "from",
             "by"
-          ]
+          ],
+          "description": "This record tells the source and the program of a document that a program made."
         }
       },
       "required": [
@@ -2176,7 +2190,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "This text identifies the document."
         },
         "states": {
           "type": "object",
@@ -2197,13 +2212,15 @@ export const manifest: ExportsManifest = {
                 "type": "string"
               }
             }
-          }
+          },
+          "description": "These are the states, each by its name."
         },
         "transitions": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/TransitionDef"
-          }
+          },
+          "description": "These are the transitions between the states."
         }
       },
       "required": [

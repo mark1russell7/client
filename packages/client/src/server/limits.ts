@@ -37,6 +37,7 @@ import {
   type LimiterStoreSpec,
   type Refused,
 } from "@mark1russell7/service/limiter";
+import { errorMessage } from "@mark1russell7/text";
 import type { Clock } from "../clock.js";
 import { millisecondsIn } from "../duration.js";
 import { effectsOf, isReadOnly } from "../procedures/capability.js";
@@ -205,7 +206,7 @@ interface Held {
 
 /** The default report of a failed release. */
 function warnReleaseFailure(limit: string, error: unknown): void {
-  const text = error instanceof Error ? error.message : String(error);
+  const text = errorMessage(error);
   console.warn(`[callLimiter] The limit ${limit} cannot release the units of a call: ${text}. The units count until their lease ends.`);
 }
 

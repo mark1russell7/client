@@ -23,7 +23,8 @@ import {
   type Decoder,
   type JsonValue,
 } from "@mark1russell7/optional/read";
-import { TEXT_PATTERN, decodeCount, decodeExactText, present } from "./read.js";
+import { EXACT_TEXT_PATTERN, utf8Size } from "@mark1russell7/text/unicode";
+import { decodeCount, decodeExactText, present } from "./read.js";
 
 export type { JsonValue } from "@mark1russell7/optional/read";
 
@@ -62,7 +63,7 @@ export const ENVELOPE_PATTERNS: Readonly<Record<EnvelopePattern, string>> = {
   source: "^(/[a-z0-9][a-z0-9._-]*)+$",
   type: "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$",
   time: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$",
-  text: TEXT_PATTERN,
+  text: EXACT_TEXT_PATTERN,
   traceparent: "^00-(?!0{32})[0-9a-f]{32}-(?!0{16})[0-9a-f]{16}-[0-9a-f]{2}$",
   tracestate: "^[!-~]([ -~]{0,510}[!-~])?$",
   sequence: "^[0-9]{16}$",
@@ -127,14 +128,6 @@ export interface EventDecoderOptions {
   readonly appendTime?: number;
 }
 
-/** The UTF-8 encoder of the platform. Node.js and each browser have it, but the library `esnext` of TypeScript does not declare it. */
-const Utf8Encoder = (globalThis as unknown as { readonly TextEncoder: new () => { encode(text: string): Uint8Array } }).TextEncoder;
-
-/** This function gives the count of the UTF-8 bytes of a text. */
-function utf8Bytes(text: string): number {
-  return new Utf8Encoder().encode(text).length;
-}
-
 const decodeJsonData: Decoder<JsonValue> = jsonDecoder({ maxDepth: MAX_DATA_DEPTH });
 
 /** This decoder gives the data of an event: a JSON value that is not `null`. */
@@ -190,7 +183,7 @@ function ruleProblem(event: EventEnvelope, appendTime: number | undefined): Deco
   if (event.data !== undefined && event.dataref !== undefined) return decodeError(["dataref"], "no dataref in an event with data", event.dataref);
   if (event.tracestate !== undefined && event.traceparent === undefined) return decodeError(["tracestate"], "no tracestate in an event with no traceparent", event.tracestate);
   if (event.authid !== undefined && event.authtype === undefined) return decodeError(["authid"], "no authid in an event with no authtype", event.authid);
-  if (event.data !== undefined && utf8Bytes(JSON.stringify(event.data)) > MAX_DATA_BYTES) return decodeError(["data"], `data of ${MAX_DATA_BYTES} bytes or less`, event.data);
+  if (event.data !== undefined && utf8Size(JSON.stringify(event.data)) > MAX_DATA_BYTES) return decodeError(["data"], `data of ${MAX_DATA_BYTES} bytes or less`, event.data);
   const time = Date.parse(event.time);
   // The log sets `recordedtime` to the time of the append. Thus a stored event keeps the rule of the append.
   if (event.recordedtime !== undefined && time - Date.parse(event.recordedtime) > MAX_TIME_AHEAD_MS) return decodeError(["time"], "a time of 5 minutes or less after recordedtime", event.time);

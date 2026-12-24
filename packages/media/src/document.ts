@@ -20,7 +20,8 @@
 import { ok, err, type Result } from "@mark1russell7/optional";
 import { isRecord } from "@mark1russell7/optional/read";
 import { assertJson, formatPointer, lookup, parsePointer, type JsonValue } from "@procedures/json";
-import { base64Size, decodeBase64 } from "./base64.js";
+import { errorMessage } from "@mark1russell7/text";
+import { base64Size, decodeBase64 } from "@mark1russell7/text/base64";
 import { urlProtocol } from "./web.js";
 
 /** The states of a file, in the order of an upload. */
@@ -160,7 +161,7 @@ export function checkMediaDocument(value: unknown): Result<MediaDocument, readon
       assertJson(data, "$data");
     } catch (error) {
       dataIsJson = false;
-      add(["$data"], "NOT_JSON", error instanceof Error ? error.message : String(error));
+      add(["$data"], "NOT_JSON", errorMessage(error));
     }
   }
   const media = value["$media"];
@@ -228,7 +229,7 @@ function checkPath(id: string, path: unknown, data: JsonValue | undefined, owner
   try {
     tokens = parsePointer(path, "path");
   } catch (error) {
-    add(at, "BAD_PATH", error instanceof Error ? error.message : String(error));
+    add(at, "BAD_PATH", errorMessage(error));
     return;
   }
   const owner = owners.get(path);

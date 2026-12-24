@@ -65,7 +65,7 @@
   },
   "dependencies": {
     "@mark1russell7/service": "^0.13.7",
-    "@mark1russell7/text": "^0.0.39",
+    "@mark1russell7/text": "^0.0.49",
     "@procedures/algebra": "workspace:*",
     "@procedures/api-report": "workspace:*",
     "@procedures/bench": "workspace:*",

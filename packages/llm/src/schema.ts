@@ -7,6 +7,9 @@
  * procedure examines the full schema after the answer, so the removed keywords still apply.
  */
 
+import { errorMessage } from "@mark1russell7/text";
+import { isRecord } from "@mark1russell7/optional/read";
+
 /** The keywords that the structured outputs of the API do not support. */
 export const UNSUPPORTED_KEYWORDS: readonly string[] = Object.freeze([
   "minimum",
@@ -32,8 +35,6 @@ const ONE_SCHEMA = ["items", "additionalItems", "not", "if", "then", "else", "pr
 const SCHEMA_LIST = ["anyOf", "allOf", "oneOf", "prefixItems", "items"];
 /** The keywords whose value is a map of schemas. */
 const SCHEMA_MAP = ["properties", "patternProperties", "$defs", "definitions"];
-
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** True when a schema describes an object. */
 function isObjectSchema(schema: Record<string, unknown>): boolean {
@@ -90,6 +91,6 @@ export function parseAnswer(text: string): ParsedAnswer {
   try {
     return { ok: true, value: JSON.parse(body) as unknown };
   } catch (error) {
-    return { ok: false, problem: `the answer is not JSON (${error instanceof Error ? error.message : String(error)})` };
+    return { ok: false, problem: `the answer is not JSON (${errorMessage(error)})` };
   }
 }

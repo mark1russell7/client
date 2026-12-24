@@ -10,6 +10,7 @@
 import { createProcedure, type Effects, type Procedure, type ProcedureContext } from "@procedures/client";
 import type { ChangeStream, ChangeStreamOptions, Document } from "mongodb";
 import * as z from "zod";
+import { isRecord } from "@mark1russell7/optional/read";
 import { collectionFor, databaseFor, copyScope, SCOPE_FIELDS, type ScopeInput } from "../scope.js";
 import { described, documentObject } from "./input-schemas.js";
 
@@ -50,13 +51,9 @@ interface WatchChange {
 const PROCEDURE = "mongo.watch";
 const INPUT_FIELDS = new Set<string>(["pipeline", "fullDocument", "resumeAfter", ...SCOPE_FIELDS]);
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** This function checks the input of a watch. */
 export function parseWatchInput(data: unknown): WatchInput {
-  if (!isPlainObject(data)) throw new Error(`${PROCEDURE}: input must be an object`);
+  if (!isRecord(data)) throw new Error(`${PROCEDURE}: input must be an object`);
   for (const key of Object.keys(data)) {
     if (!INPUT_FIELDS.has(key)) throw new Error(`${PROCEDURE}: unknown field "${key}". The fields are: ${[...INPUT_FIELDS].join(", ")}`);
   }
@@ -66,7 +63,7 @@ export function parseWatchInput(data: unknown): WatchInput {
   if (pipeline !== undefined) {
     if (!Array.isArray(pipeline)) throw new Error(`${PROCEDURE}: pipeline must be a list of stages`);
     for (const [index, stage] of pipeline.entries()) {
-      const names = isPlainObject(stage) ? Object.keys(stage) : [];
+      const names = isRecord(stage) ? Object.keys(stage) : [];
       if (names.length !== 1 || !CHANGE_STREAM_STAGES.includes(names[0]!)) {
         throw new Error(`${PROCEDURE}: pipeline[${index}] must be one stage of ${CHANGE_STREAM_STAGES.join(", ")}`);
       }
@@ -93,10 +90,10 @@ export function toWatchChange(event: Document): WatchChange {
     operationType: String(event["operationType"]),
     resumeToken: typeof id?._data === "string" ? id._data : JSON.stringify(id ?? null),
   };
-  if (isPlainObject(event["ns"])) change.ns = event["ns"] as { db: string; coll?: string | undefined };
-  if (isPlainObject(event["documentKey"])) change.documentKey = event["documentKey"];
+  if (isRecord(event["ns"])) change.ns = event["ns"] as { db: string; coll?: string | undefined };
+  if (isRecord(event["documentKey"])) change.documentKey = event["documentKey"];
   if (event["fullDocument"] !== undefined) change.fullDocument = event["fullDocument"] as Record<string, unknown> | null;
-  if (isPlainObject(event["updateDescription"])) change.updateDescription = event["updateDescription"];
+  if (isRecord(event["updateDescription"])) change.updateDescription = event["updateDescription"];
   if (event["wallTime"] instanceof Date) change.wallTime = event["wallTime"].toISOString();
   return change;
 }

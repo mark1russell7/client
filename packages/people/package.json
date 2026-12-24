@@ -58,10 +58,10 @@
   "sideEffects": false,
   "dependencies": {
     "@mark1russell7/collections": "^0.12.6",
-    "@mark1russell7/optional": "^1.7.0",
+    "@mark1russell7/optional": "^1.10.1",
     "@mark1russell7/otel-ts": "^0.16.6",
     "@mark1russell7/rigor-generators": "^0.2.0",
-    "@mark1russell7/text": "^0.0.37",
+    "@mark1russell7/text": "^0.0.49",
     "@opentelemetry/api": "^1.10.0",
     "@procedures/access": "workspace:*",
     "@procedures/client": "workspace:*",

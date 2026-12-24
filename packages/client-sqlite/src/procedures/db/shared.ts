@@ -137,11 +137,6 @@ export function runStatement(statement: StatementSync, params: readonly SqlParam
   return undefined;
 }
 
-/** The text of an error. */
-export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** The statements that control a transaction, which the procedures run themselves. */
 const TRANSACTION_CONTROL = /^(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i;
 

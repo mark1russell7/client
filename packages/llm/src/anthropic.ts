@@ -15,6 +15,7 @@
 import type { Backoff } from "@mark1russell7/service/backoff";
 import { redactSecrets } from "@mark1russell7/text/redact";
 import { InvocationError, type ProcedureContext, type ProcedurePath } from "@procedures/client";
+import { errorMessage } from "@mark1russell7/text";
 import { LlmError } from "./errors.js";
 import { DEFAULT_BACKOFF, DEFAULT_REQUEST_RETRIES, deadlineLeft, retryAfterMs, withRetries } from "./retry.js";
 import type { LlmEffort, LlmUsage } from "./types.js";
@@ -330,7 +331,7 @@ export function openScope(settings: LlmSettings, limits: CallLimits, key: string
 
 /** The message of an error, without the key. */
 export function safeMessage(error: unknown, key: string): string {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   return withoutKey(message, key);
 }
 

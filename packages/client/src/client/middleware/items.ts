@@ -7,6 +7,7 @@
  * thrown error that the transports never threw).
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type { ResponseItem } from "../types.js";
 import { realClock, type Clock } from "../../clock.js";
 
@@ -172,7 +173,7 @@ export function thrownItem<TRes>(id: string, error: unknown): ResponseItem<TRes>
   const item = errorItem<TRes>(
     id,
     typeof code === "string" ? code : "THROWN",
-    error instanceof Error ? error.message : String(error),
+    errorMessage(error),
     isNetworkError(error),
   );
   return withDelivery(item, isNotSentError(error) ? "not-sent" : "indeterminate");

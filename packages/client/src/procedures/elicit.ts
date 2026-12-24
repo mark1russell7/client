@@ -14,6 +14,7 @@
  * not a consent.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type { Duration } from "../duration.js";
 import type { ProcedureContext } from "./types.js";
 
@@ -181,10 +182,6 @@ export interface ElicitationPolicy {
   readonly timeout?: Duration | undefined;
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** True when an error is the abort of a signal, or the signal aborted. */
 function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true || (error instanceof Error && error.name === "AbortError");
@@ -195,7 +192,7 @@ function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
  * operator does not answer here: the person can see the question.
  */
 function failedAnswer(error: unknown, signal: AbortSignal | undefined): ElicitResult {
-  const reason = `The face could not get the answer of the person: ${messageOf(error)}`;
+  const reason = `The face could not get the answer of the person: ${errorMessage(error)}`;
   return { action: isAbort(error, signal) ? "cancel" : "unavailable", reason };
 }
 

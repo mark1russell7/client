@@ -442,10 +442,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "err"
+          "const": "err",
+          "description": "The mark of a result with an error."
         },
         "error": {
-          "$ref": "#/$defs/DecideProblem_P"
+          "$ref": "#/$defs/DecideProblem_P",
+          "description": "The error."
         }
       },
       "required": [
@@ -457,10 +459,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "err"
+          "const": "err",
+          "description": "The mark of a result with an error."
         },
         "error": {
-          "$ref": "#/$defs/ReplayProblem_P"
+          "$ref": "#/$defs/ReplayProblem_P",
+          "description": "The error."
         }
       },
       "required": [
@@ -472,13 +476,15 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "err"
+          "const": "err",
+          "description": "The mark of a result with an error."
         },
         "error": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/FieldProblem"
-          }
+          },
+          "description": "The error."
         }
       },
       "required": [
@@ -490,11 +496,13 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "err"
+          "const": "err",
+          "description": "The mark of a result with an error."
         },
         "error": {
           "type": "array",
-          "items": {}
+          "items": {},
+          "description": "The error."
         }
       },
       "required": [
@@ -521,9 +529,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
-        "value": {}
+        "value": {
+          "description": "The value."
+        }
       },
       "required": [
         "tag"
@@ -533,10 +544,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/Decision_D_C"
+          "$ref": "#/$defs/Decision_D_C",
+          "description": "The value."
         }
       },
       "required": [
@@ -548,10 +561,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/ProposalFields_C"
+          "$ref": "#/$defs/ProposalFields_C",
+          "description": "The value."
         }
       },
       "required": [
@@ -563,10 +578,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "tag": {
-          "const": "ok"
+          "const": "ok",
+          "description": "The mark of a result with a value."
         },
         "value": {
-          "$ref": "#/$defs/VersionFields_C"
+          "$ref": "#/$defs/VersionFields_C",
+          "description": "The value."
         }
       },
       "required": [

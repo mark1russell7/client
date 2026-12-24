@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { blobStore, folderBytes, memoryBytes, readChunks, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
 import { sha256Hex } from "@mark1russell7/rigor-generators";
 import { createRegistry, effectsOf, invokePath, outputValue } from "@procedures/client";
-import { encodeBase64 } from "./base64.js";
+import { encodeBase64 } from "@mark1russell7/text/base64";
 import type { MediaDocument } from "./document.js";
 import { createOwnerToken, MediaStoreError } from "./media-store.js";
 import { createMediaModule, mediaModule, registerMediaProcedures } from "./module.js";

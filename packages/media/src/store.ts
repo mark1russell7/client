@@ -35,7 +35,7 @@ import { DEFAULT_CHUNK_BYTES, putChunks, type BlobStore, type ChunkRef, type Sto
 import { isRecord } from "@mark1russell7/optional/read";
 import { createSha256, sha256Hex } from "@mark1russell7/rigor-generators";
 import { KeyedLock } from "@procedures/fs/files";
-import { decodeBase64 } from "./base64.js";
+import { decodeBase64 } from "@mark1russell7/text/base64";
 import { checkMediaDocument, isMediaId, MediaDocumentError, type MediaDocument, type MediaEntry } from "./document.js";
 import {
   createOwnerToken,

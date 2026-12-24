@@ -25,6 +25,7 @@
  * ```
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type {
   Transport,
   Method,
@@ -1412,7 +1413,7 @@ export class Client<TContext = {}> {
         success: false,
         error: {
           code: error instanceof ClientError || error instanceof InvocationError ? error.code : "EXECUTION_ERROR",
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
           retryable: error instanceof ClientError ? error.retryable : false,
           path,
         },

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { blobStore, memoryBytes, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
 import { sha256Hex } from "@mark1russell7/rigor-generators";
 import { createRegistry, effectsOf, invokePath, outputValue } from "@procedures/client";
-import { decodeBase64, encodeBase64 } from "./base64.js";
+import { decodeBase64, encodeBase64 } from "@mark1russell7/text/base64";
 import type { MediaDocument } from "./document.js";
 import { MAX_READ_BYTES, MediaStoreError } from "./media-store.js";
 import { createMediaModule } from "./module.js";

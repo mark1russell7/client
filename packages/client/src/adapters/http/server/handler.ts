@@ -20,6 +20,7 @@
  */
 
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse as NodeResponse } from "node:http";
+import { errorMessage } from "@mark1russell7/text";
 import type { Metadata, Method } from "../../../client/types.js";
 import type { RequestHandler, ServerRequest, ServerResponse } from "../../../server/types.js";
 import { lastResortError } from "../../../server/last-resort.js";
@@ -819,7 +820,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
   /** This function serves a request, and does not reject: an error ends the response with 500. */
   const settle = (req: IncomingMessage, res: NodeResponse, scope: Scope | undefined): Promise<void> =>
     serve(req, res, scope).catch(async (error: unknown) => {
-      if (!res.headersSent) await sendLastResort(req, res, error, undefined, error instanceof Error ? error.message : String(error));
+      if (!res.headersSent) await sendLastResort(req, res, error, undefined, errorMessage(error));
       else if (!res.writableEnded) res.destroy();
     });
 

@@ -16,8 +16,9 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { errorMessage } from "@mark1russell7/text";
 import { MIGRATION_TABLE_PATTERN, type DbMigrateInput, type DbMigrateOutput, type DbMigration } from "../../types.js";
-import { databasePath, errorText, rowsOf, runStatements, withDatabase } from "./shared.js";
+import { databasePath, rowsOf, runStatements, withDatabase } from "./shared.js";
 
 /** The name of a migration file: a number, then "_" or "-", then a name, then ".sql". */
 const MIGRATION_FILE = /^(\d+)[_-](.+)\.sql$/i;
@@ -97,7 +98,7 @@ export async function dbMigrate(input: DbMigrateInput): Promise<DbMigrateOutput>
           try {
             runStatements(sqlite, db, migration.sql, [], label);
           } catch (error) {
-            const message = errorText(error);
+            const message = errorMessage(error);
             throw new Error(message.startsWith(label) ? `sqlite.migrate: ${message}` : `sqlite.migrate: ${label} failed: ${message}`);
           }
           record.run(migration.version, migration.name, migration.checksum);
@@ -110,7 +111,7 @@ export async function dbMigrate(input: DbMigrateInput): Promise<DbMigrateOutput>
         };
       });
     } catch (error) {
-      throw new Error(`${errorText(error)}. No migration was applied.`);
+      throw new Error(`${errorMessage(error)}. No migration was applied.`);
     }
   });
 }

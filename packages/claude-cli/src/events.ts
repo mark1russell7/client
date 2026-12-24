@@ -5,6 +5,8 @@
  * events of a small, stable set. It is pure: it reads no file and keeps no state.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
+
 /** The start of a session: the `system` line of the CLI. */
 export interface ClaudeMetaEvent {
   readonly type: "meta";
@@ -119,10 +121,6 @@ export type ClaudeEventType = ClaudeEvent["type"];
 
 type Json = Record<string, unknown>;
 
-function isObject(value: unknown): value is Json {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function str(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
@@ -158,7 +156,7 @@ export function toolResultText(content: unknown): string {
     return content
       .map((block: unknown) => {
         if (typeof block === "string") return block;
-        if (isObject(block)) return typeof block["text"] === "string" ? block["text"] : `[${str(block["type"]) ?? "block"}]`;
+        if (isRecord(block)) return typeof block["text"] === "string" ? block["text"] : `[${str(block["type"]) ?? "block"}]`;
         return "";
       })
       .join("\n");
@@ -185,7 +183,7 @@ function metaEvent(line: Json): ClaudeMetaEvent {
 
 function refusedCalls(value: unknown): ClaudeRefusedCall[] | undefined {
   if (!Array.isArray(value)) return undefined;
-  const calls = value.filter(isObject).map((item) =>
+  const calls = value.filter(isRecord).map((item) =>
     defined({ toolName: str(item["tool_name"]) ?? "tool", toolUseId: str(item["tool_use_id"]), input: item["tool_input"] })
   );
   return calls.length > 0 ? calls : undefined;
@@ -193,11 +191,11 @@ function refusedCalls(value: unknown): ClaudeRefusedCall[] | undefined {
 
 function messageEvents(line: Json): ClaudeEvent[] {
   const message = line["message"];
-  const content = isObject(message) && Array.isArray(message["content"]) ? (message["content"] as unknown[]) : [];
+  const content = isRecord(message) && Array.isArray(message["content"]) ? (message["content"] as unknown[]) : [];
   const fromAssistant = line["type"] === "assistant";
   const events: ClaudeEvent[] = [];
   for (const block of content) {
-    if (!isObject(block)) continue;
+    if (!isRecord(block)) continue;
     const kind = block["type"];
     if (fromAssistant && kind === "text") {
       const text = str(block["text"]);
@@ -233,7 +231,7 @@ function resultEvent(line: Json): ClaudeResultEvent {
     costUsd: num(line["total_cost_usd"]) ?? num(line["cost_usd"]),
     durationMs: num(line["duration_ms"]),
     turns: num(line["num_turns"]),
-    usage: isObject(line["usage"]) ? line["usage"] : undefined,
+    usage: isRecord(line["usage"]) ? line["usage"] : undefined,
     errors: errors !== undefined && errors.length > 0 ? errors : undefined,
     stopReason: str(line["stop_reason"]),
     refusals: refusedCalls(line["permission_denials"]),
@@ -242,9 +240,9 @@ function resultEvent(line: Json): ClaudeResultEvent {
 
 function streamEvents(line: Json): ClaudeEvent[] {
   const event = line["event"];
-  if (!isObject(event) || event["type"] !== "content_block_delta") return [];
+  if (!isRecord(event) || event["type"] !== "content_block_delta") return [];
   const delta = event["delta"];
-  if (!isObject(delta) || delta["type"] !== "text_delta") return [];
+  if (!isRecord(delta) || delta["type"] !== "text_delta") return [];
   const text = str(delta["text"]);
   return text ? [{ type: "text-delta", text }] : [];
 }
@@ -262,7 +260,7 @@ export function normalizeLine(line: string): ClaudeEvent[] {
   } catch {
     return [{ type: "log", text: trimmed }];
   }
-  if (!isObject(parsed)) return [];
+  if (!isRecord(parsed)) return [];
   switch (parsed["type"]) {
     case "system":
       return [metaEvent(parsed)];

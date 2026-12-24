@@ -31,6 +31,7 @@ import {
   type StaticSiteOptions,
   type StaticSitePages,
 } from "@mark1russell7/site-pages";
+import { errorMessage } from "@mark1russell7/text";
 import { allProcedures } from "../data/all-procedures";
 import { packages } from "../data/packages";
 import { build } from "../data/site";
@@ -84,7 +85,7 @@ async function launchChromium(): Promise<PrerenderBrowser & { close(): Promise<u
       [
         "The site build renders each page in Chromium, but Chromium did not start.",
         'Install it with "pnpm --filter @procedures/site exec playwright install chromium", or set SITE_PRERENDER=0 to build without prerendered pages.',
-        error instanceof Error ? error.message : String(error),
+        errorMessage(error),
       ].join("\n"),
     );
   }

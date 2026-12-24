@@ -29,6 +29,7 @@ import {
   type Status,
   type Transport,
 } from "@procedures/client";
+import { errorMessage } from "@mark1russell7/text";
 import type { HostFaceFactory } from "./faces.js";
 import type { FaceHandler } from "./tracking.js";
 
@@ -83,7 +84,7 @@ function abortedItem<T>(id: string): ResponseItem<T> {
 function errorItem<T>(id: string, error: unknown): ResponseItem<T> {
   const fields = (error ?? {}) as { code?: unknown; retryable?: unknown; reason?: unknown };
   const code = typeof fields.code === "string" ? fields.code : "HANDLER_ERROR";
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   const retryable = typeof fields.retryable === "boolean" ? fields.retryable : false;
   return item<T>(id, { type: "error", code, message, retryable }, null, typeof fields.reason === "string" ? { reason: fields.reason } : {});
 }

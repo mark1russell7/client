@@ -15,6 +15,7 @@
  *   if a retry is safe (CLI-48).
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type { IncomingMessage, ServerResponse as NodeResponse } from "node:http";
 import type { Lifecycle, Operation, OperationOf, RequestEnd, RequestEvent, RouteRequest } from "@mark1russell7/service";
 import type { Scope } from "@mark1russell7/service/scope";
@@ -93,11 +94,6 @@ function failure(id: string, code: string, message: string, retryable: boolean):
   return { id, status: { type: "error", code, message, retryable }, metadata: {} };
 }
 
-/** The text of an error. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /**
  * The response of an end before the first item. A refusal and each cut are `UNAVAILABLE`, because
  * the server stopped (CLI-48). The flag `retryable` tells if a retry is safe:
@@ -114,7 +110,7 @@ function endResponse(id: string, end: RequestEnd): ServerResponse {
         ? failure(id, "UNAVAILABLE", `The host stopped the call: ${end.cause}`, true)
         : failure(id, "UNAVAILABLE", `The host stopped the call, and the call can have had its effect: ${end.cause}`, false);
     case "failed":
-      return failure(id, "INTERNAL_ERROR", messageOf(end.error), false);
+      return failure(id, "INTERNAL_ERROR", errorMessage(end.error), false);
     case "done":
       return failure(id, "INTERNAL_ERROR", "The call ended without a response", false);
   }
@@ -204,14 +200,14 @@ async function trackedCall(life: Lifecycle, options: FaceHandlerOptions, request
   try {
     events = life.request<Part>(options.controller, `${options.face} ${key}`, (_signal, scope) => work(scope), { detail, scope: request.scope })[Symbol.asyncIterator]();
   } catch (error) {
-    return failure(request.id, "INTERNAL_ERROR", `The service of the host has no route for this call: ${messageOf(error)}`, false);
+    return failure(request.id, "INTERNAL_ERROR", `The service of the host has no route for this call: ${errorMessage(error)}`, false);
   }
   const first = await events.next();
   if (first.done) return failure(request.id, "INTERNAL_ERROR", "The call ended without a response", false);
   const event = first.value;
   if (event.kind === "failed") {
     // handle() threw: the error policy of the server applies, as in the last-resort catch of a face (CLI-80)
-    const exposed = lastResortError(server, event.error, request, { code: "INTERNAL_ERROR", message: messageOf(event.error), retryable: false });
+    const exposed = lastResortError(server, event.error, request, { code: "INTERNAL_ERROR", message: errorMessage(event.error), retryable: false });
     const failed = failure(request.id, exposed.code, exposed.message, exposed.retryable === true);
     // The wait of a map result goes out as on the usual error path
     const wait = exposed.retryAfterMs;
@@ -334,7 +330,7 @@ export function httpTracker(options: HttpTrackerOptions): HttpTracker {
     try {
       end = (await life.request<true>(options.controller, `${options.face} ${key}`, work, { detail }).collect()).end;
     } catch (error) {
-      end = { kind: "failed", error: new Error(`The service of the host has no route for this request: ${messageOf(error)}`), delivered: 0 };
+      end = { kind: "failed", error: new Error(`The service of the host has no route for this request: ${errorMessage(error)}`), delivered: 0 };
     }
     writeEnd(res, end);
   };

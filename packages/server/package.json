@@ -73,7 +73,7 @@
     "start": "node dist/cli.js"
   },
   "dependencies": {
-    "@mark1russell7/text": "^0.0.39",
+    "@mark1russell7/text": "^0.0.49",
     "@procedures/client": "workspace:*",
     "@procedures/peer": "workspace:*",
     "@procedures/shell": "workspace:*",

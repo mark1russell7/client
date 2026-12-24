@@ -73,6 +73,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@mark1russell7/text": "^0.0.49",
     "@procedures/client": "workspace:*",
     "@procedures/fs": "workspace:*",
     "@procedures/git": "workspace:*",

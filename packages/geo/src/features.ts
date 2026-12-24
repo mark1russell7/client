@@ -5,6 +5,7 @@
  * send the requests through `polite-crawler/api`.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import { locatePoint, parseGeometry, rewind, type BBox, type Geometry, type MultiPolygon, type Polygon, type Position } from "@mark1russell7/geo";
 import type { Exchange } from "polite-crawler/api";
 
@@ -177,21 +178,16 @@ export function overpassExchange(query: string, userAgent: string, baseUrl: stri
   return { method: "GET", url: text, headers: { accept: "application/json", "user-agent": userAgent }, body: null };
 }
 
-/** This function tells if a value is an object that is not a list. */
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** This function gives the tags of an element: only the tags with a text value. */
 function tagsOf(element: Readonly<Record<string, unknown>>): Record<string, string> {
   const tags: Record<string, string> = {};
-  if (isObject(element["tags"])) for (const [key, value] of Object.entries(element["tags"])) if (typeof value === "string") tags[key] = value;
+  if (isRecord(element["tags"])) for (const [key, value] of Object.entries(element["tags"])) if (typeof value === "string") tags[key] = value;
   return tags;
 }
 
 /** This function gives the position of a point of Overpass, or undefined when it has no valid coordinates. */
 function positionOf(point: unknown): Position | undefined {
-  if (!isObject(point)) return undefined;
+  if (!isRecord(point)) return undefined;
   const { lat, lon } = point;
   return typeof lat === "number" && typeof lon === "number" && Number.isFinite(lat) && Number.isFinite(lon) ? [lon, lat] : undefined;
 }
@@ -279,7 +275,7 @@ function geometryOf(
     if (isClosed(line) && isArea(tags)) return { geometry: rewind({ type: "Polygon", coordinates: [line] }), notes: [] };
     return { geometry: { type: "LineString", coordinates: line }, notes: [] };
   }
-  const members = Array.isArray(element["members"]) ? element["members"].filter(isObject) : [];
+  const members = Array.isArray(element["members"]) ? element["members"].filter(isRecord) : [];
   if (tags["type"] === "multipolygon" || tags["type"] === "boundary") return areaOf(members);
   const lines = members.filter((member) => member["type"] === "way").map((member) => lineOf(member["geometry"]));
   const complete = lines.filter((line): line is Position[] => line !== undefined && line.length >= 2);
@@ -303,14 +299,14 @@ export interface OsmFeaturesOptions {
  * @throws Error when the answer is not an Overpass answer, or when it tells of a runtime error (for example a time-out).
  */
 export function osmFeatures(answer: unknown, options: OsmFeaturesOptions = {}): OsmFeatures {
-  if (!isObject(answer) || !Array.isArray(answer["elements"])) throw new Error("The answer is not an Overpass answer in JSON: it has no elements");
+  if (!isRecord(answer) || !Array.isArray(answer["elements"])) throw new Error("The answer is not an Overpass answer in JSON: it has no elements");
   const remark = answer["remark"];
   if (typeof remark === "string" && /runtime error/i.test(remark)) throw new Error(`Overpass stopped the query: ${remark.slice(0, 300)}`);
   const isArea = options.isArea ?? isOsmArea;
   const features: OsmFeature[] = [];
   const skipped: SkippedElement[] = [];
   for (const element of answer["elements"]) {
-    if (!isObject(element)) continue;
+    if (!isRecord(element)) continue;
     const id = `${String(element["type"])}/${String(element["id"])}`;
     const tags = tagsOf(element);
     const { geometry, notes } = geometryOf(element, tags, isArea);
@@ -320,7 +316,7 @@ export function osmFeatures(answer: unknown, options: OsmFeaturesOptions = {}): 
       if (notes.length > 0) skipped.push({ id, reason: `the feature is not complete: ${notes.join("; ")}` });
     }
   }
-  const facts = isObject(answer["osm3s"]) ? answer["osm3s"] : {};
+  const facts = isRecord(answer["osm3s"]) ? answer["osm3s"] : {};
   const dataAt = typeof facts["timestamp_osm_base"] === "string" ? facts["timestamp_osm_base"] : undefined;
   const attribution = typeof facts["copyright"] === "string" ? facts["copyright"] : OSM_ATTRIBUTION;
   return { collection: { type: "FeatureCollection", features }, skipped, ...(dataAt !== undefined ? { dataAt } : {}), attribution };
@@ -395,7 +391,7 @@ export function arcgisExchange(query: ArcgisQuery): Exchange {
 
 /** This function tells if an answer is a GeoJSON feature collection: the type `FeatureCollection` and an array of features. */
 function isFeatureCollection(answer: unknown): answer is Readonly<Record<string, unknown>> & { readonly features: readonly unknown[] } {
-  return isObject(answer) && answer["type"] === "FeatureCollection" && Array.isArray(answer["features"]);
+  return isRecord(answer) && answer["type"] === "FeatureCollection" && Array.isArray(answer["features"]);
 }
 
 /**
@@ -407,7 +403,7 @@ function isFeatureCollection(answer: unknown): answer is Readonly<Record<string,
 function featuresOf(items: readonly unknown[]): ArcgisFeature[] {
   const features: ArcgisFeature[] = [];
   for (const feature of items) {
-    if (!isObject(feature) || feature["type"] !== "Feature") throw new Error("The answer has an item that is not a GeoJSON feature");
+    if (!isRecord(feature) || feature["type"] !== "Feature") throw new Error("The answer has an item that is not a GeoJSON feature");
     const { id, geometry, properties } = feature;
     const parsed = geometry === null || geometry === undefined ? undefined : parseGeometry(geometry);
     if (parsed?.tag === "err") throw new Error(`The answer has a feature with a geometry that is not valid: ${parsed.error.message}`);
@@ -415,7 +411,7 @@ function featuresOf(items: readonly unknown[]): ArcgisFeature[] {
       type: "Feature",
       ...(typeof id === "string" || typeof id === "number" ? { id } : {}),
       geometry: parsed === undefined ? null : parsed.value,
-      properties: isObject(properties) ? properties : null,
+      properties: isRecord(properties) ? properties : null,
     });
   }
   return features;
@@ -428,13 +424,13 @@ function featuresOf(items: readonly unknown[]): ArcgisFeature[] {
  * @throws Error when the answer is an ArcGIS error, or when it is not a GeoJSON feature collection.
  */
 export function arcgisPage(answer: unknown): ArcgisPage {
-  if (isObject(answer) && isObject(answer["error"])) {
+  if (isRecord(answer) && isRecord(answer["error"])) {
     const error = answer["error"];
     throw new Error(`The ArcGIS layer refused the query: ${String(error["code"] ?? "no code")} ${String(error["message"] ?? "").slice(0, 300)}`.trim());
   }
   if (!isFeatureCollection(answer)) throw new Error("The answer is not a GeoJSON feature collection");
   const features = featuresOf(answer.features);
-  const more = answer["exceededTransferLimit"] === true || (isObject(answer["properties"]) && answer["properties"]["exceededTransferLimit"] === true);
+  const more = answer["exceededTransferLimit"] === true || (isRecord(answer["properties"]) && answer["properties"]["exceededTransferLimit"] === true);
   return { features, more };
 }
 
@@ -575,13 +571,13 @@ function isJsonLink(link: Readonly<Record<string, unknown>>): boolean {
  * @throws RangeError when the next link is not a URL, or when it is relative and there is no `pageUrl`.
  */
 export function ogcPage(answer: unknown, pageUrl?: string): OgcPage {
-  if (isObject(answer) && answer["type"] !== "FeatureCollection" && typeof answer["code"] === "string") {
+  if (isRecord(answer) && answer["type"] !== "FeatureCollection" && typeof answer["code"] === "string") {
     throw new Error(`The OGC API server refused the query: ${answer["code"]} ${String(answer["description"] ?? "").slice(0, 300)}`.trim());
   }
   if (!isFeatureCollection(answer)) throw new Error("The answer is not a GeoJSON feature collection");
   const features = featuresOf(answer.features);
   const links = (Array.isArray(answer["links"]) ? answer["links"] : []).filter(
-    (link): link is Readonly<Record<string, unknown>> => isObject(link) && link["rel"] === "next" && typeof link["href"] === "string" && link["href"] !== ""
+    (link): link is Readonly<Record<string, unknown>> => isRecord(link) && link["rel"] === "next" && typeof link["href"] === "string" && link["href"] !== ""
   );
   const link = links.find(isJsonLink) ?? links[0];
   let next: string | null = null;

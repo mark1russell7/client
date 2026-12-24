@@ -6,6 +6,7 @@
  */
 
 import { context } from "@opentelemetry/api";
+import { errorMessage } from "@mark1russell7/text";
 import { recordIdempotencyStoreFailure } from "../tracing/call-metrics.js";
 import type { IdempotencyFailureReport, IdempotencyResults } from "./idempotency.js";
 
@@ -48,7 +49,7 @@ export function durableResults(store: IdempotencyStore): IdempotencyResults {
     try {
       return await work();
     } catch (error) {
-      report?.log(`The idempotency store failed at ${operation}: ${error instanceof Error ? error.message : String(error)}`, { operation });
+      report?.log(`The idempotency store failed at ${operation}: ${errorMessage(error)}`, { operation });
       if (report?.metrics) recordIdempotencyStoreFailure(operation, context.active());
       return undefined;
     }

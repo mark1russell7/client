@@ -70,7 +70,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@mark1russell7/optional": "^1.7.0",
+    "@mark1russell7/optional": "^1.10.1",
     "@procedures/client": "workspace:*",
     "@procedures/compiler": "workspace:*"
   },

@@ -71,7 +71,7 @@
   "dependencies": {
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5",
-    "@mark1russell7/text": "^0.0.5"
+    "@mark1russell7/text": "^0.0.49"
   },
   "devDependencies": {
     "@procedures/fs": "workspace:*",

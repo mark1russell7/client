@@ -30,6 +30,7 @@ import type { RunOptions } from "@mark1russell7/service";
 import { createPrinter } from "@mark1russell7/text/print";
 import { createPeer, peerHostOptions, type Peer, type PeerEndpoint } from "@procedures/peer";
 import peerModule from "@procedures/peer/module";
+import { errorMessage } from "@mark1russell7/text";
 import { parseConfig } from "./config.js";
 import { runProcedureHost } from "./host.js";
 import { serverModule } from "./module.js";
@@ -139,7 +140,7 @@ async function confineRoot(registry: ProcedureRegistry, root: string, resolveFro
   try {
     confine = ((await import(target)) as { confineToRoot?: ConfineToRoot }).confineToRoot;
   } catch (error) {
-    throw new Error(`--fs-root needs the package @procedures/fs: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`--fs-root needs the package @procedures/fs: ${errorMessage(error)}`);
   }
   // An older @procedures/fs confines only fs.*: the server does not start with it
   if (typeof confine !== "function") throw new Error("--fs-root needs a version of @procedures/fs with confineToRoot");
@@ -205,7 +206,7 @@ async function prepareServer(config: ServerConfig, log: (line: string) => void, 
     try {
       modules.push(await loadProcedureModule(spec, options.resolveFrom ?? [process.cwd()]));
     } catch (error) {
-      throw new Error(`Failed to load procedure package ${spec}: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(`Failed to load procedure package ${spec}: ${errorMessage(error)}`);
     }
   }
   const registry = createRegistry(...modules);

@@ -6,34 +6,13 @@
  */
 
 import { decodePattern, decoderOf, readNumber, type Decoder } from "@mark1russell7/optional/read";
-
-/** The control characters, as the inside of a character class: U+0000 to U+001F and U+007F to U+009F. */
-const CONTROLS: string = "\\u0000-\\u001f\\u007f-\\u009f";
-
-/** The surrogates, as the inside of a character class. With the flag `u`, the class finds only a lone surrogate. */
-const SURROGATES: string = "\\ud800-\\udfff";
-
-/** The noncharacters of Unicode, as the inside of a character class: U+FDD0 to U+FDEF, and the last two code points of each plane. */
-const NONCHARACTERS: string =
-  "\\ufdd0-\\ufdef\\ufffe\\uffff" +
-  Array.from({ length: 16 }, (_, index) => (index + 1).toString(16))
-    .map((plane) => `\\u{${plane}fffe}\\u{${plane}ffff}`)
-    .join("");
-
-/** The code points that a text does not have, as the inside of a character class. */
-const REFUSED: string = CONTROLS + SURROGATES + NONCHARACTERS;
+import { EXACT_TEXT_PATTERN } from "@mark1russell7/text/unicode";
 
 /**
- * The pattern of a text, in the form of JSON Schema. A text is not empty and has no space at its ends. As a String of
- * CloudEvents 1.0, it has no control character, no noncharacter and no lone surrogate.
- */
-export const TEXT_PATTERN: string = `^[^\\s${REFUSED}]([^${REFUSED}]*[^\\s${REFUSED}])?$`;
-
-/**
- * This decoder gives a text as it is: a text of `TEXT_PATTERN`. Thus the decoder does not change a text, and one fact
+ * This decoder gives a text as it is: a text of `EXACT_TEXT_PATTERN`. Thus the decoder does not change a text, and one fact
  * has one form.
  */
-export const decodeExactText: Decoder<string> = decodePattern(TEXT_PATTERN, "a text with no space at its ends and no control character");
+export const decodeExactText: Decoder<string> = decodePattern(EXACT_TEXT_PATTERN, "a text with no space at its ends and no control character");
 
 /** This decoder gives a whole number from 1. */
 export const decodeCount: Decoder<number> = decoderOf((value) => {
