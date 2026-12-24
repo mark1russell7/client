@@ -114,6 +114,10 @@ export const FEATURE_PROOFS: Proofs = {
   }),
   "feature-trigger": featureProof("feature-trigger", ({ trigger }, system) => [feature(system, "trigger", { kind: "trigger", container: PEOPLE_ID, ...trigger })]),
   "feature-routine": featureProof("feature-routine", ({ routine }, system) => [feature(system, "routine", { kind: "routine", ...routine })]),
+  "feature-type": featureProof("feature-type", (_words, system) => [
+    feature(system, "mood", { kind: "type", text: "AS ENUM ('calm', 'sad')" }),
+    feature(system, "notes", { kind: "table", text: "(a f_mood, b f_mood[])" }),
+  ]),
   "native-read": {
     has: async (store, { adapter, runs }) => {
       const words = wordsOf(adapter.system);

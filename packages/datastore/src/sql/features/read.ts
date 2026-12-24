@@ -8,7 +8,7 @@ import type { StoreFeature } from "../../contract/features.js";
 import { tokensOf, type SqlMarks, type SqlToken } from "./tokens.js";
 
 /** The kinds by the word after `CREATE`. */
-const KINDS: Readonly<Record<string, FeatureKind>> = { TABLE: "table", VIEW: "view", INDEX: "index", TRIGGER: "trigger", FUNCTION: "routine", PROCEDURE: "routine", SEQUENCE: "sequence" };
+const KINDS: Readonly<Record<string, FeatureKind>> = { TABLE: "table", VIEW: "view", INDEX: "index", TRIGGER: "trigger", FUNCTION: "routine", PROCEDURE: "routine", SEQUENCE: "sequence", TYPE: "type" };
 
 /** The words that start an item of a table that is not a column. */
 const RULES: ReadonlySet<string> = new Set(["CONSTRAINT", "PRIMARY", "UNIQUE", "FOREIGN", "CHECK", "KEY", "INDEX", "FULLTEXT", "SPATIAL", "EXCLUDE", "LIKE", "PERIOD"]);

@@ -113,6 +113,7 @@ export const CAPABILITIES = {
   "feature-partition": { group: "feature", title: "Divide a table into partitions" },
   "feature-trigger": { group: "feature", title: "Run a trigger at a write" },
   "feature-routine": { group: "feature", title: "Keep a function or a procedure" },
+  "feature-type": { group: "feature", title: "Keep a type with its values or its parts" },
   "native-read": { group: "native", title: "Read in the language of the store" },
   "native-write": { group: "native", title: "Write in the language of the store" },
 } as const;

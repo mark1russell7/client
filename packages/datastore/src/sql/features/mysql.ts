@@ -84,10 +84,12 @@ export const MYSQL_FEATURES: SqlFeatures = mysqlFeatures("CHECK", {
   "feature-kept-view": "MySQL has no view that keeps its rows.",
   "feature-sequence": "MySQL has no sequence. A column with AUTO_INCREMENT counts the rows of its table.",
   "feature-partial-index": "MySQL has no index with a condition.",
+  "feature-type": "MySQL keeps the values of an ENUM in each column, and it has no type of its own.",
 });
 
 /** The features of MariaDB. */
 export const MARIADB_FEATURES: SqlFeatures = mysqlFeatures("CONSTRAINT", {
   "feature-kept-view": "MariaDB has no view that keeps its rows.",
   "feature-partial-index": "MariaDB has no index with a condition.",
+  "feature-type": "MariaDB keeps the values of an ENUM in each column, and it has no type of its own.",
 });

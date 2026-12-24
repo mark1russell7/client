@@ -293,6 +293,7 @@ const FALSE_LINES: readonly FalseLine[] = [
   ["feature-partition", "the store does not know it", sqlWith({ "feature-partition": says("store") })],
   ["feature-trigger", "the store loses the triggers", loses(({ kind }) => kind === "trigger")],
   ["feature-routine", "the store does not know it", sqlWith({ "feature-routine": says("store") })],
+  ["feature-type", "the store does not know it", sqlWith({ "feature-type": says("store") })],
   ["native-read", "the store does a write in a text that reads", sqlWith({}, ({ native }) => ({ native: { ...native!, read: native!.write } }))],
   ["native-read", "the store has no session for a text", sqlWith({}, () => ({ native: undefined }) as unknown as Partial<StoreAdapter>), ["native-write"]],
   ["native-write", "the store does not do the write", sqlWith({}, ({ native }) => ({ native: { ...native!, write: async () => ({ rows: [], changes: 1 }) } }))],

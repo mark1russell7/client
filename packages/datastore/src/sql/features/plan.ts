@@ -2,7 +2,7 @@
  * The statements that make a store follow the features of a catalog. One table of the adapter keeps each unit that the adapter
  * made. The plan compares the units with it, because a store writes the text of a definition in its own way.
  *
- * - A feature with rows of its own stays in the store when the catalog drops it: a table, a partition and a sequence.
+ * - A feature with rows of its own stays in the store when the catalog drops it: a table, a partition, a sequence and a type.
  * - Each other feature goes and comes again when its text changes, with the features whose text names it.
  * - A feature that is in the store already with the same parts gets only its row in the table of the adapter.
  */
@@ -14,13 +14,14 @@ import { quotedName, tableName, type SqlDialect } from "../dialect.js";
 import { define, read, write, type SqlProgram, type SqlStatement } from "../program.js";
 import type { SqlSchema } from "../tables.js";
 import { inOrder, withUsers, type FeatureUnit } from "./units.js";
-import { alterSequence, dropText, makeText } from "./write.js";
+import { alterSequence, dropText, growType, makeText } from "./write.js";
 
 /** The table of the adapter that keeps the features that it made. */
 export const FEATURES_TABLE = "_datastore_features";
 
-/** The kinds that have rows or a count of their own. */
-const hasRows = ({ feature: { kind } }: FeatureUnit): boolean => kind === "table" || kind === "partition" || kind === "sequence";
+/** The kinds that have rows or a count of their own, and the types of such rows. */
+const WITH_ROWS: readonly StoreFeature["kind"][] = ["table", "partition", "sequence", "type"];
+const hasRows = ({ feature: { kind } }: FeatureUnit): boolean => WITH_ROWS.includes(kind);
 
 /** The statements of the features around the statements of the tables. */
 export interface FeaturePlan {
@@ -79,6 +80,7 @@ const made = (dialect: SqlDialect, text: string): SqlStatement => dialect.featur
 function changed(dialect: SqlDialect, before: FeatureUnit, after: FeatureUnit): SqlStatement[] {
   const { feature } = after;
   if (feature.kind === "sequence") return [made(dialect, alterSequence(dialect, feature)), ...remember(dialect, after)];
+  if (feature.kind === "type") return [...growType(dialect, before.feature, feature).map((text) => made(dialect, text)), ...remember(dialect, after)];
   const lines = (unit: FeatureUnit): readonly StoreFeature[] => unit.clauses.filter(({ kind }) => kind !== "partition");
   const others = (unit: FeatureUnit): unknown => [unit.feature, unit.clauses.filter(({ kind }) => kind === "partition")];
   if (dialect.retype === "copy" || !isSame(others(before), others(after))) throw new DatastoreRefusal("BAD_CATALOG", `The table "${feature.stored}" has a text of the store, and its text does not change in place. Make a new table, and move the rows to it`);

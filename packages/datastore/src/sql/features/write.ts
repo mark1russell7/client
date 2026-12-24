@@ -39,6 +39,9 @@ export function clauseOf(dialect: SqlDialect, { kind, stored, text, options, typ
 /** This function tells if a partition is the way of its table to divide its rows. The other partitions are tables of their own. */
 export const isDivision = ({ kind, text }: StoreFeature): boolean => kind === "partition" && /^\s*PARTITION\s+BY\b/i.test(text ?? "");
 
+/** This function tells if a feature is a type with a list of values. A type of the other form has parts. */
+export const isValueList = ({ kind, text }: StoreFeature): boolean => kind === "type" && /^\s*AS\s+ENUM\b/i.test(text ?? "");
+
 /** This function gives the text of a table with its clauses, each one at its place in the list. */
 function tableText(dialect: SqlDialect, { text = "" }: StoreFeature, clauses: readonly StoreFeature[]): string {
   const lines = clauses.filter((one) => !isDivision(one)).sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || 0);
@@ -87,11 +90,30 @@ export function makeText(dialect: SqlDialect, feature: StoreFeature, clauses: re
       return joined("CREATE", head, `TRIGGER ${name} ${event} ON ${of}`, text);
     case "routine":
       return joined("CREATE", head, `${routine === "procedure" ? "PROCEDURE" : "FUNCTION"} ${full}`, text);
+    case "type":
+      return joined(`CREATE TYPE ${full}`, text);
   }
 }
 
 /** This function gives the statement that changes the numbers of a sequence. The count goes on from its last number. */
 export const alterSequence = (dialect: SqlDialect, { stored, type, sequence }: StoreFeature): string => joined(`ALTER SEQUENCE ${tableName(dialect, stored)}`, type && `AS ${type}`, numbersOf(sequence ?? {}, "START WITH"));
+
+/**
+ * This function gives the statements that add the new values of a type, each one at its place. The rows of the tables have the old
+ * values, so a type that loses a value or changes its order is a refusal. A type with parts has no change in place.
+ */
+export function growType(dialect: SqlDialect, before: StoreFeature, after: StoreFeature): readonly string[] {
+  // Postgres writes a value with a backslash as a text with an `E` before it.
+  const valuesOf = (feature: StoreFeature): string[] => tokensOf(dialect.features!.marks, feature.text!).flatMap(({ kind, value }, index, tokens) => (kind === "text" ? [`${tokens[index - 1]?.value === "E" ? "E" : ""}${value}`] : []));
+  const [old, next] = [valuesOf(before), valuesOf(after)];
+  const kept = next.filter((value) => old.includes(value));
+  if (![before, after].every(isValueList) || kept.join() !== old.join()) throw new DatastoreRefusal("BAD_CATALOG", `The type "${after.stored}" only gets new values. Its rows can have each old one, so make a new type, and move the rows to it`);
+  return next.flatMap((value, index) => {
+    if (old.includes(value)) return [];
+    const following = next.slice(index).find((one) => old.includes(one));
+    return [joined(`ALTER TYPE ${tableName(dialect, after.stored)} ADD VALUE ${value}`, following && `BEFORE ${following}`)];
+  });
+}
 
 /** This function gives the statement that drops a feature. */
 export function dropText(dialect: SqlDialect, { kind, stored, owner = "", arguments: types, routine }: StoreFeature): string {
@@ -116,5 +138,7 @@ export function dropText(dialect: SqlDialect, { kind, stored, owner = "", argume
       return `DROP TRIGGER IF EXISTS ${name}${dialect.features!.triggerOfTable ? ` ON ${of}` : ""}`;
     case "routine":
       return `DROP ${routine === "procedure" ? "PROCEDURE" : "FUNCTION"} IF EXISTS ${full}${types === undefined ? "" : `(${types})`}`;
+    case "type":
+      return `DROP TYPE IF EXISTS ${full}`;
   }
 }

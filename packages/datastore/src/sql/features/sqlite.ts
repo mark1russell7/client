@@ -12,6 +12,7 @@ export const SQLITE_WITHOUT: SqlFeatures["without"] = {
   "feature-sequence": "SQLite has no sequence. A table with an integer key counts its rows.",
   "feature-partition": "SQLite keeps each table in one tree, with no partitions.",
   "feature-routine": "SQLite keeps no function and no procedure. A program registers a function for its own connection.",
+  "feature-type": "SQLite has no type of its own. A check holds the values of a column.",
 };
 
 const MARKS: SqlMarks = { names: '"`[', escapes: false };

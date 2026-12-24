@@ -222,7 +222,7 @@ Thus a catalog with random ids does not go back to documents. The place of a rec
 
 ## The capability list
 
-Each adapter gives a capability list: one line for each of the 67 capabilities. A line has a level, the words of how, and the evidence.
+Each adapter gives a capability list: one line for each of the 81 capabilities. A line has a level, the words of how, and the evidence.
 
 - `store`: the store does the work.
 - `core`: the core of this package does the work, on 10,000 rows at most.
@@ -241,6 +241,8 @@ Each adapter gives a capability list: one line for each of the 67 capabilities. 
 | Document | `document-value`, `document-list`, `document-swap`, `document-key`, `document-guard`, `document-index`, `document-search`, `document-expiry`, `document-size`, `document-time` |
 | Nodes and edges | `graph-value`, `graph-ends`, `graph-list`, `graph-swap`, `graph-key`, `graph-index` |
 | Shape | `event-rows`, `time-rows`, `type-rows` |
+| Feature | `feature-table`, `feature-view`, `feature-kept-view`, `feature-check`, `feature-generated`, `feature-sequence`, `feature-index`, `feature-partial-index`, `feature-partition`, `feature-trigger`, `feature-routine`, `feature-type` |
+| Native | `native-read`, `native-write` |
 
 [`CAPABILITIES.md`](https://github.com/mark1russell7/client/blob/main/packages/datastore/CAPABILITIES.md) has the level of each line for each adapter. Its levels come from the results of the contract tests.
 
@@ -733,6 +735,7 @@ An SQL store has more than tables. The collection `features` of a catalog has on
 | `sequence` | No | Yes | No | Yes |
 | `partition` | No | Yes | Yes | Yes |
 | `routine` | No | Yes | Yes | Yes |
+| `type` | No | Yes | No | No |
 
 A partial index is an `index` with a condition in `where`. MySQL and MariaDB have none.
 
@@ -750,8 +753,10 @@ await store.change([{ op: "set-records", features }]);
 - A text with the dialect of a different store is a refusal. No program translates it.
 - A feature is a program in the store, so the host gives the right with `features: true`. Without it, the code is `NO_RIGHT`.
 - A change of a view drops the view and its users, and makes them again. A table, a partition or a sequence with rows stays.
+- A type of Postgres is a list of values (`AS ENUM ('calm', 'sad')`) or a list of parts. A table with its own text can have a column of it, and a column with an array.
+- A type gets new values in place. A change that takes a value away is a refusal, because a row can have it.
 
-The features do not have the owners, the rights, the comments, the types and the events of a store. They do not have the state of a stopped trigger or the `sql_mode` of a routine.
+The features do not have the owners, the rights, the comments, the domains and the events of a store. They do not have the state of a stopped trigger or the `sql_mode` of a routine.
 
 ## A text in the language of the store
 
