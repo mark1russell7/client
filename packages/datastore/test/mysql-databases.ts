@@ -12,6 +12,9 @@ export interface MysqlDatabases {
   drop(): Promise<void>;
 }
 
+/** The number of databases that the cleanup drops together. The server permits 151 connections, and the programs under test have their own. */
+const DROPS_TOGETHER = 8;
+
 /** This function makes databases on the server of a pool. */
 export function mysqlDatabases(server: MysqlPool): MysqlDatabases {
   // The map keeps the work and not only the name, because the second program must wait for the same work.
@@ -30,7 +33,12 @@ export function mysqlDatabases(server: MysqlPool): MysqlDatabases {
       return work;
     },
     drop: async () => {
-      for (const database of made.keys()) await ask(`DROP DATABASE \`${database}\``);
+      // A drop waits for the disk of the server, so the drops go side by side.
+      const left = [...made.keys()];
+      const work = async (): Promise<void> => {
+        for (let database = left.pop(); database !== undefined; database = left.pop()) await ask(`DROP DATABASE \`${database}\``);
+      };
+      await Promise.all(Array.from({ length: DROPS_TOGETHER }, work));
     },
   };
 }
