@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/service 0.13.9, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/service 0.15.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/service",
-  "version": "0.13.9",
+  "version": "0.15.1",
   "entry": ".",
   "namespace": [
     "service"
@@ -217,13 +217,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "rule": {
-          "type": "string"
+          "type": "string",
+          "description": "This text identifies the rule."
         },
         "before": {
-          "$ref": "#/$defs/Verdict"
+          "$ref": "#/$defs/Verdict",
+          "description": "This verdict is the verdict at real time."
         },
         "after": {
-          "$ref": "#/$defs/Verdict"
+          "$ref": "#/$defs/Verdict",
+          "description": "This verdict is the verdict after the compression."
         }
       },
       "required": [
@@ -285,7 +288,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "bind": {
-          "$ref": "#/$defs/Binding"
+          "$ref": "#/$defs/Binding",
+          "description": "This binding has each symbol. A symbol with a mark has its compressed value."
         },
         "unmarked": {
           "type": "array",
@@ -307,13 +311,15 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Change"
-          }
+          },
+          "description": "These are the rules whose verdict the compression changes."
         },
         "unmarked": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "These are the symbols of the rules that have no mark. The compression proves nothing about them."
         }
       },
       "required": [
@@ -390,10 +396,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "This time is the least delay, in milliseconds."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "This time is the most delay, in milliseconds."
         }
       },
       "required": [
@@ -439,6 +447,13 @@ export const manifest: ExportsManifest = {
         "system",
         "knobs",
         "operations"
+      ]
+    },
+    "EdgeKind": {
+      "enum": [
+        "after",
+        "hard",
+        "soft"
       ]
     },
     "Evaluated": {
@@ -1006,26 +1021,32 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "format": {
-          "const": "mark1russell7.machine/1"
+          "const": "mark1russell7.machine/1",
+          "description": "This text is the name and the version of the format."
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "This text identifies the document."
         },
         "title": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the name of the machine for a person."
         },
         "layer": {
-          "$ref": "#/$defs/Vantage"
+          "$ref": "#/$defs/Vantage",
+          "description": "This word is the layer that the machine is seen from."
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the version of the document."
         },
         "conditions": {
           "type": "object",
           "properties": {},
           "additionalProperties": {
             "type": "string"
-          }
+          },
+          "description": "These texts are the conditions that the document applies to, each by its name."
         },
         "sources": {
           "type": "array",
@@ -1052,7 +1073,8 @@ export const manifest: ExportsManifest = {
               "ref",
               "rung"
             ]
-          }
+          },
+          "description": "These records are the sources of the document, each with the strength of its evidence."
         },
         "states": {
           "type": "object",
@@ -1073,7 +1095,8 @@ export const manifest: ExportsManifest = {
                 "type": "string"
               }
             }
-          }
+          },
+          "description": "These are the states, each by its name."
         },
         "events": {
           "type": "object",
@@ -1099,7 +1122,8 @@ export const manifest: ExportsManifest = {
             "required": [
               "kind"
             ]
-          }
+          },
+          "description": "These are the events, each by its name."
         },
         "knobs": {
           "type": "object",
@@ -1147,14 +1171,16 @@ export const manifest: ExportsManifest = {
               "unit",
               "default"
             ]
-          }
+          },
+          "description": "These are the settings that change the timers and the guards, each by its name."
         },
         "timers": {
           "type": "object",
           "properties": {},
           "additionalProperties": {
             "$ref": "#/$defs/Timer"
-          }
+          },
+          "description": "These are the timers, each by its name."
         },
         "realizes": {
           "type": "object",
@@ -1172,7 +1198,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/TransitionDef"
-          }
+          },
+          "description": "These are the transitions between the states."
         },
         "observe": {
           "type": "object",
@@ -1209,7 +1236,8 @@ export const manifest: ExportsManifest = {
               "states",
               "fidelity"
             ]
-          }
+          },
+          "description": "These records tell what each observer shows of the states."
         },
         "generated": {
           "type": "object",
@@ -1224,7 +1252,8 @@ export const manifest: ExportsManifest = {
           "required": [
             "from",
             "by"
-          ]
+          ],
+          "description": "This record tells the source and the program of a document that a program made."
         }
       },
       "required": [
@@ -1300,6 +1329,51 @@ export const manifest: ExportsManifest = {
       },
       "required": [
         "match"
+      ]
+    },
+    "NodeEdge": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "This name is the slot of a map, or null for a dependency of a list."
+        },
+        "ref": {
+          "type": "string"
+        },
+        "edge": {
+          "$ref": "#/$defs/EdgeKind"
+        }
+      },
+      "required": [
+        "slot",
+        "ref",
+        "edge"
+      ]
+    },
+    "NodeReference": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "edge": {
+          "enum": [
+            "after",
+            "hard",
+            "soft"
+          ]
+        }
+      },
+      "required": [
+        "ref"
       ]
     },
     "Operation": {
@@ -1461,7 +1535,8 @@ export const manifest: ExportsManifest = {
                 "failAfter"
               ]
             }
-          ]
+          ],
+          "description": "This timing is the policy of the readiness checks."
         },
         "liveness": {
           "anyOf": [
@@ -1511,16 +1586,19 @@ export const manifest: ExportsManifest = {
                 "failAfter"
               ]
             }
-          ]
+          ],
+          "description": "This timing is the policy of the liveness checks."
         },
         "startup": {
-          "$ref": "#/$defs/Quantity"
+          "$ref": "#/$defs/Quantity",
+          "description": "This duration is how long the service can take to start."
         },
         "couplings": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Coupling"
-          }
+          },
+          "description": "These are the declared edges between two policies."
         },
         "phases": {
           "type": "array",
@@ -1537,25 +1615,29 @@ export const manifest: ExportsManifest = {
             {
               "$ref": "#/$defs/Unbounded"
             }
-          ]
+          ],
+          "description": "This window is how long before the end of the drain the cooperative abort occurs, or no bound."
         },
         "cooperativeFloor": {
           "enum": [
             "half",
             "none"
-          ]
+          ],
+          "description": "This floor is the earliest time of the cooperative abort."
         },
         "onRepeatSignal": {
           "enum": [
             "exit",
             "ignore"
-          ]
+          ],
+          "description": "This policy tells what a signal does while the shutdown runs."
         },
         "triggers": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ProcessTrigger"
-          }
+          },
+          "description": "These triggers start the shutdown, in addition to the exit signals."
         },
         "messages": {
           "type": "array",
@@ -1588,7 +1670,8 @@ export const manifest: ExportsManifest = {
             "parent-exit": {
               "type": "number"
             }
-          }
+          },
+          "description": "These codes replace the exit code 0 by the trigger."
         }
       }
     },
@@ -1616,10 +1699,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "value": {
-          "type": "number"
+          "type": "number",
+          "description": "This number is the amount, in the unit."
         },
         "unit": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the canonical symbol of the unit."
         }
       },
       "required": [
@@ -1783,10 +1868,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "limit": {
-          "type": "number"
+          "type": "number",
+          "description": "This count is the count of units that the provider gives in one window."
         },
         "reserve": {
-          "type": "number"
+          "type": "number",
+          "description": "The gate keeps this count of units unused."
         },
         "window": {
           "anyOf": [
@@ -1835,7 +1922,8 @@ export const manifest: ExportsManifest = {
                 "buckets"
               ]
             }
-          ]
+          ],
+          "description": "This window is the time in which the provider counts the units, with its times in milliseconds."
         },
         "maxBlock": {
           "anyOf": [
@@ -1867,7 +1955,8 @@ export const manifest: ExportsManifest = {
           "description": "The gate keeps this count of units unused: from 0 to less than the limit."
         },
         "window": {
-          "$ref": "#/$defs/QuotaWindow"
+          "$ref": "#/$defs/QuotaWindow",
+          "description": "This window is the time in which the provider counts the units."
         },
         "maxBlock": {
           "anyOf": [
@@ -1921,10 +2010,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "record": {
-          "$ref": "#/$defs/QuotaRecord"
+          "$ref": "#/$defs/QuotaRecord",
+          "description": "This record is what the store keeps for the key."
         },
         "state": {
-          "$ref": "#/$defs/QuotaState"
+          "$ref": "#/$defs/QuotaState",
+          "description": "This state is the state of the key after the step."
         },
         "verdict": {
           "anyOf": [
@@ -1937,7 +2028,8 @@ export const manifest: ExportsManifest = {
             {
               "$ref": "#/$defs/QuotaWaitRefused"
             }
-          ]
+          ],
+          "description": "This verdict permits or refuses the take. Only a take has one."
         }
       },
       "required": [
@@ -2176,7 +2268,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "This text identifies the document."
         },
         "states": {
           "type": "object",
@@ -2197,13 +2290,15 @@ export const manifest: ExportsManifest = {
                 "type": "string"
               }
             }
-          }
+          },
+          "description": "These are the states, each by its name."
         },
         "transitions": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/TransitionDef"
-          }
+          },
+          "description": "These are the transitions between the states."
         }
       },
       "required": [
@@ -2409,99 +2504,6 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
-    "Schedule": {
-      "type": "object",
-      "properties": {
-        "from": {
-          "enum": [
-            "end",
-            "start"
-          ],
-          "description": "`start` plans each round one period after the planned start of the last round. `end` plans it one period after the end."
-        },
-        "period": {
-          "$ref": "#/$defs/Extent",
-          "description": "This time is the period between two rounds of a lane. A time without a bound starts a round only at `wake()`."
-        },
-        "jitter": {
-          "type": "number",
-          "description": "This fraction below 1 is the jitter of each period: each period is `period × (1 ± jitter)`."
-        },
-        "first": {
-          "$ref": "#/$defs/Extent",
-          "description": "This time is the delay of the first round of each lane after the start. A time without a bound waits for `wake()`."
-        },
-        "timeout": {
-          "$ref": "#/$defs/Extent",
-          "description": "This time bounds one round. At it, the scope of the round aborts, and the round is a failure."
-        },
-        "backoff": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/Backoff"
-            }
-          ],
-          "description": "This policy gives the delay after each failure in sequence. `null` keeps the period after a failure."
-        },
-        "overlap": {
-          "enum": [
-            "allow",
-            "fail",
-            "skip"
-          ],
-          "description": "This setting acts on a round that is due while its lane has a round in flight. The due round fails at once (`fail`), does not occur (`skip`), or starts beside the other round (`allow`). Only a schedule from `start` reads it: a lane from `end` has one round at a time."
-        },
-        "lanes": {
-          "type": "number",
-          "description": "This whole number from 1 is the count of lanes. Each lane is one instance of the machine."
-        },
-        "budget": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/Budget"
-            }
-          ],
-          "description": "This budget bounds the starts of all lanes together. `null` is no bound."
-        },
-        "hold": {
-          "type": "boolean",
-          "description": "`true`: the timers of the schedule keep a Node process alive. `false`: only the deadline of a round in flight keeps it alive."
-        },
-        "stable": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "$ref": "#/$defs/Quantity"
-            },
-            {
-              "$ref": "#/$defs/Unbounded"
-            }
-          ],
-          "description": "This time is the proof that a lane works. `null`: each pass is the proof, and it sets the count of failures in sequence to zero. A time: a round proves its lane when it uses `reset()` of its context, or when it stays in flight for this time. A round with a proof sets the count to zero before its outcome counts. A round with no proof is a failure, also when it passes. Thus a stream that opens and then drops at once backs off up to its cap."
-        }
-      },
-      "required": [
-        "from",
-        "period",
-        "jitter",
-        "first",
-        "timeout",
-        "backoff",
-        "overlap",
-        "lanes",
-        "budget",
-        "hold",
-        "stable"
-      ]
-    },
     "ScopedChange": {
       "type": "object",
       "properties": {
@@ -2509,13 +2511,16 @@ export const manifest: ExportsManifest = {
           "type": "string"
         },
         "rule": {
-          "type": "string"
+          "type": "string",
+          "description": "This text identifies the rule."
         },
         "before": {
-          "$ref": "#/$defs/Verdict"
+          "$ref": "#/$defs/Verdict",
+          "description": "This verdict is the verdict at real time."
         },
         "after": {
-          "$ref": "#/$defs/Verdict"
+          "$ref": "#/$defs/Verdict",
+          "description": "This verdict is the verdict after the compression."
         }
       },
       "required": [
@@ -2529,10 +2534,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "format": {
-          "const": "mark1russell7.service/1"
+          "const": "mark1russell7.service/1",
+          "description": "This text is the name and the version of the format."
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the name of the service."
         },
         "partial": {
           "type": "boolean",
@@ -2542,25 +2549,29 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Transport"
-          }
+          },
+          "description": "These are the transports that bring work to the service."
         },
         "dependencies": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Dependency"
-          }
+          },
+          "description": "These are the dependencies of the service."
         },
         "controllers": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Controller"
-          }
+          },
+          "description": "These are the controllers, each with its routes."
         },
         "checks": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Check"
-          }
+          },
+          "description": "These are the health checks."
         },
         "limiters": {
           "type": "array",
@@ -2587,13 +2598,15 @@ export const manifest: ExportsManifest = {
             "readiness",
             "liveness",
             "startup"
-          ]
+          ],
+          "description": "These are the policies of the probes: the readiness, the liveness and the startup."
         },
         "couplings": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Coupling"
-          }
+          },
+          "description": "These are the declared edges between two policies."
         },
         "shutdown": {
           "type": "object",
@@ -2665,7 +2678,8 @@ export const manifest: ExportsManifest = {
             "phases",
             "cooperativeWindow",
             "onRepeatSignal"
-          ]
+          ],
+          "description": "This record is the shutdown: its phases, its bounds and its triggers."
         }
       },
       "required": [
@@ -2680,6 +2694,189 @@ export const manifest: ExportsManifest = {
         "couplings",
         "shutdown"
       ]
+    },
+    "ServiceGraph": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "mark1russell7.service/2",
+          "description": "This text is the name and the version of the format."
+        },
+        "name": {
+          "type": "string",
+          "description": "This text is the name of the service."
+        },
+        "partial": {
+          "type": "boolean",
+          "description": "This flag tells if a part joined after the start, as in a service description."
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ServiceNode"
+          },
+          "description": "These are the parts of the service, each with its type and its dependencies."
+        },
+        "policies": {
+          "type": "object",
+          "properties": {
+            "readiness": {
+              "$ref": "#/$defs/Timing"
+            },
+            "liveness": {
+              "$ref": "#/$defs/Timing"
+            },
+            "startup": {
+              "$ref": "#/$defs/Quantity",
+              "description": "This duration is how long the service can take to start. The startup probe must agree with it."
+            }
+          },
+          "required": [
+            "readiness",
+            "liveness",
+            "startup"
+          ],
+          "description": "These are the policies of the probes: the readiness, the liveness and the startup."
+        },
+        "couplings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Coupling"
+          },
+          "description": "These are the declared edges between two policies."
+        },
+        "shutdown": {
+          "type": "object",
+          "properties": {
+            "phases": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Phase"
+              }
+            },
+            "cooperativeWindow": {
+              "$ref": "#/$defs/Extent",
+              "description": "This window is how long before the end of the drain the cooperative abort occurs, or no bound."
+            },
+            "cooperativeFloor": {
+              "enum": [
+                "half",
+                "none"
+              ],
+              "description": "This floor is the earliest time of the cooperative abort. Without a declaration, the floor is `half`."
+            },
+            "onRepeatSignal": {
+              "$ref": "#/$defs/RepeatSignal",
+              "description": "This policy tells what a signal does while the shutdown runs. Each declaration gives it, because the runtime has no defaults."
+            },
+            "triggers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ProcessTrigger"
+              },
+              "description": "These triggers start the shutdown, in addition to the exit signals. Each one is opt-in."
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/MessageTrigger"
+              },
+              "description": "These messages of the IPC channel start the shutdown. The trigger `ipc-message` needs one at the least."
+            },
+            "exitCodes": {
+              "type": "object",
+              "properties": {
+                "SIGINT": {
+                  "type": "number"
+                },
+                "SIGTERM": {
+                  "type": "number"
+                },
+                "SIGQUIT": {
+                  "type": "number"
+                },
+                "stdin-close": {
+                  "type": "number"
+                },
+                "ipc-close": {
+                  "type": "number"
+                },
+                "ipc-message": {
+                  "type": "number"
+                },
+                "parent-exit": {
+                  "type": "number"
+                }
+              },
+              "description": "These codes replace the exit code 0 by the trigger. Without a code, a clean shutdown exits 0."
+            }
+          },
+          "required": [
+            "phases",
+            "cooperativeWindow",
+            "onRepeatSignal"
+          ],
+          "description": "This record is the shutdown: its phases, its bounds and its triggers."
+        }
+      },
+      "required": [
+        "format",
+        "name",
+        "partial",
+        "nodes",
+        "policies",
+        "couplings",
+        "shutdown"
+      ]
+    },
+    "ServiceNode": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "This id is unique in the service. Other nodes name it."
+        },
+        "type": {
+          "type": "string"
+        },
+        "dependencies": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/NodeReference"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/NodeReference"
+                  }
+                ]
+              }
+            }
+          ],
+          "description": "These are the nodes that it depends on. Without a declaration, it depends on none."
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "additionalProperties": {}
     },
     "Side": {
       "type": "object",
@@ -2723,10 +2920,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "min": {
-          "$ref": "#/$defs/Quantity"
+          "$ref": "#/$defs/Quantity",
+          "description": "This time is the earliest time."
         },
         "max": {
-          "$ref": "#/$defs/Quantity"
+          "$ref": "#/$defs/Quantity",
+          "description": "This time is the latest time."
         }
       },
       "required": [
@@ -2763,10 +2962,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "decision": {
-          "$ref": "#/$defs/Decision"
+          "$ref": "#/$defs/Decision",
+          "description": "This decision permits or refuses the take."
         },
         "state": {
-          "$ref": "#/$defs/KeyState"
+          "$ref": "#/$defs/KeyState",
+          "description": "This state is the state of the key after the take."
         }
       },
       "required": [
@@ -3179,15 +3380,28 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "value": {
-          "const": "infinite"
+          "const": "infinite",
+          "description": "This word tells that the extent has no limit."
         },
         "unit": {
-          "type": "string"
+          "type": "string",
+          "description": "This text is the unit that a limit has."
         }
       },
       "required": [
         "value",
         "unit"
+      ]
+    },
+    "V1NodeType": {
+      "enum": [
+        "check",
+        "consumer",
+        "controller",
+        "dependency",
+        "limiter",
+        "server",
+        "worker"
       ]
     },
     "Vantage": {
@@ -3868,13 +4082,15 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "$ref": "#/$defs/ScopedChange"
-            }
+            },
+            "description": "These are the rules whose verdict the compression changes, each with its scope."
           },
           "unmarked": {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "These are the symbols of the rules that have no mark. The compression proves nothing about them."
           }
         },
         "required": [
@@ -4026,6 +4242,36 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "descriptionOf",
+      "path": [
+        "service",
+        "descriptionOf"
+      ],
+      "description": "This function converts a graph back to a service description. The format v1 has fewer forms than a graph. Thus the function refuses a graph with a part that v1 has no place for, and the error names each part. It does not drop a part in silence. An empty list of limiters comes back as no list, which has the same meaning.",
+      "params": [
+        "graph"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/ServiceGraph"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ServiceDescription"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "detectionTime",
       "path": [
         "service",
@@ -4131,6 +4377,39 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "edgesOf",
+      "path": [
+        "service",
+        "edgesOf"
+      ],
+      "description": "This function gives the edges of a node, in their sequence. A list and a map give the same form.",
+      "params": [
+        "node"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "node": {
+            "$ref": "#/$defs/ServiceNode"
+          }
+        },
+        "required": [
+          "node"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/NodeEdge"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "evaluate",
       "path": [
         "service",
@@ -4189,12 +4468,113 @@ export const manifest: ExportsManifest = {
           "given": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Schedule"
+                "$ref": "#/$defs/Poll"
               },
               {
-                "$ref": "#/$defs/Poll"
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "enum": [
+                      "end",
+                      "start"
+                    ],
+                    "description": "`start` plans each round one period after the planned start of the last round. `end` plans it one period after the end."
+                  },
+                  "period": {
+                    "$ref": "#/$defs/Extent",
+                    "description": "This time is the period between two rounds of a lane. A time without a bound starts a round only at `wake()`."
+                  },
+                  "jitter": {
+                    "type": "number",
+                    "description": "This fraction below 1 is the jitter of each period: each period is `period × (1 ± jitter)`."
+                  },
+                  "first": {
+                    "$ref": "#/$defs/Extent",
+                    "description": "This time is the delay of the first round of each lane after the start. A time without a bound waits for `wake()`."
+                  },
+                  "timeout": {
+                    "$ref": "#/$defs/Extent",
+                    "description": "This time bounds one round. At it, the scope of the round aborts, and the round is a failure."
+                  },
+                  "backoff": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/Backoff"
+                      }
+                    ],
+                    "description": "This policy gives the delay after each failure in sequence. `null` keeps the period after a failure."
+                  },
+                  "overlap": {
+                    "enum": [
+                      "allow",
+                      "fail",
+                      "queue",
+                      "skip"
+                    ],
+                    "description": "This setting acts on a round that is due while its lane has a round in flight. The due round fails at once (`fail`), does not occur (`skip`), or starts beside the other round (`allow`). With `queue`, one due round waits for the end of the other round, and each later one does not occur. Only a schedule from `start` reads it: a lane from `end` has one round at a time."
+                  },
+                  "missed": {
+                    "enum": [
+                      "all",
+                      "none",
+                      "one"
+                    ],
+                    "description": "This setting acts when a loop is late, and one or more later planned starts also passed. An example is a computer that was asleep. With `one`, one round starts for all of them. With `all`, each of them gets a round, in sequence, and at most 100 wait. With `none`, no round starts before the next planned start. Only a schedule from `start` reads it. The default is `one`."
+                  },
+                  "lanes": {
+                    "type": "number",
+                    "description": "This whole number from 1 is the count of lanes. Each lane is one instance of the machine."
+                  },
+                  "budget": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/Budget"
+                      }
+                    ],
+                    "description": "This budget bounds the starts of all lanes together. `null` is no bound."
+                  },
+                  "hold": {
+                    "type": "boolean",
+                    "description": "`true`: the timers of the schedule keep a Node process alive. `false`: only the deadline of a round in flight keeps it alive."
+                  },
+                  "stable": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/Quantity"
+                      },
+                      {
+                        "$ref": "#/$defs/Unbounded"
+                      }
+                    ],
+                    "description": "This time is the proof that a lane works. `null`: each pass is the proof, and it sets the count of failures in sequence to zero. A time: a round proves its lane when it uses `reset()` of its context, or when it stays in flight for this time. A round with a proof sets the count to zero before its outcome counts. A round with no proof is a failure, also when it passes. Thus a stream that opens and then drops at once backs off up to its cap."
+                  }
+                },
+                "required": [
+                  "from",
+                  "period",
+                  "jitter",
+                  "first",
+                  "timeout",
+                  "backoff",
+                  "overlap",
+                  "lanes",
+                  "budget",
+                  "hold",
+                  "stable"
+                ],
+                "additionalProperties": false
               }
-            ]
+            ],
+            "description": "The procedure does not take Schedule.calendar: it is not JSON."
           },
           "by": {
             "enum": [
@@ -4213,6 +4593,9 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/Span"
       },
+      "omitted": [
+        "given.calendar"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -4247,6 +4630,36 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "graphOf",
+      "path": [
+        "service",
+        "graphOf"
+      ],
+      "description": "This function converts a service description to a graph, with no loss. `descriptionOf` converts it back. It adds no edge that the description does not have: - A controller has a `hard` edge to each dependency that it uses, in a list. - A check has a `soft` edge to the dependency that it examines, in the slot `examines`. - A limiter with a shared store has a `soft` edge to that dependency, in the slot `store`.",
+      "params": [
+        "description"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "$ref": "#/$defs/ServiceDescription"
+          }
+        },
+        "required": [
+          "description"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ServiceGraph"
       },
       "effects": {
         "reads": [],
@@ -4966,6 +5379,41 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "nodeId",
+      "path": [
+        "service",
+        "nodeId"
+      ],
+      "description": "This function gives the id of a part of v1: its type and its name. In v1, a dependency and a check can have the same name, thus the name alone is not an id.",
+      "params": [
+        "type",
+        "name"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/$defs/V1NodeType"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "overCapacity",
       "path": [
         "service",
@@ -5043,7 +5491,8 @@ export const manifest: ExportsManifest = {
                   {
                     "$ref": "#/$defs/RollingWindow"
                   }
-                ]
+                ],
+                "description": "This window is the time in which the provider counts the units."
               },
               "maxBlock": {
                 "anyOf": [
@@ -5175,12 +5624,113 @@ export const manifest: ExportsManifest = {
           "given": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Schedule"
+                "$ref": "#/$defs/Poll"
               },
               {
-                "$ref": "#/$defs/Poll"
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "enum": [
+                      "end",
+                      "start"
+                    ],
+                    "description": "`start` plans each round one period after the planned start of the last round. `end` plans it one period after the end."
+                  },
+                  "period": {
+                    "$ref": "#/$defs/Extent",
+                    "description": "This time is the period between two rounds of a lane. A time without a bound starts a round only at `wake()`."
+                  },
+                  "jitter": {
+                    "type": "number",
+                    "description": "This fraction below 1 is the jitter of each period: each period is `period × (1 ± jitter)`."
+                  },
+                  "first": {
+                    "$ref": "#/$defs/Extent",
+                    "description": "This time is the delay of the first round of each lane after the start. A time without a bound waits for `wake()`."
+                  },
+                  "timeout": {
+                    "$ref": "#/$defs/Extent",
+                    "description": "This time bounds one round. At it, the scope of the round aborts, and the round is a failure."
+                  },
+                  "backoff": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/Backoff"
+                      }
+                    ],
+                    "description": "This policy gives the delay after each failure in sequence. `null` keeps the period after a failure."
+                  },
+                  "overlap": {
+                    "enum": [
+                      "allow",
+                      "fail",
+                      "queue",
+                      "skip"
+                    ],
+                    "description": "This setting acts on a round that is due while its lane has a round in flight. The due round fails at once (`fail`), does not occur (`skip`), or starts beside the other round (`allow`). With `queue`, one due round waits for the end of the other round, and each later one does not occur. Only a schedule from `start` reads it: a lane from `end` has one round at a time."
+                  },
+                  "missed": {
+                    "enum": [
+                      "all",
+                      "none",
+                      "one"
+                    ],
+                    "description": "This setting acts when a loop is late, and one or more later planned starts also passed. An example is a computer that was asleep. With `one`, one round starts for all of them. With `all`, each of them gets a round, in sequence, and at most 100 wait. With `none`, no round starts before the next planned start. Only a schedule from `start` reads it. The default is `one`."
+                  },
+                  "lanes": {
+                    "type": "number",
+                    "description": "This whole number from 1 is the count of lanes. Each lane is one instance of the machine."
+                  },
+                  "budget": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/Budget"
+                      }
+                    ],
+                    "description": "This budget bounds the starts of all lanes together. `null` is no bound."
+                  },
+                  "hold": {
+                    "type": "boolean",
+                    "description": "`true`: the timers of the schedule keep a Node process alive. `false`: only the deadline of a round in flight keeps it alive."
+                  },
+                  "stable": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/Quantity"
+                      },
+                      {
+                        "$ref": "#/$defs/Unbounded"
+                      }
+                    ],
+                    "description": "This time is the proof that a lane works. `null`: each pass is the proof, and it sets the count of failures in sequence to zero. A time: a round proves its lane when it uses `reset()` of its context, or when it stays in flight for this time. A round with a proof sets the count to zero before its outcome counts. A round with no proof is a failure, also when it passes. Thus a stream that opens and then drops at once backs off up to its cap."
+                  }
+                },
+                "required": [
+                  "from",
+                  "period",
+                  "jitter",
+                  "first",
+                  "timeout",
+                  "backoff",
+                  "overlap",
+                  "lanes",
+                  "budget",
+                  "hold",
+                  "stable"
+                ],
+                "additionalProperties": false
               }
-            ]
+            ],
+            "description": "The procedure does not take Schedule.calendar: it is not JSON."
           },
           "by": {
             "enum": [
@@ -5199,6 +5749,9 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/Span"
       },
+      "omitted": [
+        "given.calendar"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -5662,14 +6215,16 @@ export const manifest: ExportsManifest = {
             "properties": {},
             "additionalProperties": {
               "$ref": "#/$defs/Bound"
-            }
+            },
+            "description": "This binding gives the bound of each symbol."
           },
           "from": {
             "type": "object",
             "properties": {},
             "additionalProperties": {
               "type": "string"
-            }
+            },
+            "description": "This record gives the source of each bound, as a text."
           },
           "epochs": {
             "type": "object",
@@ -5683,7 +6238,8 @@ export const manifest: ExportsManifest = {
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "This record gives the epoch of each value of the scenario."
           }
         },
         "required": [
@@ -5923,7 +6479,7 @@ export const manifest: ExportsManifest = {
   ],
   "others": {
     "classes": [],
-    "values": 45,
-    "types": 186
+    "values": 48,
+    "types": 195
   }
 };
