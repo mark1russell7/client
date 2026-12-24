@@ -1,33 +1,13 @@
 {
   "homes": {
     "@mark1russell7/rigor-bench": {
-      "./bandwidth": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
       "./bandwidth/node": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./code-stamp": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./compute": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./fresh": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./stamp-gate": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The function nodeLanes gives lanes with methods. The entry ./bandwidth has the functions with data only."
       },
       "./supervise": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The entry is a test harness. Its functions start and stop the children of a bench, and they give or take objects with methods."
       }
     }
   }

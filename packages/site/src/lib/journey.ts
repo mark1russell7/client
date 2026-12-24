@@ -43,6 +43,7 @@ import {
   type Transport,
 } from "@procedures/client/client";
 
+import { errorMessage } from "@mark1russell7/text";
 import { lanesOf, type Host, type Journey, type JourneyStep } from "./journey-info";
 import { minutes, ms, seconds } from "@procedures/client/browser";
 
@@ -188,7 +189,7 @@ function probe(lane: "retry" | "timeout", middleware: ClientMiddleware, record: 
           yield response;
         }
       } catch (error) {
-        record({ lane, direction: "up", title: `An error leaves the ${lane} middleware: ${error instanceof Error ? error.message : String(error)}.` });
+        record({ lane, direction: "up", title: `An error leaves the ${lane} middleware: ${errorMessage(error)}.` });
         throw error;
       }
     };
@@ -434,7 +435,7 @@ export async function runJourney(host: Host, input: unknown = JOURNEY_INPUT): Pr
     record({ lane: "app", direction: "here", title: `The stream ends. The app has ${items.length} items.` });
     return { host, lanes: lanesOf(host), steps, items, ok: true, duration: performance.now() - started };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     record({ lane: "app", direction: "here", title: `The call fails: ${message}` });
     return { host, lanes: lanesOf(host), steps, items, ok: false, error: message, duration: performance.now() - started };
   }

@@ -3,7 +3,7 @@ import { PROCEDURE_REGISTRY, ProcedureRegistry } from "@procedures/client";
 import * as root from "./index.js";
 
 const PATHS = [
-  ["collections", "testing", "deepEqual"],
+  ["collections", "testing", "show"],
   ["collections", "testing", "same"],
   ["collections", "testing", "holds"],
 ];

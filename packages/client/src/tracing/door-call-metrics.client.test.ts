@@ -112,9 +112,8 @@ async function pointsOf(kinds: readonly Kind[], interceptors: Interceptor[] = [t
 
 /** Each series of the metric after the last collection, with its count of calls (the capture collects with the delta temporality) */
 async function countsOf(): Promise<Array<{ attributes: Readonly<Record<string, unknown>>; count: number }>> {
-  const { resourceMetrics } = await capture.metricReader.collect();
-  const found = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics).filter((metric) => metric.descriptor.name === CALL_DURATION);
-  return found.flatMap((metric) => metric.dataPoints.map((point) => ({ attributes: point.attributes, count: (point.value as { count: number }).count })));
+  const found = (await capture.metricPoints()).filter((point) => point.name === CALL_DURATION);
+  return found.map((point) => ({ attributes: point.attributes, count: (point.value as { count: number }).count }));
 }
 
 /** The attributes of the one point of a request of `kind` */

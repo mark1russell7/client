@@ -17,7 +17,7 @@
 
 import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
 import { realClock, type Clock } from "@mark1russell7/service/clock";
-import { encodeBase64 } from "./base64.js";
+import { encodeBase64 } from "@mark1russell7/text/base64";
 import type { MediaDocument } from "./document.js";
 import { createOwnerToken, isOwnerToken, MAX_READ_BYTES } from "./media-store.js";
 import { planChunks, type ByteRange } from "./ranges.js";

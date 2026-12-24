@@ -2,7 +2,7 @@ import * as home from "@mark1russell7/geo";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { describe, expect, it } from "vitest";
 import unwrapped from "../wraps.unwrapped.json" with { type: "json" };
-import { createGeoModule, geoAdmin1Manifest, geoFipsManifest, geoHomeProcedures, geoManifest, geoModule, geoProjectionManifest } from "./module.js";
+import { createGeoModule, geoAdmin1Manifest, geoFipsManifest, geoHomeProcedures, geoManifest, geoModule, geoProjectionManifest, geoShapefileManifest } from "./module.js";
 
 const registry = createRegistry(geoModule);
 const call = async <T>(name: string, input: unknown): Promise<T> =>
@@ -86,7 +86,7 @@ describe("the generated procedures of @procedures/geo", () => {
     const functions = Object.keys(home).filter((name) => isFunction((home as Record<string, unknown>)[name]));
     const covered = [...geoManifest.procedures.map((procedure) => procedure.name), ...geoManifest.exempt.map((exemption) => exemption.name)];
     expect([...covered].sort()).toEqual([...functions].sort());
-    const entries = [geoManifest, geoAdmin1Manifest, geoFipsManifest, geoProjectionManifest];
+    const entries = [geoManifest, geoAdmin1Manifest, geoFipsManifest, geoProjectionManifest, geoShapefileManifest];
     expect(geoHomeProcedures).toHaveLength(entries.reduce((sum, manifest) => sum + manifest.procedures.length, 0));
     for (const procedure of geoManifest.procedures) expect(procedure.effects).toEqual({ reads: [], writes: [] });
   });

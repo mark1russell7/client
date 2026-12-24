@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-bench 0.3.36, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-bench 0.3.38, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-bench",
-  "version": "0.3.36",
+  "version": "0.3.38",
   "entry": ".",
   "namespace": [
     "bench"
@@ -535,6 +535,10 @@ export const manifest: ExportsManifest = {
         "biasCorrected": {
           "type": "boolean",
           "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
+        },
+        "shrink": {
+          "type": "number",
+          "description": "The factor that moves each run toward the estimate before the interval and the p are read. The default is 1: no change. Since 0.2.46."
         }
       }
     },
@@ -1329,7 +1333,8 @@ export const manifest: ExportsManifest = {
           "description": "The number of inputs."
         },
         "ties": {
-          "type": "number"
+          "type": "number",
+          "description": "The inputs whose ratio is 1, within the option `tie`."
         },
         "wins": {
           "type": "number",
@@ -1360,14 +1365,16 @@ export const manifest: ExportsManifest = {
           "description": "gains / n, with its Wilson interval."
         },
         "gainInterval": {
-          "$ref": "#/$defs/Proportion"
+          "$ref": "#/$defs/Proportion",
+          "description": "The Wilson interval of `gainShare`."
         },
         "dropShare": {
           "type": "number",
           "description": "drops / n, with its Wilson interval."
         },
         "dropInterval": {
-          "$ref": "#/$defs/Proportion"
+          "$ref": "#/$defs/Proportion",
+          "description": "The Wilson interval of `dropShare`."
         }
       },
       "required": [
@@ -1612,10 +1619,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "n": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of inputs that are not ties."
         },
         "median": {
-          "type": "number"
+          "type": "number",
+          "description": "The median ratio."
         },
         "p10": {
           "type": "number",
@@ -2677,16 +2686,20 @@ export const manifest: ExportsManifest = {
           "description": "The statistic of all the data."
         },
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval."
         },
         "level": {
-          "type": "number"
+          "type": "number",
+          "description": "The two-sided level of the interval, for example 0.95."
         },
         "runs": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of bootstrap runs."
         },
         "finite": {
           "type": "number",
@@ -5245,10 +5258,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval, from 0 to 1."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval, from 0 to 1."
         }
       },
       "required": [
@@ -6790,6 +6805,21 @@ export const manifest: ExportsManifest = {
         "outside"
       ]
     },
+    "WarmBand": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "low",
+        "high"
+      ]
+    },
     "WarmCheck": {
       "type": "object",
       "properties": {
@@ -6827,7 +6857,7 @@ export const manifest: ExportsManifest = {
           "description": "The id of the A/A pair in the pairs."
         },
         "band": {
-          "$ref": "#/$defs/Proportion",
+          "$ref": "#/$defs/WarmBand",
           "description": "The band of the warm values, for example `aaBand(pairs[aa], { kind: \"case\", level: 0.8 })`."
         },
         "arms": {

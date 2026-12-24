@@ -76,7 +76,7 @@
     "typescript": "^7.0.2",
     "vitest": "^5.0.3",
     "@mark1russell7/rigor-generators": "^0.2.10",
-    "@mark1russell7/rigor-testkit": "^0.2.10",
+    "@mark1russell7/rigor-testkit": "^0.3.0",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/sdk-logs": "^3.1.1",
@@ -93,7 +93,7 @@
     ]
   },
   "dependencies": {
-    "@mark1russell7/collections": "^0.12.6",
+    "@mark1russell7/collections": "^0.13.3",
     "@mark1russell7/files": "^0.0.4",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5",

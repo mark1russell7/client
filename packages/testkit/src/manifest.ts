@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-testkit 0.2.16, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-testkit 0.3.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-testkit",
-  "version": "0.2.16",
+  "version": "0.3.1",
   "entry": ".",
   "namespace": [
     "testkit"

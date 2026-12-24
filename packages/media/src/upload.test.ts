@@ -6,7 +6,7 @@ import { blobStore, memoryBytes } from "@mark1russell7/backup";
 import { sha256Hex } from "@mark1russell7/rigor-generators";
 import type { Clock } from "@mark1russell7/service/clock";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
-import { decodeBase64 } from "./base64.js";
+import { decodeBase64 } from "@mark1russell7/text/base64";
 import type { MediaDocument } from "./document.js";
 import { createOwnerToken, MAX_READ_BYTES } from "./media-store.js";
 import { createMediaModule } from "./module.js";

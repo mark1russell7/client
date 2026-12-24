@@ -15,6 +15,7 @@ import { pathToFileURL } from "node:url";
 import { ProcedureServer, createRegistry, hostPolicy, procedureServerOptions, type AnyProcedure, type ProcedureModule } from "@procedures/client";
 import { procedureHandler } from "@procedures/client/node";
 import { procedureToMcpTool } from "@procedures/mcp-server";
+import { isRecord } from "@mark1russell7/optional/read";
 import { parsePeers, type McpServerConfig } from "./config.js";
 import { createDevToolsHost } from "./host.js";
 import { peerAddress, readDiscovery } from "./peers.js";
@@ -45,7 +46,6 @@ function schema(json: Record<string, unknown>, check: (value: unknown) => boolea
   };
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const NAME_INPUT = schema({ type: "object", properties: { name: { type: "string" } }, required: ["name"] }, (value) => isRecord(value) && typeof value["name"] === "string");
 const NO_INPUT = schema({ type: "object" }, isRecord);
 const ANY = schema({}, () => true);

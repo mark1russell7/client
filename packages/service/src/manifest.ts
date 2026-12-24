@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/service 0.15.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/service 0.15.2, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/service",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "entry": ".",
   "namespace": [
     "service"

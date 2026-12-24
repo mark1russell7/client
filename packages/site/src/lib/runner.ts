@@ -7,6 +7,7 @@
  */
 
 import { PortTransport } from "@procedures/client/browser";
+import { errorMessage } from "@mark1russell7/text";
 import type { Json } from "./program";
 import type { RunResult } from "./runtime";
 import type { RunInput, RunItem } from "./run-worker";
@@ -94,7 +95,7 @@ export class ProgramRunner {
       // The transport closed: a stop or the time limit settled the run before
       const pending = this.pending;
       if (pending && pending.id === id) {
-        this.settle(id, stoppedResult(`The worker failed: ${error instanceof Error ? error.message : String(error)}`, pending.started, pending.calls));
+        this.settle(id, stoppedResult(`The worker failed: ${errorMessage(error)}`, pending.started, pending.calls));
       }
     }
   }

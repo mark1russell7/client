@@ -149,6 +149,8 @@ describe("the fonts", () => {
     expect(await call("measurer.scriptTag", { text: "אבג" })).toBe(measurer.scriptTag("אבג"));
     expect(await call("fonts.isEngineName", { name: "freetype" })).toBe(true);
     expect(await call("fonts.inspect.canvasWords", { text: TEXT })).toEqual(fontsInspect.canvasWords(TEXT));
+    expect(await call("fonts.inspect.shapingBudget", { length: 100 })).toEqual(fontsInspect.shapingBudget(100));
+    expect(fontsInspect.shapingBudget(100)).toEqual({ operations: 102_400, glyphs: 16_384 });
   });
 
   it("refuses bytes that are not a font", async () => {

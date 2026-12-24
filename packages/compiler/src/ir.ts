@@ -7,6 +7,7 @@
  * (RFC 6901) of its source in the program.
  */
 
+import { formatPointer } from "@mark1russell7/optional/read";
 import type { ProcedurePath } from "@procedures/client/browser";
 
 /** A JSON pointer (RFC 6901) into the program. The empty string is the root. */
@@ -14,7 +15,7 @@ export type Pointer = string;
 
 /** This function gives the pointer of a child: the key is escaped as RFC 6901 tells. */
 export function childPointer(pointer: Pointer, key: string | number): Pointer {
-  return `${pointer}/${String(key).replace(/~/g, "~0").replace(/\//g, "~1")}`;
+  return `${pointer}${formatPointer([key])}`;
 }
 
 /** The kinds of a binding: the source of a name in a scope. */

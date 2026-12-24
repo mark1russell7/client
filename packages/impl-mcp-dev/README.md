@@ -78,7 +78,7 @@ The tools of `bundle-mcp` under a root:
 
 | Tools | Under a root |
 |---|---|
-| `cue.*` | Confined: `cwd` |
+| `cue.add`, `cue.generate`, `cue.init`, `cue.remove`, `cue.validate` | Confined: `cwd` |
 | `lib.scan`, `lib.graph`, `lib.audit`, `lib.rename` | Confined: `rootPath`. Their nested git calls are refused, and `lib.scan` gives a warning. |
 | `procedure.new` | Confined: `path` |
 | `sqlite.*`, `logs.*` | Confined: `dbPath`, which a call must give, or `:memory:` |
@@ -210,7 +210,7 @@ A session that installs and adds packages needs six tools: `pnpm.install`, `pnpm
 
 ## The tool list
 
-`tools.snapshot.txt` has the names of the 140 tools. `src/tools.test.ts` starts the real server over stdio and compares its tools with the file. It also examines that a `docker.*` tool cannot start a shell command. To change the tools, change `bundle-mcp` and `tools.snapshot.txt` in one commit. The [bundle-mcp README](../bundle-mcp/README.md) lists the tools and the reasons for the procedures that stay out.
+`tools.snapshot.txt` has the names of the 154 tools. `src/tools.test.ts` starts the real server over stdio and compares its tools with the file. It also examines that a `docker.*` tool cannot start a shell command. To change the tools, change `bundle-mcp` and `tools.snapshot.txt` in one commit. The [bundle-mcp README](../bundle-mcp/README.md) lists the tools and the reasons for the procedures that stay out.
 
 ## The parity of the workflow builder
 

@@ -170,8 +170,7 @@ describe("the telemetry of a text", () => {
     const base = { [MEDIA_ATTRIBUTES.method]: "media.text", [MEDIA_ATTRIBUTES.outcome]: "ok", [MEDIA_ATTRIBUTES.textState]: "ready" };
     const found = await spans();
     expect(found.map(({ name, attributes }) => [name, attributes])).toEqual([["media.text", { ...base, [MEDIA_ATTRIBUTES.bytes]: 19 }]]);
-    const { resourceMetrics } = await capture.metricReader.collect();
-    const points = resourceMetrics.scopeMetrics.flatMap(({ metrics }) => metrics.filter(({ descriptor }) => descriptor.name === MEDIA_DURATION).flatMap(({ dataPoints }) => dataPoints.map(({ attributes }) => attributes)));
+    const points = (await capture.metricPoints()).filter(({ name }) => name === MEDIA_DURATION).map(({ attributes }) => attributes);
     expect(points).toEqual([base]);
     const text = JSON.stringify([found.map(({ attributes, events, status }) => ({ attributes, events, status })), points]);
     for (const secret of ["9c4e", id]) expect(text).not.toContain(secret);

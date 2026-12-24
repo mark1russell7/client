@@ -6,6 +6,7 @@
  *
  * These functions make the request and read the answer. They use no network, so a browser bundle can use them.
  */
+import { isRecord } from "@mark1russell7/optional/read";
 import type { Exchange } from "polite-crawler/api";
 
 /** The host of the Census Geocoder. */
@@ -58,11 +59,6 @@ export function censusAddressExchange(address: CensusAddress, userAgent: string,
   return { method: "GET", url: url.toString(), headers: { accept: "application/json", "user-agent": userAgent }, body: null };
 }
 
-/** This function tells if a value is an object that is not a list. */
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /**
  * This function gives the matches of an answer of `censusAddressExchange`, in the order of the answer.
  * An empty list tells that the geocoder found no address range for the address. A match with no correct point is skipped.
@@ -70,19 +66,19 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
  * @throws Error when the answer is not an answer of the geocoder (it has no `result.addressMatches` list).
  */
 export function censusMatches(answer: unknown): CensusMatch[] {
-  const result = isObject(answer) ? answer["result"] : undefined;
-  const matches = isObject(result) ? result["addressMatches"] : undefined;
+  const result = isRecord(answer) ? answer["result"] : undefined;
+  const matches = isRecord(result) ? result["addressMatches"] : undefined;
   if (!Array.isArray(matches)) throw new Error("The Census Geocoder gave an answer with no list of address matches");
   const out: CensusMatch[] = [];
   for (const match of matches) {
-    if (!isObject(match)) continue;
+    if (!isRecord(match)) continue;
     const coordinates = match["coordinates"];
-    const lon = isObject(coordinates) ? Number(coordinates["x"]) : Number.NaN;
-    const lat = isObject(coordinates) ? Number(coordinates["y"]) : Number.NaN;
+    const lon = isRecord(coordinates) ? Number(coordinates["x"]) : Number.NaN;
+    const lat = isRecord(coordinates) ? Number(coordinates["y"]) : Number.NaN;
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
     const line = match["tigerLine"];
-    const side = isObject(line) ? line["side"] : undefined;
-    const id = isObject(line) ? line["tigerLineId"] : undefined;
+    const side = isRecord(line) ? line["side"] : undefined;
+    const id = isRecord(line) ? line["tigerLineId"] : undefined;
     out.push({
       lat,
       lon,

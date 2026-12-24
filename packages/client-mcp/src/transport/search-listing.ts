@@ -7,6 +7,7 @@
  * calls a tool as a direct call does.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import { SEARCH_LIMIT, SEARCH_MAX_LIMIT, searchDocuments, type SearchDocument } from "@procedures/client";
 import { toToolDefinition, type McpTool } from "@procedures/mcp";
@@ -83,8 +84,6 @@ function invalidInput(message: string): CallToolResult {
 export function toolNotFound(name: string): CallToolResult {
   return { content: [{ type: "text", text: `Tool not found: ${name}` }], isError: true, _meta: { code: "NOT_FOUND", retryable: false } };
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** The name in the arguments of `describe_tool` or `call_tool`, or the result that refuses the arguments. */
 function nameOf(args: Record<string, unknown> | undefined): string | CallToolResult {

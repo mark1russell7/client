@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/predicates 0.1.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/predicates 0.1.8, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/predicates",
-  "version": "0.1.6",
+  "version": "0.1.8",
   "entry": ".",
   "namespace": [
     "predicates"
@@ -28,7 +28,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "relation": {
-          "$ref": "#/$defs/SegmentRelation"
+          "$ref": "#/$defs/SegmentRelation",
+          "description": "The relation of the two segments: `disjoint`, `cross`, `touch` or `overlap`."
         },
         "collinear": {
           "type": "boolean",
@@ -64,10 +65,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "sign": {
-          "$ref": "#/$defs/Sign"
+          "$ref": "#/$defs/Sign",
+          "description": "The exact sign: `-1`, `0` or `1`."
         },
         "stage": {
-          "$ref": "#/$defs/Stage"
+          "$ref": "#/$defs/Stage",
+          "description": "The stage that decided the sign: `filter` is the float filter, and `exact` is the exact stage."
         }
       },
       "required": [

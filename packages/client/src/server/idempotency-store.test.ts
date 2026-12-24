@@ -118,11 +118,7 @@ async function itemsOf(response: ServerResponse<unknown>): Promise<unknown[]> {
 
 /** The points of a counter: its attributes and its count. */
 async function pointsOf(name: string): Promise<Array<Record<string, unknown>>> {
-  const { resourceMetrics } = await capture.metricReader.collect();
-  return resourceMetrics.scopeMetrics
-    .flatMap((scope) => scope.metrics)
-    .filter((metric) => metric.descriptor.name === name)
-    .flatMap((metric) => metric.dataPoints.map((point) => ({ ...point.attributes, count: point.value })));
+  return (await capture.metricPoints()).filter((point) => point.name === name).map((point) => ({ ...point.attributes, count: point.value }));
 }
 
 describe("a server with a store of its idempotency keys", () => {

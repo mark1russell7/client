@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-chaos 0.5.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-chaos 0.5.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-chaos",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "entry": ".",
   "namespace": [
     "chaos"
@@ -177,7 +177,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "format": {
-          "const": "rigor-disk/1"
+          "const": "rigor-disk/1",
+          "description": "The name and the version of the format."
         },
         "seed": {
           "anyOf": [
@@ -1014,7 +1015,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "planned": {
-          "type": "number"
+          "type": "number",
+          "description": "This count is the number of arrivals in the schedule."
         },
         "unsent": {
           "type": "number",
@@ -1131,10 +1133,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "format": {
-          "const": "rigor-schedule/1"
+          "const": "rigor-schedule/1",
+          "description": "The name and the version of the format."
         },
         "arrivals": {
-          "$ref": "#/$defs/Arrivals"
+          "$ref": "#/$defs/Arrivals",
+          "description": "This word names the arrival process."
         },
         "seed": {
           "anyOf": [
@@ -1147,13 +1151,15 @@ export const manifest: ExportsManifest = {
             {
               "type": "number"
             }
-          ]
+          ],
+          "description": "The seed of the gaps, or `null` for a schedule with no seed."
         },
         "profile": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Phase"
-          }
+          },
+          "description": "The phases of the load, in order."
         },
         "times": {
           "type": "array",
@@ -1175,7 +1181,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "held": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "This flag is true when the driver sent each arrival within the limit."
         },
         "worst": {
           "anyOf": [
@@ -1193,7 +1200,8 @@ export const manifest: ExportsManifest = {
           "description": "This count is the number of sends past the limit."
         },
         "reason": {
-          "type": "string"
+          "type": "string",
+          "description": "This sentence gives the result with its counts."
         }
       },
       "required": [
@@ -1306,7 +1314,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "format": {
-          "const": "rigor-stops/1"
+          "const": "rigor-stops/1",
+          "description": "The name and the version of the format."
         },
         "seed": {
           "anyOf": [
@@ -1739,10 +1748,12 @@ export const manifest: ExportsManifest = {
           "description": "The time from the end of the window to the first sample up at or after it. When the detection comes after the end of the window, the time counts from the detection. It is absent when no such sample is up."
         },
         "detected": {
-          "$ref": "#/$defs/WindowVerdict"
+          "$ref": "#/$defs/WindowVerdict",
+          "description": "The verdict of the detection time."
         },
         "recovered": {
-          "$ref": "#/$defs/WindowVerdict"
+          "$ref": "#/$defs/WindowVerdict",
+          "description": "The verdict of the recovery time."
         },
         "problems": {
           "type": "array",

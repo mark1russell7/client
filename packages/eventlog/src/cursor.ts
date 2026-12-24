@@ -7,6 +7,7 @@
 
 import { err, ok, type Result } from "@mark1russell7/optional";
 import { isRecord } from "@mark1russell7/optional/read";
+import { decodeBase64Url, encodeBase64Url } from "@mark1russell7/text/base64";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 
 /** The contents of a cursor: the id of the log and a position. Position 0 is the start of the log. */
@@ -18,26 +19,10 @@ export interface CursorValue {
 /** The pattern of a cursor text: base64url with no padding. */
 const CURSOR_TEXT: RegExp = /^[A-Za-z0-9_-]{1,200}$/u;
 
-/**
- * This function gives the base64url form of an ASCII text. The JSON of a cursor is ASCII, because a log id and a
- * position are ASCII. A shared base64url codec is planned in the plain-text home. This function then moves to it.
- */
-function base64url(ascii: string): string {
-  return btoa(ascii).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
-}
-
-/** This function reads a base64url text into an ASCII text, or gives `undefined` for a bad text. */
-function fromBase64url(text: string): string | undefined {
-  try {
-    return atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-  } catch {
-    return undefined;
-  }
-}
-
 /** This function gives the cursor of a position in a log. */
 export function encodeCursor(value: CursorValue): string {
-  return base64url(canonicalJson({ log: value.log, position: value.position }));
+  // A log id and a position are ASCII, so each character of the JSON is one byte.
+  return encodeBase64Url(Uint8Array.from(canonicalJson({ log: value.log, position: value.position }), (character) => character.charCodeAt(0)));
 }
 
 /**
@@ -46,11 +31,11 @@ export function encodeCursor(value: CursorValue): string {
  */
 export function decodeCursor(text: unknown): CursorValue | undefined {
   if (typeof text !== "string" || !CURSOR_TEXT.test(text)) return undefined;
-  const json = fromBase64url(text);
-  if (json === undefined) return undefined;
+  const bytes = decodeBase64Url(text);
+  if (bytes === undefined) return undefined;
   let value: unknown;
   try {
-    value = JSON.parse(json);
+    value = JSON.parse(String.fromCharCode(...bytes));
   } catch {
     return undefined;
   }

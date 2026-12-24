@@ -170,5 +170,40 @@
         }
       }
     }
-  }
+  },
+  "entries": [
+    {
+      "entry": "./warning",
+      "namespace": [
+        "sqlite",
+        "warning"
+      ],
+      "manifest": "src/manifests/warning.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "quietSqliteWarning": {
+            "exempt": "It changes emitWarning of its own process, and it gives a function that puts the earlier one back. A procedure cannot keep that function for its caller."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./tables",
+      "namespace": [
+        "sqlite",
+        "tableSpecs"
+      ],
+      "manifest": "src/manifests/tables.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    }
+  ]
 }

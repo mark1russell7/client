@@ -4,10 +4,20 @@
     "functions": 10,
     "undescribed": 0
   },
+  "@mark1russell7/text/base64": {
+    "procedures": 5,
+    "functions": 5,
+    "undescribed": 0
+  },
   "@mark1russell7/text/bm25": {
-    "procedures": 2,
-    "functions": 2,
-    "undescribed": 3
+    "procedures": 3,
+    "functions": 3,
+    "undescribed": 0
+  },
+  "@mark1russell7/text/case": {
+    "procedures": 9,
+    "functions": 9,
+    "undescribed": 0
   },
   "@mark1russell7/text/chain": {
     "procedures": 1,
@@ -15,6 +25,11 @@
     "undescribed": 0
   },
   "@mark1russell7/text/class-names": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 0
+  },
+  "@mark1russell7/text/css": {
     "procedures": 1,
     "functions": 1,
     "undescribed": 0
@@ -30,6 +45,11 @@
     "undescribed": 0
   },
   "@mark1russell7/text/html": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 0
+  },
+  "@mark1russell7/text/join": {
     "procedures": 1,
     "functions": 1,
     "undescribed": 0
@@ -69,14 +89,19 @@
     "functions": 1,
     "undescribed": 0
   },
+  "@mark1russell7/text/plural": {
+    "procedures": 1,
+    "functions": 1,
+    "undescribed": 0
+  },
   "@mark1russell7/text/print": {
     "procedures": 0,
     "functions": 1,
     "undescribed": 0
   },
   "@mark1russell7/text/redact": {
-    "procedures": 5,
-    "functions": 5,
+    "procedures": 7,
+    "functions": 7,
     "undescribed": 0
   },
   "@mark1russell7/text/references": {
@@ -99,14 +124,29 @@
     "functions": 1,
     "undescribed": 0
   },
+  "@mark1russell7/text/template": {
+    "procedures": 2,
+    "functions": 2,
+    "undescribed": 0
+  },
   "@mark1russell7/text/typo": {
     "procedures": 3,
     "functions": 3,
+    "undescribed": 0
+  },
+  "@mark1russell7/text/unicode": {
+    "procedures": 1,
+    "functions": 1,
     "undescribed": 0
   },
   "@mark1russell7/text/vector": {
     "procedures": 0,
     "functions": 6,
     "undescribed": 0
+  },
+  "@mark1russell7/text/word-index": {
+    "procedures": 7,
+    "functions": 7,
+    "undescribed": 2
   }
 }

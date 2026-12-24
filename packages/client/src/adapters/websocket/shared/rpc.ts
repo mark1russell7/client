@@ -11,6 +11,7 @@
  * `server-response`), with one value, no stream, no cancel and no signal.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type { Message, Method, ResponseItem } from "../../../client/types.js";
 import type { RequestHandler, ServerRequest } from "../../../server/types.js";
 import type { WebSocketMessage } from "../server/types.js";
@@ -118,7 +119,7 @@ export function errorStatus(error: unknown, items: number): { type: "error"; cod
   return {
     type: "error",
     code: errorCodeOf(error),
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
     // Before, every stream error lost its retryable flag (deep dive TRN-7)
     retryable: retryableOf(error, items),
   };

@@ -78,9 +78,8 @@ const pointsOf = async (name: string = CLIENT_CALL_DURATION): Promise<Array<Read
 
 /** The count and the sum of each point of the client histogram after the last collection */
 const valuesOf = async (): Promise<Array<{ count: number; sum: number | undefined }>> => {
-  const { resourceMetrics } = await capture.metricReader.collect();
-  const found = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics).filter((metric) => metric.descriptor.name === CLIENT_CALL_DURATION);
-  return found.flatMap((metric) => metric.dataPoints.map((point) => point.value as { count: number; sum?: number }).map(({ count, sum }) => ({ count, sum })));
+  const found = (await capture.metricPoints()).filter((point) => point.name === CLIENT_CALL_DURATION);
+  return found.map((point) => point.value as { count: number; sum?: number }).map(({ count, sum }) => ({ count, sum }));
 };
 
 describe("the metric of a try of a client", () => {
@@ -199,14 +198,11 @@ describe("the metric of a try of a client", () => {
         );
         for (let call = 0; call < outcomes.length; call++) await client.call(READ, {}).catch(() => undefined);
         const counted = new Map<string, number>();
-        const { resourceMetrics } = await capture.metricReader.collect();
-        for (const metric of resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics)) {
-          if (metric.descriptor.name !== CLIENT_CALL_DURATION) continue;
-          for (const point of metric.dataPoints) {
-            const status = String(point.attributes["rpc.status_code"]);
-            expect(point.attributes["error.type"]).toBe(status === "OK" ? undefined : status);
-            counted.set(status, (counted.get(status) ?? 0) + (point.value as { count: number }).count);
-          }
+        for (const point of await capture.metricPoints()) {
+          if (point.name !== CLIENT_CALL_DURATION) continue;
+          const status = String(point.attributes["rpc.status_code"]);
+          expect(point.attributes["error.type"]).toBe(status === "OK" ? undefined : status);
+          counted.set(status, (counted.get(status) ?? 0) + (point.value as { count: number }).count);
         }
         const expected = new Map<string, number>();
         for (const status of outcomes.map((each) => (each === "thrown" ? "TypeError" : each))) expected.set(status, (expected.get(status) ?? 0) + 1);

@@ -7,6 +7,7 @@
  * (`WIRE-PROTOCOL.md`). A `null` value of an optional object field counts as no value.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import type { WebSocketMessage } from "../server/types.js";
 
 /** The outcome of the check: the frame, or the reason of the refusal and the `id` for the answer. */
@@ -16,10 +17,6 @@ export type FrameCheck =
 
 /** The optional fields that hold a JSON object when they have a value. */
 const OBJECT_FIELDS = ["metadata", "status", "error", "stream"] as const;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isAbsent(value: unknown): boolean {
   return value === undefined || value === null;

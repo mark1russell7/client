@@ -69,7 +69,7 @@ describe("@procedures/conventions", () => {
 
   it("refuses, under a file root, each procedure whose input can name a file outside the root", () => {
     const refused = conventionsModule.procedures.filter((procedure) => (procedure.metadata as { fsRoot?: { refuse?: string } }).fsRoot?.refuse !== undefined);
-    expect(refused.map(({ path }) => path.at(-1)).sort()).toEqual(["globFolders", "isServerPackage", "packageFolders", "repositoryIsPublic", "runChecks", "runFix"]);
+    expect(refused.map(({ path }) => path.at(-1)).sort()).toEqual(["globFolders", "isServerPackage", "packageFolders", "reportFolders", "repositoryIsPublic", "runChecks", "runFix"]);
   });
 
   it("refuses an input that does not match the schema", async () => {
@@ -87,8 +87,19 @@ describe("@procedures/conventions", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 142 procedures, 19 exemptions", () => {
-    expect(conventionsModule.procedures).toHaveLength(142);
+  it("gives the raw loops of a source text, and the breaks of the loops with no valid marker", async () => {
+    const text = 'const note = "setInterval(";\nsetInterval(() => poll(), 1000);\n';
+    const today = "2026-01-02";
+    expect(home.rawLoops(text)).toEqual([{ line: 2, kind: "interval" }]);
+    expect(await call("rawLoops", { text })).toEqual(asJson(home.rawLoops(text)));
+    expect(home.rawLoopBreaks("src/a.ts", text, today)).toHaveLength(1);
+    expect(await call("rawLoopBreaks", { file: "src/a.ts", text, today })).toEqual(asJson(home.rawLoopBreaks("src/a.ts", text, today)));
+    expect(await call("maskText", { text })).toBe(home.maskText(text));
+    expect(home.maskText(text)).toHaveLength(text.length);
+  });
+
+  it("keeps each procedure of the root entry: 145 procedures, 19 exemptions", () => {
+    expect(conventionsManifest.procedures).toHaveLength(145);
     expect(conventionsManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "callPermissionsRule",
       "createContext",

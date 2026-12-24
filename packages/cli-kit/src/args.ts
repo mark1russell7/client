@@ -21,6 +21,7 @@
  *   `errors` list holds the texts of the same records, in the same order.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import {
   convertValue,
   fieldsOf,
@@ -375,7 +376,7 @@ export function parseCommandLine<T extends CommandLike>(
     try {
       return readFile(text.slice(1));
     } catch (error) {
-      const message = `${label}: cannot read ${text.slice(1)}: ${error instanceof Error ? error.message : String(error)}`;
+      const message = `${label}: cannot read ${text.slice(1)}: ${errorMessage(error)}`;
       problems.push(problemOf("FILE_NOT_READ", message, flagOf(label), field));
       return undefined;
     }

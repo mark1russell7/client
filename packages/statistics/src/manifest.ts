@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-statistics 0.2.44, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-statistics 0.2.48, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-statistics",
-  "version": "0.2.44",
+  "version": "0.2.48",
   "entry": ".",
   "namespace": [
     "statistics"
@@ -75,6 +75,10 @@ export const manifest: ExportsManifest = {
         "biasCorrected": {
           "type": "boolean",
           "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
+        },
+        "shrink": {
+          "type": "number",
+          "description": "The factor that moves each run toward the estimate before the interval and the p are read. The default is 1: no change. Since 0.2.46."
         }
       }
     },
@@ -94,16 +98,20 @@ export const manifest: ExportsManifest = {
           "description": "The statistic of all the data."
         },
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval."
         },
         "level": {
-          "type": "number"
+          "type": "number",
+          "description": "The two-sided level of the interval, for example 0.95."
         },
         "runs": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of bootstrap runs."
         },
         "finite": {
           "type": "number",
@@ -189,6 +197,10 @@ export const manifest: ExportsManifest = {
         "biasCorrected": {
           "type": "boolean",
           "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
+        },
+        "shrink": {
+          "type": "number",
+          "description": "The factor that moves each run toward the estimate before the interval and the p are read. The default is 1: no change. Since 0.2.46."
         }
       }
     },
@@ -383,13 +395,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "stated": {
-          "type": "number"
+          "type": "number",
+          "description": "The stated probability of the level."
         },
         "n": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of predictions of the level."
         },
         "hits": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of predictions that came true."
         },
         "rate": {
           "type": "number",
@@ -535,7 +550,8 @@ export const manifest: ExportsManifest = {
           "description": "The number of inputs."
         },
         "ties": {
-          "type": "number"
+          "type": "number",
+          "description": "The inputs whose ratio is 1, within the option `tie`."
         },
         "wins": {
           "type": "number",
@@ -566,14 +582,16 @@ export const manifest: ExportsManifest = {
           "description": "gains / n, with its Wilson interval."
         },
         "gainInterval": {
-          "$ref": "#/$defs/Proportion"
+          "$ref": "#/$defs/Proportion",
+          "description": "The Wilson interval of `gainShare`."
         },
         "dropShare": {
           "type": "number",
           "description": "drops / n, with its Wilson interval."
         },
         "dropInterval": {
-          "$ref": "#/$defs/Proportion"
+          "$ref": "#/$defs/Proportion",
+          "description": "The Wilson interval of `dropShare`."
         }
       },
       "required": [
@@ -806,7 +824,8 @@ export const manifest: ExportsManifest = {
           "description": "The two-sided p: (1 + the flips with a statistic as far from 0 or farther) / (1 + runs)."
         },
         "runs": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of sign flips or shuffles."
         }
       },
       "required": [
@@ -816,14 +835,33 @@ export const manifest: ExportsManifest = {
         "runs"
       ]
     },
+    "CorrelationRatio": {
+      "type": "object",
+      "properties": {
+        "eta2": {
+          "type": "number",
+          "description": "The correlation ratio η²: the part of the variance of the values that lies between the groups, from 0 to 1."
+        },
+        "eps2": {
+          "type": "number",
+          "description": "This field is the bias-corrected form ε² of Kelley (1935)."
+        }
+      },
+      "required": [
+        "eta2",
+        "eps2"
+      ]
+    },
     "CountInterval": {
       "type": "object",
       "properties": {
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The smallest count of the interval."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The largest count of the interval."
         },
         "coverage": {
           "type": "number",
@@ -1064,10 +1102,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "n": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of inputs that are not ties."
         },
         "median": {
-          "type": "number"
+          "type": "number",
+          "description": "The median ratio."
         },
         "p10": {
           "type": "number",
@@ -1153,6 +1193,23 @@ export const manifest: ExportsManifest = {
         "expected"
       ]
     },
+    "Err_SetsReliabilityOverBudget_N": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "err",
+          "description": "The mark of a result with an error."
+        },
+        "error": {
+          "$ref": "#/$defs/SetsReliabilityOverBudget_N",
+          "description": "The error."
+        }
+      },
+      "required": [
+        "tag",
+        "error"
+      ]
+    },
     "FitError": {
       "type": "object",
       "properties": {
@@ -1217,7 +1274,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "verdict": {
-          "$ref": "#/$defs/FoldVerdictKind"
+          "$ref": "#/$defs/FoldVerdictKind",
+          "description": "The verdict: `pass`, `fail` or `no read`."
         },
         "folds": {
           "type": "number",
@@ -1285,10 +1343,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "shape": {
-          "type": "number"
+          "type": "number",
+          "description": "The shape of the law, above 0."
         },
         "mean": {
-          "type": "number"
+          "type": "number",
+          "description": "The mean of the rates."
         }
       },
       "required": [
@@ -1309,14 +1369,38 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "GapReading": {
+      "type": "object",
+      "properties": {
+        "gaps": {
+          "type": "number",
+          "description": "The count of the gaps: one less than the count of the times."
+        },
+        "least": {
+          "type": "number",
+          "description": "The shortest gap."
+        },
+        "under": {
+          "type": "number",
+          "description": "The count of the gaps that are shorter than the limit. A gap equal to the limit is not short."
+        }
+      },
+      "required": [
+        "gaps",
+        "least",
+        "under"
+      ]
+    },
     "Glicko2Game": {
       "type": "object",
       "properties": {
         "rating": {
-          "type": "number"
+          "type": "number",
+          "description": "The rating of the opponent."
         },
         "rd": {
-          "type": "number"
+          "type": "number",
+          "description": "The rating deviation of the opponent."
         },
         "score": {
           "type": "number",
@@ -1346,7 +1430,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "rating": {
-          "type": "number"
+          "type": "number",
+          "description": "The rating, in rating points."
         },
         "rd": {
           "type": "number",
@@ -1421,10 +1506,12 @@ export const manifest: ExportsManifest = {
           "description": "`group` for a law of the fit of the group. `groups` for a group with no event: its mean is its pooled rate toward the law of the groups."
         },
         "shape": {
-          "type": "number"
+          "type": "number",
+          "description": "The shape of the law, above 0."
         },
         "mean": {
-          "type": "number"
+          "type": "number",
+          "description": "The mean of the rates."
         }
       },
       "required": [
@@ -1533,16 +1620,20 @@ export const manifest: ExportsManifest = {
           "description": "The statistic of all the data."
         },
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval."
         },
         "level": {
-          "type": "number"
+          "type": "number",
+          "description": "The two-sided level of the interval, for example 0.95."
         },
         "runs": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of bootstrap runs."
         },
         "finite": {
           "type": "number",
@@ -1690,17 +1781,91 @@ export const manifest: ExportsManifest = {
         "seed"
       ]
     },
+    "LinearHistogram": {
+      "type": "object",
+      "properties": {
+        "lo": {
+          "type": "number",
+          "description": "The low end of the range."
+        },
+        "hi": {
+          "type": "number",
+          "description": "The high end of the range."
+        },
+        "width": {
+          "type": "number",
+          "description": "The width of each part: `(hi - lo) / bins`."
+        },
+        "counts": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The count of the values in each part, from the part at `lo`."
+        },
+        "below": {
+          "type": "number",
+          "description": "The count of the values below `lo` that are not in `counts`. With `clamp`, it is 0."
+        },
+        "above": {
+          "type": "number",
+          "description": "The count of the values above `hi` that are not in `counts`. With `clamp`, it is 0."
+        },
+        "n": {
+          "type": "number",
+          "description": "The count of all the values."
+        }
+      },
+      "required": [
+        "lo",
+        "hi",
+        "width",
+        "counts",
+        "below",
+        "above",
+        "n"
+      ]
+    },
+    "LinearHistogramOptions": {
+      "type": "object",
+      "properties": {
+        "lo": {
+          "type": "number",
+          "description": "The start of the range. It is a finite number."
+        },
+        "hi": {
+          "type": "number",
+          "description": "The end of the range. It is a finite number above `lo`."
+        },
+        "bins": {
+          "type": "number",
+          "description": "The count of the parts. It is a whole number of 1 or more."
+        },
+        "clamp": {
+          "type": "boolean",
+          "description": "With true, a value below `lo` counts in the first part, and a value above `hi` counts in the last part. The default is false."
+        }
+      },
+      "required": [
+        "lo",
+        "hi",
+        "bins"
+      ]
+    },
     "LogNormalLaw": {
       "type": "object",
       "properties": {
         "meanLog": {
-          "type": "number"
+          "type": "number",
+          "description": "The mean of the logs of the values."
         },
         "sdLog": {
-          "type": "number"
+          "type": "number",
+          "description": "The standard deviation of the logs of the values."
         },
         "n": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of values of the fit."
         }
       },
       "required": [
@@ -1729,17 +1894,20 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "mean": {
-          "type": "number"
+          "type": "number",
+          "description": "The mean of the values."
         },
         "half": {
           "type": "number",
           "description": "The half width: `t * sd / sqrt(n)`."
         },
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval."
         },
         "level": {
           "type": "number",
@@ -1768,10 +1936,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval."
         },
         "rank": {
           "type": "number",
@@ -1828,7 +1998,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "median": {
-          "type": "number"
+          "type": "number",
+          "description": "The median of the sample."
         },
         "mad": {
           "type": "number",
@@ -1906,7 +2077,8 @@ export const manifest: ExportsManifest = {
           "description": "The number of values."
         },
         "mean": {
-          "type": "number"
+          "type": "number",
+          "description": "The mean of the values."
         },
         "sd": {
           "type": "number",
@@ -1917,14 +2089,16 @@ export const manifest: ExportsManifest = {
           "description": "k times the standard deviation."
         },
         "margin": {
-          "type": "number"
+          "type": "number",
+          "description": "The smallest difference that counts, from the options."
         },
         "threshold": {
           "type": "number",
           "description": "The larger of `spread` and `margin`. The absolute mean must be above it."
         },
         "state": {
-          "$ref": "#/$defs/NoiseState"
+          "$ref": "#/$defs/NoiseState",
+          "description": "The verdict: a gain, a loss, noise, or values with no spread."
         }
       },
       "required": [
@@ -1935,6 +2109,45 @@ export const manifest: ExportsManifest = {
         "margin",
         "threshold",
         "state"
+      ]
+    },
+    "NormalMode": {
+      "type": "object",
+      "properties": {
+        "share": {
+          "type": "number",
+          "description": "The share of the values in the mode, from 0 to 1."
+        },
+        "mean": {
+          "type": "number",
+          "description": "The mean of the mode."
+        },
+        "sd": {
+          "type": "number",
+          "description": "The standard deviation of the mode."
+        }
+      },
+      "required": [
+        "share",
+        "mean",
+        "sd"
+      ]
+    },
+    "Ok_SetsReliability_N": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok",
+          "description": "The mark of a result with a value."
+        },
+        "value": {
+          "$ref": "#/$defs/SetsReliability_N",
+          "description": "The value."
+        }
+      },
+      "required": [
+        "tag",
+        "value"
       ]
     },
     "OptionFloorOptions": {
@@ -2273,7 +2486,8 @@ export const manifest: ExportsManifest = {
           "description": "The two-sided p: (1 + the flips with a statistic as far from 0 or farther) / (1 + runs)."
         },
         "runs": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of sign flips or shuffles."
         }
       },
       "required": [
@@ -2308,10 +2522,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval."
         },
         "rank": {
           "type": "number",
@@ -2333,10 +2549,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval, from 0 to 1."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval, from 0 to 1."
         }
       },
       "required": [
@@ -2374,6 +2592,56 @@ export const manifest: ExportsManifest = {
         "lowRank",
         "highRank",
         "coverage"
+      ]
+    },
+    "QuantileOptions": {
+      "type": "object",
+      "properties": {
+        "nan": {
+          "enum": [
+            "omit",
+            "propagate",
+            "raise"
+          ],
+          "description": "This policy tells what a NaN in the list does. The default is `\"raise\"`."
+        }
+      }
+    },
+    "QuantileSummary": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "number",
+          "description": "The smallest value."
+        },
+        "p25": {
+          "type": "number",
+          "description": "The 0.25 quantile."
+        },
+        "median": {
+          "type": "number",
+          "description": "The 0.5 quantile."
+        },
+        "p75": {
+          "type": "number",
+          "description": "The 0.75 quantile."
+        },
+        "p90": {
+          "type": "number",
+          "description": "The 0.9 quantile."
+        },
+        "max": {
+          "type": "number",
+          "description": "The largest value."
+        }
+      },
+      "required": [
+        "min",
+        "p25",
+        "median",
+        "p75",
+        "p90",
+        "max"
       ]
     },
     "Question": {
@@ -2431,7 +2699,8 @@ export const manifest: ExportsManifest = {
           "description": "The count of readings"
         },
         "state": {
-          "$ref": "#/$defs/RatchetState"
+          "$ref": "#/$defs/RatchetState",
+          "description": "The verdict on the newest readings."
         },
         "value": {
           "type": "number",
@@ -2544,7 +2813,8 @@ export const manifest: ExportsManifest = {
           "description": "The index of the newest reading of the window that set the level"
         },
         "level": {
-          "type": "number"
+          "type": "number",
+          "description": "The level from that reading."
         },
         "band": {
           "type": "number",
@@ -2555,6 +2825,23 @@ export const manifest: ExportsManifest = {
         "at",
         "level",
         "band"
+      ]
+    },
+    "RateInterval": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number",
+          "description": "The low end of the interval."
+        },
+        "high": {
+          "type": "number",
+          "description": "The high end of the interval."
+        }
+      },
+      "required": [
+        "low",
+        "high"
       ]
     },
     "RateUnit": {
@@ -2755,6 +3042,31 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "RecallStratum": {
+      "type": "object",
+      "properties": {
+        "population": {
+          "type": "number",
+          "description": "The count of the items of the stratum in the population."
+        },
+        "sample": {
+          "type": "number",
+          "description": "The count of the labeled items of the stratum. It is 1 or more, and not more than `population`."
+        },
+        "found": {
+          "type": "number",
+          "description": "The count of the labeled items that are positive and that the detector found."
+        },
+        "missed": {
+          "type": "number",
+          "description": "The count of the labeled items that are positive and that the detector missed."
+        }
+      },
+      "required": [
+        "population",
+        "sample"
+      ]
+    },
     "ReliabilityBin": {
       "type": "object",
       "properties": {
@@ -2826,7 +3138,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the point."
         },
         "at": {
           "$ref": "#/$defs/ResponseValue",
@@ -2857,13 +3170,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "value": {
-          "type": "number"
+          "type": "number",
+          "description": "The fitted value."
         },
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the band."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the band."
         },
         "nearest": {
           "type": "number",
@@ -2889,13 +3205,16 @@ export const manifest: ExportsManifest = {
           "description": "The value of the varied dimension."
         },
         "value": {
-          "type": "number"
+          "type": "number",
+          "description": "The fitted value."
         },
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the band."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the band."
         },
         "nearest": {
           "type": "number",
@@ -2918,22 +3237,26 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "schema": {
-          "const": "response-records/1"
+          "const": "response-records/1",
+          "description": "The name and the version of the format."
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the record."
         },
         "dimensions": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseDimension"
-          }
+          },
+          "description": "The dimensions that the points vary."
         },
         "measures": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseMeasure"
-          }
+          },
+          "description": "The measures that the points have."
         },
         "reasons": {
           "type": "array",
@@ -2946,7 +3269,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponsePoint"
-          }
+          },
+          "description": "The measured points."
         }
       },
       "required": [
@@ -3342,31 +3666,37 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseModel"
-          }
+          },
+          "description": "The fitted models, one for each measure."
         },
         "folds": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseFold"
-          }
+          },
+          "description": "The folds of the cross-validation, each with its held-out points and its errors."
         },
         "schema": {
-          "const": "response-records/1"
+          "const": "response-records/1",
+          "description": "The name and the version of the format."
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the record."
         },
         "dimensions": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseDimension"
-          }
+          },
+          "description": "The dimensions that the points vary."
         },
         "measures": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseMeasure"
-          }
+          },
+          "description": "The measures that the points have."
         },
         "reasons": {
           "type": "array",
@@ -3379,7 +3709,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponsePoint"
-          }
+          },
+          "description": "The measured points."
         }
       },
       "required": [
@@ -3396,10 +3727,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "measure": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the measure."
         },
         "vary": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the dimension that changes."
         },
         "held": {
           "type": "object",
@@ -3413,13 +3746,15 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseCurvePoint"
-          }
+          },
+          "description": "The fitted places of the curve, in the order of the dimension."
         },
         "points": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseSlicePoint"
-          }
+          },
+          "description": "The measured points that match the held values."
         },
         "absent": {
           "type": "array",
@@ -3429,7 +3764,8 @@ export const manifest: ExportsManifest = {
           "description": "The points that match the held values and have no value of the measure, each with its reason."
         },
         "error": {
-          "$ref": "#/$defs/ResponseHeldOutError"
+          "$ref": "#/$defs/ResponseHeldOutError",
+          "description": "The held-out error of the model of the measure."
         },
         "clipped": {
           "type": "number",
@@ -3483,14 +3819,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the point."
         },
         "at": {
           "$ref": "#/$defs/ResponseValue",
           "description": "The value of the varied dimension."
         },
         "value": {
-          "type": "number"
+          "type": "number",
+          "description": "The measured value."
         },
         "group": {
           "type": "string"
@@ -3506,7 +3844,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "measure": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the measure."
         },
         "vary": {
           "type": "array",
@@ -3519,7 +3858,8 @@ export const manifest: ExportsManifest = {
             }
           ],
           "minItems": 2,
-          "maxItems": 2
+          "maxItems": 2,
+          "description": "The ids of the two dimensions that change: first the dimension of `x`, then the dimension of `y`."
         },
         "held": {
           "type": "object",
@@ -3533,13 +3873,15 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseValue"
-          }
+          },
+          "description": "The values of the first dimension."
         },
         "y": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseValue"
-          }
+          },
+          "description": "The values of the second dimension."
         },
         "cells": {
           "type": "array",
@@ -3555,7 +3897,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseSurfacePoint"
-          }
+          },
+          "description": "The measured points that match the held values."
         },
         "absent": {
           "type": "array",
@@ -3565,7 +3908,8 @@ export const manifest: ExportsManifest = {
           "description": "The points that match the held values and have no value of the measure, each with its reason."
         },
         "error": {
-          "$ref": "#/$defs/ResponseHeldOutError"
+          "$ref": "#/$defs/ResponseHeldOutError",
+          "description": "The held-out error of the model of the measure."
         },
         "clipped": {
           "type": "number",
@@ -3753,6 +4097,16 @@ export const manifest: ExportsManifest = {
       "required": [
         "dimension",
         "levels"
+      ]
+    },
+    "Result_SetsReliability_N_SetsReliabilityOverBudget_N": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_SetsReliabilityOverBudget_N"
+        },
+        {
+          "$ref": "#/$defs/Ok_SetsReliability_N"
+        }
       ]
     },
     "RidgeInput": {
@@ -4025,6 +4379,48 @@ export const manifest: ExportsManifest = {
         "m2"
       ]
     },
+    "SaltelliIndex": {
+      "type": "object",
+      "properties": {
+        "first": {
+          "type": "number",
+          "description": "The first-order index: the estimator of Saltelli (2010)."
+        },
+        "total": {
+          "type": "number",
+          "description": "The total index: the estimator of Jansen (1999)."
+        }
+      },
+      "required": [
+        "first",
+        "total"
+      ]
+    },
+    "SaltelliRow": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number",
+          "description": "The output of the row of A."
+        },
+        "b": {
+          "type": "number",
+          "description": "The output of the row of B."
+        },
+        "ab": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The output of the row of `AB_i` for each factor `i`. Each row has the same factors in the same order."
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "ab"
+      ]
+    },
     "SampleTotalOptions": {
       "type": "object",
       "properties": {
@@ -4084,10 +4480,206 @@ export const manifest: ExportsManifest = {
         "biasCorrected": {
           "type": "boolean",
           "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
+        },
+        "shrink": {
+          "type": "number",
+          "description": "The factor that moves each run toward the estimate before the interval and the p are read. The default is 1: no change. Since 0.2.46."
         }
       },
       "required": [
         "population"
+      ]
+    },
+    "SetsReliabilityOptions": {
+      "type": "object",
+      "properties": {
+        "atLeast": {
+          "type": "number",
+          "description": "The fewest sets that work. A whole number from 0. The default is 1."
+        },
+        "maxSteps": {
+          "type": "number",
+          "description": "The largest count of steps. A step is one subproblem of the factoring, or one comparison of two sets. The default is 1000000."
+        }
+      }
+    },
+    "SetsReliabilityOverBudget_N": {
+      "type": "object",
+      "properties": {
+        "low": {},
+        "high": {},
+        "open": {
+          "type": "number",
+          "description": "The count of the open subproblems."
+        },
+        "steps": {
+          "type": "number",
+          "description": "The count of the steps. It is equal to `maxSteps`."
+        }
+      },
+      "required": [
+        "open",
+        "steps"
+      ]
+    },
+    "SetsReliabilityRing_N": {
+      "type": "object",
+      "properties": {
+        "zero": {},
+        "one": {},
+        "add": {
+          "type": "object",
+          "description": "One call of a pure procedure, as data, for the function (a: N, b: N) => N. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "a",
+              "b"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "sub": {
+          "type": "object",
+          "description": "One call of a pure procedure, as data, for the function (a: N, b: N) => N. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "a",
+              "b"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "mul": {
+          "type": "object",
+          "description": "One call of a pure procedure, as data, for the function (a: N, b: N) => N. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "a",
+              "b"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "compare": {
+          "type": "object",
+          "description": "The order of `a` and `b`: below 0, 0 or above 0. It is `NaN` when they have no order.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "a",
+              "b"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "required": [
+        "add",
+        "sub",
+        "mul",
+        "compare"
+      ]
+    },
+    "SetsReliability_N": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "description": "The chance that at least `atLeast` sets work."
+        },
+        "importance": {
+          "type": "array",
+          "items": {},
+          "description": "The Birnbaum importance of each part, by index: the value when the part works, minus the value when it fails."
+        },
+        "steps": {
+          "type": "number",
+          "description": "The count of the steps."
+        }
+      },
+      "required": [
+        "importance",
+        "steps"
       ]
     },
     "SignFlipOptions": {
@@ -4301,35 +4893,71 @@ export const manifest: ExportsManifest = {
         "methods"
       ]
     },
+    "StratifiedRecall": {
+      "type": "object",
+      "properties": {
+        "recall": {
+          "type": "number",
+          "description": "The estimate `found / (found + missed)`. It is `undefined` when the sample has no positive item."
+        },
+        "found": {
+          "type": "number",
+          "description": "The estimated count of the positive items of the population that the detector found."
+        },
+        "missed": {
+          "type": "number",
+          "description": "The estimated count of the positive items of the population that the detector missed."
+        },
+        "low": {
+          "type": "number",
+          "description": "The low end of the interval, from 0 to 1."
+        },
+        "high": {
+          "type": "number",
+          "description": "The high end of the interval, from 0 to 1."
+        }
+      },
+      "required": [
+        "found",
+        "missed",
+        "low",
+        "high"
+      ]
+    },
     "Summary": {
       "type": "object",
       "properties": {
         "n": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of values."
         },
         "mean": {
-          "type": "number"
+          "type": "number",
+          "description": "The mean of the values."
         },
         "sd": {
           "type": "number",
           "description": "The sample standard deviation, or NaN for one value."
         },
         "min": {
-          "type": "number"
+          "type": "number",
+          "description": "The smallest value."
         },
         "q1": {
           "type": "number",
           "description": "The 0.25 quantile."
         },
         "median": {
-          "type": "number"
+          "type": "number",
+          "description": "The median: the 0.5 quantile."
         },
         "q3": {
           "type": "number",
           "description": "The 0.75 quantile."
         },
         "max": {
-          "type": "number"
+          "type": "number",
+          "description": "The largest value."
         },
         "iqr": {
           "type": "number",
@@ -4352,13 +4980,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval."
         },
         "chance": {
-          "type": "number"
+          "type": "number",
+          "description": "The chance of the curve at the time."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval."
         }
       },
       "required": [
@@ -4433,10 +5064,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "from": {
-          "type": "number"
+          "type": "number",
+          "description": "The first time."
         },
         "to": {
-          "type": "number"
+          "type": "number",
+          "description": "The second time."
         },
         "difference": {
           "type": "number",
@@ -4447,10 +5080,12 @@ export const manifest: ExportsManifest = {
           "description": "The Greenwood standard error of `difference`. It includes the covariance of the two chances."
         },
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval of `difference`."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval of `difference`."
         }
       },
       "required": [
@@ -4461,6 +5096,21 @@ export const manifest: ExportsManifest = {
         "low",
         "high"
       ]
+    },
+    "SurvivalQuantileInterval": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number"
+        },
+        "quantile": {
+          "type": "number",
+          "description": "The value of `survivalQuantile`."
+        },
+        "high": {
+          "type": "number"
+        }
+      }
     },
     "SurvivalStep": {
       "type": "object",
@@ -4513,13 +5163,15 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "kind": {
-          "const": "table"
+          "const": "table",
+          "description": "The kind of the model."
         },
         "dimensions": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The ids of the dimensions of the table."
         },
         "conditional": {
           "type": "array",
@@ -4532,7 +5184,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ResponseTableCell"
-          }
+          },
+          "description": "The measured combinations, each with its mean."
         },
         "fallback": {
           "type": "number",
@@ -4810,6 +5463,142 @@ export const manifest: ExportsManifest = {
         "rates"
       ]
     },
+    "TwoModesOptions": {
+      "type": "object",
+      "properties": {
+        "minShare": {
+          "type": "number",
+          "description": "The smallest share of a mode. A smaller group is a tail and not a mode. The default is 0.1."
+        },
+        "minSeparation": {
+          "type": "number",
+          "description": "The smallest separation of the modes. The default is 2."
+        },
+        "minGain": {
+          "type": "number",
+          "description": "The smallest held-out gain in natural logarithms. The default is `Math.log(20)`: the held-out values are 20 times more likely under two modes."
+        },
+        "minSd": {
+          "type": "number",
+          "description": "The smallest standard deviation of a mode. The default is 5 % of the standard deviation of all values. Without a floor, a mode on two equal values has no limit of its density. Give at least the step of the values for rounded values."
+        },
+        "background": {
+          "type": "number",
+          "description": "The share of the values that belong to no mode, from 0 to 0.2. These stray values follow a normal law with 3 times the spread of all values. Without it, one stray value can decide the held-out score of a law, or take a mode for itself. The default is 0.02."
+        }
+      }
+    },
+    "TwoModesTest": {
+      "type": "object",
+      "properties": {
+        "twoModes": {
+          "type": "boolean",
+          "description": "The value is `true` when the gain, the shares and the separation all reach their limits."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The reason of the result, in one sentence."
+        },
+        "gain": {
+          "type": "number",
+          "description": "The held-out log likelihood of two modes minus that of the best one-mode law."
+        },
+        "bestOneMode": {
+          "enum": [
+            "Student t",
+            "normal",
+            "shifted log-normal",
+            "uniform"
+          ],
+          "description": "The one-mode law with the best held-out score."
+        },
+        "scores": {
+          "type": "object",
+          "properties": {
+            "uniform": {
+              "type": "number"
+            },
+            "normal": {
+              "type": "number"
+            },
+            "shifted log-normal": {
+              "type": "number"
+            },
+            "Student t": {
+              "type": "number"
+            },
+            "two modes": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "uniform",
+            "normal",
+            "shifted log-normal",
+            "Student t",
+            "two modes"
+          ],
+          "description": "The held-out log likelihood of each law."
+        },
+        "fit": {
+          "$ref": "#/$defs/TwoNormals",
+          "description": "The fit of two normal laws to all values."
+        }
+      },
+      "required": [
+        "twoModes",
+        "reason",
+        "gain",
+        "bestOneMode",
+        "scores",
+        "fit"
+      ]
+    },
+    "TwoNormals": {
+      "type": "object",
+      "properties": {
+        "lower": {
+          "$ref": "#/$defs/NormalMode",
+          "description": "The mode with the smaller mean."
+        },
+        "upper": {
+          "$ref": "#/$defs/NormalMode",
+          "description": "The mode with the larger mean."
+        },
+        "cut": {
+          "type": "number",
+          "description": "The value between the two means where a value has the same chance for each mode. A value above it is in the upper mode."
+        },
+        "separation": {
+          "type": "number",
+          "description": "The distance of the means over the root of the mean of the two variances. The sum of two equal modes has two peaks above 2."
+        },
+        "logLikelihood": {
+          "type": "number",
+          "description": "The log-likelihood of the values under the fit."
+        }
+      },
+      "required": [
+        "lower",
+        "upper",
+        "cut",
+        "separation",
+        "logLikelihood"
+      ]
+    },
+    "TwoNormalsOptions": {
+      "type": "object",
+      "properties": {
+        "minSd": {
+          "type": "number",
+          "description": "The smallest standard deviation of a mode. The default is 5 % of the standard deviation of all values. Without a floor, a mode on two equal values has no limit of its density. Give at least the step of the values for rounded values."
+        },
+        "background": {
+          "type": "number",
+          "description": "The share of the values that belong to no mode, from 0 to 0.2. These stray values follow a normal law with 3 times the spread of all values. Without it, one stray value can decide the held-out score of a law, or take a mode for itself. The default is 0.02."
+        }
+      }
+    },
     "TwoSamplePermutationOptions": {
       "type": "object",
       "properties": {
@@ -4889,7 +5678,8 @@ export const manifest: ExportsManifest = {
           "description": "The two-sided p: (1 + the flips with a statistic as far from 0 or farther) / (1 + runs)."
         },
         "runs": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of sign flips or shuffles."
         }
       },
       "required": [
@@ -4907,13 +5697,16 @@ export const manifest: ExportsManifest = {
           "description": "The estimate of the total of the population: `S * C(n, r) / C(m, r)`, with `S` the total of the sample."
         },
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval of the total."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval of the total."
         },
         "level": {
-          "type": "number"
+          "type": "number",
+          "description": "The two-sided level of the interval, for example 0.95."
         },
         "method": {
           "enum": [
@@ -4962,10 +5755,12 @@ export const manifest: ExportsManifest = {
           "description": "The U-statistic: the mean of the kernel over the sets of `r` units of the sample."
         },
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval of the mean."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval of the mean."
         }
       },
       "required": [
@@ -5772,6 +6567,10 @@ export const manifest: ExportsManifest = {
                 "type": "boolean",
                 "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
               },
+              "shrink": {
+                "type": "number",
+                "description": "The factor that moves each run toward the estimate before the interval and the p are read. The default is 1: no change. Since 0.2.46."
+              },
               "intercept": {
                 "type": "boolean",
                 "description": "When true, the fit adds an intercept as coefficient 0. The default is true."
@@ -5890,6 +6689,51 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Interval"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bootstrapMedianDifference",
+      "path": [
+        "statistics",
+        "bootstrapMedianDifference"
+      ],
+      "description": "A bootstrap interval of the difference `median(a) - median(b)` of two independent samples. Since 0.2.46. It is `bootstrapTwo` with the option `shrink` at `medianDifferenceShrink`, so its coverage is near the level. Your own `shrink` replaces that factor, and `shrink: 1` gives the plain percentile interval. The draws are the draws of `bootstrapTwo` with the same seed.",
+      "params": [
+        "a",
+        "b",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "b": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/BootstrapOptions"
+          }
+        },
+        "required": [
+          "a",
+          "b"
         ],
         "additionalProperties": false
       },
@@ -6109,6 +6953,10 @@ export const manifest: ExportsManifest = {
               "biasCorrected": {
                 "type": "boolean",
                 "description": "The bias correction of Efron (1981). The default is false: the percentile interval. Since 0.2.41."
+              },
+              "shrink": {
+                "type": "number",
+                "description": "The factor that moves each run toward the estimate before the interval and the p are read. The default is 1: no change. Since 0.2.46."
               },
               "intercept": {
                 "type": "boolean",
@@ -6788,6 +7636,50 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "correlationRatio",
+      "path": [
+        "statistics",
+        "correlationRatio"
+      ],
+      "description": "This function gives the correlation ratio of the values with their group labels, and its bias-corrected form. It tells how much of the spread of the values the group explains, for example the option of one stage of a config.",
+      "params": [
+        "values",
+        "labels"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The values, all finite. There is one value or more."
+          },
+          "labels": {
+            "type": "array",
+            "items": {},
+            "description": "The group of each value, in the order of the values. Two labels are the same group when they are `===`."
+          }
+        },
+        "required": [
+          "values",
+          "labels"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/CorrelationRatio"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "coverageMinSample",
       "path": [
         "statistics",
@@ -7459,7 +8351,8 @@ export const manifest: ExportsManifest = {
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/ResponseFold"
-                }
+                },
+                "description": "The folds of the cross-validation, each with its held-out points and its errors."
               }
             },
             "required": [
@@ -7604,6 +8497,44 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "gapReading",
+      "path": [
+        "statistics",
+        "gapReading"
+      ],
+      "description": "This function reads the gaps between the times of a list. It sorts a copy of the times from the smallest to the largest, and takes the difference of each two next times. It gives the count of the gaps, the shortest gap and the count of the gaps that are shorter than `limit`. Two equal times make a gap of 0. The function throws a RangeError for fewer than 2 times, for a time that is not finite, and for a limit that is NaN.",
+      "params": [
+        "times",
+        "limit"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "times",
+          "limit"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/GapReading"
       },
       "effects": {
         "reads": [],
@@ -7792,7 +8723,8 @@ export const manifest: ExportsManifest = {
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/ResponseFold"
-                }
+                },
+                "description": "The folds of the cross-validation, each with its held-out points and its errors."
               }
             },
             "required": [
@@ -8315,6 +9247,45 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "linearHistogram",
+      "path": [
+        "statistics",
+        "linearHistogram"
+      ],
+      "description": "This function gives the linear histogram of the values of a list or another iterable. It throws a RangeError for a bad range or a bad count of parts. It also throws a RangeError for a value that is not a finite number.",
+      "params": [
+        "values",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "x-procedures-codec": "iterable"
+          },
+          "options": {
+            "$ref": "#/$defs/LinearHistogramOptions"
+          }
+        },
+        "required": [
+          "values",
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/LinearHistogram"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "logLoss",
       "path": [
         "statistics",
@@ -8658,10 +9629,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "low": {
-            "type": "number"
+            "type": "number",
+            "description": "The low end of the interval of the minimum."
           },
           "high": {
-            "type": "number"
+            "type": "number",
+            "description": "The high end of the interval of the minimum."
           }
         },
         "required": [
@@ -9321,7 +10294,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Proportion"
+        "$ref": "#/$defs/RateInterval"
       },
       "effects": {
         "reads": [],
@@ -9621,11 +10594,12 @@ export const manifest: ExportsManifest = {
         "statistics",
         "quantile"
       ],
-      "description": "The `p` quantile of a list.",
+      "description": "The `p` quantile of a list. A NaN in the list throws a RangeError, or the option `nan` gives its policy. An empty list and a `p` outside 0 to 1 throw with each policy.",
       "params": [
         "values",
         "p",
-        "method"
+        "method",
+        "options"
       ],
       "input": {
         "type": "object",
@@ -9645,6 +10619,9 @@ export const manifest: ExportsManifest = {
               "linear",
               "nearest-rank"
             ]
+          },
+          "options": {
+            "$ref": "#/$defs/QuantileOptions"
           }
         },
         "required": [
@@ -9777,6 +10754,47 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "quantileSummary",
+      "path": [
+        "statistics",
+        "quantileSummary"
+      ],
+      "description": "This function gives the quantile summary of a list: min, p25, median, p75, p90 and max. The default method is the nearest rank, so each number is a value of the list, and a count stays a whole number. With this method the median of a list of an even length is the lower of the two middle values. Use `method: \"linear\"` for the numbers of `summarize`. The function throws a RangeError for an empty list.",
+      "params": [
+        "values",
+        "method"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "method": {
+            "enum": [
+              "higher",
+              "linear",
+              "nearest-rank"
+            ]
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/QuantileSummary"
       },
       "effects": {
         "reads": [],
@@ -10084,7 +11102,8 @@ export const manifest: ExportsManifest = {
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/ResponseDimension"
-                }
+                },
+                "description": "The dimensions that the points vary."
               }
             },
             "required": [
@@ -10364,6 +11383,43 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "saltelliIndices",
+      "path": [
+        "statistics",
+        "saltelliIndices"
+      ],
+      "description": "This function gives the first-order and the total Sobol index of each factor from the outputs of a Saltelli design. It uses the same estimators as `sobolIndices`, but it needs no model: the caller gives the outputs.",
+      "params": [
+        "rows"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SaltelliRow"
+            },
+            "description": "The outputs of each row, all finite. There is one row or more, and each row has the same number of factors."
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/SaltelliIndex"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "sampleTotalInterval",
       "path": [
         "statistics",
@@ -10512,6 +11568,64 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/RatingModelChoice"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "setsReliability",
+      "path": [
+        "statistics",
+        "setsReliability"
+      ],
+      "description": "This function gives the chance that at least `atLeast` of the sets work. A set works when each of its parts works. Each part works or fails alone, with its chance in `chances`. Two sets can share parts, so they can fail together.",
+      "params": [
+        "sets",
+        "chances",
+        "ring",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "sets": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "description": "The indices of the parts of each set, in any order."
+          },
+          "chances": {
+            "type": "array",
+            "items": {},
+            "description": "The chance that each part works, from zero to one of the ring."
+          },
+          "ring": {
+            "$ref": "#/$defs/SetsReliabilityRing_N",
+            "description": "The arithmetic of the chances."
+          },
+          "options": {
+            "$ref": "#/$defs/SetsReliabilityOptions",
+            "description": "The count of the sets and the budget."
+          }
+        },
+        "required": [
+          "sets",
+          "chances",
+          "ring"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_SetsReliability_N_SetsReliabilityOverBudget_N"
+      },
+      "generics": [
+        "N"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -10742,13 +11856,15 @@ export const manifest: ExportsManifest = {
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/ResponseDimension"
-                }
+                },
+                "description": "The dimensions that the points vary."
               },
               "models": {
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/ResponseModel"
-                }
+                },
+                "description": "The fitted models, one for each measure."
               }
             },
             "required": [
@@ -10855,6 +11971,52 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "splitAtSteps",
+      "path": [
+        "statistics",
+        "splitAtSteps"
+      ],
+      "description": "This function sorts a copy of the values and starts a new cluster at each step that is larger than `step`. A step is the next value divided by the value before it, minus 1. Thus 0.1 is a step of 10 %. A step equal to `step` is in the cluster.",
+      "params": [
+        "values",
+        "step"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The values, each a finite number more than 0. The order is free"
+          },
+          "step": {
+            "type": "number",
+            "description": "The largest step in a cluster, a finite number of 0 or more"
+          }
+        },
+        "required": [
+          "values",
+          "step"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "splitHoldout",
       "path": [
         "statistics",
@@ -10941,6 +12103,45 @@ export const manifest: ExportsManifest = {
       "generics": [
         "U"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "stratifiedRecall",
+      "path": [
+        "statistics",
+        "stratifiedRecall"
+      ],
+      "description": "This function gives the recall of a population from a labeled sample with strata, and its interval. Use it when each stratum has its own rate of labels. An example is many labels near the threshold and few labels far below it.",
+      "params": [
+        "strata",
+        "z"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "strata": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RecallStratum"
+            },
+            "description": "The strata. They do not overlap, and together they hold each item of the population that can be positive."
+          },
+          "z": {
+            "type": "number",
+            "description": "The z of the interval. The default is `Z95`."
+          }
+        },
+        "required": [
+          "strata"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/StratifiedRecall"
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -11457,7 +12658,7 @@ export const manifest: ExportsManifest = {
         "statistics",
         "survivalQuantile"
       ],
-      "description": "This function gives the `p` quantile of a curve: the earliest time at which the chance is `p` or less. The comparison has a tolerance of `1e-12`, so that a float error of a product does not move the quantile. The median is the quantile 0.5. When the curve does not get to `p`, the function gives `undefined`: no read.",
+      "description": "This function gives the quantile of a curve at the chance `p`: the earliest time at which the chance is `p` or less. Thus the median of the times is the chance 0.5, and the p90 of the times is the chance 0.1. The comparison has a tolerance of `1e-12`, so that a float error of a product does not move the quantile. The median is the quantile 0.5. When the curve does not get to `p`, the function gives `undefined`: no read.",
       "params": [
         "curve",
         "p"
@@ -11487,6 +12688,48 @@ export const manifest: ExportsManifest = {
             "type": "null"
           }
         ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "survivalQuantileInterval",
+      "path": [
+        "statistics",
+        "survivalQuantileInterval"
+      ],
+      "description": "This function gives the interval of the `p` quantile of a curve, the set of Brookmeyer and Crowley (1982). The set has each time at which the interval of the chance (`survivalBand`) holds `p`.",
+      "params": [
+        "curve",
+        "p",
+        "z"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "curve": {
+            "$ref": "#/$defs/SurvivalCurve",
+            "description": "The curve, for example of `kaplanMeier`"
+          },
+          "p": {
+            "type": "number",
+            "description": "The chance, more than 0 and less than 1. The median is 0.5"
+          },
+          "z": {
+            "type": "number",
+            "description": "The normal quantile of the level. The default `Z95` gives a 95% interval"
+          }
+        },
+        "required": [
+          "curve",
+          "p"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SurvivalQuantileInterval"
       },
       "effects": {
         "reads": [],
@@ -11702,6 +12945,49 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "timeWeightedMean",
+      "path": [
+        "statistics",
+        "timeWeightedMean"
+      ],
+      "description": "This function gives the mean over time of a level from its readings, for example a gauge of memory. The level goes on a straight line between two readings. Thus each reading has the weight of the time around it. Many readings in a short time do not pull the mean. A missing reading does not move the mean of a steady level.",
+      "params": [
+        "times",
+        "values"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The time of each reading, in time order."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The value of each reading, in the same order."
+          }
+        },
+        "required": [
+          "times",
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "totalCalibration",
       "path": [
         "statistics",
@@ -11728,6 +13014,85 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/TotalCalibration"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "twoModesTest",
+      "path": [
+        "statistics",
+        "twoModesTest"
+      ],
+      "description": "This function tells if a sample has two modes or one wide law. The values come in groups, for example the jobs of a gate.",
+      "params": [
+        "groups",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "description": "The values of each group: 3 groups or more, with 4 values or more outside each group"
+          },
+          "options": {
+            "$ref": "#/$defs/TwoModesOptions"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/TwoModesTest"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "twoNormals",
+      "path": [
+        "statistics",
+        "twoNormals"
+      ],
+      "description": "This function fits two normal laws to a sample by the highest likelihood (the EM algorithm). It starts from five splits of the sorted values and gives the best end, so it uses no random numbers. The fit always gives two modes: `twoModesTest` tells if they are real.",
+      "params": [
+        "values",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The values, 4 or more, that are not all equal"
+          },
+          "options": {
+            "$ref": "#/$defs/TwoNormalsOptions"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/TwoNormals"
       },
       "effects": {
         "reads": [],
@@ -12049,6 +13414,11 @@ export const manifest: ExportsManifest = {
       "detail": "model: an object with the method design"
     },
     {
+      "name": "crossedEffects",
+      "reason": "output-not-json",
+      "detail": "predict: a function"
+    },
+    {
       "name": "fitSeparable",
       "reason": "input-not-json",
       "detail": "model: an object with the method design"
@@ -12071,7 +13441,7 @@ export const manifest: ExportsManifest = {
   ],
   "others": {
     "classes": [],
-    "values": 30,
-    "types": 196
+    "values": 32,
+    "types": 223
   }
 };

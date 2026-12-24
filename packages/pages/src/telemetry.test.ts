@@ -90,21 +90,8 @@ const durationCounts = async (): Promise<Map<string, number>> => (await countsOf
 
 /** The counts of some histograms from one collection. A collection takes the points, so a second one has none. */
 async function countsOf(...names: readonly string[]): Promise<Map<string, number>[]> {
-  const { resourceMetrics } = await capture.metricReader.collect();
-  return names.map((name) => pointCounts(resourceMetrics, name));
-}
-
-function pointCounts(resourceMetrics: Awaited<ReturnType<typeof capture.metricReader.collect>>["resourceMetrics"], name: string): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const scope of resourceMetrics.scopeMetrics) {
-    for (const metric of scope.metrics) {
-      if (metric.descriptor.name !== name) continue;
-      for (const point of metric.dataPoints as readonly { attributes: Record<string, unknown>; value: unknown }[]) {
-        counts.set(keyOf(point.attributes), (point.value as { count: number }).count);
-      }
-    }
-  }
-  return counts;
+  const points = await capture.metricPoints();
+  return names.map((name) => new Map(points.filter((point) => point.name === name).map(({ attributes, value }) => [keyOf(attributes), (value as { count: number }).count])));
 }
 
 const keyOf = (attributes: Record<string, unknown>): string => JSON.stringify(attributes, Object.keys(attributes).sort());

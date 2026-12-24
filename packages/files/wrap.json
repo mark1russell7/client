@@ -88,5 +88,21 @@
         }
       }
     }
-  }
+  },
+  "entries": [
+    {
+      "entry": "./archive",
+      "namespace": [
+        "files",
+        "archive"
+      ],
+      "manifest": "src/manifests/archive.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    }
+  ]
 }

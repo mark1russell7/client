@@ -15,6 +15,7 @@
  * The functions here read no file. The entry `./wraps` adds the reads and the writes.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import type { ExportsOverlay } from "./generate.js";
 import type { ExportProcedure, ExportsManifest } from "./types.js";
 
@@ -280,10 +281,6 @@ function followed(schema: Readonly<Record<string, unknown>>, defs: ExportsManife
   }
 }
 
-function isSchema(value: unknown): value is Readonly<Record<string, unknown>> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 /**
  * The output fields with no description, as `<function>.<field>`, in the order of the manifest.
  *
@@ -300,9 +297,9 @@ export function undescribedOutputFields(manifest: {
   for (const procedure of manifest.procedures) {
     const { end } = followed(procedure.output, manifest.$defs);
     const properties = end["properties"];
-    if (!isSchema(properties)) continue;
+    if (!isRecord(properties)) continue;
     for (const [field, schema] of Object.entries(properties)) {
-      if (!isSchema(schema) || !followed(schema, manifest.$defs).described) fields.push(`${procedure.name}.${field}`);
+      if (!isRecord(schema) || !followed(schema, manifest.$defs).described) fields.push(`${procedure.name}.${field}`);
     }
   }
   return fields;

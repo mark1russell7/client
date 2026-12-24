@@ -5,24 +5,32 @@
  */
 
 import { readFileSync } from "node:fs";
-import { bm25Index, bm25Rank, type Bm25Index } from "@mark1russell7/text/bm25";
+import { base64Size, decodeBase64, decodeBase64Url, encodeBase64, encodeBase64Url } from "@mark1russell7/text/base64";
+import { bm25Index, bm25Rank, bm25RankTerms, type Bm25Index } from "@mark1russell7/text/bm25";
+import { camelCase, caseWords, kebabCase, lowerFirst, pascalCase, sentenceCase, snakeCase, titleCase, upperFirst } from "@mark1russell7/text/case";
 import { errorChain } from "@mark1russell7/text/chain";
 import { classNames } from "@mark1russell7/text/class-names";
+import { cssColor } from "@mark1russell7/text/css";
 import { agoOf, durationOf, listOf } from "@mark1russell7/text/english";
 import { sStem } from "@mark1russell7/text/english-search";
 import { scanHtml } from "@mark1russell7/text/html";
+import { joinPresent } from "@mark1russell7/text/join";
 import { pad, textLength, truncate } from "@mark1russell7/text/length";
 import { textLinks } from "@mark1russell7/text/links";
 import { compareCodePoints, compareCodeUnits } from "@mark1russell7/text/order";
 import { partsAt, partsOf } from "@mark1russell7/text/parts";
 import { findPassage, passageKey, splitPassages } from "@mark1russell7/text/passage";
 import { plainText } from "@mark1russell7/text/plain-text";
-import { findSecretShapes, findSecretShapesInValue, isSecretName, redactSecrets, redactSecretShapes } from "@mark1russell7/text/redact";
+import { pluralOf } from "@mark1russell7/text/plural";
+import { findHomeFolders, findSecretShapes, findSecretShapesInValue, isSecretName, redactHomeFolders, redactSecrets, redactSecretShapes } from "@mark1russell7/text/redact";
 import { decodeReferences } from "@mark1russell7/text/references";
 import { cosineSimilarity, inverseDocumentFrequency, matchKey, rankDocuments, rankerOf, searchWords, termVector } from "@mark1russell7/text/search";
 import { escapeShell } from "@mark1russell7/text/shell";
 import { foldSpace } from "@mark1russell7/text/space";
+import { fillTemplate, templateVariables } from "@mark1russell7/text/template";
 import { editDistance, typoEdits, typoSearch } from "@mark1russell7/text/typo";
+import { utf8Size } from "@mark1russell7/text/unicode";
+import { markRanges, searchTerms, snippetOf, termsIn, textWords, wordAgrees, wordCounts } from "@mark1russell7/text/word-index";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanKind } from "@opentelemetry/api";
@@ -47,19 +55,45 @@ const HTML = `<p>Fish &amp; <a href="/x">chips</a></p>`;
 /** A text with the shape of a token of a known service. It is no token, and the file does not hold it in one piece. */
 const TOKEN = `${"ghp"}_${"aB3".repeat(12)}`;
 const CORPUS = [["boil", "water", "boil"], ["cook", "rice"], ["water", "filter"]];
+const TEMPLATE = "Hello {{ name }}, {{ place }}";
+/** Bytes whose base64 form differs from its base64url form. */
+const BYTES = [251, 255, 0, 7];
+/** A text with the home folder of a user. The file does not hold the path in one piece. */
+const HOME = `at ${["", "home", "reader", "notes.md"].join("/")}:3`;
 const IDF = inverseDocumentFrequency(CORPUS);
 
 /** One call of each procedure: the input, and the value of the function of the home. */
 const CASES: Readonly<Record<string, readonly [input: unknown, value: unknown]>> = {
+  // Bytes are a list of numbers in JSON
+  "base64.base64Size": [{ text: "+/8AB w==" }, base64Size("+/8AB w==")],
+  "base64.decodeBase64": [{ text: encodeBase64(Uint8Array.from(BYTES)) }, [...(decodeBase64(encodeBase64(Uint8Array.from(BYTES))) ?? [])]],
+  "base64.decodeBase64Url": [{ text: encodeBase64Url(Uint8Array.from(BYTES)) }, [...(decodeBase64Url(encodeBase64Url(Uint8Array.from(BYTES))) ?? [])]],
+  "base64.encodeBase64": [{ bytes: BYTES }, encodeBase64(Uint8Array.from(BYTES))],
+  "base64.encodeBase64Url": [{ bytes: BYTES }, encodeBase64Url(Uint8Array.from(BYTES))],
   "bm25.bm25Index": [{ corpus: CORPUS, options: { k1: 1.5 } }, bm25Index(CORPUS, { k1: 1.5 })],
+  "bm25.bm25RankTerms": [
+    { index: bm25Index(CORPUS), terms: [[{ word: "wat", weight: 1 }]], options: { prefix: { min: 3 } } },
+    bm25RankTerms(bm25Index(CORPUS), [[{ word: "wat", weight: 1 }]], { prefix: { min: 3 } }),
+  ],
   "bm25.bm25Rank": [{ index: bm25Index(CORPUS), query: ["water"] }, bm25Rank(bm25Index(CORPUS), ["water"])],
+  "case.camelCase": [{ name: "parseHTTPReply" }, camelCase("parseHTTPReply")],
+  "case.caseWords": [{ name: "parseHTTPReply" }, caseWords("parseHTTPReply")],
+  "case.kebabCase": [{ name: "parseHTTPReply" }, kebabCase("parseHTTPReply")],
+  "case.pascalCase": [{ name: "parseHTTPReply" }, pascalCase("parseHTTPReply")],
+  "case.sentenceCase": [{ name: "parseHTTPReply" }, sentenceCase("parseHTTPReply")],
+  "case.snakeCase": [{ name: "parseHTTPReply" }, snakeCase("parseHTTPReply")],
+  "case.titleCase": [{ name: "parseHTTPReply" }, titleCase("parseHTTPReply")],
+  "case.lowerFirst": [{ text: "Water" }, lowerFirst("Water")],
+  "case.upperFirst": [{ text: "water" }, upperFirst("water")],
   "chain.errorChain": [{ error: "no such file" }, errorChain("no such file")],
   "classNames.classNames": [{ parts: ["card", false, null, "open"] }, classNames("card", false, null, "open")],
+  "css.cssColor": [{ value: "red" }, cssColor("red")],
   "english.agoOf": [{ then: 0, now: 7_200_000 }, agoOf(0, 7_200_000)],
   "english.durationOf": [{ ms: 93_000 }, durationOf(93_000)],
   "english.listOf": [{ parts: ["a", "b", "c"], options: { conjunction: "or" } }, listOf(["a", "b", "c"], { conjunction: "or" })],
   "englishSearch.sStem": [{ word: "queries" }, sStem("queries")],
   "html.scanHtml": [{ html: HTML }, scanHtml(HTML)],
+  "join.joinPresent": [{ parts: ["a", null, false, "b"], separator: ", " }, joinPresent(["a", null, false, "b"], ", ")],
   "length.pad": [{ text: "ab", width: 5, options: { side: "start", fill: "." } }, pad("ab", 5, { side: "start", fill: "." })],
   "length.textLength": [{ text: "a👍🏽", unit: "grapheme" }, textLength("a👍🏽", "grapheme")],
   "length.truncate": [{ text: "one two three", max: 8, options: { boundary: "word" } }, truncate("one two three", 8, { boundary: "word" })],
@@ -74,9 +108,12 @@ const CASES: Readonly<Record<string, readonly [input: unknown, value: unknown]>>
   "passage.passageKey": [{ text: "The  “Water”" }, passageKey("The  “Water”")],
   "passage.splitPassages": [{ text: "One two.\n\nThree four five.", options: { maxWords: 2 } }, splitPassages("One two.\n\nThree four five.", { maxWords: 2 })],
   "plainText.plainText": [{ html: HTML }, plainText(HTML)],
+  "plural.pluralOf": [{ noun: "query" }, pluralOf("query")],
+  "redact.findHomeFolders": [{ text: HOME }, findHomeFolders(HOME)],
   "redact.findSecretShapes": [{ text: `a ${TOKEN} b` }, findSecretShapes(`a ${TOKEN} b`)],
   "redact.findSecretShapesInValue": [{ value: { list: [TOKEN] } }, findSecretShapesInValue({ list: [TOKEN] })],
   "redact.isSecretName": [{ name: "client_secret" }, isSecretName("client_secret")],
+  "redact.redactHomeFolders": [{ text: HOME }, redactHomeFolders(HOME)],
   "redact.redactSecrets": [
     { text: "GET /?k=a%20b as u:pw", secrets: ["a b", { user: "u", password: "pw" }], options: { mark: "***" } },
     redactSecrets("GET /?k=a%20b as u:pw", ["a b", { user: "u", password: "pw" }], { mark: "***" }),
@@ -93,9 +130,19 @@ const CASES: Readonly<Record<string, readonly [input: unknown, value: unknown]>>
   "search.termVector": [{ words: ["water", "water"], idf: [...IDF] }, [...termVector(["water", "water"], IDF)]],
   "shell.escapeShell": [{ text: "it's $HOME" }, escapeShell("it's $HOME")],
   "space.foldSpace": [{ text: " a \n\t b " }, foldSpace(" a \n\t b ")],
+  "template.fillTemplate": [{ template: TEMPLATE, values: { name: "a", place: "b" } }, fillTemplate(TEMPLATE, { name: "a", place: "b" })],
+  "template.templateVariables": [{ template: TEMPLATE }, templateVariables(TEMPLATE)],
   "typo.editDistance": [{ a: "kitten", b: "sitting" }, editDistance("kitten", "sitting")],
   "typo.typoEdits": [{ word: "generator" }, typoEdits("generator")],
   "typo.typoSearch": [{ query: "generater", text: "the generator" }, typoSearch("generater")("the generator")],
+  "unicode.utf8Size": [{ text: "a👍🏽é" }, utf8Size("a👍🏽é")],
+  "wordIndex.markRanges": [{ text: "Boil the water", terms: ["water"] }, markRanges("Boil the water", ["water"])],
+  "wordIndex.searchTerms": [{ query: "boil the water", max: 2 }, searchTerms("boil the water", 2)],
+  "wordIndex.snippetOf": [{ field: "Boil the water", terms: ["water"] }, snippetOf("Boil the water", ["water"])],
+  "wordIndex.termsIn": [{ text: "Boil the water", terms: ["water", "rice"] }, termsIn("Boil the water", ["water", "rice"])],
+  "wordIndex.textWords": [{ text: "Boil the water" }, textWords("Boil the water")],
+  "wordIndex.wordAgrees": [{ word: "waters", term: "water" }, wordAgrees("waters", "water")],
+  "wordIndex.wordCounts": [{ texts: [{ text: "boil water boil", weight: 2 }] }, [...wordCounts([{ text: "boil water boil", weight: 2 }])]],
 };
 
 describe("the generated procedures of the entries of @mark1russell7/text", () => {
@@ -175,6 +222,17 @@ describe("the generated procedures of the entries of @mark1russell7/text", () =>
     expect(await call("redact.redactSecretShapes", { text: TOKEN })).not.toContain(TOKEN);
     await expect(call("redact.findSecretShapes", { text: "a", shapes: [] })).rejects.toThrow(/shapes/);
     await expect(call("redact.redactSecretShapes", { text: "a", options: { shapes: [] } })).rejects.toThrow(/shapes/);
+  });
+
+  it("gives the bytes of a base64 text back, and no value for a text that is not base64", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.uint8Array({ maxLength: 40 }), async (bytes) => {
+        const text = await call<string>("base64.encodeBase64Url", { bytes: [...bytes] });
+        expect(await call("base64.decodeBase64Url", { text })).toEqual([...bytes]);
+      }),
+      params("base64"),
+    );
+    expect(await call("base64.decodeBase64", { text: "a*" }) ?? undefined).toBeUndefined();
   });
 
   it("refuses an input that is not in the schema", async () => {

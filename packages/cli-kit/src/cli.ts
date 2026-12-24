@@ -17,6 +17,7 @@ import {
   type AnyProcedure,
   type Method,
 } from "@procedures/client";
+import { errorMessage } from "@mark1russell7/text";
 import { findChildren, parseCommandLine, type GlobalFlag, type Globals, type ParseProblem } from "./args.js";
 import { askMissing, canAsk, missingFields, processTerminal, terminalAsker, type Asker, type Terminal } from "./ask.js";
 import { failureOf } from "./failure.js";
@@ -148,11 +149,6 @@ function commandsOf(source: CommandSource): readonly CommandLike[] {
   return "getAll" in source ? source.getAll() : source;
 }
 
-/** This function gives the text of an error. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** This function makes a client in this process over the procedures of a source. */
 function localClient(source: CommandSource): CliClient {
   let registry: ProcedureRegistry;
@@ -275,7 +271,7 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
         try {
           data = JSON.parse(text);
         } catch (error) {
-          fail(`--data needs a JSON object: ${messageOf(error)}`);
+          fail(`--data needs a JSON object: ${errorMessage(error)}`);
           return code;
         }
         if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -358,7 +354,7 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
         fail(`${command} failed: ${failure}`);
       }
     } catch (error) {
-      fail(`Error: ${messageOf(error)}`);
+      fail(`Error: ${errorMessage(error)}`);
     }
     return code;
   };

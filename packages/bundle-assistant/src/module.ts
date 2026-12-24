@@ -80,14 +80,6 @@ export default bundleAssistantModule;
 export const mcpNamespaces: readonly string[] = ["exif", "geo", "ics", "mail", "weather"];
 
 /**
- * The generated procedures of `geo` that are tools, but have a field with no description.
- * `geo.distanceKm` replaces the deprecated `geo.distance`, so a host can move to it before the
- * removal. Its fields `a` and `b` have no text in the home. When the home gives the text, the key
- * leaves this list, and the list goes.
- */
-const geoToolsWithoutText: ReadonlySet<string> = new Set(["geo.distanceKm"]);
-
-/**
  * The procedures of those namespaces that are not tools (see the comment of this file). The
  * generated procedures of `geo` with a field that has no description come from `geoManifest`.
  * Thus a new function of the home with no text is not a tool.
@@ -103,7 +95,7 @@ export const mcpExclude: readonly string[] = [
   "geo.parseGeometry",
   "geo.parseGeoJson",
   "geo.lineReference",
-  ...proceduresWithoutText(geoManifest).filter((key) => !geoToolsWithoutText.has(key)),
+  ...proceduresWithoutText(geoManifest),
 ];
 
 /**

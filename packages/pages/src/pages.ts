@@ -42,6 +42,7 @@ import { keyToPath, resolveIn, type ProcedureContext } from "@procedures/client"
 import { subjectOf as accessSubjectOf, type AccessSubject } from "@procedures/access";
 import type { WorkspaceModel } from "@procedures/access/workspaces";
 import { findMediaRefs, type MediaHolder } from "@procedures/media";
+import { formatPointer, isRecord } from "@mark1russell7/optional/read";
 import { cutRows, drawBlock, readBinding, rowCount, type BudgetClock, type DrawHost } from "./draw.js";
 import { PROCEDURE_SOURCE } from "./expose.js";
 import { drawLimits, type DrawLimits } from "./limits.js";
@@ -204,9 +205,6 @@ export type PagesDrawOutput =
       readonly at: string;
     }
   | PageRefusal;
-
-/** This function tells if a value is a record of fields. */
-const isFields = (value: unknown): value is Fields => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** This function gives the answer of a refused call. */
 const refused = (code: PageRefusalCode, problems: readonly PageProblem[], head?: number): PageRefusal => ({ ok: false, code, problems, ...(head === undefined ? {} : { head }) });
@@ -485,7 +483,7 @@ async function decideProposal(
 function stateProblems(value: PageValue, state: Fields): PageProblem[] {
   const out: PageProblem[] = [];
   for (const [key, given] of Object.entries(state)) {
-    const at = `/state/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
+    const at = formatPointer(["state", key]);
     const field = Object.hasOwn(value.state, key) ? value.state[key] : undefined;
     if (field === undefined) out.push({ pointer: at, words: "the page has no state field with this name" });
     else out.push(...schemaProblems(field.schema, given, at));
@@ -519,7 +517,7 @@ async function runPageAction(host: PagesHost, value: PageValue, action: NonNulla
 
   const { procedure, input, into } = run.value;
   const at = `/actions/${value.actions.findIndex((item) => item.id === action.id)}/command`;
-  if (!isFields(input)) return fail("REFUSED", [{ pointer: `${at}/call/value`, words: "expected a record as the input of the call" }]);
+  if (!isRecord(input)) return fail("REFUSED", [{ pointer: `${at}/call/value`, words: "expected a record as the input of the call" }]);
   const request: SourceRequest = { kind: PROCEDURE_SOURCE, name: procedure, args: input };
   const limits = limitsOf(host);
   let output: unknown;

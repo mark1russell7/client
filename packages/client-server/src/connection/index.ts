@@ -15,6 +15,7 @@ import {
 // The Node entry: its WebSocketTransport uses the ws class, so a drop ends the socket at once with
 // terminate(). The peer package runs in Node only.
 import { WebSocketTransport } from "@procedures/client/node";
+import { errorMessage } from "@mark1russell7/text";
 import type {
   TransportType,
   PeerConnection,
@@ -217,7 +218,7 @@ async function discoverProcedures(
     // If discovery fails, return empty procedures
     // The connection is still valid, just no auto-discovery
     log.warn("The discovery of the procedures of a peer failed, so the connection has no list of them", {
-      "exception.message": error instanceof Error ? error.message : String(error),
+      "exception.message": errorMessage(error),
     });
     return {
       peerId: "unknown",

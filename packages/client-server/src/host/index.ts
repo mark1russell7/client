@@ -52,6 +52,7 @@ import {
   type ProcedureServerOptions,
 } from "@procedures/client";
 import { requestCallContext } from "@procedures/client/node";
+import { errorMessage } from "@mark1russell7/text";
 import { httpFace, wsFace, type HostFace, type HostFaceFactory, type HttpFaceOptions, type WsFaceOptions } from "./faces.js";
 import { recordLogger } from "./log-records.js";
 import { callOperations, faceHandler, httpTracker, operationOfCall } from "./tracking.js";
@@ -333,11 +334,6 @@ function collectionOf(value: CollectionStorage<unknown> | HostCollection): HostC
   return typeof (value as CollectionStorage<unknown>).get === "function" ? { storage: value as CollectionStorage<unknown> } : (value as HostCollection);
 }
 
-/** The text of an error. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** The operations of a storage as a dependency: a read can go again, a write cannot. */
 const STORAGE_OPERATIONS: Readonly<Record<string, Operation>> = Object.freeze({ read: { idempotent: true }, write: { idempotent: false } });
 
@@ -509,7 +505,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
         try {
           await transport.start(signal, lifecycle, part);
         } catch (error) {
-          throw new Error(`The ${what} server cannot listen on ${host}:${listener.port}: ${messageOf(error)}`, { cause: error });
+          throw new Error(`The ${what} server cannot listen on ${host}:${listener.port}: ${errorMessage(error)}`, { cause: error });
         }
       },
       stopIntake: () => transport.stopIntake(),

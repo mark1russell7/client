@@ -13,7 +13,7 @@
  */
 
 import type { ProcedureContext } from "@procedures/client";
-import { encodeBase64 } from "./base64.js";
+import { encodeBase64 } from "@mark1russell7/text/base64";
 import { MediaStoreError, type ReadableMediaStore } from "./media-store.js";
 import { storedText, type MediaTexts } from "./media-text.js";
 import { mediaRefAt, type MediaRef } from "./reference.js";

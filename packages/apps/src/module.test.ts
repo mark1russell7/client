@@ -263,9 +263,9 @@ describe("telemetry", () => {
     expect(own[0]!.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);
 
     const points = await capture.metricPoints();
-    expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.check" } });
-    expect(points).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "unknown-power" } });
-    expect(points).toContainEqual({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "unknown-shape" } });
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.check" } }));
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "unknown-power" } }));
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "unknown-shape" } }));
   });
 
   it("counts the versions of a stream as one problem wrong-shape", async () => {
@@ -275,7 +275,7 @@ describe("telemetry", () => {
     expect(own.map((span) => span.name)).toEqual(["apps.check"]);
     expect(own[0]!.attributes).toMatchObject({ "apps.ok": false, "apps.problem.count": 1 });
     const problems = (await capture.metricPoints()).filter((point) => point.name === APPS_PROBLEMS_METRIC);
-    expect(problems).toEqual([{ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "wrong-shape" } }]);
+    expect(problems).toEqual([{ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.check", "apps.problem.code": "wrong-shape" }, type: "sum", value: 1 }]);
   });
 
   it("counts each problem of the code parts by its code, with no value of the code parts in a signal", async () => {
@@ -299,7 +299,7 @@ describe("telemetry", () => {
     expect(own[0]!.attributes["error.type"]).toBe("INVALID_MANIFEST");
 
     const points = await capture.metricPoints();
-    expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.describe", "error.type": "INVALID_MANIFEST" } });
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.describe", "error.type": "INVALID_MANIFEST" } }));
 
     const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === APPS_SCOPE);
     expect(records).toHaveLength(1);
@@ -333,9 +333,9 @@ describe("telemetry", () => {
     expect(own[0]!.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);
 
     const points = await capture.metricPoints();
-    expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.ofArtifact" } });
-    expect(points).toContainEqual({ name: APPS_GAPS_METRIC, attributes: { "rpc.method": "apps.ofArtifact", "apps.gap.code": "missing" } });
-    expect(points).toContainEqual({ name: APPS_GAPS_METRIC, attributes: { "rpc.method": "apps.ofArtifact", "apps.gap.code": "no-place" } });
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.ofArtifact" } }));
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_GAPS_METRIC, attributes: { "rpc.method": "apps.ofArtifact", "apps.gap.code": "missing" } }));
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_GAPS_METRIC, attributes: { "rpc.method": "apps.ofArtifact", "apps.gap.code": "no-place" } }));
   });
 
   it("gives apps.diff and apps.applyChanges a span with counts inside the span of the client, and a duration point", async () => {
@@ -354,16 +354,15 @@ describe("telemetry", () => {
       expect(JSON.stringify(span.attributes)).not.toContain(SECRET);
     }
     const points = await capture.metricPoints();
-    expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.diff" } });
-    expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.applyChanges" } });
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.diff" } }));
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.applyChanges" } }));
   });
 
   it("counts each problem of a manifest with the code manifest, and the problem of the changes with the code change", async () => {
     /** The values of the problem counter after the last collection, by procedure and code. */
     const counts = async (): Promise<Record<string, unknown>> => {
-      const { resourceMetrics } = await capture.metricReader.collect();
-      const own = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics).filter((metric) => metric.descriptor.name === APPS_PROBLEMS_METRIC);
-      return Object.fromEntries(own.flatMap((metric) => metric.dataPoints.map((point) => [`${String(point.attributes["rpc.method"])} ${String(point.attributes["apps.problem.code"])}`, point.value])));
+      const own = (await capture.metricPoints()).filter((point) => point.name === APPS_PROBLEMS_METRIC);
+      return Object.fromEntries(own.map((point) => [`${String(point.attributes["rpc.method"])} ${String(point.attributes["apps.problem.code"])}`, point.value]));
     };
     const twice = { ...APP, access: { ...APP.access, roles: [{ name: "owner" }, { name: "owner" }] } };
     await client.call(pathToMethod(["apps", "diff"]), { before: APP, after: APP });
@@ -394,7 +393,7 @@ describe("telemetry", () => {
       expect(span.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);
     }
     const points = await capture.metricPoints();
-    for (const method of ["apps.families", "apps.rightsOfCall"]) expect(points).toContainEqual({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": method } });
+    for (const method of ["apps.families", "apps.rightsOfCall"]) expect(points).toContainEqual(expect.objectContaining({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": method } }));
   });
 
   it("puts no value of the manifest in a span, a point or a log record", async () => {

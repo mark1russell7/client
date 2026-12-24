@@ -182,8 +182,7 @@ afterAll(async () => {
 async function signals() {
   const spans = (await capture.spans()).filter(({ instrumentationScope }) => instrumentationScope.name === DATASTORE_SCOPE);
   const records = await capture.logRecords();
-  const { resourceMetrics } = await capture.metricReader.collect();
-  const points = resourceMetrics.scopeMetrics.flatMap(({ metrics }) => metrics.flatMap(({ descriptor, dataPoints }) => dataPoints.map(({ attributes }) => ({ name: descriptor.name, attributes }))));
+  const points = (await capture.metricPoints()).map(({ name, attributes }) => ({ name, attributes }));
   const text = JSON.stringify([spans.map(({ name, attributes, events, status, links }) => [name, attributes, events, status, links]), records.map(({ eventName, body, attributes }) => [eventName, body, attributes]), points]);
   await capture.reset();
   return { spans, records, points, text };

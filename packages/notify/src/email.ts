@@ -5,6 +5,8 @@
  * `./email-smtp` sends through an SMTP server, and a test gives a fake. A failure is a value with `ok: false`.
  */
 
+import { errorMessage } from "@mark1russell7/text";
+import { encodeBase64 } from "@mark1russell7/text/base64";
 import { utcText } from "@mark1russell7/algebra/clock";
 
 /** An address and its display name. */
@@ -124,13 +126,6 @@ export function emailProblem(message: EmailMessage): string | undefined {
 
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 
-// A local codec until the entry /base64 of @mark1russell7/text ships: then this moves to it.
-function base64(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
 // 45 bytes give 60 base64 characters, so each encoded word has 72 characters (RFC 2047 sets 75 as the limit).
 const WORD_BYTES = 45;
 
@@ -151,7 +146,7 @@ export function encodeHeaderText(text: string): string {
     }
   }
   if (chunk !== "") words.push(chunk);
-  return words.map((word) => `=?UTF-8?B?${base64(utf8(word))}?=`).join("\r\n ");
+  return words.map((word) => `=?UTF-8?B?${encodeBase64(utf8(word))}?=`).join("\r\n ");
 }
 
 /** This function gives an address with its display name, quoted when the name has special characters. */
@@ -177,7 +172,7 @@ export function emailDate(ms: number): string {
 
 /** This function gives the body: the text with CRLF line ends, as UTF-8 in base64 lines of 76 characters. */
 function body(text: string): string {
-  const encoded = base64(utf8(text.replace(/\r\n|\r|\n/g, "\r\n")));
+  const encoded = encodeBase64(utf8(text.replace(/\r\n|\r|\n/g, "\r\n")));
   const lines: string[] = [];
   for (let at = 0; at < encoded.length; at += 76) lines.push(encoded.slice(at, at + 76));
   return lines.join("\r\n");
@@ -232,7 +227,7 @@ export function emailFailure(error: unknown): EmailFailure {
   const fields = record(error);
   const code = typeof fields?.["code"] === "string" ? fields["code"] : undefined;
   const status = typeof fields?.["responseCode"] === "number" ? fields["responseCode"] : undefined;
-  const text = error instanceof Error ? error.message : String(error);
+  const text = errorMessage(error);
   const failure = (kind: EmailFailureKind): EmailFailure => ({ ok: false, kind, ...(status !== undefined ? { status } : {}), error: text });
   if (code === "EAUTH" || status === 530 || status === 534 || status === 535) return failure("auth");
   if (code === "ETIMEDOUT") return failure("timeout");

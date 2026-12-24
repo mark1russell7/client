@@ -20,6 +20,7 @@
  * ```
  */
 
+import { isPlainObject } from "@mark1russell7/optional/read";
 import type { Metadata } from "./types.js";
 import type { CallEdge } from "../tracing/call-shape.js";
 import type {
@@ -176,17 +177,6 @@ export function mergeContext<T extends object>(
   }
 
   return result;
-}
-
-/**
- * Check if a value is a plain object (not array, null, Date, etc.).
- */
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== "object") {
-    return false;
-  }
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
 }
 
 // =============================================================================

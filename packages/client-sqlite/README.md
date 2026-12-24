@@ -17,10 +17,10 @@ SQLite database operations via client procedures. Execute queries and store stru
 - **Default log database**: Pre-configured logging at `~/logs/cli/cli.db`
 - **A collection storage**: `SqliteStorage` keeps a collection in a SQLite table, with a change log
 
-The package has 18 procedures. Its register entry (`import "@procedures/sqlite/register"`) registers them:
+The package has 33 procedures. Its register entry (`import "@procedures/sqlite/register"`) registers them:
 - **Database**: `sqlite.query`, `sqlite.execute`, `sqlite.tables`, `sqlite.schema`, `sqlite.transaction`, `sqlite.migrate`, `sqlite.backup`
 - **Logs**: `logs.store`, `logs.query`
-- **Generated**: one procedure for each of 9 functions of `@mark1russell7/sqlite`, on database handles. The section [The generated procedures](#the-generated-procedures) gives them.
+- **Generated**: 24 procedures from the functions of `@mark1russell7/sqlite`. Most of them take a database handle. The section [The generated procedures](#the-generated-procedures) gives them.
 
 The register entry also registers `handle.list` and `handle.close` of `@procedures/client`.
 
@@ -515,11 +515,14 @@ const { logs } = await client.exec(
 
 ## The generated procedures
 
-The package has a procedure for each function of `@mark1russell7/sqlite` with JSON inputs and a JSON output. These are 13 of the 26 functions. The generator of `@procedures/compiler` makes them from the types of the library. Thus a procedure cannot drift from its function.
+The package has a procedure for each function of `@mark1russell7/sqlite` with JSON inputs and a JSON output. These are 17 of the 35 functions of its root entry. The generator of `@procedures/compiler` makes them from the types of the library. Thus a procedure cannot drift from its function.
 
 - `sqlite.openDatabase` opens a database and gives a handle, for example `{ "handle": "h_..." }`. The handle is in the scope of the caller.
-- The other 8 procedures take the handle in the input `db`: `sqlite.userVersion`, `sqlite.schemaVersion`, `sqlite.tableColumns`, `sqlite.addMissingColumns`, `sqlite.checkIntegrity`, `sqlite.checkpoint`, `sqlite.snapshot` and `sqlite.clearDatabase`.
+- 8 procedures take only the handle in the input `db` and plain values: `sqlite.userVersion`, `sqlite.schemaVersion`, `sqlite.tableColumns`, `sqlite.addMissingColumns`, `sqlite.checkIntegrity`, `sqlite.checkpoint`, `sqlite.snapshot` and `sqlite.clearDatabase`.
 - `sqlite.ensureProjection` makes a projection again when its version or its source changes. It takes the handle `db` and the SQL text of the projection. It takes no `options.check`.
+- `sqlite.setAutocheckpoint` changes one setting of an open connection.
+- `sqlite.checkIntegrityInBackground` examines a file in a worker thread.
+- `sqlite.statementFacts` and `sqlite.hasNoopCheckpoint` read no file.
 - `sqlite.quarantine` and `sqlite.listRecoveries` work on the files of a broken database, with no handle.
 - `sqlite.sqliteFault` gives the kind and the action of an error. The error is a record with its `message` and its `code` or `errcode`.
 - `handle.list` gives the open handles of the caller. `handle.close` closes a handle and its database. The end of the scope closes each database that is open.
@@ -536,6 +539,10 @@ mark client chain --steps '[
 - Under the root of a host, a relative `path` starts at the root. The host refuses a path outside the root. `:memory:` is not a path.
 - The first call loads `@mark1russell7/sqlite`, as the other procedures do.
 
+`sqlite.warning.isSqliteWarning` tells if a warning of Node.js is the experimental warning of `node:sqlite`. It comes from the entry `/warning` of the library, and it opens no database. `sqliteWarningManifest` gives its schema.
+
+The procedures `sqlite.tableSpecs.*` come from the entry `/tables` of the library. They take tables as data: a spec for each table, and its rows. `tableProblems` checks the rows, `tableText` gives their canonical text, and `tableSql` gives the SQL with the same rules. `sqliteTableSpecsManifest` gives their schemas. The name `sqlite.tables` is the list of the tables of a file.
+
 `sqliteManifest` gives the names, the schemas and the effects of each procedure. The MCP server of `@procedures/bundle-mcp` shows seven of them as tools. `sqlite.clearDatabase` and `sqlite.snapshot` are not tools, because they destroy data. Each MCP session has its own handles, and the end of the session closes them.
 
 ```ts
@@ -551,7 +558,7 @@ await handles.end(); // This closes the database.
 
 ### The functions with no procedure
 
-13 functions have no procedure. The manifest gives the reason for each function:
+18 functions of the root entry have no procedure. The manifest gives the reason for each function:
 
 - A parameter is a function, for example the migrations of `migrate`. A JSON input cannot give a function.
 - The body of `transaction`, `readTransaction` and `syncedTransaction` works on the database. A sub-program takes no connection, so it can do no work there.

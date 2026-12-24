@@ -2,7 +2,7 @@
   "@mark1russell7/geo": {
     "procedures": 77,
     "functions": 83,
-    "undescribed": 32
+    "undescribed": 0
   },
   "@mark1russell7/geo/admin1": {
     "procedures": 2,
@@ -18,5 +18,10 @@
     "procedures": 3,
     "functions": 8,
     "undescribed": 0
+  },
+  "@mark1russell7/geo/shapefile": {
+    "procedures": 8,
+    "functions": 8,
+    "undescribed": 1
   }
 }

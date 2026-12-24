@@ -39,6 +39,7 @@ const value = await outputValue(output);
 ## The functions with no procedure
 
 - `listOptions` gives `ListItem<S>` of its type parameter `S`. That type maps itself at each level of a list option, so the generator finds no end.
+- `saltelliDesign` waits for the library. The field `design` of its result has no description there.
 
 ## Update the manifest
 

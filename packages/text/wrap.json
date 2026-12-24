@@ -218,6 +218,70 @@
         "print"
       ],
       "manifest": "src/manifests/print.ts"
+    },
+    {
+      "entry": "./word-index",
+      "namespace": [
+        "text",
+        "wordIndex"
+      ],
+      "manifest": "src/manifests/word-index.ts"
+    },
+    {
+      "entry": "./join",
+      "namespace": [
+        "text",
+        "join"
+      ],
+      "manifest": "src/manifests/join.ts"
+    },
+    {
+      "entry": "./css",
+      "namespace": [
+        "text",
+        "css"
+      ],
+      "manifest": "src/manifests/css.ts"
+    },
+    {
+      "entry": "./base64",
+      "namespace": [
+        "text",
+        "base64"
+      ],
+      "manifest": "src/manifests/base64.ts"
+    },
+    {
+      "entry": "./template",
+      "namespace": [
+        "text",
+        "template"
+      ],
+      "manifest": "src/manifests/template.ts"
+    },
+    {
+      "entry": "./case",
+      "namespace": [
+        "text",
+        "case"
+      ],
+      "manifest": "src/manifests/case.ts"
+    },
+    {
+      "entry": "./plural",
+      "namespace": [
+        "text",
+        "plural"
+      ],
+      "manifest": "src/manifests/plural.ts"
+    },
+    {
+      "entry": "./unicode",
+      "namespace": [
+        "text",
+        "unicode"
+      ],
+      "manifest": "src/manifests/unicode.ts"
     }
   ]
 }

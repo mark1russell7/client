@@ -20,7 +20,7 @@ A host registers the procedures with `createRegistry(coevalModule)`, or with `im
 | --- | --- | --- |
 | `.` | `coeval` | 110 |
 | `./layers` | `coeval.layers` | 3 |
-| `./query` | `coeval.query` | 18 |
+| `./query` | `coeval.query` | 23 |
 | `./versions` | `coeval.versions` | 21 |
 
 Each procedure has no effects: it reads nothing and writes nothing.
@@ -32,6 +32,7 @@ Each procedure has no effects: it reads nothing and writes nothing.
 | `coeval.parse, .print` | The document of a text, and the text of a document, for the syntax that you give. |
 | `coeval.typeFromSamples, .typeText` | The type of sample values, and the text of a type. |
 | `coeval.query.parseSql, .printSql, .printPipeline` | A query as data, from and to its text forms. No procedure starts a query. |
+| `coeval.query.parseCypher, .checkCypher, .printCypher` | A query as data, from and to Cypher, and the problems of its names against a catalog. |
 | `coeval.versions.decide, .replayAt, .undo` | The versions, the proposals and the edit history of a document. |
 
 - The input is an object with one property for each parameter of the function, by its name.

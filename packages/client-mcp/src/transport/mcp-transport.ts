@@ -39,6 +39,7 @@ import {
   toToolDefinition,
   type McpTool,
 } from "@procedures/mcp";
+import { errorMessage } from "@mark1russell7/text";
 import type { McpServerTransportOptions, McpServerTransportState, McpTextBlock, McpToolContent } from "../types.js";
 import { createStdioTransport } from "./stdio.js";
 import { createSseTransport } from "./sse.js";
@@ -561,7 +562,7 @@ export class McpServerTransport implements ServerTransport {
         };
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       this.log(`Tool ${name} error: ${message}`);
       // The last resort: the error policy of the server applies here too (CLI-80)
       const exposed = lastResortError(this.server, error, serverRequest, { code: "INTERNAL_ERROR", message, retryable: false });
@@ -627,7 +628,7 @@ export class McpServerTransport implements ServerTransport {
         }
       }
     } catch (error) {
-      blocks.push({ type: "text", text: error instanceof Error ? error.message : String(error) });
+      blocks.push({ type: "text", text: errorMessage(error) });
       // The code and the retryable flag of the end travel on each face: a stream that the
       // shutdown cuts ends with UNAVAILABLE (CLI-48). Before the first item, an error without a
       // flag gets the flag of its code (CLI-68).
@@ -831,7 +832,7 @@ export class McpServerTransport implements ServerTransport {
       if (!this.running) return;
       for (const sessionServer of this.sessionServers) sessionServer.sendToolListChanged().catch(() => undefined);
       this.mcpServer.sendToolListChanged().catch((error: unknown) => {
-        this.log(`list_changed failed: ${error instanceof Error ? error.message : String(error)}`);
+        this.log(`list_changed failed: ${errorMessage(error)}`);
       });
     }, 0);
     this.listChangedTimer.unref?.();

@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/typeset 0.8.2, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/typeset 0.8.4, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/typeset",
-  "version": "0.8.2",
+  "version": "0.8.4",
   "entry": "./fonts/inspect",
   "namespace": [
     "typeset",
@@ -20,6 +20,23 @@ export const manifest: ExportsManifest = {
         "standalone",
         "symbol",
         "vowel"
+      ]
+    },
+    "ShapingBudget": {
+      "type": "object",
+      "properties": {
+        "operations": {
+          "type": "number",
+          "description": "The number of nested lookups, and of their subtables and rules that do not match."
+        },
+        "glyphs": {
+          "type": "number",
+          "description": "The number of glyphs that the substitutions can add. A substitution above this number sets `operations` to 0."
+        }
+      },
+      "required": [
+        "operations",
+        "glyphs"
       ]
     }
   },
@@ -142,6 +159,38 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "shapingBudget",
+      "path": [
+        "typeset",
+        "fonts",
+        "inspect",
+        "shapingBudget"
+      ],
+      "description": "This function gives the budget of a text of `length` UTF-16 units. Each unit gives 1024 operations and 64 new glyphs, and each number is at least 16384. HarfBuzz has limits of this kind. A context rule takes one operation for each of its records.",
+      "params": [
+        "length"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "length"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ShapingBudget"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "shapingWords",
       "path": [
         "typeset",
@@ -192,6 +241,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 1,
-    "types": 1
+    "types": 2
   }
 };

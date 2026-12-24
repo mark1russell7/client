@@ -1,5 +1,6 @@
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { applyPatch, type StoragePatch, type StoragePatchOperations } from "@procedures/client/query";
+import { isRecord } from "@mark1russell7/optional/read";
 import type { CollectionStorage } from "../storage/interface.js";
 import { inversePatch, touchedValues } from "./inverse.js";
 
@@ -77,11 +78,6 @@ export class UndoConflictError extends Error {
     this.name = "UndoConflictError";
     this.entry = entry;
   }
-}
-
-/** True for an object that is not an array and not null. */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -172,7 +168,7 @@ export class UndoLog {
       id: change.id,
       ...(inverse === undefined ? { item: change.before ?? null } : { inverse }),
       after: fingerprintOf(after),
-      ...(this.#keepAfter ? { afterValues: inverse === undefined || !isObject(after) ? (after ?? null) : touchedValues(after, change.patch!) } : {}),
+      ...(this.#keepAfter ? { afterValues: inverse === undefined || !isRecord(after) ? (after ?? null) : touchedValues(after, change.patch!) } : {}),
       ...(change.group === undefined ? {} : { group: change.group }),
       at,
       seq,

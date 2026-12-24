@@ -34,7 +34,7 @@ export {
   type StrippedMedia,
 } from "./transfer.js";
 export { addRange, isByteRange, missingRanges, normalizeRanges, planChunks, rangeBytes, type ByteRange } from "./ranges.js";
-export { base64Size, decodeBase64, encodeBase64 } from "./base64.js";
+export { base64Size, decodeBase64, encodeBase64 } from "@mark1russell7/text/base64";
 
 // Media references: the one shape of a stored file in any document, and the read through a holding document.
 export {

@@ -45,6 +45,7 @@
  * ```
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { PURE_EFFECTS, REGISTRY_READ_EFFECTS, withEffects } from "../effects.js";
 import * as z from "zod";
 import { lazySchema } from "../lazy-schema.js";
@@ -319,7 +320,7 @@ function isWriteRefusal(error: unknown, registry: ProcedureRegistryLike): boolea
 /** The error of a row: the code and the message of the error. */
 function traceError(error: unknown): { code?: string; message: string } {
   const code = (error as { code?: unknown } | null | undefined)?.code;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   return typeof code === "string" ? { code, message } : { message };
 }
 

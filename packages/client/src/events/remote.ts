@@ -23,6 +23,7 @@
  * that subscribes stays small.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import type { Message, Method, ResponseItem, Transport } from "../client/types.js";
 import { backoffDelay } from "@mark1russell7/service/backoff";
 import { realClock, type Clock } from "../clock.js";
@@ -293,7 +294,7 @@ function errorOfItem(item: ResponseItem<unknown>): SubscriptionError {
 /** The error of a call that failed in the transport: the connection closed. A resubscribe can repair it. */
 function errorOfFailure(error: unknown): SubscriptionError {
   if (error instanceof SubscriptionError) return error;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   return new SubscriptionError("CONNECTION_CLOSED", message, true);
 }
 

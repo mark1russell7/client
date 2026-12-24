@@ -1,27 +1,45 @@
-// The manifest of @mark1russell7/text 0.0.36, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/text 0.0.49, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/text",
-  "version": "0.0.36",
+  "version": "0.0.49",
   "entry": "./bm25",
   "namespace": [
     "text",
     "bm25"
   ],
   "$defs": {
+    "Bm25Form": {
+      "type": "object",
+      "properties": {
+        "word": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "number",
+          "description": "The factor of the score of the word: a finite number of 0 or more. The default is 1. A synonym usually has less."
+        }
+      },
+      "required": [
+        "word"
+      ]
+    },
     "Bm25Index": {
       "type": "object",
       "properties": {
         "format": {
-          "const": "bm25/1"
+          "const": "bm25/1",
+          "description": "The format of the index: `BM25_FORMAT`."
         },
         "k1": {
-          "type": "number"
+          "type": "number",
+          "description": "The saturation of the count of a term that the index uses."
         },
         "b": {
-          "type": "number"
+          "type": "number",
+          "description": "The effect of the length of a document that the index uses, from 0 to 1."
         },
         "lengths": {
           "type": "array",
@@ -78,6 +96,19 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "Bm25Prefix": {
+      "type": "object",
+      "properties": {
+        "weight": {
+          "type": "number",
+          "description": "The part of its count that a longer word adds: a finite number of 0 or more. The default is 0.5."
+        },
+        "min": {
+          "type": "number",
+          "description": "The least length of a word of the query that agrees with longer words, in code units: an integer of 1 or more. The default is 3."
+        }
+      }
+    },
     "Bm25Score": {
       "type": "object",
       "properties": {
@@ -94,6 +125,15 @@ export const manifest: ExportsManifest = {
         "index",
         "score"
       ]
+    },
+    "Bm25TermOptions": {
+      "type": "object",
+      "properties": {
+        "prefix": {
+          "$ref": "#/$defs/Bm25Prefix",
+          "description": "With this option, a word of the query also agrees with each longer word that starts with it. Thus \"boot\" finds \"bootstrap\"."
+        }
+      }
     }
   },
   "procedures": [
@@ -183,12 +223,64 @@ export const manifest: ExportsManifest = {
         "reads": [],
         "writes": []
       }
+    },
+    {
+      "name": "bm25RankTerms",
+      "path": [
+        "text",
+        "bm25",
+        "bm25RankTerms"
+      ],
+      "description": "This function ranks the documents of a BM25 index for a query of terms with synonyms and starts of words.",
+      "params": [
+        "index",
+        "terms",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "$ref": "#/$defs/Bm25Index",
+            "description": "The index, from `bm25Index` or from a JSON copy of it."
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Bm25Form"
+              }
+            },
+            "description": "The terms of the query."
+          },
+          "options": {
+            "$ref": "#/$defs/Bm25TermOptions",
+            "description": "The option `prefix`. Without it, only the same word agrees."
+          }
+        },
+        "required": [
+          "index",
+          "terms"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Bm25Score"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
     }
   ],
   "exempt": [],
   "others": {
     "classes": [],
     "values": 1,
-    "types": 3
+    "types": 7
   }
 };

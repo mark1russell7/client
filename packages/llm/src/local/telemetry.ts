@@ -8,6 +8,7 @@
  * - No attribute holds a text of the input or the output. An error gives `error.type`: the code of the error, or the name of the error.
  */
 import { metrics, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider, type Span, type SpanKind } from "@opentelemetry/api";
+import { errorMessage } from "@mark1russell7/text";
 import { LlmError } from "../errors.js";
 import { LocalModelError } from "./errors.js";
 
@@ -129,7 +130,7 @@ export async function observed<T>(observation: Observation, run: (note: Note, sp
         span.setStatus({ code: SpanStatusCode.ERROR });
       } else {
         span.recordException(error instanceof Error ? error : String(error));
-        span.setStatus({ code: SpanStatusCode.ERROR, message: error instanceof Error ? error.message : String(error) });
+        span.setStatus({ code: SpanStatusCode.ERROR, message: errorMessage(error) });
       }
       note({ "error.type": errorTypeOf(error) });
       throw error;

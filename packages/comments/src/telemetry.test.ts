@@ -63,9 +63,9 @@ const keyOf = (attributes: Record<string, unknown>): string => JSON.stringify(at
 
 /** The count of the points of the two histograms for each set of attributes. A collection takes the points, so a second one has none. */
 async function counts(): Promise<{ readonly calls: Record<string, number>; readonly host: Record<string, number> }> {
-  const { resourceMetrics } = await capture.metricReader.collect();
+  const all = await capture.metricPoints();
   const of = (name: string): Record<string, number> => {
-    const points = resourceMetrics.scopeMetrics.flatMap(({ metrics }) => metrics.filter(({ descriptor }) => descriptor.name === name)).flatMap(({ dataPoints }) => dataPoints as readonly { attributes: Record<string, unknown>; value: unknown }[]);
+    const points = all.filter((point) => point.name === name);
     return Object.fromEntries(points.map(({ attributes, value }) => [keyOf(attributes), (value as { count: number }).count]));
   };
   return { calls: of(COMMENTS_DURATION), host: of(COMMENTS_HOST_DURATION) };

@@ -9,7 +9,45 @@
     "effects": {
       "reads": [],
       "writes": []
+    },
+    "functions": {
+      "divide": {
+        "exempt": "The fields value and unit of its result have no description in the library. The function gets a procedure when the library describes them."
+      },
+      "multiply": {
+        "exempt": "The fields value and unit of its result have no description in the library. The function gets a procedure when the library describes them."
+      }
     }
   },
-  "pure": true
+  "pure": true,
+  "entries": [
+    {
+      "entry": "./schema",
+      "namespace": [
+        "quantity",
+        "schema"
+      ],
+      "manifest": "src/manifests/schema.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "extentSchema": {
+            "exempt": "The hand-written procedure quantity.schema.extentSchema of this package has this name. It gives the JSON Schema of the Zod schema."
+          },
+          "quantitySchema": {
+            "exempt": "The hand-written procedure quantity.schema.quantitySchema of this package has this name. It gives the JSON Schema of the Zod schema."
+          },
+          "unitSchema": {
+            "exempt": "The hand-written procedure quantity.schema.unitSchema of this package has this name. It gives the JSON Schema of the Zod schema."
+          },
+          "isQuantitySchema": {
+            "exempt": "Its input is a Zod schema, an object with methods. JSON cannot carry it."
+          }
+        }
+      }
+    }
+  ]
 }

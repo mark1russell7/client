@@ -65,6 +65,29 @@ describe("the generated procedures of coeval", () => {
     expect(await call("query.printPipeline", { query: parsed.query })).toBe(query.printPipeline(expected.query));
   });
 
+  it("reads a Cypher text and writes it back, and names the table that a wrong name is near to", async () => {
+    const text = "MATCH (o:orders) WHERE o.price > 3 RETURN o.name LIMIT 5";
+    const expected = query.parseCypher(text);
+    if (!expected.ok) throw new Error("The home refuses the text of the test");
+    expect(await call("query.parseCypher", { text })).toEqual(json({ ...expected, places: [...expected.places] }));
+    const printed = await call<string>("query.printCypher", { query: expected.query });
+    expect(printed).toBe(query.printCypher(expected.query));
+    expect(await call("query.parseCypher", { text: printed })).toMatchObject({ ok: true, query: json(expected.query) });
+    expect(await call("query.parseNamedQuery", { value: json(expected.query) })).toEqual(json(query.parseNamedQuery(expected.query)));
+    expect(await call("query.parseNamedQuery", { value: { format: "none" } })).toMatchObject({ ok: false });
+    expect(await call("query.nearNames", { name: "ordrs", known: ["orders", "people"] })).toEqual(["orders"]);
+    const catalog = {
+      tables: [{ id: "t", name: "orders" }],
+      columns: [{ id: "c1", table: "t", name: "price", type: "number" }, { id: "c2", table: "t", name: "name", type: "text" }],
+      links: [],
+    };
+    for (const one of [text, text.replace("orders", "ordrs")]) {
+      const checked = query.checkCypher(one, catalog);
+      expect(checked.ok).toBe(one === text);
+      expect(await call("query.checkCypher", { text: one, catalog })).toEqual(json(checked.ok ? { ...checked, places: [...checked.places] } : checked));
+    }
+  });
+
   it("keeps the history of an edit", async () => {
     const start = await call("versions.historyOf", { doc: { a: 1 } });
     const edited = await call("versions.recordEdit", { history: start, next: { a: 2 } });

@@ -12,6 +12,8 @@
  * A request holds the credentials in its headers. Do not log a request or its headers.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
+import { encodeBase64 } from "@mark1russell7/text/base64";
 import { type FormulaProfile, type Json, type Plan, type Result, STD_OPS, context, formulaMachine, prepare } from "@mark1russell7/coeval";
 import { type OutputUnit, type Schema, type SchemaDraft, Validator } from "@cfworker/json-schema";
 
@@ -202,7 +204,6 @@ const DECODES: ReadonlySet<string> = new Set(["any", "text", "integer", "count",
 const TOKEN = /^[!#$%&'*+.^_`|~0-9a-z-]+$/;
 const ORIGIN = /^https:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$/;
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isSchema = (value: unknown): boolean => typeof value === "boolean" || isRecord(value);
 const isStatus = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 100 && (value as number) <= 599;
 
@@ -459,7 +460,6 @@ function evaluateTerm(c: Compiled, doc: ApiTerm, names: Readonly<Record<string, 
  * this package is `esnext` only, with no DOM and no Node.js types, so this view gives their types.
  */
 interface WebGlobals {
-  btoa(data: string): string;
   readonly TextEncoder: new () => { encode(text: string): Uint8Array };
   readonly URLSearchParams: new (init: readonly (readonly [string, string])[]) => { toString(): string };
 }
@@ -528,20 +528,13 @@ function jsonBody(c: Compiled, pairs: readonly ApiPair[], names: Readonly<Record
   return JSON.stringify(out);
 }
 
-/** This function gives the base64 of the UTF-8 bytes of a text. */
-function base64(text: string): string {
-  let binary = "";
-  for (const byte of new WEB.TextEncoder().encode(text)) binary += String.fromCharCode(byte);
-  return WEB.btoa(binary);
-}
-
 function authHeader(c: Compiled, auth: ApiAuth, names: Readonly<Record<string, unknown>>): [string, string] {
   switch (auth.scheme) {
     case "basic": {
       const user = needText(c, auth.user, names, "the user of the authentication");
       const password = needText(c, auth.password, names, "the password of the authentication");
       if (user.includes(":")) throw new BuildError("credential", ["The user of the Basic authentication has a colon."]);
-      return ["authorization", `Basic ${base64(`${user}:${password}`)}`];
+      return ["authorization", `Basic ${encodeBase64(new WEB.TextEncoder().encode(`${user}:${password}`))}`];
     }
     case "bearer":
       return ["authorization", `Bearer ${needText(c, auth.token, names, "the token of the authentication")}`];

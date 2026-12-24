@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/typeset 0.8.2, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/typeset 0.8.4, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/typeset",
-  "version": "0.8.2",
+  "version": "0.8.4",
   "entry": "./fonts",
   "namespace": [
     "typeset",

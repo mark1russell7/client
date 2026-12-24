@@ -16,6 +16,10 @@
       "randomOf": {
         "kind": "object-output",
         "reason": "It gives a random object with the method next. The draws of the home take a seed and give their values as data."
+      },
+      "remainderQuantile": {
+        "kind": "object-input",
+        "reason": "Its law is a distribution with the method cdf."
       }
     }
   }
