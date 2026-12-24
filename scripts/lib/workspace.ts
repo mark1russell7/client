@@ -60,8 +60,13 @@ export function workspacePackages(): WorkspacePackage[] {
 
 /** The public packages (not `private`), with the dependencies first: a package comes after the packages it uses. */
 export function publicPackages(): PublicPackage[] {
+  return orderedPackages((manifest) => manifest.private !== true);
+}
+
+/** The packages that `take` accepts, with the dependencies first. */
+export function orderedPackages(take: (manifest: Manifest) => boolean): PublicPackage[] {
   const packages: PublicPackage[] = workspacePackages()
-    .filter(({ manifest }) => manifest.private !== true)
+    .filter(({ manifest }) => take(manifest))
     .map(({ dir, path, manifest }) => ({ dir, path, name: manifest.name as string, version: manifest.version as string, bin: manifest.bin ?? {}, manifest }));
   const byName = new Map(packages.map((p) => [p.name, p]));
   const ordered: PublicPackage[] = [];

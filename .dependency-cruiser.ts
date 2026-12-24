@@ -25,6 +25,7 @@
 import { join } from "node:path";
 import { boundaries, workspacePackages, type Config, type Rule } from "@mark1russell7/boundaries";
 import { bundleRules, readBundleRecord } from "./scripts/lib/bundle-record.ts";
+import { readHeldPackages } from "./scripts/lib/held-packages.ts";
 
 const I9 = "Invariant I9 (Import boundaries) of packages/documentation/ARCHITECTURE.md.";
 
@@ -87,12 +88,15 @@ const CLIENT_RULES: Rule[] = [
 /** The configuration for the repository in the folder `root`. The test gives it a fixture repository. */
 export function config(root: string): Config {
   const packages = workspacePackages(root);
+  const held = readHeldPackages(root);
   const records = packages.flatMap((pkg) => {
     const record = readBundleRecord(join(root, pkg.dir));
     return record === undefined ? [] : [{ pkg, record }];
   });
   return boundaries(root, {
-    apps: "private",
+    // A held package is private only until its first publish. It is a library: a held package can import it.
+    // scripts/check-held-packages.ts keeps it out of the published packages.
+    apps: packages.filter((pkg) => pkg.private && !Object.hasOwn(held, pkg.name)).map(({ name }) => name),
     reference: I9,
     // The packages with a config file of a bundler are the default of the shared rules. The rules of
     // a package with a record are in `forbidden`.
