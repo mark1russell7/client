@@ -14,7 +14,7 @@
  */
 
 import { openDatabase, transaction, type OpenOptions } from "@mark1russell7/sqlite";
-import { CATALOG_PREFIX, type Catalog } from "../catalog/records.js";
+import type { Catalog } from "../catalog/records.js";
 import type { StoreAdapter } from "../contract/adapter.js";
 import type { CapabilityList } from "../contract/capabilities.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
@@ -22,19 +22,28 @@ import { keyFamily } from "../key/family.js";
 import type { Clock } from "../key/memory.js";
 import { sqlAdapter, type SqlDriver } from "../sql/adapter.js";
 import { contractLine, dialectWords, sqlCapabilities } from "../sql/capabilities.js";
-import { followPlan, META_TABLE, metaTable } from "../sql/definitions.js";
 import { sqliteAnswer, sqliteTexts } from "../sql/native/sqlite.js";
 import { runNow, type SqlAnswer, type SqlRecord, type SqlStatement } from "../sql/program.js";
+import { checkedPlan, checkMade, openStored, storedCatalog, tracedCatalog, type ForeignRule, type StoredCatalog, type StoredForm } from "../sql/stored.js";
 import { sqlSchema, type SqlSchema, type SqlTable } from "../sql/tables.js";
 import { SQLITE_DIALECT } from "./dialect.js";
 import { KEY_LINES, KEYS_TABLE, sqliteKeys, type SqliteKeys } from "./keys.js";
-import { BUSY_MS, refuseForeign, sqliteParts } from "./stored.js";
 
 export { META_TABLE } from "../sql/definitions.js";
 export { decodeRow, encodeRow, ID_COLUMN, REST_COLUMN, type SqlColumn, type SqlIndex, type SqlTable } from "../sql/tables.js";
 export { SQLITE_DIALECT } from "./dialect.js";
 export { KEYS_TABLE } from "./keys.js";
-export { readSqliteCatalog, type ReadSqliteCatalogOptions, type StoredSqliteCatalog } from "./stored.js";
+export type { StoredCatalog } from "../sql/stored.js";
+
+/** The time in milliseconds that a call waits for a second process with the same file. */
+const BUSY_MS = 5_000;
+
+/** The statement that names the tables and the views of a file, and the columns of the table of the keys. */
+const FORM: StoredForm = {
+  dialect: SQLITE_DIALECT,
+  names: "SELECT name, (SELECT group_concat(name) FROM pragma_table_info(s.name)) AS columns FROM sqlite_schema AS s WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite~_%' ESCAPE '~' ORDER BY name",
+  own: { [KEYS_TABLE]: "seq,container,key,value,ends" },
+};
 
 /** The capability list of the SQLite adapter. */
 export const SQLITE_CAPABILITIES: CapabilityList = {
@@ -63,7 +72,7 @@ export interface SqliteAdapterOptions {
    * - `use` makes the table follow the catalog. A column that the catalog does not have goes. It is the default.
    * - `refuse` changes nothing, and gives the refusal `FOREIGN_TABLE` at the open and at each change of the catalog.
    */
-  readonly foreign?: "use" | "refuse";
+  readonly foreign?: ForeignRule;
   /**
    * With `readOnly`, the adapter makes no table. A file that does not have the tables of the catalog gives the refusal `OLD_DEFINITIONS`.
    *
@@ -104,13 +113,10 @@ function runnerOf(db: Connection): (statement: SqlStatement) => SqlAnswer {
 
 /**
  * This function makes the file follow the tables of a catalog, in one transaction. A second call with the same tables changes nothing.
- * It makes the plan again in the transaction, because a second process can change the tables before the lock. `check` is a part of each plan.
+ * It makes the plan again in the transaction, because a second process can change the tables before the lock.
  */
-function follow(db: Connection, run: (statement: SqlStatement) => SqlAnswer, schema: SqlSchema, check: (schema: SqlSchema) => void): void {
-  const planOf = () => {
-    check(schema);
-    return runNow(followPlan(SQLITE_DIALECT, schema), run);
-  };
+function follow(db: Connection, run: (statement: SqlStatement) => SqlAnswer, schema: SqlSchema, foreign: ForeignRule): void {
+  const planOf = () => runNow(checkedPlan(FORM, foreign, schema), run);
   if (planOf().steps.length === 0) return;
   // A copy of a table needs the foreign keys off, and SQLite changes that setting only out of a transaction.
   db.exec("PRAGMA foreign_keys = OFF");
@@ -125,16 +131,6 @@ function follow(db: Connection, run: (statement: SqlStatement) => SqlAnswer, sch
   }
 }
 
-/** The refusal of an open for reads only of a file that needs a change. */
-const oldFile = (part: string): DatastoreRefusal => new DatastoreRefusal("OLD_DEFINITIONS", `The file does not have ${part}, and an open for reads only makes no table. Open the file one time for writes`);
-
-/** This function refuses a file for reads only that does not follow the catalog. The tables of the catalog itself can be of an older version. */
-function checkFollows(db: Connection, run: (statement: SqlStatement) => SqlAnswer, { tables, incoming, features }: SqlSchema): void {
-  const own = new Map([...tables].filter(([stored]) => !stored.startsWith(CATALOG_PREFIX)));
-  if (own.size + features.length === 0) return;
-  if (!sqliteParts(db).made.has(META_TABLE) || runNow(followPlan(SQLITE_DIALECT, { tables: own, incoming, features }), run).steps.length > 0) throw oldFile("the tables of the catalog");
-}
-
 /**
  * This function makes an adapter of a SQLite file with the tables of a catalog.
  *
@@ -144,16 +140,13 @@ function checkFollows(db: Connection, run: (statement: SqlStatement) => SqlAnswe
 export function sqliteAdapter({ catalog, path = ":memory:", foreign = "use", open = {}, now = Date.now }: SqliteAdapterOptions): StoreAdapter {
   const db = openDatabase(path, { busyTimeoutMs: BUSY_MS, ...open });
   const run = runnerOf(db);
-  const check = (next: SqlSchema): void => (foreign === "refuse" ? refuseForeign(db, next) : undefined);
   let schema: SqlSchema;
   let keys: SqliteKeys | undefined;
   try {
     schema = sqlSchema(SQLITE_DIALECT, catalog);
-    if (open.readOnly === true) checkFollows(db, run, schema);
-    else {
-      check(schema);
-      run(metaTable(SQLITE_DIALECT));
-      follow(db, run, schema, check);
+    runNow(openStored(FORM, foreign, schema, open.readOnly === true), run);
+    if (open.readOnly !== true) {
+      follow(db, run, schema, foreign);
       keys = sqliteKeys(db, { now });
     }
   } catch (error) {
@@ -162,13 +155,13 @@ export function sqliteAdapter({ catalog, path = ":memory:", foreign = "use", ope
   }
   /** This function gives the keys of the file. A file open for reads only can have no table for them. */
   const keysOf = (): SqliteKeys => {
-    if (keys === undefined && !sqliteParts(db).made.has(KEYS_TABLE)) throw oldFile("the table of the keys");
+    if (keys === undefined) runNow(checkMade(FORM, KEYS_TABLE, "the table of the keys"), run);
     return (keys ??= sqliteKeys(db, { now }));
   };
   const driver: SqlDriver = {
     read: async (program) => runNow(program(), run),
     write: async (program) => transaction(db, () => runNow(program(), run)),
-    follow: async (next) => follow(db, run, next, check),
+    follow: async (next) => follow(db, run, next, foreign),
     ...sqliteTexts(db, (work) => transaction(db, work)),
     close: async () => {
       keys?.close();
@@ -179,4 +172,33 @@ export function sqliteAdapter({ catalog, path = ":memory:", foreign = "use", ope
     ...sqlAdapter({ dialect: SQLITE_DIALECT, driver, schema, capabilities: SQLITE_CAPABILITIES }),
     keySpace: ({ id }) => keyFamily(keysOf().records(id)),
   };
+}
+
+/** The options of `readSqliteCatalog`. */
+export interface ReadSqliteCatalogOptions {
+  /** The path of the file. */
+  readonly path: string;
+  /** The id of the workspace of the catalog. The file does not hold it. */
+  readonly workspace: string;
+  readonly open?: Pick<OpenOptions, "busyTimeoutMs" | "trace">;
+}
+
+/**
+ * This function reads the catalog that a datastore wrote in a SQLite file, and the names of the foreign tables. It opens the file for
+ * reads only, and it writes nothing. A file of an older version has fewer tables of the catalog, and the function reads the tables
+ * that are there. It gives the operation `stored-catalog` in the telemetry.
+ *
+ * @throws DatastoreRefusal with the code `BAD_CATALOG` when the records in the file break a rule of a catalog
+ */
+export function readSqliteCatalog({ path, workspace, open }: ReadSqliteCatalogOptions): Promise<StoredCatalog> {
+  return tracedCatalog(FORM, () => {
+    const db = openDatabase(path, { busyTimeoutMs: BUSY_MS, ...open, readOnly: true, wal: false });
+    try {
+      // One read transaction gives one state of the file to each statement.
+      db.exec("BEGIN");
+      return runNow(storedCatalog(FORM, workspace), runnerOf(db));
+    } finally {
+      db.close();
+    }
+  });
 }

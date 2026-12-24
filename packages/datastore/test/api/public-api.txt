@@ -1056,17 +1056,17 @@ ID_COLUMN: dist/sql/tables.d.ts#ID_COLUMN
 KEYS_TABLE: dist/sqlite/keys.d.ts#KEYS_TABLE
 META_TABLE: dist/sql/definitions.d.ts#META_TABLE
 REST_COLUMN: dist/sql/tables.d.ts#REST_COLUMN
-type ReadSqliteCatalogOptions: dist/sqlite/stored.d.ts#ReadSqliteCatalogOptions
+ReadSqliteCatalogOptions: dist/sqlite/index.d.ts#ReadSqliteCatalogOptions
 SQLITE_CAPABILITIES: dist/sqlite/index.d.ts#SQLITE_CAPABILITIES
 SQLITE_DIALECT: dist/sqlite/dialect.d.ts#SQLITE_DIALECT
 type SqlColumn: dist/sql/tables.d.ts#SqlColumn
 type SqlIndex: dist/sql/tables.d.ts#SqlIndex
 type SqlTable: dist/sql/tables.d.ts#SqlTable
 SqliteAdapterOptions: dist/sqlite/index.d.ts#SqliteAdapterOptions
-type StoredSqliteCatalog: dist/sqlite/stored.d.ts#StoredSqliteCatalog
+type StoredCatalog: dist/sql/stored.d.ts#StoredCatalog
 decodeRow: dist/sql/tables.d.ts#decodeRow
 encodeRow: dist/sql/tables.d.ts#encodeRow
-readSqliteCatalog: dist/sqlite/stored.d.ts#readSqliteCatalog
+readSqliteCatalog: dist/sqlite/index.d.ts#readSqliteCatalog
 sqlTables: dist/sqlite/index.d.ts#sqlTables
 sqliteAdapter: dist/sqlite/index.d.ts#sqliteAdapter
 
@@ -6192,6 +6192,12 @@ export declare const TRANSACTION_TRIES = 8;
 ### dist/sql/server.d.ts#serverDriver
 export declare function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConnection>): Omit<SqlDriver, "watch" | "close">;
 
+### dist/sql/stored.d.ts#StoredCatalog
+export interface StoredCatalog {
+    readonly catalog: Catalog | undefined;
+    readonly foreign: readonly string[];
+}
+
 ### dist/sql/tables.d.ts#ID_COLUMN
 export declare const ID_COLUMN = "_id";
 
@@ -6254,6 +6260,13 @@ export declare function sqlSchema(dialect: SqlDialect, catalog: Catalog): SqlSch
 ### dist/sqlite/dialect.d.ts#SQLITE_DIALECT
 export declare const SQLITE_DIALECT: SqlDialect;
 
+### dist/sqlite/index.d.ts#ReadSqliteCatalogOptions
+export interface ReadSqliteCatalogOptions {
+    readonly path: string;
+    readonly workspace: string;
+    readonly open?: Pick<OpenOptions, "busyTimeoutMs" | "trace">;
+}
+
 ### dist/sqlite/index.d.ts#SQLITE_CAPABILITIES
 export declare const SQLITE_CAPABILITIES: CapabilityList;
 
@@ -6261,10 +6274,13 @@ export declare const SQLITE_CAPABILITIES: CapabilityList;
 export interface SqliteAdapterOptions {
     readonly catalog: Catalog;
     readonly path?: string;
-    readonly foreign?: "use" | "refuse";
+    readonly foreign?: ForeignRule;
     readonly open?: OpenOptions;
     readonly now?: Clock;
 }
+
+### dist/sqlite/index.d.ts#readSqliteCatalog
+export declare function readSqliteCatalog({ path, workspace, open }: ReadSqliteCatalogOptions): Promise<StoredCatalog>;
 
 ### dist/sqlite/index.d.ts#sqlTables
 export declare const sqlTables: (catalog: Catalog) => ReadonlyMap<string, SqlTable>;
@@ -6274,22 +6290,6 @@ export declare function sqliteAdapter({ catalog, path, foreign, open, now }: Sql
 
 ### dist/sqlite/keys.d.ts#KEYS_TABLE
 export declare const KEYS_TABLE = "_datastore_keys";
-
-### dist/sqlite/stored.d.ts#ReadSqliteCatalogOptions
-export interface ReadSqliteCatalogOptions {
-    readonly path: string;
-    readonly workspace: string;
-    readonly open?: Pick<OpenOptions, "busyTimeoutMs" | "trace">;
-}
-
-### dist/sqlite/stored.d.ts#StoredSqliteCatalog
-export interface StoredSqliteCatalog {
-    readonly catalog: Catalog | undefined;
-    readonly foreign: readonly string[];
-}
-
-### dist/sqlite/stored.d.ts#readSqliteCatalog
-export declare function readSqliteCatalog({ path, workspace, open }: ReadSqliteCatalogOptions): Promise<StoredSqliteCatalog>;
 
 ### dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
 export declare const DATASTORE_ATTRIBUTES: {

@@ -81,7 +81,7 @@ describe("readSqliteCatalog", () => {
     await store.change([{ op: "rename-table", table: "tbl-people0000", name: "folk" }]);
     await store.close();
     write("PRAGMA foreign_keys = OFF", 'DELETE FROM "catalog-links"');
-    await expect(readSqliteCatalog({ path, workspace })).rejects.toMatchObject({ code: "BAD_CATALOG", message: expect.stringContaining("The catalog in the file has a problem") });
+    await expect(readSqliteCatalog({ path, workspace })).rejects.toMatchObject({ code: "BAD_CATALOG", message: expect.stringContaining("The catalog in the store has a problem") });
   });
 
   it("gives one span with the count of the tables, and no name of a table", async () => {

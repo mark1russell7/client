@@ -16,7 +16,7 @@ const FAMILIES = {
   document: ["document/family.ts", "document/check.ts", "document/steps.ts"],
   graph: ["graph/index.ts", "graph/container.ts", "graph/form.ts", "graph/model.ts"],
   source: ["source/adapter.ts", "source/import.ts", "source/json-fields.ts", "contract/page-source.ts"],
-  sql: ["sql/adapter.ts", "sql/definitions.ts", "sql/dialect.ts", "sql/program.ts", "sql/query.ts", "sql/rows.ts", "sql/server.ts", "sql/tables.ts"],
+  sql: ["sql/adapter.ts", "sql/definitions.ts", "sql/dialect.ts", "sql/program.ts", "sql/query.ts", "sql/rows.ts", "sql/server.ts", "sql/stored.ts", "sql/tables.ts"],
 };
 
 /** The adapters. A budget is the size at this time and a tenth more. Raise it only for a difference of the store. */
@@ -35,7 +35,7 @@ const ADAPTERS: readonly AdapterSize[] = [
   { name: "events", family: "source", files: ["events/index.ts"], budget: 1170 },
   { name: "series", family: "source", files: ["series/index.ts"], budget: 1290 },
   { name: "graphql", family: "source", files: ["graphql/index.ts", "graphql/call.ts", "graphql/definitions.ts", "graphql/model.ts", "graphql/schema.ts", "graphql/writes.ts"], budget: 9950 },
-  { name: "sqlite", family: "sql", files: ["sqlite/index.ts", "sqlite/dialect.ts", "sqlite/refusals.ts"], budget: 1090 },
+  { name: "sqlite", family: "sql", files: ["sqlite/index.ts", "sqlite/dialect.ts", "sqlite/refusals.ts"], budget: 1200 },
   { name: "postgres", family: "sql", files: ["postgres/index.ts", "postgres/dialect.ts", "postgres/feed.ts", "postgres/pool.ts"], budget: 2390 },
   { name: "mysql", family: "sql", files: ["mysql/index.ts", "mysql/dialect.ts"], budget: 1540 },
   { name: "duckdb", family: "sql", files: ["duckdb/index.ts", "duckdb/dialect.ts", "duckdb/files.ts", "duckdb/pool.ts"], budget: 1680 },
