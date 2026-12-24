@@ -4950,6 +4950,9 @@ importers:
       '@procedures/json':
         specifier: workspace:*
         version: link:../json
+      '@procedures/store':
+        specifier: workspace:*
+        version: link:../client-store
       zod:
         specifier: ^4.6.5
         version: 4.6.7
@@ -4978,6 +4981,9 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.8
+      fake-indexeddb:
+        specifier: ^6.2.5
+        version: 6.2.9
       fast-check:
         specifier: ^4.10.2
         version: 4.11.1
@@ -6625,6 +6631,9 @@ importers:
       '@axe-core/playwright':
         specifier: ^4.13.0
         version: 4.14.1(playwright-core@1.66.1)
+      '@mark1russell7/backup':
+        specifier: ^0.1.0
+        version: 0.1.0(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(playwright-core@1.66.1)(ws@8.23.4)(zod@4.6.7)
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.5

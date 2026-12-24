@@ -194,6 +194,32 @@ const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, par
 - `isRetryableUploadError` tells which errors get a new try. A refusal, for example `SIZE_CONFLICT` or `FORBIDDEN`, gets no new try.
 - `signal` stops the upload, also in a wait. `onProgress` gets the state of a file after each chunk.
 - The helper makes the token with `createOwnerToken()`, and the result gives it. To resume in a new process, make the token first, keep it secret, and give it as `token`.
+- While the browser has no network, a failed step waits for the network and does not count as a try. The option `network` replaces the network state of the browser.
+- Each upload gives a span `media.upload`, a point of the histogram `procedures.media.upload.duration` and a count of `procedures.media.upload.bytes`. A failure gives a log record with the trace context. No signal holds a name, an id or a token.
+
+### An upload that goes on after a reload
+
+The entry `./resume` keeps each open upload in IndexedDB: its name, its owner token, its document and its files. It operates in a browser.
+
+```ts
+import { indexedDbUploadJournal, keepUploadsGoing, uploadKept } from "@procedures/media/resume";
+
+const journal = indexedDbUploadJournal();
+const going = keepUploadsGoing(call, { journal, onResumed: show });
+await uploadKept(call, { journal, name: "shelf-3", document, files: [{ id, source: file }] });
+```
+
+1. `uploadKept` writes the upload in the journal before its first call. It removes the upload from the journal at the end.
+2. `keepUploadsGoing` goes on with the open uploads when the page loads and when the network is back. While an upload stays open, it tries again after 60 seconds (`againMs`).
+3. A new page asks `media.status` for the ranges of the store, and sends only the missing chunks. It does not send the document again, so a newer document stays.
+
+- `source` is a `File`, a `Blob` or a file handle of the browser. IndexedDB keeps a copy of a `File`, and only a reference with a handle.
+- After a reload, a browser can ask for the permission of a file handle again. The upload then has the state `open` with the code `NO_BYTES`. Call `resume()` after the permission.
+- Two tabs do not send one upload at the same time. The lock is the Web Locks API, and `uploadKept` gives the code `BUSY` when another tab has it.
+- A refusal that stays, for example `NOT_OWNER`, removes the upload from the journal. A cut or an ended session keeps it. An upload that is older than 7 days (`maxAgeMs`) goes away.
+- A chunk that is on its way at the instant of the reload can go again. The store takes it one time.
+- When the journal fails, the upload goes on, and its result has `kept: false`.
+- The journal holds owner tokens. Call `journal.clear()` at a sign-out, and use one `database` name for each person.
 
 ### The id of a file, with no large read
 
