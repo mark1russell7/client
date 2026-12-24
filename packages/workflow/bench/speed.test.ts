@@ -99,7 +99,8 @@ describe("the gate record of the workflow procedures", () => {
     ["a no read", others, "no read", 1],
   ])("is written by the command for %s", (_name, jobs, outcome, status) => {
     expect(runGate("workflow-speed", jobs)).toMatchObject({ status, record: { outcome, enforced: true } });
-  });
+    // The command also fits the three laws with their bootstraps, as the test of the laws does
+  }, 60_000);
 });
 
 describe("the capacity laws of one call", () => {

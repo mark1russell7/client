@@ -100,7 +100,8 @@ describe("the gate record of the pages", () => {
     ["a no read", others, "no read", 1],
   ])("is written by the command for %s", (_name, jobs, outcome, status) => {
     expect(runGate("page-speed", jobs)).toMatchObject({ status, record: { outcome, enforced: true } });
-  });
+    // The test starts a program, and a loaded runner starts it slowly
+  }, 60_000);
 
   it("holds the limit of each growth step and of each budget case", () => {
     const cases = pageRecordCases(pageSpeed(jobsOf(linear)));

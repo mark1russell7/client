@@ -336,5 +336,6 @@ describe("the gate record of the store", () => {
     ["a no read", jobs.slice(1), "no read", NO_READ_EXIT],
   ])("is written by the command for %s", (_name, files, outcome, status) => {
     expect(runGate("mongo-store-speed", files, "--enforce")).toMatchObject({ status, record: { outcome, enforced: true } });
-  });
+    // The test starts a program, and a loaded runner starts it slowly
+  }, 60_000);
 });

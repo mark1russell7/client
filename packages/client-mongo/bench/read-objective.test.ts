@@ -85,11 +85,13 @@ describe("the gate record of the read-bound objective", () => {
     ["a no read", [before], "no read", 2],
   ])("is written by the command for %s", (_name, rows, outcome, status) => {
     expect(runReport("20", rows)).toMatchObject({ status, records: [{ gate: "read-bound", outcome, enforced: true }] });
-  });
+    // The test starts a program, and a loaded runner starts it slowly
+  }, 60_000);
 
   it("is not written at a delay that only reports", () => {
     expect(runReport("0", [before, after(50)])).toEqual({ status: 0, records: [] });
-  });
+    // The test starts a program, and a loaded runner starts it slowly
+  }, 60_000);
 });
 
 describe("parseDelay", () => {

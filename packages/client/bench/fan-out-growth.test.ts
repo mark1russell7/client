@@ -155,9 +155,11 @@ describe("the gate record of the fan-out growth", () => {
     ["a no read", good.slice(2), "no read", 1],
   ])("is written by the command for %s", (_name, jobs, outcome, status) => {
     expect(runGate("fan-out-growth", jobs)).toMatchObject({ status, record: { outcome, enforced: true } });
-  });
+    // The test starts a program, and a loaded runner starts it slowly
+  }, 60_000);
 
   it("comes with a record of the block budget when the jobs time the case block", () => {
     expect(runGate("fan-out-block", good).record.cases.map((entry) => entry.case)).toEqual(["block-1000", "block-10000", "block-100000"]);
-  });
+    // The test starts a program, and a loaded runner starts it slowly
+  }, 60_000);
 });
