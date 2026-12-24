@@ -82,6 +82,11 @@ before(async () => {
     "packages/site/package.json": { name: "@procedures/site", private: true, type: "module", exports: { ".": "./dist/index.js" } },
     "packages/site/dist/index.js": "export const page = 1;\n",
     "packages/site/src/page.ts": `import { b } from "@procedures/lib-b";\nexport const page = b;\n`,
+    // A held package: private until its first publish, but a library, not an app
+    ".changeset/held-packages.json": { packages: { "@procedures/held": { reason: "first-publish", since: "2026-12-24" } } },
+    "packages/held/package.json": { name: "@procedures/held", private: true, type: "module", exports: { ".": "./dist/index.js" } },
+    "packages/held/dist/index.js": "export const held = 1;\n",
+    "packages/lib-a/src/held-by-name.ts": `import { held } from "@procedures/held";\nexport const value = held;\n`,
     // The shell package starts programs. Each other package uses it, and imports only the types of child_process.
     "packages/client-shell/package.json": { name: "@procedures/shell", type: "module", exports: { "./command": "./dist/command/index.js" } },
     "packages/client-shell/src/command/spawn.ts": `import { spawn } from "node:child_process";\nexport const spawnProgram = spawn;\n`,
@@ -110,6 +115,7 @@ before(async () => {
   link("@procedures/lib-c", "lib-c");
   link("@procedures/lib-b", "lib-b");
   link("@procedures/site", "site");
+  link("@procedures/held", "held");
 
   const { forbidden, options } = config(root);
   // The package @mark1russell7/boundaries does not depend on the types of dependency-cruiser, so its
@@ -168,6 +174,10 @@ describe("the import boundaries (I9, CLI-83)", () => {
     assert.deepEqual(of("packages/lib-a/src/name-src.ts"), ["not-a-declared-export: packages/lib-a/src/name-src.ts -> @procedures/lib-b/src/y.js"]);
     assert.deepEqual(of("packages/lib-a/src/not-exported.ts"), ["not-a-declared-export: packages/lib-a/src/not-exported.ts -> @procedures/lib-b/internal"]);
     assert.deepEqual(of("packages/lib-a/src/require-only.ts"), ["not-a-declared-export: packages/lib-a/src/require-only.ts -> @procedures/lib-b/cjs"]);
+  });
+
+  it("a held package is not an app: it is private only until its first publish", () => {
+    assert.deepEqual(of("packages/lib-a/src/held-by-name.ts"), []);
   });
 
   it("no package imports an app, by name or by a relative path", () => {
