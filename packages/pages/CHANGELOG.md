@@ -1,5 +1,18 @@
 # @procedures/pages
 
+## 0.75.1
+
+### Patch Changes
+
+- Updated dependencies [8fe605e]
+- Updated dependencies [8fe605e]
+- Updated dependencies [8fe605e]
+- Updated dependencies [8fe605e]
+  - @procedures/datastore@0.75.1
+  - @procedures/media@0.75.1
+  - @procedures/access@0.75.1
+  - @procedures/client@0.75.1
+
 ## 0.75.0
 
 ### Patch Changes

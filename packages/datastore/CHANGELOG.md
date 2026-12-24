@@ -1,5 +1,32 @@
 # @procedures/datastore
 
+## 0.75.1
+
+### Patch Changes
+
+- 8fe605e: A file of a file store answers a query of DuckDB with no import.
+  
+  - `localFiles` of `@procedures/datastore/folder` copies files of a bucket to a folder, and gives the paths for a file table.
+  - `writeFileAtomic` of `@procedures/fs/files` takes a stream of chunks too.
+  - The capability lists take the words of a definition change with no rollback from the dialect.
+  
+  A patch: a feature before 1.0.0.
+- 8fe605e: A migration plan counts more of the data that a step loses, and it knows the locks of each SQL store.
+  
+  - `planMigration` counts the values of a dropped field of documents, nodes, edges and files. Before, the count was `null`.
+  - `STORE_LOCKS` has the locks of Postgres, MySQL, MariaDB and DuckDB.
+  
+  A patch: a feature before 1.0.0.
+- 8fe605e: MongoDB on a replica set and Redis take a text in their own language. A read of MongoDB is an aggregation in a transaction with no commit, and a read of Redis is a script with `EVAL_RO`. The store itself refuses a write in both. A write needs the right of the host and the confirm text, and each run has a record.
+- 8fe605e: The features of a Postgres store have the kind `type`: a list of values (`AS ENUM`) or a list of parts. A table with its own text can have a column of the type, and a column with an array of it. A new value goes into the type in place. A change that takes a value away is a refusal. The capability list has the new line `feature-type`.
+- Updated dependencies [8fe605e]
+  - @procedures/fs@0.75.1
+  - @procedures/media@0.75.1
+  - @procedures/client@0.75.1
+  - @procedures/collections@0.75.1
+  - @procedures/mongo@0.75.1
+  - @procedures/eventlog@0.75.1
+
 ## 0.75.0
 
 ### Minor Changes
