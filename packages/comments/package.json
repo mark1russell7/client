@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/comments",
-  "version": "0.76.0",
+  "version": "0.76.1",
   "private": true,
   "description": "Comments and threads as procedures: a comment on a target of any app, replies, resolve and reopen, edits with their history, mentions, reactions and read marks, over a store of the host.",
   "keywords": [

@@ -1,5 +1,12 @@
 # @procedures/signaldb
 
+## 0.76.1
+
+### Patch Changes
+
+- @procedures/client@0.76.1
+  - @procedures/collections@0.76.1
+
 ## 0.76.0
 
 ### Patch Changes
