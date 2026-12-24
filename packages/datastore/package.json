@@ -243,7 +243,7 @@
   "peerDependencies": {
     "@mark1russell7/backup": "^0.1.0",
     "@mark1russell7/rigor-testkit": "^0.2.10 || ^0.3.0",
-    "@mark1russell7/sqlite": "^0.9.0",
+    "@mark1russell7/sqlite": "^0.10.8",
     "@procedures/eventlog": "workspace:^",
     "@procedures/mongo": "workspace:^",
     "mongodb": "^7.0.0",
@@ -283,7 +283,7 @@
     "@mark1russell7/rigor-proxy": "^0.5.3",
     "@mark1russell7/rigor-statistics": "^0.1.9",
     "@mark1russell7/rigor-testkit": "^0.3.0",
-    "@mark1russell7/sqlite": "^0.9.0",
+    "@mark1russell7/sqlite": "^0.10.8",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
