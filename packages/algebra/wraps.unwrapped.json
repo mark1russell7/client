@@ -5,6 +5,40 @@
         "kind": "object-input",
         "reason": "Its option clock is an object with the method now."
       }
+    },
+    "@mark1russell7/algebra/clock": {
+      "delay": {
+        "kind": "object-input",
+        "reason": "Its input clock is an object with the method after."
+      },
+      "fakeClock": {
+        "kind": "object-output",
+        "reason": "It gives a clock for a test, with the method advance."
+      },
+      "fakeWallClock": {
+        "kind": "object-output",
+        "reason": "It gives a wall clock for a test, with the method advance."
+      },
+      "frameClock": {
+        "kind": "object-input",
+        "reason": "Its input is a monotonic clock, and it gives a clock."
+      },
+      "isFrameClock": {
+        "kind": "object-input",
+        "reason": "Its input is a clock. A clock that went through JSON has no method."
+      },
+      "platformClock": {
+        "kind": "object-output",
+        "reason": "It gives the clock of the process, with the method now."
+      },
+      "unrefClock": {
+        "kind": "object-input",
+        "reason": "Its input and its result are a clock."
+      },
+      "wallClock": {
+        "kind": "object-output",
+        "reason": "It gives the wall clock of the process, with the method now."
+      }
     }
   }
 }

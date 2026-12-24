@@ -28,6 +28,9 @@
  * then names that procedure in the field `procedure`. The check fails when the procedure does not exist: in no
  * manifest of the wraps (`manifest`), or not in the hand-written source of the package (`source`).
  *
+ * A kind of the entries can have `coveredBy: "root"`. The root entry of the home then has each function of the entry.
+ * The check compares the functions of the two entries, and it fails for a function that only the entry has.
+ *
  * A wrap with `"pure": true` in its `wrap.json` has more checks (the gate of kind 1):
  *
  * - Each of its procedures has no effect: it reads nothing and writes nothing.
@@ -274,6 +277,31 @@ export function manifestSource(manifest: Manifest): string {
 
 /** The decisions of the entries: the same shape as the list of the functions, with an entry of a home in place of a function. */
 export type EntryDecisions = UnwrappedList;
+
+/** The runtime exports of an entry of a home, or `undefined` when the home has no such module. */
+export type LoadEntry = (home: string, entry: string) => Promise<Readonly<Record<string, unknown>> | undefined>;
+
+/**
+ * This function gives the problems of the decisions with a kind that the root entry covers (`coveredBy` is
+ * `"root"`). Each function of such an entry must be the same function in the root entry. A new function that only the
+ * entry has thus fails the check, and it does not stay without a procedure.
+ */
+export async function rootEntryProblems(list: EntryDecisions, covers: (kind: string) => boolean, load: LoadEntry, fileOf: (home: string) => string = () => ENTRIES_FILE): Promise<string[]> {
+  const problems: string[] = [];
+  for (const [home, decided] of Object.entries(list.homes)) {
+    const entries = Object.entries(decided).filter(([, { kind }]) => kind !== undefined && covers(kind));
+    if (entries.length === 0) continue;
+    const rootExports = (await load(home, ".")) ?? {};
+    for (const [entry] of entries) {
+      const own = await load(home, entry);
+      // A stale entry is a problem of entryProblems
+      if (own === undefined) continue;
+      const missing = Object.keys(own).filter((name) => typeof own[name] === "function" && rootExports[name] !== own[name]).sort();
+      if (missing.length > 0) problems.push(`${fileOf(home)}: the root entry of ${home} does not cover ${missing.join(", ")} of ${entry}. Wrap the entry, or change its decision`);
+    }
+  }
+  return problems;
+}
 
 /** The entries of one wrapped home: all its runtime entries, and the entries that have a wrap package. */
 export interface HomeEntries {
@@ -608,6 +636,14 @@ async function main(argv: readonly string[]): Promise<number> {
     }
     const entries: EntryDecisions = { kinds: kinds.entries, homes: decided };
     problems.push(...entryProblems(entries, homeEntries, (home) => recordName(ownerOf.get(home) ?? home, ENTRIES_FILE)));
+    const homeDirs = new Map(packages.map((pkg) => [pkg.wrap.home, homeDirOf(pkg)]));
+    const load: LoadEntry = async (home, entry) => {
+      const dir = homeDirs.get(home);
+      const file = dir === undefined ? undefined : entryFileOf(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Record<string, unknown>, entry);
+      return file === undefined ? undefined : ((await import(pathToFileURL(join(dir!, file)).href)) as Record<string, unknown>);
+    };
+    const rootCovers = (kind: string): boolean => (kinds.entries[kind] as { coveredBy?: string } | undefined)?.coveredBy === "root";
+    problems.push(...(await rootEntryProblems(entries, rootCovers, load, (home) => recordName(ownerOf.get(home) ?? home, ENTRIES_FILE))));
     for (const line of entriesReport(entries, homeEntries)) console.log(line);
   }
   const lists: UnwrappedList["homes"][] = [];

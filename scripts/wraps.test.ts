@@ -52,11 +52,13 @@ import {
   programUseProblems,
   prunedEntries,
   pureProblems,
+  rootEntryProblems,
   runProblems,
   runtimeEntriesOf,
   staleRatchetProblems,
   undescribedProblem,
   type EntryDecisions,
+  type LoadEntry,
   type WrapProgram,
 } from "./wraps.ts";
 
@@ -515,6 +517,42 @@ describe("entryProblems", () => {
       "the home @scope/gone has no wrap package. Remove its decisions",
       "no entry has the kind idle. Remove the kind",
     ]);
+  });
+});
+
+describe("rootEntryProblems", () => {
+  const one = (): number => 1;
+  const two = (): number => 2;
+  const exportsOf: Record<string, Readonly<Record<string, unknown>>> = {
+    ".": { one, two },
+    "./same": { one, LIMIT: 3 },
+    "./more": { one, three: () => 3 },
+    // The same name, but another function
+    "./other": { two: () => 2 },
+  };
+  const load: LoadEntry = async (_home, entry) => exportsOf[entry];
+  const covers = (kind: string): boolean => kind === "root-entry";
+  const decided = (entry: string, kind = "root-entry"): EntryDecisions => ({ kinds: {}, homes: { "@scope/home": { [entry]: { kind, reason: "x" } } } });
+
+  it("accepts an entry when the root entry has each of its functions", async () => {
+    assert.deepEqual(await rootEntryProblems(decided("./same"), covers, load), []);
+  });
+
+  it("names a function that only the entry has", async () => {
+    assert.deepEqual(await rootEntryProblems(decided("./more"), covers, load), [
+      "wraps.entries.json: the root entry of @scope/home does not cover three of ./more. Wrap the entry, or change its decision",
+    ]);
+  });
+
+  it("names a function with the name of a root function and another body", async () => {
+    const problems = await rootEntryProblems(decided("./other"), covers, load);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0]!, /does not cover two of \.\/other/);
+  });
+
+  it("reads no entry with a decision of another kind, and gives no problem for a stale entry", async () => {
+    assert.deepEqual(await rootEntryProblems(decided("./more", "node-only"), covers, async () => assert.fail("no load")), []);
+    assert.deepEqual(await rootEntryProblems(decided("./gone"), covers, load), []);
   });
 });
 

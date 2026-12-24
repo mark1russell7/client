@@ -37,6 +37,7 @@ A host registers the procedures with `createRegistry(geoModule)`, or with `impor
 | `geo.parseGeoJson` | none | Examines a value against RFC 7946 (GeoJSON). |
 | `geo.lineReference` | none | Puts a line on a plane one time, and answers many queries of that line. |
 | 77 generated procedures | none | Each one calls one function of `@mark1russell7/geo`, for example `geo.distanceKm`, `geo.destinationKm` and `geo.bboxOfPoints`. |
+| 7 generated procedures of other entries | none | `geo.admin1.*` finds a state or a province. `geo.fips.*` converts the country codes of FIPS 10-4. `geo.projection.*` converts a point to a State Plane zone and back. |
 
 ## Example
 
@@ -49,14 +50,14 @@ const { found, result } = await client.exec(["geo", "geocode"], {
 
 ## The generated procedures
 
-The package has 77 procedures in the namespace `geo` that come from the types of `@mark1russell7/geo`. Each one calls one function of the library with JSON inputs and a JSON output. Each one has no effects: it reads nothing and writes nothing.
+The package has 77 procedures in the namespace `geo` that come from the types of `@mark1russell7/geo`. It also has 7 procedures from the entries `/admin1`, `/fips` and `/projection`. Each one calls one function of the library with JSON inputs and a JSON output. Each one has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 - A point is `{ lat, lon }` in degrees, for example `{ "lat": 42.3601, "lon": -71.0589 }`.
 - A function that gives a function is one procedure with the inputs of the two calls. For example, `geo.pointLocator` takes `polygon` and `point`, and `geo.regionSimplifier` takes `regions`, `radiusKm` and `toleranceKm`.
 
-`geoManifest` gives the names, the schemas and the effects of each generated procedure. `geoHomeProcedures` gives the procedures. `geoModule` and `createGeoModule()` have them.
+`geoManifest`, `geoAdmin1Manifest`, `geoFipsManifest` and `geoProjectionManifest` give the names, the schemas and the effects of each generated procedure. `geoHomeProcedures` gives the procedures. `geoModule` and `createGeoModule()` have them.
 
 ```ts
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
@@ -69,7 +70,7 @@ const point = await outputValue(output);
 
 ## The functions with no procedure
 
-6 functions of the library have no generated procedure. The manifest gives each with its reason:
+11 functions of the library have no generated procedure. The manifests give each with its reason:
 
 | Functions | Reason | The cause |
 | --- | --- | --- |
@@ -77,6 +78,7 @@ const point = await outputValue(output);
 | `parseGeoJson`, `parseGeometry`, `parseLatLon` | `overlay` | The hand-written procedure of the same name gives the `GeoError` as a record. |
 | `lineReference` | `overlay` | The hand-written procedure `geo.lineReference` takes the queries of one line. |
 | `simplifyRegionsSteps` | `output-not-json` | The result is a `Generator`. `geo.simplifyRegions` gives the same regions. |
+| `azimuthalEquidistant`, `conformalProjection`, `lambertConformalConic`, `statePlaneProjection`, `transverseMercator` | `output-not-json` | The result is a projection, an object with methods. `geo.projection.toStatePlane` and `geo.projection.fromStatePlane` take a zone as data. |
 
 ## Parse a value, and query a line
 
@@ -92,7 +94,7 @@ After an update of `@mark1russell7/geo`, start this command from the root of the
 node scripts/wraps.ts generate --package geo
 ```
 
-The command writes `src/manifest.ts`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls. Each function with no procedure needs an entry with an item id in `wraps.unwrapped.json`.
+The command writes `src/manifest.ts` and the files of `src/manifests`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls. Each function with no procedure needs an entry with an item id in `wraps.unwrapped.json`.
 
 The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures `geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.places`, `geo.table` and `geo.trip` read the network. They are not in the manifest, so the gate does not examine them.
 

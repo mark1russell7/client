@@ -59,8 +59,8 @@ describe("@procedures/package-id", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 26 procedures, 0 exemptions", () => {
-    expect(packageIdModule.procedures).toHaveLength(26);
+  it("keeps each procedure: 26 procedures of the root entry, 0 exemptions", () => {
+    expect(packageIdManifest.procedures).toHaveLength(26);
     expect(packageIdManifest.exempt.map(({ name }) => name).sort()).toEqual([]);
     for (const procedure of packageIdManifest.procedures) expect(procedure.path.slice(0, 1)).toEqual(["packageId"]);
   });

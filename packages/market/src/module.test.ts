@@ -54,8 +54,8 @@ describe("@procedures/market", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 33 procedures, 0 exemptions", () => {
-    expect(marketModule.procedures).toHaveLength(33);
+  it("keeps each procedure: 33 procedures of the root entry, 0 exemptions", () => {
+    expect(marketManifest.procedures).toHaveLength(33);
     expect(marketManifest.exempt.map(({ name }) => name).sort()).toEqual([]);
     for (const procedure of marketManifest.procedures) expect(procedure.path.slice(0, 1)).toEqual(["market"]);
   });

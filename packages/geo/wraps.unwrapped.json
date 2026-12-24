@@ -30,6 +30,28 @@
         "kind": "iterator-output",
         "reason": "It gives a generator of the steps, and the regions are the value at its end. The procedure geo.simplifyRegions gives the regions."
       }
+    },
+    "@mark1russell7/geo/projection": {
+      "azimuthalEquidistant": {
+        "kind": "object-output",
+        "reason": "It gives a projection with the methods toPlane and fromPlane."
+      },
+      "conformalProjection": {
+        "kind": "object-output",
+        "reason": "It gives a projection with the methods toPlane and fromPlane. The procedures geo.projection.toStatePlane and geo.projection.fromStatePlane take the zone as data."
+      },
+      "lambertConformalConic": {
+        "kind": "object-output",
+        "reason": "It gives a projection with the methods toPlane and fromPlane."
+      },
+      "statePlaneProjection": {
+        "kind": "object-output",
+        "reason": "It gives a projection with the methods toPlane and fromPlane. The procedures geo.projection.toStatePlane and geo.projection.fromStatePlane take the zone as data."
+      },
+      "transverseMercator": {
+        "kind": "object-output",
+        "reason": "It gives a projection with the methods toPlane and fromPlane."
+      }
     }
   }
 }

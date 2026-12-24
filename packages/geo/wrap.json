@@ -28,5 +28,31 @@
       }
     }
   },
+  "entries": [
+    {
+      "entry": "./admin1",
+      "namespace": [
+        "geo",
+        "admin1"
+      ],
+      "manifest": "src/manifests/admin1.ts"
+    },
+    {
+      "entry": "./fips",
+      "namespace": [
+        "geo",
+        "fips"
+      ],
+      "manifest": "src/manifests/fips.ts"
+    },
+    {
+      "entry": "./projection",
+      "namespace": [
+        "geo",
+        "projection"
+      ],
+      "manifest": "src/manifests/projection.ts"
+    }
+  ],
   "pure": true
 }

@@ -10,5 +10,23 @@
       "reads": [],
       "writes": []
     }
-  }
+  },
+  "entries": [
+    {
+      "entry": "./plan",
+      "namespace": [
+        "market",
+        "plan"
+      ],
+      "manifest": "src/manifests/plan.ts"
+    },
+    {
+      "entry": "./supplies",
+      "namespace": [
+        "market",
+        "supplies"
+      ],
+      "manifest": "src/manifests/supplies.ts"
+    }
+  ]
 }
