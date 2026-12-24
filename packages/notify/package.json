@@ -123,7 +123,7 @@
     "nodemailer": "^10.6.0"
   },
   "peerDependencies": {
-    "@mark1russell7/rigor-testkit": "^0.1.7 || ^0.2.0"
+    "@mark1russell7/rigor-testkit": "^0.1.7 || ^0.2.0 || ^0.3.0"
   },
   "peerDependenciesMeta": {
     "@mark1russell7/rigor-testkit": {
@@ -135,7 +135,7 @@
     "@types/node": "^22.0.0",
     "@mark1russell7/cue": "^2.1.1",
     "vitest": "^5.0.3",
-    "@mark1russell7/rigor-testkit": "^0.2.10",
+    "@mark1russell7/rigor-testkit": "^0.3.0",
     "@procedures/compiler": "workspace:*",
     "fast-check": "^4.10.2",
     "@types/nodemailer": "^8.0.2",

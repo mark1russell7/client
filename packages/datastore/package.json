@@ -242,7 +242,7 @@
   },
   "peerDependencies": {
     "@mark1russell7/backup": "^0.1.0",
-    "@mark1russell7/rigor-testkit": "^0.2.10",
+    "@mark1russell7/rigor-testkit": "^0.2.10 || ^0.3.0",
     "@mark1russell7/sqlite": "^0.9.0",
     "@procedures/eventlog": "workspace:^",
     "@procedures/mongo": "workspace:^",
@@ -282,7 +282,7 @@
     "@mark1russell7/rigor-chaos": "^0.5.0",
     "@mark1russell7/rigor-proxy": "^0.5.3",
     "@mark1russell7/rigor-statistics": "^0.1.9",
-    "@mark1russell7/rigor-testkit": "^0.2.10",
+    "@mark1russell7/rigor-testkit": "^0.3.0",
     "@mark1russell7/sqlite": "^0.9.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@opentelemetry/api-logs": "^0.223.0",

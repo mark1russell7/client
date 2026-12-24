@@ -54,8 +54,7 @@ it("has the kind of the holder, the outcome, the code of a refusal and the count
     [METHOD, { ...base("_OTHER", "refused"), [MEDIA_ATTRIBUTES.code]: "NOT_FOUND" }],
   ]);
   expect(found.map(({ status }) => status.code)).toEqual([SpanStatusCode.UNSET, SpanStatusCode.UNSET, SpanStatusCode.UNSET]);
-  const { resourceMetrics } = await capture.metricReader.collect();
-  const points = resourceMetrics.scopeMetrics.flatMap(({ metrics }) => metrics.filter(({ descriptor }) => descriptor.name === MEDIA_DURATION).flatMap(({ dataPoints }) => dataPoints.map(({ attributes }) => attributes)));
+  const points = (await capture.metricPoints()).filter(({ name }) => name === MEDIA_DURATION).map(({ attributes }) => attributes);
   expect(points).toEqual([base("page", "ok"), { ...base("page", "refused"), [MEDIA_ATTRIBUTES.code]: "NOT_FOUND" }, { ...base("_OTHER", "refused"), [MEDIA_ATTRIBUTES.code]: "NOT_FOUND" }]);
   const text = JSON.stringify([found.map(({ attributes, events, status }) => ({ attributes, events, status })), points, (await capture.logRecords()).map(({ body, attributes }) => ({ body, attributes }))]);
   for (const secret of ["9c4e", ID]) expect(text).not.toContain(secret);

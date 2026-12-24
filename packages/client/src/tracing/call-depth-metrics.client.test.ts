@@ -129,13 +129,8 @@ interface Point {
 
 /** The points of each metric after the last collection (the capture collects with the delta temporality) */
 async function collect(): Promise<Map<string, Point[]>> {
-  const { resourceMetrics } = await capture.metricReader.collect();
-  const found = new Map<string, Point[]>();
-  for (const metric of resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics)) {
-    const points = metric.dataPoints.map((point) => ({ attributes: point.attributes, value: point.value as Point["value"] }));
-    found.set(metric.descriptor.name, [...(found.get(metric.descriptor.name) ?? []), ...points]);
-  }
-  return found;
+  const byName = Map.groupBy(await capture.metricPoints(), ({ name }) => name);
+  return new Map([...byName].map(([name, points]) => [name, points.map(({ attributes, value }) => ({ attributes, value }))]));
 }
 
 /** The interceptors of a host that makes the signals of the API */

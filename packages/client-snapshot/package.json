@@ -88,7 +88,7 @@
     "@mark1russell7/cue": "^2.1.1",
     "vitest": "^5.0.3",
     "@types/tar": "^7.0.0",
-    "@mark1russell7/rigor-testkit": "^0.2.10",
+    "@mark1russell7/rigor-testkit": "^0.3.0",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/sdk-logs": "^3.1.1",

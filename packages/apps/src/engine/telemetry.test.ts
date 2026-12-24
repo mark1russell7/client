@@ -49,14 +49,12 @@ const { capture, appSpans } = captureOfFile();
 
 /** The points of a metric: the attributes as JSON with sorted keys, and the count or the sum. A collection takes the points of all the metrics. */
 async function pointsOf(...names: readonly string[]): Promise<Record<string, number>[]> {
-  const { resourceMetrics } = await capture.metricReader.collect();
-  const metrics = resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics);
+  const points = await capture.metricPoints();
   return names.map((name) =>
     Object.fromEntries(
-      metrics
-        .filter((metric) => metric.descriptor.name === name)
-        .flatMap((metric) => metric.dataPoints as readonly { attributes: Record<string, unknown>; value: unknown }[])
-        .map(({ attributes, value }) => [JSON.stringify(attributes, Object.keys(attributes).sort()), typeof value === "number" ? value : (value as { count: number }).count]),
+      points
+        .filter((point) => point.name === name)
+        .map(({ attributes, value }) => [JSON.stringify(attributes, Object.keys(attributes).sort()), typeof value === "number" ? value : value.count]),
     ),
   );
 }
@@ -66,7 +64,6 @@ async function secretHost(): Promise<TestHost> {
   const host = testHost();
   await host.call("save", { manifest: APP });
   await capture.reset();
-  await capture.metricReader.collect();
   return host;
 }
 
