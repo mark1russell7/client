@@ -536,6 +536,8 @@ mark client chain --steps '[
 - Under the root of a host, a relative `path` starts at the root. The host refuses a path outside the root. `:memory:` is not a path.
 - The first call loads `@mark1russell7/sqlite`, as the other procedures do.
 
+`sqlite.warning.isSqliteWarning` tells if a warning of Node.js is the experimental warning of `node:sqlite`. It comes from the entry `/warning` of the library, and it opens no database. `sqliteWarningManifest` gives its schema.
+
 `sqliteManifest` gives the names, the schemas and the effects of each procedure. The MCP server of `@procedures/bundle-mcp` shows seven of them as tools. `sqlite.clearDatabase` and `sqlite.snapshot` are not tools, because they destroy data. Each MCP session has its own handles, and the end of the session closes them.
 
 ```ts

@@ -1,20 +1,34 @@
 /**
  * The procedures of `@mark1russell7/conventions` as data. An import of this file registers nothing.
  *
- * The manifest comes from the types of the home: `node scripts/wraps.ts generate` writes
- * `src/manifest.ts`. No procedure is written by hand, so no procedure can drift from its function.
+ * The manifests come from the types of the home: `node scripts/wraps.ts generate` writes them, one
+ * file for each entry. No procedure is written by hand, so no procedure can drift from its function.
  */
 
 import * as home from "@mark1russell7/conventions";
-import { registerModules, PROCEDURE_REGISTRY, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
+import * as permissions from "@mark1russell7/conventions/permissions";
+import * as workspace from "@mark1russell7/conventions/workspace";
+import { defineModule, registerModules, PROCEDURE_REGISTRY, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
 import { exportsModule } from "@procedures/compiler";
 import { manifest } from "./manifest.js";
+import { manifest as permissionsManifest } from "./manifests/permissions.js";
+import { manifest as workspaceManifest } from "./manifests/workspace.js";
 
-/** The manifest of the procedures: the names, the schemas, the effects and each exemption with its reason. */
-export { manifest as conventionsManifest };
+/** The manifests of the procedures, one for each entry: the names, the schemas, the effects and each exemption with its reason. */
+export {
+  manifest as conventionsManifest,
+  permissionsManifest as conventionsPermissionsManifest,
+  workspaceManifest as conventionsWorkspaceManifest,
+};
+
+const NAME = "@procedures/conventions";
 
 /** The procedures `conventions.*`: one for each function of the home with JSON inputs and a JSON output. */
-export const conventionsModule: ProcedureModule = exportsModule(manifest, home, { name: "@procedures/conventions" });
+export const conventionsModule: ProcedureModule = defineModule(NAME, [
+  ...exportsModule(manifest, home, { name: NAME }).procedures,
+  ...exportsModule(permissionsManifest, permissions, { name: NAME }).procedures,
+  ...exportsModule(workspaceManifest, workspace, { name: NAME }).procedures,
+]);
 
 export default conventionsModule;
 

@@ -124,7 +124,7 @@ export const mcpNamespaces: readonly string[] = [
  *   at its path, and `sqlite.quarantine` moves the file into a quarantine folder.
  *   `sqlite.ensureProjection` drops the tables of a projection with an old version;
  * - `sqlite.listRecoveries`, `sqlite.sqliteFault`, `sqlite.checkIntegrityInBackground`,
- *   `sqlite.hasNoopCheckpoint` and `sqlite.statementFacts` read only, and `sqlite.setAutocheckpoint`
+ *   `sqlite.hasNoopCheckpoint`, `sqlite.statementFacts` and `sqlite.warning.isSqliteWarning` read only, and `sqlite.setAutocheckpoint`
  *   changes one setting of an open connection. They stay out until a separate change adds them to the
  *   pins of the tool list. The other generated procedures of `@mark1russell7/sqlite` are tools;
  * - `procedure.store`, `load`, `sync`, `remote` and `register` are in `@procedures/store`
@@ -168,6 +168,7 @@ export const mcpExclude: readonly string[] = [
   "sqlite.hasNoopCheckpoint",
   "sqlite.setAutocheckpoint",
   "sqlite.statementFacts",
+  "sqlite.warning.isSqliteWarning",
   "mongo.collections.moveSequence",
   "mongo.documents.bulk",
   "mongo.watch",

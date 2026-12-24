@@ -3,5 +3,15 @@
     "procedures": 142,
     "functions": 161,
     "undescribed": 15
+  },
+  "@mark1russell7/conventions/permissions": {
+    "procedures": 7,
+    "functions": 9,
+    "undescribed": 1
+  },
+  "@mark1russell7/conventions/workspace": {
+    "procedures": 1,
+    "functions": 7,
+    "undescribed": 0
   }
 }

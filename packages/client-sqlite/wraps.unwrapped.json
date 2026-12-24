@@ -75,6 +75,12 @@
         "kind": "object-input",
         "reason": "It needs the sqlite3 WebAssembly module, an object with methods."
       }
+    },
+    "@mark1russell7/sqlite/warning": {
+      "quietSqliteWarning": {
+        "kind": "object-output",
+        "reason": "It changes emitWarning of its own process, and it gives a function that puts the earlier one back. JSON cannot carry a function."
+      }
     }
   }
 }

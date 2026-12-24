@@ -191,5 +191,64 @@
         "exempt": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host."
       }
     }
-  }
+  },
+  "entries": [
+    {
+      "entry": "./permissions",
+      "namespace": [
+        "conventions",
+        "permissions"
+      ],
+      "manifest": "src/manifests/permissions.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./workspace",
+      "namespace": [
+        "conventions",
+        "workspace"
+      ],
+      "manifest": "src/manifests/workspace.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "globFolders": {
+            "exempt": "The procedure conventions.globFolders of the root entry covers this function."
+          },
+          "isWorkspaceFolder": {
+            "exempt": "The procedure conventions.isWorkspaceFolder of the root entry covers this function."
+          },
+          "packageFolders": {
+            "exempt": "The procedure conventions.packageFolders of the root entry covers this function."
+          },
+          "parseWorkspaceGlobs": {
+            "exempt": "The procedure conventions.parseWorkspaceGlobs of the root entry covers this function."
+          },
+          "workspaceGlobs": {
+            "exempt": "The procedure conventions.workspaceGlobs of the root entry covers this function."
+          },
+          "reportFolders": {
+            "effects": {
+              "reads": [
+                "fs"
+              ],
+              "writes": [],
+              "idempotent": true
+            },
+            "fsRoot": {
+              "refuse": "its globs can name a folder outside the root"
+            }
+          }
+        }
+      }
+    }
+  ]
 }

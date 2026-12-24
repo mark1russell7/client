@@ -10,8 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRegistry, HandleScope, invokePath, outputValue, type ProcedureRegistry } from "@procedures/client";
 import { confineToRoot, rootDecisionOf } from "@procedures/fs/module";
+import { isSqliteWarning } from "@mark1russell7/sqlite/warning";
 import { listRecoveries, openCheckedEventLog, openDatabase, sqliteFault } from "@mark1russell7/sqlite";
-import { sqliteHomeProcedures, sqliteManifest, sqliteModule } from "./module.js";
+import { sqliteHomeProcedures, sqliteManifest, sqliteModule, sqliteWarningManifest } from "./module.js";
 
 let base: string;
 let file: string;
@@ -34,14 +35,31 @@ async function call<T>(registry: ProcedureRegistry, handles: HandleScope, key: s
 
 describe("the generated procedures of @mark1russell7/sqlite", () => {
   it("give one procedure for each function of the manifest, and each is confined under a root", () => {
-    expect(sqliteHomeProcedures.map((procedure) => procedure.path.join("."))).toEqual(sqliteManifest.procedures.map((procedure) => `sqlite.${procedure.name}`));
+    expect(sqliteHomeProcedures.map((procedure) => procedure.path.join("."))).toEqual([...sqliteManifest.procedures, ...sqliteWarningManifest.procedures].map((procedure) => procedure.path.join(".")));
     // The option folder of listRecoveries and of quarantine can name any folder, and the SQL text of
     // ensureProjection can attach any file. Thus a root refuses the three procedures
-    const decisions = sqliteHomeProcedures.map((procedure) => [procedure.path[1], rootDecisionOf(procedure).kind]);
+    const decisions = sqliteHomeProcedures.filter(({ path }) => path.length === 2).map((procedure) => [procedure.path[1], rootDecisionOf(procedure).kind]);
     expect(decisions.filter(([, kind]) => kind !== "confined")).toEqual([["ensureProjection", "refused"], ["listRecoveries", "refused"], ["quarantine", "refused"]]);
     const open = sqliteManifest.procedures.find((procedure) => procedure.name === "openDatabase")!;
     expect(open.output).toMatchObject({ "x-procedures-handle": "node:sqlite#DatabaseSync" });
     expect(open.effects).toMatchObject({ reads: ["fs"], writes: ["fs", "handles"] });
+  });
+
+  it("tell the experimental warning of node:sqlite from each other warning, for a text and for an error", async () => {
+    const registry = createRegistry(sqliteModule);
+    const scope = new HandleScope();
+    const text = "SQLite is an experimental feature and might change at any time";
+    const cases: [input: { warning: unknown; rest?: unknown[] }, value: boolean][] = [
+      [{ warning: text, rest: ["ExperimentalWarning"] }, isSqliteWarning(text, "ExperimentalWarning")],
+      [{ warning: text, rest: [{ type: "ExperimentalWarning" }] }, true],
+      [{ warning: { name: "ExperimentalWarning", message: text } }, true],
+      [{ warning: text, rest: ["DeprecationWarning"] }, isSqliteWarning(text, "DeprecationWarning")],
+      [{ warning: "secret-warning", rest: ["ExperimentalWarning"] }, false],
+    ];
+    for (const [input, value] of cases) expect(await call(registry, scope, "sqlite.warning.isSqliteWarning", input), JSON.stringify(input)).toBe(value);
+    expect(cases.map(([, value]) => value)).toEqual([true, true, true, false, false]);
+    expect(sqliteWarningManifest.procedures.map(({ effects }) => effects)).toEqual([{ reads: [], writes: [] }]);
+    expect(sqliteWarningManifest.exempt.map(({ name }) => name)).toEqual(["quietSqliteWarning"]);
   });
 
   it("moves a file into quarantine, with the time of the folder as an ISO 8601 text", async () => {

@@ -69,7 +69,7 @@ describe("@procedures/conventions", () => {
 
   it("refuses, under a file root, each procedure whose input can name a file outside the root", () => {
     const refused = conventionsModule.procedures.filter((procedure) => (procedure.metadata as { fsRoot?: { refuse?: string } }).fsRoot?.refuse !== undefined);
-    expect(refused.map(({ path }) => path.at(-1)).sort()).toEqual(["globFolders", "isServerPackage", "packageFolders", "repositoryIsPublic", "runChecks", "runFix"]);
+    expect(refused.map(({ path }) => path.at(-1)).sort()).toEqual(["globFolders", "isServerPackage", "packageFolders", "reportFolders", "repositoryIsPublic", "runChecks", "runFix"]);
   });
 
   it("refuses an input that does not match the schema", async () => {
@@ -87,8 +87,8 @@ describe("@procedures/conventions", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 142 procedures, 19 exemptions", () => {
-    expect(conventionsModule.procedures).toHaveLength(142);
+  it("keeps each procedure of the root entry: 142 procedures, 19 exemptions", () => {
+    expect(conventionsManifest.procedures).toHaveLength(142);
     expect(conventionsManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "callPermissionsRule",
       "createContext",

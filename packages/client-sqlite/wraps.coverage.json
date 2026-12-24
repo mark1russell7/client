@@ -3,5 +3,10 @@
     "procedures": 17,
     "functions": 35,
     "undescribed": 2
+  },
+  "@mark1russell7/sqlite/warning": {
+    "procedures": 2,
+    "functions": 2,
+    "undescribed": 0
   }
 }

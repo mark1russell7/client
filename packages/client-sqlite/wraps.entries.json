@@ -8,10 +8,6 @@
       "./portable": {
         "kind": "root-entry",
         "reason": "The root entry exports each function of the entry."
-      },
-      "./warning": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
       }
     }
   }
