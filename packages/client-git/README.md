@@ -7,7 +7,7 @@
 
 ## Overview
 
-`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 55 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
+`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 56 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
 
 The package starts git with `runCommand` of `@procedures/shell`: an argument list, no shell. Each call is async, and its signal stops git. Zod schemas validate the input and the output.
 
@@ -36,12 +36,12 @@ graph TB
 
 ```mermaid
 graph LR
-    A[client-git<br/>55 Procedures] --> B[Repository State<br/>7 procedures]
+    A[client-git<br/>56 Procedures] --> B[Repository State<br/>7 procedures]
     A --> C[Staging & Commits<br/>3 procedures]
     A --> D[Remote Operations<br/>5 procedures]
     A --> E[Predicates<br/>6 procedures]
     A --> F[Stash Operations<br/>7 procedures]
-    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects, Joins<br/>27 procedures]
+    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects, Joins<br/>28 procedures]
 
     B -.-> B1[status, log, diff,<br/>branch, init]
     C -.-> C1[add, commit,<br/>checkout]
@@ -1017,9 +1017,38 @@ const test = await client.exec(["git", "merge", "probe"], { owner: "octocat", re
 if (test.conflict) console.log(test.conflicts);
 ```
 
+### A join of many branches
+
+A join merges many branches on one new branch, and only the join goes through the checks. So ten pull requests cost one run of the checks and not ten.
+
+| Procedure | Input | Output | Effects |
+|---|---|---|---|
+| `git.join.make` | `base`, `members`, `branch` | `base`, `head`, `branch`, `members`, `left` | writes objects and one new branch |
+
+- The members merge in their order. Each merge is one merge commit on the result of the members before it.
+- A member with a conflict stays out, and `conflicts` names its files. The next members still merge.
+- A member whose commits are in the join already gets the outcome `present`.
+- The procedure uses no work tree and no index, and it starts no hook. It never moves a branch that exists.
+- The procedure fetches and pushes nothing. Fetch the heads of the members first.
+
+```typescript
+const join = await client.exec(["git", "join", "make"], {
+  base: "origin/main",
+  branch: "join-7-8",
+  members: [{ name: "#7", head: "refs/remotes/pull/7" }, { name: "#8", head: "refs/remotes/pull/8" }],
+});
+for (const member of join.members) if (member.outcome === "conflict") console.log(member.name, member.conflicts);
+const { members } = await client.exec(["git", "join", "check"], {
+  target: join.head,
+  members: join.members.filter(({ outcome }) => outcome !== "conflict").map(({ name, head }) => ({ name, head, base: join.base })),
+});
+```
+
+Give the check the `base` of the join. The default base of a member is the target, and the join has each commit of its members already.
+
 ### The proof of a join
 
-A join puts the commits of many branches on one branch, and only the join goes through the checks. After its merge, the branches of the members close. The ancestry of the commits is no proof of the content. A later commit can revert a member, and a merge can keep the other side. So this procedure compares the lines.
+After the merge of a join, the branches of the members close. The ancestry of the commits is no proof of the content. A later commit can revert a member, and a merge can keep the other side. So this procedure compares the lines.
 
 | Procedure | Input | Output | Effects |
 |---|---|---|---|
@@ -1053,6 +1082,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | `@procedures/git/work-files` | `headBlobs` records the base of each work file. `workOntoHead` merges the work file with a newer `HEAD` before a commit. `setAside` copies a file with a conflict to an archive. |
 | `@procedures/git/network` | `runNetworkGit` and `runNetworkGitSync` do a push or a fetch with a time limit. At the limit, the whole process tree of git stops. |
 | `@procedures/git/merge-probe` | `probeMerge` does the merge test of a pull request with a runner that you can replace. `fetchCache` fetches many pull requests in one fetch. `conflictNext` gives the next step of a conflict. |
+| `@procedures/git/join-branches` | `joinBranches` joins many branches on one new branch, with no work tree. |
 | `@procedures/git/join-check` | `checkJoin` compares the added lines of each member of a join with the target. `addedLines`, `compareLines`, `lineRemovals` and `contentHolds` are its parts with no I/O. |
 | `@procedures/git/shared-tree` | `sharedTreeRefusal` gives the reason why a git command is not safe in a shared checkout. |
 
@@ -1082,6 +1112,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | **Merge and Rebase** | `git.merge` | Merge into the current branch |
 | | `git.merge.abort` | Stop a merge with conflicts |
 | | `git.merge.probe` | Test the merge of a pull request in a bare cache |
+| | `git.join.make` | Join many branches on one new branch |
 | | `git.join.check` | Prove that a join of branches lost no line |
 | | `git.rebase` | Rebase the current branch |
 | | `git.rebase.continue` | Continue a rebase |

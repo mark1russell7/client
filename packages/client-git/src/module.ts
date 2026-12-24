@@ -145,6 +145,7 @@ import { gitMerge } from "./procedures/git/merge.js";
 import { gitMergeAbort } from "./procedures/git/merge/abort.js";
 import { gitMergeProbe } from "./procedures/git/merge/probe.js";
 import { gitJoinCheck } from "./procedures/git/join/check.js";
+import { gitJoinMake } from "./procedures/git/join/make.js";
 import { gitRebase } from "./procedures/git/rebase.js";
 import { gitRebaseContinue } from "./procedures/git/rebase/continue.js";
 import { gitRebaseAbort } from "./procedures/git/rebase/abort.js";
@@ -269,6 +270,10 @@ import {
   GitJoinCheckOutputSchema,
   type GitJoinCheckInput,
   type GitJoinCheckOutput,
+  GitJoinMakeInputSchema,
+  GitJoinMakeOutputSchema,
+  type GitJoinMakeInput,
+  type GitJoinMakeOutput,
 } from "./types.js";
 
 // =============================================================================
@@ -1011,6 +1016,21 @@ const gitJoinCheckProcedure = createProcedure()
   .handler(async (input: GitJoinCheckInput, ctx): Promise<GitJoinCheckOutput> => gitJoinCheck(input, ctx))
   .build();
 
+const gitJoinMakeProcedure = createProcedure()
+  .path(["git", "join", "make"])
+  .input(GitJoinMakeInputSchema)
+  .output(GitJoinMakeOutputSchema)
+  .meta({
+    description: "Join many branches on one new branch with no work tree. A branch with a conflict stays out, and the answer names its files",
+    args: ["base"],
+    shorts: { branch: "b", cwd: "C" },
+    output: "json",
+    // The join writes new objects and one new branch. A merge can start a merge driver of the repository
+    effects: { reads: ["fs"], writes: ["fs", "process"], destructive: false },
+  })
+  .handler(async (input: GitJoinMakeInput, ctx): Promise<GitJoinMakeOutput> => gitJoinMake(input, ctx))
+  .build();
+
 const gitRebaseProcedure = createProcedure()
   .path(["git", "rebase"])
   .input(GitRebaseInputSchema)
@@ -1275,6 +1295,7 @@ const gitPackage: PackageDefinition = definePackage("@procedures/git", [
     gitMergeAbortProcedure,
     gitMergeProbeProcedure,
     gitJoinCheckProcedure,
+    gitJoinMakeProcedure,
     gitRebaseProcedure,
     gitRebaseContinueProcedure,
     gitRebaseAbortProcedure,
