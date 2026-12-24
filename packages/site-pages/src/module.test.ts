@@ -84,7 +84,7 @@ describe("@procedures/site-pages", () => {
   });
 
   it("keeps each procedure: 107 procedures, 12 exemptions", () => {
-    expect(sitePagesModule.procedures).toHaveLength(107);
+    expect(sitePagesManifest.procedures).toHaveLength(107);
     expect(sitePagesManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "answerRequest",
       "fontPreloadPlugin",

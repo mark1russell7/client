@@ -16,21 +16,34 @@ A host registers the procedures with `createRegistry(sitePagesModule)`, or with 
 
 ## Procedures
 
-The package has 107 procedures in the namespace `sitePages`. `sitePages.build` makes the pages of a repository. `sitePages.parseChangelog` and `sitePages.sitemapXml` give the parts of a page as data.
+The package has 147 procedures. 107 of them come from the root entry of the library, in the namespace `sitePages`. `sitePages.build` makes the pages of a repository. `sitePages.parseChangelog` and `sitePages.sitemapXml` give the parts of a page as data.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. The descriptions come from the doc comments.
 - An output of `undefined` is `null`, as in JSON.
 
-The procedures that read files, start git or use the network name these effects in the manifest. `sitePages.build` and `sitePages.writeKpi` also write files. The other procedures read nothing and write nothing.
+40 procedures come from the other entries of the library:
+
+| Namespace | Procedures | What they do |
+| --- | --- | --- |
+| `sitePages.chrome` | 4 | The theme after a theme, the text of a hash, and the next part for a key. |
+| `sitePages.config` | 3 | The config of a site from its file or from the inputs of a workflow. |
+| `sitePages.explorer` | 13 | The state and the views of a record of measured points, as data for a chart. |
+| `sitePages.offline` | 9 | The files of an offline site: the list, the cache name, the worker and the web manifest. |
+| `sitePages.react` | 8 | The data parts of a docs site: page fields, labels, slugs and colors. |
+| `sitePages.vite` | 3 | The base path, the data of a build and the script of the theme. |
+
+The first call of a procedure of these entries loads its entry. The procedures `sitePages.react.*` need the package `react`, an optional peer.
+
+The procedures that read files, start git or use the network name these effects in the manifest. `sitePages.build` and `sitePages.writeKpi` also write files. `sitePages.vite.siteBase` and `sitePages.vite.buildInfo` read the environment. The other procedures read nothing and write nothing.
 
 A host with a file root refuses `sitePages.build`, `sitePages.readReleases`, `sitePages.readStatusBoard`, `sitePages.globFiles`, `sitePages.readChangelogs` and `sitePages.siteFonts`. Their inputs can name a folder outside the root.
 
-`sitePagesManifest` gives the names, the schemas and the effects of each procedure.
+`sitePagesManifest` gives the names, the schemas and the effects of each procedure of the root entry. Each other entry has its own manifest, for example `sitePagesOfflineManifest`.
 
 ## The functions with no procedure
 
-12 functions of the library have no procedure:
+12 functions of the root entry have no procedure:
 
 | Function | Reason |
 | --- | --- |
@@ -47,7 +60,14 @@ A host with a file root refuses `sitePages.build`, `sitePages.readReleases`, `si
 | `runCli` | It needs a function in the input io.stdout. It has an effect, so a call as data cannot give it. |
 | `staticSitePlugin` | The input options is an object with the method pages. JSON cannot carry it. |
 
-The file `wraps.entries.json` names the other entries of the library, which have no procedures yet.
+40 functions of the other entries have no procedure. `wraps.unwrapped.json` gives the reason of each:
+
+- The components and the hooks of React, and the functions that change a page, work only in a browser.
+- The plugins of Vite and the stores are objects with methods.
+- `commitTime` of `/vite` gives a variable of its input to git as an argument, and that argument can be an option of git.
+- `rehypeScrollCue` of `/vite` changes the tree of its input in place.
+
+The file `wraps.entries.json` names the entry `/demo`, which has only browser parts.
 
 ## Update the manifest
 

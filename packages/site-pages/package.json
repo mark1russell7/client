@@ -74,7 +74,17 @@
     "@procedures/client": "workspace:*",
     "@procedures/compiler": "workspace:*"
   },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "react": "^19.3.0",
+    "@types/react": "^19.0.0",
     "typescript": "^7.0.2",
     "@mark1russell7/cue": "^2.1.0",
     "vitest": "^5.0.3",
