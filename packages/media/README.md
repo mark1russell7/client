@@ -237,9 +237,46 @@ const id = await mediaIdOf(
 - `crypto.subtle.digest` of a browser takes the whole file at once. Use it only for a small file.
 - `chunkBytes` sets the size of a part, from 1 byte to 4 MiB. A part with a wrong number of bytes causes a `RangeError`.
 
+## The second copy of the store
+
+The entry `./copy` keeps a second copy of the files and the documents on a second blob store of `@mark1russell7/backup`. It operates in Node.js only. The host gives the two blob stores, with their folders or keys.
+
+```ts
+import { blobStore, folderBytes } from "@mark1russell7/backup";
+import { createMediaCopyModule, mediaCopyLoop } from "@procedures/media/copy";
+
+const first = blobStore(folderBytes(folder));
+const second = blobStore(folderBytes(otherDisk));
+const operator = createMediaCopyModule({ first, second, before: requireOperator });
+const loop = mediaCopyLoop(first, second, { record });
+loop.start();
+```
+
+| Procedure | Function | Work |
+| --- | --- | --- |
+| `media.copy` | `runMediaCopy` | copies the files that the second store does not have and the changed documents, then checks the two copies |
+| `media.verify` | `verifyMedia` | reads each chunk of each file in both copies, and checks the SHA-256 of each chunk and of each file. It writes nothing |
+| `media.repair` | `repairMedia` | writes the lost and bad files of one copy (`first` or `second`) from the other copy |
+
+- The copy writes the chunks of a file first, then its record. After a stop, the next round goes on.
+- The check gives each problem with its copy, its file, its chunk and its state: `missing` or `bad`.
+- A copy does not repair a file that the second store has a record of. Thus each round fails until a person starts `media.repair`.
+- `mediaCopyLoop` starts one round each 24 hours (`interval`), with a time limit of 6 hours (`timeout`). A round with a problem fails with a `MediaCopyError` with the code `COPY_BROKEN`.
+- With `strict: true`, `media.copy` and `media.verify` give the same error. A scheduled program uses it. Without it, the answer has `ok: false` and the first 100 problems.
+- `media.verify` also finds a file that completed after the last copy. The check of a round examines only the files that its copy saw.
+- The procedures are for the operator of the store. `createMediaModule()` does not have them, and the hook `before` refuses each other caller.
+- To restore, give the second store to `mediaStore()`, or copy it to a new empty store with `copyMedia(second, empty)`.
+- Each step gives a span, a point of the histogram `procedures.media.copy.duration` and, for a problem, a log record. No signal holds an id or a name.
+
+The copy has these limits:
+
+- It does not copy the bytes of an open upload. The document of that upload has the state `pending` in the second copy, and the client sends the bytes again.
+- A document that goes from the first store stays in the second copy.
+- When the two stores lose the record of a file, the check does not know the file.
+
 ## Limits of this version
 
 - The core entry has no hash. The caller gives the SHA-256 of each file, for example from `mediaIdOf`. The store checks it.
 - Backup has no resumable write. Until it has one, the store keeps the parts of a file as refs, and gives them to `putChunks` after the check of the hash.
 - A lock in the process keeps the parallel chunks of one file. Two processes on one store do not share it.
-- The root entry and `./module` have no Node.js import, so a browser can use them. The browser check of the repository holds this (`client.browser` in `package.json`). Only `./store` imports backup.
+- The root entry and `./module` have no Node.js import, so a browser can use them. The browser check of the repository holds this (`client.browser` in `package.json`). Only `./store` and `./copy` import backup.

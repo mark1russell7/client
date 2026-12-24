@@ -31,10 +31,9 @@
  */
 
 import { wallClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { DEFAULT_CHUNK_BYTES, putChunks, type BlobStore, type ChunkRef, type StoredBytes } from "@mark1russell7/backup";
+import { DEFAULT_CHUNK_BYTES, putChunks, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
 import { isRecord } from "@mark1russell7/optional/read";
 import { createSha256, sha256Hex } from "@mark1russell7/rigor-generators";
-import { KeyedLock } from "@procedures/fs/files";
 import { decodeBase64 } from "./base64.js";
 import { checkMediaDocument, isMediaId, MediaDocumentError, type MediaDocument, type MediaEntry } from "./document.js";
 import {
@@ -53,8 +52,8 @@ import {
   type MediaSweepResult,
 } from "./media-store.js";
 import { isByteRange, normalizeRanges, rangeBytes, type ByteRange } from "./ranges.js";
+import { docRef, fileRef, jsonBytes, lockOf, parseJson, storedBytesOf, writeStoredBytes } from "./records.js";
 import { isStored, mediaIds, withReceived } from "./transfer.js";
-import { utf8Bytes, utf8Text } from "./web.js";
 
 /** The options of `mediaStore()`. */
 export interface MediaStoreOptions {
@@ -92,8 +91,6 @@ const LEGACY_PARTS = "media/parts/";
 /** The ref of the upload of an owner or of a part of it. The groups are the id and the owner. */
 const OWNED_REF = /^media\/owned\/([0-9a-f]{64})\/([0-9a-f]{64})\/(?:upload|parts\/\d+)$/;
 
-const docRef = (name: string): string => `media/docs/${name}`;
-const fileRef = (id: string): string => `media/files/${id}`;
 /** The prefix of the uploads of a file of each owner. */
 const ownedPrefix = (id: string): string => `${OWNED_ROOT}${id}/`;
 /** The upload of a file of a document with no owner, from an earlier version of this store. */
@@ -131,22 +128,6 @@ interface StoredDocument {
 /** The id of the file of 0 bytes. */
 const EMPTY_ID = sha256Hex(new Uint8Array(0));
 
-/** The locks of each blob store, so two media stores on one blob store in one process share their locks. */
-const LOCKS = new WeakMap<BlobStore, KeyedLock>();
-
-function lockOf(blobs: BlobStore): KeyedLock {
-  let lock = LOCKS.get(blobs);
-  if (lock === undefined) {
-    lock = new KeyedLock();
-    LOCKS.set(blobs, lock);
-  }
-  return lock;
-}
-
-function jsonBytes(value: unknown): Uint8Array {
-  return utf8Bytes(JSON.stringify(value));
-}
-
 function byStart(a: ByteRange, b: ByteRange): number {
   return a.start - b.start;
 }
@@ -164,16 +145,15 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): H
 
   const readJson = async (name: string): Promise<unknown> => {
     const bytes = await refs.get(name);
-    return bytes === undefined ? undefined : (JSON.parse(utf8Text(bytes)) as unknown);
+    return bytes === undefined ? undefined : parseJson(bytes);
   };
 
   const readFile = async (id: string): Promise<StoredBytes | undefined> => {
     const value = await readJson(fileRef(id));
     if (value === undefined) return undefined;
-    if (!isRecord(value) || value["id"] !== id || !Number.isSafeInteger(value["size"]) || !Array.isArray(value["chunks"])) {
-      throw new Error(`The record ${fileRef(id)} on ${blobs.label} is not a record of stored bytes`);
-    }
-    return value as unknown as StoredBytes;
+    const record = storedBytesOf(value, id);
+    if (record === undefined) throw new Error(`The record ${fileRef(id)} on ${blobs.label} is not a record of stored bytes`);
+    return record;
   };
 
   const readUpload = async (pool: Pool): Promise<UploadRecord | undefined> => {
@@ -222,10 +202,7 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): H
   const notOwner = (name: string): MediaStoreError =>
     new MediaStoreError("NOT_OWNER", `The store gives and changes the document ${name} only with its owner token`);
 
-  const writeFile = async (record: StoredBytes): Promise<void> => {
-    const chunks: ChunkRef[] = record.chunks.map((chunk) => ({ id: chunk.id, size: chunk.size }));
-    await refs.put(fileRef(record.id), jsonBytes({ id: record.id, size: record.size, chunks }));
-  };
+  const writeFile = (record: StoredBytes): Promise<void> => writeStoredBytes(blobs, record);
 
   /** This function removes each ref under the prefix, and gives the count of the refs. */
   const dropAll = async (prefix: string): Promise<number> => {

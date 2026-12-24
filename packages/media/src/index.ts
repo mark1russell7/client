@@ -56,6 +56,7 @@ export { MAX_TEXT_FILE_BYTES, storedText, type FileText, type FileTextRead, type
 export { holderOf, readMediaRef, readMediaRefText, type MediaHolder, type MediaHolders, type MediaRefHost } from "./ref-read.js";
 export {
   MEDIA_ATTRIBUTES,
+  MEDIA_COPY_DURATION,
   MEDIA_DURATION,
   MEDIA_DURATION_BUCKETS,
   MEDIA_FAILURE_EVENT,
