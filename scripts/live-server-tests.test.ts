@@ -5,22 +5,13 @@
  */
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
+import { trackedFiles, type TrackedFile } from "./lib/tracked-files.ts";
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const VARIABLE = /process\.env(?:\["|\.)([A-Z0-9_]+_TEST_(?:URL|ENDPOINT|FOLDER))\b/g;
 
-/** This function gives the files of git that match, with their text. */
-function filesOf(...patterns: readonly string[]): { readonly path: string; readonly text: string }[] {
-  const list = execFileSync("git", ["ls-files", "-z", "--", ...patterns], { cwd: ROOT, encoding: "utf8" });
-  return list.split("\0").filter(Boolean).map((path) => ({ path, text: readFileSync(new URL(`../${path}`, import.meta.url), "utf8") }));
-}
-
 /** This function gives the variables that the tests read, each with one file that reads it. */
-function variablesOf(files: readonly { readonly path: string; readonly text: string }[]): Map<string, string> {
+function variablesOf(files: readonly TrackedFile[]): Map<string, string> {
   return new Map(files.flatMap(({ path, text }) => [...text.matchAll(VARIABLE)].map((found): [string, string] => [found[1]!, path])));
 }
 
@@ -30,10 +21,10 @@ function withoutJob(variables: ReadonlyMap<string, string>, jobs: readonly strin
 }
 
 describe("the tests that need a server", () => {
-  const variables = variablesOf(filesOf("packages/*.ts"));
-  const workflows = filesOf(".github/*.yml").map(({ text }) => text);
+  const variables = variablesOf(trackedFiles("packages/*.ts"));
+  const workflows = trackedFiles(".github/*.yml").map(({ text }) => text);
   /** Only the added lines of a patch are a job. */
-  const patches = filesOf("notes/*.patch").map(({ text }) => text.split("\n").filter((line) => line.startsWith("+")).join("\n"));
+  const patches = trackedFiles("notes/*.patch").map(({ text }) => text.split("\n").filter((line) => line.startsWith("+")).join("\n"));
 
   it("have a job that sets the address of the server", () => {
     assert.ok(variables.size >= 7, `the scan found only ${[...variables.keys()].join(", ")}`);
