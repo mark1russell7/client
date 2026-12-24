@@ -18,4 +18,6 @@ export { ghWorkflowRun } from "./workflow/run.js";
 export { ghRunDownload } from "./run/download.js";
 export { ghRunLog } from "./run/log.js";
 export { ghRunWaiting } from "./run/waiting.js";
+export { ghRunTests } from "./run/tests.js";
+export { ghRunMerged } from "./run/merged.js";
 export { ghApi } from "./api.js";

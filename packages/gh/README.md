@@ -28,6 +28,8 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.run.download` | Download the artifacts of a run: names, patterns, folder | writes `fs` |
 | `gh.run.log` | The steps and the output lines of one job, without the echo of each script: job, contains, limit | reads |
 | `gh.run.waiting` | The runs of a workflow that wait and that a merge can cancel, with the reason to hold the merge: repo, workflow | reads |
+| `gh.run.tests` | The time of each test file of a run, from the logs of its jobs: run, name | reads |
+| `gh.run.merged` | The open runs that test a commit of a merged pull request: pr | reads |
 | `gh.workflow.run` | Start a workflow run: workflow, ref, inputs | writes |
 | `gh.release.list` | The releases of a repository | reads |
 | `gh.release.view` | The release of a tag, or the latest release | reads |
@@ -50,7 +52,23 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 - `gh` puts each artifact in a folder with its name. When the input selects one artifact, the files go directly into `dir`.
 - `gh` does not replace a file that exists. The download then fails. Thus the procedure is not destructive.
 
+### The times of the test files
+
+`gh.run.tests` reads the log of each job of a run. A tool splits the test files over the jobs with these times, so no job is much longer than the mean.
+
+```typescript
+const { jobs, files } = await client.exec(["gh", "run", "tests"], { repo: "owner/name", run: 123, name: "test" });
+// jobs: [{ job: 1, name: "test (1/4)", conclusion: "success", read: true, files: 210, seconds: 381.2 }]
+// files: [{ file: "packages/a/src/x.test.ts", seconds: 12.4, tests: 31, failed: false, job: 1 }]
+```
+
+- The reader knows the file lines of vitest. `testFilesOfLog` of the entry `@procedures/gh/test-log` takes a pattern for a different test runner.
+- A file with a failure has `failed: true`. Do not plan with its time: it can be the time limit of a test.
+- A file that runs in several jobs has one entry for each job.
+
 ### Tools that merge pull requests and read GitHub
+
+GitHub does not stop the runs of a branch when its pull request merges. `gh.run.merged` lists these runs and stops none of them.
 
 A release workflow with a concurrency group keeps one pending run. The run of a new merge cancels it, and that release does not happen. `gh.run.waiting` finds such a run before the merge.
 
@@ -64,6 +82,7 @@ These entries register no procedures. A tool uses them when it starts `gh` itsel
 | Entry | What it gives |
 |---|---|
 | `@procedures/gh/release-runs` | `releaseRunArgs` gives the arguments of `gh`. `releaseReadOf` reads the result: the waiting runs, no such workflow, or no read. |
+| `@procedures/gh/test-log` | `testFilesOfLog` gives the test files of a log with their times. `testFileOfLine` reads one line. |
 | `@procedures/gh/read-fault` | `commandFault` and `answerFault` tell the kind of a fault: a time limit, a rate limit, a 5xx status, a 4xx status or a cut answer. |
 | `@procedures/gh/calls` | `outsideCalls` gives each call a client span, a point of a histogram and a WARN record for a failure. `describeGh` names a call of `gh` with no number and no commit. |
 

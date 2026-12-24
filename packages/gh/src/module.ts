@@ -33,6 +33,8 @@ import { ghIssueComment } from "./procedures/gh/issue/comment.js";
 import { ghWorkflowRun } from "./procedures/gh/workflow/run.js";
 import { ghRunDownload } from "./procedures/gh/run/download.js";
 import { ghRunLog } from "./procedures/gh/run/log.js";
+import { ghRunMerged } from "./procedures/gh/run/merged.js";
+import { ghRunTests } from "./procedures/gh/run/tests.js";
 import { ghRunWaiting } from "./procedures/gh/run/waiting.js";
 import { ghApi } from "./procedures/gh/api.js";
 
@@ -358,6 +360,68 @@ const procedures: AnyProcedure[] = [
     READS,
     ghRunWaiting,
     ["repo"],
+  ),
+  gh(
+    ["gh", "run", "tests"],
+    "The time of each test file of a workflow run, from the logs of its completed jobs. It reads the file lines of vitest",
+    z.object({
+      ...common,
+      run: z.number().int().min(1).describe("The id of the run"),
+      name: z.string().min(1).optional().describe("Only the jobs with this text in their name. One call reads at most 30 jobs"),
+    }),
+    z.object({
+      run: z.number().describe("The id of the run"),
+      jobs: z
+        .array(
+          z.object({
+            job: z.number().describe("The id of the job"),
+            name: z.string().describe("The name of the job"),
+            conclusion: z.string().nullable().describe("The conclusion of the job"),
+            read: z.boolean().describe("False when GitHub has no log of the job"),
+            files: z.number().describe("The count of the test files in the log"),
+            seconds: z.number().describe("The sum of the times of the test files"),
+          }),
+        )
+        .describe("The completed jobs"),
+      files: z
+        .array(
+          z.object({
+            file: z.string().describe("The path of the file as the log has it"),
+            seconds: z.number().describe("The time of the file"),
+            tests: z.number().nullable().describe("The count of the tests"),
+            failed: z.boolean().describe("True when the file has a failure. Its time can be the time limit of a test"),
+            job: z.number().describe("The id of the job that ran the file"),
+          }),
+        )
+        .describe("The test files of each job"),
+    }),
+    READS,
+    ghRunTests,
+    ["run"],
+  ),
+  gh(
+    ["gh", "run", "merged"],
+    "The open runs that test a commit of a merged pull request, also the runs of the pull requests that it joined. It stops no run",
+    z.object({ ...common, pr: z.number().int().min(1).describe("The number of the merged pull request") }),
+    z.object({
+      pr: z.number().describe("The number of the pull request"),
+      runs: z
+        .array(
+          z.object({
+            run: z.number().describe("The id of the run"),
+            workflow: z.string().describe("The name of the workflow"),
+            branch: z.string().describe("The branch of the run"),
+            event: z.string().describe("The event that started the run"),
+            status: z.string().describe("queued, pending, waiting, requested or in_progress"),
+            url: z.string().describe("The page of the run"),
+          }),
+        )
+        .describe("The open runs, without the runs on the base branch"),
+      unread: z.number().describe("The count of the commits that the call did not compare. With 0, the list is complete"),
+    }),
+    READS,
+    ghRunMerged,
+    ["pr"],
   ),
   gh(
     ["gh", "api"],
