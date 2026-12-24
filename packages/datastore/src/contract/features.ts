@@ -2,7 +2,7 @@
 
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { CATALOG_PREFIX, isLive, type Catalog } from "../catalog/records.js";
-import { FEATURE_KINDS, FEATURE_PARTS, featurePlace, FEATURES_WITH_ROWS, recordsIn, type FeatureParts, type FeatureRecord } from "../catalog/shapes.js";
+import { FEATURE_KINDS, FEATURE_PARTS, featurePlace, FEATURES_WITH_ROWS, recordsIn, type FeatureKind, type FeatureParts, type FeatureRecord } from "../catalog/shapes.js";
 
 /** One feature as a store has it. It has the stored name of its table, and no id and no name of a person. */
 export interface StoreFeature extends FeatureParts, Pick<FeatureRecord, "kind" | "stored" | "text"> {
@@ -41,7 +41,8 @@ export function featureRecords(catalog: Catalog, dialect: string, found: readonl
     // The record of the way that a table divides its rows has the stored name of the table. The table stays the owner.
     if (FEATURES_WITH_ROWS.includes(own.kind) && !(own.kind === "partition" && owners.has(own.stored))) owners.set(own.stored, id);
   };
-  let left = [...found].sort((a, b) => FEATURE_KINDS.indexOf(a.kind) - FEATURE_KINDS.indexOf(b.kind));
+  const byKind = (a: { kind: FeatureKind }, b: { kind: FeatureKind }): number => FEATURE_KINDS.indexOf(a.kind) - FEATURE_KINDS.indexOf(b.kind);
+  let left = [...found].sort(byKind);
   // An index can be a part of a kept view, and a partition can be a part of a partition. So each turn takes one more depth.
   for (let before = Infinity; left.length < before; ) {
     before = left.length;
@@ -51,8 +52,9 @@ export function featureRecords(catalog: Catalog, dialect: string, found: readonl
       return false;
     });
   }
-  const orderOf = ({ kind, container = "", stored, arguments: types = "" }: FeatureRecord): string => JSON.stringify([FEATURE_KINDS.indexOf(kind), stored, container, types]);
-  return records.map((record) => [orderOf(record), record] as const).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, record]) => record);
+  const orderOf = ({ container = "", stored, arguments: types = "" }: FeatureRecord): string => JSON.stringify([stored, container, types]);
+  // The kinds compare as numbers, because the text "10" comes before the text "2".
+  return records.map((record) => [orderOf(record), record] as const).sort(([a, one], [b, two]) => byKind(one, two) || (a < b ? -1 : 1)).map(([, record]) => record);
 }
 
 /** This function tells if a stored name is a name of the adapter. No feature has such a name. */
