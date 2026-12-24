@@ -1,0 +1,29 @@
+# @procedures/layout-contract
+
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: A new wrap made from the types of its home: `@procedures/layout-contract` has the functions of `@mark1russell7/layout-contract`. It has the geometry of points, boxes, polygons and paths, the checks of a layout input and a layout record, and the hashes of the two. The entry `./text` has its procedures too.
+  
+  One procedure is written by hand: `layout.text.layout` breaks a text into lines from the width of each character. The home takes a measurer, an object with methods.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The new package adds procedures and changes no procedure of another package.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/compiler@0.75.0

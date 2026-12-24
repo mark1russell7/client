@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/layout-contract",
-  "version": "0.74.1",
+  "version": "0.75.0",
   "private": true,
   "description": "The functions of @mark1russell7/layout-contract as procedures, made from its types: the geometry of points, boxes and paths, the input and the record of a layout engine, and their checks, as typed calls, MCP tools and CLI commands.",
   "keywords": [

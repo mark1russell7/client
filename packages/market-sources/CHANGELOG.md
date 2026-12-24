@@ -1,0 +1,29 @@
+# @procedures/market-sources
+
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: A new wrap made from the types of its home: `@procedures/market-sources` has the functions of `@mark1russell7/market-sources`, which read the answers of seller and price services.
+  
+  Three procedures are written by hand. They read a public service that needs no key: `market.sources.azurePrices`, `market.sources.plans` and `market.sources.blsAverages`. `createMarketSourcesModule({ fetch, pace })` gives them the `fetch` and the pace of the host. The clients with a key have no procedure, because a key is not an input of a procedure.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The new package adds procedures and changes no procedure of another package.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/compiler@0.75.0

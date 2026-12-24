@@ -1,5 +1,43 @@
 # @procedures/media
 
+## 0.75.0
+
+### Patch Changes
+
+- 05a2b6a: Procedures for the keys and the files of a store, and queries over the files of a store that keeps no tables.
+  
+  - `datastore.key.scan`, `datastore.key.set` and `datastore.key.add` list keys by their start, write a key with a time limit, and count.
+  - `datastore.bucket.read`, `put`, `versions`, `delete`, `restore` and `sweep` do the special operations of a bucket. The option `uploadsOf` lets a bucket take a complete upload of `@procedures/media`.
+  - A query over the files of a folder or of a store with the S3 interface filters, sorts, counts and links in the core. Before, the store refused it.
+  - The right `tables.read` of an app permits the reads of keys and buckets, and `tables.write` permits their writes.
+  - `decodeBase64` of `@procedures/media` takes a text of more than 4 MiB. Before, it ran out of stack.
+  
+  A patch: new procedures and corrections, with no breaking change before 1.0.0.
+- b81996c: The new entry `@procedures/media/text` gives the text of a stored file: a PDF, an office document, a web page or a text file.
+  
+  - `fileTextReader()` reads each file in a worker thread with a limit of time and memory. A bad file stops only the worker.
+  - A host gives the reader in the new option `texts`. The module then has `media.text`, or `media.ref.text` for a host with `holders`.
+  - A text has the same read rule as the bytes of its file.
+  - Each call gives a span and a point of `procedures.media.duration` with the state of the text.
+  - `unpdf` is an optional peer. With no `unpdf`, a PDF gives the state `none`.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/json@0.75.0
+  - @procedures/fs@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

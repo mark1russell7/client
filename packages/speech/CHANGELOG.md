@@ -1,5 +1,29 @@
 # @procedures/speech
 
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: The function `findSpeechEngine(model, options)` gives the path of `whisper-cli` and the path of the model file, or `undefined`. It starts no program. It uses the same search as `createSpeechRunner`, so a host can tell that it has a speech engine without a dry run. It gives `undefined` when `executable` or `WHISPER_CLI_EXE` names a file that is not there.
+  
+  The function `findModel` gives the path of a model file, or `undefined`. A PATCH, as the rule for 0.x gives for a new export.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/shell@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

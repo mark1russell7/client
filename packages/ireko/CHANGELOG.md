@@ -1,0 +1,29 @@
+# @procedures/ireko
+
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: A new wrap made from the types of its home: `@procedures/ireko` has the functions of `ireko`. A caller gives a graph as data and gets a box for each node and a route for each edge. The entries `./render`, `./svg`, `./text`, `./shapes` and `./strategies/force` have their procedures too.
+  
+  One procedure is written by hand: `ireko.strategies.layout` gives the layout with an engine that also has the strategy `force`, because the home gives an engine as an object with methods.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH. The new package adds procedures and changes no procedure of another package.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/compiler@0.75.0

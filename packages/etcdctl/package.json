@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/etcdctl",
-  "version": "0.74.1",
+  "version": "0.75.0",
   "private": true,
   "description": "The etcdctl program of etcd as typed procedures: get, put and delete keys, grant and revoke leases, and read the version.",
   "keywords": [

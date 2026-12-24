@@ -1,5 +1,61 @@
 # @procedures/access
 
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: The rights of an app, and the check of a call against them, have one home: the new entry `@procedures/access/app-rights`.
+  
+  - The entry has `APP_FAMILIES`, `APP_RIGHTS`, `rightOfProcedure`, `rightsOfCall`, `permitsProcedure`, `proceduresOfRights` and `exposeOfRights`. `@procedures/apps` exports them from there, and it has no copy.
+  - `refusalOfCall` gives the reason why the rights do not permit a procedure, or undefined. A host gives the names of the procedures that it opens, and each other procedure is refused.
+  - `rightsOfProcedures` gives the rights that a list of procedures needs. So a host gives only its procedure names, and has no map from a procedure to a right.
+  - `readRights` gives the rights that only read, for a call that writes nothing.
+  - The family `workflows` has the procedures of a host for its saved workflows. `workflows.list`, `workflows.read` and `workflows.readRun` need `workflows.read`. `workflows.save`, `workflows.remove` and `workflows.run` need `workflows.write`.
+  - The browser can use the entry: it has no I/O.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. No release has the names that move.
+- b1c6fae: A person who owns a workspace can define a role as a set of rights, change it and remove it. The guard has two new kinds of change, `role.set` and `role.remove`, and the people procedures have `role.set` and `role.remove`. The change needs `admin` and a passkey step-up in each workspace where the role applies. A person cannot define a role that gives their own role a new right, and a role that a member has does not go away. `changeWorkspaces` gives the workspaces of a change, and the event of a role change holds them. A patch, as the rule for 0.x gives for a new feature.
+- 05a2b6a: Procedures for the keys and the files of a store, and queries over the files of a store that keeps no tables.
+  
+  - `datastore.key.scan`, `datastore.key.set` and `datastore.key.add` list keys by their start, write a key with a time limit, and count.
+  - `datastore.bucket.read`, `put`, `versions`, `delete`, `restore` and `sweep` do the special operations of a bucket. The option `uploadsOf` lets a bucket take a complete upload of `@procedures/media`.
+  - A query over the files of a folder or of a store with the S3 interface filters, sorts, counts and links in the core. Before, the store refused it.
+  - The right `tables.read` of an app permits the reads of keys and buckets, and `tables.write` permits their writes.
+  - `decodeBase64` of `@procedures/media` takes a text of more than 4 MiB. Before, it ran out of stack.
+  
+  A patch: new procedures and corrections, with no breaking change before 1.0.0.
+- 311b893: One set of operations also for documents, with a bulk write and a stream as procedures.
+  
+  - `Datastore.data` and `Datastore.transact` take a container of documents. Each write of a document is its own commit, so a transaction of many documents is refused before the first write, with the reason.
+  - `Documents.delete` and `StoreDocuments.delete` have the option `expectedVersion`. The capability `document-swap` holds it, and its contract test checks it.
+  - The new procedure `datastore.data.stream` gives a container of any shape as a stream of pages. It asks the host for the right before each page.
+  - The new procedure `datastore.data.writeMany` writes many records, and gives the count of the records that stay. `writeMany` has the option `onWritten`.
+  - The rights `tables.read` and `tables.write` of an app permit the two new procedures.
+  
+  A patch: new functions and new options, before 1.0.0.
+- 05a2b6a: The special definitions of an SQL store, a text in its own language, and an adapter of DuckDB.
+  
+  - The collection `features` of a catalog has the views, kept views, checks, generated columns, sequences, indexes, partitions, triggers and routines of an SQL store. `Datastore.features` reads them, and a change makes them.
+  - The adapters of SQLite, Postgres, MySQL and MariaDB keep the features. A different store gives the reason in its capability list.
+  - `Datastore.native` takes a text in the language of the store. A read has a session that the store holds to reads. A write needs the right of the host and a confirm text. The host gets a record of each run.
+  - The new entry `@procedures/datastore/duckdb` keeps tables in DuckDB, and reads Parquet, CSV and JSON files as tables. The caller installs `@duckdb/node-api`.
+  - The new procedures are `datastore.feature.list`, `datastore.native.read` and `datastore.native.write`. The right `tables.read` of an app permits the first one, and `tables.manage` permits the other two.
+  - A speed gate holds the extra time of a read, a write and a page on SQLite and MongoDB.
+  
+  A minor: a breaking change before 1.0.0. The capability list has 13 new lines, so an adapter of a different package must add them.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

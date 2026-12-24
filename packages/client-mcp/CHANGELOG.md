@@ -1,5 +1,45 @@
 # @procedures/mcp-server
 
+## 0.75.0
+
+### Minor Changes
+
+- a631fca: `@procedures/mcp-server` has no dependency now: its files have the code of the packages that they need, with the license texts in `dist/THIRD-PARTY-NOTICES.txt`. The bin `procedures-mcp` has its server in one file, so a first start with npx installs one package in place of 124. `dist/bundle.json` names the packages whose code is in the files.
+  
+  This is a breaking change for an install of the library:
+  
+  - `@procedures/client` is now an optional peer dependency. npm does not install it for you: add it to your project, as the README tells.
+  - `@modelcontextprotocol/sdk` and `@procedures/mcp` are optional peer dependencies, only for their types. Add them to the `devDependencies` of a TypeScript project that uses the types of the host.
+  - A program that imports `@modelcontextprotocol/sdk`, `zod` or another old dependency of this package must declare it.
+
+### Patch Changes
+
+- a631fca: `@procedures/mcp-server` has the bin `procedures-mcp`: a lean MCP server for the bundles of `MCP_BUNDLES`, with no default bundle. A package of tools can start it from npm, and it does not install the developer tools. The settings of the full server, for example `MCP_FS_ROOT`, stop its start. The package also exports the loader of the module files.
+- a631fca: The diagnostics of these packages are log records with the trace context, and they do not go to the console.
+  
+  - `@procedures/shell`, `@procedures/peer`, `@procedures/mcp`, `@procedures/mcp-server`, `@procedures/lib` and `@procedures/better-auth` give their diagnostics to `diagnostics()` of `@mark1russell7/otel-ts/log`. A program with no logger provider gets no line.
+  - The default of `warn` of `SessionPrincipals` is a log record of the severity WARN.
+  - `lib.rename` gives its progress as log records. The first and the last record have the severity INFO.
+  - The servers and `mark` write their lines for a person through the printer of `@mark1russell7/text/print`. The printer hides each known form of a token.
+  - `mark --verbose` writes its lines about the load of the packages to stderr. Before, some lines went to stdout.
+  - The debug line of the MCP server with its configuration does not show the token of the HTTP endpoint.
+  
+  A patch: no export and no type changes.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/mcp@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

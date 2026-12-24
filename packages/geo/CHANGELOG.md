@@ -1,5 +1,45 @@
 # @procedures/geo
 
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: The exports generator keeps the name of a union that holds itself. TypeScript makes one flat union of `Expr | undefined` and of `Envelope | Expr`, so the name `Expr` was lost there. The generator then walked the type to its limit of 64 levels, and the function had no procedure or a schema with fewer members.
+  
+  - A named union that holds itself stays one member of a larger union, as a reference to its definition. Each other union gives the same schema as before.
+  - An optional field that is only `undefined`, for example `weight?: undefined`, tells the members of a union apart. It holds no JSON value, so the schema leaves it out. Before, such a field gave the function no procedure.
+  - The manifests of `@procedures/generators` and `@procedures/geo` are made again. A copy of the members of a recursive union is now a reference. The input and output of each procedure accept the same values.
+  
+  PATCH: before 1.0.0, a backward-compatible fix raises PATCH.
+- a631fca: `geo.archivedAlerts` gives the archived public alerts of FEMA IPAWS whose area has a point, newest first, from the OpenFEMA dataset `IpawsArchivedAlerts`. The archive gets a message 24 hours after its sent time. The procedure is also a tool of the assistant bundle.
+  
+  The request and the check of the answer are data: the document `IPAWS_ARCHIVE_OPERATION`.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH.
+- 05a2b6a: Each replacement of a text takes a function, so a value with `$&` or `$$` stays as it is. Before, the bundle of `@procedures/node` failed for a source in a folder with `$&` in its name.
+  
+  A PATCH, because this is a bug fix with no change of the API.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [c7cea42]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/compiler@0.75.0
+  - @procedures/json@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

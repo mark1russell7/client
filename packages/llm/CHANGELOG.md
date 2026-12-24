@@ -1,5 +1,39 @@
 # @procedures/llm
 
+## 0.75.0
+
+### Patch Changes
+
+- 05a2b6a: `llm.embed` checks the length of the vectors against `dimensions` of the input. A server that ignores the field now gives the error `BAD_RESPONSE` after the first batch. Before, the call gave vectors of a different length.
+  
+  PATCH: a bug fix. An input with no `dimensions` gives the same output as before.
+- a631fca: `llm.embed` gets prefix rules, a pace, base64 vectors and the telemetry of each request. The defaults do not change the texts or the vectors.
+  
+  The option `embeddings.prefixes` of `createLlmModule()` gives the prefix of each model and role, and `DEFAULT_EMBED_PREFIXES` has the rules of known models. The options `embeddings.minIntervalMs` and `embeddings.pace` send one request at a time to the host through `polite-crawler/api`. The input `encoding: "base64"` asks for a smaller answer.
+  
+  Each request now has a client span, a point of `http.client.request.duration`, a point of `gen_ai.client.token.usage` and the `traceparent` header. A failed request gives a log record. A failure of `llm.embed` no longer puts the message of the server on the span of the call, because that message can quote a text. The key also goes out of a message in its URL form. A patch, as the rule for 0.x gives for a new feature.
+- 401947d: `llm.embed` gets back three parts that an earlier join of two versions did not keep.
+  
+  The duration histograms of the package now have buckets in seconds, from 0.01 s to 81.92 s. The default buckets of the SDK are for milliseconds, so each run below 5 s was in one bucket. `createLlmModule()` now throws a `TypeError` when `embeddings.model` is not a model ID, and not only at the server. The log record of a failed request has `procedure.llm.error.code` and `procedure.llm.error.retryable`. A patch, as the rule for 0.x gives for a fix.
+- a631fca: `megabytes()` prints its text with `formatOnScale` of `@mark1russell7/quantity`. The texts stay the same. A size of 1,000 MB or more now has a comma, for example `1,250.0 MB`.
+  
+  A patch: a fix of a text before 1.0.0.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/json@0.75.0
+  - @procedures/http@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

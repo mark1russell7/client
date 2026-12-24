@@ -1,5 +1,45 @@
 # @procedures/store
 
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: Two parts for an application with many partitions and frequent changes.
+  
+  - `joinHints(feed, { window })` gives a feed with at most one hint in each window. The hints of a window join into one hint, so many small writes make few pulls. A joined hint keeps `reset`, and a lost hint between its parts makes a pull.
+  - `mapStorageKeys(inner, map)` gives a storage with other keys inside, for example `<scope>|<id>`. The changes and the version conflicts have the ids outside. `prefixKeyMap(prefix)` makes the map of a prefix.
+  
+  A patch: new exports before 1.0.0.
+- a631fca: A write of one tab is no longer lost when an older write of another tab arrives after it. A write during the work on a conflict is no longer lost.
+  
+  - The leader took the order of the messages as the order of the writes. Thus a late message of an older write replaced a newer write in the queue and in the copies, with no call of `onDropped`. Each batch has its time and the numbers of the batches that its tab had, and the later write wins.
+  - With the policy `merge`, a write during the merge stays the last write of the queue. Before, the older merged value went behind it.
+  - A conflict removes the queued write only after the local copy has the result. Before, a leader that stopped in that time could leave a queue store without the write.
+  - An item that the application deleted while no tab led does not come back when the next leader loads its queue.
+  - A new tab deletes its own item when the leader got the write and deleted the item before the snapshot.
+  
+  A tab of an older release sends no time. For its writes, the order of the messages decides, as before.
+- a631fca: After the death of the leader tab, an older write of one tab no longer replaces a newer write of another tab in the queue of the next leader. Each tab sends its batches again when no leader acknowledged them, and the tabs answer in any order. The next leader now keeps the last write of each id, as its copy got them. Before, the newer write could go with no call of `onDropped`.
+- e6c2b2f: A reset of the push feed stays until a full read succeeds. Before, when the read after the reset failed, the next pull started from the old cursor. Then an item that the remote does not have any more stayed in the local copy of a `HybridStorage`.
+  
+  - The storage drops its cursor at the reset. So each pull reads the remote in full until one succeeds, also after a restart with a `syncState`.
+  - The same rule applies to the full pull after a refused `clear`.
+  
+  SemVer: PATCH. A bug fix with no change of the public API.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/collections@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

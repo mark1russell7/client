@@ -1,5 +1,55 @@
 # @procedures/compiler
 
+## 0.75.0
+
+### Patch Changes
+
+- c7cea42: The generator of an exports manifest keeps the parsed source files from one manifest to the next. A second manifest in one process does not parse the library of TypeScript again. A file with a new text gives a new parsed file.
+- a631fca: A constructed input can come from a function that gives a `Result` of `@mark1russell7/optional`. The value of an `Ok` goes to the function of the procedure. An `Err` refuses the call with `VALIDATION_ERROR`, and the message has the error of the function. The keyword `x-procedures-construct` then has the field `result`.
+  
+  Such a function counts only when no other function gives the type itself. Thus the manifest of each other package stays the same.
+  
+  PATCH: before 1.0.0, a backward-compatible feature raises PATCH.
+- 05a2b6a: `generateExportsManifest` reads the TypeScript source of a package as a bundler does. An import with no file extension, with `.js` and with `.ts` all resolve. Before, a function behind an import with no extension was missing from the manifest. A declaration file keeps the resolution of Node.js.
+  
+  PATCH: a bug fix that is backward compatible.
+- a631fca: An effect can name one origin of the network, for example `network:api.example.com`. The name `network` covers each origin, and an origin does not cover `network`. Thus a host can permit one API and refuse each other origin. A narrowing gives the meet of the two names. The admission, `permitsEffects`, `checkEffects`, the narrowing of the wire, the tool hints and the cache rules use the same order.
+  
+  - New in `@procedures/client`: `networkResource(url)` gives the name of the origin of a URL. `coversResource`, `permitsResource`, `meetResource`, `joinResource` and `overlapsResource` give the order.
+  - New in `@procedures/compiler`: `apiOperationEffects(operation)` gives the effects of an `api-operation/1` document, with its origin. Two branches that read two origins have `network` in `mustEffects`.
+  - Each name with no part, for example `fs` or `collection:items`, has the same rules as before.
+- a631fca: The exports generator keeps the name of a union that holds itself. TypeScript makes one flat union of `Expr | undefined` and of `Envelope | Expr`, so the name `Expr` was lost there. The generator then walked the type to its limit of 64 levels, and the function had no procedure or a schema with fewer members.
+  
+  - A named union that holds itself stays one member of a larger union, as a reference to its definition. Each other union gives the same schema as before.
+  - An optional field that is only `undefined`, for example `weight?: undefined`, tells the members of a union apart. It holds no JSON value, so the schema leaves it out. Before, such a field gave the function no procedure.
+  - The manifests of `@procedures/generators` and `@procedures/geo` are made again. A copy of the members of a recursive union is now a reference. The input and output of each procedure accept the same values.
+  
+  PATCH: before 1.0.0, a backward-compatible fix raises PATCH.
+- a631fca: The schemas of a procedure are built at their first use.
+  
+  - `lazySchema(build)` of `@procedures/client` gives a schema that calls `build` one time, at the first validation or description. The registration and a copy of a procedure build nothing. The entry `./browser` has it too.
+  - `builtSchema(schema)` gives the schema that a lazy one stands for. Use it for a library that reads the identity of a schema.
+  - `exportsModule` of `@procedures/compiler` uses it for the input and the output of each procedure. The load of 95 manifests with 2451 procedures took about 1000 ms and 185 MB of heap. It now takes about 50 ms and 7 MB.
+  - The core procedures use it too. Their JSON Schemas are the same as before.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- 05a2b6a: Each replacement of a text takes a function, so a value with `$&` or `$$` stays as it is. Before, the bundle of `@procedures/node` failed for a source in a folder with `$&` in its name.
+  
+  A PATCH, because this is a bug fix with no change of the API.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/cli-kit@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

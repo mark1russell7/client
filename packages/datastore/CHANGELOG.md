@@ -1,5 +1,233 @@
 # @procedures/datastore
 
+## 0.75.0
+
+### Minor Changes
+
+- a631fca: One catalog, one language of changes and one capability list for a store of any shape.
+  
+  - A catalog can have the collections `namespaces`, `containers`, `fields`, `keys`, `indexes`, `rules` and `relations`. A container has the shape `document`, `key`, `file`, `graph` or `graphql`. A catalog with tables only stays as it was.
+  - The rules S1 to S6 check the new records. `SHAPE_FORMS` tells as data what each shape permits.
+  - The changes `add-record`, `edit-record`, `rename-record`, `move-record` and `drop-record` operate on each shape, with versions, proposals and undo.
+  - The capability list has 43 lines. The new groups are `transaction`, `define`, `key` and `file`.
+  - `Datastore.keySpace` and `Datastore.bucket` give the keys and the files of a container. The memory adapter keeps them.
+  - A table follows its records of `keys` and `rules`. SQLite and MongoDB make a unique index for each key.
+  - `Datastore.change` refuses a change whose definition line has the level `none`. The refusal names the line.
+  - The procedure `datastore.catalog.needs` gives the capabilities that typed changes need. The right `tables.read` of an app permits it.
+  - The contract suite has a case for each line, and `capabilityTable` writes a table from the results.
+  
+  A minor: a breaking change before 1.0.0.
+  
+  - An adapter of a different package must add the new lines to its capability list.
+  - The refusal of a batch can name `one-record` or `one-container` in the place of `commit`. It names the smallest level that holds the batch.
+  - `CATALOG_OF_CATALOG` has ten tables in the place of three.
+- a631fca: A person can change the definitions of a store as a text in the GraphQL schema language, in SQL or in JSON Schema.
+  
+  - The procedure `datastore.catalog.fromText` gives the plan of a text: the typed changes, their words, their undo and the capabilities that they need. The same change in the three languages gives the same typed changes.
+  - A wrong text gives each problem with its line, its column and its reason.
+  - `datastore.catalog.toText` writes a catalog as a text, and names the parts that the text does not show.
+  - The entry `@procedures/datastore/definition-text` has `planOfText` and `textOfCatalog` with no procedure.
+  - The right `tables.read` of an app permits the two procedures, because they are pure.
+  
+  A minor: new procedures and a new entry. `jsonc-parser` is a new dependency.
+- a631fca: Documents in tables, and one query for documents in each store.
+  
+  - `documentMapping` gives the mapping of a container of documents to tables, as data. A list becomes a child table with its order, or a JSON column. A person can change the choice of each field.
+  - `rowsOfDocument` and `documentOfRows` are the two directions. No value is lost: a value that no typed cell holds stays in a JSON column of its row. The mapping names each such case.
+  - `mappedDocuments` keeps the documents of a container in a store with tables. One commit writes all rows of a document.
+  - `Documents.query` takes a `document-query/1` document: the steps of `query/1`, with paths into nested fields and steps over lists. MongoDB does it as one pipeline, and the mapping changes it to one `query/1` for a store with tables.
+  - The capability `nested` has a contract case. The level is `store` for MongoDB and `core` for the memory adapter.
+  - The entry `./testing` has `runDifferential`: random definitions, documents and queries on each store, with the core as the judge. `shownDifferences` checks the known differences of a capability list.
+  - The new procedures are `datastore.document.query`, `datastore.document.map` and `datastore.document.unmap`. The right `tables.read` of an app permits them.
+  
+  A minor: a breaking change before 1.0.0.
+  
+  - The interface `Documents` has the new method `query`, so a different implementation of it must add the method.
+  - A list with the level `store` for `nested` needs the method `query` in the documents of its adapter.
+- a631fca: Documents with nested fields, rules, keys, indexes and limits, in MongoDB and in memory. Graphs with kinds of nodes and edges, in the graph adapter.
+  
+  - `Datastore.documents` gives the documents of a container of the shape `document`: `get`, `set`, `delete`, `list`, `search`, `span` and `indexes`.
+  - The core checks each document with the fields and the rules of the catalog. The MongoDB adapter also makes a validator, so MongoDB refuses a bad document of a different program.
+  - A key and an index can name nested fields. An index of the kind `text` finds documents by their words.
+  - A container can have a time limit, and the new settings `sizeLimit` and `timeField`. MongoDB keeps them as a TTL index, a capped collection and a time series collection.
+  - `Datastore.change` makes, changes and drops these definitions. A stricter change names each document that breaks it.
+  - `Datastore.graph` gives the nodes and the edges of a container of the shape `graph`. Each kind has its fields, rules, keys and indexes, and a relation permits a kind of edges between two kinds of nodes.
+  - The capability list has 59 lines. The new groups are `document` and `graph`, and the contract suite has a case for each line.
+  - The procedure `datastore.store.change` changes the definitions of an open store. The procedures `datastore.document.search`, `datastore.document.span` and `datastore.document.indexes` read its documents and its indexes. The procedures `datastore.graph.*` read and write its nodes and edges. A host gives its open stores with the new option `openStoreOf`.
+  - The right `tables.manage` of an app permits `datastore.store.change`. `tables.read` permits the reads of documents and graphs, and `tables.write` permits `datastore.graph.set` and `datastore.graph.delete`.
+  
+  A minor: a breaking change before 1.0.0.
+  
+  - An adapter of a different package must add the new lines to its capability list.
+  - A `GraphStore` of a different package must add the new method `page`.
+- a631fca: Each store answers GraphQL.
+  
+  - The procedure `datastore.graphql.schema` gives the GraphQL schema of a store: types, filters, links and mutations from its catalog.
+  - `datastore.graphql.query` and `datastore.graphql.mutate` answer a request. Each list is a `query/1` document, so GraphQL and SQL have one planner.
+  - The new option `graphqlOf` of `createDatastoreModule` gives the open store of a caller, with the decision `may` about each table and each column. A part that the caller cannot read is not in the schema and not in an answer.
+  - A request has limits of its depth, its fields, its rows and its tokens. A request above a limit is refused with a code.
+  - The entry `@procedures/datastore/graphql-face` has `graphqlSchemaText` and `runGraphql` with no procedure.
+  - The right `tables.read` of an app permits the schema and the query, and `tables.write` permits the mutation.
+  
+  A minor: new procedures, a new option and a new entry. `graphql` is a new dependency.
+- a631fca: Read the definitions of a store that exists, find drift, and change a live store by a plan.
+  
+  - The new entry `@procedures/datastore/import` makes catalog records from the definitions of a store. `driftOf` gives each difference between a catalog and its store, with the two values.
+  - The new entries `./import/sqlite` and `./import/mongo` read a SQLite file and a MongoDB database. The fields of a collection come from its documents, with the share of each one.
+  - The new entry `@procedures/datastore/migrate` makes a plan of typed changes: the rows, the lost values, the locks and the way back of each step. The run stops, goes back, and tells the state of each step.
+  - `Datastore.change` has the options `base` and `dryRun`. `Datastore.definitions` reads the definitions in the store.
+  - A fault of the connection is a `StoreFault` with one code, a reason for a person and the field `retryable`. The first error is in `cause`.
+  - A change of the catalog can start again after a fault. When only the answer is lost, the change gives success.
+  - The procedures `datastore.store.import`, `datastore.store.drift`, `datastore.migration.plan` and `datastore.migration.run` are for the owner of a store. The host gives the store with the new option `ownerOf`.
+  - The right `tables.manage` of an app permits the four procedures.
+  
+  A minor: a breaking change before 1.0.0. A call that loses its connection gives a `StoreFault` in the place of the error of the driver. A caller that reads the code of the driver must read `cause`.
+- a631fca: Keys and files in real stores, and one set of operations for the records of each shape.
+  
+  - `Datastore.data` gives `get`, `list`, `write`, `patch`, `delete`, `writeMany` and `stream` for a table, a container of keys and a container of files.
+  - `Datastore.transact` does many writes at a level: `one-record`, `one-container`, `commit`, `snapshot` or `serial`. A store without the level refuses the call before the first write, with the reason.
+  - The new adapters are `./redis` (Redis and Valkey), `./etcd`, `./folder` and `./s3`. The SQLite adapter keeps keys too.
+  - The named groups of a key pattern are columns of a query over keys.
+  - A key space and a bucket have a feed. A bucket has a stream, versions for a write, a grace time for a delete, and a sweep. `fileFromMedia` of the new entry `./blob` puts an upload in a bucket.
+  - `S3_PROVIDERS` has the differences of the S3 providers as data.
+  - The procedures `datastore.data.get`, `list`, `write`, `patch`, `delete` and `transact` open only the containers that the host gives with the new option `dataOf`. The rights `tables.read` and `tables.write` of an app permit them.
+  
+  A minor: a breaking change before 1.0.0.
+  
+  - The capability list has the new lines `key-feed`, `file-swap`, `file-grace` and `file-feed`. An adapter of a different package must add them.
+  - The SQLite adapter waits 5 seconds for a lock by default. Before, a second process got an error at once.
+- a631fca: A GraphQL service, an event log, values over time and the files of a bucket answer a `query/1` document, and a table has a search.
+  
+  - The entry `./graphql` has the import of the schema of a service, and its adapter. The queries are the reads, the mutations are the writes and the subscriptions are the feed.
+  - The entries `./events` and `./series` have the adapters of an event log and of values over time. `sinkSeries` reads the metrics of `@procedures/sink`.
+  - The entry `./source` has the common part: `importChanges` changes a catalog until it follows a system, and `sourceAdapter` makes an adapter from a source of pages.
+  - A container has two new shapes, `event` and `time`. A container of the shape `file` is also a table of a query, with a row for each file.
+  - An index has the new kind `vector` with the model of its vectors, and a column has the new type `vector`.
+  - `Datastore.search` ranks the rows of an index by words or by the nearest vectors. A vector of a different model gives the refusal `WRONG_MODEL`.
+  - Each adapter that keeps tables has the search: memory, SQLite, Postgres, MySQL, MariaDB, MongoDB and the graph. The core does the rank. Thus an open store takes a new index of words or of vectors as a change of its catalog.
+  - An index of vectors in a container of documents or in a graph is refused, because only a table has a search by vectors.
+  - `StoreAdapter` has the optional methods `select` and `takes`. With them, a store gives only the rows of the plain conditions of a query. `explain` names the program that does each condition.
+  - The new procedures are `datastore.search` and `datastore.catalog.fromGraphql`. The host option `searchOf` gives the search. The right `tables.read` of an app permits them.
+  
+  A minor: a breaking change before 1.0.0.
+  
+  - The capability list has the four new lines `vector`, `event-rows`, `time-rows` and `type-rows`. An adapter of a different package must add them.
+  - An adapter with a level for `define-index` must have a level for `search`.
+  - A refusal can have the new codes `READ_ONLY`, `WRONG_MODEL` and `WRONG_INDEX`.
+  - `CATALOG_OF_CATALOG` has the new column `model` for an index.
+- 05a2b6a: The special definitions of an SQL store, a text in its own language, and an adapter of DuckDB.
+  
+  - The collection `features` of a catalog has the views, kept views, checks, generated columns, sequences, indexes, partitions, triggers and routines of an SQL store. `Datastore.features` reads them, and a change makes them.
+  - The adapters of SQLite, Postgres, MySQL and MariaDB keep the features. A different store gives the reason in its capability list.
+  - `Datastore.native` takes a text in the language of the store. A read has a session that the store holds to reads. A write needs the right of the host and a confirm text. The host gets a record of each run.
+  - The new entry `@procedures/datastore/duckdb` keeps tables in DuckDB, and reads Parquet, CSV and JSON files as tables. The caller installs `@duckdb/node-api`.
+  - The new procedures are `datastore.feature.list`, `datastore.native.read` and `datastore.native.write`. The right `tables.read` of an app permits the first one, and `tables.manage` permits the other two.
+  - A speed gate holds the extra time of a read, a write and a page on SQLite and MongoDB.
+  
+  A minor: a breaking change before 1.0.0. The capability list has 13 new lines, so an adapter of a different package must add them.
+
+### Patch Changes
+
+- a631fca: `Datastore.change` gives a problem when a stricter link does not agree with the rows of a table. It threw an error on a SQLite store before.
+- a631fca: The entry `@procedures/datastore/eventlog`: `eventLogLiveSource` is a source of a live query over the durable log of `@procedures/eventlog`.
+  
+  - The position of the query is the position of the log. After a restart of the host, a reader gets only the changes after its position, not a snapshot.
+  - A position before a prune, after the head or of another log gives a reset. A snapshot has the optional field `log`, and the reader gives it back with its position.
+  - Each read applies the access rule of the reader.
+  - `@procedures/eventlog` is an optional peer dependency. Only this entry needs it.
+  
+  A correction of the live queries: a write that does not change the query now moves the position of each reader. Before, a reader opened a new session again and again after such a write.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature and for a correction.
+- 05a2b6a: Procedures for the keys and the files of a store, and queries over the files of a store that keeps no tables.
+  
+  - `datastore.key.scan`, `datastore.key.set` and `datastore.key.add` list keys by their start, write a key with a time limit, and count.
+  - `datastore.bucket.read`, `put`, `versions`, `delete`, `restore` and `sweep` do the special operations of a bucket. The option `uploadsOf` lets a bucket take a complete upload of `@procedures/media`.
+  - A query over the files of a folder or of a store with the S3 interface filters, sorts, counts and links in the core. Before, the store refused it.
+  - The right `tables.read` of an app permits the reads of keys and buckets, and `tables.write` permits their writes.
+  - `decodeBase64` of `@procedures/media` takes a text of more than 4 MiB. Before, it ran out of stack.
+  
+  A patch: new procedures and corrections, with no breaking change before 1.0.0.
+- a631fca: A live query can keep its rows in the browser. `liveQueryRemote` of `@procedures/datastore/contract` gives a live query as the remote and the feed of a `HybridStorage`. With the IndexedDB stores of `@procedures/store/browser`, a page opens offline with its last rows, and then gets only the changes after its position. The counter `procedures.datastore.live.openings` tells how often a copy read each row again.
+  
+  A write that does not change the query now moves the position of each reader. Before, a reader opened a new session after such a write.
+- c7cea42: A new entry `@procedures/datastore/live` has the apply rule of a live query and its types. It imports no package, so a page with its own transport can load it in its first script.
+- a631fca: The new function `fallbackStrategy` selects the transport of a live query. It tries its strategies in their order, for example a WebSocket, then an HTTP stream, then a poll. It keeps the first one that gives a message.
+- a631fca: The SQLite adapter reads the cells of a new column at once on Node.js 22. After a change that added a column, the adapter
+  used its statements from before the change. On Node.js 22, such a statement gave the rows without the new column.
+- 311b893: One set of operations also for documents, with a bulk write and a stream as procedures.
+  
+  - `Datastore.data` and `Datastore.transact` take a container of documents. Each write of a document is its own commit, so a transaction of many documents is refused before the first write, with the reason.
+  - `Documents.delete` and `StoreDocuments.delete` have the option `expectedVersion`. The capability `document-swap` holds it, and its contract test checks it.
+  - The new procedure `datastore.data.stream` gives a container of any shape as a stream of pages. It asks the host for the right before each page.
+  - The new procedure `datastore.data.writeMany` writes many records, and gives the count of the records that stay. `writeMany` has the option `onWritten`.
+  - The rights `tables.read` and `tables.write` of an app permit the two new procedures.
+  
+  A patch: new functions and new options, before 1.0.0.
+- 311b893: The size gate of the adapters has one row for each adapter of documents, graphs, the systems of others and the SQL products.
+  
+  A patch: no change of the public API.
+- 9562742: A copy of a Postgres store keeps the indexes of a partition. The adapter now makes the index of a table before the indexes of its partitions. Before this change, a new index of the table took an equal index of a partition as a part of itself. That index then was not in the list of the features.
+- a631fca: The faults of the SQL servers, of the key stores and of the S3 interface.
+  
+  - A file keeps its bytes when the answer to its write is lost. Before, the bucket dropped the new bytes, and the file in the store then had none.
+  - A write or a delete of a file has a success answer when only the drop of the old bytes fails. `sweep` removes these bytes later.
+  - The adapters of Postgres, MySQL and MariaDB close a lost connection. Before, a read gave it back to the pool as a good one.
+  - A lock of the definitions gives `STORE_BUSY`. Before, it was an error with no code.
+  - The adapters of etcd and S3 give a `StoreFault` for a request with no answer, and for the statuses 502, 503 and 504.
+  - The search of a path in a graph gives a `StoreFault` too.
+  - `StoreFault` knows more errors of `pg`, `mysql2`, Redis and its clients.
+  
+  A patch: these are repairs, and the public exports do not change.
+- a631fca: The telemetry of the procedures `datastore.*` comes from the shared wrapper `@procedures/client/observed`. The names of the spans, the histogram and the log records stay.
+  
+  A patch: no public type and no signal changes.
+- a631fca: One SQL layer, with the adapters of SQLite, Postgres, MySQL and MariaDB on it.
+  
+  - The new entry `@procedures/datastore/sql` has the layer: a dialect record of a store, the statements of each definition change, the writes, the query compiler, and the driver of a store with a server.
+  - The new entry `@procedures/datastore/postgres` keeps a catalog in one schema of Postgres 14 or later. Its feed has the writes of other programs.
+  - The new entry `@procedures/datastore/mysql` keeps a catalog in one database of MySQL 8.0 or MariaDB 10.5, or later. A definition change commits at once there, and the capability list tells it.
+  - The SQLite adapter operates on the layer. Its exports, its files and its capability list do not change.
+  - The counter `procedures.datastore.sql.retries` counts the transactions that start again after a conflict.
+  - The caller gives the pool of `pg` or `mysql2`. The package does not depend on them.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- a631fca: The adapters on the SQL layer (SQLite, Postgres, MySQL and MariaDB) obey `maxRows` of a plan. A store stops at one row more than `maxRows`, so a query with later steps in the core does not read a full large table into memory. The words of the capabilities `filter` and `totals` name the parts where a store differs from the core: the order of texts, the order of equal rows and the last digits of a sum.
+- 311b893: The definition of a container of the shape `time` has the steps of its summaries.
+  
+  - The new setting `summarySteps` has the seconds of each step, and the time that the source keeps its values. The rule S1 checks the order of the steps.
+  - `seriesDraft` and `importChanges` take the steps. A second import changes them, and the undo gives the old steps back.
+  - The table `catalog-containers` has the new column `summarySteps`.
+  
+  A patch: a new optional setting and new types, before 1.0.0.
+- 05a2b6a: Each replacement of a text takes a function, so a value with `$&` or `$$` stays as it is. Before, the bundle of `@procedures/node` failed for a source in a folder with `$&` in its name.
+  
+  A PATCH, because this is a bug fix with no change of the API.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [05a2b6a]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [b81996c]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/media@0.75.0
+  - @procedures/mongo@0.75.0
+  - @procedures/eventlog@0.75.0
+  - @procedures/collections@0.75.0
+  - @procedures/fs@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

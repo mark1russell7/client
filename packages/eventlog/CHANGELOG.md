@@ -1,5 +1,31 @@
 # @procedures/eventlog
 
+## 0.75.0
+
+### Patch Changes
+
+- a631fca: The event log can be on a message broker, and one address picks the backend.
+  
+  - The new entry `@procedures/eventlog/brokers` has `openEventBackend`. Its address is `memory:`, `sqlite:<path>`, `nats://host/<log>` or `redis://host/<log>`. It gives a log and its doorbell, and no code of a producer or a consumer changes.
+  - `Broker` is the contract of a broker: a conditional publish, the last record of a key, a read from a position, a removal and a ring. `openBrokerLog` makes a log on it. `connectNats`, `connectRedis` and `createMemoryBroker` give a broker.
+  - Each call of a broker has a span and a point of `messaging.client.operation.duration`. A failure gives a log record.
+  - The package has no new dependency. The connection has no TLS in this version.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature. No export goes away.
+- a631fca: The new entry `@procedures/eventlog/thread` has `openLogThread` and `openEventlogThreadHost`: the log on one SQLite file, with its connection in a worker thread. An append of `openLog` holds the event loop until the disk has the commit, which is up to three syncs. With the log in a thread, the event loop turns while the disk writes, and the durability and the file stay the same. `archiveStep` and `sweepLoop` now also take a log whose functions give promises.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes

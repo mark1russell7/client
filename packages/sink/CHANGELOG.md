@@ -1,5 +1,36 @@
 # @procedures/sink
 
+## 0.75.0
+
+### Patch Changes
+
+- 7dae95b: Two procedures write the silences of the alerts of the sink. `sink.addSilence` sends `POST /api/alerts/silences`, and `sink.endSilence` sends `DELETE /api/alerts/silences/{id}`. The host gives the headers of the request hook of the sink with the option `silenceHeaders`. A refusal gives a `SinkSilenceError` with a code. A sink older than otel-sink 0.6.0 gives `SINK_TOO_OLD`. The two procedures are not MCP tools.
+  
+  A correction: `SINK_ROUTE_SINCE` gave `0.5.1` for `/api/coverage/floors` and `/api/cardinality`. The sink has no release 0.5.1. The first release with these routes is `0.6.0`.
+  
+  SemVer: PATCH. Before 1.0.0, a new feature raises PATCH.
+- 7dae95b: The procedure `sink.stitchedTrace` reads `GET /api/trace/stitched` of the sink: one trace with each trace that continues its work, and the junctions between them. It takes `id` and `hidden`. `hidden` is the access rule of the caller: the answer has no span and no log record of these services. It is not an MCP tool. A sink older than otel-sink 0.6.0 gives a `SinkTooOldError`.
+  
+  `sink.events` takes `order`, an attribute key. The events with the largest numbers of the key come first, each with its number in `rank`. An older sink gives no `rank`. The rows of `sink.services` have `lastMs` and `newestMs` when the sink gives them.
+  
+  SemVer: PATCH. Before 1.0.0, a new feature raises PATCH.
+- a631fca: The new procedure `sink.traceShape` reads `GET /api/trace-shape` of the sink: the shape of the traces of each service in a window. It takes `since`, `until`, `limit` and `service`, as the other window routes. A sink older than otel-sink 0.4.14 gives `SINK_TOO_OLD`. The procedure reads only, and it is not an MCP tool of `@procedures/bundle-mcp` yet.
+  
+  A patch: the rule for 0.x gives a PATCH for a new feature.
+- Updated dependencies [a631fca]
+- Updated dependencies [7dae95b]
+- Updated dependencies [7dae95b]
+- Updated dependencies [a631fca]
+- Updated dependencies [401947d]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+- Updated dependencies [ca69b03]
+- Updated dependencies [a631fca]
+- Updated dependencies [a631fca]
+  - @procedures/client@0.75.0
+  - @procedures/http@0.75.0
+
 ## 0.74.1
 
 ### Patch Changes
