@@ -79,6 +79,8 @@ export class FakeServer {
   /** The steps that changed a definition, in their order. */
   readonly steps: string[] = [];
   readonly streams = new Set<FakeStream>();
+  /** The count of the transactions that a session ended with no commit. */
+  aborts = 0;
   /** The error of each new change stream, or none. */
   watchError: Error | undefined;
   /** The error of each write of one document, or none. */
@@ -104,6 +106,9 @@ function fakeSession(server: FakeServer) {
   return {
     events: () => events,
     inTransaction: () => events !== undefined,
+    startTransaction: () => {
+      events = [];
+    },
     withTransaction: async <T>(body: () => Promise<T>): Promise<T> => {
       const before = new Map([...server.collections].map(([name, docs]) => [name, new Map(docs)]));
       events = [];
@@ -118,8 +123,32 @@ function fakeSession(server: FakeServer) {
         events = undefined;
       }
     },
-    endSession: async () => undefined,
+    // The end of a session ends its open transaction with no commit
+    endSession: async () => {
+      server.aborts += events === undefined ? 0 : 1;
+      events = undefined;
+    },
   };
+}
+
+/** This function gives the values of the variables of a command. Each one is a literal. */
+const valuesOf = (own: Document = {}): Document => Object.fromEntries(Object.entries(own).map(([name, value]) => [name, (value as Document)["$literal"] as unknown]));
+
+/** This function does the command `update` with a pipeline. A key that a different document has is in the answer, as on a server. */
+function updated(server: FakeServer, database: string, { update, updates, let: own }: Document): Document {
+  const namespace = `${database}/${String(update)}`;
+  const docs = server.docs(namespace);
+  let n = 0;
+  for (const { q, u } of updates as { q: Document; u: Document[] }[]) {
+    for (const doc of [...docs.values()].filter((one) => matches(one, q)).slice(0, 1)) {
+      const next = aggregate([structuredClone(doc)], u, { variables: valuesOf(own) })[0] as Document;
+      const index = (server.indexes.get(namespace) ?? []).find((one) => one["unique"] === true && indexKey(next, one) !== undefined && [...docs.values()].some((other) => other["_id"] !== next["_id"] && indexKey(other, one) === indexKey(next, one)));
+      if (index !== undefined) return { ok: 1, n, writeErrors: [{ index: 0, code: 11000, keyPattern: index["key"] as Document, errmsg: "E11000 duplicate key" }] };
+      docs.set(next["_id"], next);
+      n += 1;
+    }
+  }
+  return { ok: 1, n, nModified: n };
 }
 
 /** This function makes one collection of a fake client. */
@@ -195,7 +224,19 @@ function fakeCollection(server: FakeServer, namespace: string) {
       server.indexes.set(namespace, indexesOf().filter((index) => index["name"] !== name));
     },
     find: (filter: Document) => cursor(search(filter)),
-    aggregate: (pipeline: Document[]) => ({ toArray: async () => aggregate(structuredClone(all()), pipeline) }),
+    aggregate: (pipeline: Document[], { session, let: own }: { session?: ReturnType<typeof fakeSession>; let?: Document } = {}) => {
+      const answer = (): Document[] => {
+        const stage = pipeline.flatMap((one) => Object.keys(one)).find((name) => name === "$out" || name === "$merge");
+        if (stage !== undefined && session?.inTransaction()) throw failure(263, `Stage not supported inside of a multi-document transaction: ${stage}`);
+        return aggregate(structuredClone(all()), pipeline, { variables: valuesOf(own) }) as Document[];
+      };
+      return {
+        toArray: async () => answer(),
+        async *[Symbol.asyncIterator]() {
+          yield* answer();
+        },
+      };
+    },
     insertOne: async (doc: Document) => {
       if (!isTimed() && server.docs(namespace).has(doc["_id"])) throw duplicate(0, { _id: 1 });
       save(doc, true);
@@ -262,6 +303,9 @@ export function fakeClient(server: FakeServer, { replicaSet = true }: { replicaS
       client,
       admin: () => ({ command: hello }),
       command: async (command: Document) => {
+        if (command["update"] !== undefined) return updated(server, database, command);
+        if (command["findAndModify"] !== undefined) return { ok: 1, value: { _id: "a", at: new Date(0) }, lastErrorObject: { n: 1 } };
+        if (command["collMod"] === undefined) throw failure(59, `no such command: '${Object.keys(command)[0]}'`);
         const namespace = `${database}/${String(command["collMod"])}`;
         const { validator, cappedSize, cappedMax, expireAfterSeconds } = command;
         const { expireAfterSeconds: old, ...rest } = server.options.get(namespace) ?? {};
@@ -273,6 +317,7 @@ export function fakeClient(server: FakeServer, { replicaSet = true }: { replicaS
           ...(cappedSize === undefined ? {} : { size: cappedSize as number, max: cappedMax as number }),
           ...(end === undefined || end === "off" ? {} : { expireAfterSeconds: end }),
         });
+        return { ok: 1 };
       },
       createCollection: async (name: string, options: Document) => {
         const namespace = `${database}/${name}`;

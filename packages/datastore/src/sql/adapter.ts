@@ -6,7 +6,7 @@ import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from ".
 import type { CapabilityList } from "../contract/capabilities.js";
 import { NO_NATIVE_LINES } from "../contract/definition-lines.js";
 import type { NativeValue } from "../contract/native.js";
-import { DatastoreRefusal } from "../contract/refusal.js";
+import { DatastoreRefusal, refusedWrite } from "../contract/refusal.js";
 import { watchLogged } from "../telemetry.js";
 import type { SqlDialect } from "./dialect.js";
 import { readFeatures } from "./features/plan.js";
@@ -116,7 +116,7 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
   /** This function does a text of a person. A write in a session of reads is a refusal. */
   const text = (mode: "read" | "write") => (sql: string, values: readonly NativeValue[], most: number): Promise<SqlAnswer> =>
     checked(() => driver.text!(mode, sql, values.map((value) => (typeof value === "boolean" ? Number(value) : value)), most)).catch((error: unknown) => {
-      if (mode === "read" && dialect.native!.isWrite(error)) throw new DatastoreRefusal("READ_ONLY", "The store refused a write in a text that reads", { capability: "native-read" });
+      if (mode === "read" && dialect.native!.isWrite(error)) throw refusedWrite();
       throw error;
     });
 

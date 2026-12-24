@@ -24,7 +24,7 @@ export interface StoreNativeAnswer {
 export interface StoreNative {
   /** This method does a text in a session of reads, and gives `most` rows at most. A write is a refusal with the code `READ_ONLY`. */
   read(text: string, values: readonly NativeValue[], most: number): Promise<StoreNativeAnswer>;
-  /** This method does a text in one transaction. */
+  /** This method does a text in one transaction. Redis does it as one step, and it keeps the writes before an error. */
   write(text: string, values: readonly NativeValue[], most: number): Promise<StoreNativeAnswer>;
 }
 

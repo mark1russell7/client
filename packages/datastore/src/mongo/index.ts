@@ -30,6 +30,7 @@ import { watchLogged } from "../telemetry.js";
 import { followDefinitions, mongoCollections } from "./definitions.js";
 import { mongoDocuments } from "./documents.js";
 import { refusalOf } from "./errors.js";
+import { mongoNative } from "./native.js";
 
 export { mongoIndexes, type MongoCellType, type MongoUniqueIndex } from "./definitions.js";
 
@@ -72,6 +73,15 @@ const DOCUMENTS = {
   "nested": { ...line("store", "The adapter makes one pipeline from the query. A step over a list is a step of the pipeline."), differs: ["text-order", "sum-rounding"] },
 } as const;
 
+/** The lines of the texts of a person on a replica set. */
+const TEXTS = {
+  "native-read": line("store", "A text is an aggregation in a transaction with no commit. MongoDB refuses each stage that writes in a transaction.", REPLICA_SET),
+  "native-write": line("store", "One transaction does the command, after the caller confirms it.", REPLICA_SET),
+} as const;
+
+/** The reason of each text on a single server. */
+const NO_TEXT = line("none", "A single server has no transaction, so no session holds a text to reads. A replica set gives the texts.");
+
 /** The reason of each change of the definitions on a single server. */
 const NO_DEFINITION = line("none", "A change of the catalog writes many records, and a single server has no transaction for them. A replica set gives the change.");
 
@@ -85,8 +95,8 @@ const definitions = (replicaSet: boolean): Pick<CapabilityList, keyof typeof DEF
 };
 
 /**
- * This function gives the capability list of the adapter. The lines `commit`, `one-container`, `keys`, `feed` and the
- * changes of the definitions change with the topology. Each one needs a replica set.
+ * This function gives the capability list of the adapter. The lines `commit`, `one-container`, `keys`, `feed`, `native-*` and
+ * the changes of the definitions change with the topology. Each one needs a replica set.
  */
 export function mongoCapabilities(replicaSet: boolean): CapabilityList {
   return {
@@ -121,6 +131,7 @@ export function mongoCapabilities(replicaSet: boolean): CapabilityList {
     ...ONE_NAMESPACE,
     ...TABLES_ONLY,
     ...NO_SQL,
+    ...(replicaSet ? TEXTS : { "native-read": NO_TEXT, "native-write": NO_TEXT }),
     ...DOCUMENTS,
   };
 }
@@ -313,6 +324,7 @@ export async function mongoAdapter({ client, database, catalog: first, prefix = 
       }
     },
     ...(replicaSet && {
+      native: mongoNative(client, db),
       observe: (listener: (changes: readonly StoreChange[]) => void) => {
         const stop = listeners.add(listener);
         watch();

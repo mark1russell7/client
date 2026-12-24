@@ -778,8 +778,25 @@ await store.native.write("DELETE FROM drafts", { confirm: first.confirm }); // {
 - The store holds its own rules for a write. The rules of the core do not check it.
 - A read can use each table and each function that the user of the database can use. Give the pool a user with few rights.
 
-`native-read` and `native-write` are lines of the capability list. The SQL adapters have them. SQLite needs Node.js 24.10 or later for them.
-An older Node.js cannot hold a text to reads. The two lines have the level `none` there, and the code is `NO_CAPABILITY`.
+`native-read` and `native-write` are lines of the capability list. A store without them gives the code `NO_CAPABILITY`.
+
+| Store | A text | The session that reads |
+| --- | --- | --- |
+| The SQL adapters | One statement. The marks of the values are the marks of the store. | A read-only transaction or connection. SQLite needs Node.js 24.10 or later. |
+| MongoDB, replica set | One command as Extended JSON. The values are `$$v1`, `$$v2` and so on. | A transaction with no commit. MongoDB refuses `$out` and `$merge` in it. |
+| Redis 7 or later, Valkey | One script in Lua. The values are `ARGV[1]`, `ARGV[2]` and so on. | `EVAL_RO`. The server refuses each command that writes. |
+
+```ts
+await mongo.native.read('{"aggregate": "plants", "pipeline": [{"$match": {"$expr": {"$gt": ["$values.height", "$$v1"]}}}]}', { values: [10] });
+await redis.native.read("return redis.call('HGETALL', ARGV[1])", { values: ["plants:1"] });
+```
+
+- A read of MongoDB takes only the command `aggregate` with `pipeline` and `let`. A different text has the code `BAD_TEXT`.
+- A write of MongoDB is each command that a transaction takes. Not each command takes values: `insert` has no variables.
+- The rows of MongoDB are Extended JSON, so a date is `{ "$date": "…" }`.
+- A script of Redis that fails keeps the writes before the error.
+- The feed tells a write of a text as a write of a different program.
+- The document stores with a single server, the graph store, `etcd`, the folder, the bucket and the systems of others have no such session.
 
 ## A MongoDB database
 
@@ -822,6 +839,7 @@ The two lists are different in these lines. Each of them needs a replica set.
 | The group Define | `store` or `core`: one transaction writes the records of the change. | `none`: a change writes many records. |
 | `keys` | `core`: the core checks a link, and one transaction does the writes of the delete rules. | `none`: a delete rule writes many rows. |
 | `feed` | `store`: the adapter tells its own commits, and a change stream of each table tells the writes of other programs. | `none`: a single server has no change stream. |
+| `native-read`, `native-write` | `store`: a transaction holds a text to reads, and one transaction does a write. | `none`: a single server has no transaction. |
 
 `MONGO_REPLICA_CAPABILITIES` and `MONGO_SINGLE_CAPABILITIES` give the two lists. The option `topology: "single-server"` selects the list of a single server on each server.
 

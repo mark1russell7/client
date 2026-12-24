@@ -88,5 +88,5 @@ the column of the adapter. The build stops for a level that no test shows.
 | feature | `feature-trigger` | Run a trigger at a write | none | store | store | store | store | none | none | none | none | none | none | none | none | none | none | none | none |
 | feature | `feature-routine` | Keep a function or a procedure | none | none | store | store | store | none | none | none | none | none | none | none | none | none | none | none | none |
 | feature | `feature-type` | Keep a type with its values or its parts | none | none | store | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
-| native | `native-read` | Read in the language of the store | none | store | store | store | store | store | none | none | none | none | none | none | none | none | none | none | none |
-| native | `native-write` | Write in the language of the store | none | store | store | store | store | store | none | none | none | none | none | none | none | none | none | none | none |
+| native | `native-read` | Read in the language of the store | none | store | store | store | store | store | store | none | none | none | none | none | store | none | none | none | none |
+| native | `native-write` | Write in the language of the store | none | store | store | store | store | store | store | none | none | none | none | none | store | none | none | none | none |

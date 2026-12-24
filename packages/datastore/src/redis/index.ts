@@ -18,6 +18,7 @@ import { compareNames } from "../contract/order.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { keyFamily, type KeyRecords } from "../key/family.js";
 import { REDIS_KINDS, type RedisKind } from "./kinds.js";
+import { redisNative } from "./native.js";
 import { ADD, READ, WRITE } from "./scripts.js";
 
 export { REDIS_KINDS, type RedisKind, type RedisKindRecord } from "./kinds.js";
@@ -33,6 +34,8 @@ export const REDIS_CAPABILITIES: CapabilityList = listWithoutTables({
   "key-swap": line("A script tests the hash of the value and writes in one step."),
   "key-count": line("A script tests that the value is a number and adds to it in one step. The kind of the container is a string."),
   "key-feed": { ...line("The server tells each change of a key. The connection gets no change from before its start."), needs: "The setting notify-keyspace-events of the server, for example KEA." },
+  "native-read": { ...line("A text is a script. The server does it with EVAL_RO, and it refuses each command that writes."), needs: "Redis 7 or later, or Valkey." },
+  "native-write": line("The server does the script as one step, after the caller confirms it. A script that fails keeps the writes before the error."),
 });
 
 /** The adapter has no `subscribe`, so it has no feed. */
@@ -142,6 +145,7 @@ export function redisAdapter(options: RedisAdapterOptions): StoreAdapter {
     system: "redis",
     capabilities: subscribe === undefined ? { ...REDIS_CAPABILITIES, "key-feed": NO_FEED } : REDIS_CAPABILITIES,
     ...(readOnly !== undefined && { readOnly }),
+    native: redisNative(options.send),
     keySpace: (container) => keyFamily(redisRecords(options, prefixOf(container), kinds[container.id] ?? "string")),
     close: async () => close?.(),
   };
