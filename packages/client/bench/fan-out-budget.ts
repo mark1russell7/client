@@ -10,7 +10,7 @@
  * `block-steps.ts` reads the parts of the block, and EVENTS.md has its numbers (roadmap CLI-137). The budget holds the block of the code of today, and a change that makes it longer blocks.
  */
 
-import { cpuEntry, runLimit } from "@mark1russell7/rigor-bench";
+import { type GateRecordCase, cpuEntry, gateRecordOutcome, runLimit } from "@mark1russell7/rigor-bench";
 import { median } from "@mark1russell7/rigor-statistics";
 import { parseCase } from "./fan-out-cases.js";
 import { type GrowthJob, MIN_JOBS } from "./fan-out-growth.js";
@@ -122,4 +122,14 @@ export function blockBudget(jobs: readonly GrowthJob[]): BlockBudget {
     return { outcome: "block", reason: `the sliced block goes past the budget: ${list("beyond")}`, sizes, uncovered };
   }
   return { outcome: "pass", reason: undefined, sizes, uncovered };
+}
+
+/**
+ * This function gives the cases of the gate record: the median block of each size and its budget. A block on a CPU model
+ * outside the runs of the budget is a no read of the gate, so its case is a no read too.
+ */
+export function blockRecordCases({ outcome, sizes }: BlockBudget): GateRecordCase[] {
+  const cases = sizes.map((size) => ({ case: size.case, outcome: size.outcome, ...(size.median !== undefined && { value: size.median }), limit: size.limit, unit: "ms" }));
+  if (outcome !== "no read" || gateRecordOutcome(cases) === "no read") return cases;
+  return cases.map((entry) => (entry.outcome === "beyond" ? { ...entry, outcome } : entry));
 }

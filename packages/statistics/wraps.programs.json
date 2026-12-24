@@ -62,6 +62,136 @@
         "finite": 400,
         "seed": 1120721394
       }
+    },
+    {
+      "name": "exact-reliability-of-two-paths",
+      "description": "The chance that one of two paths works, as an exact fraction. The arithmetic of the chances is the arithmetic of rational.*.",
+      "program": {
+        "$proc": [
+          "statistics",
+          "setsReliability"
+        ],
+        "input": {
+          "sets": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "chances": [
+            {
+              "n": "9",
+              "d": "10"
+            },
+            {
+              "n": "1",
+              "d": "2"
+            },
+            {
+              "n": "1",
+              "d": "3"
+            }
+          ],
+          "ring": {
+            "zero": {
+              "n": "0",
+              "d": "1"
+            },
+            "one": {
+              "n": "1",
+              "d": "1"
+            },
+            "add": {
+              "$proc": [
+                "rational",
+                "add"
+              ],
+              "input": {
+                "a": {
+                  "$ref": "a"
+                },
+                "b": {
+                  "$ref": "b"
+                }
+              },
+              "$when": "$never"
+            },
+            "sub": {
+              "$proc": [
+                "rational",
+                "sub"
+              ],
+              "input": {
+                "a": {
+                  "$ref": "a"
+                },
+                "b": {
+                  "$ref": "b"
+                }
+              },
+              "$when": "$never"
+            },
+            "mul": {
+              "$proc": [
+                "rational",
+                "mul"
+              ],
+              "input": {
+                "a": {
+                  "$ref": "a"
+                },
+                "b": {
+                  "$ref": "b"
+                }
+              },
+              "$when": "$never"
+            },
+            "compare": {
+              "$proc": [
+                "rational",
+                "compare"
+              ],
+              "input": {
+                "a": {
+                  "$ref": "a"
+                },
+                "b": {
+                  "$ref": "b"
+                }
+              },
+              "$when": "$never"
+            }
+          }
+        }
+      },
+      "result": {
+        "tag": "ok",
+        "value": {
+          "value": {
+            "n": "3",
+            "d": "5"
+          },
+          "importance": [
+            {
+              "n": "2",
+              "d": "3"
+            },
+            {
+              "n": "3",
+              "d": "5"
+            },
+            {
+              "n": "9",
+              "d": "20"
+            }
+          ],
+          "steps": 3
+        }
+      }
     }
   ]
 }

@@ -52,6 +52,20 @@ describe("@procedures/boundaries", () => {
     );
   });
 
+  it("reads the versions of a lockfile, and names the packages that a policy does not permit without a vet", async () => {
+    const yaml = "lockfileVersion: '9.0'\n\npackages:\n\n  '@s/a@1.2.3':\n    resolution: {integrity: sha512-a}\n\n  left@2.0.0:\n    resolution: {integrity: sha512-b}\n";
+    const locked = home.lockedVersions(yaml);
+    expect(locked.map(({ name, version }) => `${name}@${version}`)).toEqual(["@s/a@1.2.3", "left@2.0.0"]);
+    expect(await call("lockedVersions", { yaml })).toEqual(asJson(locked));
+    const policy = { space: "strict", guards: { strict: ["review", "pin"], open: ["pin"] }, packages: { "@s/a": "strict", left: "open" } };
+    const loose = home.lessStrictPackages(policy, locked);
+    expect(loose).toHaveLength(1);
+    expect(await call("lessStrictPackages", { policy, locked })).toEqual(asJson(loose));
+    const vets = [{ package: "left", version: "2.0.0", integrity: "sha512-b", guards: ["review"] }];
+    expect(await call("lessStrictPackages", { policy: { ...policy, vets }, locked })).toEqual(asJson(home.lessStrictPackages({ ...policy, vets }, locked)));
+    expect(home.lessStrictPackages({ ...policy, vets }, locked)).not.toEqual(loose);
+  });
+
   it("reads the packages and the rules of a workspace folder", async () => {
     writeFileSync(join(folder, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
     writeFileSync(join(folder, "package.json"), JSON.stringify({ name: "root", private: true }));
@@ -85,8 +99,8 @@ describe("@procedures/boundaries", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 14 procedures, 0 exemptions", () => {
-    expect(boundariesModule.procedures).toHaveLength(14);
+  it("keeps each procedure: 16 procedures, 0 exemptions", () => {
+    expect(boundariesModule.procedures).toHaveLength(16);
     expect(boundariesManifest.exempt.map(({ name }) => name).sort()).toEqual([]);
     for (const procedure of boundariesManifest.procedures) expect(procedure.path.slice(0, 1)).toEqual(["boundaries"]);
   });

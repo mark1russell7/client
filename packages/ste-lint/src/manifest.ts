@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/ste-lint 0.12.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/ste-lint 0.12.4, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/ste-lint",
-  "version": "0.12.0",
+  "version": "0.12.4",
   "entry": ".",
   "namespace": [
     "steLint"
@@ -147,6 +147,14 @@ export const manifest: ExportsManifest = {
           "items": {
             "$ref": "#/$defs/Suppression"
           }
+        },
+        "syntaxError": {
+          "type": "string",
+          "description": "The syntax error that hid a part of the text from the linter, for example the JSX text."
+        },
+        "textStart": {
+          "type": "number",
+          "description": "The file offset where the text of the file starts, when the blocks have added text before it. A finding does not start before this offset."
         }
       },
       "required": [
@@ -175,6 +183,7 @@ export const manifest: ExportsManifest = {
         "ruleId": {
           "enum": [
             "about-quantity",
+            "code-font",
             "doc-subject",
             "first-person",
             "gendered-pronoun",
@@ -196,6 +205,10 @@ export const manifest: ExportsManifest = {
         },
         "message": {
           "type": "string"
+        },
+        "failsFrom": {
+          "type": "string",
+          "description": "The day (`YYYY-MM-DD`, UTC) from which this finding counts. Until that day the finding is a warning that `--max-warnings` does not count."
         }
       },
       "required": [
@@ -521,6 +534,13 @@ export const manifest: ExportsManifest = {
                 "off",
                 "warning"
               ]
+            },
+            "code-font": {
+              "enum": [
+                "error",
+                "off",
+                "warning"
+              ]
             }
           },
           "description": "The rule settings from the configuration. A rule without a setting uses its default severity."
@@ -755,6 +775,9 @@ export const manifest: ExportsManifest = {
             },
             "unknown-word": {
               "$ref": "#/$defs/RuleCount"
+            },
+            "code-font": {
+              "$ref": "#/$defs/RuleCount"
             }
           },
           "description": "The counts of each rule that has findings, in the order of the rule list."
@@ -848,6 +871,10 @@ export const manifest: ExportsManifest = {
             "reference"
           ],
           "description": "A special context: \"reference\" finds \"see\" only where it tells the reader to look at other text."
+        },
+        "failsFrom": {
+          "type": "string",
+          "description": "The first day (`YYYY-MM-DD`, UTC) on which a finding of this entry counts. Refer to `Rule.failsFrom`."
         }
       },
       "required": [
@@ -1572,7 +1599,7 @@ export const manifest: ExportsManifest = {
       "Linter",
       "ProseLinter"
     ],
-    "values": 10,
+    "values": 11,
     "types": 22
   }
 };

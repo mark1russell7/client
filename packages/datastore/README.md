@@ -252,7 +252,7 @@ Each adapter gives a capability list: one line for each of the 81 capabilities. 
 - A batch needs the smallest level of a transaction that holds it: `one-record`, `one-container` or `commit`.
 - A change of the catalog needs `commit` and the definition lines of its records. `changeNeeds` gives them for two catalogs.
 
-The core can do 18 lines: `filter`, `totals`, `link`, `nested`, `search`, `vector`, `values`, `unique`, `keys` and nine definition lines. Its checks of a write are correct when one datastore writes to the store. An adapter of a shared store does them in its commit, or its level is `none`.
+The core can do 20 lines: `filter`, `totals`, `link`, `full-join`, `sets`, `nested`, `search`, `vector`, `values`, `unique`, `keys` and nine definition lines. Its checks of a write are correct when one datastore writes to the store. An adapter of a shared store does them in its commit, or its level is `none`.
 
 ## Open a store
 
@@ -578,10 +578,11 @@ The planner reads the capability list of the store, and it splits a query. The s
 | Step | Capability |
 | --- | --- |
 | `from` | None. The store reads the rows when it does a later step, or with no other step when it filters. |
-| `joins` | `link` |
+| `joins` | `link`, or `full-join` with a join of the kind `right` or `full` |
 | `compute` | `filter`. The core computes a column also for a store with no filter. |
 | `where` | `filter` |
-| `group` | `totals` |
+| `group`, `distinct` | `totals` |
+| `sets` | `sets`, and the capability of each step of its queries |
 | `order`, `limit` | `filter` |
 | `select` | None. The program that does the last step gives the columns. |
 
@@ -589,6 +590,8 @@ The planner reads the capability list of the store, and it splits a query. The s
 - The core does each later step over the rows of the store, on 10,000 rows at most. More rows stop the query, and `stopped` is `rows`.
 - When the core does later steps, the plan has `maxRows`. A store can stop at one row more.
 - A step with the level `none` refuses the query before a read. The refusal has the capability and the words of its line.
+- No store gets `distinct`, `sets`, a `right` or `full` join, a `median` or a `percentile`. The core does each step of such a query, on 10,000 rows of its tables at most.
+- The list of the parts for a store is closed. Thus a part of a newer coeval also goes to the core, and no store leaves it out.
 - A `select` has 100 columns at most. When the core reads more columns than that, the core does each step.
 
 ```ts
@@ -621,7 +624,7 @@ await garden.search({ table: "plants", index: "words", words: "fern shade", limi
 - Equal scores have the order of the ids. Thus each store gives the same result.
 - Each adapter that keeps tables has the two lines: memory, SQLite, Postgres, MySQL, MariaDB, MongoDB and the graph. The adapters of others have them too. A store of keys or of files has no rows to search.
 - An open store gets a new index through a change of its catalog. The index is a record only, so the change writes no row.
-- `CORE_SEARCH` gives the lines to an adapter of a different store whose collections give their rows.
+- `CORE_SEARCH` gives the lines to an adapter of a different store whose collections give their rows. `CORE_SETS` gives it the lines `full-join` and `sets`.
 - A container of documents has its own index of words, and no index of vectors. A graph has none of the two.
 
 ## A SQLite file

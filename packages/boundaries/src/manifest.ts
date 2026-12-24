@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/boundaries 0.4.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/boundaries 0.4.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/boundaries",
-  "version": "0.4.0",
+  "version": "0.4.3",
   "entry": ".",
   "namespace": [
     "boundaries"
@@ -95,6 +95,10 @@ export const manifest: ExportsManifest = {
           ],
           "description": "The severity of the rule no-import-cycle: a source file imports itself through other files, also through a type-only import. The default is \"warn\", so a repository sees its cycles and fails on none. \"error\" makes each cycle fail the check. \"off\" turns off the rule."
         },
+        "spaces": {
+          "$ref": "#/$defs/SpacePolicy",
+          "description": "The spaces of the packages. The rule dependency-on-a-less-strict-space then refuses an import of a package whose space lacks a guard of this repository. A vet of each version in pnpm-lock.yaml, pinned by its hash, permits the import."
+        },
         "forbidden": {
           "type": "array",
           "items": {
@@ -149,6 +153,72 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "LessStrictPackages": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The key of the policy: a name, or a pattern with a final `*`."
+        },
+        "space": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The space of the key, or `null`."
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The guards of this repository that the space does not have."
+        },
+        "except": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The more exact keys of the policy that this key also matches. They have their own answer."
+        },
+        "vetted": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The packages of the key with a vet for each version in the lockfile."
+        }
+      },
+      "required": [
+        "key",
+        "space",
+        "missing",
+        "except",
+        "vetted"
+      ]
+    },
+    "LockedVersion": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "integrity": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ]
+    },
     "Rule": {
       "type": "object",
       "properties": {
@@ -193,6 +263,13 @@ export const manifest: ExportsManifest = {
             "type": "string"
           },
           "description": "More declared dependencies, for example the dependencies of the root package.json."
+        },
+        "locked": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LockedVersion"
+          },
+          "description": "The versions of the lockfile, for the vets of the option `spaces`. With no list, no vet permits an import."
         },
         "apps": {
           "anyOf": [
@@ -261,8 +338,88 @@ export const manifest: ExportsManifest = {
             "warn"
           ],
           "description": "The severity of the rule no-import-cycle: a source file imports itself through other files, also through a type-only import. The default is \"warn\", so a repository sees its cycles and fails on none. \"error\" makes each cycle fail the check. \"off\" turns off the rule."
+        },
+        "spaces": {
+          "$ref": "#/$defs/SpacePolicy",
+          "description": "The spaces of the packages. The rule dependency-on-a-less-strict-space then refuses an import of a package whose space lacks a guard of this repository. A vet of each version in pnpm-lock.yaml, pinned by its hash, permits the import."
         }
       }
+    },
+    "SpacePolicy": {
+      "type": "object",
+      "properties": {
+        "space": {
+          "type": "string",
+          "description": "The name of the space of this repository."
+        },
+        "guards": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "The guards of each space, by the name of the space."
+        },
+        "packages": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "description": "The space of each package, by the name of the package or by a pattern with a final `*`, for example `@x/*`. The most exact key applies. `null` is no space: such a package has no guard. The rules do not examine a package that no key names."
+        },
+        "vets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpaceVet"
+          },
+          "description": "The vets of versions of packages in less strict spaces."
+        }
+      },
+      "required": [
+        "space",
+        "guards",
+        "packages"
+      ]
+    },
+    "SpaceVet": {
+      "type": "object",
+      "properties": {
+        "package": {
+          "type": "string",
+          "description": "The name of the package."
+        },
+        "version": {
+          "type": "string"
+        },
+        "integrity": {
+          "type": "string",
+          "description": "The hash of the archive, in the form of the field `integrity` of pnpm-lock.yaml, for example `sha512-...`."
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The guards that passed on this version."
+        }
+      },
+      "required": [
+        "package",
+        "version",
+        "integrity",
+        "guards"
+      ]
     },
     "WorkspacePackage": {
       "type": "object",
@@ -645,6 +802,80 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "lessStrictPackages",
+      "path": [
+        "boundaries",
+        "lessStrictPackages"
+      ],
+      "description": "The packages of the policy that this repository cannot import without a vet. A vet counts only for its package, its version and its hash, and it has each missing guard. With two versions of a package in the lockfile, each needs a vet.",
+      "params": [
+        "policy",
+        "locked"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "$ref": "#/$defs/SpacePolicy"
+          },
+          "locked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LockedVersion"
+            }
+          }
+        },
+        "required": [
+          "policy",
+          "locked"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/LessStrictPackages"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "lockedVersions",
+      "path": [
+        "boundaries",
+        "lockedVersions"
+      ],
+      "description": "The versions in the `packages` section of a pnpm-lock.yaml. It reads only that section, with no YAML library. The lockfile of pnpm 12 has two documents, and the function reads both.",
+      "params": [
+        "yaml"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "yaml": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "yaml"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/LockedVersion"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "packageEntries",
       "path": [
         "boundaries",
@@ -915,6 +1146,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 0,
-    "types": 7
+    "types": 11
   }
 };

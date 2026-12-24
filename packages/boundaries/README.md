@@ -16,11 +16,13 @@ A host registers the procedures with `createRegistry(boundariesModule)`, or with
 
 ## Procedures
 
-The package has 14 procedures in the namespace `boundaries`.
+The package has 16 procedures in the namespace `boundaries`.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. The descriptions come from the doc comments.
 - An output of `undefined` is `null`, as in JSON.
+
+`boundaries.lockedVersions` reads the versions of a lockfile text. `boundaries.lessStrictPackages` names the versions that a policy does not permit without a vet.
 
 The procedures `boundaries.boundaries`, `boundaries.workspacePackages`, `boundaries.defaultOptions` and `boundaries.parserOptions` read files. The other procedures read nothing and write nothing.
 

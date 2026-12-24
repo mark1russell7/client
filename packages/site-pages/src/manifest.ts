@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/site-pages 0.9.8, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/site-pages 0.9.9, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/site-pages",
-  "version": "0.9.8",
+  "version": "0.9.9",
   "entry": ".",
   "namespace": [
     "sitePages"

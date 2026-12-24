@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/market 0.12.7, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/market 0.12.9, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/market",
-  "version": "0.12.7",
+  "version": "0.12.9",
   "entry": ".",
   "namespace": [
     "market"
@@ -1221,16 +1221,20 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the store. An offer names it with `locationId`."
         },
         "seller": {
-          "$ref": "#/$defs/Seller"
+          "$ref": "#/$defs/Seller",
+          "description": "The seller that has the store."
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the store."
         },
         "place": {
-          "$ref": "#/$defs/Cited_StorePlace"
+          "$ref": "#/$defs/Cited_StorePlace",
+          "description": "The place of the store, with its source."
         },
         "brands": {
           "$ref": "#/$defs/Cited_readonly_string",
@@ -1241,7 +1245,8 @@ export const manifest: ExportsManifest = {
           "description": "The kinds of items that the store carries, for example `jewelry` or `water.bottled`."
         },
         "hours": {
-          "$ref": "#/$defs/Cited_StoreHours"
+          "$ref": "#/$defs/Cited_StoreHours",
+          "description": "The opening hours of the store, with their source."
         }
       },
       "required": [
@@ -1289,13 +1294,15 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "board": {
-          "$ref": "#/$defs/Board"
+          "$ref": "#/$defs/Board",
+          "description": "The new board. Write it in place of the old board."
         },
         "dropped": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/BoardDrop"
-          }
+          },
+          "description": "The offers that the settle dropped, each with its reason."
         }
       },
       "required": [

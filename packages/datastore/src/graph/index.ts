@@ -17,7 +17,7 @@ import { changesOfBatch } from "../batch-changes.js";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from "../contract/adapter.js";
 import { CORE_ROWS, type CapabilityLine, type CapabilityList } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, NO_CALL, NO_SQL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, CORE_SETS, NO_CALL, NO_SQL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 import { withFaults } from "../contract/faults.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { copyOf } from "../copy.js";
@@ -44,8 +44,7 @@ export const GRAPH_CAPABILITIES: CapabilityList = {
   "filter": line("core", IN_CORE),
   "totals": line("core", IN_CORE),
   "link": line("core", IN_CORE),
-  "full-join": line("none", NO_STEP),
-  "sets": line("none", NO_STEP),
+  ...CORE_SETS,
   "path": line("none", `${NO_STEP} The method path of the adapter follows links many steps in the store.`),
   "nested": line("none", NO_STEP),
   ...CORE_SEARCH,

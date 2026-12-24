@@ -136,6 +136,14 @@ const LINES = {
   select: [{ column: "doc._id", as: "id" }, { column: "doc.buyer.mail", as: "mail" }, { column: "line._place", as: "place" }, { column: "line.sku", as: "sku" }, { column: "line.n", as: "n" }],
 };
 
+/** The middle and a high value of the numbers of the lines. No store gets these totals, so the core does the query. */
+const MIDDLE = {
+  format: "document-query/1",
+  lists: [{ path: "doc.lines", as: "line" }],
+  group: { totals: [{ as: "middle", fn: "median", column: "line.n" }, { as: "high", fn: "percentile", percent: 75, column: "line.n" }] },
+  select: [{ column: "middle" }, { column: "high" }],
+};
+
 /** The proofs of the documents. */
 export const DOCUMENT_PROOFS: Proofs = {
   "nested": proof(
@@ -145,6 +153,7 @@ export const DOCUMENT_PROOFS: Proofs = {
       await orders.set("a", FULL);
       await orders.set("b", order("A blue kite", undefined, { s_lines: [] }));
       await orders.set("c", order("none", undefined, { s_lines: [{ s_sku: "k-1", s_n: 5 }] }));
+      assert.deepEqual(await orders.query(MIDDLE), { ok: true, columns: [{ name: "middle", type: "number" }, { name: "high", type: "number" }], rows: [{ middle: 3.5, high: 4.25 }] }, "the median and the percentile of a value in a list");
       const lines = await orders.query(LINES);
       assert.deepEqual(
         lines,

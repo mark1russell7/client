@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/geo 0.5.29, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/geo 0.5.32, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/geo",
-  "version": "0.5.29",
+  "version": "0.5.32",
   "entry": ".",
   "namespace": [
     "geo"
@@ -14,16 +14,20 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "west": {
-          "type": "number"
+          "type": "number",
+          "description": "The west edge: a longitude in degrees, from -180 to 180. It can be more than `east`."
         },
         "south": {
-          "type": "number"
+          "type": "number",
+          "description": "The south edge: a latitude in degrees, from -90 to 90."
         },
         "east": {
-          "type": "number"
+          "type": "number",
+          "description": "The east edge: a longitude in degrees, from -180 to 180."
         },
         "north": {
-          "type": "number"
+          "type": "number",
+          "description": "The north edge: a latitude in degrees, from -90 to 90."
         }
       },
       "required": [
@@ -239,7 +243,16 @@ export const manifest: ExportsManifest = {
     "GeoJson": {
       "anyOf": [
         {
+          "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
+        },
+        {
+          "$ref": "#/$defs/FeatureCollection_Feature_Geometry_null_GeoJsonProperties"
+        },
+        {
           "$ref": "#/$defs/GeometryCollection"
+        },
+        {
+          "$ref": "#/$defs/LineString"
         },
         {
           "$ref": "#/$defs/MultiLineString"
@@ -248,22 +261,13 @@ export const manifest: ExportsManifest = {
           "$ref": "#/$defs/MultiPoint"
         },
         {
-          "$ref": "#/$defs/Polygon"
-        },
-        {
-          "$ref": "#/$defs/LineString"
+          "$ref": "#/$defs/MultiPolygon"
         },
         {
           "$ref": "#/$defs/Point"
         },
         {
-          "$ref": "#/$defs/FeatureCollection_Feature_Geometry_null_GeoJsonProperties"
-        },
-        {
-          "$ref": "#/$defs/MultiPolygon"
-        },
-        {
-          "$ref": "#/$defs/Feature_Geometry_null_GeoJsonProperties"
+          "$ref": "#/$defs/Polygon"
         }
       ]
     },
@@ -370,19 +374,24 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "south": {
-          "type": "number"
+          "type": "number",
+          "description": "The south edge: a latitude in degrees, from -90 to 90."
         },
         "west": {
-          "type": "number"
+          "type": "number",
+          "description": "The west edge: a longitude in degrees, from -180 to 180."
         },
         "north": {
-          "type": "number"
+          "type": "number",
+          "description": "The north edge: a latitude in degrees, from -90 to 90."
         },
         "east": {
-          "type": "number"
+          "type": "number",
+          "description": "The east edge: a longitude in degrees, from -180 to 180."
         },
         "center": {
-          "$ref": "#/$defs/LatLon"
+          "$ref": "#/$defs/LatLon",
+          "description": "The middle of the cell."
         }
       },
       "required": [
@@ -409,28 +418,36 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "n": {
-          "type": "string"
+          "type": "string",
+          "description": "The neighbor to the north. Past the north pole, it is `undefined`."
         },
         "ne": {
-          "type": "string"
+          "type": "string",
+          "description": "The neighbor to the north-east. Past the north pole, it is `undefined`."
         },
         "e": {
-          "type": "string"
+          "type": "string",
+          "description": "The neighbor to the east."
         },
         "se": {
-          "type": "string"
+          "type": "string",
+          "description": "The neighbor to the south-east. Past the south pole, it is `undefined`."
         },
         "s": {
-          "type": "string"
+          "type": "string",
+          "description": "The neighbor to the south. Past the south pole, it is `undefined`."
         },
         "sw": {
-          "type": "string"
+          "type": "string",
+          "description": "The neighbor to the south-west. Past the south pole, it is `undefined`."
         },
         "w": {
-          "type": "string"
+          "type": "string",
+          "description": "The neighbor to the west."
         },
         "nw": {
-          "type": "string"
+          "type": "string",
+          "description": "The neighbor to the north-west. Past the north pole, it is `undefined`."
         }
       }
     },
@@ -440,22 +457,22 @@ export const manifest: ExportsManifest = {
           "$ref": "#/$defs/GeometryCollection"
         },
         {
+          "$ref": "#/$defs/LineString"
+        },
+        {
           "$ref": "#/$defs/MultiLineString"
         },
         {
           "$ref": "#/$defs/MultiPoint"
         },
         {
-          "$ref": "#/$defs/Polygon"
-        },
-        {
-          "$ref": "#/$defs/LineString"
+          "$ref": "#/$defs/MultiPolygon"
         },
         {
           "$ref": "#/$defs/Point"
         },
         {
-          "$ref": "#/$defs/MultiPolygon"
+          "$ref": "#/$defs/Polygon"
         }
       ]
     },
@@ -1428,10 +1445,10 @@ export const manifest: ExportsManifest = {
     "Region": {
       "anyOf": [
         {
-          "$ref": "#/$defs/Polygon"
+          "$ref": "#/$defs/MultiPolygon"
         },
         {
-          "$ref": "#/$defs/MultiPolygon"
+          "$ref": "#/$defs/Polygon"
         }
       ]
     },
@@ -1500,7 +1517,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "mode": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the travel mode."
         },
         "nodes": {
           "type": "array",
@@ -1517,13 +1535,15 @@ export const manifest: ExportsManifest = {
             "minItems": 2,
             "maxItems": 2
           },
-          "x-procedures-codec": "map"
+          "x-procedures-codec": "map",
+          "description": "The nodes, each at its key."
         },
         "edges": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/RoadEdge"
-          }
+          },
+          "description": "The directed edges. A route names an edge by its index in this list."
         }
       },
       "required": [
@@ -1699,7 +1719,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "line": {
-          "$ref": "#/$defs/LineString"
+          "$ref": "#/$defs/LineString",
+          "description": "The line through the edges of the route, as GeoJSON."
         },
         "meters": {
           "type": "number",
@@ -2136,6 +2157,28 @@ export const manifest: ExportsManifest = {
         "impliedOneway"
       ]
     },
+    "UnitVector": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "The part toward the point with latitude 0 and longitude 0."
+        },
+        "y": {
+          "type": "number",
+          "description": "The part toward the point with latitude 0 and longitude 90."
+        },
+        "z": {
+          "type": "number",
+          "description": "The part toward the north pole."
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "z"
+      ]
+    },
     "UsState": {
       "type": "object",
       "properties": {
@@ -2270,10 +2313,10 @@ export const manifest: ExportsManifest = {
           "polygon": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Polygon"
+                "$ref": "#/$defs/MultiPolygon"
               },
               {
-                "$ref": "#/$defs/MultiPolygon"
+                "$ref": "#/$defs/Polygon"
               }
             ],
             "description": "The polygon. The holes of a polygon must be inside its exterior, and the polygons of a MultiPolygon\nmust not overlap."
@@ -2310,7 +2353,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "box": {
-            "$ref": "#/$defs/BBox"
+            "$ref": "#/$defs/BBox",
+            "description": "The box, in degrees."
           }
         },
         "required": [
@@ -2341,10 +2385,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "box": {
-            "$ref": "#/$defs/BBox"
+            "$ref": "#/$defs/BBox",
+            "description": "The box, in degrees."
           },
           "point": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The point to look for in the box."
           }
         },
         "required": [
@@ -2377,7 +2423,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "box": {
-            "$ref": "#/$defs/BBox"
+            "$ref": "#/$defs/BBox",
+            "description": "The box, in degrees."
           },
           "distance": {
             "type": "number",
@@ -2418,7 +2465,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "box": {
-            "$ref": "#/$defs/BBox"
+            "$ref": "#/$defs/BBox",
+            "description": "The box, in degrees."
           },
           "distance": {
             "type": "number",
@@ -2458,10 +2506,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "a": {
-            "$ref": "#/$defs/BBox"
+            "$ref": "#/$defs/BBox",
+            "description": "The first box, in degrees."
           },
           "b": {
-            "$ref": "#/$defs/BBox"
+            "$ref": "#/$defs/BBox",
+            "description": "The second box, in degrees."
           }
         },
         "required": [
@@ -2492,7 +2542,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "geojson": {
-            "$ref": "#/$defs/GeoJson"
+            "$ref": "#/$defs/GeoJson",
+            "description": "The geometry, the feature or the feature collection."
           }
         },
         "required": [
@@ -2532,7 +2583,8 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "$ref": "#/$defs/LatLon"
-            }
+            },
+            "description": "The points. The order has no effect."
           }
         },
         "required": [
@@ -2619,7 +2671,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "geometry": {
-            "$ref": "#/$defs/Geometry"
+            "$ref": "#/$defs/Geometry",
+            "description": "The geometry in the middle of the buffer."
           },
           "distance": {
             "type": "number",
@@ -2643,10 +2696,10 @@ export const manifest: ExportsManifest = {
       "output": {
         "anyOf": [
           {
-            "$ref": "#/$defs/Polygon"
+            "$ref": "#/$defs/MultiPolygon"
           },
           {
-            "$ref": "#/$defs/MultiPolygon"
+            "$ref": "#/$defs/Polygon"
           }
         ]
       },
@@ -2672,7 +2725,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "geometry": {
-            "$ref": "#/$defs/Geometry"
+            "$ref": "#/$defs/Geometry",
+            "description": "The geometry in the middle of the buffer."
           },
           "distance": {
             "type": "number",
@@ -2696,10 +2750,10 @@ export const manifest: ExportsManifest = {
       "output": {
         "anyOf": [
           {
-            "$ref": "#/$defs/Polygon"
+            "$ref": "#/$defs/MultiPolygon"
           },
           {
-            "$ref": "#/$defs/MultiPolygon"
+            "$ref": "#/$defs/Polygon"
           }
         ]
       },
@@ -2723,10 +2777,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "a": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The first point."
           },
           "b": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The second point."
           }
         },
         "required": [
@@ -2760,14 +2816,16 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "center": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The center of the circle."
           },
           "distance": {
             "type": "number",
             "description": "The radius of the circle in kilometres, more than 0."
           },
           "options": {
-            "$ref": "#/$defs/CircleOptions"
+            "$ref": "#/$defs/CircleOptions",
+            "description": "The number of the vertices of the circle."
           },
           "radiusKm": {
             "type": "number",
@@ -2783,10 +2841,10 @@ export const manifest: ExportsManifest = {
       "output": {
         "anyOf": [
           {
-            "$ref": "#/$defs/Polygon"
+            "$ref": "#/$defs/MultiPolygon"
           },
           {
-            "$ref": "#/$defs/MultiPolygon"
+            "$ref": "#/$defs/Polygon"
           }
         ]
       },
@@ -2812,14 +2870,16 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "center": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The center of the circle."
           },
           "distance": {
             "type": "number",
             "description": "The radius of the circle in metres, more than 0."
           },
           "options": {
-            "$ref": "#/$defs/CircleOptions"
+            "$ref": "#/$defs/CircleOptions",
+            "description": "The number of the vertices of the circle."
           },
           "radiusMeters": {
             "type": "number",
@@ -2835,10 +2895,10 @@ export const manifest: ExportsManifest = {
       "output": {
         "anyOf": [
           {
-            "$ref": "#/$defs/Polygon"
+            "$ref": "#/$defs/MultiPolygon"
           },
           {
-            "$ref": "#/$defs/MultiPolygon"
+            "$ref": "#/$defs/Polygon"
           }
         ]
       },
@@ -2866,10 +2926,10 @@ export const manifest: ExportsManifest = {
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Polygon"
+                  "$ref": "#/$defs/MultiPolygon"
                 },
                 {
-                  "$ref": "#/$defs/MultiPolygon"
+                  "$ref": "#/$defs/Polygon"
                 }
               ]
             },
@@ -2938,7 +2998,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "hash": {
-            "type": "string"
+            "type": "string",
+            "description": "The geohash, of 1 to 12 characters."
           }
         },
         "required": [
@@ -2969,7 +3030,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "geometry": {
-            "$ref": "#/$defs/Geometry"
+            "$ref": "#/$defs/Geometry",
+            "description": "The geometry to copy."
           },
           "maxStep": {
             "type": "number",
@@ -3010,7 +3072,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "from": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The start point."
           },
           "bearingDegrees": {
             "type": "number",
@@ -3057,7 +3120,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "from": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The start point."
           },
           "bearingDegrees": {
             "type": "number",
@@ -3103,10 +3167,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "a": {
-            "$ref": "#/$defs/Geometry"
+            "$ref": "#/$defs/Geometry",
+            "description": "The first geometry."
           },
           "b": {
-            "$ref": "#/$defs/Geometry"
+            "$ref": "#/$defs/Geometry",
+            "description": "The second geometry."
           },
           "radiusKm": {
             "type": "number",
@@ -3143,10 +3209,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "a": {
-            "$ref": "#/$defs/Geometry"
+            "$ref": "#/$defs/Geometry",
+            "description": "The first geometry."
           },
           "b": {
-            "$ref": "#/$defs/Geometry"
+            "$ref": "#/$defs/Geometry",
+            "description": "The second geometry."
           },
           "radiusMeters": {
             "type": "number",
@@ -3183,10 +3251,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "a": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The first point."
           },
           "b": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The second point."
           },
           "radiusKm": {
             "type": "number",
@@ -3223,10 +3293,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "a": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The first point."
           },
           "b": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The second point."
           },
           "radiusMeters": {
             "type": "number",
@@ -3263,10 +3335,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "point": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The point."
           },
           "geometry": {
-            "$ref": "#/$defs/Geometry"
+            "$ref": "#/$defs/Geometry",
+            "description": "The GeoJSON geometry."
           },
           "radiusKm": {
             "type": "number",
@@ -3303,10 +3377,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "point": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The point."
           },
           "geometry": {
-            "$ref": "#/$defs/Geometry"
+            "$ref": "#/$defs/Geometry",
+            "description": "The GeoJSON geometry."
           },
           "radiusMeters": {
             "type": "number",
@@ -3343,12 +3419,13 @@ export const manifest: ExportsManifest = {
           "polygon": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Polygon"
+                "$ref": "#/$defs/MultiPolygon"
               },
               {
-                "$ref": "#/$defs/MultiPolygon"
+                "$ref": "#/$defs/Polygon"
               }
-            ]
+            ],
+            "description": "The Polygon or the MultiPolygon."
           }
         },
         "required": [
@@ -3381,7 +3458,8 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "type": "number"
-            }
+            },
+            "description": "The numbers of the box, for example `[west, south, east, north]`."
           }
         },
         "required": [
@@ -3414,7 +3492,8 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "type": "number"
-            }
+            },
+            "description": "The position `[lon, lat]`, or `[lon, lat, altitude]`."
           }
         },
         "required": [
@@ -3444,7 +3523,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "vector": {
-            "$ref": "#/$defs/HeightPoint"
+            "$ref": "#/$defs/UnitVector",
+            "description": "The vector from the center of the sphere."
           }
         },
         "required": [
@@ -3565,10 +3645,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "hash": {
-            "type": "string"
+            "type": "string",
+            "description": "The geohash of the cell."
           },
           "direction": {
-            "$ref": "#/$defs/GeohashDirection"
+            "$ref": "#/$defs/GeohashDirection",
+            "description": "The compass direction from the cell to the neighbor."
           }
         },
         "required": [
@@ -3606,7 +3688,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "hash": {
-            "type": "string"
+            "type": "string",
+            "description": "The geohash of the cell."
           }
         },
         "required": [
@@ -3638,7 +3721,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "box": {
-            "$ref": "#/$defs/BBox"
+            "$ref": "#/$defs/BBox",
+            "description": "The box, in degrees."
           },
           "precision": {
             "type": "number",
@@ -3703,10 +3787,10 @@ export const manifest: ExportsManifest = {
       "output": {
         "anyOf": [
           {
-            "$ref": "#/$defs/Polygon"
+            "$ref": "#/$defs/MultiPolygon"
           },
           {
-            "$ref": "#/$defs/MultiPolygon"
+            "$ref": "#/$defs/Polygon"
           }
         ]
       },
@@ -3923,10 +4007,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "from": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The start point."
           },
           "to": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The end point."
           }
         },
         "required": [
@@ -3959,10 +4045,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "from": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The start point."
           },
           "to": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The end point."
           },
           "part": {
             "type": "number",
@@ -4232,17 +4320,19 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "point": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The point."
           },
           "polygon": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Polygon"
+                "$ref": "#/$defs/MultiPolygon"
               },
               {
-                "$ref": "#/$defs/MultiPolygon"
+                "$ref": "#/$defs/Polygon"
               }
-            ]
+            ],
+            "description": "The Polygon or the MultiPolygon."
           }
         },
         "required": [
@@ -4274,10 +4364,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "graph": {
-            "$ref": "#/$defs/RoadGraph"
+            "$ref": "#/$defs/RoadGraph",
+            "description": "The road graph."
           },
           "point": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The point."
           }
         },
         "required": [
@@ -4372,7 +4464,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "lon": {
-            "type": "number"
+            "type": "number",
+            "description": "The longitude in degrees. Each finite value is correct."
           }
         },
         "required": [
@@ -4406,10 +4499,10 @@ export const manifest: ExportsManifest = {
           "a": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Polygon"
+                "$ref": "#/$defs/MultiPolygon"
               },
               {
-                "$ref": "#/$defs/MultiPolygon"
+                "$ref": "#/$defs/Polygon"
               }
             ],
             "description": "The first polygon. The holes of a polygon must be inside its exterior, and the polygons of a\nMultiPolygon must not overlap."
@@ -4417,10 +4510,10 @@ export const manifest: ExportsManifest = {
           "b": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Polygon"
+                "$ref": "#/$defs/MultiPolygon"
               },
               {
-                "$ref": "#/$defs/MultiPolygon"
+                "$ref": "#/$defs/Polygon"
               }
             ],
             "description": "The second polygon, with the same rules."
@@ -4566,10 +4659,10 @@ export const manifest: ExportsManifest = {
           "polygon": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Polygon"
+                "$ref": "#/$defs/MultiPolygon"
               },
               {
-                "$ref": "#/$defs/MultiPolygon"
+                "$ref": "#/$defs/Polygon"
               }
             ],
             "description": "The Polygon or the MultiPolygon."
@@ -4609,15 +4702,17 @@ export const manifest: ExportsManifest = {
           "polygon": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Polygon"
+                "$ref": "#/$defs/MultiPolygon"
               },
               {
-                "$ref": "#/$defs/MultiPolygon"
+                "$ref": "#/$defs/Polygon"
               }
-            ]
+            ],
+            "description": "The Polygon or the MultiPolygon."
           },
           "box": {
-            "$ref": "#/$defs/BBox"
+            "$ref": "#/$defs/BBox",
+            "description": "The box, in degrees."
           }
         },
         "required": [
@@ -4651,22 +4746,24 @@ export const manifest: ExportsManifest = {
           "a": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Polygon"
+                "$ref": "#/$defs/MultiPolygon"
               },
               {
-                "$ref": "#/$defs/MultiPolygon"
+                "$ref": "#/$defs/Polygon"
               }
-            ]
+            ],
+            "description": "The first Polygon or MultiPolygon."
           },
           "b": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Polygon"
+                "$ref": "#/$defs/MultiPolygon"
               },
               {
-                "$ref": "#/$defs/MultiPolygon"
+                "$ref": "#/$defs/Polygon"
               }
-            ]
+            ],
+            "description": "The second Polygon or MultiPolygon."
           }
         },
         "required": [
@@ -4748,12 +4845,13 @@ export const manifest: ExportsManifest = {
           "polygon": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Polygon"
+                "$ref": "#/$defs/MultiPolygon"
               },
               {
-                "$ref": "#/$defs/MultiPolygon"
+                "$ref": "#/$defs/Polygon"
               }
-            ]
+            ],
+            "description": "The Polygon or the MultiPolygon."
           }
         },
         "required": [
@@ -4764,10 +4862,10 @@ export const manifest: ExportsManifest = {
       "output": {
         "anyOf": [
           {
-            "$ref": "#/$defs/Polygon"
+            "$ref": "#/$defs/MultiPolygon"
           },
           {
-            "$ref": "#/$defs/MultiPolygon"
+            "$ref": "#/$defs/Polygon"
           }
         ]
       },
@@ -4808,7 +4906,8 @@ export const manifest: ExportsManifest = {
                 }
               ],
               "minItems": 2
-            }
+            },
+            "description": "The positions of the ring. The first position and the last position are equal."
           }
         },
         "required": [
@@ -4886,13 +4985,15 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "graph": {
-            "$ref": "#/$defs/RoadGraph"
+            "$ref": "#/$defs/RoadGraph",
+            "description": "The road graph of the route."
           },
           "edges": {
             "type": "array",
             "items": {
               "type": "number"
-            }
+            },
+            "description": "The indices of the edges in `graph.edges`, in the order of the route."
           }
         },
         "required": [
@@ -5135,13 +5236,16 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "graph": {
-            "$ref": "#/$defs/RoadGraph"
+            "$ref": "#/$defs/RoadGraph",
+            "description": "The road graph."
           },
           "point": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The point to connect."
           },
           "options": {
-            "$ref": "#/$defs/SnapOptions"
+            "$ref": "#/$defs/SnapOptions",
+            "description": "The tolerance at the ends of an edge."
           }
         },
         "required": [
@@ -5297,7 +5401,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "box": {
-            "$ref": "#/$defs/BBox"
+            "$ref": "#/$defs/BBox",
+            "description": "The box, in degrees."
           }
         },
         "required": [
@@ -5327,7 +5432,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "point": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The point."
           }
         },
         "required": [
@@ -5369,7 +5475,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "point": {
-            "$ref": "#/$defs/LatLon"
+            "$ref": "#/$defs/LatLon",
+            "description": "The point."
           }
         },
         "required": [
@@ -5378,7 +5485,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/HeightPoint"
+        "$ref": "#/$defs/UnitVector"
       },
       "effects": {
         "reads": [],
@@ -5399,7 +5506,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": "string",
+            "description": "The FIPS code or the postal code."
           }
         },
         "required": [
@@ -5436,7 +5544,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "code": {
-            "type": "string"
+            "type": "string",
+            "description": "The FIPS code or the postal code."
           }
         },
         "required": [
@@ -5577,7 +5686,8 @@ export const manifest: ExportsManifest = {
                 "properties": {},
                 "additionalProperties": {}
               }
-            ]
+            ],
+            "description": "The tags of the way. A way with no tags can be `null` or `undefined`."
           },
           "mode": {
             "anyOf": [
@@ -5590,7 +5700,8 @@ export const manifest: ExportsManifest = {
               {
                 "$ref": "#/$defs/TravelMode"
               }
-            ]
+            ],
+            "description": "The name of the travel mode, or its table."
           }
         },
         "required": [

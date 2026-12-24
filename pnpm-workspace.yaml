@@ -42,3 +42,12 @@ overrides:
   # GHSA-67qx-9g9r-35qr and four more. linkedom uses only the class Parser, which does not call domutils.
   # End: a linkedom that accepts htmlparser2 12.
   "htmlparser2>domutils": "^4.1.0"
+
+# Each patch repairs a dependency that has no release with the repair.
+patchedDependencies:
+  # The close of the fault proxy had no end after a reset of a socket whose shutdown still ran: Node.js refuses that reset
+  # and gives no "close" event. packages/eventlog/src/fault-proxy-close.test.ts holds it. End: a rigor-proxy after 0.5.3 with the repair.
+  "@mark1russell7/rigor-proxy@0.5.3": patches/@mark1russell7__rigor-proxy@0.5.3.patch
+
+# A new rigor-proxy leaves the patch unused. The install continues, and the test above fails if the release has no repair.
+allowUnusedPatches: true

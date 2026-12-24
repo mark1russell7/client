@@ -377,6 +377,7 @@ CONDITION_OPERATORS: dist/contract/adapter.d.ts#CONDITION_OPERATORS
 CORE_CAPABILITIES: dist/contract/capabilities.d.ts#CORE_CAPABILITIES
 CORE_ROWS: dist/contract/capabilities.d.ts#CORE_ROWS
 CORE_SEARCH: dist/contract/definition-lines.d.ts#CORE_SEARCH
+CORE_SETS: dist/contract/definition-lines.d.ts#CORE_SETS
 CapabilityGroup: dist/contract/capabilities.d.ts#CapabilityGroup
 CapabilityId: dist/contract/capabilities.d.ts#CapabilityId
 CapabilityLevel: dist/contract/capabilities.d.ts#CapabilityLevel
@@ -2628,6 +2629,9 @@ export declare function openDatastore<C = never, P = unknown>(options: Datastore
 ### dist/contract/definition-lines.d.ts#CORE_SEARCH
 export declare const CORE_SEARCH: Lines<"search" | "vector">;
 
+### dist/contract/definition-lines.d.ts#CORE_SETS
+export declare const CORE_SETS: Lines<"full-join" | "sets">;
+
 ### dist/contract/definitions.d.ts#catalogHash
 export declare function catalogHash(catalog: Catalog): string;
 
@@ -3402,7 +3406,7 @@ export interface PageSource {
 }
 
 ### dist/contract/planner.d.ts#PLAN_STEPS
-export declare const PLAN_STEPS: readonly ["from", "joins", "compute", "where", "group", "order", "limit", "select"];
+export declare const PLAN_STEPS: readonly ["from", "joins", "compute", "where", "group", "distinct", "sets", "order", "limit", "select"];
 
 ### dist/contract/planner.d.ts#PlanStep
 export interface PlanStep {
@@ -4001,7 +4005,7 @@ export declare const DOCUMENT_QUERY_FORMAT = "document-query/1";
 export interface DocumentListStep {
     readonly path: string;
     readonly as: string;
-    readonly kind?: JoinKind | undefined;
+    readonly kind?: (typeof LIST_KINDS)[number] | undefined;
 }
 
 ### dist/document/query.d.ts#DocumentPlan
@@ -4035,7 +4039,7 @@ export interface DocumentPlanList {
     readonly field: string;
     readonly source: number;
     readonly path: readonly string[];
-    readonly kind: JoinKind;
+    readonly kind: (typeof LIST_KINDS)[number];
 }
 
 ### dist/document/query.d.ts#DocumentQuery

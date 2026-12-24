@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-generators 0.2.10, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-generators 0.2.12, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-generators",
-  "version": "0.2.10",
+  "version": "0.2.12",
   "entry": ".",
   "namespace": [
     "generators"
@@ -456,7 +456,8 @@ export const manifest: ExportsManifest = {
             "items": {
               "type": "number"
             }
-          }
+          },
+          "description": "The first matrix: one row for each point, and one column for each dimension."
         },
         "b": {
           "type": "array",
@@ -465,7 +466,8 @@ export const manifest: ExportsManifest = {
             "items": {
               "type": "number"
             }
-          }
+          },
+          "description": "The second matrix, with its own draws and the same shape as `a`."
         },
         "ab": {
           "type": "array",
@@ -1447,6 +1449,36 @@ export const manifest: ExportsManifest = {
       "generics": [
         "D"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "millsRatio",
+      "path": [
+        "generators",
+        "millsRatio"
+      ],
+      "description": "This function gives the Mills ratio `P(Z > z) / phi(z)` for a `z` of 0 or more. It does not underflow for a large `z`. From 0.75, it is the continued fraction `1 / (z + 1 / (z + 2 / (z + ...)))`. The fraction has `1000 / z^2 + 50` terms. This count converges to the last bit. Below 0.75, it is `normalCdf(-z) / phi(z)`.",
+      "params": [
+        "z"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "z": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "z"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -2544,6 +2576,11 @@ export const manifest: ExportsManifest = {
       "name": "randomOf",
       "reason": "output-not-json",
       "detail": "an object with the method next"
+    },
+    {
+      "name": "remainderQuantile",
+      "reason": "input-not-json",
+      "detail": "d: an object with the method cdf"
     }
   ],
   "others": {

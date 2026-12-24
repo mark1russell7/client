@@ -1,9 +1,13 @@
 /** The tests of the verdict of the speed gate of the store (roadmap CLI-94). The rounds are data, so the tests do not depend on the computer. */
 
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { JobRecords, PairedTime } from "@mark1russell7/rigor-bench";
-import { readFileSync } from "node:fs";
-import { BLOCK_EXIT, NO_READ_EXIT, READ_CASES, WRITE_CASES, caseClaim, caseLimits, heldSlowdown, joinJobs, outcomeAtCaseLimits, overStated, passingLimit, rerunCounts, shortOfLastLook, slowRounds, storeGate, type GateLimit } from "./gate-verdict.js";
+import { gateRecordOutcome, readGateRecord, type JobRecords, type PairedTime } from "@mark1russell7/rigor-bench";
+import { BLOCK_EXIT, NO_READ_EXIT, READ_CASES, WRITE_CASES, caseClaim, caseLimits, heldSlowdown, joinJobs, outcomeAtCaseLimits, overStated, passingLimit, rerunCounts, shortOfLastLook, slowRounds, storeGate, storeRecordCases, type GateLimit } from "./gate-verdict.js";
 
 const CASES = [...READ_CASES, ...WRITE_CASES];
 const LIMIT = 1.1;
@@ -278,4 +282,60 @@ describe("caseClaim", () => {
     expect(caseClaim([run("a", 1.25, false), run("b", 1.4, true)], "x").breaks).toEqual([]);
     expect(caseClaim([], "x")).toMatchObject({ claim: null, k: 0, n: 0, record: "" });
   });
+});
+
+/** This function runs the command of a gate on the jobs, and gives its exit code and the gate record that it writes. */
+function runGate(gate: string, jobs: readonly JobRecords[], ...args: readonly string[]) {
+  const folder = mkdtempSync(join(tmpdir(), "gate-record-"));
+  try {
+    for (const job of jobs) writeFileSync(join(folder, `${job.job}.json`), JSON.stringify(job));
+    const records = join(folder, "records");
+    const env = { ...process.env, GATE_RECORD_DIR: records, GITHUB_STEP_SUMMARY: "" };
+    const { status } = spawnSync(process.execPath, ["--import", "tsx", "bench/gate-report.ts", "--out", join(folder, "report.txt"), ...args, "--jobs", folder], { cwd: fileURLToPath(new URL("..", import.meta.url)), env });
+    return { status, record: readGateRecord(JSON.parse(readFileSync(join(records, `${gate}.json`), "utf8"))) };
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+
+describe("the gate record of the store", () => {
+  const slower = (name: string): number => (name === "part-1" ? 1.3 : 1);
+  const jobs = [jobOf("1", same), jobOf("2", same)];
+  const names = CASES.filter((name) => name !== "one-1");
+
+  it.each([
+    ["a pass", jobs, 0, "pass"],
+    ["a slower case", [jobOf("1", slower), jobOf("2", slower)], 0, "block"],
+    ["a failed write", jobs, 2, "block"],
+    ["one slower job", [jobOf("1", slower), jobOf("2", same)], 0, "no read"],
+    ["a case with no records", [jobOf("1", same, 12, 0, names), jobOf("2", same, 12, 0, names)], 0, "no read"],
+    ["one job", jobs.slice(1), 0, "no read"],
+  ])("has the outcome of the gate for %s", (_name, files, failures, outcome) => {
+    const input = { ...INPUT, failures };
+    const gate = storeGate(files, input);
+    expect([gate.outcome, gateRecordOutcome(storeRecordCases(gate, input))]).toEqual([outcome, outcome]);
+  });
+
+  it("holds the largest ratio of the jobs of each case, its limit and the failed writes", () => {
+    const cases = storeRecordCases(storeGate([jobOf("1", slower), jobOf("2", same)], INPUT), INPUT);
+    const part = cases.find((entry) => entry.case === "part-1")!;
+    expect(part.value).toBeCloseTo(1.3, 9);
+    expect(part).toMatchObject({ limit: LIMIT, unit: "ratio" });
+    expect(cases.at(-1)).toEqual({ case: "failed writes", outcome: "within", value: 0, limit: 0, unit: "writes" });
+  });
+
+  it("has no case that only reports", () => {
+    const input = { ...INPUT, reportOnly: ["part-1"] };
+    const gate = storeGate([jobOf("1", slower), jobOf("2", slower)], input);
+    expect([gate.outcome, gateRecordOutcome(storeRecordCases(gate, input))]).toEqual(["pass", "pass"]);
+  });
+
+  it.each([
+    ["a pass", jobs, "pass", 0],
+    ["a block", [jobOf("1", slower), jobOf("2", slower)], "block", BLOCK_EXIT],
+    ["a no read", jobs.slice(1), "no read", NO_READ_EXIT],
+  ])("is written by the command for %s", (_name, files, outcome, status) => {
+    expect(runGate("mongo-store-speed", files, "--enforce")).toMatchObject({ status, record: { outcome, enforced: true } });
+    // The test starts a program, and a loaded runner starts it slowly
+  }, 60_000);
 });

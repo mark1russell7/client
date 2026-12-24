@@ -38,7 +38,7 @@
     "@mark1russell7/boundaries": "^0.4.0",
     "@mark1russell7/conventions": "^0.69.0",
     "@mark1russell7/cue": "^2.1.1",
-    "@mark1russell7/rigor-bench": "^0.2.60",
+    "@mark1russell7/rigor-bench": "^0.3.36",
     "@mark1russell7/rigor-generators": "^0.2.0",
     "@mark1russell7/rigor-mutation": "^0.2.31",
     "@mark1russell7/rigor-statistics": "^0.1.22",

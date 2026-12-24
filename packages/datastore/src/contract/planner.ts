@@ -6,6 +6,7 @@
  * - The store does the first steps, while the level of each one is `store`.
  * - The core does each later step, on `CORE_ROWS` rows at most.
  * - A step with the level `none` refuses the query before a read, with the name of its capability.
+ * - A query with a part that no store gets is for the core, with each of its steps. `storeKnows` has the list of the parts.
  *
  * The planner is pure: it reads no row.
  */
@@ -29,11 +30,12 @@ import { isRecord } from "@mark1russell7/optional/read";
 import * as filters from "@procedures/client/query";
 import { CORE_ROWS, type CapabilityId, type CapabilityLevel, type CapabilityList } from "./capabilities.js";
 import { DATA } from "./definitions.js";
+import { keepsRight, rowQueriesOf, storeKnows, type QueryRows } from "./query-parts.js";
 import { DatastoreRefusal } from "./refusal.js";
 import type { Schema, TableView } from "./schema.js";
 
 /** The steps of a query, in the order of the work. Each one has the name of a part of the `query/1` document. */
-export const PLAN_STEPS = ["from", "joins", "compute", "where", "group", "order", "limit", "select"] as const;
+export const PLAN_STEPS = ["from", "joins", "compute", "where", "group", "distinct", "sets", "order", "limit", "select"] as const;
 
 /** A step of a query. */
 export type PlanStepName = (typeof PLAN_STEPS)[number];
@@ -46,8 +48,8 @@ export interface PlanStep {
   readonly capability?: CapabilityId;
 }
 
-/** The capability of each step that needs one. A computed column goes with the filter of its rows. */
-const STEP_CAPABILITIES = { joins: "link", compute: "filter", where: "filter", group: "totals", order: "filter", limit: "filter" } as const;
+/** The capability of each step that needs one. A computed column goes with the filter of its rows. Equal rows make one row as a group does. */
+const STEP_CAPABILITIES = { joins: "link", compute: "filter", where: "filter", group: "totals", distinct: "totals", sets: "sets", order: "filter", limit: "filter" } as const;
 
 type WorkStep = keyof typeof STEP_CAPABILITIES;
 
@@ -197,6 +199,13 @@ export function finishInCore(columns: readonly QueryColumn[], { query, fields, r
 /** The words of a line of a query over the keys or the rows of a container. */
 const OVER_CONTAINER = { level: "core", how: "The core reads the container and evaluates the query.", evidence: "contract" } as const;
 
+/** This function gives the steps of a query that need a capability. */
+const workOf = (query: QueryRows & Partial<QueryDocument>): WorkStep[] =>
+  (Object.keys(STEP_CAPABILITIES) as WorkStep[]).filter((step) => (step === "joins" || step === "order" ? Boolean(query[step]?.length) : step === "distinct" ? query.distinct === true : query[step] !== undefined));
+
+/** This function gives the capability of a step of a query. The joins need `full-join` when one of them keeps the rows of its new table. */
+const capabilityOf = (step: WorkStep, query: QueryRows): CapabilityId => (step === "joins" && keepsRight(query) ? "full-join" : STEP_CAPABILITIES[step]);
+
 /** This function makes the refusal of a call that needs a capability with the level `none`. */
 export const noCapability = (capability: CapabilityId, capabilities: CapabilityList): DatastoreRefusal => new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: ${capability}. ${capabilities[capability].how}`, { capability });
 
@@ -217,13 +226,19 @@ export function planQuery(prepared: PreparedQuery, lines: CapabilityList): Query
   const tables = prepared.tables.map(([, table]) => table);
   for (const capability of sourceNeeds(tables)) if (lines[capability].level === "none") throw noCapability(capability, lines);
   const readsContainer = tables.some(({ container, source }) => container !== undefined || source !== undefined);
-  const capabilities: CapabilityList = readsContainer ? { ...lines, filter: OVER_CONTAINER, totals: OVER_CONTAINER, link: OVER_CONTAINER } : lines;
+  const capabilities: CapabilityList = readsContainer ? { ...lines, filter: OVER_CONTAINER, totals: OVER_CONTAINER, link: OVER_CONTAINER, "full-join": OVER_CONTAINER, sets: OVER_CONTAINER } : lines;
   const levelOf = (capability: CapabilityId): CapabilityLevel => capabilities[capability].level;
-  const work = (Object.keys(STEP_CAPABILITIES) as WorkStep[]).filter((step) => (step === "joins" ? Boolean(query.joins?.length) : step === "order" ? Boolean(query.order?.length) : query[step] !== undefined));
-  for (const step of work) {
-    const capability = STEP_CAPABILITIES[step];
-    // The core computes a column also for a store with no filter.
-    if (step !== "compute" && levelOf(capability) === "none") throw noCapability(capability, capabilities);
+  const work = workOf(query);
+  for (const rows of rowQueriesOf(query)) {
+    for (const step of workOf(rows)) {
+      const capability = capabilityOf(step, rows);
+      // The core computes a column also for a store with no filter.
+      if (step !== "compute" && levelOf(capability) === "none") throw noCapability(capability, capabilities);
+    }
+  }
+  if (!storeKnows(query)) {
+    const inCore = work.map((step): PlanStep => ({ step, by: "core", capability: capabilityOf(step, query) }));
+    return { steps: [{ step: "from", by: "core" }, ...inCore, { step: "select", by: "core" }] };
   }
   const firstOfCore = work.findIndex((step) => levelOf(STEP_CAPABILITIES[step]) !== "store");
   let count = firstOfCore < 0 ? work.length : firstOfCore;

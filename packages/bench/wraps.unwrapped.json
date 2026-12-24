@@ -13,6 +13,95 @@
         "kind": "callback",
         "reason": "It needs a function in the input options.sample.base. It has an effect, so a call as data cannot give it."
       }
+    },
+    "@mark1russell7/rigor-bench/bandwidth": {
+      "browserLanes": {
+        "kind": "object-output",
+        "reason": "The lanes are objects with the methods run and close."
+      },
+      "laneOver": {
+        "kind": "callback",
+        "reason": "Its inputs are the functions of a port."
+      },
+      "laneRounds": {
+        "kind": "callback",
+        "reason": "Its input is a list of lanes, objects with methods."
+      },
+      "measureBandwidth": {
+        "kind": "callback",
+        "reason": "Its input options.lanes is a function that starts the lanes."
+      },
+      "messageQueue": {
+        "kind": "object-output",
+        "reason": "The queue is an object with methods."
+      }
+    },
+    "@mark1russell7/rigor-bench/compute": {
+      "measureCompute": {
+        "kind": "callback",
+        "reason": "Its input is the function that it times."
+      }
+    },
+    "@mark1russell7/rigor-bench/fresh": {
+      "checkoutArm": {
+        "kind": "object-output",
+        "reason": "The checkout is an object with the method remove."
+      },
+      "containerStart": {
+        "kind": "object-output",
+        "reason": "The result is a function that starts a child."
+      },
+      "cpuInfoMachine": {
+        "kind": "other-entry",
+        "procedure": "bench.cpuInfoMachine",
+        "reason": "The root entry exports the same function."
+      },
+      "dropPageCache": {
+        "item": "harness-steps",
+        "reason": "It is a step of a harness: it drops the page cache of the host before a child starts."
+      },
+      "eventProbe": {
+        "kind": "object-output",
+        "reason": "The probe is an object with the method mark."
+      },
+      "freshArms": {
+        "item": "program-argument-inputs",
+        "reason": "It starts the program that its input names. The procedures of @procedures/shell start programs, with their rules."
+      },
+      "freshRun": {
+        "item": "program-argument-inputs",
+        "reason": "It starts the program that its input names. The procedures of @procedures/shell start programs, with their rules."
+      },
+      "heapAfterGc": {
+        "item": "harness-steps",
+        "reason": "It is a step of a child process: it needs the Node flag --expose-gc of that process."
+      },
+      "startBallast": {
+        "kind": "object-output",
+        "reason": "The ballast is an object with the method stop."
+      },
+      "startProcess": {
+        "item": "program-argument-inputs",
+        "reason": "It starts the program that its input names. The procedures of @procedures/shell start programs, with their rules."
+      },
+      "watchHeap": {
+        "kind": "object-output",
+        "reason": "The watch is an object with the method stop."
+      },
+      "watchIo": {
+        "kind": "object-output",
+        "reason": "The watch is an object with the method stop."
+      },
+      "watchMemory": {
+        "kind": "object-output",
+        "reason": "The watch is an object with the method stop."
+      }
+    },
+    "@mark1russell7/rigor-bench/stamp-gate": {
+      "stampCli": {
+        "kind": "callback",
+        "reason": "Its input io holds the functions that read and write the files."
+      }
     }
   }
 }

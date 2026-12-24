@@ -54,6 +54,12 @@ describe("the SQL text of a query", () => {
     }
   });
 
+  it("is not there for a query with a part that only the core does", async () => {
+    const plan = (await plansOf())["groups with a computed column and a condition"]!;
+    expect(() => compileSql(SQLITE_DIALECT, { ...plan, query: { ...plan.query, distinct: false } })).not.toThrow();
+    expect(() => compileSql(SQLITE_DIALECT, { ...plan, query: { ...plan.query, distinct: true } })).toThrow("it has a part that only the core does");
+  });
+
   it("has no value of the document, and its marks have the order of the parameters", async () => {
     const plans = await plansOf();
     const { text, parameters } = compileSql(secondDialect("late"), plans["$and, $or and $nor"]!);

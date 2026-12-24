@@ -49,6 +49,12 @@ describe("prepareDocumentQuery", () => {
     expect(JSON.parse(JSON.stringify(plan))).toEqual(plan);
   });
 
+  it("refuses the parts of query/1 that a query over documents does not have", () => {
+    expect(problemsOf({ distinct: true })).toEqual([["/distinct", "a document-query/1 document has no such field here. Remove it."]]);
+    expect(problemsOf({ sets: [{ op: "union", query: { from: { table: "a" } } }] })).toEqual([["/sets", "a document-query/1 document has no such field here. Remove it."]]);
+    expect(problemsOf({ lists: [{ path: "doc.lines", as: "line", kind: "right" }] }).map(([path]) => path)).toContain("/lists/0/kind");
+  });
+
   it("finds a field whose name has a dot", () => {
     expect(planOf({ select: [{ column: "doc.a.b" }] }).cells[0]).toMatchObject({ field: "fld-point00000", path: ["point"] });
   });

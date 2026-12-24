@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(filesModule)`, or with `imp
 
 ## Procedures
 
-The package has 20 procedures in the namespace `files`.
+The package has 20 procedures in the namespace `files` and 4 procedures in the namespace `files.archive`.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. The descriptions come from the doc comments.
@@ -30,11 +30,11 @@ Most procedures have no effects. These procedures have one:
 | `findFiles`, `findFilesAsync`, `findEntries`, `findEntriesAsync` | They read the disk. | The host refuses them: the folders are fields of `options`. |
 | `expandHome`, `resolvePath` | They read the home folder. | No change. |
 
-`filesManifest` gives the names, the schemas and the effects of each procedure.
+`filesManifest` and `filesArchiveManifest` give the names, the schemas and the effects of each procedure.
 
 ## The functions with no procedure
 
-5 functions of the library have no procedure. The manifest gives each one with its reason:
+5 functions of the root entry and one function of `/archive` have no procedure. The manifest gives each one with its reason:
 
 | Function | Reason | The cause |
 | --- | --- | --- |
@@ -43,14 +43,24 @@ Most procedures have no effects. These procedures have one:
 | `isIgnored` | `input-not-json` | It needs the rules of compileIgnore, and each rule holds a RegExp. |
 | `isIgnoredPath` | `input-not-json` | It needs the rules of compileIgnore, and each rule holds a RegExp. |
 | `walk` | `output-not-json` | It gives one entry at a time. |
+| `streamZipEntry` of `/archive` | `output-not-json` | It gives the bytes of one entry as a stream of chunks. |
 
 ## The other entries of the library
 
 The root of the library also exports the functions of `/glob`, `/ignore`, `/mode` and `/url-path`. Thus the procedures of the root cover these entries.
 
-The entry `/archive` reads and writes ZIP archives in memory. It has no procedure, because each of its functions holds bytes and the generator has no codec for bytes. For ZIP files on disk, use `archive.list`, `archive.extract` and `archive.create` of `@procedures/archive`.
+The entry `/archive` reads and writes ZIP archives in memory. Its procedures take and give bytes as a list of integers from 0 to 255:
 
-The file `archive.unwrapped.json` has one decision for each function of `/archive`. A test fails when the library adds an entry or a function of `/archive` with no decision.
+| Procedure | What it does |
+| --- | --- |
+| `files.archive.crc32` | It gives the CRC-32 of bytes. |
+| `files.archive.listZipEntries` | It gives the record of each file of an archive. It inflates no data. |
+| `files.archive.readZipEntries` | It gives the name, the bytes and the time of each file. |
+| `files.archive.writeZipEntries` | It writes an archive of the files of the input. |
+
+A read gives a typed error for an archive that is not valid or too large. For ZIP files on disk, use `archive.list`, `archive.extract` and `archive.create` of `@procedures/archive`.
+
+The file `wraps.unwrapped.json` has one decision for each function with no procedure. The check fails when the library adds a function or an entry with no decision.
 
 ## Update the manifest
 

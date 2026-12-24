@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/cue 2.1.5, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/cue 2.1.9, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/cue",
-  "version": "2.1.5",
+  "version": "2.1.9",
   "entry": ".",
   "namespace": [
     "cue"
@@ -14,13 +14,15 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "packageJson": {
-          "$ref": "#/$defs/PackageJson"
+          "$ref": "#/$defs/PackageJson",
+          "description": "The `package.json` that CUE gave (`output`)."
         },
         "patterns": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The patterns of the `.gitignore` that CUE gave (`patterns`)."
         }
       },
       "required": [
@@ -41,7 +43,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The names of the other features that this feature needs."
         }
       },
       "required": [
@@ -56,7 +59,8 @@ export const manifest: ExportsManifest = {
           "properties": {},
           "additionalProperties": {
             "$ref": "#/$defs/Feature"
-          }
+          },
+          "description": "The features, by name."
         },
         "presets": {
           "type": "object",
@@ -66,7 +70,8 @@ export const manifest: ExportsManifest = {
             "items": {
               "type": "string"
             }
-          }
+          },
+          "description": "The presets, by name. Each preset is the list of its features."
         }
       },
       "required": [
@@ -78,13 +83,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "$schema": {
-          "type": "string"
+          "type": "string",
+          "description": "The address of the JSON Schema of the file. An editor uses it to check the file."
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the package."
         },
         "version": {
-          "type": "string"
+          "type": "string",
+          "description": "The version of the package, as `MAJOR.MINOR.PATCH`."
         }
       },
       "additionalProperties": {}
@@ -109,10 +117,12 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The names of the CUE files, from `cueFiles`."
           },
           "target": {
-            "$ref": "#/$defs/CueTarget"
+            "$ref": "#/$defs/CueTarget",
+            "description": "The output of CUE that the command gives: `package` or `ignore`."
           }
         },
         "required": [
@@ -147,10 +157,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "feature": {
-            "type": "string"
+            "type": "string",
+            "description": "The name of a feature, for example `vite-react`."
           },
           "target": {
-            "$ref": "#/$defs/CueTarget"
+            "$ref": "#/$defs/CueTarget",
+            "description": "The output of CUE that the file is for: `package` or `ignore`."
           }
         },
         "required": [
@@ -186,14 +198,16 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The names of the features, with all the features that they need."
           },
           "target": {
-            "$ref": "#/$defs/CueTarget"
+            "$ref": "#/$defs/CueTarget",
+            "description": "The output of CUE that the files are for: `package` or `ignore`."
           },
           "has": {
             "type": "object",
-            "description": "One call of a pure procedure, as data, for the function (file: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: file.",
+            "description": "The function that tells if the folder of the target has a file.",
             "required": [
               "$proc"
             ],
@@ -260,7 +274,8 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The names of the features that the project asks for."
           }
         },
         "required": [
@@ -290,7 +305,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "feature": {
-            "type": "string"
+            "type": "string",
+            "description": "The name of a feature, for example `vite-react`."
           }
         },
         "required": [
@@ -312,7 +328,7 @@ export const manifest: ExportsManifest = {
         "cue",
         "generateFiles"
       ],
-      "description": "This function gives the files that `generate` writes, by file name, in the sequence of the CLI: `package.json`, the tsconfig files, then `.gitignore`. `existingPkg` is the `package.json` of the project, or null.",
+      "description": "This function gives the files that `generate` writes, by file name, in the sequence of the CLI: `package.json`, the tsconfig files, then `.gitignore`.",
       "params": [
         "resolvedFeatures",
         "cue",
@@ -325,10 +341,12 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The names of the features, with all the features that they need."
           },
           "cue": {
-            "$ref": "#/$defs/CueOutput"
+            "$ref": "#/$defs/CueOutput",
+            "description": "The output of CUE for the features."
           },
           "existingPkg": {
             "anyOf": [
@@ -338,7 +356,8 @@ export const manifest: ExportsManifest = {
               {
                 "$ref": "#/$defs/PackageJson"
               }
-            ]
+            ],
+            "description": "The `package.json` of the project, or null when the project has none."
           }
         },
         "required": [
@@ -377,7 +396,8 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The names of the features, with all the features that they need."
           }
         },
         "required": [
@@ -414,7 +434,8 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The patterns of the `.gitignore`, one for each line."
           }
         },
         "required": [
@@ -445,7 +466,8 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "generated": {
-            "$ref": "#/$defs/PackageJson"
+            "$ref": "#/$defs/PackageJson",
+            "description": "The `package.json` that CUE gave."
           },
           "existingPkg": {
             "anyOf": [
@@ -455,7 +477,8 @@ export const manifest: ExportsManifest = {
               {
                 "$ref": "#/$defs/PackageJson"
               }
-            ]
+            ],
+            "description": "The `package.json` of the project, or null when the project has none."
           }
         },
         "required": [
@@ -487,10 +510,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "preset": {
-            "type": "string"
+            "type": "string",
+            "description": "The name of the preset, for example `lib`."
           },
           "manifest": {
-            "$ref": "#/$defs/FeaturesManifest"
+            "$ref": "#/$defs/FeaturesManifest",
+            "description": "The content of `features.json`. The default is the file of the package."
           }
         },
         "required": [
@@ -557,10 +582,12 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The names of the features that the project asks for."
           },
           "manifest": {
-            "$ref": "#/$defs/FeaturesManifest"
+            "$ref": "#/$defs/FeaturesManifest",
+            "description": "The content of `features.json`: the features and the presets."
           }
         },
         "required": [
@@ -600,7 +627,8 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "The names of the features, with all the features that they need."
           }
         },
         "required": [
@@ -641,7 +669,8 @@ export const manifest: ExportsManifest = {
               "test",
               "ts",
               "vite"
-            ]
+            ],
+            "description": "The name of the tsconfig preset, for example `lib`."
           }
         },
         "required": [

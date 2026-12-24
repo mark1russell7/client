@@ -13,7 +13,7 @@ import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../con
 import type { StoreDocuments } from "../contract/documents.js";
 import type { StoreBucket } from "../contract/bucket.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, NO_CALL, NO_GRAPH_LINES, NO_SOURCES, NO_SQL } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, CORE_SETS, NO_CALL, NO_GRAPH_LINES, NO_SOURCES, NO_SQL } from "../contract/definition-lines.js";
 import type { StoreKeySpace } from "../contract/key-space.js";
 import { copyOf } from "../copy.js";
 import { documentFamily } from "../document/family.js";
@@ -33,8 +33,7 @@ export const MEMORY_CAPABILITIES: CapabilityList = {
   "filter": line("core", "The core reads the rows and evaluates the query."),
   "totals": line("core", "The core reads the rows and evaluates the query."),
   "link": line("core", "The core reads the rows of each table and joins them."),
-  "full-join": line("none", NO_STEP),
-  "sets": line("none", NO_STEP),
+  ...CORE_SETS,
   "path": line("none", NO_STEP),
   "nested": line("core", "The core reads the documents, opens the lists and evaluates the query."),
   ...CORE_SEARCH,

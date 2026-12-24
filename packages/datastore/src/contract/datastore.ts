@@ -41,6 +41,7 @@ import { keySpaceOf, PAGE_LIMIT, refuseEntry, type ContainerHost, type KeySpace,
 import { nativeOf, type Native, type NativeOptions } from "./native.js";
 import { type DatastoreWrite, cellsOf, checkLevel, documentData, fileData, keyData, tableData, type ContainerData, type DataWrite, type TransactionLevel } from "./operations.js";
 import { finishInCore, noCapability, planQuery, prepareQuery, sourceNeeds, tooManyRows, type CoreWork, type PlanStep, type PreparedQuery } from "./planner.js";
+import { storeKnows } from "./query-parts.js";
 import { DatastoreRefusal, isDatastoreRefusal, type RowProblem } from "./refusal.js";
 import { changedRowProblems, checkWrites, type CoreRules } from "./rows.js";
 import { querySchemaOf, type Schema, type TableView } from "./schema.js";
@@ -548,7 +549,8 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
         need("nested");
         const plan = prepareDocumentQuery(value, catalog, id);
         if (!plan.ok) return plan;
-        const byStore = level("nested") === "store";
+        // A total that no store knows is for the core, as in a query over tables.
+        const byStore = level("nested") === "store" && storeKnows(plan.work.query);
         steps = stepsOfPlan(plan, byStore ? "store" : "core");
         if (byStore) return resultOfRows(plan, await inStore("read", "document.query", () => source.query!(plan), { table: id }));
         return finishDocuments(plan, await readForQuery(id, "document.list", (page) => source.list!(page), (entry) => entry.id));

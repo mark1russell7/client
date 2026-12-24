@@ -22,7 +22,7 @@ import { changesOfBatch } from "../batch-changes.js";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreWrite } from "../contract/adapter.js";
 import type { CapabilityLine, CapabilityList } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, NO_CALL, NO_SQL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, CORE_SETS, NO_CALL, NO_SQL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { schemaOf } from "../contract/schema.js";
 import { copyOf } from "../copy.js";
@@ -103,8 +103,7 @@ export function mongoCapabilities(replicaSet: boolean): CapabilityList {
     "filter": line("core", IN_CORE),
     "totals": line("core", IN_CORE),
     "link": line("core", "The core reads the rows of each table and joins them."),
-    "full-join": line("none", NO_STEP),
-    "sets": line("none", NO_STEP),
+    ...CORE_SETS,
     "path": line("none", NO_STEP),
     ...CORE_SEARCH,
     "commit": replicaSet

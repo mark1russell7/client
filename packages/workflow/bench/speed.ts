@@ -14,7 +14,7 @@
 
 import { fitLaw, FORMS, LAW_FORMAT, lawValue, type Law, type Run } from "@mark1russell7/capacity";
 import { readLaw } from "@mark1russell7/capacity/schema";
-import { budgetVerdict, growthVerdict, type BudgetVerdict, type GrowthVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
+import { budgetRecordCases, budgetVerdict, growthVerdict, type BudgetVerdict, type GateRecordCase, type GrowthVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
 import { median, sd } from "@mark1russell7/rigor-statistics";
 import { BUDGET_SIZE, CASES, OPERATIONS, parseCase, REGISTRY_SIZE, SIZES, type BenchOperation } from "./speed-cases.js";
 
@@ -112,6 +112,18 @@ export function speedVerdict(jobs: readonly SpeedJob[]): Speed {
   const open = words("cannot decide");
   if (open.length > 0) return { outcome: "no read", reason: open.join("; "), readings };
   return { outcome: "pass", reason: undefined, readings };
+}
+
+/**
+ * This function gives the cases of the gate record: each step of the growth and each budget, with the value and the limit.
+ * A run with no reading gives each case of the bench with the outcome of the gate.
+ */
+export function speedRecordCases({ outcome, readings }: Speed): GateRecordCase[] {
+  if (readings === undefined) return CASES.map((id) => ({ case: id, outcome: outcome === "block" ? "beyond" : outcome }));
+  return OPERATIONS.flatMap((operation) => [
+    ...readings[operation].growth.steps.map(({ outcome, median, low, high, from, to }) => ({ case: `${operation} ${from} to ${to} jobs`, outcome, value: median, low, high, limit: MAX_GROWTH, unit: "ratio" })),
+    ...budgetRecordCases(readings[operation].budget, "ms"),
+  ]);
 }
 
 /** The id of a law is lower-case words. */

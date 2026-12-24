@@ -2,7 +2,7 @@
 
 import type { StoreAdapter } from "../contract/adapter.js";
 import { CAPABILITY_IDS, type CapabilityId, type CapabilityLine, type CapabilityList } from "../contract/capabilities.js";
-import { CORE_SEARCH } from "../contract/definition-lines.js";
+import { CORE_SEARCH, CORE_SETS } from "../contract/definition-lines.js";
 import { pagedCollection, selectRows, takesCondition, type PageSource } from "../contract/page-source.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 
@@ -14,6 +14,7 @@ const READS: Readonly<Partial<Record<CapabilityId, CapabilityLine>>> = {
   "filter": line("core", "The source gives fewer rows for a condition that it takes, and the core evaluates the query."),
   "totals": line("core", "The core reads the rows and evaluates the query."),
   "link": line("core", "The core reads the rows of each table and joins them."),
+  ...CORE_SETS,
   ...CORE_SEARCH,
 };
 

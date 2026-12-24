@@ -101,5 +101,214 @@
         }
       }
     }
-  }
+  },
+  "entries": [
+    {
+      "entry": "./bandwidth",
+      "namespace": [
+        "bench",
+        "bandwidth"
+      ],
+      "manifest": "src/manifests/bandwidth.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./code-stamp",
+      "namespace": [
+        "bench",
+        "codeStamp"
+      ],
+      "manifest": "src/manifests/code-stamp.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "codeStamp": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process"
+              ],
+              "writes": []
+            },
+            "fsRoot": {
+              "refuse": "its entries can import a file outside the root"
+            }
+          }
+        }
+      }
+    },
+    {
+      "entry": "./compute",
+      "namespace": [
+        "bench",
+        "compute"
+      ],
+      "manifest": "src/manifests/compute.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./fresh",
+      "namespace": [
+        "bench",
+        "fresh"
+      ],
+      "manifest": "src/manifests/fresh.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "benchEnv": {
+            "effects": {
+              "reads": [
+                "env",
+                "fs",
+                "process"
+              ],
+              "writes": []
+            },
+            "fsRoot": {
+              "refuse": "it reads files of the system, for example in /proc"
+            }
+          },
+          "checkFixtures": {
+            "effects": {
+              "reads": [
+                "fs"
+              ],
+              "writes": []
+            },
+            "fsRoot": {
+              "refuse": "each fixture names a file, and a name can go outside the folder"
+            }
+          },
+          "containerArgv": {
+            "effects": {
+              "reads": [
+                "process"
+              ],
+              "writes": []
+            }
+          },
+          "diskOf": {
+            "effects": {
+              "reads": [
+                "fs"
+              ],
+              "writes": []
+            },
+            "fsRoot": {
+              "paths": [
+                "path"
+              ]
+            }
+          },
+          "peakRss": {
+            "effects": {
+              "reads": [
+                "process"
+              ],
+              "writes": []
+            }
+          },
+          "processIo": {
+            "effects": {
+              "reads": [
+                "clock",
+                "fs"
+              ],
+              "writes": []
+            },
+            "fsRoot": {
+              "refuse": "it reads files of the system, for example in /proc"
+            }
+          },
+          "processMemory": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process"
+              ],
+              "writes": []
+            },
+            "fsRoot": {
+              "refuse": "it reads files of the system, for example in /proc"
+            }
+          },
+          "repoCommit": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process"
+              ],
+              "writes": []
+            },
+            "fsRoot": {
+              "refuse": "the folder of the repository is a field of its input"
+            }
+          },
+          "cpuInfoMachine": {
+            "exempt": "The procedure bench.cpuInfoMachine has this function."
+          },
+          "dropPageCache": {
+            "exempt": "It is a step of a harness: it drops the page cache of the host before a child starts."
+          },
+          "heapAfterGc": {
+            "exempt": "It is a step of a child process: it needs the Node flag --expose-gc of that process."
+          },
+          "freshArms": {
+            "exempt": "It starts the program that its input names. The procedures of @procedures/shell start programs, with their rules."
+          },
+          "freshRun": {
+            "exempt": "It starts the program that its input names. The procedures of @procedures/shell start programs, with their rules."
+          },
+          "startProcess": {
+            "exempt": "It starts the program that its input names. The procedures of @procedures/shell start programs, with their rules."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./stamp-gate",
+      "namespace": [
+        "bench",
+        "stampGate"
+      ],
+      "manifest": "src/manifests/stamp-gate.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "configStamp": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process"
+              ],
+              "writes": []
+            },
+            "fsRoot": {
+              "refuse": "the timed code can import a file outside the root"
+            }
+          }
+        }
+      }
+    }
+  ]
 }

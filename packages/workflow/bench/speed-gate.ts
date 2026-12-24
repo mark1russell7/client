@@ -2,15 +2,16 @@
  * The verdict of one run: `--jobs <folder> [--laws <folder>]`. This script reads the job files and prints the reading of
  * the speed gate and of each capacity law. It fails for a `block`, for a `no read` and for a law with a problem.
  *
+ * Each outcome, also a pass, writes the gate record of the speed gate into the folder `GATE_RECORD_DIR`.
  * A CI run that passes writes each law to the folder of `--laws`. A run outside CI, and a flip test, write no law.
  */
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { gateLine, jobModels, writeGateLine } from "@mark1russell7/rigor-bench";
+import { gateLine, gateRecord, gateRunPlace, jobModels, writeGateLine, writeGateRecord } from "@mark1russell7/rigor-bench";
 import { CASES, OPERATIONS } from "./speed-cases.js";
-import { lawOf, lawText, medians, speedVerdict, type SpeedJob } from "./speed.js";
+import { lawOf, lawText, medians, speedRecordCases, speedVerdict, type SpeedJob } from "./speed.js";
 
 const { values } = parseArgs({ options: { jobs: { type: "string" }, laws: { type: "string" } } });
 if (values.jobs === undefined) throw new RangeError("this gate needs --jobs");
@@ -19,11 +20,12 @@ const jobs = readdirSync(folder)
   .filter((name) => name.endsWith(".json"))
   .map((name) => JSON.parse(readFileSync(join(folder, name), "utf8")) as SpeedJob);
 const speed = speedVerdict(jobs);
+const title = "The workflow speed gate";
 
 /** This function prints the outcome that is not a pass as the line of a gate, and fails the process. */
 function fail(outcome: "beyond" | "no read", reason: string | undefined): void {
   const reads = CASES.map((id) => ({ case: id, outcome }));
-  writeGateLine(gateLine(reads, { title: "The workflow speed gate", enforced: true, models: jobModels(jobs.map(({ env }) => env)), ...(reason !== undefined && { reason }) }));
+  writeGateLine(gateLine(reads, { title, enforced: true, models: jobModels(jobs.map(({ env }) => env)), ...(reason !== undefined && { reason }) }));
   process.exitCode = 1;
 }
 
@@ -34,6 +36,7 @@ for (const operation of OPERATIONS) {
   }
 }
 console.log(`workflow speed gate over ${jobs.length} jobs: ${speed.outcome}${speed.reason === undefined ? "" : `: ${speed.reason}`}`);
+writeGateRecord(gateRecord({ gate: "workflow-speed", title, enforced: true, at: new Date(), ...gateRunPlace(process.env), cases: speedRecordCases(speed) }));
 if (speed.outcome !== "pass") fail(speed.outcome === "block" ? "beyond" : "no read", speed.reason);
 
 // The laws need the full data of a run, and a flip test is not evidence of a law

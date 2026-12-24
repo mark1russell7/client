@@ -3,5 +3,35 @@
     "procedures": 107,
     "functions": 119,
     "undescribed": 31
+  },
+  "@mark1russell7/site-pages/chrome": {
+    "procedures": 4,
+    "functions": 17,
+    "undescribed": 0
+  },
+  "@mark1russell7/site-pages/config": {
+    "procedures": 3,
+    "functions": 3,
+    "undescribed": 0
+  },
+  "@mark1russell7/site-pages/explorer": {
+    "procedures": 13,
+    "functions": 14,
+    "undescribed": 6
+  },
+  "@mark1russell7/site-pages/offline": {
+    "procedures": 9,
+    "functions": 10,
+    "undescribed": 11
+  },
+  "@mark1russell7/site-pages/react": {
+    "procedures": 8,
+    "functions": 28,
+    "undescribed": 16
+  },
+  "@mark1russell7/site-pages/vite": {
+    "procedures": 3,
+    "functions": 8,
+    "undescribed": 0
   }
 }

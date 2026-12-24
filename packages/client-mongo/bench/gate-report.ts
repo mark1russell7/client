@@ -5,14 +5,14 @@
  *
  * At the last look, an annotation on the check line names each no read and each block, with the cases and the CPU models.
  * With `--enforce`, the annotation is an error. A run with no `--enforce` and no `--more` only reports, so its annotation is a warning.
- * The cases that only report give a warning.
+ * The cases that only report give a warning. The last look also writes the gate record of each outcome into the folder `GATE_RECORD_DIR`.
  */
 
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { gateLine, jobModels, type PairedTime, writeGateLine } from "@mark1russell7/rigor-bench";
-import { caseClaim, joinJobs, overStated, passingLimit, READ_CASES, SLOW_RATIO, slowRounds, storeGate, WRITE_CASES, type GateLimit } from "./gate-verdict.js";
+import { gateLine, gateRecord, gateRunPlace, jobModels, type PairedTime, writeGateLine, writeGateRecord } from "@mark1russell7/rigor-bench";
+import { caseClaim, joinJobs, overStated, passingLimit, READ_CASES, SLOW_RATIO, slowRounds, storeGate, storeRecordCases, WRITE_CASES, type GateLimit } from "./gate-verdict.js";
 import { poolErrors, type KeptError } from "./write-cases.js";
 
 /** The CI runs that a limit needs. */
@@ -52,7 +52,8 @@ const round = (value: number): number => Number(value.toFixed(4));
 const joined = joinJobs(jobs.map(({ job, candidate, aa }) => ({ job, candidate, aa })));
 const failures = counts.filter((row) => row.arm === "after").reduce((sum, row) => sum + (row.failures ?? 0), 0);
 const attempt = Number(process.env["GITHUB_RUN_ATTEMPT"] ?? 1);
-const result = storeGate(joined, { limits: gate.limits, reportOnly: gate.reportOnly, failures, attempt });
+const input = { limits: gate.limits, reportOnly: gate.reportOnly, failures, attempt };
+const result = storeGate(joined, input);
 const { verdict } = result;
 const caseRead = (entry: (typeof verdict.cases)[number]) => ({
   case: entry.case,
@@ -98,8 +99,10 @@ for (const { case: name, rounds, slow, ratios } of report.slowRounds) {
 const last = values.enforce === true || values.more === undefined;
 if (last) {
   const models = jobModels(jobs.flatMap(({ env }) => (env === undefined ? [] : [env])));
+  const [title, enforced] = ["The speed gate of the store", values.enforce === true];
   // One line names the blocks and the no reads of the gate: an error with --enforce, else a warning
-  writeGateLine(gateLine(verdict.cases, { title: "The speed gate of the store", enforced: values.enforce === true, models }));
+  writeGateLine(gateLine(verdict.cases, { title, enforced, models }));
+  writeGateRecord(gateRecord({ gate: "mongo-store-speed", title, enforced, at: new Date(), ...gateRunPlace(process.env), cases: storeRecordCases(result, input) }));
   // The report-only cases never decide the check, so their line is a warning
   if (result.reported.length > 0) writeGateLine(gateLine(result.reported, { title: "The report-only cases of the store gate", models }));
 }

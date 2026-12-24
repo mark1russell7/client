@@ -124,7 +124,7 @@ export const mcpNamespaces: readonly string[] = [
  *   at its path, and `sqlite.quarantine` moves the file into a quarantine folder.
  *   `sqlite.ensureProjection` drops the tables of a projection with an old version;
  * - `sqlite.listRecoveries`, `sqlite.sqliteFault`, `sqlite.checkIntegrityInBackground`,
- *   `sqlite.hasNoopCheckpoint` and `sqlite.statementFacts` read only, and `sqlite.setAutocheckpoint`
+ *   `sqlite.hasNoopCheckpoint`, `sqlite.statementFacts`, `sqlite.tableSpecs.*` and `sqlite.warning.isSqliteWarning` read only, and `sqlite.setAutocheckpoint`
  *   changes one setting of an open connection. They stay out until a separate change adds them to the
  *   pins of the tool list. The other generated procedures of `@mark1russell7/sqlite` are tools;
  * - `procedure.store`, `load`, `sync`, `remote` and `register` are in `@procedures/store`
@@ -146,10 +146,9 @@ export const mcpNamespaces: readonly string[] = [
  *   retire record. `sink.addSilence` and `sink.endSilence` write the silences of its alerts. The `sink` tools only read.
  * - The generated procedures of `@mark1russell7/cue` (`cueManifest`) with a field that has no
  *   description (`proceduresWithoutText` of `@procedures/compiler`). A tool shows the description of
- *   each field to the model, and the home gives these descriptions in its doc comments. The home
- *   does not give them yet, so the five hand-written procedures (`cue.init`, `add`, `remove`,
- *   `generate` and `validate`) are the cue tools. When the home gives the text of each field of a
- *   procedure, the procedure becomes a tool, and the pins of impl-mcp-dev take it.
+ *   each field to the model, and the home gives these descriptions in its doc comments. When the
+ *   home gives the text of each field of a procedure, the procedure becomes a tool, and the pins of
+ *   impl-mcp-dev take it. At this time, 14 of them are tools next to the five hand-written ones.
  */
 export const mcpExclude: readonly string[] = [
   "docker.prune",
@@ -168,6 +167,13 @@ export const mcpExclude: readonly string[] = [
   "sqlite.hasNoopCheckpoint",
   "sqlite.setAutocheckpoint",
   "sqlite.statementFacts",
+  "sqlite.tableSpecs.compareRows",
+  "sqlite.tableSpecs.specProblems",
+  "sqlite.tableSpecs.tableKey",
+  "sqlite.tableSpecs.tableProblems",
+  "sqlite.tableSpecs.tableSql",
+  "sqlite.tableSpecs.tableText",
+  "sqlite.warning.isSqliteWarning",
   "mongo.collections.moveSequence",
   "mongo.documents.bulk",
   "mongo.watch",

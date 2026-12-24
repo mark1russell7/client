@@ -4,12 +4,14 @@
  */
 
 import { afterAll, describe, expect, it } from "vitest";
+import { gateRecordOutcome } from "@mark1russell7/rigor-bench";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { LIVE_STRATEGIES, type LiveStrategyName } from "../src/contract/live/reader.js";
 import { memoryLiveSource } from "../src/contract/live/source.js";
 import { CASES, GATE_RUNG, parseCase, rateOf, RUNGS, writesFor, writesOf, type CaseKind } from "./live-cases.js";
 import { machineMs, openQueries, registryOf, serve } from "./live-rig.js";
-import { delayVerdict, LAWS, LIMIT_MS, liveLaw, type ChildValues, type LiveJob } from "./live-speed.js";
+import { delayRecordCases, delayVerdict, LAWS, LIMIT_MS, liveLaw, type ChildValues, type LiveJob } from "./live-speed.js";
+import { runGate } from "./run-gate.js";
 import { lawLines, MIN_JOBS, rungValues } from "./runs.js";
 
 type Values = (id: string, spread: number) => ChildValues;
@@ -56,6 +58,28 @@ describe("the delay gate", () => {
     expect(delayVerdict(jobs.slice(1)).outcome).toBe("no read");
     expect(delayVerdict([{ ...jobs[0]!, records: jobs[0]!.records.slice(1) }, ...jobs.slice(1)])).toMatchObject({ outcome: "no read", reasons: ["no record of local-100000-100 (job 1)"] });
     expect(delayVerdict([{ ...jobs[0]!, skipped: [{ case: "poll-100000-100", reason: "took more than 120000 ms" }] }, ...jobs.slice(1)]).outcome).toBe("block");
+  });
+});
+
+describe("the gate record of the delay gate", () => {
+  const [first, ...others] = gateRun(() => delays(5));
+  const late = [{ ...first!, skipped: [{ case: "poll-100000-100", reason: "took more than 120000 ms" }] }, ...others];
+
+  it.each([
+    ["a pass", gateRun(() => delays(100)), "pass"],
+    ["one late strategy", gateRun((strategy) => delays(5, strategy === "long-poll" ? 2 : 0)), "block"],
+    ["a child over its time limit", late, "block"],
+    ["too few jobs", others, "no read"],
+  ])("has the outcome of the gate for %s", (_name, jobs, outcome) => {
+    const speed = delayVerdict(jobs);
+    expect([speed.outcome, gateRecordOutcome(delayRecordCases(speed))]).toEqual([outcome, outcome]);
+  });
+
+  it.each([
+    ["a pass", gateRun(() => delays(100)), "pass", 0],
+    ["a no read", others, "no read", 1],
+  ])("is written by the command for %s", (_name, jobs, outcome, status) => {
+    expect(runGate("bench/live-gate.ts", "live-query-delay", jobs, "--kind", "gate")).toMatchObject({ status, record: { outcome, enforced: true } });
   });
 });
 

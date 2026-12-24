@@ -1,7 +1,12 @@
 {
   "@mark1russell7/quantity": {
-    "procedures": 31,
-    "functions": 32,
-    "undescribed": 25
+    "procedures": 35,
+    "functions": 38,
+    "undescribed": 23
+  },
+  "@mark1russell7/quantity/schema": {
+    "procedures": 0,
+    "functions": 4,
+    "undescribed": 0
   }
 }

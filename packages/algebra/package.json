@@ -69,7 +69,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@mark1russell7/algebra": "^0.9.6",
+    "@mark1russell7/algebra": "^0.9.23",
     "@procedures/client": "workspace:*",
     "@procedures/compiler": "workspace:*"
   },
@@ -82,7 +82,9 @@
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/sdk-logs": "^3.1.1",
     "@opentelemetry/sdk-metrics": "^3.1.1",
-    "@opentelemetry/sdk-trace": "^3.1.1"
+    "@opentelemetry/sdk-trace": "^3.1.1",
+    "fast-check": "^4.10.2",
+    "@mark1russell7/rigor-generators": "^0.2.0"
   },
   "client": {
     "procedures": "./dist/register.js",

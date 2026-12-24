@@ -17,6 +17,33 @@ describe("fuzzyScore", () => {
   });
 });
 
+describe("the ranks", () => {
+  it("puts the starts of words before a text that has the query inside a word", () => {
+    // `configStamp` has the letters g, s and t in a row
+    const names = ["bench.stampGate.configStamp", "git.status", "gate.list.items"].map((text) => ({ text }));
+    expect(search(names, "gst").map((item) => item.text)).toEqual(["git.status", "bench.stampGate.configStamp", "gate.list.items"]);
+    expect(search([...names].reverse(), "gst")[0]!.text).toBe("git.status");
+  });
+
+  it("puts the query at the start of a word before the starts of words", () => {
+    expect(search([{ text: "sort.time.at" }, { text: "bench.stats" }], "stat")[0]!.text).toBe("bench.stats");
+    // The second place of the query starts a word, and the first one does not
+    expect(fuzzyScore("log", "catalog.log")!).toBeGreaterThan(fuzzyScore("log", "list.of.games")!);
+  });
+
+  it("tries each length of the start of a word", () => {
+    // The first word can take `st`, but then the second word cannot give `t`
+    expect(fuzzyScore("sta", "store.tag.a")!).toBeGreaterThan(400);
+    expect(fuzzyScore("sta", "st.tag")!).toBeGreaterThan(400);
+    expect(fuzzyScore("git st", "git.status")!).toBeGreaterThan(400);
+  });
+
+  it("keeps the ranks apart for a long text", () => {
+    const far = "x".repeat(900);
+    expect(fuzzyScore("gst", `${far} git.status`)!).toBeGreaterThan(fuzzyScore("gst", "configstamp")!);
+  });
+});
+
 describe("search", () => {
   const items = [{ text: "client.add" }, { text: "client.chain" }, { text: "git.status" }, { text: "docker.ps" }];
 

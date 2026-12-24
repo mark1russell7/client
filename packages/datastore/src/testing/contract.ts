@@ -101,19 +101,51 @@ function withNone(list: CapabilityList, ids: readonly string[]): CapabilityList 
 /** The query of the people with some more parts. */
 const people = (parts: object): object => ({ format: "query/1", from: { table: "people" }, select: [{ column: "people._id", as: "id" }], ...parts });
 
-/** The query of one read capability, and the rows that it must give. */
+/** This function gives rows in one order. A query with no order gives its rows in an order of the store. */
+const inOneOrder = (rows: readonly unknown[]): unknown[] => [...rows].sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+
+/** The query of one read capability, and the rows that it must give. A store with no filter has only the cases with no filter, order or limit. */
 const readProof = (capability: CapabilityId, cases: readonly (readonly [query: object, rows: readonly unknown[]])[]): Proof => ({
   has: async (store, context) => {
     await context.fill("people", PEOPLE);
     await context.fill("tasks", TASKS);
-    for (const [query, rows] of cases) assert.deepEqual(await rowsOf(store, query), rows, `the rows of the query ${JSON.stringify(query)}`);
+    for (const [query, rows] of cases) {
+      if (store.capabilities.filter.level === "none" && ["where", "order", "limit"].some((part) => part in query)) continue;
+      const order = "order" in query ? (list: readonly unknown[]) => list : inOneOrder;
+      assert.deepEqual(order(await rowsOf(store, query)), order(rows), `the rows of the query ${JSON.stringify(query)}`);
+    }
   },
   lacks: (store) => refused(() => store.query(cases[0]![0]), capability),
 });
 
+/** The proof of a read that no store gets: the core does it, so the level `store` is a false line. */
+function coreProof(capability: CapabilityId, cases: Parameters<typeof readProof>[1]): Proof {
+  const proof = readProof(capability, cases);
+  return {
+    ...proof,
+    has: async (store, context) => {
+      assert.equal(store.capabilities[capability].level, "core", `the list says ${capability}: store, and the datastore gives it to no store. Name the level core`);
+      await proof.has!(store, context);
+    },
+  };
+}
+
 const ids = (...list: readonly string[]): unknown[] => list.map((id) => ({ id }));
 const OWNER = { table: "tasks", on: [{ left: "people._id", right: "tasks.owner" }] };
 const PAIR = [{ column: "people.name", as: "name" }, { column: "tasks.title", as: "title" }];
+
+/** The people and their tasks, with the rows of one side or of the two that have no match. */
+const bothSides = (kind: string): object => ({ format: "query/1", from: { table: "people" }, joins: [{ ...OWNER, kind }], select: PAIR });
+
+/** The ages of the people, and an operation with the points of the tasks. Each side has one row with no value. */
+const agesAndPoints = (op: string, ages: object = {}, points: object = {}): object => ({
+  format: "query/1",
+  from: { table: "people" },
+  ...ages,
+  select: [{ column: "people.age", as: "n" }],
+  sets: [{ op, query: { from: { table: "tasks" }, ...points, select: [{ column: "tasks.points" }] } }],
+});
+const numbers = (...list: readonly (number | null)[]): unknown[] => list.map((n) => ({ n }));
 
 /** The proofs of the reads, the writes, the transactions and the feed. A capability with no proof is not here. */
 const PROOFS: Proofs = {
@@ -129,6 +161,9 @@ const PROOFS: Proofs = {
       [{ rows: 4, ages: 3, sum: 84, oldest: 36 }],
     ],
     [{ format: "query/1", from: { table: "people" }, group: { by: ["people.active"], totals: [{ as: "rows", fn: "count" }], having: { rows: { $gt: 1 } } }, select: [{ column: "rows" }] }, [{ rows: 3 }]],
+    // The rows show a store that gets a part it does not know, and leaves it out.
+    [{ format: "query/1", from: { table: "people" }, select: [{ column: "people.age", as: "age" }], distinct: true }, [{ age: null }, { age: 24 }, { age: 36 }]],
+    [{ format: "query/1", from: { table: "people" }, group: { totals: [{ as: "middle", fn: "median", column: "people.age" }, { as: "high", fn: "percentile", percent: 75, column: "people.age" }] } }, [{ middle: 24, high: 30 }]],
   ]),
   "link": {
     ...readProof("link", [[{ format: "query/1", from: { table: "people" }, joins: [OWNER], select: PAIR }, []]]),
@@ -151,6 +186,22 @@ const PROOFS: Proofs = {
       assert.equal(wrong.ok, false, "a join of a ref column with the id of a different table must give a problem");
     },
   },
+  "full-join": coreProof("full-join", [
+    [bothSides("full"), [{ name: "Ada", title: "Dig" }, { name: "Ada", title: "Water" }, { name: "Ben", title: null }, { name: "Cleo", title: null }, { name: "Dan", title: "Plant" }, { name: null, title: "Rest" }]],
+    [bothSides("right"), [{ name: "Ada", title: "Dig" }, { name: "Ada", title: "Water" }, { name: "Dan", title: "Plant" }, { name: null, title: "Rest" }]],
+    // A store can use a condition to give fewer rows. The task of a person that it leaves out must not come back with no person.
+    [{ ...bothSides("right"), where: { "people.name": "Dan" } }, [{ name: "Dan", title: "Plant" }]],
+    [{ ...bothSides("full"), where: { "tasks.points": { $gte: 3 } } }, [{ name: "Ada", title: "Dig" }, { name: "Dan", title: "Plant" }]],
+  ]),
+  "sets": coreProof("sets", [
+    [agesAndPoints("except"), numbers(24, 36)],
+    [agesAndPoints("intersect"), numbers(null)],
+    [agesAndPoints("union"), numbers(2, 3, 5, 24, 36, null)],
+    [agesAndPoints("union-all"), numbers(2, 3, 5, 24, 24, 36, null, null)],
+    // Each query has its own filter, and the order is for the full result.
+    [{ ...agesAndPoints("union", { where: { "people.active": true } }, { where: { "tasks.points": { $gte: 3 } } }), order: [{ column: "people.age", direction: "desc" }], limit: 3 }, numbers(36, 24, 5)],
+    [agesAndPoints("except", { where: { "people.active": true } }, { where: { "tasks.title": "Rest" } }), numbers(24, 36)],
+  ]),
   "commit": {
     has: async (store) => {
       const done = await store.write([set("people", PEOPLE[0]!), set("people", PEOPLE[1]!), set("teams", row("g1", { title: "Garden" })), { type: "delete", table: "teams", id: "missing" }, { type: "delete", table: "people", id: "p2" }]);

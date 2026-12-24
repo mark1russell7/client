@@ -1,6 +1,11 @@
-import type { PairedTime } from "@mark1russell7/rigor-bench";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { gateRecordOutcome, readGateRecord, type PairedTime } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
-import { MAX_GROWTH, MIN_JOBS, fanOutGrowth, growthRounds, type GrowthJob } from "./fan-out-growth.js";
+import { MAX_GROWTH, MIN_JOBS, fanOutGrowth, growthRecordCases, growthRounds, type GrowthJob } from "./fan-out-growth.js";
 
 const SIZES = [1_000, 10_000, 100_000] as const;
 const FIVE = ["1", "2", "3", "4", "5"];
@@ -110,4 +115,51 @@ describe("the growth gate of the fan-out bench", () => {
     expect(growthRounds([one], "total", "sliced").filter((round) => round.size === 10_000)[0]?.value).toBeCloseTo(8);
     expect(growthRounds([one], "block", "plain")).toEqual([]);
   });
+});
+
+/** This function runs the command of a gate on the jobs, and gives its exit code and the gate record that it writes. */
+function runGate(gate: string, jobs: readonly GrowthJob[]) {
+  const folder = mkdtempSync(join(tmpdir(), "gate-record-"));
+  try {
+    for (const job of jobs) writeFileSync(join(folder, `${job.job}.json`), JSON.stringify(job));
+    const records = join(folder, "records");
+    const env = { ...process.env, GATE_RECORD_DIR: records, GITHUB_STEP_SUMMARY: "" };
+    const { status } = spawnSync(process.execPath, ["--import", "tsx", "bench/fan-out-gate.ts", "--jobs", folder], { cwd: fileURLToPath(new URL("..", import.meta.url)), env });
+    return { status, record: readGateRecord(JSON.parse(readFileSync(join(records, `${gate}.json`), "utf8"))) };
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+
+describe("the gate record of the fan-out growth", () => {
+  const good = FIVE.map((name) => job(name, { plain: 13, sliced: 11.5 }));
+  const total = SIZES.map((size) => `total-${size}`);
+  const skip = (reason: string): GrowthJob[] => [{ ...good[0]!, skipped: [{ arm: "plain", case: "total-10000", reason }] }, ...good.slice(1)];
+
+  it.each([
+    ["a pass", good, "pass"],
+    ["a cost of n x n", FIVE.map((name) => job(name, { plain: 100, sliced: 11.5 })), "block"],
+    ["a publish that did not end in time", skip("took more than 120000 ms"), "block"],
+    ["a skip with another reason", skip("too large"), "no read"],
+    ["jobs on both sides of the limit", [12, 30, 13, 13, 12].map((plain, index) => job(String(index + 1), { plain, sliced: 11 })), "no read"],
+    ["too few jobs", good.slice(2), "no read"],
+    ["no case total", FIVE.map((name) => job(name, { plain: 13, sliced: 11.5 }, ["block"])), "no read"],
+  ])("has the outcome of the gate for %s", (_name, jobs, outcome) => {
+    const growth = fanOutGrowth(jobs);
+    const gated = jobs.some(({ candidate }) => candidate.some((record) => record.case.startsWith("total-"))) ? total : [];
+    expect([growth.outcome, gateRecordOutcome(growthRecordCases(growth, gated))]).toEqual([outcome, outcome]);
+  });
+
+  it.each([
+    ["a pass", FIVE.map((name) => job(name, { plain: 13, sliced: 11.5 }, ["total"])), "pass", 0],
+    ["a no read", good.slice(2), "no read", 1],
+  ])("is written by the command for %s", (_name, jobs, outcome, status) => {
+    expect(runGate("fan-out-growth", jobs)).toMatchObject({ status, record: { outcome, enforced: true } });
+    // The test starts a program, and a loaded runner starts it slowly
+  }, 60_000);
+
+  it("comes with a record of the block budget when the jobs time the case block", () => {
+    expect(runGate("fan-out-block", good).record.cases.map((entry) => entry.case)).toEqual(["block-1000", "block-10000", "block-100000"]);
+    // The test starts a program, and a loaded runner starts it slowly
+  }, 60_000);
 });

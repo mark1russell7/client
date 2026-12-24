@@ -4,13 +4,15 @@
  */
 
 import { parseSql } from "@mark1russell7/coeval/query";
+import { gateRecordOutcome } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { CORE_ROWS, openDatastore } from "../src/contract/index.js";
 import { memoryAdapter } from "../src/memory/index.js";
 import { sqliteAdapter } from "../src/sqlite/index.js";
+import { runGate } from "./run-gate.js";
 import { MIN_JOBS, rungValues } from "./runs.js";
 import { BENCH_CATALOG, BENCH_QUERY, BUDGET_ROWS, CASES, parseCase, PEOPLE, peopleWrites, taskWrites, type CaseKind, type StoreCase } from "./store-cases.js";
-import { BUDGET_MS, LAWS, storeLaw, storeSpeed, type ChildValues, type StoreJob } from "./store-speed.js";
+import { BUDGET_MS, LAWS, storeLaw, storeRecordCases, storeSpeed, type ChildValues, type StoreJob } from "./store-speed.js";
 
 type Values = ChildValues & { readonly ms: number };
 
@@ -65,6 +67,29 @@ describe("the store speed gate", () => {
     expect(storeSpeed(others).outcome).toBe("no read");
     expect(storeSpeed([{ ...first, records: first.records.filter((record) => record.case !== CASES.gate[0]) }, ...others])).toMatchObject({ outcome: "no read", reasons: ["no record of write-memory-100-20-1 (job 1)"] });
     expect(storeSpeed([{ ...first, skipped: [{ case: "query-memory-10000-20-1", reason: "took more than 60000 ms" }] }, ...others]).outcome).toBe("block");
+  });
+});
+
+describe("the gate record of the store speed gate", () => {
+  const [first, ...others] = gateRun(good);
+  const late = [{ ...first!, skipped: [{ case: "query-memory-10000-20-1", reason: "took more than 60000 ms" }] }, ...others];
+
+  it.each([
+    ["a pass", gateRun(good), "pass"],
+    ["a query with a cost of n x n", gateRun((at) => (at.operation === "query" && at.store === "memory" ? at.rows ** 2 / 1_000_000 : good(at))), "block"],
+    ["a call over the budget", gateRun((at) => (at.operation === "collection" ? good(at) * 20 : good(at))), "block"],
+    ["a child over its time limit", late, "block"],
+    ["too few jobs", others, "no read"],
+  ])("has the outcome of the gate for %s", (_name, jobs, outcome) => {
+    const speed = storeSpeed(jobs);
+    expect([speed.outcome, gateRecordOutcome(storeRecordCases(speed))]).toEqual([outcome, outcome]);
+  });
+
+  it.each([
+    ["a pass", gateRun(good), "pass", 0],
+    ["a no read", others, "no read", 1],
+  ])("is written by the command for %s", (_name, jobs, outcome, status) => {
+    expect(runGate("bench/store-gate.ts", "store-speed", jobs, "--kind", "gate")).toMatchObject({ status, record: { outcome, enforced: true } });
   });
 });
 

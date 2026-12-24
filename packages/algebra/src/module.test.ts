@@ -39,7 +39,7 @@ describe("@procedures/algebra", () => {
   });
 
   it("has a procedure with no effect for each function of the home", () => {
-    expect(algebraManifest.procedures).toHaveLength(45);
+    expect(algebraManifest.procedures).toHaveLength(73);
     for (const procedure of algebraManifest.procedures) expect(procedure.effects).toEqual({ reads: [], writes: [] });
   });
 });

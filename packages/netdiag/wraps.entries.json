@@ -12,6 +12,10 @@
       "./diagnosis": {
         "kind": "object-output",
         "reason": "The root entry has each function of this entry, so its procedures cover them. The entry is a small import for the catalog and the diagnosis."
+      },
+      "./names": {
+        "kind": "root-entry",
+        "reason": "The root entry exports each function of the entry. The entry is a small import for the names of the spans and the events."
       }
     }
   }

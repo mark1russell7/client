@@ -17,6 +17,14 @@ describe("@procedures/quantity", () => {
     expect(await call("convertible", { from: "s", to: "ms" })).toBe(true);
   });
 
+  it("multiplies and divides two units, and cancels the unit that the two share", async () => {
+    expect(await call("multiplyUnits", { a: "USD/wk", b: "wk" })).toBe("USD");
+    expect(await call("divideUnits", { a: "km", b: "h" })).toBe(home.divideUnits("km", "h"));
+    expect(await call("factorOf", { from: "MiB", to: "B" })).toBe(1_048_576);
+    expect(await call("atomAbove", { unit: "USD/wk", base: "money" })).toBe("USD");
+    expect(await call("atomAbove", { unit: "km/h", base: "money" })).toBeNull();
+  });
+
   it("tells why two units do not convert, and refuses the conversion", async () => {
     expect(await call("whyNotConvertible", { from: "s", to: "m" })).toBe(home.whyNotConvertible("s", "m"));
     await expect(call("convert", { amount: home.quantity(1, "s"), to: "m" })).rejects.toThrow();
@@ -30,12 +38,12 @@ describe("@procedures/quantity", () => {
     await expect(call("convertExact", { value: { n: 3, d: 2 }, from: "h", to: "s" })).rejects.toThrow();
   });
 
-  it("names unitSystem as an exemption, because its output holds a function", () => {
-    expect(quantityManifest.exempt.map((exemption) => exemption.name)).toEqual(["unitSystem"]);
+  it("names three exemptions: a result with a function, and two results with no descriptions", () => {
+    expect(quantityManifest.exempt.map((exemption) => exemption.name)).toEqual(["divide", "multiply", "unitSystem"]);
   });
 
   it("has a procedure with no effect for each function of the home", () => {
-    expect(quantityManifest.procedures).toHaveLength(31);
+    expect(quantityManifest.procedures).toHaveLength(35);
     for (const procedure of quantityManifest.procedures) expect(procedure.effects).toEqual({ reads: [], writes: [] });
   });
 });
