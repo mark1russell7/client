@@ -1,5 +1,14 @@
 # @procedures/media
 
+## 0.75.1
+
+### Patch Changes
+
+- Updated dependencies [8fe605e]
+  - @procedures/fs@0.75.1
+  - @procedures/client@0.75.1
+  - @procedures/json@0.75.1
+
 ## 0.75.0
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @procedures/people
 
+## 0.75.1
+
+### Patch Changes
+
+- @procedures/access@0.75.1
+  - @procedures/client@0.75.1
+
 ## 0.75.0
 
 ### Patch Changes

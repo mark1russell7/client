@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/site-pages",
-  "version": "0.75.0",
+  "version": "0.75.1",
   "private": true,
   "description": "The functions of @mark1russell7/site-pages as procedures, made from its types: the release page and the status page of a repository, and the build tools of a static site.",
   "keywords": [

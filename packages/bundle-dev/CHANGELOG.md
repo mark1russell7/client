@@ -1,5 +1,21 @@
 # @procedures/bundle-dev
 
+## 0.75.1
+
+### Patch Changes
+
+- Updated dependencies [8fe605e]
+  - @procedures/fs@0.75.1
+  - @procedures/git@0.75.1
+  - @procedures/lib@0.75.1
+  - @procedures/pnpm@0.75.1
+  - @procedures/procedure@0.75.1
+  - @procedures/shell@0.75.1
+  - @procedures/client@0.75.1
+  - @procedures/cli-run@0.75.1
+  - @procedures/dag@0.75.1
+  - @procedures/compiler@0.75.1
+
 ## 0.75.0
 
 ### Patch Changes

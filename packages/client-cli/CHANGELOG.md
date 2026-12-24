@@ -1,5 +1,13 @@
 # @procedures/cli-run
 
+## 0.75.1
+
+### Patch Changes
+
+- @procedures/shell@0.75.1
+  - @procedures/cli-kit@0.75.1
+  - @procedures/client@0.75.1
+
 ## 0.75.0
 
 ### Patch Changes

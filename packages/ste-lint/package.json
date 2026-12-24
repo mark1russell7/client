@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/ste-lint",
-  "version": "0.75.0",
+  "version": "0.75.1",
   "private": true,
   "description": "The functions of @mark1russell7/ste-lint as procedures, made from its types: the lint of prose, its configuration, its dictionary and its reports.",
   "keywords": [

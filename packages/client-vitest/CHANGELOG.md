@@ -1,5 +1,12 @@
 # @procedures/vitest
 
+## 0.75.1
+
+### Patch Changes
+
+- @procedures/shell@0.75.1
+  - @procedures/client@0.75.1
+
 ## 0.75.0
 
 ### Patch Changes
