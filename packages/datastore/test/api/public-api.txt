@@ -42,6 +42,10 @@ CatalogFromGraphqlInput: dist/types.d.ts#CatalogFromGraphqlInput
 CatalogFromGraphqlInputSchema: dist/types.d.ts#CatalogFromGraphqlInputSchema
 CatalogFromGraphqlOutput: dist/types.d.ts#CatalogFromGraphqlOutput
 CatalogFromGraphqlOutputSchema: dist/types.d.ts#CatalogFromGraphqlOutputSchema
+CatalogFromRowsInput: dist/types.d.ts#CatalogFromRowsInput
+CatalogFromRowsInputSchema: dist/types.d.ts#CatalogFromRowsInputSchema
+CatalogFromRowsOutput: dist/types.d.ts#CatalogFromRowsOutput
+CatalogFromRowsOutputSchema: dist/types.d.ts#CatalogFromRowsOutputSchema
 CatalogFromSchemasInput: dist/types.d.ts#CatalogFromSchemasInput
 CatalogFromSchemasInputSchema: dist/types.d.ts#CatalogFromSchemasInputSchema
 CatalogFromSchemasOutputSchema: dist/types.d.ts#CatalogFromSchemasOutputSchema
@@ -255,14 +259,14 @@ CONTAINER_SETTINGS: dist/catalog/shapes.d.ts#CONTAINER_SETTINGS
 CONTAINER_SHAPES: dist/catalog/shapes.d.ts#CONTAINER_SHAPES
 Cardinality: dist/catalog/records.d.ts#Cardinality
 Catalog: dist/catalog/records.d.ts#Catalog
-CatalogCell: dist/catalog/self.d.ts#CatalogCell
+type CatalogCell: dist/catalog/self.d.ts#CatalogCell
 CatalogCheck: dist/catalog/check.d.ts#CatalogCheck
 CatalogProblem: dist/catalog/check.d.ts#CatalogProblem
 CatalogRecord: dist/catalog/records.d.ts#CatalogRecord
 CatalogRecords: dist/catalog/shapes.d.ts#CatalogRecords
-CatalogRow: dist/catalog/self.d.ts#CatalogRow
+type CatalogRow: dist/catalog/self.d.ts#CatalogRow
 CatalogRule: dist/catalog/check.d.ts#CatalogRule
-CatalogTableName: dist/catalog/self.d.ts#CatalogTableName
+type CatalogTableName: dist/catalog/self.d.ts#CatalogTableName
 type ChangeProblem: dist/catalog/step.d.ts#ChangeProblem
 type ChangeProblemCode: dist/catalog/step.d.ts#ChangeProblemCode
 CollectionName: dist/catalog/shapes.d.ts#CollectionName
@@ -329,6 +333,7 @@ Side: dist/catalog/records.d.ts#Side
 SizeLimit: dist/catalog/shapes.d.ts#SizeLimit
 Stamp: dist/catalog/records.d.ts#Stamp
 Stamped: dist/catalog/change.d.ts#Stamped
+type StoredCatalogRows: dist/catalog/self.d.ts#StoredCatalogRows
 SummaryStep: dist/catalog/shapes.d.ts#SummaryStep
 TABLE_KINDS: dist/catalog/records.d.ts#TABLE_KINDS
 TableKind: dist/catalog/records.d.ts#TableKind
@@ -339,6 +344,7 @@ VECTOR_TYPE: dist/catalog/records.d.ts#VECTOR_TYPE
 ValueType: dist/catalog/shapes.d.ts#ValueType
 VectorModel: dist/catalog/shapes.d.ts#VectorModel
 applyChanges: dist/catalog/changes.d.ts#applyChanges
+catalogOfRows: dist/catalog/algebra.d.ts#catalogOfRows
 catalogRows: dist/catalog/self.d.ts#catalogRows
 changeText: dist/catalog/algebra.d.ts#changeText
 checkCatalog: dist/catalog/check.d.ts#checkCatalog
@@ -1050,14 +1056,17 @@ ID_COLUMN: dist/sql/tables.d.ts#ID_COLUMN
 KEYS_TABLE: dist/sqlite/keys.d.ts#KEYS_TABLE
 META_TABLE: dist/sql/definitions.d.ts#META_TABLE
 REST_COLUMN: dist/sql/tables.d.ts#REST_COLUMN
+type ReadSqliteCatalogOptions: dist/sqlite/stored.d.ts#ReadSqliteCatalogOptions
 SQLITE_CAPABILITIES: dist/sqlite/index.d.ts#SQLITE_CAPABILITIES
 SQLITE_DIALECT: dist/sqlite/dialect.d.ts#SQLITE_DIALECT
 type SqlColumn: dist/sql/tables.d.ts#SqlColumn
 type SqlIndex: dist/sql/tables.d.ts#SqlIndex
 type SqlTable: dist/sql/tables.d.ts#SqlTable
 SqliteAdapterOptions: dist/sqlite/index.d.ts#SqliteAdapterOptions
+type StoredSqliteCatalog: dist/sqlite/stored.d.ts#StoredSqliteCatalog
 decodeRow: dist/sql/tables.d.ts#decodeRow
 encodeRow: dist/sql/tables.d.ts#encodeRow
+readSqliteCatalog: dist/sqlite/stored.d.ts#readSqliteCatalog
 sqlTables: dist/sqlite/index.d.ts#sqlTables
 sqliteAdapter: dist/sqlite/index.d.ts#sqliteAdapter
 
@@ -1223,6 +1232,9 @@ export interface UploadUse extends DocumentPlace {
 
 ### dist/catalog/algebra.d.ts#SchemaAlgebra
 export type SchemaAlgebra = ChangeAlgebra<Catalog, SchemaChange, ChangeProblem>;
+
+### dist/catalog/algebra.d.ts#catalogOfRows
+export declare const catalogOfRows: (workspace: string, rows: StoredCatalogRows) => Result<Catalog, readonly ChangeProblem[]>;
 
 ### dist/catalog/algebra.d.ts#changeText
 export declare function changeText(change: SchemaChange, before: Catalog): string;
@@ -1587,6 +1599,9 @@ export interface CatalogRow {
 
 ### dist/catalog/self.d.ts#CatalogTableName
 export type CatalogTableName = `catalog-${CollectionName}`;
+
+### dist/catalog/self.d.ts#StoredCatalogRows
+export type StoredCatalogRows = Readonly<Partial<Record<CatalogTableName, readonly CatalogRow[]>>>;
 
 ### dist/catalog/self.d.ts#catalogRows
 export declare function catalogRows(catalog: Catalog): Readonly<Record<CatalogTableName, readonly CatalogRow[]>>;
@@ -3413,7 +3428,7 @@ export declare class DatastoreRefusal extends Error {
 }
 
 ### dist/contract/refusal.d.ts#DatastoreRefusalCode
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_RIGHT" | "WRONG_MODEL" | "WRONG_INDEX" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_RIGHT" | "WRONG_MODEL" | "WRONG_INDEX" | "NO_DEFINITIONS" | "OLD_DEFINITIONS" | "FOREIGN_TABLE";
 
 ### dist/contract/refusal.d.ts#RowProblem
 export interface RowProblem {
@@ -6246,6 +6261,7 @@ export declare const SQLITE_CAPABILITIES: CapabilityList;
 export interface SqliteAdapterOptions {
     readonly catalog: Catalog;
     readonly path?: string;
+    readonly foreign?: "use" | "refuse";
     readonly open?: OpenOptions;
     readonly now?: Clock;
 }
@@ -6254,10 +6270,26 @@ export interface SqliteAdapterOptions {
 export declare const sqlTables: (catalog: Catalog) => ReadonlyMap<string, SqlTable>;
 
 ### dist/sqlite/index.d.ts#sqliteAdapter
-export declare function sqliteAdapter({ catalog, path, open, now }: SqliteAdapterOptions): StoreAdapter;
+export declare function sqliteAdapter({ catalog, path, foreign, open, now }: SqliteAdapterOptions): StoreAdapter;
 
 ### dist/sqlite/keys.d.ts#KEYS_TABLE
 export declare const KEYS_TABLE = "_datastore_keys";
+
+### dist/sqlite/stored.d.ts#ReadSqliteCatalogOptions
+export interface ReadSqliteCatalogOptions {
+    readonly path: string;
+    readonly workspace: string;
+    readonly open?: Pick<OpenOptions, "busyTimeoutMs" | "trace">;
+}
+
+### dist/sqlite/stored.d.ts#StoredSqliteCatalog
+export interface StoredSqliteCatalog {
+    readonly catalog: Catalog | undefined;
+    readonly foreign: readonly string[];
+}
+
+### dist/sqlite/stored.d.ts#readSqliteCatalog
+export declare function readSqliteCatalog({ path, workspace, open }: ReadSqliteCatalogOptions): Promise<StoredSqliteCatalog>;
 
 ### dist/telemetry.d.ts#DATASTORE_ATTRIBUTES
 export declare const DATASTORE_ATTRIBUTES: {
@@ -6527,6 +6559,27 @@ export type CatalogFromGraphqlOutput = {
 
 ### dist/types.d.ts#CatalogFromGraphqlOutputSchema
 export declare const CatalogFromGraphqlOutputSchema: z.ZodType<CatalogFromGraphqlOutput>;
+
+### dist/types.d.ts#CatalogFromRowsInput
+export interface CatalogFromRowsInput {
+    readonly workspace: string;
+    readonly rows: StoredCatalogRows;
+}
+
+### dist/types.d.ts#CatalogFromRowsInputSchema
+export declare const CatalogFromRowsInputSchema: z.ZodType<CatalogFromRowsInput>;
+
+### dist/types.d.ts#CatalogFromRowsOutput
+export type CatalogFromRowsOutput = {
+    readonly ok: true;
+    readonly catalog: Catalog;
+} | {
+    readonly ok: false;
+    readonly problems: readonly ChangeProblem[];
+};
+
+### dist/types.d.ts#CatalogFromRowsOutputSchema
+export declare const CatalogFromRowsOutputSchema: z.ZodType<CatalogFromRowsOutput>;
 
 ### dist/types.d.ts#CatalogFromSchemasInput
 export interface CatalogFromSchemasInput {

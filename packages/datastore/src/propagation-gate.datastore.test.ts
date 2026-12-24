@@ -1,5 +1,5 @@
 /**
- * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromSchemas`,
+ * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromRows`, `datastore.catalog.fromSchemas`,
  * `datastore.catalog.toSchemas`, `datastore.catalog.fromText`, `datastore.catalog.toText`, `datastore.data.get`, `datastore.data.stream`, `datastore.explain`,
  * `datastore.file.list`, `datastore.file.read`, `datastore.store.*`, `datastore.migration.*`, `datastore.search`, `datastore.document.search`,
  * `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set`, `datastore.key.set`,
@@ -82,6 +82,7 @@ if (!planned.ok) throw new Error("the change of the gate has no plan");
 /** The input of each procedure, and a part of its answer. */
 const CALLS = {
   "datastore.capabilities": { input: { store: STORE }, answer: { ok: true, system: "memory" } },
+  "datastore.catalog.fromRows": { input: { workspace: "gate", rows: { "catalog-tables": [] } }, answer: { ok: true, catalog: { workspace: "gate", tables: [], columns: [], links: [] } } },
   "datastore.catalog.fromSchemas": { input: { workspace: WORKSPACE, documents: FULL_DOCUMENTS }, answer: { ok: true, counts: MOVED.counts } },
   "datastore.catalog.toSchemas": { input: { catalog: MOVED.catalog }, answer: { ok: true, documents: FULL_DOCUMENTS } },
   "datastore.catalog.fromText": { input: { language: "sql", text: "DROP TABLE people;", catalog: CONTRACT_CATALOG }, answer: { ok: false, problems: [{ line: 1 }] } },
@@ -208,7 +209,7 @@ const datastore = createDatastoreModule({
 const interceptors = [
   tracingInterceptor({ onSpan: () => {} }),
   async (invocation: { path: readonly string[] }, next: () => Promise<unknown>) => {
-    if (/Schemas$|Text$|map$/.test(invocation.path.at(-1) ?? "")) await reached();
+    if (/Schemas$|Rows$|Text$|map$/.test(invocation.path.at(-1) ?? "")) await reached();
     return next();
   },
 ] as NonNullable<ConstructorParameters<typeof ProcedureServer>[0]>["interceptors"] & object;
@@ -325,7 +326,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(146);
+    expect(report.lines).toHaveLength(151);
     expect(report.ok).toBe(true);
   });
 });

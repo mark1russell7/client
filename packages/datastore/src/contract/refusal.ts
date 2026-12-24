@@ -17,9 +17,10 @@ import type { CapabilityId } from "./capabilities.js";
  * - `READ_ONLY`: the call is a write, and the store is open for reads only or the source of the rows takes no such write. It is also a write in a text that reads.
  * - `NO_RIGHT`: the host did not give the right to change a feature or to use a text in the language of the store.
  * - `NO_DEFINITIONS`: the adapter has no reader of the definitions of its store.
- * - `OLD_DEFINITIONS`: the store does not have the definitions that the changes or the plan are for.
+ * - `OLD_DEFINITIONS`: the store does not have the definitions that the changes, the plan or an open for reads only are for.
+ * - `FOREIGN_TABLE`: the store has a table or a view of a different program with the name of a table that the adapter makes.
  */
-export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_RIGHT" | "WRONG_MODEL" | "WRONG_INDEX" | "NO_DEFINITIONS" | "OLD_DEFINITIONS";
+export type DatastoreRefusalCode = "BAD_CATALOG" | "BAD_ADAPTER" | "NO_TABLE" | "NO_CAPABILITY" | "TOO_MANY_ROWS" | "BAD_ROWS" | "NO_CHANGE_LANGUAGE" | "READ_ONLY" | "NO_RIGHT" | "WRONG_MODEL" | "WRONG_INDEX" | "NO_DEFINITIONS" | "OLD_DEFINITIONS" | "FOREIGN_TABLE";
 
 /** One problem of a row. The table and the column are ids of the catalog. For a key, a file or a document, `table` is its container and `row` is its name. */
 export interface RowProblem {

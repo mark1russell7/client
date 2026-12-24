@@ -9,10 +9,12 @@
  *   new table in one transaction. A rename writes no table, because the tables have stored names only.
  * - The feed tells each changed row, also the rows that a delete rule changes. It has only the writes of this adapter.
  * - One table has the keys of the containers of the shape `key`. Two processes can use one file at the same time.
+ * - The option `foreign` refuses a file that has a table of a different program with the name of a table of the catalog.
+ *   `readSqliteCatalog` reads the catalog of a file, and the names of such tables.
  */
 
 import { openDatabase, transaction, type OpenOptions } from "@mark1russell7/sqlite";
-import type { Catalog } from "../catalog/records.js";
+import { CATALOG_PREFIX, type Catalog } from "../catalog/records.js";
 import type { StoreAdapter } from "../contract/adapter.js";
 import type { CapabilityList } from "../contract/capabilities.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
@@ -20,17 +22,19 @@ import { keyFamily } from "../key/family.js";
 import type { Clock } from "../key/memory.js";
 import { sqlAdapter, type SqlDriver } from "../sql/adapter.js";
 import { contractLine, dialectWords, sqlCapabilities } from "../sql/capabilities.js";
-import { followPlan, metaTable } from "../sql/definitions.js";
+import { followPlan, META_TABLE, metaTable } from "../sql/definitions.js";
 import { sqliteAnswer, sqliteTexts } from "../sql/native/sqlite.js";
 import { runNow, type SqlAnswer, type SqlRecord, type SqlStatement } from "../sql/program.js";
 import { sqlSchema, type SqlSchema, type SqlTable } from "../sql/tables.js";
 import { SQLITE_DIALECT } from "./dialect.js";
-import { KEY_LINES, sqliteKeys, type SqliteKeys } from "./keys.js";
+import { KEY_LINES, KEYS_TABLE, sqliteKeys, type SqliteKeys } from "./keys.js";
+import { BUSY_MS, refuseForeign, sqliteParts } from "./stored.js";
 
 export { META_TABLE } from "../sql/definitions.js";
 export { decodeRow, encodeRow, ID_COLUMN, REST_COLUMN, type SqlColumn, type SqlIndex, type SqlTable } from "../sql/tables.js";
 export { SQLITE_DIALECT } from "./dialect.js";
 export { KEYS_TABLE } from "./keys.js";
+export { readSqliteCatalog, type ReadSqliteCatalogOptions, type StoredSqliteCatalog } from "./stored.js";
 
 /** The capability list of the SQLite adapter. */
 export const SQLITE_CAPABILITIES: CapabilityList = {
@@ -54,6 +58,15 @@ export interface SqliteAdapterOptions {
   /** The path of the file. The default is `:memory:`, a database with no file. */
   readonly path?: string;
   /**
+   * The rule for a table or a view of a different program with the name of a table that the adapter makes.
+   *
+   * - `use` makes the table follow the catalog. A column that the catalog does not have goes. It is the default.
+   * - `refuse` changes nothing, and gives the refusal `FOREIGN_TABLE` at the open and at each change of the catalog.
+   */
+  readonly foreign?: "use" | "refuse";
+  /**
+   * With `readOnly`, the adapter makes no table. A file that does not have the tables of the catalog gives the refusal `OLD_DEFINITIONS`.
+   *
    * The options of `openDatabase`. The datastore gives a CLIENT span to each operation of the adapter. The option `trace` also gives
    * a span to each statement, and such a span names the stored tables. Thus give it only where a signal can hold them.
    */
@@ -61,9 +74,6 @@ export interface SqliteAdapterOptions {
   /** The clock of the time limits of the keys, in milliseconds. The default is `Date.now`. A test gives its own clock. */
   readonly now?: Clock;
 }
-
-/** The time in milliseconds that a call waits for a second process with the same file. */
-const BUSY_MS = 5_000;
 
 /**
  * This function gives the tables of SQLite of a good catalog, with the tables of the catalog of the catalog, by stored
@@ -94,10 +104,13 @@ function runnerOf(db: Connection): (statement: SqlStatement) => SqlAnswer {
 
 /**
  * This function makes the file follow the tables of a catalog, in one transaction. A second call with the same tables changes nothing.
- * It makes the plan again in the transaction, because a second process can change the tables before the lock.
+ * It makes the plan again in the transaction, because a second process can change the tables before the lock. `check` is a part of each plan.
  */
-function follow(db: Connection, run: (statement: SqlStatement) => SqlAnswer, schema: SqlSchema): void {
-  const planOf = () => runNow(followPlan(SQLITE_DIALECT, schema), run);
+function follow(db: Connection, run: (statement: SqlStatement) => SqlAnswer, schema: SqlSchema, check: (schema: SqlSchema) => void): void {
+  const planOf = () => {
+    check(schema);
+    return runNow(followPlan(SQLITE_DIALECT, schema), run);
+  };
   if (planOf().steps.length === 0) return;
   // A copy of a table needs the foreign keys off, and SQLite changes that setting only out of a transaction.
   db.exec("PRAGMA foreign_keys = OFF");
@@ -112,33 +125,58 @@ function follow(db: Connection, run: (statement: SqlStatement) => SqlAnswer, sch
   }
 }
 
-/** This function makes an adapter of a SQLite file with the tables of a catalog. */
-export function sqliteAdapter({ catalog, path = ":memory:", open = {}, now = Date.now }: SqliteAdapterOptions): StoreAdapter {
+/** The refusal of an open for reads only of a file that needs a change. */
+const oldFile = (part: string): DatastoreRefusal => new DatastoreRefusal("OLD_DEFINITIONS", `The file does not have ${part}, and an open for reads only makes no table. Open the file one time for writes`);
+
+/** This function refuses a file for reads only that does not follow the catalog. The tables of the catalog itself can be of an older version. */
+function checkFollows(db: Connection, run: (statement: SqlStatement) => SqlAnswer, { tables, incoming, features }: SqlSchema): void {
+  const own = new Map([...tables].filter(([stored]) => !stored.startsWith(CATALOG_PREFIX)));
+  if (own.size + features.length === 0) return;
+  if (!sqliteParts(db).made.has(META_TABLE) || runNow(followPlan(SQLITE_DIALECT, { tables: own, incoming, features }), run).steps.length > 0) throw oldFile("the tables of the catalog");
+}
+
+/**
+ * This function makes an adapter of a SQLite file with the tables of a catalog.
+ *
+ * @throws DatastoreRefusal with the code `FOREIGN_TABLE`, when the option `foreign` refuses a table of a different program.
+ *   An open for reads only of a file with old tables gives the code `OLD_DEFINITIONS`.
+ */
+export function sqliteAdapter({ catalog, path = ":memory:", foreign = "use", open = {}, now = Date.now }: SqliteAdapterOptions): StoreAdapter {
   const db = openDatabase(path, { busyTimeoutMs: BUSY_MS, ...open });
   const run = runnerOf(db);
+  const check = (next: SqlSchema): void => (foreign === "refuse" ? refuseForeign(db, next) : undefined);
   let schema: SqlSchema;
-  let keys: SqliteKeys;
+  let keys: SqliteKeys | undefined;
   try {
-    run(metaTable(SQLITE_DIALECT));
     schema = sqlSchema(SQLITE_DIALECT, catalog);
-    follow(db, run, schema);
-    keys = sqliteKeys(db, { now });
+    if (open.readOnly === true) checkFollows(db, run, schema);
+    else {
+      check(schema);
+      run(metaTable(SQLITE_DIALECT));
+      follow(db, run, schema, check);
+      keys = sqliteKeys(db, { now });
+    }
   } catch (error) {
     db.close();
     throw error;
   }
+  /** This function gives the keys of the file. A file open for reads only can have no table for them. */
+  const keysOf = (): SqliteKeys => {
+    if (keys === undefined && !sqliteParts(db).made.has(KEYS_TABLE)) throw oldFile("the table of the keys");
+    return (keys ??= sqliteKeys(db, { now }));
+  };
   const driver: SqlDriver = {
     read: async (program) => runNow(program(), run),
     write: async (program) => transaction(db, () => runNow(program(), run)),
-    follow: async (next) => follow(db, run, next),
+    follow: async (next) => follow(db, run, next, check),
     ...sqliteTexts(db, (work) => transaction(db, work)),
     close: async () => {
-      keys.close();
+      keys?.close();
       db.close();
     },
   };
   return {
     ...sqlAdapter({ dialect: SQLITE_DIALECT, driver, schema, capabilities: SQLITE_CAPABILITIES }),
-    keySpace: ({ id }) => keyFamily(keys.records(id)),
+    keySpace: ({ id }) => keyFamily(keysOf().records(id)),
   };
 }
