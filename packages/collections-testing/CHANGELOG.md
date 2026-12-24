@@ -1,5 +1,23 @@
 # @procedures/collections-testing
 
+## 0.76.0
+
+### Minor Changes
+
+- b111fc9: The procedure `collections.testing.deepEqual` is gone, because `@mark1russell7/collections` 0.13.0 removed its function. Call `collections.deepEq` of `@procedures/collections` with the inputs `a` and `b`.
+  
+  This is a MINOR before 1.0.0: a caller of the removed procedure must change its call.
+
+### Patch Changes
+
+- Updated dependencies [410ed5c]
+- Updated dependencies [75d75e7]
+- Updated dependencies [b111fc9]
+- Updated dependencies [b111fc9]
+- Updated dependencies [75d75e7]
+  - @procedures/client@0.76.0
+  - @procedures/compiler@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes

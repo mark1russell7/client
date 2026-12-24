@@ -1,5 +1,20 @@
 # @procedures/testkit
 
+## 0.76.0
+
+### Patch Changes
+
+- b111fc9: `@procedures/testkit` wraps `@mark1russell7/rigor-testkit` 0.3.1. The optional peer range of `@procedures/collections`, `@procedures/datastore` and `@procedures/notify` accepts `^0.3.0` too.
+  
+  This is a PATCH before 1.0.0: the ranges are wider, and no name or call changes.
+- Updated dependencies [410ed5c]
+- Updated dependencies [75d75e7]
+- Updated dependencies [b111fc9]
+- Updated dependencies [b111fc9]
+- Updated dependencies [75d75e7]
+  - @procedures/client@0.76.0
+  - @procedures/compiler@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes

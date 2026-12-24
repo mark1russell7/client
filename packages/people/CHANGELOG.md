@@ -1,5 +1,35 @@
 # @procedures/people
 
+## 0.76.0
+
+### Patch Changes
+
+- b111fc9: The packages use `@mark1russell7/collections` 0.13.3, and its functions in place of three local copies.
+  
+  - `@procedures/lib` finds a cycle of packages with `stronglyConnectedComponents`. The local copy of the algorithm of Tarjan is gone.
+  - `@procedures/eventlog` and `@procedures/mongo` split a list with `chunk`.
+  - `@procedures/collections-graph` has four new procedures: `componentHeights`, `cyclicComponents`, `reachableCompact` and `postorder`. `@procedures/collections` has `collections.partsOf`.
+  - `defaultEq` of the library changed: `NaN` equals `NaN`, as in a native `Map`.
+  
+  This is a PATCH before 1.0.0: only new procedures, and no name or call changes.
+- b111fc9: The packages use the functions of `@mark1russell7/text` 0.0.49 and `@mark1russell7/optional` 1.10.1 in place of their own copies.
+  
+  - `errorMessage` gives the text of a thrown value. It does not throw. A thrown object with a text `message` gives that message, and not `[object Object]`.
+  - `isRecord` and `isPlainObject` check a record.
+  - The base64 codec of `@procedures/media` is the entry `/base64` of the library. The names `base64Size`, `encodeBase64` and `decodeBase64` stay. The type of the decoded bytes is `Uint8Array<ArrayBuffer>`, which each caller of `Uint8Array` accepts.
+  - `utf8Size`, `EXACT_TEXT_PATTERN`, `escapeRegExp`, `upperFirst` and `formatPointer` replace the last small copies.
+  - `@procedures/text` has 30 new procedures: the entries `/base64`, `/case`, `/css`, `/join`, `/plural`, `/template`, `/unicode` and `/word-index`, and `text.bm25.bm25RankTerms`, `text.redact.findHomeFolders` and `text.redact.redactHomeFolders`.
+  - `@procedures/optional-read` has 12 new procedures, for example `optional.read.checkFields` and `optional.read.formatPointer`. `@procedures/optional-schema` has `optional.schema.checkSchema`.
+  
+  This is a PATCH before 1.0.0: only new procedures, and no name or call changes.
+- Updated dependencies [410ed5c]
+- Updated dependencies [410ed5c]
+- Updated dependencies [b111fc9]
+- Updated dependencies [b111fc9]
+- Updated dependencies [75d75e7]
+  - @procedures/client@0.76.0
+  - @procedures/access@0.76.0
+
 ## 0.75.1
 
 ### Patch Changes
