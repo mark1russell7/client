@@ -41,11 +41,12 @@ async function open(catalog: Catalog, database: string): Promise<StoreAdapter> {
   return { ...adapter, close };
 }
 
+// The cleanup writes to the disk of the server for each database, and all tests are done then: it gets more time than a test.
 afterAll(async () => {
   for (const pool of pools.values()) pool.end();
   await databases.drop();
   server.end();
-});
+}, 120_000);
 
 describeAdapterContract("mysqlAdapter", { create: (catalog) => open(catalog, place()), table: tableOf(product) }, { describe: describe.runIf(live), it });
 describeServerStore(`the ${product} adapter`, { live, place, open: async (catalog, database) => open(catalog, database), checkedAt: "write" });
