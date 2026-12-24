@@ -37,7 +37,6 @@
 "@procedures/rtc": patch
 "@procedures/server": patch
 "@procedures/service": patch
-"@procedures/site": patch
 "@procedures/snapshot": patch
 "@procedures/sqlite": patch
 "@procedures/text": patch
