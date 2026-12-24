@@ -11,11 +11,11 @@
  */
 
 import type { Run } from "@mark1russell7/capacity";
-import type { PairedTime } from "@mark1russell7/rigor-bench";
+import type { GateRecordCase, PairedTime } from "@mark1russell7/rigor-bench";
 import { quantile, quantileInterval } from "@mark1russell7/rigor-statistics";
 import { LIVE_STRATEGIES, type LiveStrategyName } from "../src/contract/live/reader.js";
 import { BUSY_RUNG, CASES, parseCase, POLL_MS, rateOf, ROWS, USUAL_OPEN } from "./live-cases.js";
-import { dataFaults, makeLaw, type JobFile, type MadeLaw } from "./runs.js";
+import { dataFaults, makeLaw, unreadCases, type JobFile, type MadeLaw } from "./runs.js";
 
 /** The longest p99 of the delay, in milliseconds. A person who waits less than one second keeps the thought. */
 export const LIMIT_MS = 1_000;
@@ -83,6 +83,12 @@ export function delayVerdict(jobs: readonly LiveJob[]): DelayVerdict {
   const bad = (["block", "no read"] as const).find((outcome) => readings.some((reading) => reading.outcome === outcome));
   if (bad === undefined) return { outcome: "pass", reasons: [], readings };
   return { outcome: bad, reasons: readings.filter((reading) => reading.outcome === bad).map((reading) => `${delayText(reading)}, limit ${LIMIT_MS} ms`), readings };
+}
+
+/** This function gives the cases of the gate record: the p99 of the delay of each case, with its interval and the limit. */
+export function delayRecordCases({ outcome, readings }: DelayVerdict): GateRecordCase[] {
+  if (readings.length === 0) return unreadCases(CASES.gate, outcome);
+  return readings.map((reading) => ({ case: reading.case, outcome: reading.outcome === "block" ? "beyond" : reading.outcome, value: reading.p99, low: reading.low, high: reading.high, limit: LIMIT_MS, unit: "ms" }));
 }
 
 /** This function gives a reading of the gate as text. */

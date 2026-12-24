@@ -7,7 +7,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fitLaw, FORMS, LAW_FORMAT, lawKnee, lawValue, type Law, type Run } from "@mark1russell7/capacity";
 import { readLaw } from "@mark1russell7/capacity/schema";
-import { gateLine, jobModels, writeGateLine, type PairedTime } from "@mark1russell7/rigor-bench";
+import { gateLine, gateRecord, gateRunPlace, jobModels, writeGateLine, writeGateRecord, type GateRecordCase, type PairedTime } from "@mark1russell7/rigor-bench";
 import { sd } from "@mark1russell7/rigor-statistics";
 
 /** The fewest jobs of a run. With fewer jobs, one runner can decide the result. */
@@ -55,6 +55,14 @@ export function failRun(title: string, cases: readonly string[], jobs: readonly 
   const reads = cases.map((id) => ({ case: id, outcome: outcome === "block" ? ("beyond" as const) : outcome }));
   writeGateLine(gateLine(reads, { title, enforced: true, models: jobModels(jobs.map(({ env }) => env)), reason: reasons.join("; ") }));
   process.exitCode = 1;
+}
+
+/** This function gives the record cases of a run with no reading: each case of the bench with the outcome of the gate. */
+export const unreadCases = (cases: readonly string[], outcome: RunFault["outcome"] | "pass"): GateRecordCase[] => cases.map((id) => ({ case: id, outcome: outcome === "block" ? "beyond" : outcome }));
+
+/** This function writes the record of a gate into the folder `GATE_RECORD_DIR`. A gate calls it for each outcome, also for a pass. */
+export function keepRun(gate: string, title: string, cases: readonly GateRecordCase[]): void {
+  writeGateRecord(gateRecord({ gate, title, enforced: true, at: new Date(), ...gateRunPlace(process.env), cases }));
 }
 
 /** One measured value of a law. */

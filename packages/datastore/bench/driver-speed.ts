@@ -9,8 +9,9 @@
  * An outcome that is not a pass fails the check.
  */
 
-import { budgetVerdict, type BudgetVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
+import { budgetRecordCases, budgetVerdict, type BudgetVerdict, type GateRecordCase, type PairedTime } from "@mark1russell7/rigor-bench";
 import { ARMS, LIMIT_MS, STORE_CASES, type StoreArm } from "./driver-cases.js";
+import { unreadCases } from "./runs.js";
 
 /** The fewest jobs of a gate. With fewer jobs, one runner can decide it. */
 export const MIN_JOBS = 3;
@@ -70,4 +71,13 @@ export function storeSpeed(jobs: readonly StoreJob[]): StoreSpeed {
   const open = readings.filter(({ own }) => own.outcome !== "within").map(({ case: id, own }) => `${id}: ${own.reason}`);
   const blind = readings.filter(({ planted }) => planted.outcome !== "beyond").map(({ case: id, planted }) => `${id}: the gate did not see the planted delay. ${planted.reason}`);
   return { outcome: open.length + blind.length > 0 ? "no read" : "pass", reasons: [...open, ...blind], readings };
+}
+
+/**
+ * This function gives the cases of the gate record: the extra time of each case, with its interval and the limit. A case
+ * where the gate did not see the planted delay is a no read, except when the case is a block.
+ */
+export function driverRecordCases({ outcome, readings }: StoreSpeed): GateRecordCase[] {
+  if (readings.length === 0) return unreadCases(STORE_CASES, outcome);
+  return readings.flatMap(({ own, planted }) => budgetRecordCases(own, "ms").map((read) => (read.outcome === "within" && planted.outcome !== "beyond" ? { ...read, outcome: "cannot decide" } : read)));
 }

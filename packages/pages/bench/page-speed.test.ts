@@ -3,11 +3,17 @@
  * gate blocks a cost of n x n and a call that is slower at each size. No test here reads a clock.
  */
 
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { gateRecordOutcome, readGateRecord } from "@mark1russell7/rigor-bench";
 import { readPage } from "@mark1russell7/render-page";
 import { memoryStore, pageOf, testHost } from "../test/pages.js";
 import { benchPage, PAGE_CASES, parseCase, SIZES } from "./page-cases.js";
-import { BUDGET_MS, MIN_JOBS, pageSpeed, type PageJob } from "./page-speed.js";
+import { BUDGET_MS, MAX_GROWTH, MIN_JOBS, pageRecordCases, pageSpeed, type PageJob } from "./page-speed.js";
 
 /** This function gives the jobs of a run whose calls have the cost `ms(blocks)`, with a spread of 4 percent. */
 const jobsOf = (ms: (blocks: number) => number, count = MIN_JOBS): PageJob[] =>
@@ -55,6 +61,51 @@ describe("the speed gate of the pages", () => {
   it("gives no pass when two children of the same build are too different", () => {
     const jobs = jobsOf(linear).map((job) => ({ ...job, records: job.records.map((record) => ({ ...record, b: record.b * 3 })) }));
     expect(pageSpeed(jobs)).toMatchObject({ outcome: "no read", budget: { outcome: "cannot decide" } });
+  });
+});
+
+/** This function runs the command of a gate on the jobs, and gives its exit code and the gate record that it writes. */
+function runGate(gate: string, jobs: readonly PageJob[]) {
+  const folder = mkdtempSync(join(tmpdir(), "gate-record-"));
+  try {
+    for (const job of jobs) writeFileSync(join(folder, `${job.job}.json`), JSON.stringify(job));
+    const records = join(folder, "records");
+    const env = { ...process.env, GATE_RECORD_DIR: records, GITHUB_STEP_SUMMARY: "" };
+    const { status } = spawnSync(process.execPath, ["--import", "tsx", "bench/page-gate.ts", "--jobs", folder], { cwd: fileURLToPath(new URL("..", import.meta.url)), env });
+    return { status, record: readGateRecord(JSON.parse(readFileSync(join(records, `${gate}.json`), "utf8"))) };
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+
+describe("the gate record of the pages", () => {
+  const [first, ...others] = jobsOf(linear);
+  const late = [{ ...first!, skipped: [{ case: "draw-50", reason: "took more than 60000 ms" }] }, ...others];
+  const noisy = jobsOf(linear).map((job) => ({ ...job, records: job.records.map((record) => ({ ...record, b: record.b * 3 })) }));
+
+  it.each([
+    ["a pass", jobsOf(linear), "pass"],
+    ["a growth of n x n", jobsOf((blocks) => (blocks * blocks) / 1_000), "block"],
+    ["a call over the budget", jobsOf((blocks) => linear(blocks) * 10), "block"],
+    ["a child over its time limit", late, "block"],
+    ["too few jobs", others, "no read"],
+    ["too much noise", noisy, "no read"],
+  ])("has the outcome of the gate for %s", (_name, jobs, outcome) => {
+    const speed = pageSpeed(jobs);
+    expect([speed.outcome, gateRecordOutcome(pageRecordCases(speed))]).toEqual([outcome, outcome]);
+  });
+
+  it.each([
+    ["a pass", jobsOf(linear), "pass", 0],
+    ["a no read", others, "no read", 1],
+  ])("is written by the command for %s", (_name, jobs, outcome, status) => {
+    expect(runGate("page-speed", jobs)).toMatchObject({ status, record: { outcome, enforced: true } });
+  });
+
+  it("holds the limit of each growth step and of each budget case", () => {
+    const cases = pageRecordCases(pageSpeed(jobsOf(linear)));
+    expect(cases.filter(({ unit }) => unit === "ratio").map(({ limit }) => limit)).toEqual([MAX_GROWTH, MAX_GROWTH]);
+    expect(cases.filter(({ unit }) => unit === "ms").map(({ limit }) => limit)).toEqual([BUDGET_MS, BUDGET_MS]);
   });
 });
 

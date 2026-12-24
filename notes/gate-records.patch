@@ -1,0 +1,143 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 33f9c00..289d6c3 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -713,6 +713,9 @@ jobs:
+           pattern: store-gate-more-*
+           merge-multiple: true
+           path: packages/client-mongo/bench-out
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       # A rerun is a further look that the level does not count. So the text states the attempt, and the
+       # name of the artifact keeps it, for the count of the reruns of each pull request.
+       - name: The verdict
+@@ -727,6 +730,11 @@ jobs:
+           if [ "$status" = 2 ]; then echo "::error title=The speed gate has no read::$(jq -r .text gate-report.json)"; fi
+           if [ "$status" = 1 ]; then echo "::error title=The speed gate blocks this change::$(jq -r .text gate-report.json)"; fi
+           exit "$status"
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         if: always()
+         with:
+diff --git a/.github/workflows/event-fan-out.yml b/.github/workflows/event-fan-out.yml
+index 51b9de3..8cdd193 100644
+--- a/.github/workflows/event-fan-out.yml
++++ b/.github/workflows/event-fan-out.yml
+@@ -133,6 +133,10 @@ jobs:
+           name: event-fan-out-report
+           path: packages/client/fan-out-report.json
+           if-no-files-found: error
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: ${{ !cancelled() }}
++        with:
++          mode: start
+       # The growth gate: less than 24 times for each 10 times more subscribers. A no read is not a pass.
+       # The block budget: the median of the sliced block of each size, from 6 scheduled runs (CLI-90).
+       # The gate reads the job files, so it also runs when the report fails.
+@@ -140,3 +144,8 @@ jobs:
+         if: ${{ !cancelled() }}
+         working-directory: packages/client
+         run: node --import tsx bench/fan-out-gate.ts --jobs bench-out
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+diff --git a/.github/workflows/live-query-delay.yml b/.github/workflows/live-query-delay.yml
+index 49caabe..68e3bac 100644
+--- a/.github/workflows/live-query-delay.yml
++++ b/.github/workflows/live-query-delay.yml
+@@ -82,6 +82,9 @@ jobs:
+           pattern: live-query-delay-job-*
+           merge-multiple: true
+           path: packages/datastore/bench-out
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       - name: The delay gate
+         working-directory: packages/datastore
+         run: node --import tsx bench/live-gate.ts --kind gate --jobs bench-out/gate
+@@ -89,6 +92,11 @@ jobs:
+         if: ${{ !cancelled() && github.event_name != 'pull_request' && (inputs.slow || '0') == '0' }}
+         working-directory: packages/datastore
+         run: node --import tsx bench/live-gate.ts --kind laws --jobs bench-out/laws --laws laws-out
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         if: ${{ !cancelled() }}
+         with:
+diff --git a/.github/workflows/page-speed.yml b/.github/workflows/page-speed.yml
+index 4b43078..bd5924a 100644
+--- a/.github/workflows/page-speed.yml
++++ b/.github/workflows/page-speed.yml
+@@ -76,6 +76,14 @@ jobs:
+           pattern: page-speed-job-*
+           merge-multiple: true
+           path: packages/pages/bench-out
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       - name: The growth gate and the budget
+         working-directory: packages/pages
+         run: node --import tsx bench/page-gate.ts --jobs bench-out
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+diff --git a/.github/workflows/schema-change-speed.yml b/.github/workflows/schema-change-speed.yml
+index 5899889..bd97f72 100644
+--- a/.github/workflows/schema-change-speed.yml
++++ b/.github/workflows/schema-change-speed.yml
+@@ -90,6 +90,9 @@ jobs:
+           pattern: schema-change-speed-job-*
+           merge-multiple: true
+           path: packages/datastore/bench-out
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       - name: The gate of the typed changes
+         working-directory: packages/datastore
+         run: node --import tsx bench/change-gate.ts --jobs bench-out/changes
+@@ -101,6 +104,11 @@ jobs:
+         if: ${{ !cancelled() && github.event_name != 'pull_request' && (inputs.slow || '1') == '1' }}
+         working-directory: packages/datastore
+         run: node --import tsx bench/store-gate.ts --kind laws --jobs bench-out/laws --laws laws-out
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         if: ${{ !cancelled() }}
+         with:
+diff --git a/.github/workflows/workflow-speed.yml b/.github/workflows/workflow-speed.yml
+index 70073ae..4f9b38b 100644
+--- a/.github/workflows/workflow-speed.yml
++++ b/.github/workflows/workflow-speed.yml
+@@ -76,9 +76,17 @@ jobs:
+           pattern: workflow-speed-job-*
+           merge-multiple: true
+           path: packages/workflow/bench-out
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       - name: The growth gate, the budgets and the capacity laws
+         working-directory: packages/workflow
+         run: node --import tsx bench/speed-gate.ts --jobs bench-out --laws laws-out
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         with:
+           name: workflow-capacity-laws

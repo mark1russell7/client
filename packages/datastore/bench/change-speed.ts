@@ -8,9 +8,9 @@
  * An outcome that is not a pass fails the check. A `no read` tells that the run has too little data.
  */
 
-import { budgetVerdict, growthVerdict, type BudgetVerdict, type GrowthVerdict } from "@mark1russell7/rigor-bench";
+import { budgetRecordCases, budgetVerdict, growthVerdict, type BudgetVerdict, type GateRecordCase, type GrowthVerdict } from "@mark1russell7/rigor-bench";
 import { BUDGET_SIZE, CHANGE_CASES, OPERATIONS, parseCase, type Operation } from "./change-cases.js";
-import { dataFaults, type JobFile } from "./runs.js";
+import { dataFaults, unreadCases, type JobFile } from "./runs.js";
 
 /** The largest growth of a call for 10 times more columns. It is two times a linear cost, and one fifth of a cost of n x n. */
 export const MAX_GROWTH = 20;
@@ -60,4 +60,11 @@ export function changeSpeed(jobs: readonly ChangeJob[]): ChangeSpeed {
   const beyond = reasonsOf("beyond");
   const open = reasonsOf("cannot decide");
   return { outcome: beyond.length > 0 ? "block" : open.length > 0 ? "no read" : "pass", reasons: beyond.length > 0 ? beyond : open, growth, budget };
+}
+
+/** This function gives the cases of the gate record: each step of the growth and the budget, with the value and the limit. */
+export function changeRecordCases({ outcome, growth, budget }: ChangeSpeed): GateRecordCase[] {
+  if (growth === undefined || budget === undefined) return unreadCases(CHANGE_CASES, outcome);
+  const steps = OPERATIONS.flatMap((operation) => growth[operation].steps.map(({ outcome, median, low, high, from, to }) => ({ case: `${operation} ${from} to ${to} columns`, outcome, value: median, low, high, limit: MAX_GROWTH, unit: "ratio" })));
+  return [...steps, ...budgetRecordCases(budget, "ms")];
 }

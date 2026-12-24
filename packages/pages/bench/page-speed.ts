@@ -8,7 +8,7 @@
  * An outcome that is not a pass fails the check. A `no read` tells that the run has too little data.
  */
 
-import { budgetVerdict, growthVerdict, type BudgetVerdict, type GrowthVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
+import { budgetRecordCases, budgetVerdict, growthVerdict, type BudgetVerdict, type GateRecordCase, type GrowthVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
 import { BUDGET_SIZE, OPERATIONS, PAGE_CASES, parseCase, type Operation } from "./page-cases.js";
 
 /** The largest growth of a call for 10 times more blocks. A linear cost with a fixed part is always below it. */
@@ -88,4 +88,14 @@ export function pageSpeed(jobs: readonly PageJob[]): PageSpeed {
   const open = words("cannot decide");
   if (open.length > 0) return { outcome: "no read", reason: open.join("; "), growth, budget };
   return { outcome: "pass", reason: undefined, growth, budget };
+}
+
+/**
+ * This function gives the cases of the gate record: each step of the growth and the budget, with the value and the limit.
+ * A run with no reading gives each case of the bench with the outcome of the gate.
+ */
+export function pageRecordCases({ outcome, growth, budget }: PageSpeed): GateRecordCase[] {
+  if (growth === undefined || budget === undefined) return PAGE_CASES.map((id) => ({ case: id, outcome: outcome === "block" ? "beyond" : outcome }));
+  const steps = OPERATIONS.flatMap((operation) => growth[operation].steps.map(({ outcome, median, low, high, from, to }) => ({ case: `${operation} ${from} to ${to} blocks`, outcome, value: median, low, high, limit: MAX_GROWTH, unit: "ratio" })));
+  return [...steps, ...budgetRecordCases(budget, "ms")];
 }

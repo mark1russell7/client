@@ -4,7 +4,7 @@
  * job, so a stall of the runner counts as one pair. Each of 2 jobs needs the bound, and a look of 24 rounds follows a case with no outcome.
  */
 
-import { notSlowerVerdict, type GateOutcome, type JobRecords, type NotSlowerVerdict } from "@mark1russell7/rigor-bench";
+import { notSlowerVerdict, type GateOutcome, type GateRecordCase, type JobRecords, type NotSlowerVerdict } from "@mark1russell7/rigor-bench";
 import { wilson } from "@mark1russell7/rigor-statistics";
 
 /** The read cases of the gate. A read is on one `Db` object, with no transaction. */
@@ -180,6 +180,23 @@ export function storeGate(jobs: readonly JobRecords[], input: StoreGateInput): S
   if (absent.length > 0) return { outcome: "no read", exitCode: NO_READ_EXIT, text: `NO READ: the cases ${absent.join(", ")} have no records. This is not a block and not a pass. ${attempt}`, verdict, reported, more: [] };
   if (verdict.outcome === "no read") return { outcome: "no read", exitCode: NO_READ_EXIT, text: `NO READ: ${verdict.reason} This is not a block and not a pass. ${attempt}`, verdict, reported, more };
   return { outcome: "pass", exitCode: 0, text: `PASS: ${verdict.reason} ${attempt}`, verdict, reported, more: [] };
+}
+
+/**
+ * This function gives the cases of the gate record. The value of a case is the largest median ratio of its jobs, because
+ * each job needs the bound. A gated case with no record is a no read, and the failed writes of the head are a case with the limit 0.
+ */
+export function storeRecordCases({ verdict }: StoreGate, input: Pick<StoreGateInput, "limits" | "reportOnly" | "failures">): GateRecordCase[] {
+  const gated = [...READ_CASES, ...WRITE_CASES].filter((name) => !input.reportOnly.includes(name));
+  return [
+    ...gated.map((name) => {
+      const read = verdict.cases.find((entry) => entry.case === name);
+      const centres = (read?.jobs ?? []).flatMap(({ centre }) => (centre === undefined ? [] : [Math.exp(centre)]));
+      const limit = input.limits[name];
+      return { case: name, outcome: read?.outcome ?? "no read", ...(centres.length > 0 && { value: Math.max(...centres) }), ...(limit !== undefined && { limit }), unit: "ratio" };
+    }),
+    { case: "failed writes", outcome: input.failures > 0 ? "beyond" : "within", value: input.failures, limit: 0, unit: "writes" },
+  ];
 }
 
 /**

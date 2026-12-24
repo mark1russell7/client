@@ -3,10 +3,12 @@
  * the gate blocks a slow call, and that a gate that does not see its planted delay is no pass. No test here reads a clock.
  */
 
+import { gateRecordOutcome } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { openPaths } from "./driver-arms.js";
 import { LIMIT_MS, OPERATIONS, PAGE, parseStoreCase, PLANTED, STORE_CASES, type Operation } from "./driver-cases.js";
-import { MIN_JOBS, storeSpeed, type StoreJob } from "./driver-speed.js";
+import { driverRecordCases, MIN_JOBS, storeSpeed, type StoreJob } from "./driver-speed.js";
+import { runGate } from "./run-gate.js";
 
 const ROUNDS = 6;
 
@@ -59,6 +61,30 @@ describe("the speed gate against the drivers", () => {
 
   it("refuses an unknown case", () => {
     expect(() => parseStoreCase("sqlite-drop")).toThrow("no case sqlite-drop");
+  });
+});
+
+describe("the gate record of the gate against the drivers", () => {
+  const [first, ...others] = jobsOf({});
+  const late = [{ ...first!, skipped: [{ case: "sqlite-read", reason: "took more than 60000 ms" }] }, ...others];
+
+  it.each([
+    ["a pass", jobsOf({}), "pass"],
+    ["a slow page", jobsOf({ own: (operation) => (operation === "page" ? PLANTED : 0.1) }), "block"],
+    ["a planted delay that it did not see", jobsOf({ planted: 0 }), "no read"],
+    ["too much noise", jobsOf({ again: 0.9 }), "no read"],
+    ["a child over its time limit", late, "block"],
+    ["too few jobs", others, "no read"],
+  ])("has the outcome of the gate for %s", (_name, jobs, outcome) => {
+    const speed = storeSpeed(jobs);
+    expect([speed.outcome, gateRecordOutcome(driverRecordCases(speed))]).toEqual([outcome, outcome]);
+  });
+
+  it.each([
+    ["a pass", jobsOf({}), "pass", 0],
+    ["a no read", others, "no read", 1],
+  ])("is written by the command for %s", (_name, jobs, outcome, status) => {
+    expect(runGate("bench/driver-gate.ts", "driver-speed", jobs)).toMatchObject({ status, record: { outcome, enforced: true } });
   });
 });
 
