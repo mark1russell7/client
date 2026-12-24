@@ -6,15 +6,22 @@
 
 ## . (dist/index.d.ts): names
 
+DISCONNECTED_WAIT: dist/negotiation.d.ts#DISCONNECTED_WAIT
 DescriptionDecision: dist/negotiation.d.ts#DescriptionDecision
 IceCandidate: dist/signal.d.ts#IceCandidate
 MAX_CANDIDATE_CHARS: dist/signal.d.ts#MAX_CANDIDATE_CHARS
 MAX_LABEL_CHARS: dist/signal.d.ts#MAX_LABEL_CHARS
 MAX_SDP_CHARS: dist/signal.d.ts#MAX_SDP_CHARS
 NEW_NEGOTIATION: dist/negotiation.d.ts#NEW_NEGOTIATION
+NO_RESTART: dist/negotiation.d.ts#NO_RESTART
 NegotiationState: dist/negotiation.d.ts#NegotiationState
 PEER_ID_PATTERN: dist/signal.d.ts#PEER_ID_PATTERN
+POLITE_RESTART_WAIT: dist/negotiation.d.ts#POLITE_RESTART_WAIT
 PeerId: dist/signal.d.ts#PeerId
+RESTART_WAITS: dist/negotiation.d.ts#RESTART_WAITS
+RestartDecision: dist/negotiation.d.ts#RestartDecision
+RestartState: dist/negotiation.d.ts#RestartState
+RestartStep: dist/negotiation.d.ts#RestartStep
 RoomAction: dist/room.d.ts#RoomAction
 RoomEvent: dist/signal.d.ts#RoomEvent
 RoomMember: dist/signal.d.ts#RoomMember
@@ -36,8 +43,11 @@ joinView: dist/room.d.ts#joinView
 offerEnded: dist/negotiation.d.ts#offerEnded
 offerStarted: dist/negotiation.d.ts#offerStarted
 onCandidateError: dist/negotiation.d.ts#onCandidateError
+onConnectionState: dist/negotiation.d.ts#onConnectionState
 onDescription: dist/negotiation.d.ts#onDescription
+onRemoteOffer: dist/negotiation.d.ts#onRemoteOffer
 remoteAnswerSet: dist/negotiation.d.ts#remoteAnswerSet
+restartDue: dist/negotiation.d.ts#restartDue
 rtcModule: dist/module.d.ts#rtcModule
 
 ## ./module (dist/module.d.ts): names
@@ -133,6 +143,7 @@ export interface ConnectionLike {
     addIceCandidate(candidate: IceCandidate | null): Promise<void>;
     addTrack(track: TrackLike, stream: StreamLike): unknown;
     close(): void;
+    restartIce?(): void;
     onnegotiationneeded: (() => void) | null;
     onicecandidate: ((event: {
         readonly candidate: {
@@ -183,6 +194,9 @@ export declare function startCall(options: CallOptions): Call;
 ### dist/module.d.ts#rtcModule
 export declare const rtcModule: ProcedureModule;
 
+### dist/negotiation.d.ts#DISCONNECTED_WAIT
+export declare const DISCONNECTED_WAIT = 1000;
+
 ### dist/negotiation.d.ts#DescriptionDecision
 export type DescriptionDecision = {
     readonly action: "ignore";
@@ -194,11 +208,42 @@ export type DescriptionDecision = {
 ### dist/negotiation.d.ts#NEW_NEGOTIATION
 export declare const NEW_NEGOTIATION: NegotiationState;
 
+### dist/negotiation.d.ts#NO_RESTART
+export declare const NO_RESTART: RestartState;
+
 ### dist/negotiation.d.ts#NegotiationState
 export interface NegotiationState {
     readonly makingOffer: boolean;
     readonly ignoreOffer: boolean;
     readonly settingRemoteAnswer: boolean;
+}
+
+### dist/negotiation.d.ts#POLITE_RESTART_WAIT
+export declare const POLITE_RESTART_WAIT = 2000;
+
+### dist/negotiation.d.ts#RESTART_WAITS
+export declare const RESTART_WAITS: readonly number[];
+
+### dist/negotiation.d.ts#RestartDecision
+export type RestartDecision = {
+    readonly action: "none";
+} | {
+    readonly action: "clear";
+} | {
+    readonly action: "wait" | "restart";
+    readonly ms: number;
+};
+
+### dist/negotiation.d.ts#RestartState
+export interface RestartState {
+    readonly lost: boolean;
+    readonly restarts: number;
+}
+
+### dist/negotiation.d.ts#RestartStep
+export interface RestartStep {
+    readonly state: RestartState;
+    readonly decision: RestartDecision;
 }
 
 ### dist/negotiation.d.ts#SignalingState
@@ -216,14 +261,23 @@ export declare function offerStarted(state: NegotiationState): NegotiationState;
 ### dist/negotiation.d.ts#onCandidateError
 export declare function onCandidateError(state: NegotiationState): "swallow" | "raise";
 
+### dist/negotiation.d.ts#onConnectionState
+export declare function onConnectionState(state: RestartState, polite: boolean, connection: string): RestartStep;
+
 ### dist/negotiation.d.ts#onDescription
 export declare function onDescription(state: NegotiationState, polite: boolean, signaling: SignalingState, description: Pick<SessionDescription, "type">): {
     readonly state: NegotiationState;
     readonly decision: DescriptionDecision;
 };
 
+### dist/negotiation.d.ts#onRemoteOffer
+export declare function onRemoteOffer(state: RestartState, polite: boolean): RestartStep;
+
 ### dist/negotiation.d.ts#remoteAnswerSet
 export declare function remoteAnswerSet(state: NegotiationState): NegotiationState;
+
+### dist/negotiation.d.ts#restartDue
+export declare function restartDue(state: RestartState, polite: boolean): RestartStep;
 
 ### dist/relay-mailbox.d.ts#JoinAnswer
 export interface JoinAnswer {
