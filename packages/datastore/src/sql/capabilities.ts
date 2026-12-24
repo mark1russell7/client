@@ -31,8 +31,9 @@ export interface SqlWords {
   readonly reads?: string;
 }
 
-/** This function gives the words of a dialect with sessions of its own for a text. */
-export const dialectWords = ({ features, native }: Pick<SqlDialect, "features" | "native">): Pick<SqlWords, "without" | "reads"> => ({
+/** This function gives the words of the parts of a dialect: its features, its sessions for a text, and a definition change with no rollback. */
+export const dialectWords = ({ features, native, rollsBack }: Pick<SqlDialect, "features" | "native" | "rollsBack">): Pick<SqlWords, "without" | "reads" | "definitions"> => ({
+  ...(!rollsBack && { definitions: "The change commits at once, and it has no rollback." }),
   ...(features !== undefined && { without: features.without }),
   ...(native !== undefined && { reads: native.how }),
 });

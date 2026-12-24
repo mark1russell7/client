@@ -69,7 +69,7 @@ type FileOp =
   | { readonly op: "mode"; readonly path: string }
   | { readonly op: "create"; readonly path: string; readonly mode: number }
   | { readonly op: "openFolder"; readonly path: string }
-  | { readonly op: "write"; readonly handle: Handle; readonly data: string | Uint8Array; readonly encoding: BufferEncoding }
+  | { readonly op: "write"; readonly handle: Handle; readonly data: string | Uint8Array | AsyncIterable<Uint8Array>; readonly encoding: BufferEncoding }
   | { readonly op: "fchmod"; readonly handle: Handle; readonly mode: number }
   | { readonly op: "fsync"; readonly handle: Handle }
   | { readonly op: "close"; readonly handle: Handle }
@@ -202,7 +202,7 @@ function* syncFolder(folder: string): Steps<void> {
 }
 
 /** The steps of `writeFileAtomic()` and `writeFileAtomicSync()`. */
-function* writeSteps(path: string, data: string | Uint8Array, options: WriteFileAtomicOptions): Steps<void> {
+function* writeSteps(path: string, data: string | Uint8Array | AsyncIterable<Uint8Array>, options: WriteFileAtomicOptions): Steps<void> {
   const target = yield* targetOf(path);
   const mode = options.mode ?? (yield* modeOf(target));
   const flush = options.fsync ?? true;
@@ -277,7 +277,7 @@ function doSync(op: FileOp): unknown {
     case "openFolder":
       return openSync(op.path, "r");
     case "write":
-      return writeFileSync(op.handle as number, op.data, { encoding: op.encoding });
+      return writeFileSync(op.handle as number, op.data as string | Uint8Array, { encoding: op.encoding });
     case "fchmod":
       return fchmodSync(op.handle as number, op.mode);
     case "fsync":
@@ -303,7 +303,8 @@ function doSync(op: FileOp): unknown {
  * - The function writes a new temporary file in the folder of the target and flushes it to the disk.
  * - Then it renames the temporary file over the target and flushes the folder. Windows gets no flush of the folder.
  * - On Windows, an open handle of the target blocks the rename. Then the function tries the rename again for `renameRetryMs`.
- * - After a failure, the function removes the temporary file and throws the error.
+ * - The data can be a stream of chunks. The function writes each chunk, and it does not keep them all in memory.
+ * - After a failure, also a failure of the stream, the function removes the temporary file and throws the error.
  * - The file keeps the permissions of the target, unless `options.mode` is set. It does not keep the owner.
  * - When the group and the others cannot read the final file, the temporary file gets `0o600` before the write of the data.
  * - When `path` is a symlink, the function replaces the target of the link.
@@ -311,7 +312,7 @@ function doSync(op: FileOp): unknown {
  * Two writes at the same time do not mix: the file gets the data of one of them. The folder must exist.
  * The name of the temporary file is `.<name>.<16 hex digits>.tmp`, unless `options.tempName` gives a name.
  */
-export function writeFileAtomic(path: string, data: string | Uint8Array, options: WriteFileAtomicOptions = {}): Promise<void> {
+export function writeFileAtomic(path: string, data: string | Uint8Array | AsyncIterable<Uint8Array>, options: WriteFileAtomicOptions = {}): Promise<void> {
   return runAsync(writeSteps(path, data, options), doAsync);
 }
 

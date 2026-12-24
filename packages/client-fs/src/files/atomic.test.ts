@@ -27,6 +27,20 @@ afterEach(async () => {
   await rm(folder, { recursive: true, force: true });
 });
 
+describe("writeFileAtomic with a stream", () => {
+  it("writes each chunk, and a stream that fails keeps the old file", async () => {
+    const path = join(folder, "data.txt");
+    const chunksOf = async function* (fails: boolean): AsyncIterable<Uint8Array> {
+      yield Buffer.from("one ");
+      if (fails) throw new Error("the stream stopped");
+      yield Buffer.from("two");
+    };
+    await writeFileAtomic(path, chunksOf(false));
+    await expect(writeFileAtomic(path, chunksOf(true))).rejects.toThrow("the stream stopped");
+    expect([await readFile(path, "utf8"), await readdir(folder)]).toEqual(["one two", ["data.txt"]]);
+  });
+});
+
 describe.each(forms)("%s", (_name, write) => {
   it("writes a new file, replaces a file, and takes bytes", async () => {
     const path = join(folder, "data.txt");
