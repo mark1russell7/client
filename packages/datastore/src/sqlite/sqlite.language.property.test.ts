@@ -90,12 +90,20 @@ describe("a live file that follows a walk of changes", () => {
     }
   };
 
-  it("has the rows of the memory adapter after each change, and the tables of a new file at the end", async () => {
-    let changed = 0;
-    let heldByStore = 0;
-    const refused = new Set<string>();
+  // Each walk makes two files on the disk. Each part draws the same 300 walks and does its own third of them.
+  // Thus no part comes near the time limit of a test under coverage.
+  const PARTS = [0, 1, 2];
+  let changed = 0;
+  let heldByStore = 0;
+  const refused = new Set<string>();
+
+  it.each(PARTS)("has the rows of the memory adapter after each change, and the tables of a new file at the end (part %i)", async (part) => {
+    let drawn = 0;
+    let hasFault = false;
     await fc.assert(
       fc.asyncProperty(cases, steps, changeSteps, async (catalog, plan, list) => {
+        // After a fault, each smaller case runs, so the part finds the smallest one.
+        if (!hasFault && drawn++ % PARTS.length !== part) return;
         const folder = mkdtempSync(join(tmpdir(), "datastore-walk-"));
         const file = join(folder, "store.db");
         const memory = openDatastore({ catalog, adapter: memoryAdapter(), changes: schemaAlgebra("walk") });
@@ -138,6 +146,9 @@ describe("a live file that follows a walk of changes", () => {
           const again = openDatastore({ catalog: now, adapter: sqliteAdapter({ catalog: now, path: file, open: QUICK }) });
           expect(await contents(again, now)).toEqual(await contents(memory, now));
           await again.close();
+        } catch (error) {
+          hasFault = true;
+          throw error;
         } finally {
           await Promise.all([memory.close(), sqlite.close()]);
           rmSync(folder, { recursive: true, force: true });
@@ -145,6 +156,9 @@ describe("a live file that follows a walk of changes", () => {
       }),
       { seed: seedOf("datastore: a live file follows its catalog"), numRuns: 300 },
     );
+  });
+
+  it("changes the catalog, meets a rule of the store and meets each refusal in the walks of all parts", () => {
     expect(changed).toBeGreaterThan(40);
     expect(heldByStore).toBeGreaterThan(0);
     expect([...refused].sort()).toEqual(["define-namespace", "document-value", "event-rows", "feature-check", "feature-generated", "feature-index", "feature-kept-view", "feature-partition", "feature-routine", "feature-sequence", "feature-table", "feature-trigger", "feature-type", "feature-view", "file-value", "graph-value", "index", "time-rows", "type-rows"]);
