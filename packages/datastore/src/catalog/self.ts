@@ -3,6 +3,7 @@
  * form of each other catalog. Thus a query can read the catalog as it reads each other table.
  *
  * The records have nested fields, and a table has flat cells. `catalogRows` gives each record as a row of these tables.
+ * `catalogOfRows` of `algebra.ts` reads such rows back, through `dataOfRows`.
  */
 
 import { CATALOG_PREFIX, REF_TYPE, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type TableRecord } from "./records.js";
@@ -183,5 +184,35 @@ export function catalogRows(catalog: Catalog): Readonly<Record<CatalogTableName,
       return rowOf(record, { cardinality, left: left.table, leftName: left.name, right: right.table, rightName: right.name, onDelete });
     }),
     ...(Object.fromEntries(SHAPE_COLLECTION_NAMES.map((collection) => [`${CATALOG_PREFIX}${collection}`, shapeRows(catalog, collection)])) as unknown as Record<`catalog-${ShapeCollection}`, readonly CatalogRow[]>),
+  };
+}
+
+/** The rows of the tables of a catalog, as a store has them. A store of an older version does not have each table. */
+export type StoredCatalogRows = Readonly<Partial<Record<CatalogTableName, readonly CatalogRow[]>>>;
+
+/** This function gives the fields of a record from its row. A field with no cell has no key. */
+function dataOfRow({ id, cells }: CatalogRow): Readonly<Record<string, unknown>> {
+  const { changedBy, changedAt, ...fields } = cells;
+  return { ...fields, id, ...(changedBy === undefined && changedAt === undefined ? {} : { changed: { by: changedBy, at: changedAt } }) };
+}
+
+/** This function gives one end of a link or a relation. An end with no second cell has only the first field. */
+const endOf = (first: string, value: unknown, second: string, more: unknown): Readonly<Record<string, unknown>> => ({ [first]: value, ...(more === undefined ? {} : { [second]: more }) });
+
+/** This function gives the data of a catalog from its rows. It is the inverse of `catalogRows`, and it checks nothing. */
+export function dataOfRows(workspace: string, rows: StoredCatalogRows): Readonly<Record<string, unknown>> {
+  const listOf = (collection: CollectionName): Readonly<Record<string, unknown>>[] => (rows[`${CATALOG_PREFIX}${collection}`] ?? []).map(dataOfRow);
+  const shapes = SHAPE_COLLECTION_NAMES.map((collection) => {
+    const records = listOf(collection);
+    if (collection !== "relations") return [collection, records] as const;
+    return [collection, records.map(({ leftContainer, leftPart, rightContainer, rightPart, ...rest }) => ({ ...rest, left: endOf("container", leftContainer, "part", leftPart), right: endOf("container", rightContainer, "part", rightPart) }))] as const;
+  });
+  return {
+    workspace,
+    tables: listOf("tables"),
+    columns: listOf("columns"),
+    links: listOf("links").map(({ left, leftName, right, rightName, ...rest }) => ({ ...rest, left: endOf("table", left, "name", leftName), right: endOf("table", right, "name", rightName) })),
+    // A catalog of tables has no list of the other shapes, so an empty collection has no key.
+    ...Object.fromEntries(shapes.filter(([, records]) => records.length > 0)),
   };
 }

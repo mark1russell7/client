@@ -42,6 +42,7 @@ describe("APP_FAMILIES", () => {
     ["datastore.capabilities", "tables.read"],
     ["datastore.catalog.change", "tables.read"],
     ["datastore.catalog.fromGraphql", "tables.read"],
+    ["datastore.catalog.fromRows", "tables.read"],
     ["datastore.catalog.fromSchemas", "tables.read"],
     ["datastore.catalog.fromText", "tables.read"],
     ["datastore.catalog.needs", "tables.read"],

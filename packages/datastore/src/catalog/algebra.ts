@@ -12,6 +12,7 @@ import { applyChanges } from "./changes.js";
 import { checkCatalog } from "./check.js";
 import { FORMULA_TYPE, REF_TYPE, SIDES, isLive, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type Side, type Stamp, type TableRecord } from "./records.js";
 import { CatalogSchema, SchemaChangeSchema } from "./schema.js";
+import { dataOfRows, type StoredCatalogRows } from "./self.js";
 import { recordText, shapeAdd, shapeChangeText, shapeEdits } from "./shape-diff.js";
 import { COLLECTION_NAMES, recordsIn, SHAPE_COLLECTION_NAMES, type CatalogRecords, type CollectionName } from "./shapes.js";
 import { partsOf, type ChangeProblem } from "./step.js";
@@ -272,6 +273,12 @@ export function readCatalog(workspace: string, data: unknown): Result<Catalog, r
   const { problems } = checkCatalog(read.data);
   return problems.length === 0 ? ok(read.data) : err(problems.map((problem): ChangeProblem => ({ code: "BROKEN_RULE", message: `${problem.message} (${problem.rule})`, record: problem.record, problem })));
 }
+
+/**
+ * This function reads a catalog back from the rows of its tables in a store. It is the inverse of `catalogRows`, and it does the
+ * checks of `readCatalog`. A table that the store does not have is a collection with no record, so rows of an older version are good.
+ */
+export const catalogOfRows = (workspace: string, rows: StoredCatalogRows): Result<Catalog, readonly ChangeProblem[]> => readCatalog(workspace, dataOfRows(workspace, rows));
 
 /** This function makes the change algebra of the catalogs of a workspace. `openDatastore` takes it as its option `changes`. */
 export function schemaAlgebra(workspace: string): SchemaAlgebra {
