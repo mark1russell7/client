@@ -15,10 +15,8 @@
 
 import {
   checkQuery,
-  JOIN_KINDS,
   parseQuery,
   QUERY_FORMAT,
-  type JoinKind,
   type QueryCell,
   type QueryColumn,
   type QueryDocument,
@@ -48,6 +46,9 @@ export const DOCUMENT_NAME = "doc";
 /** The own cells of a row. They are the id of the document, the place of an item, and an item that is one value. */
 export const DOCUMENT_CELLS = { id: "_id", place: "_place", value: "_value" } as const;
 
+/** The kinds of a step over a list. A list has no items without its row, so there is no kind that keeps them. */
+const LIST_KINDS = ["inner", "left"] as const;
+
 /** One step over a list. Each item of the list gives a row. */
 export interface DocumentListStep {
   /** The place of the list, for example `doc.lines`, or `line.parts` for a list in an item of an earlier step. */
@@ -55,7 +56,7 @@ export interface DocumentListStep {
   /** The short name of the item. */
   readonly as: string;
   /** `inner` drops a row with no item, and `left` keeps it with no values of the item. The default is `inner`. */
-  readonly kind?: JoinKind | undefined;
+  readonly kind?: (typeof LIST_KINDS)[number] | undefined;
 }
 
 /** A query over the documents of one container. The later steps are the steps of `query/1`. */
@@ -74,7 +75,7 @@ export interface DocumentPlanList {
   readonly source: number;
   /** The stored names from the source to the list. */
   readonly path: readonly string[];
-  readonly kind: JoinKind;
+  readonly kind: (typeof LIST_KINDS)[number];
 }
 
 /** One cell of a flat row. */
@@ -122,7 +123,7 @@ const HEAD_SCHEMA = {
       type: "array",
       minItems: 1,
       maxItems: MAX_LIST_STEPS,
-      items: { type: "object", required: ["path", "as"], properties: { path: { type: "string", minLength: 1, maxLength: 100 }, as: ALIAS, kind: { enum: JOIN_KINDS } }, additionalProperties: false },
+      items: { type: "object", required: ["path", "as"], properties: { path: { type: "string", minLength: 1, maxLength: 100 }, as: ALIAS, kind: { enum: LIST_KINDS } }, additionalProperties: false },
     },
     ...Object.fromEntries(["compute", "where", "group", "order", "limit", "select"].map((part) => [part, true])),
   },

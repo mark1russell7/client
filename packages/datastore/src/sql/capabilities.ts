@@ -1,7 +1,7 @@
 /** The capability list of an adapter on the SQL layer. The layer gives the lines that each SQL store has, and an adapter gives the words of its product. */
 
 import type { CapabilityLine, CapabilityList, DifferenceId } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, NO_NATIVE_LINES, NO_CALL, NO_FEATURE_LINES, ONE_NAMESPACE, TABLES_ONLY, type FeatureLine } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, CORE_SETS, NO_NATIVE_LINES, NO_CALL, NO_FEATURE_LINES, ONE_NAMESPACE, TABLES_ONLY, type FeatureLine } from "../contract/definition-lines.js";
 import type { SqlDialect } from "./dialect.js";
 
 /** This function makes a line that a contract test shows. */
@@ -56,8 +56,7 @@ export function sqlCapabilities({ product, values, keys, container, type, feed, 
     "filter": { ...compiled, how: `${compiled.how} Rows with equal values of the order have no fixed order.`, differs: ["text-order"] },
     "totals": { ...compiled, differs: ["text-order", ...totals] },
     "link": compiled,
-    "full-join": contractLine("none", NO_STEP),
-    "sets": contractLine("none", NO_STEP),
+    ...CORE_SETS,
     "path": contractLine("none", NO_STEP),
     "nested": contractLine("none", NO_STEP),
     ...CORE_SEARCH,

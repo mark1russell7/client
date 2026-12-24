@@ -12,6 +12,7 @@
 import { checkQuery, QUERY_COLUMN_TYPES, ROW_ID_COLUMN, type QueryCell, type QueryColumn, type QueryCompute, type QueryDocument, type QueryExpression, type QueryField, type QueryFilter, type QueryTable, type QueryTotal } from "@mark1russell7/coeval/query";
 import * as filters from "@procedures/client/query";
 import type { StorePlan, StorePlanTable } from "../contract/adapter.js";
+import { storeKnows } from "../contract/query-parts.js";
 import { kindOf, quotedName, tableName, type SqlDialect } from "./dialect.js";
 import { read, type SqlCell, type SqlProgram } from "./program.js";
 import { ID_COLUMN, readCell } from "./tables.js";
@@ -203,12 +204,13 @@ function columnsOf({ columns }: StorePlanTable): (readonly [name: string, stored
  * This function gives the SQL text of a plan. The core checked the document, and the function checks it again, because a text of a
  * document with an error can read a wrong column. The text stops at one row more than `maxRows`, so the core sees that there are more.
  *
- * @throws Error when the document has a problem
+ * @throws Error when the document has a problem, or a part that this file does not write
  */
 export function compileSql(dialect: SqlDialect, { query, tables, maxRows }: StorePlan): SqlQuery {
   const fields = new Map(Object.entries(tables).map(([name, { columns }]) => [name, Object.entries(columns).map(([field, { type, table }]): QueryField => ({ name: field, type, ...(table === undefined ? {} : { table }) }))]));
   const checked = checkQuery(query, fields, filters);
   if (!checked.ok) throw new Error(`The query has no SQL text: ${checked.problems.map(({ problem }) => problem).join(". ")}`);
+  if (!storeKnows(query)) throw new Error("The query has no SQL text: it has a part that only the core does");
   // The limit comes after the check, because one row more than the most rows of a query is no good limit of a document
   const limited = maxRows === undefined ? checked.query : { ...checked.query, limit: Math.min(checked.query.limit ?? Infinity, maxRows + 1) };
   return new SqlCompile(dialect).run(limited, checked.columns, tables);

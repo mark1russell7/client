@@ -25,7 +25,7 @@ export {
   type StoreBucket,
 } from "./bucket.js";
 export { containerTables, placeOf, storedOf, type ContainerTables, type TablePlace, type TableSource } from "./container-tables.js";
-export { CORE_SEARCH } from "./definition-lines.js";
+export { CORE_SEARCH, CORE_SETS } from "./definition-lines.js";
 export { featureRecords, storeFeature, type StoreFeature } from "./features.js";
 export {
   NATIVE_ROWS,

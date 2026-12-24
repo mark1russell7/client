@@ -4,6 +4,7 @@ import type { QueryFilter } from "@mark1russell7/coeval/query";
 import { isRecord } from "@mark1russell7/optional/read";
 import { CONDITION_OPERATORS, type StoreCondition } from "./adapter.js";
 import type { PreparedQuery } from "./planner.js";
+import { canNarrow, rowQueriesOf } from "./query-parts.js";
 
 /** One plain condition of a query: its column by its name in the query, and its form for the store. */
 export interface QueryCondition {
@@ -28,16 +29,17 @@ function operatorsOf(value: unknown): [StoreCondition["operator"], unknown][] {
 
 /**
  * This function gives the plain conditions of a query for each table, by its name. A table that a query reads two times
- * has none, because one read gives the rows of the two.
+ * has none, because one read gives the rows of the two. Each query of `sets` has its own `where`.
  */
 export function conditionsOf({ query, tables, fields }: PreparedQuery): ReadonlyMap<string, readonly QueryCondition[]> {
-  const uses = [query.from, ...(query.joins ?? [])].map(({ table, as }) => ({ table, alias: as ?? table }));
   const result = new Map<string, QueryCondition[]>();
+  if (!canNarrow(query)) return result;
+  const uses = rowQueriesOf(query).flatMap(({ from, joins = [], where = {} }) => [from, ...joins].map(({ table, as }) => ({ table, alias: as ?? table, where })));
   for (const [name, { columns }] of tables) {
     const own = uses.filter(({ table }) => table === name);
     if (own.length !== 1) continue;
     const start = `${own[0]!.alias}.`;
-    const found = partsOf(query.where ?? {}).flatMap(([key, value]) => {
+    const found = partsOf(own[0]!.where).flatMap(([key, value]) => {
       if (!key.startsWith(start)) return [];
       const column = key.slice(start.length);
       const index = fields.get(name)!.findIndex((field) => field.name === column);

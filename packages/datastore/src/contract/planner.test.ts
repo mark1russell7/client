@@ -24,10 +24,10 @@ import { schemaOf } from "./schema.js";
 type Levels = Partial<Record<CapabilityId, CapabilityLevel>>;
 
 /** The capability of each part of a query that a plan can refuse. A computed column is never refused. */
-const NEEDS = { joins: "link", where: "filter", group: "totals", order: "filter", limit: "filter" } as const;
+const NEEDS = { joins: "link", where: "filter", group: "totals", distinct: "totals", sets: "sets", order: "filter", limit: "filter" } as const;
 
 /** The parts of a query that are steps between `from` and `select`, in the order of the evaluator. */
-const PARTS = ["joins", "compute", "where", "group", "order", "limit"] as const;
+const PARTS = ["joins", "compute", "where", "group", "distinct", "sets", "order", "limit"] as const;
 
 /** A store that keeps its rows in memory. It does a query with the evaluator, and it keeps each call. */
 interface TestStore {
@@ -91,20 +91,27 @@ const rows = fc.record({
   tasks: fc.array(fc.record({ title: names, points: smallNumbers, owner: optionalOf(fc.nat({ max: 5 })) }), { maxLength: 6 }),
 });
 
+/** A choice that is true one time in ten, so most queries have only the parts that a store gets. */
+const rarely = fc.nat({ max: 9 }).map((one) => one === 0);
+
 const direction = fc.constantFrom("asc" as const, "desc" as const);
 
 /** The choices of the parts of a query over the people, with a join to the tasks or not. */
 const queries: fc.Arbitrary<QueryDocument> = fc
   .record({
-    join: optionalOf(fc.constantFrom("inner" as const, "left" as const)),
+    join: optionalOf(fc.oneof({ weight: 4, arbitrary: fc.constantFrom("inner" as const, "left" as const) }, { weight: 1, arbitrary: fc.constantFrom("right" as const, "full" as const) })),
     compute: fc.boolean(),
     where: optionalOf(fc.nat({ max: 3 })),
     group: optionalOf(fc.record({ by: fc.boolean(), having: fc.boolean(), compute: fc.boolean() })),
     order: optionalOf(direction),
     limit: optionalOf(fc.integer({ min: 1, max: 4 })),
     select: fc.boolean(),
+    median: rarely,
+    distinct: rarely,
+    sets: optionalOf(fc.record({ op: fc.constantFrom("union" as const, "union-all" as const, "intersect" as const, "except" as const), where: optionalOf(fc.nat({ max: 1 })) })),
+    hasSets: rarely,
   })
-  .map(({ join, compute, where, group, order, limit, select }): QueryDocument => {
+  .map(({ join, compute, where, group, order, limit, select, median, distinct, sets, hasSets }): QueryDocument => {
     const number = join === undefined ? "people.age" : "tasks.points";
     const wheres = [
       { "people.age": { $gte: 2 } },
@@ -113,6 +120,17 @@ const queries: fc.Arbitrary<QueryDocument> = fc
       { "people.age": { $exists: false } },
     ];
     const columns = group === undefined ? ["people.name", ...(join === undefined ? [] : ["tasks.title"]), ...(compute ? ["twice"] : [])] : [...(group.by ? ["people.active"] : []), "n"];
+    // With one of these parts, the order reads a column of the result. Each query of the sets gives the same columns.
+    const ownRows = distinct || hasSets;
+    const named = columns.map((column, index) => ({ column, as: `r${index}` }));
+    const member = {
+      from: { table: "people" },
+      ...(join !== undefined && { joins: [{ table: "tasks", kind: join, on: [{ left: "people._id", right: "tasks.owner" }] }] }),
+      ...(compute && { compute: [{ as: "twice", value: { op: "add" as const, args: [{ column: "people.age" }, { value: 1 }] } }] }),
+      ...(sets?.where !== undefined && { where: wheres[sets.where]! }),
+      ...(group !== undefined && { group: { ...(group.by && { by: ["people.active"] }), totals: [{ as: "n", fn: "count" as const }] } }),
+      select: named,
+    };
     return {
       format: "query/1",
       from: { table: "people" },
@@ -122,25 +140,29 @@ const queries: fc.Arbitrary<QueryDocument> = fc
       ...(group !== undefined && {
         group: {
           ...(group.by && { by: ["people.active"] }),
-          totals: [{ as: "n", fn: "count" }, { as: "sum", fn: "sum", column: number }],
+          totals: [{ as: "n", fn: "count" }, { as: "sum", fn: median ? "median" : "sum", column: number }],
           ...(group.compute && { compute: [{ as: "mean", value: { op: "divide", args: [{ column: "sum" }, { column: "n" }] } }] }),
           ...(group.having && { having: { n: { $gt: 1 } } }),
         },
       }),
-      ...(order !== undefined && { order: group === undefined ? [{ column: number, direction: order }] : [{ column: "sum", direction: order }] }),
+      ...(order !== undefined && { order: ownRows ? [{ column: columns.at(-1)!, direction: order }] : group === undefined ? [{ column: number, direction: order }] : [{ column: "sum", direction: order }] }),
       ...(limit !== undefined && { limit }),
-      ...(select && { select: columns.map((column, index) => ({ column, as: `r${index}` })) }),
+      ...((select || ownRows) && { select: named }),
+      ...(distinct && { distinct }),
+      ...(hasSets && { sets: [{ op: sets?.op ?? "union", query: member }] }),
     };
   });
 
 /** The capabilities that the test uses, or has a level for. */
-const USED: readonly CapabilityId[] = ["filter", "totals", "link", "commit", "version", "values", "unique", "keys", "feed"];
+const USED: readonly CapabilityId[] = ["filter", "totals", "link", "full-join", "sets", "commit", "version", "values", "unique", "keys", "feed"];
 
 /** A level for each capability that a query can need, and the capabilities that the test hides. */
 const levels = fc.record({
   filter: fc.constantFrom<CapabilityLevel>("store", "core", "none"),
   totals: fc.constantFrom<CapabilityLevel>("store", "core", "none"),
   link: fc.constantFrom<CapabilityLevel>("store", "core", "none"),
+  "full-join": fc.constantFrom<CapabilityLevel>("core", "core", "none"),
+  sets: fc.constantFrom<CapabilityLevel>("core", "core", "none"),
   // A list hides the lines that are built on a hidden line too.
   hidden: fc.subarray(CAPABILITY_IDS.filter((id) => !USED.some((used) => builtOn(used).includes(id)))).map((ids) => CAPABILITY_IDS.filter((id) => builtOn(id).some((one) => ids.includes(one)))),
 });
@@ -153,7 +175,7 @@ describe("the planner", () => {
   });
 
   it("gives the same rows, or refuses with the name of the capability, and tells who does each step", async () => {
-    const outcomes = { split: 0, store: 0, core: 0, refused: 0 };
+    const outcomes = { split: 0, store: 0, core: 0, whole: 0, refused: 0 };
     await fc.assert(
       fc.asyncProperty(rows, queries, levels, async ({ people, tasks }, query, { hidden, ...own }) => {
         const all: Levels = { ...own, ...Object.fromEntries(hidden.map((id) => [id, "none"])) };
@@ -168,7 +190,9 @@ describe("the planner", () => {
         expect(oracle.ok).toBe(true);
 
         const parts = PARTS.filter((part) => query[part] !== undefined);
-        const missing = parts.flatMap((part) => (part !== "compute" && all[NEEDS[part]] === "none" ? [NEEDS[part]] : []))[0];
+        const keepsRight = query.joins?.some(({ kind }) => kind === "right" || kind === "full") === true;
+        const needs = [...parts.flatMap((part) => (part === "compute" ? [] : part === "joins" && keepsRight ? (["full-join"] as const) : [NEEDS[part]])), ...(query.sets ?? []).flatMap((set) => (set.query.where === undefined ? [] : (["filter"] as const)))];
+        const missing = needs.find((need) => all[need] === "none");
         if (missing !== undefined) {
           outcomes.refused++;
           const refusal = expect.objectContaining({ code: "NO_CAPABILITY", capability: missing, message: `The store cannot do this: ${missing}. The test says ${missing}: none.` });
@@ -187,6 +211,13 @@ describe("the planner", () => {
         const call = store.calls[0];
         const steps: readonly PlanStep[] = explained.steps;
         expect(steps.map(({ step }) => step)).toEqual(["from", ...parts, "select"]);
+        // A store does not get a query with a part of a newer version of the language.
+        if (keepsRight || query.distinct === true || query.sets !== undefined || query.group?.totals?.some(({ fn }) => fn === "median") === true) {
+          outcomes.whole++;
+          expect(call).toBeUndefined();
+          expect(new Set(steps.map(({ by }) => by))).toEqual(new Set(["core"]));
+          return;
+        }
         const mine = steps.filter(({ by }) => by === "store").map(({ step }) => step);
         // The store gets exactly the parts that the plan gives to it.
         expect(mine.filter((step) => step !== "from" && step !== "select")).toEqual(PARTS.filter((part) => call?.query[part] !== undefined));

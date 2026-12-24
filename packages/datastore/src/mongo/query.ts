@@ -93,7 +93,7 @@ const TOTALS = { sum: "$sum", mean: "$avg", min: "$min", max: "$max" } as const;
 
 /** This function gives the steps of a group. */
 function groupSteps({ by = [], totals = [], compute, having }: QueryGroup): Document[] {
-  const made = Object.fromEntries(totals.flatMap(({ fn, column }: QueryTotal, index) => [[`n${index}`, countOf(column)], ...(fn === "count" ? [] : [[`t${index}`, { [TOTALS[fn]]: `$${fieldOfColumn(column!)}` }]])]));
+  const made = Object.fromEntries(totals.flatMap(({ fn, column }: QueryTotal, index) => [[`n${index}`, countOf(column)], ...(fn === "count" ? [] : [[`t${index}`, { [TOTALS[fn as keyof typeof TOTALS]]: `$${fieldOfColumn(column!)}` }]])]));
   const group: Document = { $group: { _id: by.length === 0 ? null : Object.fromEntries(by.map((column, index) => [`k${index}`, `$${fieldOfColumn(column)}`])), ...made } };
   const totalOf = ({ fn }: QueryTotal, index: number): Expression => {
     if (fn === "count") return `$n${index}`;

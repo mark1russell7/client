@@ -156,7 +156,7 @@ export type CapabilityList = Readonly<Record<CapabilityId, CapabilityLine>>;
 
 /** The capabilities that the core can do for a store that cannot. A different line cannot have the level `core`. */
 export const CORE_CAPABILITIES: readonly CapabilityId[] = [
-  ...(["filter", "totals", "link", "nested", "search", "vector", "values", "unique", "keys"] as const),
+  ...(["filter", "totals", "link", "full-join", "sets", "nested", "search", "vector", "values", "unique", "keys"] as const),
   ...(["define-container", "define-field", "define-type", "define-rename", "define-drop", "define-key", "define-index", "define-rule", "define-link"] as const),
 ];
 

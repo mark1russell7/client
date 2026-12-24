@@ -12,8 +12,8 @@ the column of the adapter. The build stops for a level that no test shows.
 | read | `filter` | Filter, order and limit | core | store | store | store | store | store | none | none | none | none | none | core | core | core | core | core | core |
 | read | `totals` | Group and totals | core | store | store | store | store | store | none | none | none | none | none | core | core | core | core | core | core |
 | read | `link` | Follow a link | core | store | store | store | store | store | none | none | none | none | none | core | core | core | core | core | core |
-| read | `full-join` | Keep the rows of each side | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
-| read | `sets` | Union, intersect and except | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
+| read | `full-join` | Keep the rows of each side | core | core | core | core | core | core | none | none | none | none | none | core | core | core | core | core | core |
+| read | `sets` | Union, intersect and except | core | core | core | core | core | core | none | none | none | none | none | core | core | core | core | core | core |
 | read | `path` | Follow a link many steps | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
 | read | `nested` | Open a list in a row | core | none | none | none | none | none | none | none | none | none | none | none | store | store | none | none | none |
 | read | `search` | Search the text with a rank | core | core | core | core | core | core | none | none | none | none | none | core | core | core | core | core | core |

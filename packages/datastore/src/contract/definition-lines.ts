@@ -69,6 +69,12 @@ const NO_SHAPES = line("none", "The adapter gives no event log, no series and no
 /** The lines of a store that gives no records of a system of others. */
 export const NO_SOURCES: Lines<"event-rows" | "time-rows" | "type-rows"> = { "event-rows": NO_SHAPES, "time-rows": NO_SHAPES, "type-rows": NO_SHAPES };
 
+/** The lines of the joins that keep the rows of each side, and of the operations on the rows of two queries. The core does them for each store whose collections give their rows. */
+export const CORE_SETS: Lines<"full-join" | "sets"> = {
+  "full-join": line("core", "The core reads the rows of each table, and keeps the rows of each side with no match."),
+  "sets": line("core", "The core reads the rows of each query, and does the operation on them."),
+};
+
 /** The lines of the search in the core. An adapter whose collections give their rows can have them. */
 export const CORE_SEARCH: Lines<"search" | "vector"> = {
   "search": line("core", "The core reads the rows, and ranks them by the words of the index with BM25."),
