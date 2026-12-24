@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(serviceModule)`, or with `i
 
 ## Procedures
 
-The package has 52 procedures in the namespace `service`.
+The package has 56 procedures in the namespace `service`.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. The descriptions come from the doc comments.

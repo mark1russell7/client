@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { identityPeerProblems, identityUses, serviceNames, withoutComments, type IdentityPackage } from "./check-identity-peers.ts";
+import { identityPeerProblems, identityUses, serviceCopyProblems, serviceNames, serviceUses, withoutComments, type IdentityPackage } from "./check-identity-peers.ts";
 
 const SERVICE = "@mark1russell7/service";
 
@@ -91,5 +91,59 @@ describe("identityPeerProblems", () => {
     const problems = identityPeerProblems([pkg("@procedures/server", { dependencies: { [SERVICE]: "^0.6.0" }, peerDependencies: { [SERVICE]: "^0.6.0" } }, passes, report)]);
     assert.deepEqual(problems.length, 1);
     assert.match(problems[0] ?? "", /is in dependencies/);
+  });
+});
+
+describe("serviceCopyProblems", () => {
+  /** This function gives a lockfile with two workspace packages, one npm package and the crawler, each with its copy of service. */
+  const lock = (first: string, second: string, npm: string, crawler: string): string => `lockfileVersion: '9.0'
+
+importers:
+
+  packages/client:
+    dependencies:
+      '@mark1russell7/service':
+        specifier: ^0.15.1
+        version: ${first}
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.7
+
+  packages/server:
+    devDependencies:
+      '@mark1russell7/service':
+        specifier: ^0.15.1
+        version: ${second}
+
+packages:
+
+  '@mark1russell7/service@0.15.1':
+    resolution: {integrity: sha512-x}
+
+snapshots:
+
+  '@mark1russell7/otel-sink@0.1.0(zod@4.6.7)':
+    dependencies:
+      '@mark1russell7/service': ${npm}
+
+  polite-crawler@0.8.5(zod@4.6.7):
+    dependencies:
+      '@mark1russell7/service': ${crawler}
+`;
+
+  it("reads each use, and passes one copy with the crawler on its own copy", () => {
+    const text = lock("0.15.1(zod@4.6.7)", "0.15.1(zod@4.6.7)", "0.15.1(zod@4.6.7)", "0.8.20(zod@4.6.7)");
+    assert.deepEqual(serviceUses(text).map(({ by }) => by), ["packages/client", "packages/server", "@mark1russell7/otel-sink@0.1.0(zod@4.6.7)", "polite-crawler@0.8.5(zod@4.6.7)"]);
+    assert.deepEqual(serviceCopyProblems(text), []);
+  });
+
+  it("refuses a second version, in the workspace or in a package of npm", () => {
+    assert.match(serviceCopyProblems(lock("0.13.9", "0.15.1", "0.15.1", "0.8.20"))[0] ?? "", /2 copies[^]*0\.13\.9: packages\/client/);
+    assert.match(serviceCopyProblems(lock("0.15.1", "0.15.1", "0.13.9", "0.8.20"))[0] ?? "", /2 copies[^]*0\.13\.9: @mark1russell7\/otel-sink/);
+  });
+
+  it("refuses one version with two sets of peers, and a lockfile with no use", () => {
+    assert.equal(serviceCopyProblems(lock("0.15.1(zod@4.6.7)", "0.15.1", "0.15.1", "0.8.20")).length, 1);
+    assert.match(serviceCopyProblems("importers:\n")[0] ?? "", /no use/);
   });
 });

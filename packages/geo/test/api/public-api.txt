@@ -229,10 +229,12 @@ drivingRoute: dist/geo.d.ts#drivingRoute
 fetchLikeOf: dist/polite.d.ts#fetchLikeOf
 fitZoom: dist/mercator.d.ts#fitZoom
 geoAddressPointProcedure: dist/procedures.d.ts#geoAddressPointProcedure
+geoAdmin1Manifest: dist/manifests/admin1.d.ts#manifest
 geoArcgisFeaturesProcedure: dist/procedures.d.ts#geoArcgisFeaturesProcedure
 geoArchivedAlertsProcedure: dist/procedures.d.ts#geoArchivedAlertsProcedure
 geoDistanceProcedure: dist/procedures.d.ts#geoDistanceProcedure
 geoEarthquakesProcedure: dist/procedures.d.ts#geoEarthquakesProcedure
+geoFipsManifest: dist/manifests/fips.d.ts#manifest
 geoGeocodeProcedure: dist/procedures.d.ts#geoGeocodeProcedure
 geoGeohashProcedure: dist/procedures.d.ts#geoGeohashProcedure
 geoHomeProcedures: dist/module.d.ts#geoHomeProcedures
@@ -247,6 +249,7 @@ geoParseGeometryProcedure: dist/procedures.d.ts#geoParseGeometryProcedure
 geoParseLatLonProcedure: dist/procedures.d.ts#geoParseLatLonProcedure
 geoPlacesProcedure: dist/procedures.d.ts#geoPlacesProcedure
 geoProcedures: dist/procedures.d.ts#geoProcedures
+geoProjectionManifest: dist/manifests/projection.d.ts#manifest
 geoRouteProcedure: dist/procedures.d.ts#geoRouteProcedure
 geoSend: dist/polite.d.ts#geoSend
 geoSoilAtPointProcedure: dist/procedures.d.ts#geoSoilAtPointProcedure
@@ -320,17 +323,23 @@ zonePeople: dist/population.d.ts#zonePeople
 
 createGeoModule: dist/module.d.ts#createGeoModule
 default: dist/module.d.ts#geoModule
+geoAdmin1Manifest: dist/manifests/admin1.d.ts#manifest
+geoFipsManifest: dist/manifests/fips.d.ts#manifest
 geoHomeProcedures: dist/module.d.ts#geoHomeProcedures
 geoManifest: dist/manifest.d.ts#manifest
 geoModule: dist/module.d.ts#geoModule
+geoProjectionManifest: dist/manifests/projection.d.ts#manifest
 registerGeoProcedures: dist/module.d.ts#registerGeoProcedures
 
 ## ./register (dist/register.d.ts): names
 
 createGeoModule: dist/module.d.ts#createGeoModule
+geoAdmin1Manifest: dist/manifests/admin1.d.ts#manifest
+geoFipsManifest: dist/manifests/fips.d.ts#manifest
 geoHomeProcedures: dist/module.d.ts#geoHomeProcedures
 geoManifest: dist/manifest.d.ts#manifest
 geoModule: dist/module.d.ts#geoModule
+geoProjectionManifest: dist/manifests/projection.d.ts#manifest
 registerGeoProcedures: dist/module.d.ts#registerGeoProcedures
 
 ## ./tiles (dist/tiles.d.ts): names
@@ -879,6 +888,15 @@ export declare function imageSamplesExchange(points: readonly ImagePoint[], user
 export declare function isArcgisImageUrl(url: string): boolean;
 
 ### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/admin1.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/fips.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/projection.d.ts#manifest
 export declare const manifest: ExportsManifest;
 
 ### dist/mercator.d.ts#FitZoomOptions

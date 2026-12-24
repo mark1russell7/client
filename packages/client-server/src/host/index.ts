@@ -501,9 +501,9 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
     // The faces of a listener of WebSocket only: the error of its listen names WebSocket
     const what = mounted.every((face) => face.upgrade && !face.handler) ? "WebSocket" : "HTTP";
     const impl: TransportImpl = {
-      start: async (signal, lifecycle) => {
+      start: async (signal, lifecycle, part) => {
         try {
-          await transport.start(signal, lifecycle);
+          await transport.start(signal, lifecycle, part);
         } catch (error) {
           throw new Error(`The ${what} server cannot listen on ${host}:${listener.port}: ${errorMessage(error)}`, { cause: error });
         }
@@ -558,7 +558,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
     const impl = face.parts;
     if (!impl) return [];
     const part: TransportImpl = {
-      start: (signal, lifecycle) => impl.start(signal, lifecycle),
+      start: (signal, lifecycle, given) => impl.start(signal, lifecycle, given),
       stopIntake: () => impl.stopIntake(),
       drain: (deadline, signal) => impl.drain(deadline, signal),
       inFlight: () => impl.inFlight(),

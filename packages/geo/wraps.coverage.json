@@ -3,5 +3,20 @@
     "procedures": 77,
     "functions": 83,
     "undescribed": 32
+  },
+  "@mark1russell7/geo/admin1": {
+    "procedures": 2,
+    "functions": 2,
+    "undescribed": 0
+  },
+  "@mark1russell7/geo/fips": {
+    "procedures": 2,
+    "functions": 2,
+    "undescribed": 0
+  },
+  "@mark1russell7/geo/projection": {
+    "procedures": 3,
+    "functions": 8,
+    "undescribed": 0
   }
 }

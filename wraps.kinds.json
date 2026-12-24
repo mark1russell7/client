@@ -39,6 +39,11 @@
     "object-output": {
       "item": "object-outputs",
       "reason": "The functions of the entry give an object with methods. JSON cannot carry its methods."
+    },
+    "root-entry": {
+      "item": "root-entry-functions",
+      "coveredBy": "root",
+      "reason": "The root entry of the home has each function of the entry, and the wrap of the root covers it. Decision: one procedure for each function, so the entry gets none. The gate compares the functions of the two entries."
     }
   }
 }

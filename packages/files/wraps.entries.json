@@ -6,20 +6,20 @@
         "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
       },
       "./glob": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry exports each function of the entry."
       },
       "./ignore": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry exports each function of the entry."
       },
       "./mode": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry exports each function of the entry."
       },
       "./url-path": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry exports each function of the entry."
       }
     }
   }

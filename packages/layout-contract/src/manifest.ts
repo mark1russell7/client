@@ -8741,9 +8741,81 @@ export const manifest: ExportsManifest = {
               },
               {
                 "$ref": "#/$defs/NumberOption"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "function",
+                      "list",
+                      "object",
+                      "strategy"
+                    ]
+                  },
+                  "step": {
+                    "type": "string",
+                    "description": "The step of the strategy, for the type `strategy`. A control lists the strategies of this step of a registry."
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The kinds of strategy that the option takes, for the type `strategy`. Without them, the option takes each kind."
+                  },
+                  "optionsKey": {
+                    "type": "string",
+                    "description": "The key of the option that holds the options of the chosen strategy, for the type `strategy`."
+                  },
+                  "inlineOptions": {
+                    "type": "boolean",
+                    "description": "The value `true` lets a value hold its options: a key, or an object with the fields `strategy`, `options` and `id`. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "optIn": {
+                    "type": "boolean",
+                    "description": "The value `false` leaves out the opt-in strategies, because the option finds only the default set of the engine. This field is for the type `strategy`."
+                  },
+                  "needs": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "For each dimension of `supports`, the value that a chosen strategy must take. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "min": {
+                    "type": "number",
+                    "description": "The smallest number of items, for the type `list`."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "The largest number of items, for the type `list`."
+                  },
+                  "default": {
+                    "description": "The strategy uses this value when the caller and `defaults` give no value."
+                  },
+                  "describe": {
+                    "type": "string",
+                    "description": "One short sentence that tells what the option sets. The site and the documents show it."
+                  },
+                  "noDefault": {
+                    "$ref": "#/$defs/NoDefault",
+                    "description": "This field tells why the option has no default. The catalog of an engine has this field or a `default` on each option."
+                  },
+                  "when": {
+                    "$ref": "#/$defs/ParamWhen",
+                    "description": "The option is active only when an earlier option of the same strategy has one of these values."
+                  }
+                },
+                "required": [
+                  "type",
+                  "describe"
+                ],
+                "additionalProperties": false
               }
             ],
-            "description": "The procedure does not take the members of the type that are not JSON: ValueOption."
+            "description": "The procedure does not take ValueOption.of: it is not JSON."
           }
         },
         "required": [
@@ -8758,6 +8830,9 @@ export const manifest: ExportsManifest = {
           "type": "string"
         }
       },
+      "omitted": [
+        "d.of"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -8996,9 +9071,81 @@ export const manifest: ExportsManifest = {
               },
               {
                 "$ref": "#/$defs/NumberOption"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "function",
+                      "list",
+                      "object",
+                      "strategy"
+                    ]
+                  },
+                  "step": {
+                    "type": "string",
+                    "description": "The step of the strategy, for the type `strategy`. A control lists the strategies of this step of a registry."
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The kinds of strategy that the option takes, for the type `strategy`. Without them, the option takes each kind."
+                  },
+                  "optionsKey": {
+                    "type": "string",
+                    "description": "The key of the option that holds the options of the chosen strategy, for the type `strategy`."
+                  },
+                  "inlineOptions": {
+                    "type": "boolean",
+                    "description": "The value `true` lets a value hold its options: a key, or an object with the fields `strategy`, `options` and `id`. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "optIn": {
+                    "type": "boolean",
+                    "description": "The value `false` leaves out the opt-in strategies, because the option finds only the default set of the engine. This field is for the type `strategy`."
+                  },
+                  "needs": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "For each dimension of `supports`, the value that a chosen strategy must take. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "min": {
+                    "type": "number",
+                    "description": "The smallest number of items, for the type `list`."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "The largest number of items, for the type `list`."
+                  },
+                  "default": {
+                    "description": "The strategy uses this value when the caller and `defaults` give no value."
+                  },
+                  "describe": {
+                    "type": "string",
+                    "description": "One short sentence that tells what the option sets. The site and the documents show it."
+                  },
+                  "noDefault": {
+                    "$ref": "#/$defs/NoDefault",
+                    "description": "This field tells why the option has no default. The catalog of an engine has this field or a `default` on each option."
+                  },
+                  "when": {
+                    "$ref": "#/$defs/ParamWhen",
+                    "description": "The option is active only when an earlier option of the same strategy has one of these values."
+                  }
+                },
+                "required": [
+                  "type",
+                  "describe"
+                ],
+                "additionalProperties": false
               }
             ],
-            "description": "The procedure does not take the members of the type that are not JSON: Omit, ValueOption."
+            "description": "The procedure does not take the members of the type that are not JSON: Omit. The procedure does not take ValueOption.of: it is not JSON."
           }
         },
         "required": [
@@ -9008,6 +9155,9 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {},
+      "omitted": [
+        "declaration.of"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -9498,9 +9648,81 @@ export const manifest: ExportsManifest = {
               },
               {
                 "$ref": "#/$defs/NumberOption"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "function",
+                      "list",
+                      "object",
+                      "strategy"
+                    ]
+                  },
+                  "step": {
+                    "type": "string",
+                    "description": "The step of the strategy, for the type `strategy`. A control lists the strategies of this step of a registry."
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The kinds of strategy that the option takes, for the type `strategy`. Without them, the option takes each kind."
+                  },
+                  "optionsKey": {
+                    "type": "string",
+                    "description": "The key of the option that holds the options of the chosen strategy, for the type `strategy`."
+                  },
+                  "inlineOptions": {
+                    "type": "boolean",
+                    "description": "The value `true` lets a value hold its options: a key, or an object with the fields `strategy`, `options` and `id`. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "optIn": {
+                    "type": "boolean",
+                    "description": "The value `false` leaves out the opt-in strategies, because the option finds only the default set of the engine. This field is for the type `strategy`."
+                  },
+                  "needs": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "For each dimension of `supports`, the value that a chosen strategy must take. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "min": {
+                    "type": "number",
+                    "description": "The smallest number of items, for the type `list`."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "The largest number of items, for the type `list`."
+                  },
+                  "default": {
+                    "description": "The strategy uses this value when the caller and `defaults` give no value."
+                  },
+                  "describe": {
+                    "type": "string",
+                    "description": "One short sentence that tells what the option sets. The site and the documents show it."
+                  },
+                  "noDefault": {
+                    "$ref": "#/$defs/NoDefault",
+                    "description": "This field tells why the option has no default. The catalog of an engine has this field or a `default` on each option."
+                  },
+                  "when": {
+                    "$ref": "#/$defs/ParamWhen",
+                    "description": "The option is active only when an earlier option of the same strategy has one of these values."
+                  }
+                },
+                "required": [
+                  "type",
+                  "describe"
+                ],
+                "additionalProperties": false
               }
             ],
-            "description": "The procedure does not take the members of the type that are not JSON: Omit, ValueOption."
+            "description": "The procedure does not take the members of the type that are not JSON: Omit. The procedure does not take ValueOption.of: it is not JSON."
           }
         },
         "required": [
@@ -9510,6 +9732,9 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {},
+      "omitted": [
+        "declaration.of"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -11287,9 +11512,81 @@ export const manifest: ExportsManifest = {
               },
               {
                 "$ref": "#/$defs/NumberOption"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "function",
+                      "list",
+                      "object",
+                      "strategy"
+                    ]
+                  },
+                  "step": {
+                    "type": "string",
+                    "description": "The step of the strategy, for the type `strategy`. A control lists the strategies of this step of a registry."
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The kinds of strategy that the option takes, for the type `strategy`. Without them, the option takes each kind."
+                  },
+                  "optionsKey": {
+                    "type": "string",
+                    "description": "The key of the option that holds the options of the chosen strategy, for the type `strategy`."
+                  },
+                  "inlineOptions": {
+                    "type": "boolean",
+                    "description": "The value `true` lets a value hold its options: a key, or an object with the fields `strategy`, `options` and `id`. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "optIn": {
+                    "type": "boolean",
+                    "description": "The value `false` leaves out the opt-in strategies, because the option finds only the default set of the engine. This field is for the type `strategy`."
+                  },
+                  "needs": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "For each dimension of `supports`, the value that a chosen strategy must take. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "min": {
+                    "type": "number",
+                    "description": "The smallest number of items, for the type `list`."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "The largest number of items, for the type `list`."
+                  },
+                  "default": {
+                    "description": "The strategy uses this value when the caller and `defaults` give no value."
+                  },
+                  "describe": {
+                    "type": "string",
+                    "description": "One short sentence that tells what the option sets. The site and the documents show it."
+                  },
+                  "noDefault": {
+                    "$ref": "#/$defs/NoDefault",
+                    "description": "This field tells why the option has no default. The catalog of an engine has this field or a `default` on each option."
+                  },
+                  "when": {
+                    "$ref": "#/$defs/ParamWhen",
+                    "description": "The option is active only when an earlier option of the same strategy has one of these values."
+                  }
+                },
+                "required": [
+                  "type",
+                  "describe"
+                ],
+                "additionalProperties": false
               }
             ],
-            "description": "The procedure does not take the members of the type that are not JSON: ValueOption."
+            "description": "The procedure does not take ValueOption.of: it is not JSON."
           }
         },
         "required": [
@@ -11309,6 +11606,9 @@ export const manifest: ExportsManifest = {
           }
         ]
       },
+      "omitted": [
+        "d.of"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -14902,9 +15202,81 @@ export const manifest: ExportsManifest = {
               },
               {
                 "$ref": "#/$defs/NumberOption"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "function",
+                      "list",
+                      "object",
+                      "strategy"
+                    ]
+                  },
+                  "step": {
+                    "type": "string",
+                    "description": "The step of the strategy, for the type `strategy`. A control lists the strategies of this step of a registry."
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The kinds of strategy that the option takes, for the type `strategy`. Without them, the option takes each kind."
+                  },
+                  "optionsKey": {
+                    "type": "string",
+                    "description": "The key of the option that holds the options of the chosen strategy, for the type `strategy`."
+                  },
+                  "inlineOptions": {
+                    "type": "boolean",
+                    "description": "The value `true` lets a value hold its options: a key, or an object with the fields `strategy`, `options` and `id`. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "optIn": {
+                    "type": "boolean",
+                    "description": "The value `false` leaves out the opt-in strategies, because the option finds only the default set of the engine. This field is for the type `strategy`."
+                  },
+                  "needs": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "For each dimension of `supports`, the value that a chosen strategy must take. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "min": {
+                    "type": "number",
+                    "description": "The smallest number of items, for the type `list`."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "The largest number of items, for the type `list`."
+                  },
+                  "default": {
+                    "description": "The strategy uses this value when the caller and `defaults` give no value."
+                  },
+                  "describe": {
+                    "type": "string",
+                    "description": "One short sentence that tells what the option sets. The site and the documents show it."
+                  },
+                  "noDefault": {
+                    "$ref": "#/$defs/NoDefault",
+                    "description": "This field tells why the option has no default. The catalog of an engine has this field or a `default` on each option."
+                  },
+                  "when": {
+                    "$ref": "#/$defs/ParamWhen",
+                    "description": "The option is active only when an earlier option of the same strategy has one of these values."
+                  }
+                },
+                "required": [
+                  "type",
+                  "describe"
+                ],
+                "additionalProperties": false
               }
             ],
-            "description": "The procedure does not take the members of the type that are not JSON: ValueOption."
+            "description": "The procedure does not take ValueOption.of: it is not JSON."
           },
           "options": {
             "$ref": "#/$defs/SweepOptions"
@@ -14919,6 +15291,9 @@ export const manifest: ExportsManifest = {
         "type": "array",
         "items": {}
       },
+      "omitted": [
+        "declaration.of"
+      ],
       "effects": {
         "reads": [],
         "writes": []

@@ -16,17 +16,23 @@ A host registers the procedures with `createRegistry(marketModule)`, or with `im
 
 ## Procedures
 
-The package has 33 procedures in the namespace `market`.
+The package has 33 procedures in the namespace `market`. The other entries of the library have namespaces of their own:
+
+- `market.plan.*` has 4 procedures: the candidates of a buy list, an order in a budget, and a buy plan for a need.
+- `market.supplies.*` has 17 procedures: the catalog checks, the food energy and the water of a buy list, and the cost of a food plan.
+
+Each procedure has these rules:
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. The descriptions come from the doc comments.
 - An output of `undefined` is `null`, as in JSON.
+- A callback is a sub-program: one call of a pure procedure as data. For example, the field `max` of `market.supplies.supplyWants` can call `market.supplies.kitMax`.
 
 No procedure reads or writes a file or the network. The procedure `citedSchema` takes a handle of a schema and gives one.
 
 Thus it reads and writes the handle scope of its caller, and the wrap is not pure.
 
-`marketManifest` gives the names, the schemas and the effects of each procedure.
+`marketManifest`, `marketPlanManifest` and `marketSuppliesManifest` give the names, the schemas and the effects of each procedure.
 
 ## The functions with no procedure
 

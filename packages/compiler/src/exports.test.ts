@@ -117,7 +117,7 @@ describe("generateExportsManifest", () => {
       "above", "add", "adder", "adderLater", "anything", "apply", "big", "brandLength", "bump", "byteSum", "bytesOf", "chain", "choose", "countOf", "counter",
       "dateOf", "deal", "definite", "depth", "distinct", "drain", "draw", "exactly", "findIndex", "first", "firstOf", "flip", "greet", "halves", "identity", "instantOf",
       "keptLater", "keys", "kindOf", "known", "latestOf", "lengthOf", "listOf", "lookup", "maybeCounter", "maybeRoll", "millisecondsOf", "minus", "naturals", "norm", "nothing",
-      "packedSum", "pair", "peek", "pick", "present", "read", "reelOf", "reset", "rolls", "rowsOf", "scale", "sideOf", "sizeOf", "sizes", "sortBy", "squares",
+      "packedSum", "pair", "peek", "pick", "present", "read", "reelOf", "reset", "rolls", "rowsOf", "scale", "sideOf", "sizeOf", "sizes", "sortBy", "spanOf", "squares",
       "stamp", "step", "streamOf", "strict", "sumOf", "tally", "textOrBytes", "timeOf", "toggle", "total", "useHandler", "valueAt", "weight",
     ]);
   });
@@ -159,7 +159,7 @@ describe("generateExportsManifest", () => {
   });
 
   it("counts the classes, the values and the types", () => {
-    expect(manifest.others).toEqual({ classes: ["Counter", "Reel"], values: 1, types: 18 });
+    expect(manifest.others).toEqual({ classes: ["Counter", "Reel"], values: 1, types: 19 });
   });
 
   it("takes the description from the first paragraph of the doc comment, and of each parameter", () => {
@@ -777,6 +777,25 @@ describe("codecs", () => {
     expect(await client.exec(["fixture", "timeOf"], {})).toBe(0);
     // A union with no JSON member stays exempt
     expect(manifest.exempt.find((exemption) => exemption.name === "either")?.reason).toBe("input-not-json");
+  });
+
+  it("keeps a member of a union that is an options object, without its option that is not JSON", async () => {
+    const spanOf = manifest.procedures.find((procedure) => procedure.name === "spanOf")!;
+    expect(spanOf.input).toMatchObject({
+      properties: {
+        plan: {
+          anyOf: [
+            { properties: { every: { type: "number" } } },
+            { properties: { period: { type: "number" } }, required: ["period"], additionalProperties: false },
+          ],
+          description: "The procedure does not take Plan.calendar: it is not JSON.",
+        },
+      },
+    });
+    expect(spanOf.omitted).toEqual(["plan.calendar"]);
+    expect(await client.exec(["fixture", "spanOf"], { plan: { every: 5 } })).toBe(5);
+    expect(await client.exec(["fixture", "spanOf"], { plan: { period: 7 } })).toBe(7);
+    await expect(client.exec(["fixture", "spanOf"], { plan: { period: 7, calendar: null } })).rejects.toThrow();
   });
 
   it("gives bytes the list of their integers from 0 to 255, in an input, an output and a union with a string", async () => {

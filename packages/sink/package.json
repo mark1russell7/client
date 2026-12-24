@@ -88,7 +88,7 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
-    "@mark1russell7/otel-ts": "^0.16.6",
+    "@mark1russell7/otel-ts": "^0.16.9",
     "@procedures/client": "workspace:*",
     "@procedures/http": "workspace:*",
     "zod": "^4.6.5",

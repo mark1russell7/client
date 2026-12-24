@@ -74,6 +74,6 @@
     "@opentelemetry/sdk-trace": "^3.1.1"
   },
   "dependencies": {
-    "@mark1russell7/otel-ts": "^0.16.6"
+    "@mark1russell7/otel-ts": "^0.16.9"
   }
 }

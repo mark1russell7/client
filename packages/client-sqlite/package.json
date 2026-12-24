@@ -81,7 +81,7 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
-    "@mark1russell7/otel-ts": "^0.16.6",
+    "@mark1russell7/otel-ts": "^0.16.9",
     "@mark1russell7/sqlite": "^0.10.1",
     "@mark1russell7/text": "^0.0.49",
     "@opentelemetry/api": "^1.10.0",
