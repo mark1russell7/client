@@ -31,7 +31,8 @@ import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { isBuiltin, type CheckedPackage } from "./check-browser-entries.ts";
-import { publicPackages, type Manifest } from "./lib/workspace.ts";
+import { groupPackages } from "./lib/held-packages.ts";
+import type { Manifest } from "./lib/workspace.ts";
 
 /** One import of a package that an entry reaches: the file (relative to the package) and the import. */
 interface ExternalImport {
@@ -164,14 +165,14 @@ export async function undeclaredImportProblems(packages: readonly CheckedPackage
 }
 
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const packages = publicPackages().map(({ name, path, manifest }) => ({ name, path, manifest }));
+  const packages = groupPackages().map(({ name, path, manifest }) => ({ name, path, manifest }));
   const { problems, entries } = await undeclaredImportProblems(packages);
   // With no entry, the check examined nothing
-  if (entries === 0) problems.push("no entry file: the check expected the entries of the public packages of packages/");
+  if (entries === 0) problems.push("no entry file: the check expected the entries of the public and held packages of packages/");
   if (problems.length > 0) {
     console.error(`${problems.length} problems:\n  ${problems.join("\n  ")}`);
     console.error("Add each package to dependencies, or to peerDependencies when its values cross the API of the package.");
     process.exit(1);
   }
-  console.log(`The ${entries} entries of ${packages.length} public packages import only declared packages.`);
+  console.log(`The ${entries} entries of ${packages.length} public and held packages import only declared packages.`);
 }
