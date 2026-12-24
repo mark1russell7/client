@@ -6,9 +6,8 @@ import { join } from "node:path";
 import { rejects } from "@mark1russell7/rigor-testkit";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatastore } from "../contract/index.js";
-import { folderAdapter } from "../folder/index.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
-import { localFiles } from "./index.js";
+import { folderAdapter, localFiles } from "./index.js";
 
 describe("the local copies of the files of a bucket", () => {
   let root = "";

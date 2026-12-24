@@ -42,6 +42,8 @@ describe("a command of a person", () => {
     for (const text of wrong) expect(await rejects(() => native.read(text, [], 5), text), text).toMatchObject({ code: "BAD_TEXT" });
     expect(await rejects(() => native.write("{", [], 5), "a text with no end")).toMatchObject({ code: "BAD_TEXT" });
     expect(await rejects(() => native.write('{"nothing": 1}', [], 5), "an unknown command")).toMatchObject({ code: 59 });
+    // An error of the store that is not about a write goes to the caller as it is.
+    expect(await rejects(() => native.read(badges([{ $nothing: 1 }]), [], 5), "an unknown stage")).not.toHaveProperty("capability");
   });
 
   it("gives the document of a command that writes, in the relaxed form of Extended JSON", async () => {

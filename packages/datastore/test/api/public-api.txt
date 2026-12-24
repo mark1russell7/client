@@ -600,6 +600,7 @@ pollStrategy: dist/contract/live/reader.d.ts#pollStrategy
 prepareDocumentQuery: dist/document/query.d.ts#prepareDocumentQuery
 readLiveMessage: dist/contract/live/format.d.ts#readLiveMessage
 readLiveQuery: dist/contract/live/reader.d.ts#readLiveQuery
+refusedWrite: dist/contract/refusal.d.ts#refusedWrite
 rowsOfDocument: dist/document/table-rows.d.ts#rowsOfDocument
 storeFaultCode: dist/contract/faults.d.ts#storeFaultCode
 storeFeature: dist/contract/features.d.ts#storeFeature
@@ -685,7 +686,9 @@ withoutCellFile: dist/file-cell/index.d.ts#withoutCellFile
 
 FOLDER_CAPABILITIES: dist/folder/index.d.ts#FOLDER_CAPABILITIES
 FolderAdapterOptions: dist/folder/index.d.ts#FolderAdapterOptions
+type LocalFilesOptions: dist/folder/local.d.ts#LocalFilesOptions
 folderAdapter: dist/folder/index.d.ts#folderAdapter
+localFiles: dist/folder/local.d.ts#localFiles
 
 ## ./graph (dist/graph/index.d.ts): names
 
@@ -1659,7 +1662,7 @@ export declare const FEATURES_WITH_ROWS: readonly FeatureKind[];
 export declare const FEATURE_FORMS: Readonly<Record<FeatureKind, FeatureForm>>;
 
 ### dist/catalog/shapes.d.ts#FEATURE_KINDS
-export declare const FEATURE_KINDS: readonly ["table", "view", "kept-view", "check", "generated", "sequence", "index", "partition", "trigger", "routine"];
+export declare const FEATURE_KINDS: readonly ["table", "view", "kept-view", "check", "generated", "sequence", "index", "partition", "trigger", "routine", "type"];
 
 ### dist/catalog/shapes.d.ts#FEATURE_PARTS
 export declare const FEATURE_PARTS: readonly (keyof FeatureParts)[];
@@ -2428,6 +2431,10 @@ export declare const CAPABILITIES: {
     readonly "feature-routine": {
         readonly group: "feature";
         readonly title: "Keep a function or a procedure";
+    };
+    readonly "feature-type": {
+        readonly group: "feature";
+        readonly title: "Keep a type with its values or its parts";
     };
     readonly "native-read": {
         readonly group: "native";
@@ -3421,6 +3428,9 @@ export interface RowProblem {
 ### dist/contract/refusal.d.ts#isDatastoreRefusal
 export declare function isDatastoreRefusal(error: unknown): boolean;
 
+### dist/contract/refusal.d.ts#refusedWrite
+export declare const refusedWrite: (more?: string) => DatastoreRefusal;
+
 ### dist/contract/search.d.ts#SearchRequest
 export interface SearchRequest {
     readonly table: string;
@@ -4348,6 +4358,15 @@ export interface FolderAdapterOptions {
 
 ### dist/folder/index.d.ts#folderAdapter
 export declare function folderAdapter({ root: folder, chunkBytes, now }: FolderAdapterOptions): Promise<StoreAdapter>;
+
+### dist/folder/local.d.ts#LocalFilesOptions
+export interface LocalFilesOptions {
+    readonly names: readonly string[];
+    readonly folder: string;
+}
+
+### dist/folder/local.d.ts#localFiles
+export declare function localFiles(bucket: Pick<Bucket, "stream">, { names, folder }: LocalFilesOptions): Promise<readonly string[]>;
 
 ### dist/graph/form.d.ts#GraphForm
 export interface GraphForm {
@@ -5917,7 +5936,7 @@ export interface SqlWords {
 export declare const contractLine: (level: CapabilityLine["level"], how: string) => CapabilityLine;
 
 ### dist/sql/capabilities.d.ts#dialectWords
-export declare const dialectWords: ({ features, native }: Pick<SqlDialect, "features" | "native">) => Pick<SqlWords, "without" | "reads">;
+export declare const dialectWords: ({ features, native, rollsBack }: Pick<SqlDialect, "features" | "native" | "rollsBack">) => Pick<SqlWords, "without" | "reads" | "definitions">;
 
 ### dist/sql/capabilities.d.ts#sqlCapabilities
 export declare function sqlCapabilities({ product, values, keys, container, type, feed, totals, definitions, without, reads }: SqlWords): CapabilityList;
