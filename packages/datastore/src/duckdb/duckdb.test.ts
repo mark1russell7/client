@@ -3,17 +3,12 @@
  * refusals. The file `duckdb.contract.test.ts` has the tests with a real DuckDB.
  */
 
-import { mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { rejects } from "@mark1russell7/rigor-testkit";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { folderAdapter } from "../folder/index.js";
-import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
+import { describe, expect, it } from "vitest";
 import { native, read, write, type SqlRecord } from "../sql/index.js";
 import { openDatastore } from "../contract/index.js";
 import { CONTRACT_CATALOG, PEOPLE, TO_CATALOG } from "../testing/fixtures.js";
-import { bucketFiles, DUCKDB_CAPABILITIES, DUCKDB_DIALECT, duckdbAdapter, type DuckdbInstance } from "./index.js";
+import { DUCKDB_CAPABILITIES, DUCKDB_DIALECT, duckdbAdapter, type DuckdbInstance } from "./index.js";
 import { connectionOf } from "./pool.js";
 
 /** This function makes an instance that keeps its statements. `answer` gives the rows of a statement, or an error. */
@@ -117,36 +112,6 @@ describe("the adapter", () => {
     const adapters = await Promise.all([1, 2].map(() => duckdbAdapter({ catalog: CONTRACT_CATALOG, instance })));
     await Promise.all(adapters.map((adapter) => adapter.write([PERSON])));
     expect([active, most]).toEqual([0, 1]);
-  });
-});
-
-describe("the files of a file store", () => {
-  let root = "";
-  beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), "duckdb-files-"));
-  });
-  afterEach(() => rm(root, { recursive: true, force: true }));
-
-  it("get a local path for each file, and a file with no change is not copied again", async () => {
-    const [store, folder] = [join(root, "store"), join(root, "copies")];
-    await Promise.all([mkdir(store), mkdir(folder)]);
-    const files = openDatastore({ catalog: SHAPES_CATALOG, adapter: await folderAdapter({ root: store }) });
-    const papers = files.bucket("papers");
-    const type = "application/vnd.apache.parquet";
-    await papers.put("a [1]*.parquet", Buffer.from("first"), { type });
-    await papers.put("b.parquet", Buffer.from("second"), { type });
-    const names = ["a [1]*.parquet", "b.parquet"];
-    const first = await bucketFiles(papers, { names, folder, format: "parquet", id: "visit" });
-    expect(first).toEqual({ format: "parquet", id: "visit", paths: [expect.stringMatching(/^[^*?[]+\.parquet$/), expect.stringMatching(/\.parquet$/)] });
-    expect(await Promise.all(first.paths.map((path) => readFile(path, "utf8")))).toEqual(["first", "second"]);
-
-    const made = await Promise.all(first.paths.map(async (path) => (await stat(path)).ino));
-    await papers.put("b.parquet", Buffer.from("third"), { type });
-    const next = await bucketFiles(papers, { names, folder, format: "parquet" });
-    expect(await Promise.all(next.paths.map((path) => readFile(path, "utf8")))).toEqual(["first", "third"]);
-    expect([next.paths[0], (await stat(next.paths[0]!)).ino, next.paths[1] === first.paths[1]]).toEqual([first.paths[0], made[0], false]);
-    expect(await rejects(() => bucketFiles(papers, { names: ["none.csv"], folder, format: "csv" }), "a file that is not there")).toMatchObject({ code: "BAD_ROWS", message: expect.stringMatching(/none\.csv/) });
-    await files.close();
   });
 });
 

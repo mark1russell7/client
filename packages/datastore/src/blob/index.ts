@@ -11,6 +11,7 @@ import type { FileBytes } from "./family.js";
 
 export { bucketFamily, checkedNames, type FileBytes } from "./family.js";
 export { fileFromMedia, type MediaReader } from "./from-media.js";
+export { localFiles, type LocalFilesOptions } from "./local.js";
 
 /** The options of `blobFileBytes`. */
 export interface BlobFileBytesOptions {

@@ -717,7 +717,7 @@ const adapter = await duckdbAdapter({
 - The option `files` has the files of a table, by the stored name of the table. The format is `parquet`, `csv` or `json`.
 - A file table is a view on its files, so a query reads the files with no import. A write to it gives the code `READ_ONLY`.
 - Each column of the catalog has its stored name in the files. Without `id`, the id of a row is its number.
-- DuckDB reads paths, and a file store keeps a file in chunks. `bucketFiles(bucket, { names, folder, format })` copies the files of a bucket to a folder, and gives the source of a file table. It copies each version one time.
+- DuckDB reads paths, and a file store keeps a file in chunks. `localFiles(bucket, { names, folder })` of the entry `/blob` copies the files of a bucket to a folder, and gives the paths. It copies each version one time.
 - The core holds the links and the unique values. Thus a table with a key and more than 10,000 rows takes no write.
 - The adapters of one instance write one after the other. One process at a time can open a database file for writes.
 - The adapter has no feed and no features. `DUCKDB_CAPABILITIES` gives the reason of each line.

@@ -12,6 +12,7 @@ import { rejects } from "@mark1russell7/rigor-testkit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { tableOf } from "../../test/capability-table.js";
 import { describeServerStore } from "../../test/server-store.js";
+import { localFiles } from "../blob/index.js";
 import type { Catalog } from "../catalog/records.js";
 import { openDatastore, type Datastore, type StoreAdapter } from "../contract/index.js";
 import { folderAdapter } from "../folder/index.js";
@@ -19,7 +20,7 @@ import type { SqlRecord } from "../sql/index.js";
 import { CONTRACT_CATALOG, PEOPLE, TO_CATALOG } from "../testing/fixtures.js";
 import { describeAdapterContract } from "../testing/index.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
-import { bucketFiles, duckdbAdapter, type DuckdbFiles, type DuckdbInstance } from "./index.js";
+import { duckdbAdapter, type DuckdbFiles, type DuckdbInstance } from "./index.js";
 
 /** An instance that the tests close. */
 type TestInstance = DuckdbInstance & { closeSync(): void };
@@ -118,8 +119,8 @@ describe.runIf(live)("a real DuckDB", () => {
     const files = openDatastore({ catalog: SHAPES_CATALOG, adapter: await folderAdapter({ root: mkdtempSync(join(root, "store-")) }) });
     await files.bucket("papers").put("visits.parquet", readFileSync(made), { type: "application/vnd.apache.parquet" });
     // The file store keeps the chunks of a file, and DuckDB needs a path. Thus the bytes go to a local file first.
-    const source = await bucketFiles(files.bucket("papers"), { names: ["visits.parquet"], folder: copies, format: "parquet", id: "visit" });
-    expect(await sumsOf(await visits(instance, source))).toEqual(sums);
+    const paths = await localFiles(files.bucket("papers"), { names: ["visits.parquet"], folder: copies });
+    expect(await sumsOf(await visits(instance, { format: "parquet", paths, id: "visit" }))).toEqual(sums);
     expect(await ask(instance, "SELECT table_name FROM duckdb_tables() WHERE table_name = 'visits'")).toEqual([]);
     await files.close();
   });

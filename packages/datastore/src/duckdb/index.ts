@@ -36,7 +36,7 @@ import { fileView, type DuckdbFiles } from "./files.js";
 import { connectionOf, type DuckdbInstance } from "./pool.js";
 
 export { DUCKDB_DIALECT } from "./dialect.js";
-export { bucketFiles, type BucketFilesOptions, type DuckdbFiles } from "./files.js";
+export type { DuckdbFiles } from "./files.js";
 export type { DuckdbConnection, DuckdbInstance, DuckdbReader, DuckdbStatement } from "./pool.js";
 
 const NOT_THERE = "DuckDB has no definition of this kind.";
