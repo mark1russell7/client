@@ -38,6 +38,7 @@ const ADAPTERS: readonly AdapterSize[] = [
   { name: "sqlite", family: "sql", files: ["sqlite/index.ts", "sqlite/dialect.ts", "sqlite/refusals.ts"], budget: 1090 },
   { name: "postgres", family: "sql", files: ["postgres/index.ts", "postgres/dialect.ts", "postgres/feed.ts", "postgres/pool.ts"], budget: 2390 },
   { name: "mysql", family: "sql", files: ["mysql/index.ts", "mysql/dialect.ts"], budget: 1540 },
+  { name: "duckdb", family: "sql", files: ["duckdb/index.ts", "duckdb/dialect.ts", "duckdb/files.ts", "duckdb/pool.ts"], budget: 1680 },
 ];
 
 describe("the size of the adapters", () => {
@@ -84,7 +85,7 @@ describe("the size of the adapters", () => {
       .flatMap((file) => [...readFileSync(`${src}${file}`, "utf8").matchAll(/(?<!function )\b(\w+)\(/g)].flatMap(([, name]) => (calls.has(name!) ? [`${file.split(/[\\/]/)[0]} ${calls.get(name!)}`] : [])));
     const known = new Set(ADAPTERS.map(({ name, family }) => `${name} ${family}`));
     expect([...new Set(users)].filter((user) => !known.has(user))).toEqual([]);
-    expect(new Set(users).size).toBe(14);
+    expect(new Set(users).size).toBe(15);
   });
 
   it("does not count a comment, a type or an import, and counts the words of a script", () => {

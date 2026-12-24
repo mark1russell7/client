@@ -3,6 +3,8 @@
  * tests of the entry `@procedures/datastore/testing` prove each line.
  */
 
+import { FEATURE_KINDS } from "../catalog/shapes.js";
+
 /**
  * The levels of a capability.
  *
@@ -16,7 +18,7 @@ export const LEVELS = ["store", "core", "none"] as const;
 export type CapabilityLevel = (typeof LEVELS)[number];
 
 /** The groups of the capabilities. */
-export const CAPABILITY_GROUPS = ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph", "shape"] as const;
+export const CAPABILITY_GROUPS = ["read", "write", "transaction", "live", "speed", "define", "key", "file", "document", "graph", "shape", "feature", "native"] as const;
 
 /** A group of capabilities. */
 export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
@@ -29,6 +31,8 @@ export type CapabilityGroup = (typeof CAPABILITY_GROUPS)[number];
  * - The group `define` has one line for each kind of a change of the definitions. The method `change` of a datastore needs them.
  * - The groups `key`, `file`, `document` and `graph` are for the containers of the shape with the same name.
  * - The group `shape` has one line for each other shape whose records a query reads as rows.
+ * - The group `feature` has one line for each kind of a feature of an SQL store, and one line for an index with a condition.
+ * - The group `native` has the queries in the language of the store.
  */
 export const CAPABILITIES = {
   "filter": { group: "read", title: "Filter, order and limit" },
@@ -98,6 +102,19 @@ export const CAPABILITIES = {
   "event-rows": { group: "shape", title: "Give the events of a log as rows" },
   "time-rows": { group: "shape", title: "Give the values of a series as rows" },
   "type-rows": { group: "shape", title: "Give the objects of a service as rows" },
+  "feature-table": { group: "feature", title: "Keep a table with the words of the store" },
+  "feature-view": { group: "feature", title: "Keep a view in the store" },
+  "feature-kept-view": { group: "feature", title: "Keep a view with its rows" },
+  "feature-check": { group: "feature", title: "Refuse a row with a check" },
+  "feature-generated": { group: "feature", title: "Calculate a column in the store" },
+  "feature-sequence": { group: "feature", title: "Count with a sequence" },
+  "feature-index": { group: "feature", title: "Keep an index with the words of the store" },
+  "feature-partial-index": { group: "feature", title: "Index the rows of a condition" },
+  "feature-partition": { group: "feature", title: "Divide a table into partitions" },
+  "feature-trigger": { group: "feature", title: "Run a trigger at a write" },
+  "feature-routine": { group: "feature", title: "Keep a function or a procedure" },
+  "native-read": { group: "native", title: "Read in the language of the store" },
+  "native-write": { group: "native", title: "Write in the language of the store" },
 } as const;
 
 /** The id of a capability. */
@@ -173,6 +190,10 @@ export const CAPABILITY_NEEDS: Readonly<Partial<Record<CapabilityId, readonly Ca
   "file-feed": ["file-value"],
   ...(Object.fromEntries((["list", "swap", "key", "guard", "index", "search", "expiry", "size", "time"] as const).map((part) => [`document-${part}`, ["document-value"]])) as Partial<Record<CapabilityId, readonly CapabilityId[]>>),
   ...(Object.fromEntries((["ends", "list", "swap", "key", "index"] as const).map((part) => [`graph-${part}`, ["graph-value"]])) as Partial<Record<CapabilityId, readonly CapabilityId[]>>),
+  // A feature is a record of the catalog, and a change writes it. A store that has features has tables.
+  ...(Object.fromEntries(FEATURE_KINDS.map((kind) => [`feature-${kind}`, kind === "table" ? ["commit"] : ["feature-table"]])) as Partial<Record<CapabilityId, readonly CapabilityId[]>>),
+  "feature-partial-index": ["feature-index"],
+  "native-write": ["native-read"],
 };
 
 /** This function gives a capability and each one that it is built on. */

@@ -11,7 +11,11 @@
 
 import { fromBase64, toBase64 } from "./web.js";
 
-const CANONICAL = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+/** A character that is not in the alphabet. One pattern of a full text runs out of stack above some MiB. */
+const NOT_BASE64 = /[^A-Za-z0-9+/]/;
+
+/** This function gives the number of padding characters at the end of a base64 text. */
+const paddingOf = (text: string): number => (text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0);
 
 /** The number of bytes that one call of `String.fromCharCode` gets. It keeps the argument list small. */
 const BLOCK = 0x8000;
@@ -27,7 +31,7 @@ export function encodeBase64(bytes: Uint8Array): string {
 
 /** This function gives the bytes of a canonical base64 text, or undefined for a text that is not canonical. */
 export function decodeBase64(text: string): Uint8Array | undefined {
-  if (!CANONICAL.test(text)) return undefined;
+  if (text.length % 4 !== 0 || NOT_BASE64.test(text.slice(0, text.length - paddingOf(text)))) return undefined;
   const binary = fromBase64(text);
   const bytes = new Uint8Array(binary.length);
   for (let at = 0; at < binary.length; at += 1) bytes[at] = binary.charCodeAt(at);
@@ -37,6 +41,5 @@ export function decodeBase64(text: string): Uint8Array | undefined {
 
 /** This function gives the number of bytes of a canonical base64 text, with no decode. */
 export function base64Size(text: string): number {
-  const padding = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0;
-  return (text.length / 4) * 3 - padding;
+  return (text.length / 4) * 3 - paddingOf(text);
 }

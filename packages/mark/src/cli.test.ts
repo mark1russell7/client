@@ -89,6 +89,7 @@ describe("exit codes (CLI-8)", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(console, "log").mockImplementation(() => {});
     expect(await exitCodeOf(["fs", "exists", "x", "--server"])).toBe(1);
+    // test-ports: the command line refuses the flag before a server starts
     expect(await exitCodeOf(["fs", "exists", "x", "--port", "4000"])).toBe(1);
     expect(await exitCodeOf(["fs", "exists", "x", "--events", "orders.*"])).toBe(1);
     expect(await exitCodeOf(["fs", "exists", "x", "--allowed-host", "box.lan"])).toBe(1);

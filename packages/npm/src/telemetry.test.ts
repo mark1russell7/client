@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry } from "@procedures/client";
@@ -38,7 +39,7 @@ describeCallTelemetry(
     name: "@procedures/npm",
     registry: createRegistry(shell.module, npmModule),
     capture: captureTelemetry(),
-    contextManager: new AsyncLocalStorageContextManager(),
+    registerContext: () => void context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable()),
     commandScope: CLI_TOOL_SCOPE,
     cases: [
       { path: ["npm", "view"], input: { package: SECRET }, commands: ["npm"], secret: SECRET, output: (output) => expect(output).toMatchObject({ success: true }) },

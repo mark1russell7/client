@@ -56,6 +56,7 @@ describe("spawnMarkServer (CLI-27)", () => {
     const spawned = start.spawnMarkServer({ port: 3100, host: "127.0.0.1", idleTimeoutMs: 600_000, fsRoot: "/work/root", spawner });
     expect(calls).toHaveLength(1);
     const [call] = calls;
+    // test-ports: a fake spawner takes the arguments, and no process starts
     expect(call!.args.slice(-9)).toEqual(["--fs-root", "/work/root", "--server", "--port", "3100", "--host", "127.0.0.1", "--idle-timeout", "600000"]);
     expect(call!.options).toMatchObject({ detached: true, windowsHide: true, cwd: process.cwd() });
     expect(state.unrefs).toBe(1);
@@ -73,6 +74,7 @@ describe("spawnMarkServer (CLI-27)", () => {
     const args = calls[0]!.args;
     expect(args).not.toContain("--idle-timeout");
     expect(args).not.toContain("--fs-root");
+    // test-ports: a fake spawner takes the arguments, and no process starts
     expect(args.slice(-7)).toEqual(["--server", "--port", "3101", "--host", "127.0.0.1", "--transport", "both"]);
   });
 
@@ -84,6 +86,7 @@ describe("spawnMarkServer (CLI-27)", () => {
       const spawned = start.spawnMarkServer({ port: 3102, host: "127.0.0.1", spawner });
       expect(spawned.command).toBe("mark");
       expect(calls[0]!.command).toBe("mark");
+      // test-ports: a fake spawner takes the arguments, and no process starts
       expect(calls[0]!.args).toEqual(["--server", "--port", "3102", "--host", "127.0.0.1"]);
       expect(calls[0]!.options.cwd).toBe(empty);
       expect(spawned.logFile).toBe(join(home, ".mark", "server.log"));

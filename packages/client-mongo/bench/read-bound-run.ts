@@ -23,7 +23,7 @@ const other = base === "before" ? "after" : "before";
 const SHARE = "semaphore(poolShare(db, CHANGE_READ_DIVISOR))";
 const source = readFileSync(new URL("../src/storage/document-storage.ts", import.meta.url), "utf8");
 if (source.split(SHARE).length !== 2) throw new RangeError(`the source does not have this text one time: ${SHARE}`);
-for (const size of SHARE_SIZES) writeFileSync(new URL(`../src/storage/document-storage.share${String(size)}.ts`, import.meta.url), source.replace(SHARE, `semaphore(${String(size)})`));
+for (const size of SHARE_SIZES) writeFileSync(new URL(`../src/storage/document-storage.share${String(size)}.ts`, import.meta.url), source.replace(SHARE, () => `semaphore(${String(size)})`));
 
 const counts = `${values.out}.counts.jsonl`;
 mkdirSync(dirname(values.out), { recursive: true });

@@ -65,11 +65,21 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/trees/base" "$base"
           git worktree add --detach "$RUNNER_TEMP/trees/head" "$head"
       # The same packages as the paired bench: @procedures/client and @procedures/collections.
-      - name: Install and build each tree
+      - name: Install the base tree
+        uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        with:
+          args: --frozen-lockfile --filter "@procedures/client..." --filter "@procedures/collections..."
+          working-directory: ${{ runner.temp }}/trees/base
+      - name: Install the head tree
+        uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        with:
+          args: --frozen-lockfile --filter "@procedures/client..." --filter "@procedures/collections..."
+          working-directory: ${{ runner.temp }}/trees/head
+      - name: Build each tree
         run: |
           for tree in base head; do
             echo "::group::$tree"
-            (cd "$RUNNER_TEMP/trees/$tree" && pnpm install --frozen-lockfile --filter "@procedures/client..." --filter "@procedures/collections..." && pnpm --filter "@procedures/client..." --filter "@procedures/collections..." run build)
+            (cd "$RUNNER_TEMP/trees/$tree" && pnpm --filter "@procedures/client..." --filter "@procedures/collections..." run build)
             echo "::endgroup::"
           done
       - name: The profile

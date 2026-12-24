@@ -194,8 +194,8 @@ export function finishInCore(columns: readonly QueryColumn[], { query, fields, r
   return { ok: true, columns, rows: done.rows.map((row) => Object.fromEntries(result.map(([name, source]) => [name, row[source] ?? null]))) };
 }
 
-/** The words of a line of a query over keys. */
-const OVER_KEYS = { level: "core", how: "The core reads the keys and evaluates the query.", evidence: "contract" } as const;
+/** The words of a line of a query over the keys or the rows of a container. */
+const OVER_CONTAINER = { level: "core", how: "The core reads the container and evaluates the query.", evidence: "contract" } as const;
 
 /** This function makes the refusal of a call that needs a capability with the level `none`. */
 export const noCapability = (capability: CapabilityId, capabilities: CapabilityList): DatastoreRefusal => new DatastoreRefusal("NO_CAPABILITY", `The store cannot do this: ${capability}. ${capabilities[capability].how}`, { capability });
@@ -207,8 +207,8 @@ export function sourceNeeds(tables: readonly TableView[]): readonly CapabilityId
 }
 
 /**
- * This function plans a good query for the capability list of a store. A query that reads a container of keys is for the
- * core, and it needs the list of the keys only.
+ * This function plans a good query for the capability list of a store. A query that reads a container is for the core,
+ * because the store has no table for its rows. So a store that keeps no tables answers it too.
  *
  * @throws DatastoreRefusal with the code `NO_CAPABILITY` when no program does a step
  */
@@ -216,11 +216,9 @@ export function planQuery(prepared: PreparedQuery, lines: CapabilityList): Query
   const { query } = prepared;
   const tables = prepared.tables.map(([, table]) => table);
   for (const capability of sourceNeeds(tables)) if (lines[capability].level === "none") throw noCapability(capability, lines);
-  const readsKeys = tables.some(({ container }) => container !== undefined);
-  const capabilities: CapabilityList = readsKeys ? { ...lines, filter: OVER_KEYS, totals: OVER_KEYS, link: OVER_KEYS } : lines;
-  // The store has no table for the rows that a container gives, so the core does the steps.
-  const hasSource = tables.some(({ source }) => source !== undefined);
-  const levelOf = (capability: CapabilityId): CapabilityLevel => (hasSource && capabilities[capability].level === "store" ? "core" : capabilities[capability].level);
+  const readsContainer = tables.some(({ container, source }) => container !== undefined || source !== undefined);
+  const capabilities: CapabilityList = readsContainer ? { ...lines, filter: OVER_CONTAINER, totals: OVER_CONTAINER, link: OVER_CONTAINER } : lines;
+  const levelOf = (capability: CapabilityId): CapabilityLevel => capabilities[capability].level;
   const work = (Object.keys(STEP_CAPABILITIES) as WorkStep[]).filter((step) => (step === "joins" ? Boolean(query.joins?.length) : step === "order" ? Boolean(query.order?.length) : query[step] !== undefined));
   for (const step of work) {
     const capability = STEP_CAPABILITIES[step];

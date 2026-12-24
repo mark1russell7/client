@@ -12,13 +12,14 @@ import { MARIADB_CAPABILITIES, MARIADB_DIALECT, MYSQL_CAPABILITIES, MYSQL_DIALEC
 const STRICT = "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION";
 
 /** This function makes a pool that keeps its statements. `fail` can throw before a statement. */
-function fakePool({ version = "8.4.3", mode = STRICT, fail = () => undefined }: { readonly version?: string; readonly mode?: string; readonly fail?: (sql: string) => void } = {}) {
+function fakePool({ version = "8.4.3", mode = STRICT, fail = () => undefined, answers = {} }: { readonly version?: string; readonly mode?: string; readonly fail?: (sql: string) => void; readonly answers?: Readonly<Record<string, object>> } = {}) {
   const queries: string[] = [];
   const executed: (readonly [string, readonly unknown[]])[] = [];
   const ends: string[] = [];
   /** This function gives the answer to a statement. A frame gets its lock. */
   const answer = (sql: string): readonly [unknown, unknown] => {
     fail(sql);
+    if (answers[sql] !== undefined) return [answers[sql], undefined];
     if (sql.startsWith("SELECT VERSION()")) return [[{ version, mode }], []];
     if (sql.startsWith("SELECT GET_LOCK")) return [[{ locked: 1 }], []];
     return sql.startsWith("SELECT") ? [[], []] : [{ affectedRows: 1 }, undefined];
@@ -75,6 +76,15 @@ describe("the adapter", () => {
     expect(queries.slice(0, 2)).toEqual(["SET TRANSACTION ISOLATION LEVEL REPEATABLE READ", "START TRANSACTION"]);
     expect(queries.at(-1)).toBe("COMMIT");
     expect(executed.some(([sql, values]) => sql.startsWith("INSERT INTO `s-people`") && values.includes("p1"))).toBe(true);
+    await adapter.close();
+  });
+
+  it("sends the text of a person as one prepared statement, and a result with no count changed nothing", async () => {
+    const { pool, queries, executed } = fakePool({ answers: { "UPDATE a": {}, "UPDATE b": { affectedRows: 3 } } });
+    const adapter = await mysqlAdapter({ catalog: CONTRACT_CATALOG, pool });
+    queries.length = 0;
+    expect([await adapter.native!.write("UPDATE a", [], 11), await adapter.native!.write("UPDATE b", [], 11)]).toEqual([{ rows: [], changes: 0 }, { rows: [], changes: 3 }]);
+    expect([executed, queries]).toEqual([[["UPDATE a", []], ["UPDATE b", []]], ["BEGIN", "COMMIT", "BEGIN", "COMMIT"]]);
     await adapter.close();
   });
 
@@ -164,11 +174,11 @@ describe("the dialects", () => {
     expect(MYSQL_DIALECT.faultOf(undefined)).toBeUndefined();
   });
 
-  it("have the same data, but for the name, the collation, the JSON column and the index of a long text", () => {
+  it("have the same data, but for the name, the collation, the JSON column, the features and the index of a long text", () => {
     /** The data of a dialect, with the result of each function that a product can change. */
     const facts = (dialect: SqlDialect): Record<string, unknown> => ({ ...(JSON.parse(JSON.stringify(dialect)) as object), unique: dialect.uniquePart("x", "text"), uniqueId: dialect.uniquePart("x", "id"), typed: dialect.expressions.typed("?", "text") });
     const [mysql, maria] = [facts(MYSQL_DIALECT), facts(MARIADB_DIALECT)];
-    expect(Object.keys(mysql).filter((key) => JSON.stringify(mysql[key]) !== JSON.stringify(maria[key]))).toEqual(["system", "types", "tableOptions", "state", "unique", "typed"]);
+    expect(Object.keys(mysql).filter((key) => JSON.stringify(mysql[key]) !== JSON.stringify(maria[key]))).toEqual(["system", "types", "tableOptions", "state", "features", "unique", "typed"]);
   });
 
   it("give each cell a new form for a change of its type", () => {

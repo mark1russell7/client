@@ -1,0 +1,82 @@
+{
+  "homes": {
+    "@mark1russell7/conventions": {
+      "callPermissionsRule": {
+        "kind": "object-output",
+        "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
+      },
+      "createContext": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method gitFiles. JSON cannot carry it."
+      },
+      "defaultOptions": {
+        "kind": "object-input",
+        "reason": "The input rule is an object with the method check. JSON cannot carry it."
+      },
+      "githubFetch": {
+        "item": "address-inputs",
+        "reason": "It downloads each address of its input, and an address can name a private host of the network of the host. The procedures of @procedures/http download a text from the hosts of an allowlist."
+      },
+      "globToRegExp": {
+        "kind": "object-output",
+        "reason": "The result holds a RegExp. JSON cannot carry it."
+      },
+      "installHook": {
+        "kind": "callback",
+        "reason": "It needs a function in the input io.stdout. It has an effect, so a call as data cannot give it."
+      },
+      "npmLookup": {
+        "item": "address-inputs",
+        "reason": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host. The procedures of @procedures/npm read the registry."
+      },
+      "parseConfig": {
+        "kind": "object-input",
+        "reason": "The input rules is an object with the method check. JSON cannot carry it."
+      },
+      "parseRuleConfig": {
+        "kind": "object-input",
+        "reason": "The input rule is an object with the method check. JSON cannot carry it."
+      },
+      "prePush": {
+        "kind": "callback",
+        "reason": "It needs a function in the input io.stderr. It has an effect, so a call as data cannot give it."
+      },
+      "publishedMinorRule": {
+        "kind": "object-output",
+        "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
+      },
+      "runCli": {
+        "kind": "callback",
+        "reason": "It needs a function in the input io.stdout. It has an effect, so a call as data cannot give it."
+      },
+      "runGit": {
+        "item": "program-argument-inputs",
+        "reason": "It starts git with each argument of its input, and an option of git can start another program. The procedures of @procedures/git give the reads of git with typed inputs."
+      },
+      "runGitShow": {
+        "item": "program-argument-inputs",
+        "reason": "It gives a name of its input to git show as an argument, and the option --output of git writes a file. The procedures of @procedures/git give the reads of git with typed inputs."
+      },
+      "runPrePushArgs": {
+        "kind": "callback",
+        "reason": "It needs a function in the input io.stderr. It has an effect, so a call as data cannot give it."
+      },
+      "sharedDocsRule": {
+        "kind": "object-output",
+        "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
+      },
+      "showFiles": {
+        "kind": "object-input",
+        "reason": "The input context is an object with the method git. JSON cannot carry it."
+      },
+      "signaturesOf": {
+        "kind": "object-output",
+        "reason": "The result holds a RegExp in the field pattern. JSON cannot carry it."
+      },
+      "unreleasedChangeRule": {
+        "kind": "object-output",
+        "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
+      }
+    }
+  }
+}

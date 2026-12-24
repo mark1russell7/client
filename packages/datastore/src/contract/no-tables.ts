@@ -2,12 +2,12 @@
 
 import type { StoreAdapter, StoreCollection } from "./adapter.js";
 import { CAPABILITIES, CAPABILITY_IDS, type CapabilityId, type CapabilityLine, type CapabilityList } from "./capabilities.js";
-import { NO_CALL, TABLES_ONLY } from "./definition-lines.js";
+import { NO_CALL, NO_SQL, TABLES_ONLY } from "./definition-lines.js";
 import { DatastoreRefusal } from "./refusal.js";
 
 const NO_TABLES = "The adapter keeps no tables.";
 
-const WORDS: Partial<Readonly<Record<CapabilityId, CapabilityLine>>> = { ...NO_CALL, ...TABLES_ONLY };
+const WORDS: Partial<Readonly<Record<CapabilityId, CapabilityLine>>> = { ...NO_CALL, ...TABLES_ONLY, ...NO_SQL };
 
 /** This function gives the full capability list of a store with no tables, from the lines of its keys or its files. */
 export function listWithoutTables(own: Partial<CapabilityList>): CapabilityList {

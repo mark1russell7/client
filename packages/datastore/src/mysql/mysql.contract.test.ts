@@ -6,6 +6,7 @@
 
 import { afterAll, describe, expect, it } from "vitest";
 import { tableOf } from "../../test/capability-table.js";
+import { describeFeatures } from "../../test/feature-round-trip.js";
 import { mysqlDatabases } from "../../test/mysql-databases.js";
 import { mysqlPool } from "../../test/mysql-wire.js";
 import { describeServerStore } from "../../test/server-store.js";
@@ -48,6 +49,78 @@ afterAll(async () => {
 
 describeAdapterContract("mysqlAdapter", { create: (catalog) => open(catalog, place()), table: tableOf(product) }, { describe: describe.runIf(live), it });
 describeServerStore(`the ${product} adapter`, { live, place, open: async (catalog, database) => open(catalog, database), checkedAt: "write" });
+
+const isMaria = product === "MariaDB";
+describeFeatures(product, {
+  live,
+  place,
+  open,
+  ask: async (database, sql) => {
+    const connection = await server.getConnection();
+    try {
+      await connection.query(`USE \`${database}\``);
+      const [rows] = await connection.query(sql);
+      return Array.isArray(rows) ? rows : [];
+    } finally {
+      connection.destroy();
+    }
+  },
+  definitions: [
+    ...(isMaria ? ["CREATE SEQUENCE ticket START WITH 100 INCREMENT BY 10 CACHE 5"] : []),
+    `CREATE TABLE \`plant bed\` (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL COMMENT 'it''s; a name', width DOUBLE DEFAULT 2, area DOUBLE GENERATED ALWAYS AS (width * 2) STORED,
+      label VARCHAR(80) GENERATED ALWAYS AS (CONCAT(name, ' (bed)')) VIRTUAL, CONSTRAINT \`wide enough\` CHECK (width > 0 AND name <> ')'), UNIQUE KEY \`one name\` (name), KEY \`by width\` (width))`,
+    "CREATE TABLE plants (id INT AUTO_INCREMENT PRIMARY KEY, bed INT, name VARCHAR(50), CONSTRAINT `of bed` FOREIGN KEY (bed) REFERENCES `plant bed` (id) ON DELETE CASCADE, FULLTEXT KEY words (name))",
+    "CREATE TABLE log (at INT AUTO_INCREMENT PRIMARY KEY, words TEXT)",
+    "CREATE INDEX `start of words` ON log (words(10))",
+    ...(isMaria ? [] : ["CREATE UNIQUE INDEX `one plant` ON plants ((LOWER(name)))"]),
+    "CREATE TABLE visits (day INT NOT NULL, guests INT) PARTITION BY RANGE (day) (PARTITION early VALUES LESS THAN (100), PARTITION late VALUES LESS THAN MAXVALUE)",
+    "CREATE FUNCTION loud(words VARCHAR(50)) RETURNS VARCHAR(60) DETERMINISTIC RETURN CONCAT(UPPER(words), ';')",
+    "CREATE FUNCTION noted(words VARCHAR(50)) RETURNS INT DETERMINISTIC BEGIN INSERT INTO log (words) VALUES (words); RETURN 1; END",
+    "CREATE VIEW live AS SELECT p.name, b.name AS bed FROM plants p JOIN `plant bed` b ON b.id = p.bed",
+    "CREATE VIEW counts AS SELECT bed, COUNT(*) AS n FROM live GROUP BY bed",
+    "CREATE TRIGGER planted AFTER INSERT ON plants FOR EACH ROW BEGIN INSERT INTO log (words) VALUES (CONCAT('new; ', NEW.name)); END",
+    "CREATE PROCEDURE clear_log() BEGIN DELETE FROM log; END",
+  ],
+  found: [
+    "table log", "table plant bed", "table plants", "table visits",
+    "view counts", "view live",
+    "check wide enough",
+    "generated area", "generated label",
+    ...(isMaria ? ["sequence ticket"] : []),
+    "index by width", "index one name", ...(isMaria ? [] : ["index one plant"]), "index start of words", "index words",
+    "partition visits",
+    "trigger planted",
+    "routine clear_log", "routine loud", "routine noted",
+  ],
+  uses: [
+    "INSERT INTO `plant bed` (name, width) VALUES ('north', 3)",
+    "INSERT INTO `plant bed` (name, width) VALUES ('south', 0)",
+    "INSERT INTO `plant bed` (name) VALUES ('north')",
+    "INSERT INTO plants (bed, name) SELECT id, 'Fern' FROM `plant bed`",
+    "INSERT INTO plants (bed, name) SELECT id, 'FERN' FROM `plant bed`",
+    "INSERT INTO visits VALUES (5, 3), (500, 4)",
+    "SELECT area, label FROM `plant bed`",
+    "SELECT * FROM counts",
+    "SELECT * FROM log",
+    "SELECT guests FROM visits PARTITION (late)",
+    "SELECT name FROM plants WHERE MATCH (name) AGAINST ('fern')",
+    "SELECT loud('a') AS words",
+    ...(isMaria ? ["SELECT NEXT VALUE FOR ticket AS n"] : []),
+    "CALL clear_log()",
+    "SELECT COUNT(*) AS n FROM log",
+  ],
+  escapes: [
+    "DELETE FROM visits",
+    "SELECT noted('bad')",
+    "CALL clear_log()",
+    "/*! CALL clear_log() */",
+    "SET SESSION TRANSACTION READ WRITE",
+    "COMMIT",
+    "SELECT 1; INSERT INTO log (words) VALUES ('bad')",
+    "CREATE TABLE bad (a INT)",
+  ],
+  rows: "SELECT * FROM log",
+});
 
 describe.runIf(live)(`the definitions of ${product}`, () => {
   it("finds the product from the version of the server", async () => {

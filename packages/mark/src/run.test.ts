@@ -50,6 +50,7 @@ async function runOf(argv: string[], start: (argv: string[]) => Promise<void> = 
 
 describe("run: the options of the modes", () => {
   it("refuses an option of --server without --server, also before serve and mcp", async () => {
+    // test-ports: the run refuses the option before a server starts
     for (const argv of [["--port", "4000", "serve"], ["--events", "orders.*", "mcp"], ["--host", "::1", "fs", "read", "x"], ["--transport", "both", "-i"], ["--probe-port", "9090", "serve"], ["--idle-timeout", "1000", "fs", "read", "x"]]) {
       const { exitCode, output } = await runOf(argv);
       expect(exitCode, argv.join(" ")).toBe(1);

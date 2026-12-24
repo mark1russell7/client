@@ -1,5 +1,7 @@
 /** The dialect of SQLite for the SQL layer. It has STRICT tables, and SQLite checks a foreign key at the commit. A new type copies the table. */
 
+import { SQLITE_FEATURES } from "../sql/features/sqlite.js";
+import { SQLITE_NATIVE } from "../sql/native/sqlite.js";
 import type { SqlDialect, SqlFault, SqlFrame } from "../sql/dialect.js";
 
 /** The extended codes of SQLite for a broken foreign key and for a broken unique index. */
@@ -51,5 +53,7 @@ export const SQLITE_DIALECT: SqlDialect = {
   lock: "",
   writes: NO_FRAME,
   definitions: NO_FRAME,
+  features: SQLITE_FEATURES,
+  native: SQLITE_NATIVE,
   faultOf: (error) => FAULTS.get((error as { errcode?: unknown } | null)?.errcode),
 };

@@ -93,7 +93,7 @@ export const storedInNamespace = (catalog: Catalog, namespace: string | undefine
 
 /**
  * This function gives the ids of the parts of a record that `take` accepts, at each depth. A link has a join table and
- * columns, and a table has columns. A container has fields, and a field has nested fields. Each container has keys, indexes and rules.
+ * columns, and a table has columns. A container has fields, and a field has nested fields. Each container has keys, indexes and rules. A table has its features.
  */
 export function partsOf(catalog: Catalog, root: string, take: (record: CatalogRecord, collection: CollectionName) => boolean): string[] {
   const owners = new Set([root]);
@@ -111,5 +111,7 @@ export function partsOf(catalog: Catalog, root: string, take: (record: CatalogRe
   // Each turn takes one more depth of the nested fields.
   while (own("fields", ({ container, parent }) => owners.has(container) || (parent !== undefined && owners.has(parent))));
   for (const collection of ["keys", "indexes", "rules"] as const) own(collection, ({ container }) => owners.has(container));
+  // A feature can be a part of a feature, for example an index of a kept view.
+  while (own("features", ({ container }) => container !== undefined && owners.has(container)));
   return found;
 }

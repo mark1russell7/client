@@ -1,7 +1,7 @@
 /** The form of a typed change of a catalog. The schema of it is `SchemaChangeSchema`, and `applyChanges` applies it. */
 
 import type { CatalogRecord, ColumnRecord, DeleteRule, LinkRecord, ONE_CARDINALITIES, ShapeLists, Side, Stamp, TableRecord } from "./records.js";
-import { CONTAINER_SETTINGS, type ContainerSettings, type ShapeCollection, type ShapeRecords } from "./shapes.js";
+import { CONTAINER_SETTINGS, FEATURE_PARTS, type ContainerSettings, type FeatureParts, type ShapeCollection, type ShapeRecords } from "./shapes.js";
 
 /** A change with the person and the time of it. A new record keeps the stamp in `by` and `at`, and a changed record in `changed`. */
 export interface Stamped {
@@ -35,6 +35,7 @@ interface EditFields {
   readonly indexes: "fields" | "kind" | "model";
   readonly rules: "field" | "schema";
   readonly relations: "via" | "cardinality";
+  readonly features: "text" | keyof FeatureParts;
 }
 
 /** A collection whose records have a field that `edit-record` can write. */
@@ -51,6 +52,7 @@ export const EDIT_FIELDS: { readonly [K in EditCollection]: readonly EditField<K
   indexes: ["fields", "kind", "model"],
   rules: ["field", "schema"],
   relations: ["via", "cardinality"],
+  features: ["text", ...FEATURE_PARTS],
 };
 
 /** A new record of a collection. The change gives it its stored name and its stamps. A field with no `order` is the last one of its parent. */

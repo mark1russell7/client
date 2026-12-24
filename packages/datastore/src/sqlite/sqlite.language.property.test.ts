@@ -3,7 +3,8 @@
  *
  * - Each query gives the rows of the memory adapter, for each split of its steps between SQLite and the core.
  * - A file that follows a walk of changes of its catalog has the rows of the memory adapter, and the tables of a new file.
- *   A change that needs a capability with the level `none` in SQLite gives a refusal, and it changes nothing.
+ *   A change that needs a capability with the level `none` in SQLite gives a refusal, and it changes nothing. A change of a
+ *   feature that SQLite has gives a refusal too, because this host gives no right to it.
  *
  * The seeds come from `rigor-generators`, so each run checks the same cases.
  */
@@ -91,6 +92,7 @@ describe("a live file that follows a walk of changes", () => {
 
   it("has the rows of the memory adapter after each change, and the tables of a new file at the end", async () => {
     let changed = 0;
+    let heldByStore = 0;
     const refused = new Set<string>();
     await fc.assert(
       fc.asyncProperty(cases, steps, changeSteps, async (catalog, plan, list) => {
@@ -104,18 +106,25 @@ describe("a live file that follows a walk of changes", () => {
           for (const step of plan) expect(await stepOn(sqlite, catalog, step)).toBe(await stepOn(memory, catalog, step));
           for (const [n, step] of list.entries()) {
             const change = changeOf(now, step, n);
-            const result = await sqlite.change([change]).catch((error: unknown) => (error instanceof DatastoreRefusal ? error : Promise.reject(error)));
+            const answerOf = (dryRun: boolean) => sqlite.change([change], { dryRun }).catch((error: unknown) => (error instanceof DatastoreRefusal ? error : Promise.reject(error)));
+            const dry = await answerOf(true);
+            const result = await answerOf(false);
             if (result instanceof DatastoreRefusal) {
               // The list of the adapter tells each refusal before the change, and a refusal changes nothing
-              expect(result, `the refusal of ${JSON.stringify(change)}`).toMatchObject({ code: "NO_CAPABILITY" });
-              expect(adapter.capabilities[result.capability!].level).toBe("none");
+              const isMissing = adapter.capabilities[result.capability!].level === "none";
+              expect(result, `the refusal of ${JSON.stringify(change)}`).toMatchObject(isMissing ? { code: "NO_CAPABILITY" } : { code: "NO_RIGHT", capability: expect.stringMatching(/^feature-/) });
+              expect(dry, `the dry run of ${JSON.stringify(change)}`).toMatchObject({ code: result.code, capability: result.capability });
               expect(sqlite.catalog).toEqual(now);
               expect(await contents(sqlite, now), `the rows after the refusal of ${JSON.stringify(change)}`).toEqual(await contents(memory, now));
               refused.add(result.capability!);
               continue;
             }
             const expected = await memory.change([change]);
-            expect(result, `the result of ${JSON.stringify(change)}`).toEqual(expected);
+            expect(dry, `the dry run of ${JSON.stringify(change)}`).toEqual(expected);
+            // SQLite holds the unique values and the links, so a commit has its words. The dry run has the rows.
+            const isOfStore = !expected.ok && expected.rows !== undefined && expected.rows.every(({ capability }) => capability === "unique" || capability === "keys");
+            expect(result, `the result of ${JSON.stringify(change)}`).toEqual(isOfStore ? { ok: false, problems: [expect.stringMatching(/^A row (?:of the store )?breaks a /)] } : expected);
+            if (isOfStore) heldByStore += 1;
             if (!expected.ok) continue;
             now = expected.catalog;
             changed += 1;
@@ -134,9 +143,10 @@ describe("a live file that follows a walk of changes", () => {
           rmSync(folder, { recursive: true, force: true });
         }
       }),
-      { seed: seedOf("datastore: a live file follows its catalog"), numRuns: 40 },
+      { seed: seedOf("datastore: a live file follows its catalog"), numRuns: 160 },
     );
     expect(changed).toBeGreaterThan(40);
-    expect([...refused].sort()).toEqual(["define-namespace", "event-rows", "graph-value", "index", "time-rows"]);
+    expect(heldByStore).toBeGreaterThan(0);
+    expect([...refused].sort()).toEqual(["define-namespace", "document-value", "event-rows", "feature-generated", "feature-index", "feature-kept-view", "feature-partition", "feature-routine", "feature-sequence", "feature-table", "feature-trigger", "feature-view", "file-value", "graph-value", "index", "time-rows", "type-rows"]);
   });
 });

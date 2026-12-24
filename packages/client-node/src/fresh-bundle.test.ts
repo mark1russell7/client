@@ -77,8 +77,8 @@ const QUIET_ENTRY = [
   "",
 ].join("\n");
 
-function makeProject(entrySource: string = CLI_ENTRY): Project {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "fresh-bundle-")));
+function makeProject(entrySource: string = CLI_ENTRY, prefix = "fresh-bundle-"): Project {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   mkdirSync(join(dir, "src"));
   const entry = join(dir, "src", "entry.ts");
   const dep = join(dir, "src", "dep.ts");
@@ -153,6 +153,17 @@ describe("build and freshEntry", SLOW, () => {
     // The hashbang stays on the first line, and the entry has its own import.meta.url.
     expect(bundle.startsWith("#!/usr/bin/env node\n")).toBe(true);
     expect(bundle).toContain(JSON.stringify(pathToFileURL(project.entry).href));
+  });
+
+  it("keeps the path of a source whose folder has a pattern of a replacement text", async () => {
+    const other = makeProject(CLI_ENTRY, "fresh-$&-bundle-");
+    try {
+      await build(specOf(other));
+      const bundle = readFileSync(freshEntry(specOf(other)) ?? "", "utf8");
+      expect(bundle).toContain(JSON.stringify(other.entry));
+    } finally {
+      rmSync(other.dir, { recursive: true, force: true });
+    }
   });
 
   it("makes the same build again from the same files", async () => {

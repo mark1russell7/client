@@ -1,0 +1,272 @@
+{
+  "home": "@mark1russell7/site-pages",
+  "entry": ".",
+  "namespace": [
+    "sitePages"
+  ],
+  "manifest": "src/manifest.ts",
+  "overlay": {
+    "effects": {
+      "reads": [],
+      "writes": []
+    },
+    "functions": {
+      "build": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process",
+            "network",
+            "clock"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its folders are fields of the input options, so the root cannot examine them"
+        }
+      },
+      "readReleases": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process",
+            "network",
+            "clock"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its folders are fields of the input options, so the root cannot examine them"
+        }
+      },
+      "readStatusBoard": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process",
+            "network",
+            "clock"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its folders are fields of the input options, so the root cannot examine them"
+        }
+      },
+      "buildStatusBoard": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": []
+        }
+      },
+      "renderDataStamp": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": []
+        }
+      },
+      "releaseReading": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": []
+        }
+      },
+      "kpiFile": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": []
+        }
+      },
+      "kpiProblems": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": []
+        }
+      },
+      "readKpi": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": []
+        }
+      },
+      "writeKpi": {
+        "effects": {
+          "reads": [
+            "clock"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "out"
+          ]
+        }
+      },
+      "gitTagDates": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "repoDir"
+          ]
+        }
+      },
+      "headCommit": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "repoDir"
+          ]
+        }
+      },
+      "isShallow": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "repoDir"
+          ]
+        }
+      },
+      "originRepository": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "repoDir"
+          ]
+        }
+      },
+      "headingDate": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "cwd": "repoDir",
+          "names": [
+            "file"
+          ]
+        }
+      },
+      "versionCommitTime": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "cwd": "repoDir",
+          "names": [
+            "file"
+          ]
+        }
+      },
+      "readChangelogFrom": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "paths": [
+            "repoDir"
+          ]
+        }
+      },
+      "globFiles": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its globs can name a folder outside the root"
+        }
+      },
+      "readChangelogs": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "its globs can name a folder outside the root"
+        }
+      },
+      "siteFonts": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "Node.js finds the font packages also in the parent folders, which can be outside the root"
+        }
+      },
+      "npmPublishTimes": {
+        "exempt": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host."
+      }
+    }
+  }
+}

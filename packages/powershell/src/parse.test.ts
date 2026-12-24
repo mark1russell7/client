@@ -192,6 +192,7 @@ describe("the process rows", () => {
     expect(rows).toEqual([
       { pid: 0, ppid: 0, name: "System Idle Process", startTime: 1797033600500, workingSet: 8192 },
       { pid: 4, ppid: 0, name: "System", startTime: 1797033600500, workingSet: 3248128 },
+      // test-ports: the command line of a recorded process, and no server binds it
       { pid: 7752, ppid: 3820, name: "node.exe", path: "C:\\Program Files\\nodejs\\node.exe", commandLine: '"C:\\Program Files\\nodejs\\node.exe" server.js --port 8080', startTime: 1797079533902, workingSet: 74600448 },
     ]);
     expect(parseProcessRows([])).toEqual([]);

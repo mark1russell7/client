@@ -433,13 +433,14 @@ describe("runProblems", () => {
 });
 
 describe("the runtime entries of a home", () => {
-  it("lists the entries with a JavaScript file, and skips patterns, JSON files and package.json", () => {
+  it("lists the entries with a JavaScript file, and skips patterns, stylesheets, JSON files and package.json", () => {
     const manifest = {
       exports: {
         ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
         "./graph": { types: "./dist/graph.d.ts", import: "./dist/graph.js" },
         "./types-only": { types: "./dist/only.d.ts" },
         "./features.json": "./features.json",
+        "./shell.css": "./dist/shell.css",
         "./dependencies/*": "./dependencies/*.json",
         "./package.json": "./package.json",
       },

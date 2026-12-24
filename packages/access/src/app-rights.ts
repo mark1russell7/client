@@ -82,13 +82,18 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.graph.list",
       "datastore.graph.find",
       "datastore.graph.indexes",
+      "datastore.key.scan",
+      "datastore.bucket.read",
+      "datastore.bucket.versions",
+      "datastore.feature.list",
       "datastore.search",
       "datastore.graphql.schema",
       "datastore.graphql.query",
     ],
-    write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.writeMany", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete", "datastore.graphql.mutate"],
-    // The definitions of a store show each of its containers, so a read of them is not in the level read
-    manage: ["datastore.tableMake", "datastore.change", "datastore.store.change", "datastore.store.import", "datastore.store.drift", "datastore.migration.plan", "datastore.migration.run"],
+    write: ["datastore.rowSave", "datastore.rowDelete", "datastore.data.write", "datastore.data.writeMany", "datastore.data.patch", "datastore.data.delete", "datastore.data.transact", "datastore.graph.set", "datastore.graph.delete", "datastore.key.set", "datastore.key.add", "datastore.bucket.put", "datastore.bucket.delete", "datastore.bucket.restore", "datastore.bucket.sweep", "datastore.graphql.mutate"],
+    // The definitions of a store show each of its containers, so a read of them is not in the level read.
+    // A text in the language of a store can use each table, so no right on one table is sufficient
+    manage: ["datastore.tableMake", "datastore.change", "datastore.store.change", "datastore.store.import", "datastore.store.drift", "datastore.migration.plan", "datastore.migration.run", "datastore.native.read", "datastore.native.write"],
   }),
   family("workflows", "Workflow documents", {
     // The host makes the procedures `workflows.*` of its saved workflows, as it makes those of the tables

@@ -59,7 +59,7 @@ export function isTile(tile: Tile, maxZoom = 19): boolean {
 
 /** This function fills `{z}`, `{x}` and `{y}` of a tile address. */
 export function tileUrl(template: string, tile: Tile): string {
-  return template.replace("{z}", String(tile.z)).replace("{x}", String(tile.x)).replace("{y}", String(tile.y));
+  return template.replace("{z}", () => String(tile.z)).replace("{x}", () => String(tile.x)).replace("{y}", () => String(tile.y));
 }
 
 let written = 0;

@@ -19,12 +19,13 @@ import { DatastoreRefusal } from "../contract/refusal.js";
 import { keyFamily } from "../key/family.js";
 import type { Clock } from "../key/memory.js";
 import { sqlAdapter, type SqlDriver } from "../sql/adapter.js";
-import { contractLine, sqlCapabilities } from "../sql/capabilities.js";
-import { definitionPlan, metaTable, readState } from "../sql/definitions.js";
+import { contractLine, dialectWords, sqlCapabilities } from "../sql/capabilities.js";
+import { followPlan, metaTable } from "../sql/definitions.js";
+import { sqliteAnswer, sqliteTexts } from "../sql/native/sqlite.js";
 import { runNow, type SqlAnswer, type SqlRecord, type SqlStatement } from "../sql/program.js";
 import { sqlSchema, type SqlSchema, type SqlTable } from "../sql/tables.js";
 import { SQLITE_DIALECT } from "./dialect.js";
-import { sqliteKeys, type SqliteKeys } from "./keys.js";
+import { KEY_LINES, sqliteKeys, type SqliteKeys } from "./keys.js";
 
 export { META_TABLE } from "../sql/definitions.js";
 export { decodeRow, encodeRow, ID_COLUMN, REST_COLUMN, type SqlColumn, type SqlIndex, type SqlTable } from "../sql/tables.js";
@@ -41,13 +42,9 @@ export const SQLITE_CAPABILITIES: CapabilityList = {
     type: "The adapter makes the table again with the new type.",
     feed: contractLine("store", "The adapter reads the rows that a delete rule changes, and tells each commit to its listeners."),
     totals: ["sum-rounding"],
+    ...dialectWords(SQLITE_DIALECT),
   }),
-  "key-value": contractLine("store", "One table has the keys of all containers, with the JSON text and the end time of each value."),
-  "key-scan": contractLine("store", "The index of the keys gives them in their order."),
-  "key-expiry": contractLine("store", "Each read compares the end time of a key with the clock, and each write removes the old keys."),
-  "key-swap": contractLine("store", "One transaction tests the version and writes. A second process waits for its end."),
-  "key-count": contractLine("store", "A write has the version of the number that it read, and it starts again after a different write."),
-  "key-feed": contractLine("store", "The adapter reads the new rows after each write, and looks for the writes of other processes at an interval. The end of a time has no change."),
+  ...KEY_LINES,
 };
 
 /** The options of `sqliteAdapter`. */
@@ -87,6 +84,7 @@ function runnerOf(db: Connection): (statement: SqlStatement) => SqlAnswer {
       statements.clear();
       return { rows: [], changes: 0 };
     }
+    if (kind === "native") return sqliteAnswer(db, text, parameters);
     const statement = statements.get(text) ?? db.prepare(text);
     statements.set(text, statement);
     if (kind === "read") return { rows: statement.all(...parameters) as SqlRecord[], changes: 0 };
@@ -99,14 +97,14 @@ function runnerOf(db: Connection): (statement: SqlStatement) => SqlAnswer {
  * It makes the plan again in the transaction, because a second process can change the tables before the lock.
  */
 function follow(db: Connection, run: (statement: SqlStatement) => SqlAnswer, schema: SqlSchema): void {
-  const planOf = () => definitionPlan(SQLITE_DIALECT, schema, runNow(readState(SQLITE_DIALECT), run));
+  const planOf = () => runNow(followPlan(SQLITE_DIALECT, schema), run);
   if (planOf().steps.length === 0) return;
   // A copy of a table needs the foreign keys off, and SQLite changes that setting only out of a transaction.
   db.exec("PRAGMA foreign_keys = OFF");
   try {
     transaction(db, () => {
       const { steps, copies } = planOf();
-      steps.forEach(run);
+      steps.forEach((step) => run(step));
       if (copies && db.prepare("PRAGMA foreign_key_check").all().length > 0) throw new DatastoreRefusal("BAD_ROWS", "A row of the store breaks a foreign key of the new catalog");
     });
   } finally {
@@ -133,6 +131,7 @@ export function sqliteAdapter({ catalog, path = ":memory:", open = {}, now = Dat
     read: async (program) => runNow(program(), run),
     write: async (program) => transaction(db, () => runNow(program(), run)),
     follow: async (next) => follow(db, run, next),
+    ...sqliteTexts(db, (work) => transaction(db, work)),
     close: async () => {
       keys.close();
       db.close();

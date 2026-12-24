@@ -36,6 +36,8 @@
     "packages/rtc/README.md",
     "packages/pages/README.md",
     "packages/pages/src/*.ts",
+    "packages/people/README.md",
+    "packages/people/src/**/*.ts",
     "packages/workflow/README.md",
     "packages/workflow/src/*.ts",
     "packages/rtc/src/*.ts",
@@ -140,6 +142,8 @@
     "packages/cli-kit/src/cli.ts",
     "packages/signaldb/README.md",
     "packages/signaldb/src/**/*.ts",
+    "packages/comments/README.md",
+    "packages/comments/src/**/*.ts",
     "packages/eventlog/README.md",
     "packages/eventlog/src/**/*.ts",
     "packages/copilot/README.md",
@@ -179,7 +183,13 @@
     "packages/api-report/src/module.ts",
     "packages/ste-lint/README.md",
     "packages/ste-lint/src/module.ts",
-    "packages/service/src/module.ts"
+    "packages/service/src/module.ts",
+    "packages/bench/README.md",
+    "packages/bench/src/module.ts",
+    "packages/conventions/README.md",
+    "packages/conventions/src/module.ts",
+    "packages/site-pages/README.md",
+    "packages/site-pages/src/module.ts"
   ],
   "ignore": [
     "**/node_modules/**",

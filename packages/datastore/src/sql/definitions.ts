@@ -10,6 +10,8 @@
  */
 
 import { kindOf, quotedName, tableName, type SqlDialect, type SqlKind, type SqlObject } from "./dialect.js";
+import { featurePlan, readFeatureState, undoUnits } from "./features/plan.js";
+import type { FeatureUnit } from "./features/units.js";
 import { define, read, write, type SqlProgram, type SqlRecord, type SqlStatement } from "./program.js";
 import { cellColumns, type SqlSchema, type SqlTable } from "./tables.js";
 
@@ -31,6 +33,8 @@ export interface DefinitionPlan {
   readonly steps: readonly SqlStatement[];
   /** True: a step copies a table, so the driver must turn its checks of the foreign keys off. */
   readonly copies: boolean;
+  /** True: a step changes a table that is there. A view or a trigger can stop such a step, so the features go before it. */
+  readonly changes: boolean;
 }
 
 /** The objects of the adapter: each name starts with one of these words. */
@@ -65,8 +69,8 @@ interface TablePlan {
   readonly renews?: boolean;
 }
 
-/** This function gives the words of the columns of a table for the table of the adapter. */
-const columnWords = (table: SqlTable): string[] => table.columns.map(({ stored, definition }) => `${stored} ${definition}`);
+/** This function gives the words of the columns of a table for the table of the adapter. The clauses are first, so a changed clause copies the table. */
+const columnWords = (table: SqlTable): string[] => [...table.clauses, ...table.columns.map(({ stored, definition }) => `${stored} ${definition}`)];
 
 /** This function gives the statement that keeps the text of a table. */
 const remember = (dialect: SqlDialect, table: SqlTable): SqlStatement =>
@@ -175,6 +179,7 @@ export function definitionPlan(dialect: SqlDialect, { tables }: SqlSchema, state
   });
   return {
     copies: plans.some(({ plan }) => plan.copies === true),
+    changes: plans.some(({ table, plan }) => plan.steps.length > 0 && state.tables.has(table.stored)),
     steps: [
       ...missing(dialect.objects, state.objects.get("")),
       ...plans.flatMap(({ first, plan }) => [...first, ...plan.steps]),
@@ -184,6 +189,29 @@ export function definitionPlan(dialect: SqlDialect, { tables }: SqlSchema, state
       ...plans.flatMap(({ last }) => last),
     ],
   };
+}
+
+/** The statements of a change with its features, and the state before it. */
+export interface FollowPlan extends Omit<DefinitionPlan, "changes"> {
+  readonly state: SqlState;
+  readonly units: readonly FeatureUnit[];
+}
+
+/** This function reads a store, and gives the statements that make it follow the tables and the features of a catalog. */
+export function* followPlan(dialect: SqlDialect, schema: SqlSchema): SqlProgram<FollowPlan> {
+  const state = yield* readState(dialect);
+  const features = yield* readFeatureState(dialect, schema, state.tables);
+  const { steps, copies, changes } = definitionPlan(dialect, schema, state);
+  const { first, last } = featurePlan(dialect, schema.features, features, changes);
+  return { state, units: features.units, copies, steps: [...first, ...steps, ...last] };
+}
+
+/** This function reads a store after a change that failed, and gives the statements that put the old definitions back. The store has no rollback. */
+export function* undoPlan(dialect: SqlDialect, next: SqlSchema, before: SqlSchema, { state, units }: FollowPlan): SqlProgram<readonly SqlStatement[]> {
+  const now = yield* readState(dialect);
+  const features = yield* readFeatureState(dialect, before, now.tables);
+  const { first, last } = featurePlan(dialect, before.features, features, true);
+  return [...first, ...undoUnits(dialect, features.units, units), ...undoSteps(dialect, { next, before, first: state, now }), ...last];
 }
 
 /** The parts of a change that failed in a store with no rollback. */

@@ -9,7 +9,8 @@ import { recordsIn, SHAPE_COLLECTION_NAMES, SHAPE_COLLECTIONS, type FieldKind, t
 
 /** One reference of a record: the id, its path in the record, and what the id names. */
 export type ShapeRef =
-  | { readonly id: string; readonly path: Path; readonly want: "namespace" | "container" | "any container" }
+  /** `rows` is a table record, or a feature of a kind with rows. */
+  | { readonly id: string; readonly path: Path; readonly want: "namespace" | "container" | "any container" | "rows" }
   /** A column of a table, or a field of a container, of one of the kinds. */
   | { readonly id: string; readonly path: Path; readonly want: "field"; readonly container: string; readonly kinds: readonly FieldKind[] };
 
@@ -44,6 +45,7 @@ const REFS: RefsOf = {
     }),
     { id: via, path: ["via"], want: "field", container: right.container, kinds: ["field", "edge"] },
   ],
+  features: ({ container }) => optional(container, (id) => ({ id, path: ["container"], want: "rows" })),
 };
 
 /** This function gives the references of one record. */

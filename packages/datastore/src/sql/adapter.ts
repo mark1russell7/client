@@ -4,10 +4,13 @@ import { StorageListeners } from "@procedures/collections";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from "../contract/adapter.js";
 import type { CapabilityList } from "../contract/capabilities.js";
+import { NO_NATIVE_LINES } from "../contract/definition-lines.js";
+import type { NativeValue } from "../contract/native.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { watchLogged } from "../telemetry.js";
 import type { SqlDialect } from "./dialect.js";
-import type { SqlProgram } from "./program.js";
+import { readFeatures } from "./features/plan.js";
+import type { SqlAnswer, SqlCell, SqlProgram } from "./program.js";
 import { runPlan } from "./query.js";
 import { allIds, allRows, countRows, rowsById, versionOf, writeRows } from "./rows.js";
 import { sqlSchema, type SqlSchema, type SqlTable } from "./tables.js";
@@ -28,6 +31,8 @@ export interface SqlDriver {
   readonly write: <T>(program: () => SqlProgram<T>) => Promise<T>;
   /** This function makes the store follow the tables of a catalog. `before` has the current tables of the store. */
   readonly follow: (next: SqlSchema, before: SqlSchema) => Promise<void>;
+  /** This function does a text of a person in a session of its own. A session of reads holds each write back, and gives `most` rows at most. */
+  readonly text?: (mode: "read" | "write", sql: string, values: readonly SqlCell[], most: number) => Promise<SqlAnswer>;
   /** This function tells the changes of other programs until the call of its result. A store with no messages does not have it. */
   readonly watch?: (tell: (notes: readonly SqlNote[]) => void) => () => void;
   readonly close: () => Promise<void>;
@@ -108,9 +113,17 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
     if (changes.length > 0 && !isClosed) listeners.emit(changes);
   };
 
+  /** This function does a text of a person. A write in a session of reads is a refusal. */
+  const text = (mode: "read" | "write") => (sql: string, values: readonly NativeValue[], most: number): Promise<SqlAnswer> =>
+    checked(() => driver.text!(mode, sql, values.map((value) => (typeof value === "boolean" ? Number(value) : value)), most)).catch((error: unknown) => {
+      if (mode === "read" && dialect.native!.isWrite(error)) throw new DatastoreRefusal("READ_ONLY", "The store refused a write in a text that reads", { capability: "native-read" });
+      throw error;
+    });
+
   return {
     system: dialect.system,
-    capabilities,
+    // A driver with no session for the texts of a person takes none, whatever the list of its product says.
+    capabilities: driver.text === undefined ? { ...capabilities, ...NO_NATIVE_LINES } : capabilities,
     versionOf,
     collection,
     write: async (batch, { origin } = {}) => {
@@ -126,6 +139,11 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
         await driver.follow(next, schema);
         schema = next;
       }),
+    ...(dialect.features !== undefined && {
+      // The place of the texts is for one transaction.
+      features: () => (dialect.features!.place.length === 0 ? driver.read : driver.write)(() => readFeatures(dialect, new Set(schema.tables.keys()))),
+    }),
+    ...(driver.text !== undefined && { native: { read: text("read"), write: text("write") } }),
     ...(capabilities.feed.level === "store" && {
       observe: (listener: (changes: readonly StoreChange[]) => void) => {
         const stop = listeners.add(listener);

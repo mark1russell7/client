@@ -1,6 +1,7 @@
 /** The telemetry of `tailscale.run`: the command span is in the trace of the call. No argument, no node name and no login address goes into it. */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry } from "@procedures/client";
@@ -21,7 +22,7 @@ describeCallTelemetry(
     name: "@procedures/tailscale",
     registry: createRegistry(shell.module, createTailscaleModule({ executable: "/opt/tailscale" })),
     capture: captureTelemetry(),
-    contextManager: new AsyncLocalStorageContextManager(),
+    registerContext: () => void context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable()),
     commandScope: CLI_TOOL_SCOPE,
     cases: [
       { path: ["tailscale", "run"], input: { path: ["up"], positional: [SECRET] }, commands: ["tailscale"], secret: SECRET, output: (output) => expect(output).toMatchObject({ success: false }) },

@@ -5,7 +5,7 @@ import type { SqlConnection } from "../sql/server.js";
 
 /** A connection of a pool of `pg`. */
 export interface PostgresClient {
-  readonly query: (query: { readonly text: string; readonly values?: unknown[] }) => Promise<{ readonly rows: SqlRecord[]; readonly rowCount: number | null }>;
+  readonly query: (query: { readonly text: string; readonly values?: unknown[]; readonly queryMode?: "extended" }) => Promise<{ readonly rows: SqlRecord[]; readonly rowCount: number | null }>;
   on(event: "notification", listener: (message: { readonly payload?: string | undefined }) => void): unknown;
   on(event: "error", listener: (error: Error) => void): unknown;
   on(event: "end", listener: () => void): unknown;
@@ -29,8 +29,9 @@ export async function connectionOf(pool: PostgresPool): Promise<SqlConnection> {
   };
   client.on("error", lost);
   return {
-    run: async ({ text, parameters }) => {
-      const { rows, rowCount } = await client.query(parameters.length === 0 ? { text } : { text, values: [...parameters] });
+    run: async ({ kind, text, parameters }) => {
+      // The extended protocol takes one statement only, so no second statement hides in the text of a person.
+      const { rows, rowCount } = await client.query(kind === "native" ? { text, values: [...parameters], queryMode: "extended" } : parameters.length === 0 ? { text } : { text, values: [...parameters] });
       return { rows, changes: rowCount ?? 0 };
     },
     release: (isBroken) => {

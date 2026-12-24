@@ -26,6 +26,21 @@ export {
 } from "./bucket.js";
 export { containerTables, placeOf, storedOf, type ContainerTables, type TablePlace, type TableSource } from "./container-tables.js";
 export { CORE_SEARCH } from "./definition-lines.js";
+export { featureRecords, storeFeature, type StoreFeature } from "./features.js";
+export {
+  NATIVE_ROWS,
+  NATIVE_ROWS_LIMIT,
+  type Native,
+  type NativeAnswer,
+  type NativeCall,
+  type NativeOptions,
+  type NativeRow,
+  type NativeRun,
+  type NativeValue,
+  type NativeWriteAnswer,
+  type StoreNative,
+  type StoreNativeAnswer,
+} from "./native.js";
 export { catalogHash, changeNeeds, definitionNeeds } from "./definitions.js";
 export {
   PAGE_LIMIT,

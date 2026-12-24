@@ -247,6 +247,7 @@ const result = await client.exec(["llm", "embed"], { texts: ["A first text", "A 
 
 - `role` is `query` or `document`. Many models want a different `prefix` for each role. Give the prefix of your model, or give prefix rules to the module.
 - `encoding: "base64"` asks the server for float32 values in base64. The answer is then smaller. The output has numbers in each case.
+- `dimensions` asks for shorter vectors. Some servers ignore the field. The call then fails with `BAD_RESPONSE`, and no vector of a wrong length goes into an index.
 - The texts go in batches of `batchSize` texts (default 64). Each request has its own time limit and its own new tries.
 - A long text is not split. Split it before the call.
 - The default server is the OpenAI API, with the model `text-embedding-3-small` and the key of `OPENAI_API_KEY`.
