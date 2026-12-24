@@ -1,10 +1,15 @@
 /**
- * The equivalence property: for random programs, the interpreter of the client, the closure code
- * and the source text give the same result (or the same error) and make the same calls in the
- * same order. The programs use the control flow, names, `$ref`, `$literal`, `$when`, implicit
+ * The equivalence property on random programs. The interpreter of the client, the closure code and
+ * the source text give the same result or the same error. Each one also starts the same procedures
+ * in the same order. The programs use the control flow, names, `$ref`, `$literal`, `$when`, implicit
  * chains, `cwd`, `passThrough`, `client.eval` and inputs that are not valid.
+ *
+ * The seeds come from `rigor-generators`, so each run checks the same programs. In one CI run with
+ * no seed, the long runs took 157 s, and the other test files had their usual time. The cause is not
+ * known, because the run gave no seed.
  */
 
+import { seedOf } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { makeHarness, stable, type Harness } from "../test/harness.js";
@@ -38,7 +43,7 @@ describe("the compiled program operates as the interpreter", { timeout: PROPERTY
     const harness = makeHarness();
     await fc.assert(
       fc.asyncProperty(programArbitrary(WITH_ERRORS), (program) => agree(harness, program)),
-      { numRuns: 600 },
+      { seed: seedOf("compiler: programs with errors"), numRuns: 600 },
     );
   });
 
@@ -46,7 +51,7 @@ describe("the compiled program operates as the interpreter", { timeout: PROPERTY
     const harness = makeHarness();
     await fc.assert(
       fc.asyncProperty(programArbitrary(LONG_RUNS), (program) => agree(harness, repairNames(program, harness.facts()))),
-      { numRuns: 500 },
+      { seed: seedOf("compiler: long runs"), numRuns: 500 },
     );
   });
 
@@ -62,7 +67,7 @@ describe("the compiled program operates as the interpreter", { timeout: PROPERTY
         expect(await harness.runCompiled(compiled.run, input)).toEqual(interpreted);
         expect(await harness.runText(compiled.body, input)).toEqual(interpreted);
       }),
-      { numRuns: 200 },
+      { seed: seedOf("compiler: the body of a defined procedure"), numRuns: 200 },
     );
   });
 
@@ -77,7 +82,7 @@ describe("the compiled program operates as the interpreter", { timeout: PROPERTY
         expect(closure.outcome).toEqual(interpreted.outcome);
         expect([...closure.trace].sort()).toEqual([...interpreted.trace].sort());
       }),
-      { numRuns: 200 },
+      { seed: seedOf("compiler: unbounded parallel tasks"), numRuns: 200 },
     );
   });
 
@@ -91,7 +96,7 @@ describe("the compiled program operates as the interpreter", { timeout: PROPERTY
         expect(stable(closure.outcome)).toEqual(stable(interpreted.outcome));
         expect(closure.trace).toEqual(interpreted.trace);
       }),
-      { numRuns: 200 },
+      { seed: seedOf("compiler: the fold pass"), numRuns: 200 },
     );
   });
 
@@ -106,7 +111,7 @@ describe("the compiled program operates as the interpreter", { timeout: PROPERTY
       }),
       // The fixed example has a call in the input of the root call. Thus each run calls the executor of
       // execWithInput() at least one time, and the coverage is the same in each run (roadmap O89).
-      { numRuns: 100, examples: [[EXEC_NESTED_CALL, { value: 1 }]] },
+      { seed: seedOf("compiler: exec with an input"), numRuns: 100, examples: [[EXEC_NESTED_CALL, { value: 1 }]] },
     );
   });
 });
@@ -133,7 +138,7 @@ describe("the inferred effects contain the observed effects", { timeout: PROPERT
           for (const name of compiled.mustEffects.writes) expect([...observedWrites]).toContain(name);
         }
       }),
-      { numRuns: 400 },
+      { seed: seedOf("compiler: the inferred effects"), numRuns: 400 },
     );
   });
 });

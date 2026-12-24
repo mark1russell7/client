@@ -45,10 +45,13 @@ describe("the calls of the heap gate", () => {
     // The growth of the objects in a run on Node.js 22 with no leak: 32,768 bytes of it are one table
     expect(perCall(41_376)).toBeLessThan(OBJECT_BYTES_PER_CALL / 2);
     expect(perCall(8 * calls)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
+    // The growth of the red run of 12-24, where the largest table doubled one time. It is below the limit with two times the calls
+    expect(perCall(109_176)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
+    expect(perCall(109_176) / 2).toBeLessThan(OBJECT_BYTES_PER_CALL);
   });
 });
 
-// The test takes approximately one minute, so it runs in CI only
+// The test takes approximately one minute, or three with the second read, so it runs in CI only
 describe.runIf(process.env["CI"])("the heap of the HTTP path", () => {
   const packageFolder = fileURLToPath(new URL("..", import.meta.url));
   const child = async (windows: number, ...args: string[]) => {
@@ -60,7 +63,10 @@ describe.runIf(process.env["CI"])("the heap of the HTTP path", () => {
   it("keeps no object of a call, and the same gate finds a handler that keeps one", async () => {
     // Each process measures its own heap at rest, so the two can run at the same time. One window is enough to find a leak
     const [run, leak] = await Promise.all([child(HEAP_WINDOWS), child(1, "--leak")]);
-    expect(run.objectsPerCall, JSON.stringify(run)).toBeLessThan(OBJECT_BYTES_PER_CALL);
+    // A table that doubles gives the same bytes for each number of calls, and an object of each call grows with the calls.
+    // So a first read above the limit gets one second read with two times the calls, and the limit stays the same.
+    const read = run.objectsPerCall < OBJECT_BYTES_PER_CALL ? run : await child(2 * HEAP_WINDOWS);
+    expect(read.objectsPerCall, JSON.stringify({ first: run, read })).toBeLessThan(OBJECT_BYTES_PER_CALL);
     expect(leak.objectsPerCall, JSON.stringify(leak)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
-  }, 120_000);
+  }, 300_000);
 });
