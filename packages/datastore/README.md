@@ -559,8 +559,13 @@ A step is `unknown` when the store can have it. Make a plan of `rest`: the first
 
 The count of a loss has these limits:
 
-- It has no count for the fields of a document.
-- It does not tell the files that a smaller `versions` removes, or the keys that a new `timeLimit` removes.
+- A field in the items of a list has a value for each item. A list, an empty text and a zero are one value each.
+- The core reads each document, node, edge or file of the container for the count of a field.
+- It does not tell the old versions of a file that a smaller `versions` removes. The store removes them at the next write of the file.
+- It does not tell the documents that a new `timeLimit` removes. A key and a file keep the end time of their last write.
+- A container of the shape `graphql`, `event` or `time` has no count.
+
+`STORE_LOCKS` has the locks of `memory`, `sqlite`, `mongodb`, `postgresql`, `mysql`, `mariadb` and `duckdb`.
 
 ## The planner
 

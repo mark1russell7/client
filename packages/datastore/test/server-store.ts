@@ -10,6 +10,7 @@ import { memoryAdapter } from "../src/memory/index.js";
 import { CONTRACT_CATALOG, row } from "../src/testing/fixtures.js";
 import { tableContender } from "../src/testing/index.js";
 import { checkBatches } from "./batches.js";
+import { checkMigrationCuts } from "./migration-cuts.js";
 import { CORPUS_ROWS, corpusResults } from "./query-corpus.js";
 import { itAgreesWithTheReference } from "./server-differential.js";
 import { checkTypeChange, TYPE_CHANGES, typedCatalog } from "./type-changes.js";
@@ -51,6 +52,10 @@ export function describeServerStore(name: string, { live, place, open, checkedAt
     it("does random batches as SQLite does them", { timeout: 120_000 }, () => withAdapter(CONTRACT_CATALOG, (adapter) => checkBatches({ adapter, checkedAt, runs: 40 })));
 
     it.each(TYPE_CHANGES)("gives each cell its new form from %s to %s", (from, to, values) => withAdapter(typedCatalog(from), (adapter) => checkTypeChange(adapter, from, to, values)));
+
+    it("leaves a stated state after a cut at each call of a migration, and a plan of the rest ends it", { timeout: 300_000 }, async () => {
+      expect([...(await checkMigrationCuts(() => open(CONTRACT_CATALOG, place())))].sort()).toEqual([0, 1, 2, 3]);
+    });
 
     it("keeps each text, each id and each JSON value as it is", () =>
       withAdapter(CONTRACT_CATALOG, async (adapter) => {

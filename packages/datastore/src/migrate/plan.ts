@@ -164,7 +164,7 @@ export async function planMigration(store: Datastore<SchemaChange>, changes: rea
         container: container.id,
         name: container.name,
         ...(part !== undefined && { field: part.id, fieldName: part.name }),
-        values: column !== undefined ? await counts.values(container, column) : field !== undefined ? null : await counts.records(container),
+        values: column !== undefined ? await counts.values(container, column) : field !== undefined ? await counts.fields(container, field.id) : await counts.records(container),
       });
     }
     steps.push({
