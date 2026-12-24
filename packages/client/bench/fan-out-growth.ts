@@ -8,7 +8,7 @@
  * budget for each size in `fan-out-budget.ts`.
  */
 
-import { type GrowthRound, type GrowthVerdict, type PairedTime, growthVerdict } from "@mark1russell7/rigor-bench";
+import { type GateRecordCase, type GrowthRound, type GrowthVerdict, type PairedTime, gateRecordOutcome, growthVerdict } from "@mark1russell7/rigor-bench";
 import { parseCase } from "./fan-out-cases.js";
 
 /**
@@ -109,4 +109,17 @@ export function fanOutGrowth(jobs: readonly GrowthJob[]): FanOutGrowth {
   if (steps.some(({ step }) => step.outcome === "beyond")) return { outcome: "block", reason: `the time of a publish grows too fast: ${text("beyond")}`, cases: stepCases("beyond"), gate, report };
   if (steps.some(({ step }) => step.outcome === "cannot decide")) return { outcome: "no read", reason: `the interval crosses the limit: ${text("cannot decide")}. Add jobs up to the budget.`, cases: stepCases("cannot decide"), gate, report };
   return { outcome: "pass", reason: undefined, cases: [], gate, report };
+}
+
+/**
+ * This function gives the cases of the gate record: the growth of each step of each arm, with its interval and the limit.
+ * A skip or too few jobs can decide the gate apart from the steps. Then the cases are `gated`, each with its outcome.
+ */
+export function growthRecordCases({ outcome, cases, gate }: FanOutGrowth, gated: readonly string[]): GateRecordCase[] {
+  const steps = (Object.keys(gate ?? {}) as FanOutArm[]).flatMap((arm) =>
+    (gate?.[arm].steps ?? []).map(({ outcome, median, low, high, from, to }) => ({ case: `${arm} ${from} to ${to} subscribers`, outcome, value: median, low, high, limit: MAX_GROWTH, unit: "ratio" })),
+  );
+  if (gateRecordOutcome(steps) === outcome) return steps;
+  const word = outcome === "block" ? "beyond" : outcome;
+  return gated.map((id) => ({ case: id, outcome: cases.includes(id) ? word : "within" }));
 }

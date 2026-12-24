@@ -9,6 +9,7 @@
  * The quiet p95 is the median of the arm `before` in the same job and case. That arm reads one item at a time.
  */
 
+import type { GateRecordCase } from "@mark1russell7/rigor-bench";
 import { median } from "@mark1russell7/rigor-statistics";
 import type { ReadCount } from "./read-cases.js";
 
@@ -82,6 +83,10 @@ export function objectiveRows(counts: readonly ReadCount[]): ObjectiveRow[] {
       };
     });
 }
+
+/** This function gives the cases of the gate record: the p95 of the arm `after` in round trips, and the objective. No row gives no case, thus a no read. */
+export const objectiveRecordCases = (rows: readonly ObjectiveRow[]): GateRecordCase[] =>
+  rows.filter((row) => row.arm === "after").map((row) => ({ case: row.case, outcome: row.holds ? "within" : "beyond", value: row.ratio, limit: OBJECTIVE_ROUND_TRIPS, unit: "round trips" }));
 
 /** This function gives the line of a row for the log of a run. */
 export function objectiveLine(row: ObjectiveRow): string {

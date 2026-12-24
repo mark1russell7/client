@@ -1,6 +1,6 @@
-import { runLimit, type PairedTime } from "@mark1russell7/rigor-bench";
+import { gateRecordOutcome, runLimit, type PairedTime } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
-import { BLOCK_BUDGET, BLOCK_MEDIANS, BUDGET_RUNS, MIN_CHILDREN, blockBudget } from "./fan-out-budget.js";
+import { BLOCK_BUDGET, BLOCK_MEDIANS, BUDGET_RUNS, MIN_CHILDREN, blockBudget, blockRecordCases } from "./fan-out-budget.js";
 import type { GrowthJob } from "./fan-out-growth.js";
 
 const FIVE = ["1", "2", "3", "4", "5"];
@@ -101,5 +101,27 @@ describe("the block budget of the fan-out bench", () => {
     const budget = blockBudget(FIVE.map((name) => job(name, { 1_000: 3.7, 10_000: 8.9 })));
     expect(budget.outcome).toBe("no read");
     expect(budget.reason).toContain("block-100000 has 0");
+  });
+});
+
+describe("the gate record of the block budget", () => {
+  const long = { ...TODAY, 100_000: 120 };
+
+  it.each([
+    ["a pass", FIVE.map((name) => job(name, TODAY)), "pass"],
+    ["a block past the budget", FIVE.map((name) => job(name, long)), "block"],
+    ["a block past the budget on another CPU model", FIVE.map((name) => job(name, long, name === "3" ? "AMD EPYC 9V84 96-Core Processor" : EPYC)), "no read"],
+    ["too few jobs", FIVE.slice(1).map((name) => job(name, TODAY)), "no read"],
+    ["too few children", FIVE.map((name) => job(name, TODAY, EPYC, 3)), "no read"],
+    ["a missing size", FIVE.map((name) => job(name, { 1_000: 3.7, 10_000: 8.9 })), "no read"],
+  ])("has the outcome of the budget for %s", (_name, jobs, outcome) => {
+    const budget = blockBudget(jobs);
+    expect([budget.outcome, gateRecordOutcome(blockRecordCases(budget))]).toEqual([outcome, outcome]);
+  });
+
+  it("holds the median and the budget of each size", () => {
+    const cases = blockRecordCases(blockBudget(FIVE.map((name) => job(name, TODAY))));
+    expect(cases.map(({ case: id, limit, unit }) => [id, limit, unit])).toEqual(Object.entries(BLOCK_BUDGET).map(([size, limit]) => [`block-${size}`, limit, "ms"]));
+    expect(cases[2]!.value).toBeCloseTo(92 * 1.025, 9);
   });
 });
