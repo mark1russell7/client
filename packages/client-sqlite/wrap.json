@@ -190,6 +190,20 @@
           }
         }
       }
+    },
+    {
+      "entry": "./tables",
+      "namespace": [
+        "sqlite",
+        "tableSpecs"
+      ],
+      "manifest": "src/manifests/tables.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
     }
   ]
 }

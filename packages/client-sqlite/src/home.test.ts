@@ -10,9 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRegistry, HandleScope, invokePath, outputValue, type ProcedureRegistry } from "@procedures/client";
 import { confineToRoot, rootDecisionOf } from "@procedures/fs/module";
+import { compareRows, tableKey, tableProblems, tableSql, tableText, type TableSpecs } from "@mark1russell7/sqlite/tables";
 import { isSqliteWarning } from "@mark1russell7/sqlite/warning";
 import { listRecoveries, openCheckedEventLog, openDatabase, sqliteFault } from "@mark1russell7/sqlite";
-import { sqliteHomeProcedures, sqliteManifest, sqliteModule, sqliteWarningManifest } from "./module.js";
+import { sqliteHomeProcedures, sqliteManifest, sqliteModule, sqliteTableSpecsManifest, sqliteWarningManifest } from "./module.js";
 
 let base: string;
 let file: string;
@@ -35,7 +36,7 @@ async function call<T>(registry: ProcedureRegistry, handles: HandleScope, key: s
 
 describe("the generated procedures of @mark1russell7/sqlite", () => {
   it("give one procedure for each function of the manifest, and each is confined under a root", () => {
-    expect(sqliteHomeProcedures.map((procedure) => procedure.path.join("."))).toEqual([...sqliteManifest.procedures, ...sqliteWarningManifest.procedures].map((procedure) => procedure.path.join(".")));
+    expect(sqliteHomeProcedures.map((procedure) => procedure.path.join("."))).toEqual([...sqliteManifest.procedures, ...sqliteTableSpecsManifest.procedures, ...sqliteWarningManifest.procedures].map((procedure) => procedure.path.join(".")));
     // The option folder of listRecoveries and of quarantine can name any folder, and the SQL text of
     // ensureProjection can attach any file. Thus a root refuses the three procedures
     const decisions = sqliteHomeProcedures.filter(({ path }) => path.length === 2).map((procedure) => [procedure.path[1], rootDecisionOf(procedure).kind]);
@@ -60,6 +61,36 @@ describe("the generated procedures of @mark1russell7/sqlite", () => {
     expect(cases.map(([, value]) => value)).toEqual([true, true, true, false, false]);
     expect(sqliteWarningManifest.procedures.map(({ effects }) => effects)).toEqual([{ reads: [], writes: [] }]);
     expect(sqliteWarningManifest.exempt.map(({ name }) => name)).toEqual(["quietSqliteWarning"]);
+  });
+
+  it("check the rows of tables as data, and give the SQL of tables that hold the same rows", async () => {
+    const registry = createRegistry(sqliteModule);
+    const scope = new HandleScope();
+    const specs: TableSpecs = {
+      person: { key: ["id"], required: { id: "text", role: ["owner", "guest"] } },
+      note: { key: ["person", "order"], required: { person: "text", order: "order", text: "text" }, references: { person: { table: "person", field: "id" } } },
+    };
+    const rows = { person: [{ id: "b", role: "owner" }, { id: "a", role: "guest" }], note: [{ person: "a", order: 1, text: "one" }] };
+    const [note, person] = [specs["note"]!, specs["person"]!];
+    const [first, second] = [rows.person[0]!, rows.person[1]!];
+    expect(await call(registry, scope, "sqlite.tableSpecs.specProblems", { specs })).toEqual([]);
+    expect(await call(registry, scope, "sqlite.tableSpecs.tableProblems", { specs, rows })).toEqual([]);
+    const bad = { ...rows, note: [{ person: "nobody", order: 1, text: "one" }] };
+    expect(tableProblems(specs, bad)).toHaveLength(1);
+    expect(await call(registry, scope, "sqlite.tableSpecs.tableProblems", { specs, rows: bad })).toEqual(tableProblems(specs, bad));
+    expect(await call(registry, scope, "sqlite.tableSpecs.tableKey", { spec: note, row: rows.note[0] })).toBe(tableKey(note, rows.note[0]!));
+    expect(await call(registry, scope, "sqlite.tableSpecs.compareRows", { spec: person, a: first, b: second })).toBe(compareRows(person, first, second));
+    expect(compareRows(person, first, second)).toBeGreaterThan(0);
+    const text = await call(registry, scope, "sqlite.tableSpecs.tableText", { spec: person, rows: rows.person });
+    expect(text).toBe(tableText(person, rows.person));
+    const sql = await call(registry, scope, "sqlite.tableSpecs.tableSql", { specs });
+    expect(sql).toBe(tableSql(specs));
+    const db = openDatabase(":memory:");
+    db.exec(sql as string);
+    db.exec("INSERT INTO person (id, role) VALUES ('a', 'guest')");
+    expect(() => db.exec("INSERT INTO person (id, role) VALUES ('c', 'nobody')")).toThrow(/CHECK/);
+    db.close();
+    for (const { effects, name } of sqliteTableSpecsManifest.procedures) expect(effects, name).toEqual({ reads: [], writes: [] });
   });
 
   it("moves a file into quarantine, with the time of the folder as an ISO 8601 text", async () => {

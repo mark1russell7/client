@@ -1,9 +1,17 @@
 {
   "homes": {
     "@mark1russell7/algebra": {
+      "recordTrace": {
+        "kind": "object-output",
+        "reason": "It gives a recorder of a running object, with the methods event and change. The replay of a recorded trace takes data."
+      },
       "runMachine": {
         "kind": "object-input",
         "reason": "Its option clock is an object with the method now."
+      },
+      "watchFields": {
+        "kind": "callback",
+        "reason": "It changes the fields of a live object of its caller, and it tells each write to a function."
       }
     },
     "@mark1russell7/algebra/clock": {

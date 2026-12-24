@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/quantity 0.4.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/quantity 0.4.8, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/quantity",
-  "version": "0.4.1",
+  "version": "0.4.8",
   "entry": ".",
   "namespace": [
     "quantity"
@@ -63,6 +63,10 @@ export const manifest: ExportsManifest = {
         "counts": {
           "type": "string",
           "description": "This name is what it counts, when it is a count of something: a GT is 10⁹ transfers, a bpm counts beats."
+        },
+        "apart": {
+          "type": "string",
+          "description": "This name keeps the atom apart from the atoms of the same vector that do not have it. A sievert is a weighted dose, thus it is not a gray. Each currency has its own name, because currencies have no fixed rate. A steradian is apart from a plain ratio."
         },
         "percent": {
           "const": true,
@@ -162,12 +166,14 @@ export const manifest: ExportsManifest = {
         "n": {
           "type": "string",
           "pattern": "^-?(0|[1-9][0-9]*)$",
-          "x-procedures-codec": "bigint"
+          "x-procedures-codec": "bigint",
+          "description": "The numerator. It has the sign of the value."
         },
         "d": {
           "type": "string",
           "pattern": "^-?(0|[1-9][0-9]*)$",
-          "x-procedures-codec": "bigint"
+          "x-procedures-codec": "bigint",
+          "description": "The denominator. It is above 0, and it has no common factor with the numerator."
         }
       },
       "required": [
@@ -334,6 +340,14 @@ export const manifest: ExportsManifest = {
           },
           "description": "The counts are what it counts, with exponents: bpm counts beats, and `{set}/wk` counts sets per week."
         },
+        "apart": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "These names keep it apart from the units of the same vector (`Atom.apart`), with exponents: `uSv/h` has a weighted dose, and `nW/(cm^2·sr)` is per steradian. A unit without such a name does not have the field."
+        },
         "log": {
           "type": "boolean"
         },
@@ -397,6 +411,65 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Quantity"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "atomAbove",
+      "path": [
+        "quantity",
+        "atomAbove"
+      ],
+      "description": "This function gives the symbol of the one atom above the slash of a unit, when that atom has the dimension `base` alone. For example, it gives `USD` for `USD/wk` and for `USD/{each}` with the base `money`. It gives undefined when the unit has a different factor above, a power other than 1, or a count in braces on the atom. It also gives undefined for a spelling that does not parse.",
+      "params": [
+        "unit",
+        "base"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/Unit"
+              }
+            ],
+            "description": "A unit of any unit system, or a spelling of the default system"
+          },
+          "base": {
+            "enum": [
+              "current",
+              "data",
+              "length",
+              "mass",
+              "money",
+              "temperature",
+              "time"
+            ],
+            "description": "The base dimension of the atom, for example `money`"
+          }
+        },
+        "required": [
+          "unit",
+          "base"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -578,6 +651,76 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "boolean"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "divideUnits",
+      "path": [
+        "quantity",
+        "divideUnits"
+      ],
+      "description": "This function gives the canonical spelling of the quotient of two units: `a` divided by `b`, as `multiplyUnits` does.",
+      "params": [
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "factorOf",
+      "path": [
+        "quantity",
+        "factorOf"
+      ],
+      "description": "This function gives the number that one `from` is in `to`, as a double: `factorOf(\"MiB\", \"B\")` is 1048576. It keeps the factor of each pair, thus a loop over many amounts converts each pair one time. Use `convertExact` for an exact sum.",
+      "params": [
+        "from",
+        "to"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -824,6 +967,7 @@ export const manifest: ExportsManifest = {
         "quantity",
         "kindOf"
       ],
+      "description": "This function gives the kind of a unit from its dimensions only. It ignores what a factor counts: \"g/{each}\" is mass and \"{set}/wk\" is frequency. Two units of one kind can still not convert, because their counts differ: ask convertible.",
       "params": [
         "spelling"
       ],
@@ -1081,6 +1225,41 @@ export const manifest: ExportsManifest = {
       "generics": [
         "T"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "multiplyUnits",
+      "path": [
+        "quantity",
+        "multiplyUnits"
+      ],
+      "description": "This function gives the canonical spelling of the product of two units. The exponents of one factor add, and a factor with the exponent 0 cancels: `{request}/s` times `{core}·ms/{request}` is `{core}·ms/s`. A factor does not cancel a different atom: `ms/s` stays.",
+      "params": [
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -1554,6 +1733,16 @@ export const manifest: ExportsManifest = {
     }
   ],
   "exempt": [
+    {
+      "name": "divide",
+      "reason": "overlay",
+      "detail": "The fields value and unit of its result have no description in the library. The function gets a procedure when the library describes them."
+    },
+    {
+      "name": "multiply",
+      "reason": "overlay",
+      "detail": "The fields value and unit of its result have no description in the library. The function gets a procedure when the library describes them."
+    },
     {
       "name": "unitSystem",
       "reason": "output-not-json",

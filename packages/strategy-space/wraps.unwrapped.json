@@ -4,6 +4,10 @@
       "listOptions": {
         "item": "generic-recursive-types",
         "reason": "The type ListItem<S> of its output maps itself at each level, with the type parameter S unbound. The generator stops at 64 levels."
+      },
+      "saltelliDesign": {
+        "item": "undescribed-home-fields",
+        "reason": "The field design of its result has no description in the library. The count of such fields can only go down. The fix is a doc comment in the library."
       }
     }
   }

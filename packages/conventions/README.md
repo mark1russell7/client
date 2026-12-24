@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(conventionsModule)`, or wit
 
 ## Procedures
 
-The package has 142 procedures in the namespace `conventions`. It also has 7 procedures in `conventions.permissions` and one procedure in `conventions.workspace`. `conventions.runChecks` gives the result of each rule on a repository. `conventions.findHomes` gives the home of an area of code from words. `conventions.permissions.walkGaps` finds the permissions that a caller workflow does not grant to a called workflow.
+The package has 145 procedures in the namespace `conventions`. It also has 7 procedures in `conventions.permissions` and one procedure in `conventions.workspace`. `conventions.runChecks` gives the result of each rule on a repository. `conventions.findHomes` gives the home of an area of code from words. `conventions.permissions.walkGaps` finds the permissions that a caller workflow does not grant to a called workflow.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. The descriptions come from the doc comments.

@@ -75,10 +75,10 @@ describe("the generated procedures of @mark1russell7/strategy-space", () => {
     await expect(call("sweepOf", { strategy: { name: "pack", defaults: {} }, key: 3 })).rejects.toThrow();
   });
 
-  it("has a procedure with no effect for each function of the home, and one exemption", () => {
+  it("has a procedure with no effect for each function of the home, and two exemptions", () => {
     expect(strategySpaceManifest.procedures).toHaveLength(37);
     for (const procedure of strategySpaceManifest.procedures) expect(procedure.effects).toEqual({ reads: [], writes: [] });
-    expect(strategySpaceManifest.exempt.map((entry) => entry.name)).toEqual(["listOptions"]);
+    expect(strategySpaceManifest.exempt.map((entry) => entry.name)).toEqual(["listOptions", "saltelliDesign"]);
   });
 });
 

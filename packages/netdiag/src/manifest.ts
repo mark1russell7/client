@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/netdiag 0.13.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/netdiag 0.13.7, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/netdiag",
-  "version": "0.13.6",
+  "version": "0.13.7",
   "entry": ".",
   "namespace": [
     "netdiag"
@@ -3374,10 +3374,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "low": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval, from 0 to 1."
         },
         "high": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval, from 0 to 1."
         }
       },
       "required": [
@@ -9528,7 +9530,7 @@ export const manifest: ExportsManifest = {
   ],
   "others": {
     "classes": [],
-    "values": 164,
+    "values": 167,
     "types": 253
   }
 };

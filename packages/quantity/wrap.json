@@ -9,6 +9,14 @@
     "effects": {
       "reads": [],
       "writes": []
+    },
+    "functions": {
+      "divide": {
+        "exempt": "The fields value and unit of its result have no description in the library. The function gets a procedure when the library describes them."
+      },
+      "multiply": {
+        "exempt": "The fields value and unit of its result have no description in the library. The function gets a procedure when the library describes them."
+      }
     }
   },
   "pure": true,

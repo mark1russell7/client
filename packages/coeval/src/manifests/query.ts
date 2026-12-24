@@ -1,34 +1,131 @@
-// The manifest of @mark1russell7/coeval 0.39.7, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/coeval 0.39.9, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/coeval",
-  "version": "0.39.7",
+  "version": "0.39.9",
   "entry": "./query",
   "namespace": [
     "coeval",
     "query"
   ],
   "$defs": {
+    "CheckedCypher": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/QueryTextProblem"
+              }
+            }
+          },
+          "required": [
+            "ok",
+            "problems"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "query": {
+              "$ref": "#/$defs/NamedQuery"
+            },
+            "expanded": {
+              "$ref": "#/$defs/QueryDocument"
+            },
+            "places": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/TextPlace"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "x-procedures-codec": "map"
+            }
+          },
+          "required": [
+            "ok",
+            "query",
+            "expanded",
+            "places"
+          ]
+        }
+      ]
+    },
+    "CypherLabel": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/TextPlace"
+        }
+      },
+      "required": [
+        "node",
+        "table",
+        "place"
+      ]
+    },
     "NamedQuery": {
       "type": "object",
       "properties": {
-        "joins": {
+        "sets": {
           "type": "array",
           "items": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/QueryJoin"
+            "type": "object",
+            "properties": {
+              "op": {
+                "enum": [
+                  "except",
+                  "intersect",
+                  "union",
+                  "union-all"
+                ]
               },
-              {
-                "$ref": "#/$defs/QueryStep"
+              "query": {
+                "$ref": "#/$defs/NamedQueryBody"
               }
+            },
+            "required": [
+              "op",
+              "query"
             ]
           }
         },
         "format": {
           "const": "query/1"
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryOrder"
+          }
+        },
+        "limit": {
+          "type": "number"
         },
         "from": {
           "$ref": "#/$defs/QueryTable"
@@ -45,25 +142,141 @@ export const manifest: ExportsManifest = {
         "group": {
           "$ref": "#/$defs/QueryGroup"
         },
-        "order": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/QueryOrder"
-          }
-        },
-        "limit": {
-          "type": "number"
-        },
         "select": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/QuerySelect"
+          }
+        },
+        "distinct": {
+          "type": "boolean",
+          "description": "With true, the query gives one row for equal rows of its result."
+        },
+        "joins": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/QueryJoin"
+              },
+              {
+                "$ref": "#/$defs/QueryStep"
+              }
+            ]
           }
         }
       },
       "required": [
         "format",
         "from"
+      ]
+    },
+    "NamedQueryBody": {
+      "type": "object",
+      "properties": {
+        "joins": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/QueryJoin"
+              },
+              {
+                "$ref": "#/$defs/QueryStep"
+              }
+            ]
+          }
+        },
+        "from": {
+          "$ref": "#/$defs/QueryTable"
+        },
+        "compute": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryCompute"
+          }
+        },
+        "where": {
+          "$ref": "#/$defs/QueryFilter"
+        },
+        "group": {
+          "$ref": "#/$defs/QueryGroup"
+        },
+        "select": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QuerySelect"
+          }
+        },
+        "distinct": {
+          "type": "boolean",
+          "description": "With true, the query gives one row for equal rows of its result."
+        }
+      },
+      "required": [
+        "from"
+      ]
+    },
+    "ParsedCypher": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/QueryTextProblem"
+              }
+            }
+          },
+          "required": [
+            "ok",
+            "problems"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "query": {
+              "$ref": "#/$defs/NamedQuery"
+            },
+            "places": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/TextPlace"
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "x-procedures-codec": "map"
+            },
+            "labels": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CypherLabel"
+              }
+            }
+          },
+          "required": [
+            "ok",
+            "query",
+            "places",
+            "labels"
+          ]
+        }
       ]
     },
     "ParsedQuery": {
@@ -156,6 +369,45 @@ export const manifest: ExportsManifest = {
             "places"
           ]
         }
+      ]
+    },
+    "QueryBody": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/QueryTable"
+        },
+        "joins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryJoin"
+          }
+        },
+        "compute": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryCompute"
+          }
+        },
+        "where": {
+          "$ref": "#/$defs/QueryFilter"
+        },
+        "group": {
+          "$ref": "#/$defs/QueryGroup"
+        },
+        "select": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QuerySelect"
+          }
+        },
+        "distinct": {
+          "type": "boolean",
+          "description": "With true, the query gives one row for equal rows of its result."
+        }
+      },
+      "required": [
+        "from"
       ]
     },
     "QueryCatalog": {
@@ -363,6 +615,22 @@ export const manifest: ExportsManifest = {
         "format": {
           "const": "query/1"
         },
+        "sets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QuerySet"
+          },
+          "description": "The queries whose rows join the rows of this one, or leave them, from left to right."
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryOrder"
+          }
+        },
+        "limit": {
+          "type": "number"
+        },
         "from": {
           "$ref": "#/$defs/QueryTable"
         },
@@ -384,20 +652,15 @@ export const manifest: ExportsManifest = {
         "group": {
           "$ref": "#/$defs/QueryGroup"
         },
-        "order": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/QueryOrder"
-          }
-        },
-        "limit": {
-          "type": "number"
-        },
         "select": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/QuerySelect"
           }
+        },
+        "distinct": {
+          "type": "boolean",
+          "description": "With true, the query gives one row for equal rows of its result."
         }
       },
       "required": [
@@ -530,8 +793,10 @@ export const manifest: ExportsManifest = {
       "properties": {
         "kind": {
           "enum": [
+            "full",
             "inner",
-            "left"
+            "left",
+            "right"
           ],
           "description": "The default is `inner`."
         },
@@ -638,6 +903,26 @@ export const manifest: ExportsManifest = {
         "column"
       ]
     },
+    "QuerySet": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "enum": [
+            "except",
+            "intersect",
+            "union",
+            "union-all"
+          ]
+        },
+        "query": {
+          "$ref": "#/$defs/QueryBody"
+        }
+      },
+      "required": [
+        "op",
+        "query"
+      ]
+    },
     "QuerySpelling": {
       "enum": [
         "ids",
@@ -665,8 +950,10 @@ export const manifest: ExportsManifest = {
         },
         "kind": {
           "enum": [
+            "full",
             "inner",
-            "left"
+            "left",
+            "right"
           ],
           "description": "The default is `inner`."
         }
@@ -733,12 +1020,18 @@ export const manifest: ExportsManifest = {
             "count",
             "max",
             "mean",
+            "median",
             "min",
+            "percentile",
             "sum"
           ]
         },
         "column": {
           "type": "string"
+        },
+        "percent": {
+          "type": "number",
+          "description": "The place of a `percentile`, from 0 to 100. Only `percentile` has it, and it must have it."
         }
       },
       "required": [
@@ -857,24 +1150,43 @@ export const manifest: ExportsManifest = {
     "StoredQuery": {
       "type": "object",
       "properties": {
-        "bound": {
-          "const": true
-        },
-        "joins": {
+        "sets": {
           "type": "array",
           "items": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/QueryJoin"
+            "type": "object",
+            "properties": {
+              "op": {
+                "enum": [
+                  "except",
+                  "intersect",
+                  "union",
+                  "union-all"
+                ]
               },
-              {
-                "$ref": "#/$defs/StoredQueryStep"
+              "query": {
+                "$ref": "#/$defs/StoredQueryBody"
               }
+            },
+            "required": [
+              "op",
+              "query"
             ]
           }
         },
+        "bound": {
+          "const": true
+        },
         "format": {
           "const": "query/1"
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryOrder"
+          }
+        },
+        "limit": {
+          "type": "number"
         },
         "from": {
           "$ref": "#/$defs/QueryTable"
@@ -891,25 +1203,79 @@ export const manifest: ExportsManifest = {
         "group": {
           "$ref": "#/$defs/QueryGroup"
         },
-        "order": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/QueryOrder"
-          }
-        },
-        "limit": {
-          "type": "number"
-        },
         "select": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/QuerySelect"
+          }
+        },
+        "distinct": {
+          "type": "boolean",
+          "description": "With true, the query gives one row for equal rows of its result."
+        },
+        "joins": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/QueryJoin"
+              },
+              {
+                "$ref": "#/$defs/StoredQueryStep"
+              }
+            ]
           }
         }
       },
       "required": [
         "bound",
         "format",
+        "from"
+      ]
+    },
+    "StoredQueryBody": {
+      "type": "object",
+      "properties": {
+        "joins": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/QueryJoin"
+              },
+              {
+                "$ref": "#/$defs/StoredQueryStep"
+              }
+            ]
+          }
+        },
+        "from": {
+          "$ref": "#/$defs/QueryTable"
+        },
+        "compute": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryCompute"
+          }
+        },
+        "where": {
+          "$ref": "#/$defs/QueryFilter"
+        },
+        "group": {
+          "$ref": "#/$defs/QueryGroup"
+        },
+        "select": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QuerySelect"
+          }
+        },
+        "distinct": {
+          "type": "boolean",
+          "description": "With true, the query gives one row for equal rows of its result."
+        }
+      },
+      "required": [
         "from"
       ]
     },
@@ -941,8 +1307,10 @@ export const manifest: ExportsManifest = {
         },
         "kind": {
           "enum": [
+            "full",
             "inner",
-            "left"
+            "left",
+            "right"
           ],
           "description": "The default is `inner`."
         }
@@ -1060,6 +1428,44 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "checkCypher",
+      "path": [
+        "coeval",
+        "query",
+        "checkCypher"
+      ],
+      "description": "This function reads a Cypher text and checks its names against a catalog: each table, link, column and label. A problem has its place in the text. A name that does not exist gets the near names in its problem. The result has the plain joins of the query. `checkQuery` with the tables of `tablesOfCatalog` then checks the types.",
+      "params": [
+        "text",
+        "catalog"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The Cypher text."
+          },
+          "catalog": {
+            "$ref": "#/$defs/QueryCatalog",
+            "description": "The catalog of the store, with the current names."
+          }
+        },
+        "required": [
+          "text",
+          "catalog"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/CheckedCypher"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "expandQuery",
       "path": [
         "coeval",
@@ -1161,8 +1567,10 @@ export const manifest: ExportsManifest = {
           },
           "kind": {
             "enum": [
+              "full",
               "inner",
-              "left"
+              "left",
+              "right"
             ]
           }
         },
@@ -1317,6 +1725,108 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "nearNames",
+      "path": [
+        "coeval",
+        "query",
+        "nearNames"
+      ],
+      "description": "This function gives the names of `known` that are near `name`, the nearest first. A name is near when one edit changes it into `name`. A name of more than four characters can also have two edits. Small and capital letters are equal here.",
+      "params": [
+        "name",
+        "known"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "known": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "known"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "parseCypher",
+      "path": [
+        "coeval",
+        "query",
+        "parseCypher"
+      ],
+      "description": "This function reads a Cypher text and gives its query, or the problems with their places. It knows no table and starts no query. `checkCypher` also checks the names against a catalog.",
+      "params": [
+        "text"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ParsedCypher"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "parseNamedQuery",
+      "path": [
+        "coeval",
+        "query",
+        "parseNamedQuery"
+      ],
+      "description": "This function reads a `NamedQuery` and checks its form only. A text form with steps along links uses it.",
+      "params": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {}
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/RespelledQuery_NamedQuery"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "parsePipeline",
       "path": [
         "coeval",
@@ -1401,6 +1911,37 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/ParsedQueryText"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "printCypher",
+      "path": [
+        "coeval",
+        "query",
+        "printCypher"
+      ],
+      "description": "This function gives the Cypher text of a query. The query must be good: `parseNamedQuery`, `parseCypher` or `nameQuery` gives such a query.",
+      "params": [
+        "query"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "$ref": "#/$defs/NamedQuery"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
       },
       "effects": {
         "reads": [],
@@ -1748,7 +2289,7 @@ export const manifest: ExportsManifest = {
   ],
   "others": {
     "classes": [],
-    "values": 20,
-    "types": 56
+    "values": 22,
+    "types": 65
   }
 };

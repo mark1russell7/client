@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/api-report 0.5.39, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/api-report 0.5.40, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/api-report",
-  "version": "0.5.39",
+  "version": "0.5.40",
   "entry": ".",
   "namespace": [
     "apiReport"

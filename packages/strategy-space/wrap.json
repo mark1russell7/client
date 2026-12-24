@@ -14,6 +14,9 @@
     "functions": {
       "listOptions": {
         "exempt": "Its output holds ListItem<S> of the type parameter S. That type maps itself at each level of a list option, so the generator finds no end. A planned rule of the generator reads S as its default."
+      },
+      "saltelliDesign": {
+        "exempt": "The field design of its result has no description in the library. The function gets a procedure when the library describes the field."
       }
     }
   },

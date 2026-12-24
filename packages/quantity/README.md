@@ -16,12 +16,13 @@ A host registers the procedures with `createRegistry(quantityModule)`, or with `
 
 ## Procedures
 
-The package has 31 procedures in the namespace `quantity`, one for each function of the library with JSON inputs and a JSON output. It also has 3 procedures in the namespace `quantity.schema`. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 35 procedures in the namespace `quantity`, one for each function of the library with JSON inputs and a JSON output. It also has 3 procedures in the namespace `quantity.schema`. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 - A `Quantity` is `{ value, unit }`, for example `{ "value": 1500, "unit": "ms" }`.
 - An exact factor is a `bigint` in the library. A procedure gives it as a decimal string.
+- `quantity.multiplyUnits` and `quantity.divideUnits` cancel the units that two amounts share: `USD/wk` times `wk` is `USD`.
 - A conversion between two units of different kinds throws an error. The procedure `whyNotConvertible` gives the reason as text.
 
 `quantityManifest` gives the names, the schemas and the effects of each procedure.
@@ -49,11 +50,12 @@ const value = await outputValue(output);
 
 ## The functions with no procedure
 
-2 functions of the library have no procedure:
+4 functions of the library have no procedure:
 
 | Function | The cause |
 | --- | --- |
 | `unitSystem` | The result holds `lookupAtom`, a function. |
+| `multiply`, `divide` | The library does not describe the fields `value` and `unit` of the result. The two functions wait for that text. |
 | `isQuantitySchema` of `/schema` | The input is a Zod schema, an object with methods. |
 
 ## Update the manifest

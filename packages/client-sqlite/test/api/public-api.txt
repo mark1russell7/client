@@ -58,6 +58,7 @@ registerSqliteProcedures: dist/module.d.ts#registerSqliteProcedures
 sqliteHomeProcedures: dist/module.d.ts#sqliteHomeProcedures
 sqliteManifest: dist/manifest.d.ts#manifest
 sqliteModule: dist/module.d.ts#sqliteModule
+sqliteTableSpecsManifest: dist/manifests/tables.d.ts#manifest
 sqliteWarningManifest: dist/manifests/warning.d.ts#manifest
 
 ## ./register (dist/register.d.ts): names
@@ -66,6 +67,7 @@ registerSqliteProcedures: dist/module.d.ts#registerSqliteProcedures
 sqliteHomeProcedures: dist/module.d.ts#sqliteHomeProcedures
 sqliteManifest: dist/manifest.d.ts#manifest
 sqliteModule: dist/module.d.ts#sqliteModule
+sqliteTableSpecsManifest: dist/manifests/tables.d.ts#manifest
 sqliteWarningManifest: dist/manifests/warning.d.ts#manifest
 
 ## ./storage (dist/storage.d.ts): names
@@ -107,6 +109,9 @@ export declare function sqliteIdempotencyStore(db: SqlConnection, options?: Sqli
 export declare const MEMORY_PATH = ":memory:";
 
 ### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/manifests/tables.d.ts#manifest
 export declare const manifest: ExportsManifest;
 
 ### dist/manifests/warning.d.ts#manifest

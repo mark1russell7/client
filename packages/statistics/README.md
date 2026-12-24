@@ -50,13 +50,17 @@ await client.exec(["statistics", "bootstrap"], {
 
 The statistic of `bootstrapClusters`, `bootstrapStrata`, `bootstrapTwo`, `pairedPermutation` and `twoSamplePermutation` is a sub-program too. So are the cluster of `bootstrapClusters` and the option `information` of `choosePair`. A sub-program uses only pure procedures, so it changes nothing. The README of `@procedures/compiler` gives the rules.
 
+The arithmetic of `statistics.setsReliability` is an input too. With the procedures `rational.*`, the chance is an exact fraction. `wraps.programs.json` has this program and its result.
+
 ## The functions with no procedure
 
-1 function of the library has no procedure. The manifest gives it with its reason:
+6 functions of the library have no procedure. The manifest gives each with its reason:
 
-| Function | Reason | The cause |
+| Functions | Reason | The cause |
 | --- | --- | --- |
-| `runningOf` | `input-not-json` | The values are an `Iterable`, not an array. |
+| `fitSeparable`, `bootstrapSeparable`, `heldOutSeparable`, `rankSeparable` | `input-not-json` | The model is an object with the method `design`. |
+| `survivalDraw` | `input-not-json` | The source of random numbers is an object with the method `next`. |
+| `crossedEffects` | `output-not-json` | The result has the function `predict`. |
 
 ## Update the manifest
 

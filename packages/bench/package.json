@@ -70,7 +70,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@mark1russell7/rigor-bench": "^0.3.36",
+    "@mark1russell7/rigor-bench": "^0.3.38",
     "@procedures/client": "workspace:*",
     "@procedures/compiler": "workspace:*"
   },

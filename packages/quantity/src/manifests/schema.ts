@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/quantity 0.4.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/quantity 0.4.8, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/quantity",
-  "version": "0.4.1",
+  "version": "0.4.8",
   "entry": "./schema",
   "namespace": [
     "quantity",

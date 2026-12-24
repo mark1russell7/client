@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/market 0.12.7, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/market 0.12.9, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/market",
-  "version": "0.12.7",
+  "version": "0.12.9",
   "entry": "./plan",
   "namespace": [
     "market",

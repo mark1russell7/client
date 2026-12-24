@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/strategy-space 0.1.2, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/strategy-space 0.1.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/strategy-space",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "entry": ".",
   "namespace": [
     "strategy",
@@ -3136,11 +3136,16 @@ export const manifest: ExportsManifest = {
       "name": "listOptions",
       "reason": "overlay",
       "detail": "Its output holds ListItem<S> of the type parameter S. That type maps itself at each level of a list option, so the generator finds no end. A planned rule of the generator reads S as its default."
+    },
+    {
+      "name": "saltelliDesign",
+      "reason": "overlay",
+      "detail": "The field design of its result has no description in the library. The function gets a procedure when the library describes the field."
     }
   ],
   "others": {
     "classes": [],
     "values": 5,
-    "types": 51
+    "types": 55
   }
 };

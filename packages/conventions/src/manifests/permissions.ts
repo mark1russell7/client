@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/conventions 0.69.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/conventions 0.69.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/conventions",
-  "version": "0.69.0",
+  "version": "0.69.1",
   "entry": "./permissions",
   "namespace": [
     "conventions",

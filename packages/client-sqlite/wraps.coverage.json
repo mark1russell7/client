@@ -2,10 +2,15 @@
   "@mark1russell7/sqlite": {
     "procedures": 17,
     "functions": 35,
-    "undescribed": 2
+    "undescribed": 0
+  },
+  "@mark1russell7/sqlite/tables": {
+    "procedures": 6,
+    "functions": 6,
+    "undescribed": 0
   },
   "@mark1russell7/sqlite/warning": {
-    "procedures": 2,
+    "procedures": 1,
     "functions": 2,
     "undescribed": 0
   }

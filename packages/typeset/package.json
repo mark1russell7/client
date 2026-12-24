@@ -72,7 +72,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@mark1russell7/typeset": "^0.8.2",
+    "@mark1russell7/typeset": "^0.8.4",
     "@procedures/client": "workspace:*",
     "@procedures/compiler": "workspace:*",
     "zod": "^4.6.5"
