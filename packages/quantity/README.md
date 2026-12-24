@@ -4,7 +4,7 @@
 
 The functions of [`@mark1russell7/quantity`](https://www.npmjs.com/package/@mark1russell7/quantity) as procedures: amounts in typed units, the conversions between units, sums and means, and the text of an amount. Each procedure is a typed call, an MCP tool and a CLI command.
 
-No procedure is written by hand. The generator of `@procedures/compiler` reads the types of the library and writes `src/manifest.ts`. Thus a procedure cannot drift from its function.
+The generator of `@procedures/compiler` reads the types of the library and writes `src/manifest.ts`. Thus a procedure cannot drift from its function. Only the three procedures of the schemas are written by hand.
 
 ## Install
 
@@ -16,14 +16,25 @@ A host registers the procedures with `createRegistry(quantityModule)`, or with `
 
 ## Procedures
 
-The package has 27 procedures in the namespace `quantity`, one for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 31 procedures in the namespace `quantity`, one for each function of the library with JSON inputs and a JSON output. It also has 3 procedures in the namespace `quantity.schema`. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 - A `Quantity` is `{ value, unit }`, for example `{ "value": 1500, "unit": "ms" }`.
+- An exact factor is a `bigint` in the library. A procedure gives it as a decimal string.
 - A conversion between two units of different kinds throws an error. The procedure `whyNotConvertible` gives the reason as text.
 
 `quantityManifest` gives the names, the schemas and the effects of each procedure.
+
+## The schemas
+
+The entry `/schema` of the library gives Zod schemas. These procedures give the JSON Schema of draft 2020-12 of the same schemas. The input `kinds` limits the units, for example to `time`.
+
+| Procedure | The schema accepts |
+| --- | --- |
+| `quantity.schema.unitSchema` | A canonical unit. |
+| `quantity.schema.quantitySchema` | An amount with its unit. The options `positive` and `nonnegative` limit the amount. |
+| `quantity.schema.extentSchema` | An amount with its unit, or `infinite` for no limit. |
 
 ## Example
 
@@ -38,12 +49,12 @@ const value = await outputValue(output);
 
 ## The functions with no procedure
 
-5 functions of the library have no procedure. The manifest gives each with its reason:
+2 functions of the library have no procedure:
 
-| Functions | Reason | The cause |
-| --- | --- | --- |
-| `convertExact`, `unitSystem` | `input-not-json` | An input holds a `bigint`: the exact factor of a unit. JSON has no `bigint`. |
-| `lookupAtom`, `parseUnit`, `tryParseUnit` | `output-not-json` | The result holds a `bigint`: the exact factor of a unit. |
+| Function | The cause |
+| --- | --- |
+| `unitSystem` | The result holds `lookupAtom`, a function. |
+| `isQuantitySchema` of `/schema` | The input is a Zod schema, an object with methods. |
 
 ## Update the manifest
 
@@ -53,7 +64,7 @@ After an update of `@mark1russell7/quantity`, start this command from the root o
 node scripts/wraps.ts generate --package quantity
 ```
 
-The command writes `src/manifest.ts`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls. Each function with no procedure needs an entry with an item id in `wraps.unwrapped.json`.
+The command writes `src/manifest.ts` and the files of `src/manifests`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls. Each function with no procedure needs an entry with an item id in `wraps.unwrapped.json`.
 
 The release train starts the root script `release-train:update` after it updates a general package. When the check fails, the script starts `node scripts/wraps.ts generate` for all wraps.
 
