@@ -1,21 +1,17 @@
 {
   "homes": {
     "@mark1russell7/algebra": {
-      "./clock": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
       "./replay": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry exports each function of the entry."
       },
       "./run": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry exports each function of the entry."
       },
       "./schema": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "It has no function: its export is a Zod schema of the machine documents."
       }
     }
   }

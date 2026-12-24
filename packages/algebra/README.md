@@ -16,15 +16,16 @@ A host registers the procedures with `createRegistry(algebraModule)`, or with `i
 
 ## Procedures
 
-The package has 45 procedures in the namespace `algebra`, one for each function of the library with JSON inputs and a JSON output. Each procedure has no effects: it reads nothing and writes nothing.
+The package has 45 procedures in the namespace `algebra`, one for each function of the root entry with JSON inputs and a JSON output. It also has 7 procedures in the namespace `algebra.clock`, from the entry `/clock`. Each procedure has no effects: it reads nothing and writes nothing.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 - A parameter of the type `KnobValues` is a sub-program: one call of a pure procedure that gives the value of a knob from its name.
 - `overValues` gives a `KnobValues`, which is a function. Its procedure also takes the input `name` of that function, and gives the value of the knob.
 - The models of the kernel, for example `netemPacketTime` and `oomBadness`, take numbers and plain records, and give numbers.
+- The procedures `algebra.clock.*` calculate civil time. `localTime` gives the wall-clock time of an instant in an IANA time zone. `instantsOf` is its inverse. `inWindow` and `nextBoundary` examine a daily window, also across midnight.
 
-`algebraManifest` gives the names, the schemas and the effects of each procedure.
+`algebraManifest` and `algebraClockManifest` give the names, the schemas and the effects of each procedure.
 
 ## Example
 
@@ -39,11 +40,15 @@ const value = await outputValue(output);
 
 ## The functions with no procedure
 
-1 function of the library has no procedure. The manifest gives it with its reason:
+9 functions of the library have no procedure. The manifests give each with its reason:
 
 | Functions | Reason | The cause |
 | --- | --- | --- |
 | `runMachine` | `input-not-json` | The option `clock` is an object with methods. A clock reads the time, so it is not pure. |
+| `delay`, `frameClock` | `input-not-json` | The input is a clock, an object with methods. |
+| `unrefClock` | `overload` | The input and the result are a clock. |
+| `isFrameClock` | `overlay` | The input is a clock. A clock that went through JSON has no method, so the result is always `false`. |
+| `platformClock`, `wallClock`, `fakeClock`, `fakeWallClock` | `output-not-json` | The result is a clock, an object with methods. |
 
 ## Update the manifest
 
@@ -53,7 +58,7 @@ After an update of `@mark1russell7/algebra`, start this command from the root of
 node scripts/wraps.ts generate --package algebra
 ```
 
-The command writes `src/manifest.ts`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls. Each function with no procedure needs an entry with an item id in `wraps.unwrapped.json`.
+The command writes `src/manifest.ts` and `src/manifests/clock.ts`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls. Each function with no procedure needs an entry with an item id in `wraps.unwrapped.json`.
 
 The release train starts the root script `release-train:update` after it updates a general package. When the check fails, the script starts `node scripts/wraps.ts generate` for all wraps.
 

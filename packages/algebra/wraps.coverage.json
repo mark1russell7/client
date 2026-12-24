@@ -3,5 +3,10 @@
     "procedures": 45,
     "functions": 46,
     "undescribed": 10
+  },
+  "@mark1russell7/algebra/clock": {
+    "procedures": 7,
+    "functions": 15,
+    "undescribed": 0
   }
 }

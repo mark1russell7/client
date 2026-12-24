@@ -3,5 +3,10 @@
     "procedures": 26,
     "functions": 26,
     "undescribed": 0
+  },
+  "@mark1russell7/package-id/lockfile": {
+    "procedures": 7,
+    "functions": 7,
+    "undescribed": 4
   }
 }

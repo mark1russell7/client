@@ -11,5 +11,15 @@
       "writes": []
     }
   },
+  "entries": [
+    {
+      "entry": "./lockfile",
+      "namespace": [
+        "packageId",
+        "lockfile"
+      ],
+      "manifest": "src/manifests/lockfile.ts"
+    }
+  ],
   "pure": true
 }

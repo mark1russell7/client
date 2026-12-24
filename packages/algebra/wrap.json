@@ -11,5 +11,22 @@
       "writes": []
     }
   },
+  "entries": [
+    {
+      "entry": "./clock",
+      "namespace": [
+        "algebra",
+        "clock"
+      ],
+      "manifest": "src/manifests/clock.ts",
+      "overlay": {
+        "functions": {
+          "isFrameClock": {
+            "exempt": "Its input is a clock, an object with methods. A clock that went through JSON has no method, so the result is always false."
+          }
+        }
+      }
+    }
+  ],
   "pure": true
 }

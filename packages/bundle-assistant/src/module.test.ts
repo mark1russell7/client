@@ -13,6 +13,8 @@ import { bundleAssistantModule, mcpExclude, mcpHostModules, mcpNamespaces } from
 
 const TOOLS = [
   "exif.read",
+  "geo.admin1.admin1OfGeonameId",
+  "geo.admin1.admin1OfIso3166",
   "geo.archivedAlerts",
   "geo.areaSquareMeters",
   "geo.beamRatio",
@@ -21,6 +23,8 @@ const TOOLS = [
   "geo.distance",
   "geo.distanceKm",
   "geo.earthquakes",
+  "geo.fips.countryOfFips",
+  "geo.fips.fipsOfCountry",
   "geo.geocode",
   "geo.geodesicDirect",
   "geo.geodesicInverse",
@@ -39,6 +43,9 @@ const TOOLS = [
   "geo.places",
   "geo.planeFit",
   "geo.pointAlongLine",
+  "geo.projection.fromStatePlane",
+  "geo.projection.statePlaneZone",
+  "geo.projection.toStatePlane",
   "geo.route",
   "geo.routeSteps",
   "geo.simplifyLines",
