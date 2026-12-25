@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { SpanStatusCode } from "@opentelemetry/api";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { gitWorktreeUnlink } from "./procedures/git/worktree/unlink.js";
 import { gitDirsOf } from "./procedures/git/files.js";
 import { gitDirOf, outsideLinks, removeLink, unlinkOutside, unlinkRefusal } from "./worktree-links.js";
 
@@ -76,6 +77,16 @@ describe("the links of a worktree", () => {
     link(join(main, "node_modules"), join(tree, "through"));
     link(join(tree, "through", "left"), join(tree, "node_modules", "left"));
     expect(outsideLinks(tree).map(({ path }) => path)).toEqual([join(tree, "node_modules", "gone"), join(tree, "node_modules", "left")]);
+  });
+
+  it("is the work of git.worktree.unlink, with a path from the working folder and the refusal as an answer", () => {
+    link(join(main, "node_modules"), join(tree, "node_modules"));
+    const removed = [{ path: join(tree, "node_modules"), target: join(main, "node_modules") }];
+    expect(gitWorktreeUnlink({ cwd: main, path: "../app-wt/one", dryRun: true })).toEqual({ path: tree, removed });
+    expect(gitWorktreeUnlink({ cwd: main, path: "../app-wt/one" })).toEqual({ path: tree, removed });
+    expect(gitWorktreeUnlink({ path: tree })).toEqual({ path: tree, removed: [] });
+    expect(gitWorktreeUnlink({ path: main })).toEqual({ path: main, removed: [], refusal: `${main} is not a linked worktree` });
+    expect(readFileSync(join(main, "node_modules", "left", "index.js"), "utf8")).toBe("shared");
   });
 
   it("removes nothing in a dry run", () => {

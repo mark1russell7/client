@@ -3,7 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { gitHubRepoOf, pushRepo } from "./push-remote.js";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { createRegistry } from "@procedures/client";
+import { gitModule } from "./module.js";
+import { gitHubRepoOf, ownerRepoOf, pushRepo } from "./push-remote.js";
 
 const base = mkdtempSync(join(tmpdir(), "push-remote-"));
 const repo = join(base, "repo");
@@ -55,7 +58,43 @@ describe("the repository of a URL", () => {
   });
 });
 
+describe("the repository of a value that a person typed", () => {
+  it("reads a short name, a path with a host and the forms of a URL", () => {
+    for (const value of ["octo/r.js", "github.com/octo/r.js", "https://github.com/octo/r.js.git", "https://github.com/octo/r.js/", "git@github.com:octo/r.js.git", "ssh://git@github.com:22/octo/r.js", "git@github.com-work:octo/r.js", " octo/r.js "])
+      expect(ownerRepoOf(value), value).toBe("octo/r.js");
+  });
+
+  it("gives nothing when a part is missing", () => {
+    for (const value of ["", "octo", "octo/", "/", "https://octo", "https://github.com/octo"]) expect(ownerRepoOf(value), value).toBeUndefined();
+  });
+});
+
 describe("the repository of a push", () => {
+  it("reads each answer with no error span, also the answer that there is no such remote and no checkout", async () => {
+    const capture = captureTelemetry();
+    const stop = capture.register();
+    try {
+      expect(await pushRepo(repo, { remote: "nobody" })).toBeUndefined();
+      expect(await pushRepo(base)).toBeUndefined();
+      const spans = (await capture.spans()).filter(({ name }) => name === "git");
+      expect(spans.length).toBeGreaterThanOrEqual(3);
+      expect(spans.map(({ status }) => status.code)).toEqual(spans.map(() => 0));
+      expect(await capture.logRecords()).toEqual([]);
+    } finally {
+      stop();
+      await capture.shutdown();
+    }
+  });
+
+  it("is the answer of git.push.repo, which leaves the repository out when there is no sure answer", async () => {
+    const registry = createRegistry(gitModule);
+    const procedure = registry.getAll().find(({ path }) => path.join(".") === "git.push.repo");
+    const run = procedure?.handler as (input: unknown, ctx: object) => Promise<unknown>;
+    expect(await run({ cwd: tree }, {})).toEqual({ repo: "octo/two" });
+    expect(await run({ cwd: tree, remote: "origin" }, {})).toEqual({ repo: "octo/one" });
+    expect(await run({ cwd: repo, remote: "both" }, {})).toEqual({});
+  });
+
   it("gives the repository with no credential, in a checkout and in a linked worktree", async () => {
     expect(await pushRepo(repo, { remote: "origin" })).toBe("octo/one");
     expect(await pushRepo(tree, { remote: "origin" })).toBe("octo/one");

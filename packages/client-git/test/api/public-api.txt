@@ -214,6 +214,7 @@ runGitSync: dist/sync.d.ts#runGitSync
 PUSH_REMOTE_MS: dist/push-remote.d.ts#PUSH_REMOTE_MS
 PushRepoOptions: dist/push-remote.d.ts#PushRepoOptions
 gitHubRepoOf: dist/push-remote.d.ts#gitHubRepoOf
+ownerRepoOf: dist/push-remote.d.ts#ownerRepoOf
 pushRepo: dist/push-remote.d.ts#pushRepo
 
 ## ./shared-tree (dist/shared-tree.d.ts): names
@@ -964,6 +965,9 @@ export interface PushRepoOptions {
 
 ### dist/push-remote.d.ts#gitHubRepoOf
 export declare function gitHubRepoOf(url: string): string | undefined;
+
+### dist/push-remote.d.ts#ownerRepoOf
+export declare function ownerRepoOf(value: string): string | undefined;
 
 ### dist/push-remote.d.ts#pushRepo
 export declare function pushRepo(folder: string, options?: PushRepoOptions): Promise<string | undefined>;

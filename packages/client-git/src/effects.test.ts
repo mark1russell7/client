@@ -5,7 +5,7 @@
  */
 
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { Effects } from "@procedures/client";
 import { gitModule } from "./module.js";
@@ -68,6 +68,8 @@ const DECLARED: Record<string, Effects> = {
   "git.tag.delete": DELETES,
   "git.branch.delete": DELETES,
   "git.worktree.remove": DELETES,
+  "git.worktree.unlink": DELETES,
+  "git.push.repo": READS,
   "git.merge.abort": DELETES,
   "git.rebase.abort": DELETES,
   "git.merge.probe": { reads: ["fs", "network"], writes: ["fs"], destructive: false, idempotent: true },
@@ -96,6 +98,7 @@ function snapshot(): Record<string, string> {
       const key = relative(base, path).split("\\").join("/");
       // A repository counts as one entry: its refs, index and stashes are below
       if (entry.name === ".git") result[key] = "<repository>";
+      else if (entry.isSymbolicLink()) result[key] = "<link>";
       else if (entry.isDirectory()) visit(path);
       else if (!key.startsWith("origin.git/")) result[key] = readFileSync(path, "utf8");
     }
@@ -171,6 +174,12 @@ function setUp(key: string): void {
   }
   if (key === "git.merge.probe") git(origin, "update-ref", "refs/pull/1/head", "main");
   if (key === "git.worktree.remove") git(repo, "worktree", "add", "-q", "--detach", join(base, "wt-remove"));
+  if (key === "git.worktree.unlink") {
+    const tree = join(base, "wt-unlink");
+    git(repo, "worktree", "add", "-q", "--detach", tree);
+    mkdirSync(join(base, "shared"));
+    symlinkSync(join(base, "shared"), join(tree, "node_modules"), "junction");
+  }
 }
 
 /** An input for each procedure: each one has work to do in the prepared state. */
@@ -234,6 +243,8 @@ function effectsInput(key: string): Record<string, unknown> {
       return { cwd: repo, upstream: "topic" };
     case "git.worktree.add":
       return { cwd: repo, path: join(base, "wt"), ref: "topic" };
+    case "git.worktree.unlink":
+      return { cwd: repo, path: join(base, "wt-unlink") };
     case "git.worktree.remove":
       return { cwd: repo, path: join(base, "wt-remove") };
     default:

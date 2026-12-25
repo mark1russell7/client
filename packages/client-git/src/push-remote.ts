@@ -2,11 +2,11 @@
  * `@procedures/git/push-remote`: the GitHub repository of a push. A guard of a push uses it before the push starts, for
  * example to know if the repository is public.
  *
- * A remote can hold a credential in its URL. Thus the functions give only the owner and the name of the repository. This
- * entry point registers no procedures.
+ * A remote can hold a credential in its URL. Thus the functions give only the owner and the name of the repository. The
+ * procedure `git.push.repo` gives the same answer as `pushRepo`. This entry point registers no procedures.
  */
 
-import { runCommand } from "@procedures/shell/command";
+import { askGit } from "./ask.js";
 
 /** The default time limit of one read of git, in milliseconds. */
 export const PUSH_REMOTE_MS: number = 2_000;
@@ -18,6 +18,24 @@ export const PUSH_REMOTE_MS: number = 2_000;
 export function gitHubRepoOf(url: string): string | undefined {
   const found = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?github\.com(?:-[^/:]*)?(?::\d+(?=\/))?[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(url);
   return found === null ? undefined : `${found[1]}/${found[2]}`;
+}
+
+/**
+ * This function gives the repository (`<owner>/<name>`) of a short name, a path or a URL, or `undefined` when a part is
+ * missing. It is for a value that a person typed for a repository, for example the value of `gh --repo`. `gh` also takes
+ * `<host>/<owner>/<name>`, so the last two parts count and the host does not. For the URL of a remote, use `gitHubRepoOf`,
+ * which refuses a different host.
+ */
+export function ownerRepoOf(value: string): string | undefined {
+  const parts = value
+    .trim()
+    .replace(/^(?:https?|ssh):\/\//i, "")
+    .replace(/^(?:[^@/]+@)?github\.com(?:-[^/:]*)?[:/](?:\d+\/)?/i, "")
+    .replace(/\/+$/, "")
+    .replace(/\.git$/, "")
+    .split("/")
+    .filter((part) => part !== "");
+  return parts.length < 2 ? undefined : parts.slice(-2).join("/");
 }
 
 /** The options of `pushRepo`. */
@@ -34,15 +52,16 @@ export interface PushRepoOptions {
  * This function gives the GitHub repository (`<owner>/<name>`) that a `git push` in a folder goes to.
  *
  * git gives the URL, so a linked worktree, a `pushurl` and an `insteadOf` count. The result is `undefined` when there is no
- * one sure answer: no folder, no such remote, a different host, or push URLs that name two repositories.
+ * one sure answer: no folder, no such remote, a different host, or push URLs that name two repositories. Such an answer is
+ * no fault, so the span of git has no error (`askGit`).
  */
 export async function pushRepo(folder: string, options: PushRepoOptions = {}): Promise<string | undefined> {
   const { remote, timeoutMs = PUSH_REMOTE_MS, signal } = options;
   // No process takes a text with a zero byte.
   if (folder.includes("\0") || remote?.includes("\0") === true) return undefined;
   const git = async (...args: string[]): Promise<string | undefined> => {
-    const result = await runCommand("git", { args: ["-C", folder, ...args], timeout: timeoutMs, ...(signal === undefined ? {} : { signal }) });
-    return result.success && result.timedOut !== true && result.error === undefined ? result.stdout.trim() : undefined;
+    const answer = await askGit(args, { cwd: folder, timeout: timeoutMs, signal });
+    return answer.kind === "yes" ? answer.text.trim() : undefined;
   };
   const defaultRemote = async (): Promise<string> => {
     const ref = await git("symbolic-ref", "-q", "HEAD");
