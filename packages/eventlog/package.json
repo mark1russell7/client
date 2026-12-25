@@ -56,6 +56,11 @@
       "types": "./dist/follow-client.d.ts",
       "import": "./dist/follow-client.js",
       "default": "./dist/follow-client.js"
+    },
+    "./threshold": {
+      "types": "./dist/threshold.d.ts",
+      "import": "./dist/threshold.js",
+      "default": "./dist/threshold.js"
     }
   },
   "files": [
@@ -76,7 +81,8 @@
   "client": {
     "browser": [
       "./follow-client",
-      "./options"
+      "./options",
+      "./threshold"
     ]
   },
   "devDependencies": {
