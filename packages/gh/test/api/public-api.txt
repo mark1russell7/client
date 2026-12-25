@@ -53,6 +53,7 @@ GhCommonInput: dist/types.d.ts#GhCommonInput
 GhCreatedOutput: dist/types.d.ts#GhCreatedOutput
 GhFaultKindInput: dist/types.d.ts#GhFaultKindInput
 GhFaultKindOutput: dist/types.d.ts#GhFaultKindOutput
+GhGroupRun: dist/types.d.ts#GhGroupRun
 GhIssueCommentInput: dist/types.d.ts#GhIssueCommentInput
 GhIssueCommentOutput: dist/types.d.ts#GhIssueCommentOutput
 GhIssueCreateInput: dist/types.d.ts#GhIssueCreateInput
@@ -92,8 +93,12 @@ GhReleaseListInput: dist/types.d.ts#GhReleaseListInput
 GhReleaseListOutput: dist/types.d.ts#GhReleaseListOutput
 GhReleaseViewInput: dist/types.d.ts#GhReleaseViewInput
 GhReleaseViewOutput: dist/types.d.ts#GhReleaseViewOutput
+GhRunChangeInput: dist/types.d.ts#GhRunChangeInput
+GhRunChangeOutput: dist/types.d.ts#GhRunChangeOutput
 GhRunDownloadInput: dist/types.d.ts#GhRunDownloadInput
 GhRunDownloadOutput: dist/types.d.ts#GhRunDownloadOutput
+GhRunHeadMinutesInput: dist/types.d.ts#GhRunHeadMinutesInput
+GhRunHeadMinutesOutput: dist/types.d.ts#GhRunHeadMinutesOutput
 GhRunListInput: dist/types.d.ts#GhRunListInput
 GhRunListOutput: dist/types.d.ts#GhRunListOutput
 GhRunLogInput: dist/types.d.ts#GhRunLogInput
@@ -114,8 +119,15 @@ GhRunViewInput: dist/types.d.ts#GhRunViewInput
 GhRunViewOutput: dist/types.d.ts#GhRunViewOutput
 GhRunWaitingInput: dist/types.d.ts#GhRunWaitingInput
 GhRunWaitingOutput: dist/types.d.ts#GhRunWaitingOutput
+GhWorkflowFaultsInput: dist/types.d.ts#GhWorkflowFaultsInput
+GhWorkflowFaultsOutput: dist/types.d.ts#GhWorkflowFaultsOutput
+GhWorkflowGroupInput: dist/types.d.ts#GhWorkflowGroupInput
+GhWorkflowGroupOutput: dist/types.d.ts#GhWorkflowGroupOutput
+GhWorkflowRule: dist/types.d.ts#GhWorkflowRule
 GhWorkflowRunInput: dist/types.d.ts#GhWorkflowRunInput
 GhWorkflowRunOutput: dist/types.d.ts#GhWorkflowRunOutput
+GhWorkflowScheduleInput: dist/types.d.ts#GhWorkflowScheduleInput
+GhWorkflowScheduleOutput: dist/types.d.ts#GhWorkflowScheduleOutput
 INSTALLATION_TOKEN_MAX_REPOSITORIES: dist/app-token.d.ts#INSTALLATION_TOKEN_MAX_REPOSITORIES
 InstallationToken: dist/app-token.d.ts#InstallationToken
 InstallationTokenInput: dist/app-token.d.ts#InstallationTokenInput
@@ -203,6 +215,7 @@ installationTokenRequest: dist/app-token.d.ts#installationTokenRequest
 isPullRef: dist/states.d.ts#isPullRef
 isRateRefusal: dist/rest.d.ts#isRateRefusal
 isReadCall: dist/retry.d.ts#isReadCall
+isRepoRef: dist/states.d.ts#isRepoRef
 jobLogGroups: dist/job-log.d.ts#jobLogGroups
 jobLogLines: dist/job-log.d.ts#jobLogLines
 jobLogSteps: dist/job-log.d.ts#jobLogSteps
@@ -266,6 +279,7 @@ fileStatesOf: dist/states.d.ts#fileStatesOf
 fileStatesQuery: dist/states.d.ts#fileStatesQuery
 inBatches: dist/states.d.ts#inBatches
 isPullRef: dist/states.d.ts#isPullRef
+isRepoRef: dist/states.d.ts#isRepoRef
 newestCommit: dist/states.d.ts#newestCommit
 pullCommitsOf: dist/states.d.ts#pullCommitsOf
 pullCommitsQuery: dist/states.d.ts#pullCommitsQuery
@@ -510,6 +524,114 @@ RunGet: dist/run-reads.d.ts#RunGet
 RunRead: dist/run-reads.d.ts#RunRead
 readRuns: dist/run-reads.d.ts#readRuns
 runRead: dist/run-reads.d.ts#runRead
+
+## ./dispatch-group (dist/dispatch-group.d.ts): names
+
+ACTIVE_RUN_STATUSES: dist/dispatch-group.d.ts#ACTIVE_RUN_STATUSES
+BranchRun: dist/dispatch-group.d.ts#BranchRun
+DISPATCH_EVENT: dist/dispatch-group.d.ts#DISPATCH_EVENT
+DispatchGroups: dist/dispatch-group.d.ts#DispatchGroups
+DispatchSide: dist/dispatch-group.d.ts#DispatchSide
+DropSide: dist/dispatch-group.d.ts#DropSide
+GroupConcurrency: dist/dispatch-group.d.ts#GroupConcurrency
+GroupExpression: dist/dispatch-group.d.ts#GroupExpression
+GroupExpressionReader: dist/dispatch-group.d.ts#GroupExpressionReader
+GroupRun: dist/dispatch-group.d.ts#GroupRun
+GroupVerdict: dist/dispatch-group.d.ts#GroupVerdict
+GroupWorkflow: dist/dispatch-group.d.ts#GroupWorkflow
+WorkflowGroups: dist/dispatch-group.d.ts#WorkflowGroups
+dispatchGroups: dist/dispatch-group.d.ts#dispatchGroups
+droppedRuns: dist/dispatch-group.d.ts#droppedRuns
+pendingInputsRisk: dist/dispatch-group.d.ts#pendingInputsRisk
+replacedRuns: dist/dispatch-group.d.ts#replacedRuns
+workflowGroups: dist/dispatch-group.d.ts#workflowGroups
+
+## ./workflow-rules (dist/workflow-rules.d.ts): names
+
+LOCK_FILE: dist/workflow-rules.d.ts#LOCK_FILE
+PaidRunOptions: dist/workflow-rules.d.ts#PaidRunOptions
+WorkflowYaml: dist/workflow-rules.d.ts#WorkflowYaml
+filterMatches: dist/workflow-rules.d.ts#filterMatches
+lockFilterFaults: dist/workflow-rules.d.ts#lockFilterFaults
+paidRunFaults: dist/workflow-rules.d.ts#paidRunFaults
+pathFilterFaults: dist/workflow-rules.d.ts#pathFilterFaults
+startsOnNoPullRequest: dist/workflow-rules.d.ts#startsOnNoPullRequest
+
+## ./run-change (dist/run-change.d.ts): names
+
+BodyRead: dist/run-change.d.ts#BodyRead
+LiveBodyReads: dist/run-change.d.ts#LiveBodyReads
+RUN_CHANGE_TELEMETRY: dist/run-change.d.ts#RUN_CHANGE_TELEMETRY
+RunChange: dist/run-change.d.ts#RunChange
+RunChangeReads: dist/run-change.d.ts#RunChangeReads
+RunPullRequest: dist/run-change.d.ts#RunPullRequest
+StepEnv: dist/run-change.d.ts#StepEnv
+changeOfRun: dist/run-change.d.ts#changeOfRun
+githubGet: dist/run-change.d.ts#githubGet
+liveBodyOf: dist/run-change.d.ts#liveBodyOf
+readEvent: dist/run-change.d.ts#readEvent
+runChangeReads: dist/run-change.d.ts#runChangeReads
+runPullOf: dist/run-change.d.ts#runPullOf
+
+## ./head-minutes (dist/head-minutes.d.ts): names
+
+FateCount: dist/head-minutes.d.ts#FateCount
+GraphQl: dist/head-minutes.d.ts#GraphQl
+HeadMinutes: dist/head-minutes.d.ts#HeadMinutes
+HeadRun: dist/head-minutes.d.ts#HeadRun
+JobSpan: dist/head-minutes.d.ts#JobSpan
+PullHeads: dist/head-minutes.d.ts#PullHeads
+RunFate: dist/head-minutes.d.ts#RunFate
+fateOf: dist/head-minutes.d.ts#fateOf
+headMinutes: dist/head-minutes.d.ts#headMinutes
+jobMinutes: dist/head-minutes.d.ts#jobMinutes
+jobsQuery: dist/head-minutes.d.ts#jobsQuery
+pullsQuery: dist/head-minutes.d.ts#pullsQuery
+readHeads: dist/head-minutes.d.ts#readHeads
+
+## ./scheduled-runs (dist/scheduled-runs.d.ts): names
+
+DropRecord: dist/scheduled-runs.d.ts#DropRecord
+GreenRun: dist/scheduled-runs.d.ts#GreenRun
+MISSING_PERIODS: dist/scheduled-runs.d.ts#MISSING_PERIODS
+PUSH_FRESH_MS: dist/scheduled-runs.d.ts#PUSH_FRESH_MS
+Period: dist/scheduled-runs.d.ts#Period
+RECONCILE_WINDOW_MS: dist/scheduled-runs.d.ts#RECONCILE_WINDOW_MS
+RED_CONCLUSIONS: dist/scheduled-runs.d.ts#RED_CONCLUSIONS
+RED_STREAK_MIN: dist/scheduled-runs.d.ts#RED_STREAK_MIN
+SCHEDULE_GRACE_MS: dist/scheduled-runs.d.ts#SCHEDULE_GRACE_MS
+ScheduleProblem: dist/scheduled-runs.d.ts#ScheduleProblem
+ScheduledRun: dist/scheduled-runs.d.ts#ScheduledRun
+cronLines: dist/scheduled-runs.d.ts#cronLines
+cronPeriodMs: dist/scheduled-runs.d.ts#cronPeriodMs
+cronTimes: dist/scheduled-runs.d.ts#cronTimes
+dropRecord: dist/scheduled-runs.d.ts#dropRecord
+fillOf: dist/scheduled-runs.d.ts#fillOf
+gitHubCron: dist/scheduled-runs.d.ts#gitHubCron
+hasDispatchTrigger: dist/scheduled-runs.d.ts#hasDispatchTrigger
+nextCronTime: dist/scheduled-runs.d.ts#nextCronTime
+nightlyTickTimes: dist/scheduled-runs.d.ts#nightlyTickTimes
+periodGrace: dist/scheduled-runs.d.ts#periodGrace
+reconcileDue: dist/scheduled-runs.d.ts#reconcileDue
+redStreak: dist/scheduled-runs.d.ts#redStreak
+schedulePeriods: dist/scheduled-runs.d.ts#schedulePeriods
+scheduleProblem: dist/scheduled-runs.d.ts#scheduleProblem
+workflowName: dist/scheduled-runs.d.ts#workflowName
+
+## ./cron-history (dist/cron-history.d.ts): names
+
+CRON_SETTLE_MS: dist/cron-history.d.ts#CRON_SETTLE_MS
+CronSlot: dist/cron-history.d.ts#CronSlot
+CronVersion: dist/cron-history.d.ts#CronVersion
+FileCommit: dist/cron-history.d.ts#FileCommit
+FileVersions: dist/cron-history.d.ts#FileVersions
+VersionsAnswer: dist/cron-history.d.ts#VersionsAnswer
+VersionsMeter: dist/cron-history.d.ts#VersionsMeter
+cronSlots: dist/cron-history.d.ts#cronSlots
+cronVersions: dist/cron-history.d.ts#cronVersions
+versionsFromAnswer: dist/cron-history.d.ts#versionsFromAnswer
+versionsOf: dist/cron-history.d.ts#versionsOf
+versionsQuery: dist/cron-history.d.ts#versionsQuery
 
 ## ./app-token/node (dist/app-token-node.d.ts): names
 
@@ -1146,6 +1268,197 @@ export declare function rateLimitResources(body: unknown): RateLimitResources;
 ### dist/conditional-get.d.ts#readConditionalReply
 export declare function readConditionalReply(status: number, headers: HeaderReader, text: string, stored?: EtagEntry): ConditionalReply;
 
+### dist/cron-history.d.ts#CRON_SETTLE_MS
+export declare const CRON_SETTLE_MS: number;
+
+### dist/cron-history.d.ts#CronSlot
+export interface CronSlot {
+    readonly at: number;
+    readonly settle: boolean;
+}
+
+### dist/cron-history.d.ts#CronVersion
+export interface CronVersion {
+    readonly sha: string;
+    readonly at: string;
+    readonly lines: readonly string[];
+}
+
+### dist/cron-history.d.ts#FileCommit
+export interface FileCommit {
+    readonly sha: string;
+    readonly at: number;
+    readonly text: string | null;
+}
+
+### dist/cron-history.d.ts#FileVersions
+export type FileVersions = {
+    readonly branch: string;
+    readonly versions: CronVersion[];
+} | {
+    readonly error: string;
+};
+
+### dist/cron-history.d.ts#VersionsAnswer
+export interface VersionsAnswer {
+    readonly data?: {
+        readonly rateLimit?: {
+            readonly cost?: number;
+            readonly remaining?: number;
+        } | null;
+        readonly [alias: string]: unknown;
+    } | null;
+    readonly errors?: readonly {
+        readonly path?: readonly (string | number)[];
+        readonly type?: string;
+    }[] | null;
+}
+
+### dist/cron-history.d.ts#VersionsMeter
+export interface VersionsMeter {
+    queries: number;
+    cost: number;
+    remaining: number | null;
+}
+
+### dist/cron-history.d.ts#cronSlots
+export declare function cronSlots(versions: readonly CronVersion[], t0: number, t1: number, opts?: {
+    readonly settleMs?: number;
+}): CronSlot[];
+
+### dist/cron-history.d.ts#cronVersions
+export declare function cronVersions(gql: (query: string) => Promise<VersionsAnswer | null | undefined>, keys: readonly string[], t0: number, t1: number, opts?: {
+    readonly batch?: number;
+}): Promise<{
+    versions: Record<string, FileVersions>;
+    meter: VersionsMeter;
+}>;
+
+### dist/cron-history.d.ts#versionsFromAnswer
+export declare function versionsFromAnswer(keys: readonly string[], answer: VersionsAnswer | null | undefined): Record<string, FileVersions>;
+
+### dist/cron-history.d.ts#versionsOf
+export declare function versionsOf(commits: readonly FileCommit[]): CronVersion[];
+
+### dist/cron-history.d.ts#versionsQuery
+export declare function versionsQuery(keys: readonly string[], t0: number, t1: number): string;
+
+### dist/dispatch-group.d.ts#ACTIVE_RUN_STATUSES
+export declare const ACTIVE_RUN_STATUSES: ReadonlySet<string>;
+
+### dist/dispatch-group.d.ts#BranchRun
+export interface BranchRun extends GroupRun {
+    readonly workflow: number;
+    readonly headRepo: string;
+}
+
+### dist/dispatch-group.d.ts#DISPATCH_EVENT
+export declare const DISPATCH_EVENT = "workflow_dispatch";
+
+### dist/dispatch-group.d.ts#DispatchGroups
+export interface DispatchGroups {
+    readonly sharesGroup: (group: string, side: DispatchSide, run: GroupRun) => boolean | undefined;
+    readonly cancelsInProgress: (concurrency: GroupConcurrency) => boolean | undefined;
+    readonly dispatchVerdict: (concurrency: GroupConcurrency | null, side: DispatchSide, runs: readonly GroupRun[]) => GroupVerdict;
+    readonly groupNeedsCommit: (concurrency: GroupConcurrency | null) => boolean;
+}
+
+### dist/dispatch-group.d.ts#DispatchSide
+export interface DispatchSide {
+    readonly ref: string;
+    readonly sha: string | null;
+}
+
+### dist/dispatch-group.d.ts#DropSide
+export interface DropSide {
+    readonly repo: string;
+    readonly workflow: number;
+    readonly ref: string;
+    readonly head: string;
+    readonly keep?: readonly string[] | undefined;
+}
+
+### dist/dispatch-group.d.ts#GroupConcurrency
+export interface GroupConcurrency {
+    readonly group: string;
+    readonly cancelInProgress: boolean | string;
+}
+
+### dist/dispatch-group.d.ts#GroupExpression
+export interface GroupExpression {
+    readonly parts: ReadonlySet<string>;
+    readonly truthy: boolean | undefined;
+    readonly text?: string | undefined;
+}
+
+### dist/dispatch-group.d.ts#GroupExpressionReader
+export type GroupExpressionReader = (body: string, event: string) => GroupExpression | undefined;
+
+### dist/dispatch-group.d.ts#GroupRun
+export interface GroupRun {
+    readonly id: number;
+    readonly url: string;
+    readonly status: string;
+    readonly event: string;
+    readonly branch: string;
+    readonly sha: string;
+}
+
+### dist/dispatch-group.d.ts#GroupVerdict
+export type GroupVerdict =
+{
+    readonly kind: "free";
+    readonly reason: string;
+}
+ | {
+    readonly kind: "waits";
+    readonly behind: readonly GroupRun[];
+    readonly group: string;
+}
+ | {
+    readonly kind: "cancels";
+    readonly runs: readonly GroupRun[];
+    readonly behind: readonly GroupRun[];
+    readonly group: string;
+    readonly reason: string;
+}
+ | {
+    readonly kind: "unknown";
+    readonly runs: readonly GroupRun[];
+    readonly group: string;
+    readonly reason: string;
+};
+
+### dist/dispatch-group.d.ts#GroupWorkflow
+export interface GroupWorkflow {
+    readonly concurrency: GroupConcurrency | null;
+    readonly jobs: readonly {
+        readonly id: string;
+        readonly concurrency: GroupConcurrency | null;
+    }[];
+}
+
+### dist/dispatch-group.d.ts#WorkflowGroups
+export interface WorkflowGroups {
+    readonly concurrency: GroupConcurrency | null;
+    readonly jobGroups: readonly string[];
+}
+
+### dist/dispatch-group.d.ts#dispatchGroups
+export declare function dispatchGroups(evaluate: GroupExpressionReader): DispatchGroups;
+
+### dist/dispatch-group.d.ts#droppedRuns
+export declare function droppedRuns(runs: readonly BranchRun[], side: DropSide): readonly BranchRun[];
+
+### dist/dispatch-group.d.ts#pendingInputsRisk
+export declare function pendingInputsRisk(verdict: GroupVerdict | null, inputs: readonly string[], pending?: boolean): GroupRun | null;
+
+### dist/dispatch-group.d.ts#replacedRuns
+export declare function replacedRuns(verdict: GroupVerdict | null): readonly GroupRun[];
+
+### dist/dispatch-group.d.ts#workflowGroups
+export declare function workflowGroups(workflow: GroupWorkflow): WorkflowGroups;
+
 ### dist/graphql-meter.d.ts#GRAPHQL_FLOOR
 export declare const GRAPHQL_FLOOR: number;
 
@@ -1280,6 +1593,75 @@ export declare function skipSummaryText(skipped: readonly {
 
 ### dist/green-skips.d.ts#workflowFacts
 export declare function workflowFacts(text: string): WorkflowFacts;
+
+### dist/head-minutes.d.ts#FateCount
+export interface FateCount {
+    readonly runs: number;
+    readonly minutes: number;
+    readonly weekMinutes: number;
+}
+
+### dist/head-minutes.d.ts#GraphQl
+export type GraphQl = (query: string) => Promise<Readonly<Record<string, unknown>>>;
+
+### dist/head-minutes.d.ts#HeadMinutes
+export interface HeadMinutes {
+    readonly fates: Readonly<Record<RunFate, FateCount>>;
+    readonly neverDraft: FateCount;
+    readonly pulls: number;
+    readonly drafted: number;
+    readonly lostHeads: number;
+}
+
+### dist/head-minutes.d.ts#HeadRun
+export interface HeadRun {
+    readonly id: string;
+    readonly pull: number;
+    readonly head: string;
+    readonly conclusion: string | null;
+    readonly createdAt: string;
+    readonly jobs: readonly JobSpan[];
+}
+
+### dist/head-minutes.d.ts#JobSpan
+export interface JobSpan {
+    readonly name: string;
+    readonly conclusion: string | null;
+    readonly startedAt: string | null;
+    readonly completedAt: string | null;
+}
+
+### dist/head-minutes.d.ts#PullHeads
+export interface PullHeads {
+    readonly number: number;
+    readonly lastHead: string;
+    readonly drafted: boolean;
+    readonly lostHeads: number;
+}
+
+### dist/head-minutes.d.ts#RunFate
+export type RunFate = "cancelled" | "replaced" | "last" | "failed";
+
+### dist/head-minutes.d.ts#fateOf
+export declare function fateOf(run: HeadRun, lastHead: string): RunFate;
+
+### dist/head-minutes.d.ts#headMinutes
+export declare function headMinutes(pulls: readonly PullHeads[], runs: readonly HeadRun[], from: number, to: number): HeadMinutes;
+
+### dist/head-minutes.d.ts#jobMinutes
+export declare function jobMinutes(job: JobSpan): number;
+
+### dist/head-minutes.d.ts#jobsQuery
+export declare function jobsQuery(ids: readonly string[]): string;
+
+### dist/head-minutes.d.ts#pullsQuery
+export declare function pullsQuery(repo: string, from: string, to: string, after?: string): string;
+
+### dist/head-minutes.d.ts#readHeads
+export declare function readHeads(ask: GraphQl, repo: string, workflow: string, from: string, to: string): Promise<{
+    pulls: PullHeads[];
+    runs: HeadRun[];
+}>;
 
 ### dist/hot-spots.d.ts#HOT_SPOT_DAYS
 export declare const HOT_SPOT_DAYS = 7;
@@ -1821,6 +2203,67 @@ export declare function isReadCall(args: readonly string[]): boolean;
 ### dist/retry.d.ts#retryRead
 export declare function retryRead<T>(args: readonly string[], read: (attempt: number) => Promise<T>, options?: RetryReadOptions): Promise<T>;
 
+### dist/run-change.d.ts#BodyRead
+export interface BodyRead {
+    readonly body: string;
+    readonly source: "live" | "event";
+    readonly note: string;
+}
+
+### dist/run-change.d.ts#LiveBodyReads
+export interface LiveBodyReads {
+    readonly env: StepEnv;
+    readonly get: (path: string) => Promise<unknown>;
+}
+
+### dist/run-change.d.ts#RUN_CHANGE_TELEMETRY
+export declare const RUN_CHANGE_TELEMETRY: {
+    readonly counter: "gh.run.change.decisions";
+    readonly read: "gh.run.change.read";
+    readonly outcome: "gh.run.change.outcome";
+    readonly pull: "gh.pull_request.number";
+};
+
+### dist/run-change.d.ts#RunChange
+export interface RunChange extends RunPullRequest {
+    readonly from: string;
+    readonly dispatched: boolean;
+}
+
+### dist/run-change.d.ts#RunChangeReads
+export interface RunChangeReads {
+    readonly env: StepEnv;
+    readonly readFile: (path: string) => string;
+    readonly git: (args: readonly string[]) => string;
+}
+
+### dist/run-change.d.ts#RunPullRequest
+export interface RunPullRequest {
+    readonly number: number;
+    readonly body: string;
+}
+
+### dist/run-change.d.ts#StepEnv
+export type StepEnv = Readonly<Record<string, string | undefined>>;
+
+### dist/run-change.d.ts#changeOfRun
+export declare function changeOfRun(reads?: RunChangeReads): RunChange | null;
+
+### dist/run-change.d.ts#githubGet
+export declare function githubGet(env?: StepEnv): LiveBodyReads["get"];
+
+### dist/run-change.d.ts#liveBodyOf
+export declare function liveBodyOf(change: RunPullRequest, reads?: LiveBodyReads): Promise<BodyRead>;
+
+### dist/run-change.d.ts#readEvent
+export declare function readEvent(text: string): RunPullRequest | null;
+
+### dist/run-change.d.ts#runChangeReads
+export declare function runChangeReads(cwd?: string): RunChangeReads;
+
+### dist/run-change.d.ts#runPullOf
+export declare function runPullOf(value: unknown): RunPullRequest | null;
+
 ### dist/run-reads.d.ts#RunGet
 export type RunGet = (path: string) => Promise<unknown>;
 
@@ -1837,6 +2280,138 @@ export declare function readRuns(read: RunRead, get: RunGet): Promise<unknown>;
 
 ### dist/run-reads.d.ts#runRead
 export declare function runRead(args: readonly string[]): RunRead | null;
+
+### dist/scheduled-runs.d.ts#DropRecord
+export interface DropRecord {
+    readonly slots: number;
+    readonly scheduled: number;
+    readonly started: number;
+    readonly both: number;
+    readonly dropped: number;
+    readonly filled: number;
+    readonly unserved: number;
+    readonly rate: number | null;
+    readonly newestDrop: string | null;
+}
+
+### dist/scheduled-runs.d.ts#GreenRun
+export interface GreenRun {
+    readonly created_at: string;
+    readonly event?: string;
+}
+
+### dist/scheduled-runs.d.ts#MISSING_PERIODS
+export declare const MISSING_PERIODS: number;
+
+### dist/scheduled-runs.d.ts#PUSH_FRESH_MS
+export declare const PUSH_FRESH_MS: number;
+
+### dist/scheduled-runs.d.ts#Period
+export interface Period {
+    readonly slot: number;
+    readonly next: number;
+    readonly scheduled: boolean;
+    readonly started: boolean;
+    readonly filled: string | null;
+}
+
+### dist/scheduled-runs.d.ts#RECONCILE_WINDOW_MS
+export declare const RECONCILE_WINDOW_MS: number;
+
+### dist/scheduled-runs.d.ts#RED_CONCLUSIONS
+export declare const RED_CONCLUSIONS: readonly string[];
+
+### dist/scheduled-runs.d.ts#RED_STREAK_MIN
+export declare const RED_STREAK_MIN: number;
+
+### dist/scheduled-runs.d.ts#SCHEDULE_GRACE_MS
+export declare const SCHEDULE_GRACE_MS: number;
+
+### dist/scheduled-runs.d.ts#ScheduleProblem
+export interface ScheduleProblem {
+    readonly kind: "red" | "red-streak" | "missing" | "schedule-off";
+    readonly key: string;
+    readonly url: string;
+    readonly text: string;
+    readonly since?: string;
+    readonly newest?: number;
+}
+
+### dist/scheduled-runs.d.ts#ScheduledRun
+export interface ScheduledRun {
+    readonly id: number;
+    readonly status: string;
+    readonly conclusion: string | null;
+    readonly created_at: string;
+    readonly html_url: string;
+    readonly event?: string;
+}
+
+### dist/scheduled-runs.d.ts#cronLines
+export declare function cronLines(yaml: string): string[];
+
+### dist/scheduled-runs.d.ts#cronPeriodMs
+export declare function cronPeriodMs(lines: readonly string[], from?: number): number | null;
+
+### dist/scheduled-runs.d.ts#cronTimes
+export declare function cronTimes(lines: readonly string[], from: number, to: number): number[];
+
+### dist/scheduled-runs.d.ts#dropRecord
+export declare function dropRecord(periods: readonly Period[]): DropRecord;
+
+### dist/scheduled-runs.d.ts#fillOf
+export declare function fillOf(p: {
+    readonly slot: number;
+    readonly next: number;
+}, greens: readonly GreenRun[], now: number): GreenRun | null;
+
+### dist/scheduled-runs.d.ts#gitHubCron
+export declare function gitHubCron(line: string): Cron | null;
+
+### dist/scheduled-runs.d.ts#hasDispatchTrigger
+export declare function hasDispatchTrigger(yaml: string): boolean;
+
+### dist/scheduled-runs.d.ts#nextCronTime
+export declare function nextCronTime(lines: readonly string[], after: number): number | null;
+
+### dist/scheduled-runs.d.ts#nightlyTickTimes
+export declare function nightlyTickTimes(yaml: string): string[];
+
+### dist/scheduled-runs.d.ts#periodGrace
+export declare function periodGrace(slot: number, next: number): number;
+
+### dist/scheduled-runs.d.ts#reconcileDue
+export declare function reconcileDue(periods: readonly Period[], now: number, tried?: ReadonlySet<number>): number | null;
+
+### dist/scheduled-runs.d.ts#redStreak
+export declare function redStreak(runs: readonly ScheduledRun[]): ScheduledRun[];
+
+### dist/scheduled-runs.d.ts#schedulePeriods
+export declare function schedulePeriods(w: {
+    readonly crons: readonly string[];
+    readonly scheduled: readonly number[];
+    readonly started: readonly number[];
+    readonly filled?: ReadonlyMap<number, string>;
+    readonly from: number;
+    readonly now: number;
+}): Period[];
+
+### dist/scheduled-runs.d.ts#scheduleProblem
+export declare function scheduleProblem(w: {
+    readonly repo: string;
+    readonly name: string;
+    readonly crons: readonly string[];
+    readonly runs: readonly ScheduledRun[];
+    readonly scheduledSince?: number | undefined;
+    readonly workflowUrl: string;
+    readonly now: number;
+    readonly file?: string | undefined;
+    readonly green?: GreenRun | null | undefined;
+    readonly state?: string | undefined;
+}): ScheduleProblem | null;
+
+### dist/scheduled-runs.d.ts#workflowName
+export declare function workflowName(yaml: string, file: string): string;
 
 ### dist/stack.d.ts#ChildStep
 export interface ChildStep {
@@ -2011,6 +2586,9 @@ export declare function inBatches<T>(list: readonly T[], size?: number): T[][];
 ### dist/states.d.ts#isPullRef
 export declare function isPullRef(pull: PullRef): boolean;
 
+### dist/states.d.ts#isRepoRef
+export declare function isRepoRef(repo: string): boolean;
+
 ### dist/states.d.ts#newestCommit
 export declare function newestCommit(commits: readonly PullCommit[], options?: {
     readonly merges?: boolean;
@@ -2143,6 +2721,16 @@ export interface GhFaultKindOutput {
         text: string;
         away: boolean;
     };
+}
+
+### dist/types.d.ts#GhGroupRun
+export interface GhGroupRun {
+    run: number;
+    url: string;
+    status: string;
+    event: string;
+    branch: string;
+    sha: string;
 }
 
 ### dist/types.d.ts#GhIssueCommentInput
@@ -2371,6 +2959,24 @@ export interface GhReleaseViewInput extends GhCommonInput {
 ### dist/types.d.ts#GhReleaseViewOutput
 export type GhReleaseViewOutput = GhItemOutput;
 
+### dist/types.d.ts#GhRunChangeInput
+export interface GhRunChangeInput {
+    cwd?: string | undefined;
+    live?: boolean | undefined;
+}
+
+### dist/types.d.ts#GhRunChangeOutput
+export interface GhRunChangeOutput {
+    change?: {
+        number: number;
+        body: string;
+        from: string;
+        dispatched: boolean;
+    } | undefined;
+    source?: "live" | "event" | undefined;
+    note?: string | undefined;
+}
+
 ### dist/types.d.ts#GhRunDownloadInput
 export interface GhRunDownloadInput extends GhCommonInput {
     run: number;
@@ -2383,6 +2989,23 @@ export interface GhRunDownloadInput extends GhCommonInput {
 export interface GhRunDownloadOutput {
     run: number;
     dir: string;
+}
+
+### dist/types.d.ts#GhRunHeadMinutesInput
+export interface GhRunHeadMinutesInput extends GhCommonInput {
+    repo: string;
+    workflow: string;
+    from: string;
+    to: string;
+}
+
+### dist/types.d.ts#GhRunHeadMinutesOutput
+export interface GhRunHeadMinutesOutput {
+    fates: Record<RunFate, FateCount>;
+    neverDraft: FateCount;
+    pulls: number;
+    drafted: number;
+    lostHeads: number;
 }
 
 ### dist/types.d.ts#GhRunListInput
@@ -2527,6 +3150,48 @@ export interface GhRunWaitingOutput {
     hold?: string;
 }
 
+### dist/types.d.ts#GhWorkflowFaultsInput
+export interface GhWorkflowFaultsInput {
+    text: string;
+    rules?: GhWorkflowRule[] | undefined;
+    paths?: string[] | undefined;
+    lock?: string | undefined;
+    offInputs?: string[] | undefined;
+    mutationRunners?: string | undefined;
+}
+
+### dist/types.d.ts#GhWorkflowFaultsOutput
+export interface GhWorkflowFaultsOutput {
+    faults: Array<{
+        rule: GhWorkflowRule;
+        text: string;
+    }>;
+}
+
+### dist/types.d.ts#GhWorkflowGroupInput
+export interface GhWorkflowGroupInput extends GhCommonInput {
+    workflow: string;
+    ref?: string | undefined;
+    inputs?: string[] | undefined;
+}
+
+### dist/types.d.ts#GhWorkflowGroupOutput
+export interface GhWorkflowGroupOutput {
+    ref: string;
+    group?: string | undefined;
+    jobGroups: string[];
+    verdict: GroupVerdict["kind"];
+    reason?: string | undefined;
+    cancels: GhGroupRun[];
+    behind: GhGroupRun[];
+    unsure: GhGroupRun[];
+    waitFirst?: GhGroupRun | undefined;
+    complete: boolean;
+}
+
+### dist/types.d.ts#GhWorkflowRule
+export type GhWorkflowRule = "path" | "lock" | "paid";
+
 ### dist/types.d.ts#GhWorkflowRunInput
 export interface GhWorkflowRunInput extends GhCommonInput {
     workflow: string;
@@ -2541,3 +3206,62 @@ export interface GhWorkflowRunOutput {
     url?: string | undefined;
     run?: number | undefined;
 }
+
+### dist/types.d.ts#GhWorkflowScheduleInput
+export interface GhWorkflowScheduleInput extends GhCommonInput {
+    workflow: string;
+    days?: number | undefined;
+}
+
+### dist/types.d.ts#GhWorkflowScheduleOutput
+export interface GhWorkflowScheduleOutput {
+    name: string;
+    path: string;
+    url: string;
+    state: string;
+    crons: string[];
+    since?: string | undefined;
+    periodMs?: number | undefined;
+    next?: string | undefined;
+    record?: {
+        slots: number;
+        scheduled: number;
+        dropped: number;
+        filled: number;
+        unserved: number;
+        rate?: number | undefined;
+        newestDrop?: string | undefined;
+    } | undefined;
+    problem?: {
+        kind: ScheduleProblem["kind"];
+        text: string;
+        url: string;
+    } | undefined;
+}
+
+### dist/workflow-rules.d.ts#LOCK_FILE
+export declare const LOCK_FILE = "pnpm-lock.yaml";
+
+### dist/workflow-rules.d.ts#PaidRunOptions
+export interface PaidRunOptions {
+    readonly offInputs?: readonly string[] | undefined;
+    readonly mutationRunners?: string | undefined;
+}
+
+### dist/workflow-rules.d.ts#WorkflowYaml
+export type WorkflowYaml = (text: string) => unknown;
+
+### dist/workflow-rules.d.ts#filterMatches
+export declare function filterMatches(patterns: readonly string[], file: string): boolean;
+
+### dist/workflow-rules.d.ts#lockFilterFaults
+export declare function lockFilterFaults(text: string, parse: WorkflowYaml, lock?: string): string[];
+
+### dist/workflow-rules.d.ts#paidRunFaults
+export declare function paidRunFaults(text: string, parse: WorkflowYaml, options?: PaidRunOptions): string[];
+
+### dist/workflow-rules.d.ts#pathFilterFaults
+export declare function pathFilterFaults(text: string, paths: readonly string[], parse: WorkflowYaml): string[];
+
+### dist/workflow-rules.d.ts#startsOnNoPullRequest
+export declare function startsOnNoPullRequest(condition: string): boolean;

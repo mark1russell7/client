@@ -112,12 +112,17 @@ export function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery {
 /** The largest number that a GraphQL integer holds. */
 const GRAPHQL_INT_MAX = 0x7fffffff;
 
+/** This function tells if a text is one owner and one name, `owner/name`. */
+export function isRepoRef(repo: string): boolean {
+  return /^[^/\s]+\/[^/\s]+$/.test(repo);
+}
+
 /**
  * This function tells if GitHub can have the pull request: the repository is `owner/name`, and a GraphQL integer holds the number.
  * One bad ref stops the whole query of a batch, so a caller that finds refs in a text filters them with this function first.
  */
 export function isPullRef(pull: PullRef): boolean {
-  return /^[^/\s]+\/[^/\s]+$/.test(pull.repo) && Number.isSafeInteger(pull.number) && pull.number >= 1 && pull.number <= GRAPHQL_INT_MAX;
+  return isRepoRef(pull.repo) && Number.isSafeInteger(pull.number) && pull.number >= 1 && pull.number <= GRAPHQL_INT_MAX;
 }
 
 /**

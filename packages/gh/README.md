@@ -36,7 +36,12 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.run.tests` | The time of each test file of a run, from the logs of its jobs: run, name | reads |
 | `gh.run.merged` | The open runs that test a commit of a merged pull request: pr | reads |
 | `gh.run.skips` | The green runs of a workflow that skipped a job, and the longest streak: workflow, branch, limit | reads |
+| `gh.run.head-minutes` | The job minutes of the pull request runs of a workflow, by the fate of their head: repo, workflow, from, to | reads |
+| `gh.run.change` | The pull request and the start of the diff that a run of GitHub Actions examines: cwd, live. It does not run `gh` | reads `env`, `fs` |
 | `gh.workflow.run` | Start a workflow run: workflow, ref, inputs | writes |
+| `gh.workflow.group` | The runs that a start of a workflow cancels or waits for: workflow, ref, inputs. It starts no run | reads |
+| `gh.workflow.schedule` | The cron lines of a workflow, the periods that GitHub dropped, and the problem of its newest runs: workflow, days | reads |
+| `gh.workflow.faults` | The faults of a workflow file that cost minutes or let a gate pass by skip: text, rules. It does not run `gh` | none |
 | `gh.release.list` | The releases of a repository | reads |
 | `gh.release.view` | The release of a tag, or the latest release | reads |
 | `gh.issue.list` | The issues: state, label, author, search, limit | reads |
@@ -411,6 +416,36 @@ const { steps } = await client.exec(["gh", "pr", "restack"], { repo: "owner/name
 - The plan of `gh.pr.restack` has a rebase only after the merge of the parent. Before that, the old commits of the parent are still in the branch.
 - `gh.pr.hot-spots` reads at most 500 pull requests, and more is an error. GitHub gives 100 files for each pull request. The field `cut` names each one that can have more.
 - A green run can have a skipped job, because GitHub counts a skipped job as a success. `gh.run.skips` finds these runs, with one read of the jobs for each run.
+### Workflow files, their groups and their schedules
+
+| Entry | What it gives |
+|---|---|
+| `@procedures/gh/dispatch-group` | `dispatchGroups` tells which runs a start cancels or waits for. It takes the expression reader of `@mark1russell7/conventions`. |
+| `@procedures/gh/workflow-rules` | `pathFilterFaults`, `lockFilterFaults` and `paidRunFaults` read the text of a workflow. `filterMatches` reads the path patterns of GitHub. |
+| `@procedures/gh/scheduled-runs` | `cronTimes` gives the times of cron lines. `schedulePeriods` and `dropRecord` count the periods that GitHub dropped. `scheduleProblem` reads the newest runs. |
+| `@procedures/gh/cron-history` | `cronVersions` reads the cron lines of many files at each time of the past. `cronSlots` gives the times of each version. |
+| `@procedures/gh/head-minutes` | `headMinutes` counts the minutes of the cancelled runs, and of the green runs on a head that a later push replaced. |
+| `@procedures/gh/run-change` | `changeOfRun` gives the pull request and the start of the diff of a run. `liveBodyOf` reads the body that the pull request has at this time. |
+
+```typescript
+import { filterMatches, lockFilterFaults } from "@procedures/gh/workflow-rules";
+import { parseYaml } from "@procedures/json";
+
+const faults = lockFilterFaults(text, parseYaml);
+const starts = filterMatches(["packages/**", "!**/*.md"], "packages/gh/src/rest.ts");
+```
+
+- `gh.workflow.group` reads the group with `@mark1russell7/conventions`. That package is an optional peer dependency, so install it for this procedure.
+- The verdict `unknown` tells that the group depends on an input. The API of GitHub does not give the inputs of a run.
+- A newer run replaces a run that waits, and its inputs are then lost. The field `waitFirst` names the run to wait for.
+- `gh.workflow.schedule` counts from the last change of the cron lines. A period from before that change is not a dropped run.
+- GitHub can start a scheduled run late. A period counts as dropped only after a time of grace.
+- `gh.run.change` fails when a read fails, so a gate does not pass a change that it did not examine.
+- With `live`, it reads the body with `GH_TOKEN` or `GITHUB_TOKEN`. The request goes only to the host of `GITHUB_API_URL`.
+- Each decision of `gh.run.change` is one log record and one point of the counter `gh.run.change.decisions`. The record does not have the body.
+
+### Limits of the checks and the runs
+
 - `runRead` gives `null` for each option that REST does not have. The caller then uses `gh`.
 - `rateHold` waits at most 75 minutes in total. Then the caller gets the refusal. The option `budgetMs` changes this limit.
 

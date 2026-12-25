@@ -3706,6 +3706,9 @@ importers:
 
   packages/gh:
     dependencies:
+      '@mark1russell7/algebra':
+        specifier: ^0.9.23
+        version: 0.9.23(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.10.1
         version: 1.10.1
@@ -3724,6 +3727,9 @@ importers:
       '@procedures/http':
         specifier: workspace:*
         version: link:../http
+      '@procedures/json':
+        specifier: workspace:*
+        version: link:../json
       '@procedures/shell':
         specifier: workspace:*
         version: link:../client-shell
@@ -3731,6 +3737,9 @@ importers:
         specifier: ^4.6.5
         version: 4.6.7
     devDependencies:
+      '@mark1russell7/conventions':
+        specifier: ^0.69.1
+        version: 0.69.1
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.9
