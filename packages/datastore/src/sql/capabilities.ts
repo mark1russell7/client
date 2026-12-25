@@ -27,15 +27,18 @@ export interface SqlWords {
   readonly definitions?: string;
   /** The reason for each kind of a feature that the product does not have. Without it, the adapter keeps no features. */
   readonly without?: Readonly<Partial<Record<FeatureLine, string>>>;
+  /** The words of the namespaces of a product. Without it, the adapter keeps each table in one place. */
+  readonly namespaces?: string;
   /** The words of the session that the store holds to reads. Without it, the adapter takes no text. */
   readonly reads?: string;
 }
 
-/** This function gives the words of the parts of a dialect: its features, its sessions for a text, and a definition change with no rollback. */
-export const dialectWords = ({ features, native, rollsBack }: Pick<SqlDialect, "features" | "native" | "rollsBack">): Pick<SqlWords, "without" | "reads" | "definitions"> => ({
+/** This function gives the words of the parts of a dialect. The parts are its features, its namespaces, its sessions for a text, and a definition change with no rollback. */
+export const dialectWords = ({ features, native, placed, rollsBack }: Pick<SqlDialect, "features" | "native" | "placed" | "rollsBack">): Pick<SqlWords, "without" | "reads" | "definitions" | "namespaces"> => ({
   ...(!rollsBack && { definitions: "The change commits at once, and it has no rollback." }),
   ...(features !== undefined && { without: features.without }),
   ...(native !== undefined && { reads: native.how }),
+  ...(placed !== undefined && { namespaces: "Each namespace is a schema of its own, next to the schema of the other tables." }),
 });
 
 /** This function gives the lines of the features of a product. A kind that it does not have has its reason. */
@@ -48,7 +51,7 @@ const featureLines = (product: string, without: Readonly<Partial<Record<FeatureL
   ) as Record<FeatureLine, CapabilityLine>;
 
 /** This function gives the capability list of an adapter on the SQL layer. */
-export function sqlCapabilities({ product, values, keys, container, type, feed, totals = [], definitions, without, reads }: SqlWords): CapabilityList {
+export function sqlCapabilities({ product, values, keys, container, type, feed, totals = [], definitions, without, namespaces, reads }: SqlWords): CapabilityList {
   const compiled = contractLine("store", `The SQL layer writes the SQL text, and ${product} does the query.`);
   const batch = contractLine("store", `One transaction of ${product} does the writes of a batch.`);
   const changed = (level: CapabilityLine["level"], how: string): CapabilityLine => contractLine(level, definitions === undefined ? how : `${how} ${definitions}`);
@@ -80,6 +83,10 @@ export function sqlCapabilities({ product, values, keys, container, type, feed, 
     ...CORE_INDEX,
     ...NO_CALL,
     ...ONE_NAMESPACE,
+    ...(namespaces !== undefined && {
+      "define-namespace": changed("store", namespaces),
+      "define-move": changed("store", "The table goes to the schema of its new namespace, with its rows, its indexes and its links."),
+    }),
     ...TABLES_ONLY,
     ...NO_FEATURE_LINES,
     ...(without !== undefined && featureLines(product, without)),

@@ -80,18 +80,19 @@ function addOf(after: Catalog, record: TableRecord | ColumnRecord | LinkRecord):
     if (type === REF_TYPE) return undefined;
     return { op: "add-column", id, table, name: first(record), type, order, ...(required ? { required } : {}), ...(result === undefined ? {} : { result }), ...(program === undefined ? {} : { program }), ...madeBy(record) };
   }
-  const { id, title, kind, query } = record;
+  const { id, title, kind, query, namespace } = record;
   if (kind === "join") return undefined;
-  if (kind === "table") return { op: "add-table", id, name: first(record), title, ...madeBy(record) };
+  if (kind === "table") return { op: "add-table", id, name: first(record), title, ...(namespace === undefined ? {} : { namespace }), ...madeBy(record) };
   return { op: "add-view", id, name: first(record), title, query: query!, ...(kind === "kept-view" ? { kept: true } : {}), ...madeBy(record) };
 }
 
 /** This function gives the changes of one live table, view or join table. */
-function* tableEdits(old: TableRecord, { id, name, title, kind, query, changed }: TableRecord): Generator<SchemaChange> {
+function* tableEdits(old: TableRecord, { id, name, title, kind, query, namespace, changed }: TableRecord): Generator<SchemaChange> {
   const stamp = stampOf(changed);
   if (old.name !== name || old.title !== title) yield { op: "rename-table", table: id, name, ...(old.title === title ? {} : { title }), ...stamp };
   const set = { ...(query === undefined || same(old.query, query) ? {} : { query }), ...(old.kind === kind ? {} : { kept: kind === "kept-view" }) };
   if (Object.keys(set).length > 0) yield { op: "set-view", view: id, ...set, ...stamp };
+  if (old.namespace !== namespace) yield { op: "move-record", record: id, to: namespace ?? null, ...stamp };
 }
 
 /** This function gives the changes of one live column. */

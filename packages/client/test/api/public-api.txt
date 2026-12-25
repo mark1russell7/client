@@ -87,6 +87,7 @@ DEFAULT_LIVE_VALUE_BYTES: dist/events/live-state.d.ts#DEFAULT_LIVE_VALUE_BYTES
 DEFAULT_MAX_HANDLES: dist/procedures/handles.d.ts#DEFAULT_MAX_HANDLES
 DEFAULT_QUERY_OPERATORS: dist/procedures/collection/query.d.ts#DEFAULT_QUERY_OPERATORS
 DEFAULT_QUERY_POLICY: dist/procedures/collection/query.d.ts#DEFAULT_QUERY_POLICY
+DIAGNOSTIC_SCOPE: dist/diagnostics.d.ts#DIAGNOSTIC_SCOPE
 type DefineProcedureInput: dist/procedures/define-procedure.d.ts#DefineProcedureInput
 type DefineProcedureOutput: dist/procedures/define-procedure.d.ts#DefineProcedureOutput
 type DescribeOptions: dist/procedures/manifest.d.ts#DescribeOptions
@@ -218,6 +219,7 @@ LIVE_SET_PATH: dist/events/live-state.d.ts#LIVE_SET_PATH
 LIVE_SNAPSHOT_PATH: dist/events/live-state.d.ts#LIVE_SNAPSHOT_PATH
 LOCAL_CREDENTIALS: dist/server/request-auth.d.ts#LOCAL_CREDENTIALS
 LOCAL_MARKER: dist/server/types.d.ts#LOCAL_MARKER
+LOG_ATTRIBUTE_PREFIX: dist/diagnostics.d.ts#LOG_ATTRIBUTE_PREFIX
 type LazyRegistryOptions: dist/procedures/module.d.ts#LazyRegistryOptions
 type LimitedCall: dist/server/limits.d.ts#LimitedCall
 type LiveAdmission: dist/events/live-state.d.ts#LiveAdmission
@@ -645,6 +647,7 @@ liveTopic: dist/events/live-state.d.ts#liveTopic
 liveTopicTarget: dist/events/live-state.d.ts#liveTopicTarget
 liveView: dist/events/live-view.d.ts#liveView
 loadAllIn: dist/procedures/registry.d.ts#loadAllIn
+logAttributes: dist/diagnostics.d.ts#logAttributes
 lookupOutputRef: dist/procedures/ref.d.ts#lookupOutputRef
 makesApiSpans: dist/procedures/interceptors.d.ts#makesApiSpans
 manifestProcedure: dist/procedures/define-procedure.d.ts#manifestProcedure
@@ -665,6 +668,7 @@ minutes: dist/duration.d.ts#minutes
 mockBuilder: dist/adapters/mock/client/builder.d.ts#mockBuilder
 moduleClosure: dist/procedures/module.d.ts#moduleClosure
 ms: dist/duration.d.ts#ms
+multiplyProcedure: dist/procedures/core/math.d.ts#multiplyProcedure
 nameKey: dist/procedures/program.d.ts#nameKey
 nameOfKey: dist/procedures/program.d.ts#nameOfKey
 namesOfScope: dist/procedures/program.d.ts#namesOfScope
@@ -738,6 +742,7 @@ shouldExecuteRef: dist/procedures/ref.d.ts#shouldExecuteRef
 streamOutput: dist/procedures/invoke.d.ts#streamOutput
 stringifyProcedureJson: dist/procedures/ref.d.ts#stringifyProcedureJson
 subscribeRemote: dist/events/remote.d.ts#subscribeRemote
+sumProcedure: dist/procedures/core/math.d.ts#sumProcedure
 surfaceRule: dist/server/host-policy.d.ts#surfaceRule
 takesRawInput: dist/procedures/ref.d.ts#takesRawInput
 throwProcedure: dist/procedures/core/index.d.ts#throwProcedure
@@ -860,6 +865,7 @@ DEFAULT_LIVE_VALUE_BYTES: dist/events/live-state.d.ts#DEFAULT_LIVE_VALUE_BYTES
 DEFAULT_MAX_HANDLES: dist/procedures/handles.d.ts#DEFAULT_MAX_HANDLES
 DEFAULT_QUERY_OPERATORS: dist/procedures/collection/query.d.ts#DEFAULT_QUERY_OPERATORS
 DEFAULT_QUERY_POLICY: dist/procedures/collection/query.d.ts#DEFAULT_QUERY_POLICY
+DIAGNOSTIC_SCOPE: dist/diagnostics.d.ts#DIAGNOSTIC_SCOPE
 type DefineProcedureInput: dist/procedures/define-procedure.d.ts#DefineProcedureInput
 type DefineProcedureOutput: dist/procedures/define-procedure.d.ts#DefineProcedureOutput
 type DescribeOptions: dist/procedures/manifest.d.ts#DescribeOptions
@@ -988,6 +994,7 @@ LIVE_SET_PATH: dist/events/live-state.d.ts#LIVE_SET_PATH
 LIVE_SNAPSHOT_PATH: dist/events/live-state.d.ts#LIVE_SNAPSHOT_PATH
 LOCAL_CREDENTIALS: dist/server/request-auth.d.ts#LOCAL_CREDENTIALS
 LOCAL_MARKER: dist/server/types.d.ts#LOCAL_MARKER
+LOG_ATTRIBUTE_PREFIX: dist/diagnostics.d.ts#LOG_ATTRIBUTE_PREFIX
 type LazyRegistryOptions: dist/procedures/module.d.ts#LazyRegistryOptions
 type LimitedCall: dist/server/limits.d.ts#LimitedCall
 type LiveAdmission: dist/events/live-state.d.ts#LiveAdmission
@@ -1408,6 +1415,7 @@ liveTopic: dist/events/live-state.d.ts#liveTopic
 liveTopicTarget: dist/events/live-state.d.ts#liveTopicTarget
 liveView: dist/events/live-view.d.ts#liveView
 loadAllIn: dist/procedures/registry.d.ts#loadAllIn
+logAttributes: dist/diagnostics.d.ts#logAttributes
 lookupOutputRef: dist/procedures/ref.d.ts#lookupOutputRef
 makesApiSpans: dist/procedures/interceptors.d.ts#makesApiSpans
 manifestProcedure: dist/procedures/define-procedure.d.ts#manifestProcedure
@@ -1428,6 +1436,7 @@ minutes: dist/duration.d.ts#minutes
 mockBuilder: dist/adapters/mock/client/builder.d.ts#mockBuilder
 moduleClosure: dist/procedures/module.d.ts#moduleClosure
 ms: dist/duration.d.ts#ms
+multiplyProcedure: dist/procedures/core/math.d.ts#multiplyProcedure
 nameKey: dist/procedures/program.d.ts#nameKey
 nameOfKey: dist/procedures/program.d.ts#nameOfKey
 namesOfScope: dist/procedures/program.d.ts#namesOfScope
@@ -1500,6 +1509,7 @@ shouldExecuteRef: dist/procedures/ref.d.ts#shouldExecuteRef
 streamOutput: dist/procedures/invoke.d.ts#streamOutput
 stringifyProcedureJson: dist/procedures/ref.d.ts#stringifyProcedureJson
 subscribeRemote: dist/events/remote.d.ts#subscribeRemote
+sumProcedure: dist/procedures/core/math.d.ts#sumProcedure
 surfaceRule: dist/server/host-policy.d.ts#surfaceRule
 takesRawInput: dist/procedures/ref.d.ts#takesRawInput
 throwProcedure: dist/procedures/core/index.d.ts#throwProcedure
@@ -2171,6 +2181,7 @@ meetResource: dist/procedures/resources.d.ts#meetResource
 mergePatch: dist/procedures/collection/query.d.ts#mergePatch
 metaProcedures: dist/procedures/define-procedure.d.ts#metaProcedures
 moduleClosure: dist/procedures/module.d.ts#moduleClosure
+multiplyProcedure: dist/procedures/core/math.d.ts#multiplyProcedure
 nameKey: dist/procedures/program.d.ts#nameKey
 nameOfKey: dist/procedures/program.d.ts#nameOfKey
 namesOfScope: dist/procedures/program.d.ts#namesOfScope
@@ -2224,6 +2235,7 @@ segmentsToTopic: dist/procedures/segments.d.ts#segmentsToTopic
 selectorProblems: dist/procedures/collection/query.d.ts#selectorProblems
 shouldExecuteRef: dist/procedures/ref.d.ts#shouldExecuteRef
 stringifyProcedureJson: dist/procedures/ref.d.ts#stringifyProcedureJson
+sumProcedure: dist/procedures/core/math.d.ts#sumProcedure
 takesRawInput: dist/procedures/ref.d.ts#takesRawInput
 throwProcedure: dist/procedures/core/index.d.ts#throwProcedure
 toEnvelopeProgram: dist/procedures/envelope.d.ts#toEnvelopeProgram
@@ -3848,6 +3860,15 @@ export declare function methodToKey(method: Method): MethodKey;
 ### dist/clock.d.ts#realClock
 export declare const realClock: Clock;
 
+### dist/diagnostics.d.ts#DIAGNOSTIC_SCOPE
+export declare const DIAGNOSTIC_SCOPE = "@procedures/client";
+
+### dist/diagnostics.d.ts#LOG_ATTRIBUTE_PREFIX
+export declare const LOG_ATTRIBUTE_PREFIX = "procedure.log.";
+
+### dist/diagnostics.d.ts#logAttributes
+export declare function logAttributes(fields: LogFields): Record<string, string | number | boolean>;
+
 ### dist/duration.d.ts#Duration
 export type Duration = Quantity & {
     readonly unit: TimeUnit;
@@ -5135,6 +5156,12 @@ declare const tryCatchProcedure: TryCatchProcedure;
 
 ### dist/procedures/core/math.d.ts#mathProcedures
 export declare const mathProcedures: AnyProcedure[];
+
+### dist/procedures/core/math.d.ts#multiplyProcedure
+declare const multiplyProcedure: MultiplyProcedure;
+
+### dist/procedures/core/math.d.ts#sumProcedure
+declare const sumProcedure: SumProcedure;
 
 ### dist/procedures/core/schemas.d.ts#ZodLikeSchema
 export interface ZodLikeSchema<T> extends ZodLike<T> {

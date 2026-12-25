@@ -6,16 +6,18 @@
  * - A live `ref` column is a foreign key with the delete rule of its link, and it has an index.
  * - A link from one to one, a join table and each key have a unique index.
  * - The text names only stored names, so a rename of a person gives the same text.
+ * - A dialect with schemas keeps the tables of a namespace in a schema of their own. Each other dialect keeps the namespace only in the catalog.
  */
 
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { utf8Size } from "@mark1russell7/text/unicode";
-import type { Catalog, DeleteRule } from "../catalog/records.js";
+import { isLive, type Catalog, type DeleteRule } from "../catalog/records.js";
 import { CATALOG_OF_CATALOG } from "../catalog/self.js";
+import { recordsIn } from "../catalog/shapes.js";
 import type { DatastoreRow } from "../contract/adapter.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 import { schemaOf, type TableView } from "../contract/schema.js";
-import { kindOf, quotedName, tableName, type SqlDialect, type SqlKind } from "./dialect.js";
+import { firstName, kindOf, quotedName, tableName, type SqlDialect, type SqlKind, type SqlPlaces } from "./dialect.js";
 import { clausesOfTable, featureUnits, type FeatureUnit } from "./features/units.js";
 import type { SqlCell, SqlRecord } from "./program.js";
 
@@ -75,6 +77,8 @@ export interface SqlTable {
 
 /** The tables of a store, and the foreign keys that point to each table. */
 export interface SqlSchema {
+  /** The dialect with the schemas of the namespaces of the catalog. Each statement about these tables uses it. */
+  readonly dialect: SqlDialect;
   /** The tables by stored name. */
   readonly tables: ReadonlyMap<string, SqlTable>;
   /** The foreign keys by the stored name of the table that they point to. */
@@ -103,7 +107,7 @@ function tableOf(dialect: SqlDialect, view: TableView, catalog: Catalog, tables:
   const { stored } = view.record;
   const { place, references: rules, types } = dialect;
   const quoted = (name: string): string => quotedName(dialect, name);
-  const full = tableName(dialect, stored);
+  const [full, first] = [tableName(dialect, stored), firstName(dialect, stored)];
   // The order of the records stays when a column moves, so a move of a column changes no table.
   const own = catalog.columns.filter((column) => column.table === view.record.id);
   checkName(dialect, stored);
@@ -112,7 +116,7 @@ function tableOf(dialect: SqlDialect, view: TableView, catalog: Catalog, tables:
     if (name === ID_COLUMN || name === REST_COLUMN || (place.definition !== undefined && name === place.column)) throw new RangeError(`The stored name ${name} of a column of ${stored} is reserved by the adapter`);
   }
   const { references, unique } = rules.form === "none" ? { references: [], unique: [] } : { references: referencesOf(view, tables), unique: view.unique };
-  const pointsTo = ({ target, action }: SqlReference): string => `REFERENCES ${tableName(dialect, target)}(${quoted(ID_COLUMN)}) ON DELETE ${action}${rules.suffix}`;
+  const pointsTo = ({ target, action }: SqlReference, nameIn = tableName): string => `REFERENCES ${nameIn(dialect, target)}(${quoted(ID_COLUMN)}) ON DELETE ${action}${rules.suffix}`;
   const columns = own.map((column): SqlColumn => {
     const { definition } = types[kindOf(column.type)];
     const reference = rules.form === "inline" ? references.find((one) => one.column === column.stored) : undefined;
@@ -127,12 +131,12 @@ function tableOf(dialect: SqlDialect, view: TableView, catalog: Catalog, tables:
       ...columns.map(({ stored: column, definition }) => `${quoted(column)} ${definition}`),
       ...clauses,
     ].join(", ")})${dialect.tableOptions}`;
-  // A name with a hash of its text is short, and it changes when the object changes.
+  // A name with a hash of its text is short, and it changes when the object changes. The text has the first schema, so a move changes no name.
   const nameOf = (prefix: string, readable: string, text: string): string => `${prefix}:${dialect.nameBytes === undefined ? readable : canonicalHash(text).slice(0, 24)}`;
   const index = (prefix: "ix" | "ux", list: readonly string[], parts: readonly string[]): SqlIndex => {
-    const on = `ON ${full}(${parts.join(", ")})`;
-    const name = nameOf(prefix, `${stored}:${list.join(":")}`, on);
-    return { name, sql: `CREATE ${prefix === "ux" ? "UNIQUE " : ""}INDEX ${quoted(name)} ${on}` };
+    const on = `(${parts.join(", ")})`;
+    const name = nameOf(prefix, `${stored}:${list.join(":")}`, `ON ${first}${on}`);
+    return { name, sql: `CREATE ${prefix === "ux" ? "UNIQUE " : ""}INDEX ${quoted(name)} ON ${full}${on}` };
   };
   return {
     stored,
@@ -146,14 +150,25 @@ function tableOf(dialect: SqlDialect, view: TableView, catalog: Catalog, tables:
       rules.form === "inline"
         ? []
         : references.map((reference) => {
-            const text = `FOREIGN KEY (${quoted(reference.column)}) ${pointsTo(reference)}`;
-            const name = nameOf("fk", "", `${full} ${text}`);
-            return { name, sql: `ALTER TABLE ${full} ADD CONSTRAINT ${quoted(name)} ${text}` };
+            const text = `FOREIGN KEY (${quoted(reference.column)})`;
+            const name = nameOf("fk", "", `${first} ${text} ${pointsTo(reference, firstName)}`);
+            return { name, sql: `ALTER TABLE ${full} ADD CONSTRAINT ${quoted(name)} ${text} ${pointsTo(reference)}` };
           }),
     triggers: dialect.triggers(full, stored).map(({ name, sql }) => ({ name, sql })),
     clauses,
     create: createAs(stored),
     createAs,
+  };
+}
+
+/** This function gives the namespaces of a catalog as stored names. */
+function placesOf(catalog: Catalog): SqlPlaces {
+  const namespaces = recordsIn(catalog, "namespaces");
+  const storedOf = new Map(namespaces.map(({ id, stored }) => [id, stored]));
+  return {
+    all: [...storedOf.values()],
+    live: namespaces.filter(isLive).map(({ stored }) => stored),
+    tables: new Map(catalog.tables.flatMap(({ stored, namespace = "" }) => (storedOf.has(namespace) ? [[stored, storedOf.get(namespace)!] as const] : []))),
   };
 }
 
@@ -165,7 +180,9 @@ function tableOf(dialect: SqlDialect, view: TableView, catalog: Catalog, tables:
  * @throws DatastoreRefusal with the code `BAD_CATALOG` for a stored name that is too long for the store, or a feature that the store
  *   does not have
  */
-export function sqlSchema(dialect: SqlDialect, catalog: Catalog): SqlSchema {
+export function sqlSchema(base: SqlDialect, catalog: Catalog): SqlSchema {
+  const places = placesOf(catalog);
+  const dialect = places.all.length === 0 ? base : (base.placed?.(places) ?? base);
   const tables = new Map<string, SqlTable>();
   const incoming = new Map<string, SqlReference[]>();
   for (const one of [CATALOG_OF_CATALOG, catalog]) {
@@ -176,7 +193,7 @@ export function sqlSchema(dialect: SqlDialect, catalog: Catalog): SqlSchema {
       for (const reference of table.references) incoming.set(reference.target, [...(incoming.get(reference.target) ?? []), reference]);
     }
   }
-  return { tables, incoming, features: featureUnits(dialect, catalog) };
+  return { dialect, tables, incoming, features: featureUnits(dialect, catalog) };
 }
 
 /** This function gives the names of the columns of the cells of a row, in the order of `encodeRow`. */

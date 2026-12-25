@@ -4,7 +4,7 @@
  */
 
 import type { Path } from "@mark1russell7/optional/read";
-import { isLive, type Catalog } from "./records.js";
+import { isLive, type Catalog, type TableRecord } from "./records.js";
 import { recordsIn, SHAPE_COLLECTION_NAMES, SHAPE_COLLECTIONS, type FieldKind, type ShapeCollection, type ShapeRecords } from "./shapes.js";
 
 /** One reference of a record: the id, its path in the record, and what the id names. */
@@ -60,11 +60,16 @@ export interface ShapeUser {
   readonly words: string;
 }
 
-/** This function gives the live records of the shapes that name one of the ids. A record of the ids does not count. */
+/** This function gives the reference of a table to its namespace, or nothing. */
+export const namespaceOf = ({ namespace }: TableRecord): readonly ShapeRef[] => optional(namespace, (id) => ({ id, path: ["namespace"], want: "namespace" }));
+
+/** This function gives the live tables of a namespace and the live records of the shapes that name one of the ids. A record of the ids does not count. */
 export function usersOf(catalog: Catalog, ids: ReadonlySet<string>): ShapeUser[] {
-  return SHAPE_COLLECTION_NAMES.flatMap((collection) =>
+  const tables = catalog.tables.filter((table) => isLive(table) && !ids.has(table.id) && namespaceOf(table).some(({ id }) => ids.has(id))).map(({ id, name }) => ({ id, words: `the table "${name}"` }));
+  const shapes = SHAPE_COLLECTION_NAMES.flatMap((collection) =>
     recordsIn(catalog, collection)
       .filter((record) => isLive(record) && !ids.has(record.id) && refsOf(collection, record).some(({ id }) => ids.has(id)))
       .map(({ id, name }) => ({ id, words: `the ${SHAPE_COLLECTIONS[collection]} "${name}"` })),
   );
+  return [...tables, ...shapes];
 }

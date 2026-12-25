@@ -19,6 +19,7 @@ import { methodToPath } from "../../../server/method.js";
 import { optionalMs } from "../../../duration.js";
 import { PROTOCOL_VERSION, protocolVersionOf } from "../../../protocol.js";
 import { TIMER_DEFAULTS } from "../../../timers.js";
+import { writeClientLog, type LogFields, type LogLevel } from "../../../logger.js";
 import { realClock, unrefClock, type Cancel, type Clock } from "../../../clock.js";
 import { heartbeat, type Heartbeat } from "@mark1russell7/service/heartbeat";
 import { backoffDelay } from "@mark1russell7/service/backoff";
@@ -371,7 +372,7 @@ export class WebSocketTransport implements Transport {
       this.handshakeTimer = this.clock.after(this.options.connectionTimeout, () => {
         this.handshakeTimer = undefined;
         if (this.ws === ws && this.state === WebSocketState.CONNECTING) {
-          console.error(`[${this.name}] Handshake timeout after ${this.options.connectionTimeout}ms`);
+          this.log("error", "Handshake timeout", { limitMs: this.options.connectionTimeout }, `[${this.name}] Handshake timeout after ${this.options.connectionTimeout}ms`);
           this.dropConnection("Handshake timeout");
         }
       });
@@ -396,7 +397,7 @@ export class WebSocketTransport implements Transport {
         cancelWait = this.clock.after(HELLO_WAIT_MS, () => this.helloSettle());
         ws.send(JSON.stringify({ id: "hello", type: "hello", protocol: PROTOCOL_VERSION }));
         this.setState(WebSocketState.CONNECTED, "open");
-        console.error(`[${this.name}] Connected to ${this.options.url}`);
+        this.log("info", "Connected", {}, `[${this.name}] Connected to ${this.options.url}`);
 
         if (this.options.onConnect) {
           this.options.onConnect();
@@ -415,9 +416,9 @@ export class WebSocketTransport implements Transport {
           // The shape of the frame, before the code reads its fields. The client drops a bad frame
           const check = checkFrame(JSON.parse(event.data));
           if (check.ok) this.handleMessage(check.frame);
-          else console.error(`[${this.name}] Invalid message format: ${check.reason}`);
+          else this.log("error", "Invalid message format", { reason: check.reason }, `[${this.name}] Invalid message format: ${check.reason}`);
         } catch (error) {
-          console.error(`[${this.name}] Failed to parse message:`, error);
+          this.log("error", "Failed to parse a message", { error }, `[${this.name}] Failed to parse message:`, error);
         }
       };
 
@@ -431,7 +432,7 @@ export class WebSocketTransport implements Transport {
       // Connection error
       ws.onerror = (event) => {
         if (this.ws !== ws) return;
-        console.error(`[${this.name}] WebSocket error:`, event);
+        this.log("error", "WebSocket error", {}, `[${this.name}] WebSocket error:`, event);
         const error = new Error("WebSocket connection error");
         if (this.options.onError) {
           this.options.onError(error);
@@ -442,10 +443,15 @@ export class WebSocketTransport implements Transport {
         if (this.state === WebSocketState.CONNECTING) this.dropConnection("Connection failed");
       };
     } catch (error) {
-      console.error(`[${this.name}] Failed to create WebSocket:`, error);
+      this.log("error", "Failed to create a WebSocket", { error }, `[${this.name}] Failed to create WebSocket:`, error);
       this.ws = null;
       this.handleClose("Failed to create WebSocket");
     }
+  }
+
+  /** Write one line of this transport: a log record with the name of the transport, and the line of the console. */
+  private log(level: LogLevel, message: string, fields: LogFields, ...consoleArgs: unknown[]): void {
+    writeClientLog(level, message, { transport: this.name, ...fields }, ...consoleArgs);
   }
 
   /**
@@ -494,7 +500,7 @@ export class WebSocketTransport implements Transport {
     const willReconnect = !this.closing && reconnect.enabled && this.reconnectAttempts < reconnect.maxAttempts;
     this.setState(willReconnect ? WebSocketState.RECONNECTING : WebSocketState.DISCONNECTED, willReconnect ? "drop" : "give-up");
 
-    console.error(`[${this.name}] Disconnected${reason ? `: ${reason}` : ""}`);
+    this.log("info", "Disconnected", { reason, closeCode }, `[${this.name}] Disconnected${reason ? `: ${reason}` : ""}`);
 
     if (this.options.onDisconnect) {
       this.options.onDisconnect(reason);
@@ -520,7 +526,7 @@ export class WebSocketTransport implements Transport {
 
     const delay = reconnectDelay(this.reconnectAttempts, this.options.reconnect);
 
-    console.error(`[${this.name}] Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts})`);
+    this.log("info", "Reconnecting", { delayMs: delay, attempt: this.reconnectAttempts }, `[${this.name}] Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts})`);
 
     if (this.options.onReconnecting) {
       this.options.onReconnecting(this.reconnectAttempts);
@@ -555,7 +561,7 @@ export class WebSocketTransport implements Transport {
         this.ws?.send(JSON.stringify(ping));
       },
       onDead: () => {
-        console.warn(`[${this.name}] Heartbeat timeout - dropping connection`);
+        this.log("warn", "Heartbeat timeout", {}, `[${this.name}] Heartbeat timeout - dropping connection`);
         this.dropConnection("Heartbeat timeout");
       },
     });
@@ -649,7 +655,7 @@ export class WebSocketTransport implements Transport {
     const pending = this.pendingRequests.get(message.id);
     if (!pending) {
       // A stream frame that left before the cancel of its call is normal: an unsubscribe, a break
-      if (message.type !== "stream") console.warn(`[${this.name}] Received response for unknown request: ${message.id}`);
+      if (message.type !== "stream") this.log("warn", "Received a response for an unknown request", { requestId: message.id }, `[${this.name}] Received response for unknown request: ${message.id}`);
       return;
     }
 
@@ -685,7 +691,7 @@ export class WebSocketTransport implements Transport {
     // Convert to ResponseItem
     let status: ResponseItem<any>["status"];
     if (message.status && message.status.type === "error") {
-      console.error(`[${this.name}] Error response:`, message.status);
+      this.log("error", "Error response", { requestId: message.id, code: message.status.code }, `[${this.name}] Error response:`, message.status);
       // Ensure message is a string
       const errorMessage = typeof message.status.message === 'string'
         ? message.status.message
@@ -704,7 +710,7 @@ export class WebSocketTransport implements Transport {
         code: Number(message.status.code),
       };
     } else if (message.type === "error") {
-      console.error(`[${this.name}] Error message:`, message.error);
+      this.log("error", "Error message", { requestId: message.id, code: message.error?.code }, `[${this.name}] Error message:`, message.error);
       // Ensure message is a string
       const errorMessage = typeof message.error?.message === 'string'
         ? message.error.message
@@ -782,7 +788,7 @@ export class WebSocketTransport implements Transport {
       if (this.pendingRequests.get(wireId) !== pending) return;
       this.pendingRequests.delete(wireId);
       this.sendCancel(wireId);
-      console.error(`[${this.name}] Request timeout for ${message.id}`);
+      this.log("error", "Request timeout", { requestId: message.id, limitMs: this.options.requestTimeout }, `[${this.name}] Request timeout for ${message.id}`);
       // An error item, not a thrown error: the server got the request and can still run it,
       // so a retry middleware must not repeat it (deep dive TRN-8)
       queue.push(errorItem(message.id, "TIMEOUT", `Request timeout after ${this.options.requestTimeout}ms`, false));
@@ -816,7 +822,7 @@ export class WebSocketTransport implements Transport {
         try {
           this.ws!.send(text);
         } catch (error) {
-          console.error(`[${this.name}] Send error:`, error);
+          this.log("error", "Send error", { requestId: message.id, error }, `[${this.name}] Send error:`, error);
           throw error;
         }
       }
@@ -898,7 +904,7 @@ export class WebSocketTransport implements Transport {
     const { id, path, input } = message;
 
     if (!path || !Array.isArray(path)) {
-      console.error(`[${this.name}] Invalid server-request: missing path`);
+      this.log("error", "Invalid server-request: missing path", { requestId: id }, `[${this.name}] Invalid server-request: missing path`);
       return;
     }
 
@@ -989,7 +995,7 @@ export class WebSocketTransport implements Transport {
         try {
           this.options.onEvent(event.topic, event.data, event.subscription);
         } catch (error) {
-          console.error(`[${this.name}] Event handler error:`, error);
+          this.log("error", "The event handler failed", { topic: event.topic, error }, `[${this.name}] Event handler error:`, error);
         }
       },
     };

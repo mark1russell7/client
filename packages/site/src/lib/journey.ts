@@ -23,11 +23,16 @@ import {
   ProcedureRegistry,
   ProcedureServer,
   defineProcedure,
-  mathProcedures,
+  PURE_EFFECTS,
   methodToPath,
+  multiplyProcedure,
+  namespace,
   pathToMethod,
+  sumProcedure,
   timeoutInterceptor,
   tracingInterceptor,
+  withEffects,
+  type AnyProcedure,
   type Interceptor,
   type ProcedureContext,
 } from "@procedures/client/browser";
@@ -388,7 +393,7 @@ class LocalProbe implements Transport {
 function registryWith(record: Record_): ProcedureRegistry {
   const registry = new ProcedureRegistry();
   // The handler calls only client.sum and client.multiply: the worker loads no other core procedure (roadmap O95)
-  for (const procedure of mathProcedures) registry.register(procedure);
+  for (const procedure of namespace(["client"], withEffects(PURE_EFFECTS, [multiplyProcedure, sumProcedure] as AnyProcedure[]))) registry.register(procedure);
   registry.register(receiptProcedure(record) as never);
   return registry;
 }

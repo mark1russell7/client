@@ -6,8 +6,8 @@
 import { isErr } from "@mark1russell7/optional";
 import { schemaChecker } from "@mark1russell7/optional/schema";
 import { folded, groupsOf, liveMap, liveOf, place, repeated, type Found, type NameUse, type Placed } from "./placed.js";
-import { FORMULA_TYPE, type Catalog, type ColumnRecord, type TableRecord } from "./records.js";
-import { refsOf, type ShapeRef } from "./shape-refs.js";
+import { FORMULA_TYPE, type Catalog, type CatalogRecord, type ColumnRecord, type TableRecord } from "./records.js";
+import { namespaceOf, refsOf, type ShapeRef } from "./shape-refs.js";
 import { CONTAINER_SETTINGS, FEATURE_FORMS, FEATURE_PARTS, featurePlace, FEATURES_WITH_ROWS, holdsFields, recordsIn, SHAPE_COLLECTION_NAMES, SHAPE_COLLECTIONS, SHAPE_FORMS, type ContainerRecord, type FieldRecord, type ShapeCollection, type ShapeRecords, type Shape } from "./shapes.js";
 
 /** The rules of the records of the shapes: the text tells what each rule holds. */
@@ -69,7 +69,10 @@ function* blocks({ containers, keys, indexes }: ShapeIndex["live"]): Generator<F
 
 /** S1: the shape of a container permits its settings, its parts and the fields of each record. */
 function* permitted(index: ShapeIndex): Generator<Found> {
-  const { live, liveTables } = index;
+  const { live, liveTables, tables } = index;
+  for (const { record, path } of liveOf(tables)) {
+    if (record.namespace !== undefined && record.kind !== "table" && record.kind !== "join") yield { record: record.id, path: [...path, "namespace"], message: "A view has no namespace." };
+  }
   for (const { record, path } of live.containers) {
     for (const setting of CONTAINER_SETTINGS) {
       if (record[setting] !== undefined && !SHAPE_FORMS[record.shape].settings.includes(setting)) yield { record: record.id, path: [...path, setting], message: `The shape "${record.shape}" has no setting ${setting}.` };
@@ -111,7 +114,7 @@ function* permitted(index: ShapeIndex): Generator<Found> {
   }
 }
 
-/** The place of the names of a container: its namespace, or the first namespace with the tables. */
+/** The place of the names of a container with no namespace. The names of all tables are in it, because a query finds a table with no namespace. */
 const FIRST = "";
 
 /** This function gives a problem for each container with the name of a container or a table in the same namespace. The rules C2 and C3 compare two tables. */
@@ -119,7 +122,7 @@ function* repeatedContainers({ live }: ShapeIndex, tables: readonly Placed<Table
   const useOf = ({ record, path }: Placed<TableRecord | ContainerRecord>): NameUse => ({ record: record.id, path: [...path, field], name: record[field] });
   const places = groupsOf(live.containers, ({ record }) => record.namespace ?? FIRST);
   for (const [namespace, containers] of places) {
-    const found = repeated([...(namespace === FIRST ? tables : []), ...containers].map(useOf), (name) => `Two containers of one namespace have the ${words} "${name}".`);
+    const found = repeated([...tables.filter(({ record }) => namespace === FIRST || record.namespace === namespace), ...containers].map(useOf), (name) => `Two containers of one namespace have the ${words} "${name}".`);
     for (const problem of found) if (problem.path[0] === "containers") yield problem;
   }
 }
@@ -178,14 +181,14 @@ function refProblem({ namespaces, containers, liveTables, columns, fields, rows 
 
 /** S4: each reference of a live record names a live record of the correct kind. */
 function* liveRefs(index: ShapeIndex): Generator<Found> {
-  for (const collection of SHAPE_COLLECTION_NAMES) {
-    for (const { record, path } of index.live[collection]) {
-      for (const ref of refsOf(collection, record as never)) {
-        const message = refProblem(index, ref);
-        if (message !== undefined) yield { record: record.id, path: [...path, ...ref.path], message };
-      }
+  const named = function* ({ record, path }: Placed<CatalogRecord>, refs: readonly ShapeRef[]): Generator<Found> {
+    for (const ref of refs) {
+      const message = refProblem(index, ref);
+      if (message !== undefined) yield { record: record.id, path: [...path, ...ref.path], message };
     }
-  }
+  };
+  for (const table of liveOf(index.tables)) yield* named(table, namespaceOf(table.record));
+  for (const collection of SHAPE_COLLECTION_NAMES) for (const one of index.live[collection]) yield* named(one, refsOf(collection, one.record as never));
   // A graph has edges for its relations, and each other shape has fields.
   for (const { record, path } of index.live.relations) {
     const via = index.fields.get(record.via)?.kind ?? "field";
@@ -263,9 +266,9 @@ function* readableParts(index: ShapeIndex): Generator<Found> {
 
 const CHECKS = { S1: permitted, S2: uniqueNames, S3: uniqueStoredNames, S4: liveRefs, S5: nesting, S6: readableParts } as const satisfies Record<keyof typeof SHAPE_RULES, (index: ShapeIndex) => Iterable<Found>>;
 
-/** This function gives the problems of the records of the shapes, each with its rule. A catalog of tables has no such record and no problem. */
+/** This function gives the problems of the records of the shapes, each with its rule. A catalog of tables with no namespace has no such record and no problem. */
 export function* shapeProblems(catalog: Catalog): Generator<Found & { readonly rule: keyof typeof SHAPE_RULES }> {
-  if (SHAPE_COLLECTION_NAMES.every((collection) => recordsIn(catalog, collection).length === 0)) return;
+  if (SHAPE_COLLECTION_NAMES.every((collection) => recordsIn(catalog, collection).length === 0) && catalog.tables.every(({ namespace }) => namespace === undefined)) return;
   const index = indexOf(catalog);
   for (const [rule, check] of Object.entries(CHECKS)) for (const found of check(index)) yield { rule: rule as keyof typeof SHAPE_RULES, ...found };
 }

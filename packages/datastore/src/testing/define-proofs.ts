@@ -58,19 +58,45 @@ const WITH_LINK = adding(CONTRACT_CATALOG, {
   links: [{ id: LEAD.link, cardinality: "one-to-many", left: { table: PEOPLE_ID, name: "leads" }, right: { table: TEAMS_ID }, onDelete: "refuse" }],
 });
 const NO_LINK = editing(editing(WITH_LINK, "columns", LEAD.id, { dropped: true }), "links", LEAD.link, { dropped: true });
-/** A store with namespaces shows them with its keys, or with its files when it keeps no keys. */
-type PlacedShape = "key" | "file";
-const space = (shape: PlacedShape, id: string, name: string, namespace?: string): CatalogRecords["containers"] => ({ id: `ctr-${id}`, shape, name, title: name, stored: `s-${id}`, ...(namespace === undefined ? {} : { namespace }) });
+/** A store with namespaces shows them with its keys. A store with no keys shows them with its files, and a store with only tables shows them with its tables. */
+type PlacedShape = "key" | "file" | "table";
+const space = (shape: Exclude<PlacedShape, "table">, id: string, name: string, namespace?: string): CatalogRecords["containers"] => ({ id: `ctr-${id}`, shape, name, title: name, stored: `s-${id}`, ...(namespace === undefined ? {} : { namespace }) });
 const SHOP = { id: "nsp-shop000000", name: "shop", stored: "s-shop" };
-const withNamespace = (shape: PlacedShape): Catalog => adding(CONTRACT_CATALOG, { namespaces: [SHOP], containers: [space(shape, "words00000", "words"), space(shape, "shopwords0", "words", SHOP.id), space(shape, "tools00000", "tools")] });
+/** A table of a namespace. */
+const PLOTS = { id: "tbl-plots00000", name: "plots", title: "Plots", kind: "table", stored: "s-plots", namespace: SHOP.id } as const;
+const PLOT_OWNER = { id: "col-plotowner0", table: PLOTS.id, name: "owner", stored: "s_owner", type: "ref", order: 1, link: "lnk-plots00000", side: "left" } as const;
+const WITH_PLOTS: Catalog = adding(CONTRACT_CATALOG, {
+  namespaces: [SHOP],
+  tables: [PLOTS],
+  columns: [{ id: "col-plotname00", table: PLOTS.id, name: "name", stored: "s_name", type: "text", order: 0 }],
+});
+/** The same table with a link to a table that is not in the namespace. */
+const WITH_LINKED_PLOTS: Catalog = adding(WITH_PLOTS, {
+  columns: [PLOT_OWNER],
+  links: [{ id: PLOT_OWNER.link, cardinality: "one-to-many", left: { table: PEOPLE_ID, name: "plots" }, right: { table: PLOTS.id }, onDelete: "refuse" }],
+});
+const withNamespace = (shape: Exclude<PlacedShape, "table">): Catalog => adding(CONTRACT_CATALOG, { namespaces: [SHOP], containers: [space(shape, "words00000", "words"), space(shape, "shopwords0", "words", SHOP.id), space(shape, "tools00000", "tools")] });
 const BOTH = adding(withNamespace("key"), { containers: [space("file", "boxes00000", "boxes")] });
-const MOVED = editing(editing(BOTH, "containers", "ctr-tools00000", { namespace: SHOP.id }), "containers", "ctr-boxes00000", { namespace: SHOP.id });
+const MOVED = editing(editing(editing(BOTH, "containers", "ctr-tools00000", { namespace: SHOP.id }), "containers", "ctr-boxes00000", { namespace: SHOP.id }), "tables", TEAMS_ID, { namespace: SHOP.id });
 
 /** This function gives the shape of the containers that the store can keep in a namespace. */
-const placedShape = (store: Datastore): PlacedShape => (store.capabilities["key-value"].level === "none" ? "file" : "key");
+const placedShape = ({ capabilities }: Datastore): PlacedShape => (capabilities["key-value"].level !== "none" ? "key" : capabilities["file-value"].level !== "none" ? "file" : "table");
+
+/** This function checks a table of a namespace: its rows, and its link to a table that is not in the namespace. A store that takes no new link gets the table with no link. */
+async function usesPlots(store: Datastore<Catalog>): Promise<void> {
+  const links = store.capabilities["define-link"].level !== "none";
+  await fill(store, "people", PEOPLE.slice(0, 2));
+  await change(store, links ? WITH_LINKED_PLOTS : WITH_PLOTS);
+  const plot = row("l1", { name: "North", ...(links ? { owner: "p1" } : {}) });
+  await fill(store, "plots", [plot]);
+  assert.deepEqual(await store.collection("plots").getAll(), [plot], "the rows of a table in a namespace");
+  if (!links) return;
+  await keepsRows(store, "a link from a namespace to a missing row", [set("plots", row("l2", { owner: "nobody" }))]);
+  await keepsRows(store, "a delete of a row with a link from a namespace", [{ type: "delete", table: "people", id: "p1" }]);
+}
 
 /** This function writes a number to a container, and gives a function that reads it. */
-async function putNumber(store: Datastore, shape: PlacedShape, id: string, n: number): Promise<() => Promise<unknown>> {
+async function putNumber(store: Datastore, shape: Exclude<PlacedShape, "table">, id: string, n: number): Promise<() => Promise<unknown>> {
   if (shape === "key") {
     await store.keySpace(id).set("a", n);
     return async () => (await store.keySpace(id).get("a"))?.value;
@@ -84,6 +110,7 @@ const WITH_INDEX = adding(CONTRACT_CATALOG, { indexes: [{ id: "idx-title00000", 
 export const DEFINE_PROOFS: Proofs = {
   "define-namespace": definition("define-namespace", withNamespace("key"), async (store) => {
     const shape = placedShape(store);
+    if (shape === "table") return usesPlots(store);
     await change(store, withNamespace(shape));
     const [first, second] = [await putNumber(store, shape, "ctr-words00000", 1), await putNumber(store, shape, "ctr-shopwords0", 2)];
     assert.deepEqual([await first(), await second()], [1, 2], "the values of two containers with one name in two namespaces");
@@ -123,10 +150,19 @@ export const DEFINE_PROOFS: Proofs = {
     catalog: BOTH,
     ...definition("define-move", MOVED, async (store) => {
       const shape = placedShape(store);
-      const id = shape === "key" ? "ctr-tools00000" : "ctr-boxes00000";
-      const read = await putNumber(store, shape, id, 1);
+      const read = shape === "table" ? async () => 1 : await putNumber(store, shape, shape === "key" ? "ctr-tools00000" : "ctr-boxes00000", 1);
+      const [garden, kitchen, member] = [row("g1", { title: "Garden" }), row("g2", { title: "Kitchen" }), row("m1", { left: "p1", right: "g1" })];
+      await fill(store, "people", PEOPLE.slice(0, 1));
+      await fill(store, "teams", [garden]);
+      await fill(store, "members", [member]);
       await change(store, MOVED);
       assert.equal(await read(), 1, "the value of a container after a move");
+      assert.deepEqual(await store.collection("teams").getAll(), [garden], "the rows of a table after a move");
+      await fill(store, "teams", [kitchen]);
+      await fill(store, "members", [member, row("m2", { left: "p1", right: "g2" })]);
+      if (store.capabilities.keys.level !== "none") await keepsRows(store, "a link to a missing row of a table that moved", [set("members", row("m3", { left: "p1", right: "nobody" }))]);
+      await change(store, BOTH);
+      assert.deepEqual(await store.collection("teams").getAll(), [garden, kitchen], "the rows of a table after a move back");
     }),
   },
   "define-drop": definition("define-drop", NO_TITLE, async (store) => {
