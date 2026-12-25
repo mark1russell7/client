@@ -34,9 +34,9 @@ export async function readEntries(path: string, format: ArchiveFormat, settings:
     path: entry.name,
     kind: entry.kind,
     size: entry.size,
-    ...(entry.mode !== undefined ? { mode: entry.mode & 0o7777 } : {}),
-    ...(entry.mtime !== undefined ? { mtime: entry.mtime.toISOString() } : {}),
-    ...(entry.linkTarget !== undefined ? { linkTarget: entry.linkTarget } : {}),
+    ...(entry.mode !== null ? { mode: entry.mode } : {}),
+    ...(entry.modified !== null ? { mtime: entry.modified.toISOString() } : {}),
+    ...(entry.linkTarget !== null ? { linkTarget: entry.linkTarget } : {}),
   }));
 }
 

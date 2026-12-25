@@ -3,5 +3,120 @@
     "procedures": 56,
     "functions": 73,
     "undescribed": 0
+  },
+  "@mark1russell7/service/admission": {
+    "procedures": 1,
+    "functions": 3,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/authority": {
+    "procedures": 11,
+    "functions": 14,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/browser": {
+    "procedures": 4,
+    "functions": 11,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/canary": {
+    "procedures": 1,
+    "functions": 3,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/diagnosis": {
+    "procedures": 2,
+    "functions": 5,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/graph-live": {
+    "procedures": 3,
+    "functions": 4,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/graph-runner": {
+    "procedures": 5,
+    "functions": 14,
+    "undescribed": 6
+  },
+  "@mark1russell7/service/grpc": {
+    "procedures": 6,
+    "functions": 18,
+    "undescribed": 2
+  },
+  "@mark1russell7/service/handover": {
+    "procedures": 1,
+    "functions": 6,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/host": {
+    "procedures": 33,
+    "functions": 38,
+    "undescribed": 2
+  },
+  "@mark1russell7/service/http": {
+    "procedures": 4,
+    "functions": 10,
+    "undescribed": 6
+  },
+  "@mark1russell7/service/http-client": {
+    "procedures": 6,
+    "functions": 13,
+    "undescribed": 1
+  },
+  "@mark1russell7/service/http-folder": {
+    "procedures": 1,
+    "functions": 2,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/liveness": {
+    "procedures": 8,
+    "functions": 11,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/loop": {
+    "procedures": 1,
+    "functions": 5,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/mongodb": {
+    "procedures": 2,
+    "functions": 10,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/pg": {
+    "procedures": 2,
+    "functions": 8,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/rabbitmq": {
+    "procedures": 2,
+    "functions": 14,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/redis": {
+    "procedures": 3,
+    "functions": 11,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/rollout": {
+    "procedures": 2,
+    "functions": 3,
+    "undescribed": 1
+  },
+  "@mark1russell7/service/schedule": {
+    "procedures": 1,
+    "functions": 3,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/scope": {
+    "procedures": 1,
+    "functions": 5,
+    "undescribed": 0
+  },
+  "@mark1russell7/service/websocket": {
+    "procedures": 8,
+    "functions": 17,
+    "undescribed": 0
   }
 }

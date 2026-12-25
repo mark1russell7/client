@@ -53,8 +53,8 @@ describe("@procedures/testkit", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 2 procedures, 2 exemptions", () => {
-    expect(testkitModule.procedures).toHaveLength(2);
+  it("keeps each procedure of the root: 2 procedures, 2 exemptions", () => {
+    expect(testkitManifest.procedures).toHaveLength(2);
     expect(testkitManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "markdownExamples",
       "rejects",

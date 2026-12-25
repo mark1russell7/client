@@ -5,6 +5,7 @@
  * `module.ts`: an exported schema needs a written type (isolatedDeclarations).
  */
 
+import type { CheckVerdictWord } from "./checks.js";
 import type { CommitPull, CommitPullsRead, MergeableRead } from "./late-reads.js";
 import type { PullCommit } from "./states.js";
 import type { LoggedTestFile } from "./test-log.js";
@@ -66,6 +67,70 @@ export interface GhPrChecksInput extends GhCommonInput {
   pr: string;
 }
 export type GhPrChecksOutput = GhListOutput;
+
+export interface GhPrVerdictInput extends GhCommonInput {
+  pr: string;
+}
+/** The verdict of the newest checks of the head of a pull request */
+export interface GhPrVerdictOutput {
+  pr: number;
+  /** The head commit that the checks belong to */
+  head: string;
+  verdict: CheckVerdictWord;
+  failed: string[];
+  pending: string[];
+  unread: number;
+  superseded: number;
+  cancelledCopies: number;
+}
+
+export type GhPrStacksInput = GhCommonInput;
+/** One open pull request with its place in a stack */
+export interface GhPrStackItem {
+  pr: number;
+  branch: string;
+  base: string;
+  title: string;
+  draft: boolean;
+  /** 1 for a pull request on a branch with no open pull request, 2 for its child */
+  depth: number;
+  /** The number of the parent. It is absent at depth 1 */
+  parent?: number | undefined;
+}
+export interface GhPrStacksOutput {
+  /** Each open pull request, a parent before its children */
+  items: GhPrStackItem[];
+  /** The largest depth, or 0 with no open pull request */
+  deepest: number;
+}
+
+export interface GhPrRestackInput extends GhCommonInput {
+  /** The parent: its number, branch or URL */
+  pr: string;
+}
+export interface GhPrRestackOutput {
+  parent: { pr: number; state: string; branch: string; base: string; head: string };
+  steps: Array<{ pr: number; branch: string; move: string[]; rebase: string[] | null; push: string[] | null }>;
+}
+
+export interface GhPrHotSpotsInput extends GhCommonInput {
+  /** The first day of the window, YYYY-MM-DD (default: 7 days before now) */
+  since?: string | undefined;
+  /** Only the pull requests into this branch */
+  base?: string | undefined;
+  /** The most rows (default 20) */
+  top?: number | undefined;
+  /** The count above which a file is a hot spot (default 15) */
+  limit?: number | undefined;
+}
+export interface GhPrHotSpotsOutput {
+  since: string;
+  /** The count of the merged pull requests of the window */
+  pulls: number;
+  rows: Array<{ file: string; prs: number; over: boolean }>;
+  /** The pull requests with so many files that GitHub cuts the list */
+  cut: number[];
+}
 
 export interface GhPrCommitsInput extends GhCommonInput {
   repo: string;
@@ -242,6 +307,35 @@ export interface GhRunTestsOutput {
   run: number;
   jobs: GhRunTestJob[];
   files: GhRunTestFile[];
+}
+
+export interface GhRunSkipsInput extends GhCommonInput {
+  /** The workflow: its file name, its name or its id */
+  workflow: string;
+  /** Only the runs of this branch */
+  branch?: string | undefined;
+  /** The most green runs (default 20). Each run costs one request */
+  limit?: number | undefined;
+}
+export interface GhRunSkipsOutput {
+  /** The count of the green runs that the call read */
+  runs: number;
+  /** The green runs with a skipped job, the newest run first */
+  skips: Array<{ run: number; createdAt: string; event: string; skipped: string[]; noneRan: boolean }>;
+  /** The most green skips in a row */
+  streak: number;
+}
+
+export interface GhCallParseInput {
+  /** The words of the command after `gh`: the first one is `api` */
+  words: string[];
+}
+export interface GhCallParseOutput {
+  endpoint?: string | undefined;
+  /** The method that gh sends */
+  method: string;
+  fields: Array<{ flag: string; name: string; value: string; word: number }>;
+  input?: string | undefined;
 }
 
 export interface GhRunMergedInput extends GhCommonInput {

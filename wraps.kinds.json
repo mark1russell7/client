@@ -32,10 +32,6 @@
       "item": "callback-inputs",
       "reason": "The entry needs a function as an input. A call of a procedure cannot give a function with arguments."
     },
-    "not-wrapped-yet": {
-      "item": "wrap-home-entries",
-      "reason": "The entry has no wrap package and no other decision yet. The item wraps it or replaces the decision of the entry with its reason."
-    },
     "object-output": {
       "item": "object-outputs",
       "reason": "The functions of the entry give an object with methods. JSON cannot carry its methods."

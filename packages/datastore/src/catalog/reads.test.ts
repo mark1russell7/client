@@ -1,3 +1,6 @@
+import { nameProgram, type QueryCatalog } from "@mark1russell7/coeval/query";
+import { pointerText } from "@mark1russell7/optional/schema";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { programReads, queryReads } from "./reads.js";
 
@@ -51,5 +54,29 @@ describe("programReads", () => {
 
   it("gives no read for a ref of a wrong form", () => {
     for (const bad of [null, 1, "C1", { tag: "ref" }, { tag: "ref", path: "C1" }, { tag: "ref", path: [] }, { tag: "ref", path: [1] }]) expect(words(programReads(bad))).toEqual([]);
+  });
+
+  it("gives the same reads as the names of a formula in coeval, for generated programs", () => {
+    const leaf = fc.oneof(
+      fc.record({ tag: fc.constant("ref"), path: fc.array(fc.constantFrom("C1", "C2", 1), { maxLength: 3 }) }),
+      fc.record({ tag: fc.constant("ref"), path: fc.constantFrom("C1", null, 1) }),
+      fc.record({ tag: fc.constant("lit"), value: fc.constantFrom<unknown>(1, { tag: "ref", path: ["C9"] }) }),
+      fc.constantFrom<unknown>(null, 1, "C1"),
+    );
+    const program = fc.letrec<{ node: unknown }>((tie) => ({
+      node: fc.oneof({ maxDepth: 4 }, leaf, fc.record({ tag: fc.constantFrom("call", "let"), args: fc.array(tie("node"), { maxLength: 3 }), body: tie("node") }), fc.array(tie("node"), { maxLength: 3 })),
+    })).node;
+    // The table has no column, so coeval gives a problem with a path for each column that it reads.
+    const empty = { tables: [{ id: "T1", name: "t" }], columns: [], links: [] } as unknown as QueryCatalog;
+    let reads = 0;
+    fc.assert(
+      fc.property(program, (one) => {
+        const named = nameProgram(one, "T1", empty);
+        const found = Array.from(programReads(one), ({ path }) => pointerText(path));
+        reads += found.length;
+        expect(found.sort()).toEqual(named.ok ? [] : named.problems.map(({ path }) => path).sort());
+      }),
+    );
+    expect(reads).toBeGreaterThan(0);
   });
 });

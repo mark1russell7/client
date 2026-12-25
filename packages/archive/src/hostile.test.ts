@@ -254,6 +254,43 @@ describe("a hostile tar.gz", () => {
     await expect(call("archive.extract", { archive, target })).rejects.toMatchObject({ code: "BAD_ARCHIVE" });
   });
 
+  it("that two tar programs read in two ways is refused before a write: the list sees the same archive as the extract", async () => {
+    // One program skips the body of a link with a size, and one reads the body as the next header
+    const hidden = hostileTar([{ path: "hidden.txt", data: "" }], false).subarray(0, 512).toString("latin1");
+    const { root, target } = place();
+    const archive = join(root, "archive");
+    for (const type of ["Link", "SymbolicLink", "CharacterDevice"] as const) {
+      const bytes = hostileTar([{ path: "a.txt", data: "x" }, { path: "l", type, linkpath: "a.txt", size: 512 }], false);
+      const end = bytes.length - 1024;
+      writeFileSync(archive, gzipSync(Buffer.concat([bytes.subarray(0, end), Buffer.from(hidden, "latin1"), bytes.subarray(end)])));
+      await expect(call("archive.list", { archive }), type).rejects.toMatchObject({ code: "BAD_ARCHIVE", entry: "l" });
+      await expect(call("archive.extract", { archive, target }), type).rejects.toMatchObject({ code: "BAD_ARCHIVE", entry: "l" });
+    }
+    nothingWritten(root, target);
+  });
+
+  it("that ends in the body of an entry, or in its gzip data, gives BAD_ARCHIVE for the list and for the extract", async () => {
+    const { root, target } = place();
+    const archive = join(root, "archive");
+    const plain = hostileTar([{ path: "a.txt", data: "x".repeat(5000) }], false);
+    for (const bytes of [plain.subarray(0, 2048), gzipSync(plain.subarray(0, 2048)), gzipSync(plain).subarray(0, 60)]) {
+      writeFileSync(archive, bytes);
+      await expect(call("archive.list", { archive })).rejects.toMatchObject({ code: "BAD_ARCHIVE" });
+      await expect(call("archive.extract", { archive, target })).rejects.toMatchObject({ code: "BAD_ARCHIVE" });
+    }
+    nothingWritten(root, target);
+  });
+
+  it("over the limit of bytes names the entry, and the limit of a list has no bytes", async () => {
+    const small = caller(createArchiveModule({ maxBytes: 1000, maxEntries: 3 }));
+    const { root, target } = place();
+    const archive = join(root, "archive");
+    writeFileSync(archive, hostileTar([{ path: "a.txt", data: "x".repeat(600) }, { path: "b.txt", data: "x".repeat(600) }]));
+    await expect(small("archive.extract", { archive, target })).rejects.toMatchObject({ code: "TOO_LARGE", entry: "b.txt" });
+    await expect(small("archive.list", { archive })).resolves.toMatchObject({ bytes: 1200 });
+    nothingWritten(root, target);
+  });
+
   it("lists the hostile entries as they are, without a write", async () => {
     const { root } = place();
     const archive = join(root, "archive");

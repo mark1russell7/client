@@ -1,5 +1,6 @@
 /** The live tables of a catalog, found by id, by name and by stored name. */
 
+import { isCellOf, QUERY_COLUMN_TYPES } from "@mark1russell7/coeval/query";
 import { isErr } from "@mark1russell7/optional";
 import { schemaChecker } from "@mark1russell7/optional/schema";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
@@ -143,31 +144,23 @@ export const querySchemaOf = (catalog: Catalog): Schema => schemaOf(catalog, con
 /** This function tells if a cell has no value. */
 export const isEmpty = (value: unknown): value is null | undefined => value === undefined || value === null;
 
-// `isDay` and `CELLS` are a copy of `isCellOf` in the file `query-document.ts` of `@mark1russell7/coeval`. The entry
-// `@mark1russell7/coeval/query` does not export `isCellOf` in 0.39.6. After a release that exports it, use it here and remove the copy.
-
-/** This function tells if a text is a day of the calendar, for example `2026-02-28`. */
+/** This function tells if a text is a day of the calendar, for example `2026-02-28`. The rule is the rule of a query. */
 export function isDay(text: string): boolean {
-  const time = /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(`${text}T00:00:00Z`) : Number.NaN;
-  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
+  return isCellOf("date", text);
 }
 
-const isText = (value: unknown): boolean => typeof value === "string";
-
 /** The test of a cell of each type that a query reads, and of a file cell. A cell of a different type can have each JSON value. */
-const CELLS: ReadonlyMap<string, (value: unknown) => boolean> = new Map([
-  ["text", isText],
-  ["link", isText],
-  [REF_TYPE, isText],
-  ["number", (value: unknown) => Number.isFinite(value)],
-  ["yes-no", (value: unknown) => typeof value === "boolean"],
-  ["date", (value: unknown) => typeof value === "string" && isDay(value)],
+const CELLS: ReadonlyMap<string, (value: unknown) => boolean> = new Map<string, (value: unknown) => boolean>([
+  ...QUERY_COLUMN_TYPES.map((type) => [type, (value: unknown) => isCellOf(type, value)] as const),
   [FILE_TYPE, isFileCellValue],
   [VECTOR_TYPE, (value: unknown) => Array.isArray(value) && value.length > 0 && value.every(Number.isFinite) && value.some((one) => one !== 0)],
 ]);
 
+/** The types that accept each text. */
+const FREE_TEXT_TYPES: ReadonlySet<string> = new Set(["text", "link", REF_TYPE]);
+
 /** The types whose cells are texts. A day is a text too, but not each text is a day. */
-const TEXT_TYPES: ReadonlySet<string> = new Set(["text", "link", REF_TYPE, "date"]);
+const TEXT_TYPES: ReadonlySet<string> = new Set([...FREE_TEXT_TYPES, "date"]);
 
 /**
  * This function tells if a column of the type `to` accepts each cell of a column of the type `from`. Then a change of the
@@ -177,8 +170,7 @@ export function acceptsType(from: string, to: string): boolean {
   // No row can hold a cell of a formula, so each type accepts the cells of a column that was a formula.
   if (from === to || from === FORMULA_TYPE) return true;
   if (to === FORMULA_TYPE) return false;
-  const test = CELLS.get(to);
-  return test === undefined || (test === isText && TEXT_TYPES.has(from));
+  return !CELLS.has(to) || (FREE_TEXT_TYPES.has(to) && TEXT_TYPES.has(from));
 }
 
 /** This function gives the problems of the cells of a row. These are a cell with no column, a value of a wrong type, and a missing value. */
