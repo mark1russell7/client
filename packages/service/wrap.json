@@ -31,5 +31,605 @@
         "signature": 1
       }
     }
-  }
+  },
+  "entries": [
+    {
+      "entry": "./admission",
+      "namespace": [
+        "service",
+        "admission"
+      ],
+      "manifest": "src/manifests/admission.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./authority",
+      "namespace": [
+        "service",
+        "authority"
+      ],
+      "manifest": "src/manifests/authority.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./browser",
+      "namespace": [
+        "service",
+        "browser"
+      ],
+      "manifest": "src/manifests/browser.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "beacon": {
+            "exempt": "It needs `navigator.sendBeacon` of a page that closes. The process of a procedure has no such page."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./canary",
+      "namespace": [
+        "service",
+        "canary"
+      ],
+      "manifest": "src/manifests/canary.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./diagnosis",
+      "namespace": [
+        "service",
+        "diagnosis"
+      ],
+      "manifest": "src/manifests/diagnosis.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./graph-live",
+      "namespace": [
+        "service",
+        "graphLive"
+      ],
+      "manifest": "src/manifests/graph-live.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./graph-runner",
+      "namespace": [
+        "service",
+        "graphRunner"
+      ],
+      "manifest": "src/manifests/graph-runner.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "typeRecord": {
+            "exempt": "It takes a node type, an object with functions. No procedure makes one."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./grpc",
+      "namespace": [
+        "service",
+        "grpc"
+      ],
+      "manifest": "src/manifests/grpc.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "firstDetector": {
+            "exempt": "The procedure service.websocket.firstDetector covers it: the two entries export one function."
+          },
+          "unwatched": {
+            "exempt": "The procedure service.websocket.unwatched covers it: the two entries export one function."
+          },
+          "retryProblems": {
+            "exempt": "The procedure service.websocket.retryProblems covers it: the two entries export one function."
+          },
+          "healthStatus": {
+            "exempt": "It reads the bytes of an open connection, an object with methods."
+          },
+          "settingsJudge": {
+            "exempt": "It reads the bytes of an open connection, an object with methods."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./handover",
+      "namespace": [
+        "service",
+        "handover"
+      ],
+      "manifest": "src/manifests/handover.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "askSwap": {
+            "exempt": "It sends a message on the IPC channel of its own process. It gives no data to another caller."
+          },
+          "handoverReady": {
+            "exempt": "It sends a message on the IPC channel of its own process. It gives no data to another caller."
+          },
+          "whenAlone": {
+            "exempt": "It waits for a message on the IPC channel of its own process. It gives no data to another caller."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./host",
+      "namespace": [
+        "service",
+        "host"
+      ],
+      "manifest": "src/manifests/host.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "discoveryOf": {
+            "effects": {
+              "reads": [
+                "process"
+              ],
+              "writes": []
+            }
+          },
+          "inspectInstanceLock": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process"
+              ],
+              "writes": []
+            }
+          },
+          "installService": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process",
+                "env"
+              ],
+              "writes": [
+                "fs",
+                "process"
+              ]
+            }
+          },
+          "probeOnce": {
+            "effects": {
+              "reads": [
+                "network",
+                "fs",
+                "process"
+              ],
+              "writes": []
+            }
+          },
+          "readDiscovery": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process"
+              ],
+              "writes": [
+                "fs"
+              ]
+            }
+          },
+          "removeDiscovery": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process"
+              ],
+              "writes": [
+                "fs"
+              ]
+            }
+          },
+          "sameProcess": {
+            "effects": {
+              "reads": [
+                "process"
+              ],
+              "writes": []
+            }
+          },
+          "servicePaths": {
+            "effects": {
+              "reads": [
+                "process",
+                "env"
+              ],
+              "writes": []
+            }
+          },
+          "serviceStatus": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process",
+                "env"
+              ],
+              "writes": []
+            }
+          },
+          "startService": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process",
+                "env"
+              ],
+              "writes": [
+                "process"
+              ]
+            }
+          },
+          "stopService": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process",
+                "env"
+              ],
+              "writes": [
+                "process",
+                "fs"
+              ]
+            }
+          },
+          "stopTree": {
+            "effects": {
+              "reads": [
+                "process"
+              ],
+              "writes": [
+                "process"
+              ]
+            }
+          },
+          "uninstallService": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process",
+                "env"
+              ],
+              "writes": [
+                "fs",
+                "process"
+              ]
+            }
+          },
+          "writeDiscovery": {
+            "effects": {
+              "reads": [
+                "process"
+              ],
+              "writes": [
+                "fs"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "entry": "./http",
+      "namespace": [
+        "service",
+        "http"
+      ],
+      "manifest": "src/manifests/http.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "probeResponse": {
+            "exempt": "It takes the health of a running service, an object with methods."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./http-client",
+      "namespace": [
+        "service",
+        "httpClient"
+      ],
+      "manifest": "src/manifests/http-client.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "firstDetector": {
+            "exempt": "The procedure service.websocket.firstDetector covers it: the two entries export one function."
+          },
+          "unwatched": {
+            "exempt": "The procedure service.websocket.unwatched covers it: the two entries export one function."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./http-folder",
+      "namespace": [
+        "service",
+        "httpFolder"
+      ],
+      "manifest": "src/manifests/http-folder.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./liveness",
+      "namespace": [
+        "service",
+        "liveness"
+      ],
+      "manifest": "src/manifests/liveness.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "readLastEnd": {
+            "effects": {
+              "reads": [
+                "fs"
+              ],
+              "writes": []
+            }
+          },
+          "writeLastEnd": {
+            "effects": {
+              "reads": [],
+              "writes": [
+                "fs"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "entry": "./loop",
+      "namespace": [
+        "service",
+        "loop"
+      ],
+      "manifest": "src/manifests/loop.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./mongodb",
+      "namespace": [
+        "service",
+        "mongodb"
+      ],
+      "manifest": "src/manifests/mongodb.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "firstDetector": {
+            "exempt": "The procedure service.websocket.firstDetector covers it: the two entries export one function."
+          },
+          "unwatched": {
+            "exempt": "The procedure service.websocket.unwatched covers it: the two entries export one function."
+          },
+          "mongoOptions": {
+            "exempt": "The result holds the password of the specification in clear text. A password is not an output of a procedure."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./pg",
+      "namespace": [
+        "service",
+        "pg"
+      ],
+      "manifest": "src/manifests/pg.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "firstDetector": {
+            "exempt": "The procedure service.websocket.firstDetector covers it: the two entries export one function."
+          },
+          "unwatched": {
+            "exempt": "The procedure service.websocket.unwatched covers it: the two entries export one function."
+          },
+          "poolOptions": {
+            "exempt": "The result holds the password of the specification in clear text. A password is not an output of a procedure."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./rabbitmq",
+      "namespace": [
+        "service",
+        "rabbitmq"
+      ],
+      "manifest": "src/manifests/rabbitmq.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "firstDetector": {
+            "exempt": "The procedure service.websocket.firstDetector covers it: the two entries export one function."
+          },
+          "unwatched": {
+            "exempt": "The procedure service.websocket.unwatched covers it: the two entries export one function."
+          },
+          "retryBackoff": {
+            "exempt": "The procedure service.websocket.retryBackoff covers it: the two entries export one function."
+          },
+          "retryProblems": {
+            "exempt": "The procedure service.websocket.retryProblems covers it: the two entries export one function."
+          },
+          "rabbitOptions": {
+            "exempt": "The result holds the password of the specification in clear text. A password is not an output of a procedure."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./redis",
+      "namespace": [
+        "service",
+        "redis"
+      ],
+      "manifest": "src/manifests/redis.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "firstDetector": {
+            "exempt": "The procedure service.websocket.firstDetector covers it: the two entries export one function."
+          },
+          "unwatched": {
+            "exempt": "The procedure service.websocket.unwatched covers it: the two entries export one function."
+          },
+          "retryBackoff": {
+            "exempt": "The procedure service.websocket.retryBackoff covers it: the two entries export one function."
+          },
+          "heartbeatDetection": {
+            "exempt": "The procedure service.heartbeatDetection covers it: the two entries export one function."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./rollout",
+      "namespace": [
+        "service",
+        "rollout"
+      ],
+      "manifest": "src/manifests/rollout.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./schedule",
+      "namespace": [
+        "service",
+        "schedule"
+      ],
+      "manifest": "src/manifests/schedule.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./scope",
+      "namespace": [
+        "service",
+        "scope"
+      ],
+      "manifest": "src/manifests/scope.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "scopeKey": {
+            "exempt": "Each key is a new object, and only its own process can use it."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./websocket",
+      "namespace": [
+        "service",
+        "websocket"
+      ],
+      "manifest": "src/manifests/websocket.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    }
+  ]
 }

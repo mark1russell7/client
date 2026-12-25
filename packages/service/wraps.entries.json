@@ -1,161 +1,69 @@
 {
   "homes": {
     "@mark1russell7/service": {
-      "./admission": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./authority": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
       "./backoff": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./browser": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./canary": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry has its 4 functions, and the procedures `service.*` cover them."
       },
       "./channel": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "Each function gives or takes a channel. A channel joins the tasks of one process, and a wait on it has no end for another caller."
       },
       "./clock": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./diagnosis": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry has its 2 functions, and each one gives a clock with methods."
       },
       "./elected": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "Each function gives a voter, a holder or a disk with methods, for the life of its process."
       },
       "./fallback": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "callback",
+        "reason": "The one function `fallback` needs the function `next`, which gives the next path to try."
       },
       "./graph": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./graph-live": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./graph-runner": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./grpc": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./handover": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry has its 4 functions, and the procedures `service.*` cover them."
       },
       "./heartbeat": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./host": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./http": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./http-client": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./http-folder": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry has its 2 functions. The procedure service.detectionTime covers the one with a JSON input."
       },
       "./limiter": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./liveness": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./loop": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./mongodb": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "root-entry",
+        "reason": "The root entry has its 21 functions, and the procedures `service.*` cover the ones with a JSON form."
       },
       "./node-types": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "Each function gives a node type, an object with functions that `runGraph` calls."
       },
       "./otel": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./pg": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./rabbitmq": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./redis": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The recorders are functions, and the readers of the trace give the state of the process of their caller. The entry also needs the optional package @mark1russell7/otel-ts."
       },
       "./removal": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./rollout": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The one function `removalGuard` gives a guard with the method `report`."
       },
       "./rules": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./schedule": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./scope": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The entry exports the rules as constants. It exports no function."
       },
       "./slices": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "callback",
+        "reason": "The one function `runSlices` needs a work as an iterator, which runs code of its caller at each step."
       },
       "./testing": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The functions give fakes and hosts with methods, which a test uses in its own process. `seeded` gives a function of random numbers, and `@procedures/generators` has the draws as data."
       },
       "./thread": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The functions serve a worker thread: they give and take instances of `Error`, and they send messages of the thread of their caller."
       },
       "./throttle": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./websocket": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "callback",
+        "reason": "The one function `throttle` needs the function `run`, which it calls at most one time in each interval."
       }
     }
   }

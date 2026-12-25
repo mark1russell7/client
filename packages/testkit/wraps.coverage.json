@@ -3,5 +3,60 @@
     "procedures": 2,
     "functions": 4,
     "undescribed": 0
+  },
+  "@mark1russell7/rigor-testkit/behavior": {
+    "procedures": 5,
+    "functions": 5,
+    "undescribed": 0
+  },
+  "@mark1russell7/rigor-testkit/child": {
+    "procedures": 1,
+    "functions": 3,
+    "undescribed": 0
+  },
+  "@mark1russell7/rigor-testkit/http": {
+    "procedures": 8,
+    "functions": 12,
+    "undescribed": 0
+  },
+  "@mark1russell7/rigor-testkit/outcome-pins": {
+    "procedures": 8,
+    "functions": 8,
+    "undescribed": 6
+  },
+  "@mark1russell7/rigor-testkit/process-starts": {
+    "procedures": 9,
+    "functions": 11,
+    "undescribed": 2
+  },
+  "@mark1russell7/rigor-testkit/rigs": {
+    "procedures": 17,
+    "functions": 18,
+    "undescribed": 8
+  },
+  "@mark1russell7/rigor-testkit/stop": {
+    "procedures": 5,
+    "functions": 6,
+    "undescribed": 4
+  },
+  "@mark1russell7/rigor-testkit/test-cpu": {
+    "procedures": 4,
+    "functions": 5,
+    "undescribed": 0
+  },
+  "@mark1russell7/rigor-testkit/test-inputs": {
+    "procedures": 3,
+    "functions": 6,
+    "undescribed": 0
+  },
+  "@mark1russell7/rigor-testkit/test-plan": {
+    "procedures": 10,
+    "functions": 10,
+    "undescribed": 3
+  },
+  "@mark1russell7/rigor-testkit/tls": {
+    "procedures": 1,
+    "functions": 3,
+    "undescribed": 0
   }
 }

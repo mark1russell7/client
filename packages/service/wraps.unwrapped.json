@@ -69,6 +69,549 @@
         "kind": "callback",
         "reason": "It needs the functions of a worker."
       }
+    },
+    "@mark1russell7/service/admission": {
+      "openAdmission": {
+        "kind": "object-output",
+        "reason": "The result holds `tryTake: (cost: Readonly<Record<string, number>>) => Shed | Admitted`. JSON cannot carry it."
+      },
+      "runAdmitted": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `admission.tryTake: (cost: Readonly<Record<string, number>>) => Shed | Admitted`."
+      }
+    },
+    "@mark1russell7/service/authority": {
+      "grantInbox": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method offer. JSON cannot carry it."
+      },
+      "memoryLog": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method append. JSON cannot carry it."
+      },
+      "openAuthority": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method append, in the field `options.log`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/service/browser": {
+      "beacon": {
+        "kind": "object-output",
+        "reason": "It needs `navigator.sendBeacon` of a page that closes. The process of a procedure has no such page."
+      },
+      "browserHttpClient": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method take, in the field `transport`. JSON cannot carry it."
+      },
+      "browserWs": {
+        "kind": "object-output",
+        "reason": "It gives a function that takes an object with methods. JSON cannot carry the two."
+      },
+      "browserWsClient": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method take, in the field `transport`. JSON cannot carry it."
+      },
+      "fetchAgent": {
+        "kind": "object-output",
+        "reason": "It gives a function that takes an object with methods. JSON cannot carry the two."
+      },
+      "pageProcess": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method getState, in the field `lifecycle`. JSON cannot carry it."
+      },
+      "pageRuns": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method getState, in the field `lifecycle`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/service/canary": {
+      "canary": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method record. JSON cannot carry it."
+      },
+      "runCanary": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `options.canary: Trial`."
+      }
+    },
+    "@mark1russell7/service/diagnosis": {
+      "diagnosed": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method recover, in the field `runner`. JSON cannot carry it."
+      },
+      "diagnosis": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method key, in the field `port`. JSON cannot carry it."
+      },
+      "portCases": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `make: () => DiagnosisPort`."
+      }
+    },
+    "@mark1russell7/service/graph-live": {
+      "liveGraph": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `options.types.start: (given: NodeStart) => RunningNode | Promise<RunningNode>`."
+      }
+    },
+    "@mark1russell7/service/graph-runner": {
+      "checkGraph": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method get, in the field `options.types`. JSON cannot carry it."
+      },
+      "checkRecords": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method get, in the field `arg1.types`. JSON cannot carry it."
+      },
+      "defineType": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method problems, in the field `spec`. JSON cannot carry it."
+      },
+      "planGraph": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method get, in the field `options.types`. JSON cannot carry it."
+      },
+      "runGraph": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method get, in the field `options.types`. JSON cannot carry it."
+      },
+      "serviceGraph": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method node. JSON cannot carry it."
+      },
+      "slot": {
+        "kind": "object-output",
+        "reason": "The result holds `<const Spec extends SlotSpec>(spec: Spec) => Slot<Value, Spec>`. JSON cannot carry it."
+      },
+      "typeRecord": {
+        "kind": "object-input",
+        "reason": "It takes a node type, an object with functions. No procedure makes one."
+      },
+      "typeRegistry": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method problems, in the field `types`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/service/grpc": {
+      "adaptGrpc": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `grpc.Client: new (target: string, credentials: unknown, options: GrpcChannelOptions) => GrpcDriverClient`."
+      },
+      "firstDetector": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.firstDetector",
+        "reason": "The two entries export one function."
+      },
+      "grpcClient": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method call. JSON cannot carry it."
+      },
+      "grpcDial": {
+        "kind": "object-input",
+        "reason": "The input holds `signal: AbortSignal`. JSON cannot carry it."
+      },
+      "grpcOutcome": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method slice, in the field `value`. JSON cannot carry it."
+      },
+      "healthRequest": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method slice. JSON cannot carry it."
+      },
+      "healthStatus": {
+        "kind": "object-input",
+        "reason": "It reads the bytes of an open connection, an object with methods."
+      },
+      "nodeGrpc": {
+        "kind": "object-output",
+        "reason": "The result holds `Promise`. JSON cannot carry it."
+      },
+      "readyWait": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method now, in the field `clock`. JSON cannot carry it."
+      },
+      "retryProblems": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.retryProblems",
+        "reason": "The two entries export one function."
+      },
+      "settingsJudge": {
+        "kind": "object-input",
+        "reason": "It reads the bytes of an open connection, an object with methods."
+      },
+      "unwatched": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.unwatched",
+        "reason": "The two entries export one function."
+      }
+    },
+    "@mark1russell7/service/handover": {
+      "askSwap": {
+        "kind": "object-output",
+        "reason": "It sends a message on the IPC channel of its own process. It gives no data to another caller."
+      },
+      "handoverReady": {
+        "kind": "object-output",
+        "reason": "It sends a message on the IPC channel of its own process. It gives no data to another caller."
+      },
+      "heldListen": {
+        "kind": "object-output",
+        "reason": "It gives a function that takes an object with methods. JSON cannot carry the two."
+      },
+      "portHolder": {
+        "kind": "object-input",
+        "reason": "The input holds `options.listeners.signal: AbortSignal`. JSON cannot carry it."
+      },
+      "whenAlone": {
+        "kind": "object-output",
+        "reason": "It waits for a message on the IPC channel of its own process. It gives no data to another caller."
+      }
+    },
+    "@mark1russell7/service/host": {
+      "acquireInstanceLock": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method update, in the field `lock`. JSON cannot carry it."
+      },
+      "nodeHostPorts": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method run, in the field `commands`. JSON cannot carry it."
+      },
+      "rotatingLog": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method read, in the field `files`. JSON cannot carry it."
+      },
+      "superviseGroup": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method start. JSON cannot carry it."
+      },
+      "watchTargets": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `options.onChange: (change: TargetChange) => void`."
+      }
+    },
+    "@mark1russell7/service/http": {
+      "handle": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `work: HandledWork<T>`."
+      },
+      "httpTransport": {
+        "kind": "object-input",
+        "reason": "The input holds an instance of the class Server, in the field `edge`. JSON cannot carry it."
+      },
+      "probeHandler": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `health: () => Health | null | undefined`."
+      },
+      "probeResponse": {
+        "kind": "object-input",
+        "reason": "It takes the health of a running service, an object with methods."
+      },
+      "probeServer": {
+        "kind": "object-output",
+        "reason": "The result holds an instance of the class Server, in the field `server`. JSON cannot carry it."
+      },
+      "writeOutcome": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method collect, in the field `stream`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/service/http-client": {
+      "firstDetector": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.firstDetector",
+        "reason": "The two entries export one function."
+      },
+      "httpClient": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method take, in the field `transport`. JSON cannot carry it."
+      },
+      "httpDial": {
+        "kind": "object-input",
+        "reason": "The input holds `signal: AbortSignal`. JSON cannot carry it."
+      },
+      "nodeAgent": {
+        "kind": "object-output",
+        "reason": "The result holds `Promise`. JSON cannot carry it."
+      },
+      "sessionCheck": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method ping, in the field `session`. JSON cannot carry it."
+      },
+      "statusJudge": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method slice, in the field `received`. JSON cannot carry it."
+      },
+      "unwatched": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.unwatched",
+        "reason": "The two entries export one function."
+      }
+    },
+    "@mark1russell7/service/http-folder": {
+      "folderHandler": {
+        "kind": "object-output",
+        "reason": "The result holds `RequestHandler`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/service/liveness": {
+      "pingLiveness": {
+        "kind": "object-input",
+        "reason": "The input holds `signal: AbortSignal`. JSON cannot carry it."
+      },
+      "startLiveness": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `options.log: (line: string) => void`."
+      },
+      "startProbe": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `parts.log: (line: string) => void`."
+      }
+    },
+    "@mark1russell7/service/loop": {
+      "loop": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `round: Round`."
+      },
+      "pollSchedule": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method wall, in the field `calendar`. JSON cannot carry it."
+      },
+      "streamSchedule": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method wall, in the field `calendar`. JSON cannot carry it."
+      },
+      "workerSchedule": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method wall, in the field `calendar`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/service/mongodb": {
+      "failureOutcome": {
+        "kind": "object-output",
+        "reason": "The result holds `value: never`. JSON cannot carry it."
+      },
+      "firstDetector": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.firstDetector",
+        "reason": "The two entries export one function."
+      },
+      "helloCommandDial": {
+        "kind": "object-input",
+        "reason": "The input holds `signal: AbortSignal`. JSON cannot carry it."
+      },
+      "helloJudge": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method slice, in the field `received`. JSON cannot carry it."
+      },
+      "mongoClient": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method command. JSON cannot carry it."
+      },
+      "mongoOptions": {
+        "kind": "object-output",
+        "reason": "The result holds the password of the specification in clear text. A password is not an output of a procedure."
+      },
+      "nodeMongo": {
+        "kind": "object-output",
+        "reason": "The result holds `Promise`. JSON cannot carry it."
+      },
+      "unwatched": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.unwatched",
+        "reason": "The two entries export one function."
+      }
+    },
+    "@mark1russell7/service/pg": {
+      "firstDetector": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.firstDetector",
+        "reason": "The two entries export one function."
+      },
+      "nodePostgres": {
+        "kind": "object-output",
+        "reason": "The result holds `Promise`. JSON cannot carry it."
+      },
+      "pgClient": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method query. JSON cannot carry it."
+      },
+      "poolOptions": {
+        "kind": "object-output",
+        "reason": "The result holds the password of the specification in clear text. A password is not an output of a procedure."
+      },
+      "sslRequestDial": {
+        "kind": "object-input",
+        "reason": "The input holds `signal: AbortSignal`. JSON cannot carry it."
+      },
+      "unwatched": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.unwatched",
+        "reason": "The two entries export one function."
+      }
+    },
+    "@mark1russell7/service/rabbitmq": {
+      "amqpDial": {
+        "kind": "object-input",
+        "reason": "The input holds `signal: AbortSignal`. JSON cannot carry it."
+      },
+      "deliveryCount": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method slice, in the field `message.content`. JSON cannot carry it."
+      },
+      "failureOutcome": {
+        "kind": "object-output",
+        "reason": "The result holds `value: never`. JSON cannot carry it."
+      },
+      "firstDetector": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.firstDetector",
+        "reason": "The two entries export one function."
+      },
+      "nodeAmqp": {
+        "kind": "object-output",
+        "reason": "The result holds `Promise`. JSON cannot carry it."
+      },
+      "rabbitClient": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method publish. JSON cannot carry it."
+      },
+      "rabbitOptions": {
+        "kind": "object-output",
+        "reason": "The result holds the password of the specification in clear text. A password is not an output of a procedure."
+      },
+      "readyWait": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method now, in the field `clock`. JSON cannot carry it."
+      },
+      "retryBackoff": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.retryBackoff",
+        "reason": "The two entries export one function."
+      },
+      "retryProblems": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.retryProblems",
+        "reason": "The two entries export one function."
+      },
+      "startJudge": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method slice, in the field `received`. JSON cannot carry it."
+      },
+      "unwatched": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.unwatched",
+        "reason": "The two entries export one function."
+      }
+    },
+    "@mark1russell7/service/redis": {
+      "firstDetector": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.firstDetector",
+        "reason": "The two entries export one function."
+      },
+      "heartbeatDetection": {
+        "kind": "other-entry",
+        "procedure": "service.heartbeatDetection",
+        "reason": "The two entries export one function."
+      },
+      "ioredis": {
+        "kind": "object-output",
+        "reason": "The result holds `Promise`. JSON cannot carry it."
+      },
+      "redisClient": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method send. JSON cannot carry it."
+      },
+      "redisLimiterStore": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method send, in the field `client`. JSON cannot carry it."
+      },
+      "retryBackoff": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.retryBackoff",
+        "reason": "The two entries export one function."
+      },
+      "tcpDial": {
+        "kind": "object-input",
+        "reason": "The input holds `signal: AbortSignal`. JSON cannot carry it."
+      },
+      "unwatched": {
+        "kind": "other-entry",
+        "procedure": "service.websocket.unwatched",
+        "reason": "The two entries export one function."
+      }
+    },
+    "@mark1russell7/service/rollout": {
+      "runRollout": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `options.deploy: (cell: string, version: string, signal: AbortSignal) => Promise<void>`."
+      }
+    },
+    "@mark1russell7/service/schedule": {
+      "cronCalendar": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method wall. JSON cannot carry it."
+      },
+      "cronSchedule": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method wall, in the field `calendar`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/service/scope": {
+      "bind": {
+        "kind": "object-output",
+        "reason": "The result holds a function, in the field `key.meet`. JSON cannot carry it."
+      },
+      "rootScope": {
+        "kind": "object-output",
+        "reason": "The result holds `signal: AbortSignal`. JSON cannot carry it."
+      },
+      "scopeKey": {
+        "kind": "object-output",
+        "reason": "Each key is a new object, and only its own process can use it."
+      },
+      "timeoutHeaders": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method remaining, in the field `scope`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/service/websocket": {
+      "adaptWs": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method on, in the field `ws`. JSON cannot carry it."
+      },
+      "nodeWs": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `options.options.lookup: PathLookup`."
+      },
+      "readyWait": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method now, in the field `clock`. JSON cannot carry it."
+      },
+      "retrySchedule": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method now, in the field `clock`. JSON cannot carry it."
+      },
+      "statusLineJudge": {
+        "kind": "object-output",
+        "reason": "It gives a function that takes an object with methods. JSON cannot carry the two."
+      },
+      "upgradeJudge": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method slice, in the field `received`. JSON cannot carry it."
+      },
+      "wsClient": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method take, in the field `transport`. JSON cannot carry it."
+      },
+      "wsDial": {
+        "kind": "object-output",
+        "reason": "It gives a function that takes an object with methods. JSON cannot carry the two."
+      },
+      "wsOptions": {
+        "kind": "object-output",
+        "reason": "The result holds `options.lookup: PathLookup`. JSON cannot carry it."
+      }
     }
   }
 }

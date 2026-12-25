@@ -2,20 +2,12 @@
   "homes": {
     "@mark1russell7/rigor-testkit": {
       "./arbitrary": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./behavior": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./child": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The one function `uniformDouble` gives an arbitrary of fast-check, an object with methods."
       },
       "./fakes": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The one function `createFakeEventTarget` gives an event target with methods."
       },
       "./flip": {
         "kind": "callback",
@@ -26,44 +18,32 @@
         "reason": "folderFixture gives an object with functions, which makes and removes a copy of a folder."
       },
       "./git-fixture": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./http": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The one function `gitFixtures` gives an object with functions, which make and remove repositories for a test."
       },
       "./http-peer": {
         "kind": "object-output",
         "reason": "Each function gives a running peer with functions, which the test stops."
       },
       "./metamorphic": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "callback",
+        "reason": "Each function takes or gives a relation, and a relation holds the function that changes an input."
       },
       "./model": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "callback",
+        "reason": "Each function takes a step or a list of steps, and a step holds the function that it runs."
       },
       "./otel": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "Each function gives or takes the capture of the telemetry of its own process, an object with methods."
       },
       "./otlp": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./outcome-pins": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./process-starts": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The one function `startOtlpCollector` gives a running collector with methods, which the test stops."
       },
       "./propagation": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "callback",
+        "reason": "The gate needs transports, and a transport holds the function that calls a handler. The entry also needs the optional package @opentelemetry/api."
       },
       "./property-limit": {
         "kind": "object-output",
@@ -73,29 +53,13 @@
         "kind": "object-output",
         "reason": "The entry is a setup file of Vitest. It exports no function."
       },
-      "./rigs": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./stop": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
       "./stop-point": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./test-cpu": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "`stopPoint` stops its own process. The procedure testkit.stop.parseProgress covers `parseProgress`, the one other function."
       },
       "./test-cpu/setup": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
-      "./test-inputs": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "The entry is a setup file of Vitest. It exports no function."
       },
       "./test-inputs/child": {
         "kind": "object-output",
@@ -105,25 +69,17 @@
         "kind": "object-output",
         "reason": "The entry is a setup file of Vitest. It exports no function."
       },
-      "./test-plan": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
-      },
       "./test-plan/vitest": {
         "kind": "object-output",
         "reason": "The entry is a part of the configuration of Vitest, which holds classes and functions."
-      },
-      "./tls": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
       },
       "./warm-pool": {
         "kind": "object-output",
         "reason": "Each function gives a pool or a resource with functions, which the tests of one process share."
       },
       "./xmpp": {
-        "kind": "not-wrapped-yet",
-        "reason": "No wrap package covers the entry yet. A later wrap package covers it, or a decision here keeps it unwrapped with its reason."
+        "kind": "object-output",
+        "reason": "`startXmppServer` gives a running server with methods, and the two checks examine its script. The entry also needs an optional package for XML."
       }
     }
   }
