@@ -5,6 +5,7 @@
  *
  * - `text.search` ranks the passages of a set of texts for a question with BM25. It has no effects.
  * - `text.load` reads the text files of a folder, as sources for `text.search`.
+ * - `text.wordIndex.open`, `.set`, `.delete` and `.search` keep a word index behind a handle.
  *
  * The generated procedures come from the types of `@mark1russell7/text`. The functions of the root entry are
  * `text.<function>`: the escapes, the word forms, the word search and the text of a thrown value. The functions
@@ -19,6 +20,7 @@ import { textEntryManifests, textEntryProcedures } from "./entries.js";
 import { manifest } from "./manifest.js";
 import { textLoad } from "./procedures/text/load.js";
 import { textSearch } from "./procedures/text/search.js";
+import { wordIndexProcedures } from "./procedures/text/word-index.js";
 import {
   TextLoadInputSchema,
   TextLoadOutputSchema,
@@ -63,7 +65,7 @@ export { manifest as textManifest };
 /** The generated procedures `text.*`: one for each function of the root entry of the home with JSON inputs and a JSON output. */
 export const textHomeProcedures: readonly AnyProcedure[] = exportsModule(manifest, text, { name: "@procedures/text" }).procedures;
 
-export const textModule: ProcedureModule = defineModule("@procedures/text", [textSearchProcedure, textLoadProcedure, ...textHomeProcedures, ...textEntryProcedures]);
+export const textModule: ProcedureModule = defineModule("@procedures/text", [textSearchProcedure, textLoadProcedure, ...wordIndexProcedures, ...textHomeProcedures, ...textEntryProcedures]);
 
 export default textModule;
 

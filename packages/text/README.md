@@ -18,11 +18,38 @@ A host registers the procedures with `createRegistry(textModule)`, or with `impo
 | --- | --- | --- |
 | `text.load` | reads `fs` | Reads the files of a folder that match the patterns. The defaults are `**/*.md` and `**/*.txt`. |
 | `text.search` | none | Divides each source into passages, ranks them with BM25 and gives the best passages. |
+| `text.wordIndex.open` | writes `handles` | Opens an empty word index in the memory of the host, and gives its handle. |
+| `text.wordIndex.set` | reads and writes `handles` | Puts documents into the index, or changes them. |
+| `text.wordIndex.delete` | reads and writes `handles` | Removes documents by their ids. |
+| `text.wordIndex.search` | reads `handles` | Gives the ids of the documents that have each word of the search, the best first. |
 
 - `text.load` stops with an error at more than `maxFiles` files or `maxBytes` bytes. It does not read part of the files.
 - A host with a root of the files (`--fs-root`) confines the input `folder` of `text.load` to it.
 - A passage of `text.search` has at most `maxWords` words. The default is 120. A paragraph with more words becomes windows.
 - A passage with no word of the question is not a hit. Two hits with the same score keep the order of the sources.
+
+### A word index that stays open
+
+`text.search` makes its index for one call. A word index stays open, and a change of one document costs only the words of that document. The class is `WordIndex` of `@mark1russell7/text/word-index`.
+
+```ts
+import { HandleScope } from "@procedures/client";
+
+const handles = new HandleScope();
+const index = await client.exec(["text", "wordIndex", "open"], {}, { handles });
+await client.exec(["text", "wordIndex", "set"], {
+  index,
+  documents: [{ id: "boil", group: "water", texts: [{ text: "Boil the water", weight: 8 }, { text: "One minute is enough." }] }],
+}, { handles });
+const { hits } = await client.exec(["text", "wordIndex", "search"], { index, query: "boil wat", groups: ["water"] }, { handles });
+await handles.end();
+```
+
+- The host keeps the handle in the scope of the caller: a session, a connection, or one HTTP call. In one HTTP call, use `client.chain`. A different caller cannot use the handle.
+- `set` takes all of its documents or none of them. A document takes the place of the document with the same id.
+- An index has at most 2,000,000 words (`WORD_INDEX_MAX_WORDS`). Each different word of each document counts one time. A call over the limit gives the code `RATE_LIMITED`.
+- A document agrees with a search when it has each word, or a longer word with the same start. With `near`, a word with a typo also agrees.
+- Each call has a span with its counts, and one point of the histogram `procedures.text.word_index.duration`. Each failure has a log record `procedures.text.word_index.failure` with the trace link. No signal has an id, a group, a text or a word of the caller.
 
 ## The procedures of the home
 
@@ -71,7 +98,7 @@ The functions of each other entry have the path `text.<entry>.<function>`. The f
 - A `Map` is a list of entries in JSON, and a `Set` is a list of values. An example is the IDF of `text.search.termVector`.
 - The path `text.search` is a procedure, and it is also the namespace of the entry `/search`.
 - Bytes are a list of numbers from 0 to 255 in JSON. `text.base64.encodeBase64` takes them, and `text.base64.decodeBase64` gives them.
-- The class `WordIndex` of the entry `/word-index` has no procedure. Its functions have one.
+- The class `WordIndex` of the entry `/word-index` has the four hand-written procedures of the section "A word index that stays open".
 - `text.lines.textLines` gives a list of the lines. A text with more than 100,000 lines is an error.
 - The secret shapes of the home hold a `RegExp`, and JSON has no form for it. So `findSecretShapes`, `findSecretShapesInValue` and `redactSecretShapes` use the shapes of the home, and they take no `shapes`.
 - An index of `text.bm25.bm25Index` drops the word `__proto__`, because the check of a value drops that key. To find that word, use `text.search`, which makes its index in process.
