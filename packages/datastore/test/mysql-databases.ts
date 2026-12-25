@@ -22,8 +22,11 @@ const DROPS_TOGETHER = 8;
  */
 const WITHOUT_DISK_WAITS = ["SET GLOBAL sync_binlog = 0", "SET GLOBAL innodb_flush_log_at_trx_commit = 0", "ALTER INSTANCE DISABLE INNODB REDO_LOG"];
 
-/** This function makes databases on the server of a pool. */
-export function mysqlDatabases(server: MysqlPool): MysqlDatabases {
+/** This function gives the statements for the server of this run. Only a CI job has some: on another computer the server can hold the data of a person. */
+const firstStatements = (): readonly string[] => (process.env["CI"] === "true" ? WITHOUT_DISK_WAITS : []);
+
+/** This function makes databases on the server of a pool. The server gets the statements of `first` before its first database. */
+export function mysqlDatabases(server: MysqlPool, first: readonly string[] = firstStatements()): MysqlDatabases {
   // The map keeps the work and not only the name, because the second program must wait for the same work.
   const made = new Map<string, Promise<unknown>>();
   const ask = async (sql: string): Promise<unknown> => {
@@ -35,8 +38,7 @@ export function mysqlDatabases(server: MysqlPool): MysqlDatabases {
       connection.release();
     }
   };
-  // Only in CI: on another computer the server can hold the data of a person.
-  const ready = process.env["CI"] === "true" ? Promise.allSettled(WITHOUT_DISK_WAITS.map(ask)) : Promise.resolve([]);
+  const ready = Promise.allSettled(first.map(ask));
   return {
     ask,
     make: (database) => {
