@@ -90,6 +90,7 @@ export { exposeError, lastResortError, HIDDEN_ERROR_MESSAGE, DEFAULT_KEPT_METADA
 export { ProcedureServer, createProcedureServer, tokenMatches } from "./server/procedure-server.js";
 // The logger port of the server side, in the shape of the Logger of the runner (CLI-87)
 export { CONSOLE_LOGGER, writeLog } from "./logger.js";
+export { DIAGNOSTIC_SCOPE, LOG_ATTRIBUTE_PREFIX, logAttributes } from "./diagnostics.js";
 export type { Logger, LogLevel, LogFields } from "./logger.js";
 export { STREAM_METADATA_KEY, isUnboundedStream } from "./server/stream-metadata.js";
 // The key of the principal in the scope of a call: `ctx.scope.get(PRINCIPAL)`

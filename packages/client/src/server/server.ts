@@ -20,7 +20,7 @@ import { HandlerNotFoundError, ServerError } from "./types.js";
 import { compose } from "../middleware/index.js";
 import { callOf, exposeError, exposedResponse, logFailure, markLogged, policyActs, type ExposedError, type HiddenErrorLog, type ServerErrorPolicy } from "./error-policy.js";
 import { withRealError } from "./error-response.js";
-import { CONSOLE_LOGGER, writesConsole, type LogFields, type Logger } from "../logger.js";
+import { CONSOLE_LOGGER, writeLog, writesConsole, type LogFields, type Logger } from "../logger.js";
 import { methodName } from "./method.js";
 
 /**
@@ -342,10 +342,14 @@ export class Server {
     const { onError, logger } = this.options;
     this.inCallOf(request, () => {
       // A face that failed before it knew the call gives no request: onError gets a request of no call
-      if (onError) onError(real, request ?? UNKNOWN_REQUEST, this.errorContext());
-      logger?.log("error", "The error policy hid an error", errorFields(request, real));
+      const message = "The error policy hid an error";
+      if (onError) {
+        onError(real, request ?? UNKNOWN_REQUEST, this.errorContext());
+        logger?.log("error", message, errorFields(request, real));
+        return;
+      }
       // A constant format: the request id comes from the caller (CodeQL js/tainted-format-string)
-      if (!onError && writesConsole(logger)) console.error("[Server] hidden error of %s: %o", request?.id ?? "a request", real);
+      writeLog(logger, "error", message, errorFields(request, real), "[Server] hidden error of %s: %o", request?.id ?? "a request", real);
     });
   };
 

@@ -9,42 +9,14 @@
  *   nowhere, and the console gets its lines as before.
  */
 
-import { diagnostics, type DiagnosticAttributes } from "@mark1russell7/otel-ts/log";
-import type { LogFields, Logger } from "@procedures/client";
+import { diagnostics } from "@mark1russell7/otel-ts/log";
+import { LOG_ATTRIBUTE_PREFIX, logAttributes, type Logger } from "@procedures/client";
 
 /** The name of the scope of the log records of a host. */
 export const HOST_LOG_SCOPE = "@procedures/peer";
 
 /** The prefix of the attributes of a line. The field `requestId` gives `procedure.log.request_id`. */
-export const HOST_LOG_PREFIX = "procedure.log.";
-
-/** This function gives the attribute name of a field: the prefix and the name in snake case. */
-const attributeName = (field: string): string => HOST_LOG_PREFIX + field.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
-
-/** This function gives an object as text. An object that JSON cannot write gives its text of `String()`. */
-function attributeText(value: unknown): string {
-  if (value instanceof Error) return `${value.name}: ${value.message}`;
-  try {
-    return JSON.stringify(value) ?? String(value);
-  } catch {
-    return String(value);
-  }
-}
-
-/**
- * This function gives the attributes of the fields of a line. `rpc.method` is the name of the
- * procedure, as on the span of the call. The field `error` of an error line is not here: the bridge
- * makes the error record of it.
- */
-function attributesOf(fields: LogFields): DiagnosticAttributes {
-  const attributes: Record<string, string | number | boolean> = {};
-  for (const [field, value] of Object.entries(fields)) {
-    if (value === undefined || value === null) continue;
-    const name = field === "procedure" ? "rpc.method" : attributeName(field);
-    attributes[name] = typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? value : attributeText(value);
-  }
-  return attributes;
-}
+export const HOST_LOG_PREFIX = LOG_ATTRIBUTE_PREFIX;
 
 /** The records go to the global logger provider of the moment of each line, so a host can start before the SDK. */
 const records = diagnostics(HOST_LOG_SCOPE);
@@ -58,9 +30,9 @@ export function recordLogger(next?: Logger): Logger {
     log(level, message, fields) {
       if (level === "error") {
         const { error, ...rest } = fields;
-        records.error(message, error, attributesOf(rest));
+        records.error(message, error, logAttributes(rest));
       } else {
-        records[level](message, attributesOf(fields));
+        records[level](message, logAttributes(fields));
       }
       next?.log(level, message, fields);
     },

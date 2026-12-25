@@ -87,6 +87,7 @@ DEFAULT_LIVE_VALUE_BYTES: dist/events/live-state.d.ts#DEFAULT_LIVE_VALUE_BYTES
 DEFAULT_MAX_HANDLES: dist/procedures/handles.d.ts#DEFAULT_MAX_HANDLES
 DEFAULT_QUERY_OPERATORS: dist/procedures/collection/query.d.ts#DEFAULT_QUERY_OPERATORS
 DEFAULT_QUERY_POLICY: dist/procedures/collection/query.d.ts#DEFAULT_QUERY_POLICY
+DIAGNOSTIC_SCOPE: dist/diagnostics.d.ts#DIAGNOSTIC_SCOPE
 type DefineProcedureInput: dist/procedures/define-procedure.d.ts#DefineProcedureInput
 type DefineProcedureOutput: dist/procedures/define-procedure.d.ts#DefineProcedureOutput
 type DescribeOptions: dist/procedures/manifest.d.ts#DescribeOptions
@@ -218,6 +219,7 @@ LIVE_SET_PATH: dist/events/live-state.d.ts#LIVE_SET_PATH
 LIVE_SNAPSHOT_PATH: dist/events/live-state.d.ts#LIVE_SNAPSHOT_PATH
 LOCAL_CREDENTIALS: dist/server/request-auth.d.ts#LOCAL_CREDENTIALS
 LOCAL_MARKER: dist/server/types.d.ts#LOCAL_MARKER
+LOG_ATTRIBUTE_PREFIX: dist/diagnostics.d.ts#LOG_ATTRIBUTE_PREFIX
 type LazyRegistryOptions: dist/procedures/module.d.ts#LazyRegistryOptions
 type LimitedCall: dist/server/limits.d.ts#LimitedCall
 type LiveAdmission: dist/events/live-state.d.ts#LiveAdmission
@@ -645,6 +647,7 @@ liveTopic: dist/events/live-state.d.ts#liveTopic
 liveTopicTarget: dist/events/live-state.d.ts#liveTopicTarget
 liveView: dist/events/live-view.d.ts#liveView
 loadAllIn: dist/procedures/registry.d.ts#loadAllIn
+logAttributes: dist/diagnostics.d.ts#logAttributes
 lookupOutputRef: dist/procedures/ref.d.ts#lookupOutputRef
 makesApiSpans: dist/procedures/interceptors.d.ts#makesApiSpans
 manifestProcedure: dist/procedures/define-procedure.d.ts#manifestProcedure
@@ -860,6 +863,7 @@ DEFAULT_LIVE_VALUE_BYTES: dist/events/live-state.d.ts#DEFAULT_LIVE_VALUE_BYTES
 DEFAULT_MAX_HANDLES: dist/procedures/handles.d.ts#DEFAULT_MAX_HANDLES
 DEFAULT_QUERY_OPERATORS: dist/procedures/collection/query.d.ts#DEFAULT_QUERY_OPERATORS
 DEFAULT_QUERY_POLICY: dist/procedures/collection/query.d.ts#DEFAULT_QUERY_POLICY
+DIAGNOSTIC_SCOPE: dist/diagnostics.d.ts#DIAGNOSTIC_SCOPE
 type DefineProcedureInput: dist/procedures/define-procedure.d.ts#DefineProcedureInput
 type DefineProcedureOutput: dist/procedures/define-procedure.d.ts#DefineProcedureOutput
 type DescribeOptions: dist/procedures/manifest.d.ts#DescribeOptions
@@ -988,6 +992,7 @@ LIVE_SET_PATH: dist/events/live-state.d.ts#LIVE_SET_PATH
 LIVE_SNAPSHOT_PATH: dist/events/live-state.d.ts#LIVE_SNAPSHOT_PATH
 LOCAL_CREDENTIALS: dist/server/request-auth.d.ts#LOCAL_CREDENTIALS
 LOCAL_MARKER: dist/server/types.d.ts#LOCAL_MARKER
+LOG_ATTRIBUTE_PREFIX: dist/diagnostics.d.ts#LOG_ATTRIBUTE_PREFIX
 type LazyRegistryOptions: dist/procedures/module.d.ts#LazyRegistryOptions
 type LimitedCall: dist/server/limits.d.ts#LimitedCall
 type LiveAdmission: dist/events/live-state.d.ts#LiveAdmission
@@ -1408,6 +1413,7 @@ liveTopic: dist/events/live-state.d.ts#liveTopic
 liveTopicTarget: dist/events/live-state.d.ts#liveTopicTarget
 liveView: dist/events/live-view.d.ts#liveView
 loadAllIn: dist/procedures/registry.d.ts#loadAllIn
+logAttributes: dist/diagnostics.d.ts#logAttributes
 lookupOutputRef: dist/procedures/ref.d.ts#lookupOutputRef
 makesApiSpans: dist/procedures/interceptors.d.ts#makesApiSpans
 manifestProcedure: dist/procedures/define-procedure.d.ts#manifestProcedure
@@ -3847,6 +3853,15 @@ export declare function methodToKey(method: Method): MethodKey;
 
 ### dist/clock.d.ts#realClock
 export declare const realClock: Clock;
+
+### dist/diagnostics.d.ts#DIAGNOSTIC_SCOPE
+export declare const DIAGNOSTIC_SCOPE = "@procedures/client";
+
+### dist/diagnostics.d.ts#LOG_ATTRIBUTE_PREFIX
+export declare const LOG_ATTRIBUTE_PREFIX = "procedure.log.";
+
+### dist/diagnostics.d.ts#logAttributes
+export declare function logAttributes(fields: LogFields): Record<string, string | number | boolean>;
 
 ### dist/duration.d.ts#Duration
 export type Duration = Quantity & {
