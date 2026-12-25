@@ -1,7 +1,8 @@
 /**
  * The properties of the SQLite adapter over the full query language and over a live file.
  *
- * - Each query gives the rows of the memory adapter, for each split of its steps between SQLite and the core.
+ * - Each query gives the rows of the memory adapter, for each split of its steps between SQLite and the core, and on a file.
+ *   The queries have each step of the language, also `distinct` and `sets`.
  * - A file that follows a walk of changes of its catalog has the rows of the memory adapter, and the tables of a new file.
  *   A change that needs a capability with the level `none` in SQLite gives a refusal, and it changes nothing. A change of a
  *   feature that SQLite has gives a refusal too, because this host gives no right to it.
@@ -45,19 +46,28 @@ const SPLITS: readonly (readonly CapabilityId[])[] = [[], ["totals"], ["filter"]
 describe("a query on SQLite", () => {
   it("gives the rows of the memory adapter for each part of the language, at each split of its steps", async () => {
     const seen = new Set<string>();
+    const ops = new Set<string>();
     await fc.assert(
       fc.asyncProperty(cases, steps, fc.array(queryNumbers, { minLength: 2, maxLength: 6 }), async (catalog, plan, numbers) => {
         const memory = openDatastore({ catalog, adapter: memoryAdapter() });
         const adapter = sqliteAdapter({ catalog });
-        const stores = SPLITS.map((ids) => openDatastore({ catalog, adapter: weaker(adapter, ids) }));
+        // The splits share one database in memory. The last store has the same rows in a file on the disk.
+        const folder = mkdtempSync(join(tmpdir(), "datastore-query-"));
+        const onDisk = openDatastore({ catalog, adapter: sqliteAdapter({ catalog, path: join(folder, "store.db"), open: QUICK }) });
+        const stores = [...SPLITS.map((ids) => openDatastore({ catalog, adapter: weaker(adapter, ids) })), onDisk];
         try {
-          for (const step of plan) expect(await stepOn(stores[0]!, catalog, step), `the outcome of ${JSON.stringify(step)}`).toBe(await stepOn(memory, catalog, step));
+          for (const step of plan) {
+            const outcomes = [await stepOn(stores[0]!, catalog, step), await stepOn(onDisk, catalog, step)];
+            const outcome = await stepOn(memory, catalog, step);
+            expect(outcomes, `the outcome of ${JSON.stringify(step)}`).toEqual([outcome, outcome]);
+          }
           for (const one of numbers) {
             const query = queryOf(catalog, one);
             if (query === undefined) continue;
             const expected = await memory.query(query);
             if (!expected.ok) throw new Error(`the query ${JSON.stringify(query)} gave problems: ${JSON.stringify(expected.problems)}`);
             if (expected.rows.length > 0) for (const part of Object.keys(query)) seen.add(part);
+            for (const { op } of (query as { sets?: readonly { op: string }[] }).sets ?? []) if (expected.rows.length > 0) ops.add(op);
             for (const [index, store] of stores.entries()) {
               const result = await store.query(query);
               if (!result.ok) throw new Error(`the split ${index} of ${JSON.stringify(query)} gave problems: ${JSON.stringify(result.problems)}`);
@@ -67,11 +77,13 @@ describe("a query on SQLite", () => {
           }
         } finally {
           await Promise.all([memory, ...stores].map((store) => store.close()));
+          rmSync(folder, { recursive: true, force: true });
         }
       }),
       { seed: seedOf("datastore: each query at each split"), numRuns: 60 },
     );
-    expect([...seen].sort()).toEqual(["compute", "format", "from", "group", "joins", "limit", "order", "select", "where"]);
+    expect([...seen].sort()).toEqual(["compute", "distinct", "format", "from", "group", "joins", "limit", "order", "select", "sets", "where"]);
+    expect([...ops].sort()).toEqual(["except", "intersect", "union", "union-all"]);
   });
 });
 
