@@ -17,5 +17,6 @@ export function startLooks(name: string, ms: number, look: () => void): () => vo
   const interval = { value: ms, unit: "ms" } as const;
   const looks = loop(pollSchedule({ interval, jitter: 0, timeout: interval }, { first: interval, hold: false }), look, { name });
   looks.start();
-  return () => void looks.stop().catch(() => undefined);
+  // The stop fails only when a round has a resource that does not close, and a look has none.
+  return () => void looks.stop();
 }

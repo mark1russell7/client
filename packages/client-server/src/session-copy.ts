@@ -18,6 +18,7 @@
  * only ids, counts and folders: no text of a transcript is in its output.
  */
 
+import { withoutEndSlash } from "@mark1russell7/files/url-path";
 import * as z from "zod";
 
 /** The start of each answer line of the script. A profile of a login can print other lines. */
@@ -149,8 +150,7 @@ export function homeFolderOf(login: { readonly user: string; readonly runAs?: st
 export function folderOnHost(home: string, folder: unknown): string | undefined {
   if (typeof folder !== "string" || !FOLDER.test(folder) || folder.split("/").includes("..")) return undefined;
   if (folder.startsWith("~") && folder !== "~" && !folder.startsWith("~/")) return undefined;
-  const path = folder.replace(/^~/, home).replace(/\/+$/, "");
-  return path === "" ? "/" : path;
+  return withoutEndSlash(folder.replace(/^~/, home));
 }
 
 /**
@@ -195,7 +195,7 @@ export function copyFactsIn(output: string): CopyFacts {
   for (const line of output.split(/\r?\n/)) {
     if (line.startsWith(`${ANSWER} live `)) {
       const { sessionId, cwd } = liveOf(line.slice(`${ANSWER} live `.length));
-      if (isSessionId(sessionId)) live.push({ session: sessionId, folder: typeof cwd === "string" ? cwd.replace(/(?!^)\/+$/, "") : "" });
+      if (isSessionId(sessionId)) live.push({ session: sessionId, folder: typeof cwd === "string" ? withoutEndSlash(cwd) : "" });
       continue;
     }
     const [marker, kind, before, ...counts] = line.split(" ");
