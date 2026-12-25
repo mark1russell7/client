@@ -83,6 +83,7 @@ These entries register no procedures. A tool uses them when it starts `gh` itsel
 | Entry | What it gives |
 |---|---|
 | `@procedures/gh/release-runs` | `releaseRunArgs` gives the arguments of `gh`. `releaseReadOf` reads the result: the waiting runs, no such workflow, or no read. |
+| `@procedures/gh/log-read` | `ghLogText`, `ghLogReader` and `ghLogAnswer` read a job log. When `gh` asks for the option `--allow-escape-sequences`, they read the log again with it. |
 | `@procedures/gh/test-log` | `testFilesOfLog` gives the test files of a log with their times. `testFileOfLine` reads one line. |
 | `@procedures/gh/read-fault` | `commandFault` and `answerFault` tell the kind of a fault: a time limit, a rate limit, a 5xx status, a 4xx status, no link or a cut answer. The field `away` tells that GitHub or the link is away. |
 | `@procedures/gh/retry` | `retryRead` does a read again after a time limit, a 5xx status, no link or a cut answer. `isReadCall` tells if a call of `gh` only reads. |

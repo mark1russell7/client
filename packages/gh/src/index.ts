@@ -21,6 +21,8 @@ export * from "./time-zone.js";
 export * from "./states.js";
 // The log of a job of GitHub Actions: its time stamps, groups, echoes and step spans, as pure readers
 export * from "./job-log.js";
+// The read of a job log: gh asks for an option when the log has the color codes of a terminal
+export * from "./log-read.js";
 // The reader of the test files of a log
 export * from "./test-log.js";
 // The ref of a pull request as text: a parser, a formatter and a search in a free text

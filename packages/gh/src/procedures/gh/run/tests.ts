@@ -6,6 +6,7 @@
 
 import type { ProcedureContext } from "@procedures/client";
 import { z } from "zod";
+import { ghLogReader } from "../../../log-read.js";
 import { testFilesOfLog } from "../../../test-log.js";
 import type { GhRunTestFile, GhRunTestJob, GhRunTestsInput, GhRunTestsOutput } from "../../../types.js";
 import { ghApi } from "../api.js";
@@ -26,12 +27,13 @@ export async function ghRunTests(input: GhRunTestsInput, ctx: ProcedureContext):
   const { data } = await ghApi({ ...common, endpoint: `repos/{owner}/{repo}/actions/runs/${run}/jobs`, fields: { per_page: 100 }, paginate: true }, ctx);
   const completed = JOBS.parse(data).flatMap(({ jobs }) => jobs).filter((job) => job.status === "completed" && job.conclusion !== "skipped" && (name === undefined || job.name.includes(name)));
   if (completed.length > TEST_JOBS_MOST) throw new Error(`gh.run.tests: ${completed.length} jobs of the run ${run} match, and one call reads at most ${TEST_JOBS_MOST}. Give a part of the name of the jobs`);
+  const read = ghLogReader((args) => runGh([...args], common, ctx, repo === undefined ? undefined : { GH_REPO: repo }));
   const jobs: GhRunTestJob[] = [];
   const files: GhRunTestFile[] = [];
   for (const job of completed) {
     let log: string | null = null;
     try {
-      log = await runGh(["api", `repos/{owner}/{repo}/actions/jobs/${job.id}/logs`, "--method", "GET"], common, ctx, repo === undefined ? undefined : { GH_REPO: repo });
+      log = await read(["api", `repos/{owner}/{repo}/actions/jobs/${job.id}/logs`, "--method", "GET"]);
     } catch (error) {
       if (!(error instanceof GhError && /\bHTTP 404\b/.test(error.stderr))) throw error;
     }

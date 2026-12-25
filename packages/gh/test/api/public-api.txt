@@ -36,6 +36,7 @@ CommitPull: dist/late-reads.d.ts#CommitPull
 CommitPullsRead: dist/late-reads.d.ts#CommitPullsRead
 FileRef: dist/states.d.ts#FileRef
 FindPullRefsOptions: dist/pull-ref.d.ts#FindPullRefsOptions
+GH_ESCAPES: dist/log-read.d.ts#GH_ESCAPES
 GITHUB_API_URL: dist/rest.d.ts#GITHUB_API_URL
 GITHUB_API_VERSION: dist/rest.d.ts#GITHUB_API_VERSION
 GITHUB_POINTS: dist/rest.d.ts#GITHUB_POINTS
@@ -61,6 +62,7 @@ GhIssueViewOutput: dist/types.d.ts#GhIssueViewOutput
 GhItemOutput: dist/types.d.ts#GhItemOutput
 GhLateReadInput: dist/types.d.ts#GhLateReadInput
 GhListOutput: dist/types.d.ts#GhListOutput
+GhLogAnswer: dist/log-read.d.ts#GhLogAnswer
 GhPrChecksInput: dist/types.d.ts#GhPrChecksInput
 GhPrChecksOutput: dist/types.d.ts#GhPrChecksOutput
 GhPrCommitsInput: dist/types.d.ts#GhPrCommitsInput
@@ -176,6 +178,9 @@ findPullRefs: dist/pull-ref.d.ts#findPullRefs
 firstOutput: dist/job-log.d.ts#firstOutput
 formatPullRef: dist/pull-ref.d.ts#formatPullRef
 ghChildEnv: dist/time-zone.d.ts#ghChildEnv
+ghLogAnswer: dist/log-read.d.ts#ghLogAnswer
+ghLogReader: dist/log-read.d.ts#ghLogReader
+ghLogText: dist/log-read.d.ts#ghLogText
 ghModule: dist/module.d.ts#ghModule
 ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
 httpTransport: dist/rest.d.ts#httpTransport
@@ -265,6 +270,14 @@ jobLogSteps: dist/job-log.d.ts#jobLogSteps
 logLineText: dist/job-log.d.ts#logLineText
 outputLines: dist/job-log.d.ts#outputLines
 stampOf: dist/job-log.d.ts#stampOf
+
+## ./log-read (dist/log-read.d.ts): names
+
+GH_ESCAPES: dist/log-read.d.ts#GH_ESCAPES
+GhLogAnswer: dist/log-read.d.ts#GhLogAnswer
+ghLogAnswer: dist/log-read.d.ts#ghLogAnswer
+ghLogReader: dist/log-read.d.ts#ghLogReader
+ghLogText: dist/log-read.d.ts#ghLogText
 
 ## ./test-log (dist/test-log.d.ts): names
 
@@ -1153,6 +1166,25 @@ export declare function readViewerLogin(client: RestClient, signal: AbortSignal)
 
 ### dist/lists.d.ts#viewerRequest
 export declare function viewerRequest(): RestRequest;
+
+### dist/log-read.d.ts#GH_ESCAPES
+export declare const GH_ESCAPES = "--allow-escape-sequences";
+
+### dist/log-read.d.ts#GhLogAnswer
+export interface GhLogAnswer {
+    readonly code: number | null;
+    readonly stdout: string;
+    readonly stderr?: string | undefined;
+}
+
+### dist/log-read.d.ts#ghLogAnswer
+export declare function ghLogAnswer<A extends GhLogAnswer>(start: (args: readonly string[]) => Promise<A>, args: readonly string[]): Promise<A>;
+
+### dist/log-read.d.ts#ghLogReader
+export declare function ghLogReader(start: (args: readonly string[]) => Promise<string>): (args: readonly string[]) => Promise<string>;
+
+### dist/log-read.d.ts#ghLogText
+export declare function ghLogText(start: (args: readonly string[]) => string): (args: readonly string[]) => string;
 
 ### dist/module.d.ts#ghModule
 export declare const ghModule: ProcedureModule;
