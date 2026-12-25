@@ -38,6 +38,9 @@ async function planOf(store: Datastore<SchemaChange>, changes: readonly SchemaCh
   return answer.plan;
 }
 
+/** The number of cuts that go side by side. Each one waits for its server most of the time, and it has a store of its own. */
+const CUTS_TOGETHER = 4;
+
 /**
  * This function cuts a run at each call to the store, before the call and after it. Each cut gets a new store. The state of the
  * run is the state of the store, and a plan of the rest ends the migration. It gives the steps that a cut reached.
@@ -45,7 +48,11 @@ async function planOf(store: Datastore<SchemaChange>, changes: readonly SchemaCh
 export async function checkMigrationCuts(openStore: () => Promise<StoreAdapter>): Promise<ReadonlySet<number>> {
   const reached = new Set<number>();
   let calls = Number.POSITIVE_INFINITY;
-  for (let cut = 0; cut <= calls; cut++) {
+  let next = 0;
+  const work = async (): Promise<void> => {
+    for (let cut = next++; cut <= calls; cut = next++) await checkCut(cut);
+  };
+  const checkCut = async (cut: number): Promise<void> => {
     for (const direction of ["up", "down"] as const) {
       const raw = await openStore();
       try {
@@ -70,10 +77,15 @@ export async function checkMigrationCuts(openStore: () => Promise<StoreAdapter>)
         } else calls = Math.min(calls, adapter.calls.length - probe.calls.length - 1);
         expect(await recordsOf(raw)).toBe(recordsIn(CATALOGS.at(-1)!));
         expect((await raw.collection("s-people").getAll()).map(({ id }) => id).sort()).toEqual(PEOPLE.map(({ id }) => id).sort());
+      } catch (error) {
+        // The other cuts start no new store after a failure.
+        calls = -1;
+        throw error;
       } finally {
         await raw.close();
       }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: CUTS_TOGETHER }, work));
   return reached;
 }
