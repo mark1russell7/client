@@ -1,6 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { depLags, gapCounts, importersText, lagDays, lagSummary, lockDeps, packageLags, plainVersion, repoLag, STALE_DAYS, versionGap } from "./lag.js";
+import { AUTOMERGE_KINDS, depLags, gapCounts, importersText, lagDays, lagSummary, lockDeps, packageLags, plainVersion, repoLag, STALE_DAYS, updateKind, versionGap } from "./lag.js";
 import type { NpmFacts, OpenUpdate } from "./lag.js";
+
+describe("the kind of an update pull request", () => {
+  it("reads the group names of the shared preset", () => {
+    const kinds = {
+      "chore(deps): release train update of 4 packages": "train",
+      "Configure Renovate": "onboarding",
+      "chore(deps): update npm patch updates": "npm-patch",
+      "chore(deps): update npm dev dependencies (minor)": "npm-dev-minor",
+      "fix(deps): update npm dependencies (minor)": "npm-minor",
+      "chore(deps): update npm 0.x minor updates (can break)": "npm-zero-minor",
+      "chore(deps): update template workflows and actions": "template-pins",
+      "chore(deps): update pnpm to v12.18.0": "package-manager",
+      "chore(deps): update dependency pnpm to v13": "package-manager",
+      "chore(deps): update github actions": "actions",
+      "chore(deps): update github actions (major)": "major",
+    };
+    expect(Object.fromEntries(Object.keys(kinds).map((title) => [title, updateKind(title)]))).toEqual(kinds);
+  });
+
+  it("is major for a bare major version, and single for one package to a full version or a title with no version", () => {
+    expect(updateKind("chore(deps): update dependency typescript to v7")).toBe("major");
+    expect(updateKind("chore(deps): update vitest monorepo to v15")).toBe("major");
+    expect(updateKind("chore(deps): update dependency vitest to v5.1.0")).toBe("single");
+    expect(updateKind("chore(deps): update node.js to v24.22")).toBe("single");
+    expect(updateKind("chore(deps): update node.js to v24.22.2")).toBe("single");
+    expect(updateKind("chore(deps): lock file maintenance")).toBe("single");
+  });
+
+  it("is the kind of a summary, and two kinds merge with no person", () => {
+    const update: OpenUpdate = { repo: "a", full: "o/a", url: "", title: "chore(deps): update npm patch updates", createdAt: "2026-01-01T00:00:00Z", checks: null, mergeable: "" };
+    expect(lagSummary([], [update], Date.parse("2026-01-02T00:00:00Z"), { kindOf: updateKind }).byKind).toEqual({ "npm-patch": 1 });
+    expect(AUTOMERGE_KINDS).toEqual(["npm-patch", "npm-dev-minor"]);
+  });
+});
 
 describe("the dependencies of a lockfile", () => {
   it("gives each direct dependency of each importer with its plain version, and skips links and workspace packages", () => {

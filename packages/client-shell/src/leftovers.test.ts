@@ -72,6 +72,22 @@ describe("the processes of a run", () => {
     expect(processesOfRun(mark("s-1:5"), { reads, self: 0 })).toEqual([50, 51, 60]);
   });
 
+  it("include a process of the owner of the sweep itself, because only the sweep ends it", () => {
+    const scope = (client: number): string => `0::/user.slice/app.slice/queue-job-${client}-mabc.scope\n`;
+    const holder = (cgroup: string): number => Number(/\/queue-job-(\d+)-/.exec(cgroup)?.[1] ?? 0);
+    const hasOwner = (cgroup: string, live: ReadonlySet<number>, own: string): boolean => holder(cgroup) !== holder(own) && live.has(holder(cgroup));
+    const reads = table({
+      // The sweep (70) runs in the job of 69. The browser 71 is a process of that job, and the job of 80 goes on.
+      69: {},
+      70: { cgroup: scope(69) },
+      71: { mark: "s-1:5", cgroup: scope(69) },
+      80: { mark: "s-1:5", cgroup: scope(80) },
+    });
+    expect(processesOfRun(mark("s-1:5"), { reads, self: 70, hasOwner })).toEqual([71]);
+    // A sweep that the reads do not know has an empty text.
+    expect(processesOfRun(mark("s-1:5"), { reads, self: 0, hasOwner })).toEqual([]);
+  });
+
   it("refuse a mark that names the processes of others", () => {
     for (const bad of [mark(""), mark("a\0b"), { variable: "", value: "x" }, { variable: "A=B", value: "x" }]) {
       expect(() => processesOfRun(bad, { reads: table({ 1: {} }) })).toThrow(RangeError);

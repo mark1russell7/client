@@ -23,6 +23,7 @@ import { npmDistTagsRemove } from "./procedures/npm/distTags/remove.js";
 import { npmWhoami } from "./procedures/npm/whoami.js";
 import { npmPack } from "./procedures/npm/pack.js";
 import { npmDeprecate } from "./procedures/npm/deprecate.js";
+import { npmLag } from "./procedures/npm/lag.js";
 import {
   NpmViewInputSchema,
   NpmViewOutputSchema,
@@ -52,6 +53,10 @@ import {
   NpmDeprecateOutputSchema,
   type NpmDeprecateInput,
   type NpmDeprecateOutput,
+  NpmLagInputSchema,
+  NpmLagOutputSchema,
+  type NpmLagInput,
+  type NpmLagOutput,
 } from "./types.js";
 
 /** A read of the registry: npm also reads its configuration (.npmrc) on the disk. */
@@ -166,6 +171,21 @@ const npmDeprecateProcedure = createProcedure()
   .handler(async (input: NpmDeprecateInput, ctx: ProcedureContext): Promise<NpmDeprecateOutput> => npmDeprecate(input, ctx))
   .build();
 
+const npmLagProcedure = createProcedure()
+  .path(["npm", "lag"])
+  .input(NpmLagInputSchema)
+  .output(NpmLagOutputSchema)
+  .meta({
+    description: "Tell how far the dependencies of one lockfile are behind, from the lockfile and the release dates as data",
+    // A calculation on the input: no program starts and no request goes out
+    effects: { reads: [], writes: [] },
+    args: ["repo"],
+    shorts: {},
+    output: "json",
+  })
+  .handler(async (input: NpmLagInput): Promise<NpmLagOutput> => npmLag(input))
+  .build();
+
 const npmPackage: PackageDefinition = definePackage(
   "@procedures/npm",
   [
@@ -176,6 +196,7 @@ const npmPackage: PackageDefinition = definePackage(
     npmWhoamiProcedure,
     npmPackProcedure,
     npmDeprecateProcedure,
+    npmLagProcedure,
   ],
   [shellModule]
 );
