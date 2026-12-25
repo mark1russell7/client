@@ -1,0 +1,54 @@
+{
+  "programs": [
+    {
+      "name": "bad-field-of-a-record-with-its-schema",
+      "description": "The check of a record that came from outside against a JSON Schema. The result names the path of the bad field, and the key of the schema that refuses it.",
+      "program": {
+        "$proc": [
+          "optional",
+          "schema",
+          "checkSchema"
+        ],
+        "input": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "durationMs": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "value": {
+            "id": "a1",
+            "durationMs": "2500"
+          }
+        }
+      },
+      "result": {
+        "tag": "err",
+        "error": {
+          "tag": "value",
+          "errors": [
+            {
+              "pointer": "/durationMs",
+              "keyword": "type",
+              "schemaPointer": "/properties/durationMs/type",
+              "path": [
+                "durationMs"
+              ],
+              "expected": "number",
+              "found": "string"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
