@@ -7,6 +7,7 @@
  */
 
 import type { AnyProcedure, Effects, ProcedureContext } from "@procedures/client";
+import { StoreFault } from "../contract/faults.js";
 import type { NativeCall } from "../contract/native.js";
 import { isDatastoreRefusal } from "../contract/refusal.js";
 import { READ_EFFECTS, type MakeOpenProcedure } from "../document/procedures.js";
@@ -32,10 +33,13 @@ export type CallerOf = (context: ProcedureContext) => string | undefined;
 /** A text can do each write that the store permits. */
 const WRITE: Effects = { reads: ["datastore"], writes: ["datastore"], idempotent: false, destructive: true };
 
-/** This function gives the answer for an error with a code of the store. A person reads it and corrects the text. Each other error goes on. */
+/**
+ * This function gives the answer for an error with a code of the store. A person reads it and corrects the text. Each other error
+ * goes on. A fault of the connection goes on too: its code, its next step and `retryable` reach the caller, as in each other call.
+ */
 function storeErrorOf(error: unknown): StoreErrorAnswer {
   const { code, message } = error as { readonly code?: unknown; readonly message: string };
-  if (isDatastoreRefusal(error) || code === undefined) throw error;
+  if (isDatastoreRefusal(error) || error instanceof StoreFault || code === undefined) throw error;
   return { ok: false, code: "STORE_ERROR", message };
 }
 

@@ -483,6 +483,7 @@ A connection to a store can stop at each time. Then the call gives a `StoreFault
 - A read and a change of the catalog can start again. After an `unknown` write of rows, read the rows first.
 - A change of the catalog can lose only its answer. Then the datastore reads the records, and gives success when they are there.
 - The message has no text of the store, because that text can hold a password. The field `cause` has the first error.
+- A procedure that calls the store gives the same error, with its code and `retryable`, to a caller in a different process. `datastore.native.read` and `datastore.native.write` do this too: their answer `STORE_ERROR` is only for a text that the store cannot do.
 
 The core has no time limit of its own. Give a time limit to the driver of the store.
 
