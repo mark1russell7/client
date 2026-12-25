@@ -140,6 +140,7 @@ changeWorkspace: dist/workspaces/changes.d.ts#changeWorkspace
 changeWorkspaces: dist/workspaces/changes.d.ts#changeWorkspaces
 checkChange: dist/workspaces/changes.d.ts#checkChange
 countLabels: dist/workspaces/labels.d.ts#countLabels
+decisionCount: dist/workspaces/decisions.d.ts#decisionCount
 decisionDiff: dist/workspaces/decisions.d.ts#decisionDiff
 decisionsOf: dist/workspaces/decisions.d.ts#decisionsOf
 explainRight: dist/workspaces/changes.d.ts#explainRight
@@ -798,6 +799,9 @@ export interface DecisionEngine {
     readonly workspaceSubject: typeof workspaceSubject;
     readonly WORKSPACE_RIGHTS: typeof WORKSPACE_RIGHTS;
 }
+
+### dist/workspaces/decisions.d.ts#decisionCount
+export declare function decisionCount(model: WorkspaceModel, engine?: Pick<DecisionEngine, "WORKSPACE_RIGHTS">): number;
 
 ### dist/workspaces/decisions.d.ts#decisionDiff
 export declare function decisionDiff(before: ReadonlyMap<string, boolean>, after: ReadonlyMap<string, boolean>): readonly DecisionChange[];

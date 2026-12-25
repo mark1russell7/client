@@ -152,6 +152,8 @@ import { gitRebaseAbort } from "./procedures/git/rebase/abort.js";
 import { gitWorktreeList } from "./procedures/git/worktree/list.js";
 import { gitWorktreeAdd } from "./procedures/git/worktree/add.js";
 import { gitWorktreeRemove } from "./procedures/git/worktree/remove.js";
+import { gitWorktreeUnlink } from "./procedures/git/worktree/unlink.js";
+import { gitPushRepo } from "./procedures/git/push/repo.js";
 import { gitBranchList } from "./procedures/git/branch/list.js";
 import { gitBranchAdd } from "./procedures/git/branch/add.js";
 import { gitBranchDelete } from "./procedures/git/branch/delete.js";
@@ -230,6 +232,14 @@ import {
   GitWorktreeRemoveOutputSchema,
   type GitWorktreeRemoveInput,
   type GitWorktreeRemoveOutput,
+  GitWorktreeUnlinkInputSchema,
+  GitWorktreeUnlinkOutputSchema,
+  type GitWorktreeUnlinkInput,
+  type GitWorktreeUnlinkOutput,
+  GitPushRepoInputSchema,
+  GitPushRepoOutputSchema,
+  type GitPushRepoInput,
+  type GitPushRepoOutput,
   GitBranchListInputSchema,
   GitBranchListOutputSchema,
   type GitBranchListInput,
@@ -331,6 +341,7 @@ const ROOT_RULES: Readonly<Record<string, FsRootRules>> = {
   "git.merge.probe": { cwd: "cwd", names: ["cache"] },
   "git.worktree.add": { cwd: "cwd", names: ["path"] },
   "git.worktree.remove": { cwd: "cwd", names: ["path"] },
+  "git.worktree.unlink": { cwd: "cwd", names: ["path"] },
 };
 
 /**
@@ -1119,6 +1130,34 @@ const gitWorktreeRemoveProcedure = createProcedure()
   .handler(async (input: GitWorktreeRemoveInput, ctx): Promise<GitWorktreeRemoveOutput> => gitWorktreeRemove(input, ctx))
   .build();
 
+const gitWorktreeUnlinkProcedure = createProcedure()
+  .path(["git", "worktree", "unlink"])
+  .input(GitWorktreeUnlinkInputSchema)
+  .output(GitWorktreeUnlinkOutputSchema)
+  .meta({
+    description: "Remove the node_modules links of a linked worktree that go out of it, before a recursive delete. No target changes",
+    args: ["path"],
+    shorts: { dryRun: "n", cwd: "C" },
+    output: "json",
+    effects: DELETES,
+  })
+  .handler(async (input: GitWorktreeUnlinkInput): Promise<GitWorktreeUnlinkOutput> => gitWorktreeUnlink(input))
+  .build();
+
+const gitPushRepoProcedure = createProcedure()
+  .path(["git", "push", "repo"])
+  .input(GitPushRepoInputSchema)
+  .output(GitPushRepoOutputSchema)
+  .meta({
+    description: "Give the GitHub repository that a push from this folder goes to. No push starts",
+    args: ["remote"],
+    shorts: { cwd: "C" },
+    output: "json",
+    effects: READS_REPOSITORY,
+  })
+  .handler(async (input: GitPushRepoInput, ctx): Promise<GitPushRepoOutput> => gitPushRepo(input, ctx))
+  .build();
+
 const gitBranchListProcedure = createProcedure()
   .path(["git", "branch", "list"])
   .input(GitBranchListInputSchema)
@@ -1302,6 +1341,8 @@ const gitPackage: PackageDefinition = definePackage("@procedures/git", [
     gitWorktreeListProcedure,
     gitWorktreeAddProcedure,
     gitWorktreeRemoveProcedure,
+    gitWorktreeUnlinkProcedure,
+    gitPushRepoProcedure,
     gitBranchListProcedure,
     gitBranchAddProcedure,
     gitBranchDeleteProcedure,

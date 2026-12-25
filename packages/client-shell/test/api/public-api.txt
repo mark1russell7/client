@@ -861,7 +861,7 @@ export interface ProcessReads {
 export interface ProcessesOfRunOptions {
     readonly reads?: ProcessReads;
     readonly self?: number;
-    readonly hasOwner?: (cgroup: string, live: ReadonlySet<number>) => boolean;
+    readonly hasOwner?: (cgroup: string, live: ReadonlySet<number>, own: string) => boolean;
 }
 
 ### dist/leftovers.d.ts#RunMark

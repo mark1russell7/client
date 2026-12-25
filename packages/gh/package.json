@@ -132,6 +132,36 @@
       "import": "./dist/run-reads.js",
       "default": "./dist/run-reads.js"
     },
+    "./dispatch-group": {
+      "types": "./dist/dispatch-group.d.ts",
+      "import": "./dist/dispatch-group.js",
+      "default": "./dist/dispatch-group.js"
+    },
+    "./workflow-rules": {
+      "types": "./dist/workflow-rules.d.ts",
+      "import": "./dist/workflow-rules.js",
+      "default": "./dist/workflow-rules.js"
+    },
+    "./run-change": {
+      "types": "./dist/run-change.d.ts",
+      "import": "./dist/run-change.js",
+      "default": "./dist/run-change.js"
+    },
+    "./head-minutes": {
+      "types": "./dist/head-minutes.d.ts",
+      "import": "./dist/head-minutes.js",
+      "default": "./dist/head-minutes.js"
+    },
+    "./scheduled-runs": {
+      "types": "./dist/scheduled-runs.d.ts",
+      "import": "./dist/scheduled-runs.js",
+      "default": "./dist/scheduled-runs.js"
+    },
+    "./cron-history": {
+      "types": "./dist/cron-history.d.ts",
+      "import": "./dist/cron-history.js",
+      "default": "./dist/cron-history.js"
+    },
     "./app-token/node": {
       "types": "./dist/app-token-node.d.ts",
       "import": "./dist/app-token-node.js",
@@ -168,6 +198,7 @@
     "./dist/register.js"
   ],
   "devDependencies": {
+    "@mark1russell7/conventions": "^0.69.1",
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/rigor-testkit": "^0.3.0",
@@ -188,14 +219,25 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
+    "@mark1russell7/algebra": "^0.9.23",
     "@mark1russell7/optional": "^1.10.1",
+    "@mark1russell7/text": "^0.0.49",
     "@mark1russell7/service": "^0.15.1",
     "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:*",
     "@procedures/fs": "workspace:*",
     "@procedures/http": "workspace:*",
+    "@procedures/json": "workspace:*",
     "@procedures/shell": "workspace:*",
     "zod": "^4.6.5"
+  },
+  "peerDependencies": {
+    "@mark1russell7/conventions": ">=0.69.1 <1"
+  },
+  "peerDependenciesMeta": {
+    "@mark1russell7/conventions": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "access": "public",

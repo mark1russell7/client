@@ -36,6 +36,8 @@ export const PUSH_PLAINTEXT_MAX: number = 3993;
 /** The life of a VAPID token, in seconds. RFC 8292 permits 24 hours at most. */
 const VAPID_SECONDS = 12 * 3600;
 
+const BASE64URL = /^[\w-]+$/u;
+
 const b64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString("base64url");
 
 /** A key pair of P-256 in base64url: the public key in the uncompressed form, and the private value. */
@@ -74,6 +76,27 @@ export function newPushKeys(): PushKeys {
 export function isPublicKey(text: string): boolean {
   const key = Buffer.from(text, "base64url");
   return key.length === P256_PUBLIC_BYTES && key[0] === 4;
+}
+
+/** This function tells if a text is the `auth` secret of a subscription: 16 bytes in base64url. */
+export function isAuthSecret(text: string): boolean {
+  return BASE64URL.test(text) && Buffer.from(text, "base64url").length === AUTH_BYTES;
+}
+
+/**
+ * This function gives the key pair of a private key in base64url. Thus a sender keeps one secret, and its public key cannot be the
+ * key of a different pair. A text with a wrong form gives `undefined`, so a caller does not put the text in an error.
+ */
+export function pushKeysOf(privateKey: string): PushKeys | undefined {
+  if (!BASE64URL.test(privateKey) || Buffer.from(privateKey, "base64url").length !== P256_PRIVATE_BYTES) return undefined;
+  const ecdh = createECDH(CURVE);
+  try {
+    ecdh.setPrivateKey(Buffer.from(privateKey, "base64url"));
+  } catch {
+    // The number is zero, or it is not smaller than the order of the curve.
+    return undefined;
+  }
+  return { publicKey: b64(ecdh.getPublicKey()), privateKey };
 }
 
 const hkdf = (salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length: number): Buffer => Buffer.from(hkdfSync("sha256", ikm, salt, info, length));

@@ -16,7 +16,7 @@ import { npmDistTagsAdd } from "./procedures/npm/distTags/add.js";
 import { npmDistTagsRemove } from "./procedures/npm/distTags/remove.js";
 import { parseJson, resolveNpm } from "./procedures/npm/shared.js";
 import { parseDistTags } from "./procedures/npm/distTags/list.js";
-import type { NpmDistTagsListOutput, NpmJsonOutput, NpmWhoamiOutput } from "./types.js";
+import type { NpmDistTagsListOutput, NpmJsonOutput, NpmLagOutput, NpmWhoamiOutput } from "./types.js";
 
 type ProcedureClient = ProcedureContext["client"];
 
@@ -205,6 +205,28 @@ describe("the helpers", () => {
   });
 });
 
+describe("npm.lag", () => {
+  const dep = (version: string): object => ({ specifier: "^1.0.0", version });
+
+  it("gives the row of a lockfile, and starts no program", async () => {
+    const shell = fakeShell();
+    const lock = { importers: { ".": { dependencies: { zod: dep("4.0.0"), constructor: dep("1.0.0") }, devDependencies: { vite: dep("8.0.0") } } } };
+    const facts = {
+      zod: { latest: "4.1.0", times: { "4.0.0": "2026-01-01T00:00:00Z", "4.1.0": "2026-01-11T00:00:00Z" } },
+      vite: { latest: "8.0.0", times: {} },
+    };
+    const row = await npm<NpmLagOutput>("lag", { repo: "site", lock, facts }, shell.client);
+    expect(row).toMatchObject({ repo: "site", deps: 3, current: 1, patch: 0, minor: 1, major: 0, unknown: 1, lagDaysSum: 10 });
+    expect(row.behind).toEqual([{ importer: ".", name: "zod", type: "dependencies", specifier: "^1.0.0", version: "4.0.0", latest: "4.1.0", gap: "minor", days: 10 }]);
+    expect(shell.calls).toEqual([]);
+  });
+
+  it("gives an empty row for a value that is no lockfile, and refuses facts with no newest version", async () => {
+    expect(await npm<NpmLagOutput>("lag", { repo: "site", lock: "text", facts: {} }, fakeShell().client)).toMatchObject({ deps: 0, behind: [] });
+    await expect(npm("lag", { repo: "site", lock: {}, facts: { zod: { times: {} } } }, fakeShell().client)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+});
+
 describe("the module", () => {
   const READS_REGISTRY: Effects = { reads: ["fs", "network"], writes: [] };
 
@@ -218,8 +240,9 @@ describe("the module", () => {
       "npm.whoami": READS_REGISTRY,
       "npm.pack": { reads: ["fs"], writes: ["fs", "process"] },
       "npm.deprecate": { reads: ["fs", "network"], writes: ["network"], destructive: false, idempotent: true },
+      "npm.lag": { reads: [], writes: [] },
     });
-    for (const procedure of npmModule.procedures) expect(procedure.metadata.calls).toEqual(["shell.run"]);
+    for (const procedure of npmModule.procedures) expect(procedure.metadata.calls).toEqual(procedure.path[1] === "lag" ? undefined : ["shell.run"]);
   });
 
   it("registers its procedures and the shell module in a registry", () => {

@@ -33,6 +33,14 @@ export interface DecisionChange {
 /** A name that no record of a model can have, because the id pattern refuses it. */
 const STRANGER = "(a stranger)";
 
+/** This function gives the count of the decisions of a model, and it does not calculate them. Thus a server can refuse a model that is too large. */
+export function decisionCount(model: WorkspaceModel, engine: Pick<DecisionEngine, "WORKSPACE_RIGHTS"> = THIS_ENGINE): number {
+  const spaces = model.workspaces.length;
+  const rights = engine.WORKSPACE_RIGHTS.all.length;
+  // Each person and the two probes, then each workspace, on each workspace. Then each move.
+  return (model.people.length + 2) * spaces * rights + spaces ** 2 * rights + spaces ** 3;
+}
+
 /**
  * This function gives each decision of a model by its words. A change of the model keeps the words of the other decisions.
  * The count of the moves is the cube of the count of the workspaces.

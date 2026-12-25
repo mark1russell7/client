@@ -10,6 +10,7 @@ import { mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import { SpanKind, SpanStatusCode, context, trace, type Context } from "@opentelemetry/api";
 import { BROWSER_TRACER_NAME } from "./launch.js";
+import { watchNetwork, type QuietPage, type StreamRule } from "./network.js";
 
 /** The names of the attributes of the spans of `takeShots`. No span has an address, a path or an error text. */
 export const SHOT_SPAN_ATTRIBUTES = {
@@ -46,6 +47,8 @@ export interface PageShot {
 export interface ShotPage {
   goto(url: string, options: { waitUntil: "load"; timeout: number }): Promise<{ ok(): boolean; status(): number } | null>;
   waitForLoadState(state: "networkidle", options: { timeout: number }): Promise<void>;
+  /** The listener of the requests. Only a plan with `isStream` calls it. */
+  readonly on?: QuietPage["on"];
   screenshot(options: { path: string; animations: "disabled" }): Promise<unknown>;
 }
 
@@ -83,6 +86,12 @@ export interface TakeShotsOptions {
   readonly loadMs?: number | undefined;
   /** The time that a page gets after its load. A page with an open stream is not idle, so this time then ends with no error. */
   readonly idleMs?: number | undefined;
+  /**
+   * This function tells if a request of the page is a stream that stays open. The wait after the load then does not count
+   * it. A page with a stream gets its picture as soon as each other request ended. With no value, the wait is the state
+   * `networkidle` of Playwright, which counts each request.
+   */
+  readonly isStream?: StreamRule | undefined;
   /** This function gets each failure when it occurs. */
   readonly onFailure?: ((failure: ShotFailure) => void) | undefined;
 }
@@ -110,9 +119,13 @@ async function takeShot(browser: ShotBrowser, shot: PageShot, options: TakeShots
   });
   try {
     const page = await context.newPage();
+    // The watch starts before the load, so that it sees each request.
+    const network = options.isStream !== undefined && page.on !== undefined ? watchNetwork(page as QuietPage, { isStream: options.isStream }) : undefined;
     const answer = await page.goto(new URL(shot.page, options.site).href, { waitUntil: "load", timeout: options.loadMs ?? SHOT_LOAD_MS });
     if (shot.answer === "ok" && answer?.ok() !== true) return { shot, kind: "status", reason: `the site gave the status ${answer?.status() ?? "none"}` };
-    await page.waitForLoadState("networkidle", { timeout: options.idleMs ?? SHOT_IDLE_MS }).catch(() => undefined);
+    const idleMs = options.idleMs ?? SHOT_IDLE_MS;
+    if (network === undefined) await page.waitForLoadState("networkidle", { timeout: idleMs }).catch(() => undefined);
+    else await network.quiet(idleMs);
     mkdirSync(dirname(shot.file), { recursive: true });
     await page.screenshot({ path: part, animations: "disabled" });
     renameSync(part, shot.file);

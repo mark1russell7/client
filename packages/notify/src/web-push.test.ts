@@ -5,9 +5,11 @@ import {
   encryptPush,
   extractWebPushSent,
   fullPrivateKey,
+  isAuthSecret,
   isPublicKey,
   newPushKeys,
   PUSH_PLAINTEXT_MAX,
+  pushKeysOf,
   sendWebPush,
   vapidAuthorization,
   WEB_PUSH_MIN_WAIT_MS,
@@ -52,6 +54,20 @@ function receive(body: Buffer, uaPrivate: string, uaPublic: string, auth: string
   expect(padded[padded.length - 1]).toBe(2);
   return padded.subarray(0, padded.length - 1);
 }
+
+describe("the forms of the keys", () => {
+  it("tells the auth secret of a subscription from a text of another size or alphabet", () => {
+    expect(isAuthSecret(RFC.auth)).toBe(true);
+    for (const wrong of ["", RFC.salt.slice(2), RFC.uaPublic, `${RFC.auth.slice(0, -1)}!`]) expect(isAuthSecret(wrong), wrong).toBe(false);
+  });
+
+  it("gives the pair of a private key of RFC 8291, and nothing for a text that is not a key", () => {
+    expect(pushKeysOf(RFC.asPrivate)).toEqual({ publicKey: RFC.asPublic, privateKey: RFC.asPrivate });
+    const zero = Buffer.alloc(32).toString("base64url");
+    const large = Buffer.alloc(32, 255).toString("base64url");
+    for (const wrong of ["", "a key", RFC.auth, RFC.asPublic, zero, large]) expect(pushKeysOf(wrong), wrong).toBeUndefined();
+  });
+});
 
 describe("encryptPush", () => {
   it("gives the body of RFC 8291, Appendix A", () => {

@@ -5,6 +5,7 @@
  */
 
 import * as z from "zod";
+import type { NpmFacts, RepoLag } from "./lag.js";
 import { cliToolJsonOutputSchema, cliToolOutputFields, cliToolOutputSchema, type CliToolOutput } from "@procedures/shell/cli";
 
 // =============================================================================
@@ -215,3 +216,54 @@ export type NpmDeprecateInput = z.infer<typeof NpmDeprecateInputSchema>;
 export type NpmDeprecateOutput = NpmCommandOutput;
 
 export const NpmDeprecateOutputSchema: z.ZodType<NpmDeprecateOutput> = NpmCommandOutputSchema;
+
+// =============================================================================
+// npm.lag Types - How far the dependencies of one lockfile are behind
+// =============================================================================
+
+const NPM_FACTS: z.ZodType<NpmFacts, NpmFacts> = z.object({
+  latest: z.string().describe("The newest version of the package"),
+  times: z.record(z.string(), z.string()).describe("The release date of each version, as an ISO 8601 text"),
+});
+
+export const NpmLagInputSchema: z.ZodObject<{
+  repo: z.ZodString;
+  lock: z.ZodUnknown;
+  facts: z.ZodRecord<z.ZodString, z.ZodType<NpmFacts, NpmFacts>>;
+}> = z.object({
+  repo: z.string().describe("The name of the repository, for the row"),
+  lock: z.unknown().describe("The pnpm lockfile as data: an object with the key importers"),
+  facts: z.record(z.string(), NPM_FACTS).describe("The newest version and the release dates of each package. A package with no entry has the gap unknown"),
+});
+
+export type NpmLagInput = z.infer<typeof NpmLagInputSchema>;
+
+/** The result of npm.lag: the counts of the repository, and each dependency that is behind. */
+export type NpmLagOutput = RepoLag;
+
+const COUNT = z.number();
+
+export const NpmLagOutputSchema: z.ZodType<NpmLagOutput> = z.looseObject({
+  repo: z.string().describe("The name of the repository"),
+  deps: COUNT.describe("The dependencies. Each name and version counts one time"),
+  current: COUNT.describe("The dependencies at the newest version, or after it"),
+  patch: COUNT.describe("The dependencies that are a patch step behind"),
+  minor: COUNT.describe("The dependencies that are a minor step behind"),
+  major: COUNT.describe("The dependencies that are a major step behind. Before 1.0.0 a minor step counts as major"),
+  unknown: COUNT.describe("The dependencies with no facts"),
+  lagDaysSum: COUNT.describe("The sum of the days of lag"),
+  behind: z
+    .array(
+      z.looseObject({
+        importer: z.string(),
+        name: z.string(),
+        type: z.enum(["dependencies", "devDependencies", "optionalDependencies"]),
+        specifier: z.string(),
+        version: z.string(),
+        latest: z.string().nullable(),
+        gap: z.enum(["current", "patch", "minor", "major", "ahead", "unknown"]),
+        days: z.number().nullable(),
+      }),
+    )
+    .describe("The dependencies that are behind, the most days first"),
+});

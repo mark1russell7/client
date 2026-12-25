@@ -702,6 +702,9 @@ importers:
 
   packages/browser:
     dependencies:
+      '@mark1russell7/algebra':
+        specifier: ^0.9.23
+        version: 0.9.23(zod@4.6.7)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -3706,12 +3709,18 @@ importers:
 
   packages/gh:
     dependencies:
+      '@mark1russell7/algebra':
+        specifier: ^0.9.23
+        version: 0.9.23(zod@4.6.7)
       '@mark1russell7/optional':
         specifier: ^1.10.1
         version: 1.10.1
       '@mark1russell7/service':
         specifier: ^0.15.1
         version: 0.15.2(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(pg@8.23.1)(ws@8.23.4)(zod@4.6.7)
+      '@mark1russell7/text':
+        specifier: ^0.0.49
+        version: 0.0.49
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -3724,6 +3733,9 @@ importers:
       '@procedures/http':
         specifier: workspace:*
         version: link:../http
+      '@procedures/json':
+        specifier: workspace:*
+        version: link:../json
       '@procedures/shell':
         specifier: workspace:*
         version: link:../client-shell
@@ -3731,6 +3743,9 @@ importers:
         specifier: ^4.6.5
         version: 4.6.7
     devDependencies:
+      '@mark1russell7/conventions':
+        specifier: ^0.69.1
+        version: 0.69.1
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.9

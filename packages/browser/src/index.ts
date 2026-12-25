@@ -4,6 +4,8 @@ export * from "./browser.js";
 export * from "./launch.js";
 // The screenshots of many pages from a plan as data, in a browser of Playwright that the caller starts
 export * from "./shots.js";
+// The wait for a quiet network of a page that keeps a stream open
+export * from "./network.js";
 export { DEFAULT_TIMEOUT_MS, policyProxyArgs, type CommandRunner, type HeadlessOptions, type PageSource, type RenderResult } from "./run.js";
 export { isPdfFile, pdfArgs, renderPdf, type RenderPdfOptions, type RenderPdfResult } from "./pdf.js";
 export { pdfPageCount } from "./pdf-pages.js";

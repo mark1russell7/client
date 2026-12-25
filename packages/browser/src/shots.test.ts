@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { QuietRequest } from "./network.js";
 import { SHOT_IDLE_MS, SHOT_LOAD_MS, takeShots, type PageShot, type ShotBrowser, type ShotFailure } from "./shots.js";
 
 const SITE = "http://127.0.0.1:1";
@@ -81,6 +82,55 @@ describe("takeShots", () => {
     const { seen, launch } = falseBrowser(() => 200);
     await takeShots([shot("a")], { site: SITE, launch, colorScheme: "dark", loadMs: 5, idleMs: 6 });
     expect([seen.contexts[0]!.colorScheme, seen.waits]).toEqual(["dark", [5, 6]]);
+  });
+
+  it("does not wait for a stream that the caller names, and still waits for each other request", async () => {
+    const streaming = (open: string): { launch: () => Promise<ShotBrowser>; idle: () => number } => {
+      const { seen, launch } = falseBrowser(() => 200);
+      return {
+        launch: async () => {
+          const browser = await launch();
+          return {
+            ...browser,
+            newContext: async (options) => {
+              const context = await browser.newContext(options);
+              return {
+                ...context,
+                newPage: async () => {
+                  const page = await context.newPage();
+                  const listeners: ((request: QuietRequest) => void)[] = [];
+                  return {
+                    ...page,
+                    on: (event, listener) => void (event === "request" && listeners.push(listener)),
+                    goto: async (url, limits) => {
+                      for (const listener of listeners) listener({ url: () => `${SITE}${open}` });
+                      return page.goto(url, limits);
+                    },
+                  };
+                },
+              };
+            },
+          };
+        },
+        // The load gives one time limit. The state networkidle of Playwright gives a second one.
+        idle: () => seen.waits.length - 1,
+      };
+    };
+    const isStream = ({ pathname }: URL): boolean => pathname === "/api/changes";
+    const stream = streaming("/api/changes");
+    const started = performance.now();
+    expect((await takeShots([shot("a")], { site: SITE, launch: stream.launch, isStream, idleMs: 20_000 })).taken).toBe(1);
+    expect(performance.now() - started).toBeLessThan(10_000);
+    expect(stream.idle()).toBe(0);
+    // A request that never ends takes the whole time, and the picture comes after it.
+    expect((await takeShots([shot("b")], { site: SITE, launch: streaming("/slow.js").launch, isStream, idleMs: 20 })).taken).toBe(1);
+    // With no rule, and for a page with no listener, the wait is the one of Playwright.
+    const old = streaming("/api/changes");
+    await takeShots([shot("c")], { site: SITE, launch: old.launch, idleMs: 5 });
+    expect(old.idle()).toBe(1);
+    const plain = falseBrowser(() => 200);
+    await takeShots([shot("d")], { site: SITE, launch: plain.launch, isStream, idleMs: 5 });
+    expect(plain.seen.waits).toEqual([SHOT_LOAD_MS, 5]);
   });
 
   it("starts no browser and makes no span for a plan with no shot", async () => {

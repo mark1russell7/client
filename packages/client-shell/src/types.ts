@@ -4,6 +4,7 @@
 
 import * as z from "zod";
 import type { CommandLineRead } from "./command/parse.js";
+import type { StartEstimate } from "./estimate.js";
 import type { LockFreeReason, LockOwner } from "./lock.js";
 
 // =============================================================================
@@ -159,6 +160,27 @@ export type ShellParseInput = z.infer<typeof ShellParseInputSchema>;
 
 /** The result of shell.parse: the words of each command, or the reason why there are none. */
 export type ShellParseOutput = CommandLineRead;
+
+// =============================================================================
+// shell.estimate Types - Estimate the process starts of a command text
+// =============================================================================
+
+export const ShellEstimateInputSchema: z.ZodObject<{
+  command: z.ZodString;
+}> = z.object({
+  command: z.string().describe("The text of a bash command. It does not run."),
+});
+
+export type ShellEstimateInput = z.infer<typeof ShellEstimateInputSchema>;
+
+/** The result of shell.estimate. */
+export type ShellEstimateOutput = StartEstimate;
+
+export const ShellEstimateOutputSchema: z.ZodType<ShellEstimateOutput> = z.looseObject({
+  starts: z.number().describe("The estimated process starts: two for each program, and one for each other fork"),
+  programs: z.number().describe("The runs of programs that are not bash builtins"),
+  forks: z.number().describe("The forks of builtins only: pipeline stages, substitutions, subshells and background jobs"),
+});
 
 // =============================================================================
 // shell.lock.read Types - Read the owner and the state of a lock file

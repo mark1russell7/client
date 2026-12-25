@@ -64,6 +64,8 @@ AppsDiffOutput: dist/module.d.ts#AppsDiffOutput
 AppsError: dist/errors.d.ts#AppsError
 AppsErrorCode: dist/errors.d.ts#AppsErrorCode
 AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
+AppsNextStepsInput: dist/module.d.ts#AppsNextStepsInput
+AppsNextStepsOutput: dist/module.d.ts#AppsNextStepsOutput
 AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
 AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
 AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
@@ -112,6 +114,7 @@ appsDescribe: dist/module.d.ts#appsDescribe
 appsDiff: dist/module.d.ts#appsDiff
 appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
+appsNextSteps: dist/module.d.ts#appsNextSteps
 appsOfArtifact: dist/module.d.ts#appsOfArtifact
 appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
 asApp: dist/app-context.d.ts#asApp
@@ -270,6 +273,8 @@ AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
 AppsDiffInput: dist/module.d.ts#AppsDiffInput
 AppsDiffOutput: dist/module.d.ts#AppsDiffOutput
 AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
+AppsNextStepsInput: dist/module.d.ts#AppsNextStepsInput
+AppsNextStepsOutput: dist/module.d.ts#AppsNextStepsOutput
 AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
 AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
 AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
@@ -280,6 +285,7 @@ appsDescribe: dist/module.d.ts#appsDescribe
 appsDiff: dist/module.d.ts#appsDiff
 appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
+appsNextSteps: dist/module.d.ts#appsNextSteps
 appsOfArtifact: dist/module.d.ts#appsOfArtifact
 appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
 default: dist/module.d.ts#appsModule
@@ -308,6 +314,8 @@ AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
 AppsDiffInput: dist/module.d.ts#AppsDiffInput
 AppsDiffOutput: dist/module.d.ts#AppsDiffOutput
 AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
+AppsNextStepsInput: dist/module.d.ts#AppsNextStepsInput
+AppsNextStepsOutput: dist/module.d.ts#AppsNextStepsOutput
 AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
 AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
 AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
@@ -318,6 +326,7 @@ appsDescribe: dist/module.d.ts#appsDescribe
 appsDiff: dist/module.d.ts#appsDiff
 appsFamilies: dist/module.d.ts#appsFamilies
 appsModule: dist/module.d.ts#appsModule
+appsNextSteps: dist/module.d.ts#appsNextSteps
 appsOfArtifact: dist/module.d.ts#appsOfArtifact
 appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
 registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
@@ -1080,6 +1089,22 @@ export interface AppsFamiliesOutput {
     readonly families: readonly ServedFamily[];
 }
 
+### dist/module.d.ts#AppsNextStepsInput
+export interface AppsNextStepsInput {
+    readonly manifest: unknown;
+    readonly workflows?: readonly {
+        readonly operation: string;
+        readonly title: string;
+    }[] | undefined;
+}
+
+### dist/module.d.ts#AppsNextStepsOutput
+export interface AppsNextStepsOutput {
+    readonly ok: boolean;
+    readonly steps: readonly NextStep[];
+    readonly problems: readonly AppChangeProblem[];
+}
+
 ### dist/module.d.ts#AppsOfArtifactInput
 export interface AppsOfArtifactInput {
     readonly artifact?: unknown;
@@ -1120,6 +1145,9 @@ export declare function appsFamilies(_input: unknown, ctx?: ProcedureContext): P
 
 ### dist/module.d.ts#appsModule
 export declare const appsModule: ProcedureModule;
+
+### dist/module.d.ts#appsNextSteps
+export declare function appsNextSteps(input: AppsNextStepsInput): Promise<AppsNextStepsOutput>;
 
 ### dist/module.d.ts#appsOfArtifact
 export declare function appsOfArtifact(input: AppsOfArtifactInput): Promise<ArtifactApp>;
