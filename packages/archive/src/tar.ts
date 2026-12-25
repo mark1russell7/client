@@ -1,48 +1,20 @@
 /**
- * Tar and tar.gz archives with `tar` (node-tar), the tar library of npm.
+ * Tar and tar.gz archives.
  *
- * - The list reads the headers with the reader `entries` of node-tar. The reader reads the input
- *   only when the loop asks for the next entry, and it skips each body. The list stops at the
- *   limit of entries or of bytes, so a compressed archive with a very large content stops early.
- * - The extract runs after the check of `planExtract()`. It keeps the protections of node-tar:
- *   no absolute path, no `..`, and no write through a symbolic link. Its filter lets only the
- *   checked entries through, and `strict` makes each warning an error.
+ * - The list is `listTarEntries` of `@mark1russell7/files/archive`. It skips each body, and it stops at the limit of
+ *   entries or of bytes, so a compressed archive with a very large content stops early. It refuses a header that two tar
+ *   programs read in two ways, so the check sees the same archive as the extract.
+ * - The extract and the create use `tar` (node-tar), the tar library of npm. The extract runs after the check of
+ *   `planExtract()`. It keeps the protections of node-tar: no absolute path, no `..`, and no write through a symbolic
+ *   link. Its filter lets only the checked entries through, and `strict` makes each warning an error.
  */
 
 import { createReadStream } from "node:fs";
-import { createGunzip, gzipSync } from "node:zlib";
-import { open, writeFile } from "node:fs/promises";
-import { create, entries, extract } from "tar";
+import { gzipSync } from "node:zlib";
+import { writeFile } from "node:fs/promises";
+import { listTarEntries, type TarEntryInfo } from "@mark1russell7/files/archive";
+import { create, extract } from "tar";
 import { ArchiveError } from "./errors.js";
-import type { ArchiveEntryKind } from "./types.js";
-
-/** One header of a tar archive. */
-export interface TarEntryInfo {
-  readonly name: string;
-  readonly kind: ArchiveEntryKind;
-  readonly size: number;
-  readonly mode: number | undefined;
-  readonly mtime: Date | undefined;
-  readonly linkTarget: string | undefined;
-}
-
-/** The kind of a tar entry type. */
-function kindOf(type: string): ArchiveEntryKind {
-  switch (type) {
-    case "File":
-    case "OldFile":
-    case "ContiguousFile":
-      return "file";
-    case "Directory":
-      return "directory";
-    case "SymbolicLink":
-      return "symlink";
-    case "Link":
-      return "hardlink";
-    default:
-      return "other";
-  }
-}
 
 /** An error of node-tar as an `ArchiveError`. */
 function archiveErrorOf(error: unknown): ArchiveError {
@@ -51,81 +23,16 @@ function archiveErrorOf(error: unknown): ArchiveError {
   return new ArchiveError("BAD_ARCHIVE", `The tar archive is damaged: ${message}`);
 }
 
-/** The most zero bytes of an empty tar: an empty tar of GNU tar has 10240. */
-const MAX_EMPTY_TAR_BYTES = 1024 * 1024;
-
 /**
- * True when the content of a tar or tar.gz archive is only zero bytes: an archive without
- * entries. node-tar calls such an archive "unrecognized". The check reads at most 1 MiB.
+ * This function reads the headers of a tar or tar.gz archive. It throws `TOO_LARGE` at more than `maxEntries` entries
+ * or more than `maxBytes` bytes, and `BAD_ARCHIVE` for each other error of the archive.
  */
-async function isEmptyTar(path: string): Promise<boolean> {
-  const head = Buffer.alloc(2);
-  const handle = await open(path, "r");
-  try {
-    await handle.read(head, 0, 2, 0);
-  } finally {
-    await handle.close();
-  }
-  const input = createReadStream(path);
-  const stream = head[0] === 0x1f && head[1] === 0x8b ? input.pipe(createGunzip()) : input;
-  let bytes = 0;
-  try {
-    for await (const chunk of stream as AsyncIterable<Buffer>) {
-      bytes += chunk.length;
-      if (bytes > MAX_EMPTY_TAR_BYTES || chunk.some((byte) => byte !== 0)) return false;
-    }
-    return bytes > 0;
-  } catch {
-    return false;
-  } finally {
-    input.destroy();
-  }
-}
-
-/**
- * This function reads the headers of a tar or tar.gz archive. It throws `TOO_LARGE` at more than
- * `maxEntries` entries or more than `maxBytes` bytes of files.
- */
-export async function readTarEntries(path: string, limits: { maxEntries: number; maxBytes: number }): Promise<TarEntryInfo[]> {
-  try {
-    return await parseTarEntries(path, limits);
-  } catch (error) {
-    if (error instanceof ArchiveError && error.code === "BAD_ARCHIVE" && error.message.includes("TAR_BAD_ARCHIVE") && (await isEmptyTar(path))) return [];
-    throw error;
-  }
-}
-
-async function parseTarEntries(path: string, limits: { maxEntries: number; maxBytes: number }): Promise<TarEntryInfo[]> {
-  const found: TarEntryInfo[] = [];
-  let bytes = 0;
-  const input = createReadStream(path);
-  try {
-    // With `strict`, each warning of node-tar is an error, and the loop stops at the first one.
-    // The loop also stops at the header of an entry over a limit, before its body is read.
-    for await (const entry of entries(input, { strict: true })) {
-      const kind = kindOf(entry.type);
-      if (kind === "file") bytes += entry.size;
-      if (found.length >= limits.maxEntries) {
-        throw new ArchiveError("TOO_LARGE", `The archive has more entries than the limit of ${limits.maxEntries}`);
-      }
-      if (bytes > limits.maxBytes) {
-        throw new ArchiveError("TOO_LARGE", `The files of the archive have more than ${limits.maxBytes} bytes`, entry.path);
-      }
-      found.push({
-        name: entry.path,
-        kind,
-        size: entry.size,
-        mode: entry.mode,
-        mtime: entry.mtime,
-        linkTarget: entry.linkpath === undefined || entry.linkpath === "" ? undefined : entry.linkpath,
-      });
-    }
-  } catch (error) {
-    throw archiveErrorOf(error);
-  } finally {
-    input.destroy();
-  }
-  return found;
+export async function readTarEntries(path: string, limits: { maxEntries: number; maxBytes: number }): Promise<readonly TarEntryInfo[]> {
+  const result = await listTarEntries(createReadStream(path), { entries: limits.maxEntries, totalBytes: limits.maxBytes });
+  if (result.ok) return result.entries;
+  const { kind, message, entry } = result.error;
+  if (kind === "limit") throw new ArchiveError("TOO_LARGE", message, entry);
+  throw new ArchiveError("BAD_ARCHIVE", `The tar archive is damaged: ${message}`, entry);
 }
 
 /**
