@@ -155,6 +155,11 @@ export interface SqlDialect {
   readonly place: { readonly column: string; readonly definition?: string };
   /** The text after the columns of a new table. */
   readonly tableOptions: string;
+  /**
+   * True: the text of a new table also has its indexes and its keys. A store that commits each definition then has one commit
+   * for the table and not one for each object. The text of an index in a table is not standard SQL, so a dialect must name it.
+   */
+  readonly wholeTables?: boolean;
   /** The most bytes of a name. With it, the names of the indexes and the keys are hashes, and a long stored name is refused. */
   readonly nameBytes?: number;
   /** The most parameters that the adapter puts in one read. */
