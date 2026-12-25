@@ -1,16 +1,185 @@
-// The manifest of @mark1russell7/strategy-search 0.1.5, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/strategy-search 0.1.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/strategy-search",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "entry": ".",
   "namespace": [
     "strategy",
     "search"
   ],
   "$defs": {
+    "Attempt": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id of the attempt, from its parent, its strategy, its seed and its start state."
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The id of the attempt that this attempt continues, or `null` for the first attempt of a tree."
+        },
+        "strategy": {
+          "type": "string",
+          "description": "The id of the strategy, for example from `configId`."
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            }
+          ],
+          "description": "The seed of the strategy, or `null` for a strategy with no seed."
+        },
+        "from": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The content hash of the start state, or `null` for the start of the problem."
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The content hash of the state at the end, or `null` while the attempt is open."
+        },
+        "values": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
+              }
+            ]
+          },
+          "description": "The value of each objective at the end. An open attempt has no value. A value that is not a finite number is `null`."
+        }
+      },
+      "required": [
+        "id",
+        "parent",
+        "strategy",
+        "seed",
+        "from",
+        "state",
+        "values"
+      ]
+    },
+    "AttemptChoice": {
+      "type": "object",
+      "properties": {
+        "strategy": {
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            }
+          ],
+          "description": "The seed of the strategy. The default is `null`."
+        }
+      },
+      "required": [
+        "strategy"
+      ]
+    },
+    "AttemptResult": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
     "EvaluationRow": {
       "type": "object",
       "properties": {
@@ -2035,6 +2204,125 @@ export const manifest: ExportsManifest = {
   },
   "procedures": [
     {
+      "name": "attemptLeaves",
+      "path": [
+        "strategy",
+        "search",
+        "attemptLeaves"
+      ],
+      "description": "This function gives the attempts with no fork, in the order of the list. They are the ends of the work at this time.",
+      "params": [
+        "attempts"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            }
+          }
+        },
+        "required": [
+          "attempts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Attempt"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "attemptPath",
+      "path": [
+        "strategy",
+        "search",
+        "attemptPath"
+      ],
+      "description": "This function gives the path of an attempt: the first attempt of its tree, then each fork, then the attempt. The strategies of the path in this order tell how the work came to its state.",
+      "params": [
+        "attempts",
+        "id"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            },
+            "description": "The attempts of the tree"
+          },
+          "id": {
+            "type": "string",
+            "description": "The id of the attempt"
+          }
+        },
+        "required": [
+          "attempts",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Attempt"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "attemptProblems",
+      "path": [
+        "strategy",
+        "search",
+        "attemptProblems"
+      ],
+      "description": "This function gives the problems of a list of attempts, for example a list that a store gave back.",
+      "params": [
+        "attempts"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            },
+            "description": "The attempts, each parent before its children"
+          }
+        },
+        "required": [
+          "attempts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "crowdingDistances",
       "path": [
         "strategy",
@@ -2177,6 +2465,56 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "endAttempt",
+      "path": [
+        "strategy",
+        "search",
+        "endAttempt"
+      ],
+      "description": "This function ends an open attempt with its last state and its values.",
+      "params": [
+        "attempts",
+        "id",
+        "result"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            },
+            "description": "The attempts of the tree"
+          },
+          "id": {
+            "type": "string",
+            "description": "The id of the attempt"
+          },
+          "result": {
+            "$ref": "#/$defs/AttemptResult",
+            "description": "The content hash of the last state, and the value of each objective"
+          }
+        },
+        "required": [
+          "attempts",
+          "id",
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Attempt"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "evolve",
       "path": [
         "strategy",
@@ -2242,6 +2580,56 @@ export const manifest: ExportsManifest = {
         "type": "array",
         "items": {
           "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "forkAttempt",
+      "path": [
+        "strategy",
+        "search",
+        "forkAttempt"
+      ],
+      "description": "This function forks an attempt that ended: the new attempt starts from its last state. The new attempt is the last of the list, and it is open. The attempt that it forks does not change, so it can have many forks.",
+      "params": [
+        "attempts",
+        "parent",
+        "choice"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            },
+            "description": "The attempts of the tree"
+          },
+          "parent": {
+            "type": "string",
+            "description": "The id of the attempt to continue"
+          },
+          "choice": {
+            "$ref": "#/$defs/AttemptChoice",
+            "description": "The strategy and the seed of the new attempt"
+          }
+        },
+        "required": [
+          "attempts",
+          "parent",
+          "choice"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Attempt"
         }
       },
       "effects": {
@@ -2523,6 +2911,62 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "startAttempt",
+      "path": [
+        "strategy",
+        "search",
+        "startAttempt"
+      ],
+      "description": "This function adds a first attempt, with no parent. The new attempt is the last of the list, and it is open.",
+      "params": [
+        "attempts",
+        "choice",
+        "from"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            },
+            "description": "The attempts of the tree, or an empty list"
+          },
+          "choice": {
+            "$ref": "#/$defs/AttemptChoice",
+            "description": "The strategy and the seed"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "The content hash of the start state. The default is `null`, the start of the problem."
+          }
+        },
+        "required": [
+          "attempts",
+          "choice"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Attempt"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "sweep",
       "path": [
         "strategy",
@@ -2565,6 +3009,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 3,
-    "types": 23
+    "types": 26
   }
 };

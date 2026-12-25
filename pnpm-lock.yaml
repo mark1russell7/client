@@ -7310,7 +7310,7 @@ importers:
     dependencies:
       '@mark1russell7/strategy-search':
         specifier: ^0.1.4
-        version: 0.1.5
+        version: 0.1.6
       '@procedures/client':
         specifier: workspace:*
         version: link:../client
@@ -9659,8 +9659,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@mark1russell7/strategy-search@0.1.5':
-    resolution: {integrity: sha512-Szz7a8P9uvIEu2deHa1pocSGudDsuGsJ4rWDPLBJdA9JrYtXiu+FWYOiXkHFGOxjH2wYXW0R5ttF6M+BPb3G/g==}
+  '@mark1russell7/strategy-search@0.1.6':
+    resolution: {integrity: sha512-93njuAuiWl8FrAmnMDwSb8xlrtH+Y4lN3kIjcjOS1QKY5m8PJcHizoDOwQ/U/MXIaBQ00m61FhqQFLjk77aFxA==}
     engines: {node: '>=22'}
 
   '@mark1russell7/strategy-space@0.0.5':
@@ -14034,7 +14034,7 @@ snapshots:
       '@mark1russell7/guidebook': 0.5.2
       '@mark1russell7/optional': 1.10.1
       '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
-      '@mark1russell7/strategy-search': 0.1.5
+      '@mark1russell7/strategy-search': 0.1.6
       '@mark1russell7/strategy-space': 0.1.3
       '@mark1russell7/vex': 0.19.1(zod@4.6.7)
       '@mark1russell7/vex-domains': 0.19.1(zod@4.6.7)
@@ -14071,7 +14071,7 @@ snapshots:
       '@mark1russell7/guidebook': 0.5.2
       '@mark1russell7/optional': 1.10.1
       '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
-      '@mark1russell7/strategy-search': 0.1.5
+      '@mark1russell7/strategy-search': 0.1.6
       '@mark1russell7/strategy-space': 0.1.3
       '@mark1russell7/vex': 0.19.1(zod@4.6.7)
       '@mark1russell7/vex-domains': 0.19.1(zod@4.6.7)
@@ -14512,7 +14512,7 @@ snapshots:
       '@mark1russell7/files': 0.0.13
       js-tokens: 10.0.3
 
-  '@mark1russell7/strategy-search@0.1.5':
+  '@mark1russell7/strategy-search@0.1.6':
     dependencies:
       '@mark1russell7/rigor-generators': 0.2.12
       '@mark1russell7/strategy-space': 0.1.3
