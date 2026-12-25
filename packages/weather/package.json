@@ -67,8 +67,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
-    "@procedures/http": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/http": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

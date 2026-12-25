@@ -77,6 +77,8 @@ describe("lib.new", () => {
     // A workspace with no changeset config keeps the version of cue
     expect(manifest["version"]).toBe("0.1.0");
     expect(manifest["files"]).toEqual(["dist", "!dist/.tsbuildinfo", "src"]);
+    // The conventions rule workspace-protocol refuses "workspace:*" in the dependencies of a public package
+    expect(manifest["dependencies"]).toMatchObject({ "@procedures/client": "workspace:^" });
     expect(check().status).toBe("pass");
 
     // The rule breaks on the files of cue 2.1.2 alone, so a regression of lib.new fails this test

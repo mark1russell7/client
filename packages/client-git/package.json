@@ -128,9 +128,9 @@
   "dependencies": {
     "@mark1russell7/files": "^0.0.13",
     "@opentelemetry/api": "^1.10.0",
-    "@procedures/client": "workspace:*",
-    "@procedures/fs": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/fs": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

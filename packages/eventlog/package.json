@@ -121,7 +121,7 @@
     "@mark1russell7/strategy-space": "^0.1.2",
     "@mark1russell7/text": "^0.0.49",
     "@opentelemetry/api": "^1.10.0",
-    "@procedures/client": "workspace:*",
+    "@procedures/client": "workspace:^",
     "zod": "^4.6.5"
   },
   "homepage": "https://mark1russell7.github.io/client/",

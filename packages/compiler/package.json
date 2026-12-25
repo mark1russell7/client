@@ -129,8 +129,8 @@
     "@mark1russell7/optional": "^1.10.1",
     "@mark1russell7/text": "^0.0.49",
     "@opentelemetry/api": "^1.10.0",
-    "@procedures/cli-kit": "workspace:*",
-    "@procedures/client": "workspace:*",
+    "@procedures/cli-kit": "workspace:^",
+    "@procedures/client": "workspace:^",
     "zod": "^4.6.5"
   },
   "peerDependencies": {

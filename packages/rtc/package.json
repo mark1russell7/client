@@ -59,7 +59,7 @@
   "dependencies": {
     "@mark1russell7/algebra": "^0.9.6",
     "@mark1russell7/optional": "^1.10.1",
-    "@procedures/client": "workspace:*",
+    "@procedures/client": "workspace:^",
     "zod": "^4.6.5"
   },
   "description": "Real-time calls in the browser: the signal model, perfect negotiation, a relay with a long poll and an RTCPeerConnection mesh",

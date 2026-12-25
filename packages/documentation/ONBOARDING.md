@@ -91,7 +91,7 @@ pnpm install
 pnpm build
 ```
 
-The command makes `packages/my-package` with the `cue-config` files, `src/register.ts`, `src/types.ts`, the `client.procedures` field and a `workspace:*` dependency on `client`.
+The command makes `packages/my-package` with the `cue-config` files, `src/register.ts`, `src/types.ts`, the `client.procedures` field and a `workspace:^` dependency on `client`.
 
 `mark` and the site depend on each package that registers procedures. The command adds the new package to the `devDependencies` of `packages/mark` and `packages/site`. The CI of a package that is not in the two lists fails, with a message that gives the package to add.
 
@@ -114,7 +114,7 @@ A procedure that starts programs gives an argument list to `runCommand()` (`@pro
 - Write prose in ASD-STE100 Simplified Technical English. `pnpm lint:ste` examines the files of `ste.config.json`.
 - Do not commit `dist/`.
 - Do not change the old repositories in `~/git/_legacy`. They are archived.
-- A package of this repository uses another one with `workspace:*`. A general package (`cue`, `logger`, `splay`, `splay-react`, `docker-sqlite`, `docker-mongo`) is in its own repository, with a `github:` specifier.
+- A package of this repository uses another one with `workspace:^` in `dependencies`, and with `workspace:*` in `devDependencies`. A general package (`cue`, `logger`, `splay`, `splay-react`, `docker-sqlite`, `docker-mongo`) is in its own repository, with a `github:` specifier.
 - To change the tools of Claude, change `bundle-mcp` and `tools.snapshot.txt` in one commit.
 
 ## Where to read next

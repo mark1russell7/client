@@ -63,8 +63,8 @@
     "provenance": true
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
-    "@procedures/collections": "workspace:*"
+    "@procedures/client": "workspace:^",
+    "@procedures/collections": "workspace:^"
   },
   "peerDependencies": {
     "@signaldb/core": "^1.8.1 || ^2.0.1"

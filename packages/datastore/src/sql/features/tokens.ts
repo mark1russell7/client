@@ -73,7 +73,7 @@ export function tokensOf({ names, escapes }: SqlMarks, sql: string): readonly Sq
     else if (names.includes(char)) {
       const close = char === "[" ? "]" : char;
       const end = afterQuote(sql, at, close, false);
-      push("name", end, sql.slice(at + 1, end - 1).replaceAll(close + close, close));
+      push("name", end, sql.slice(at + 1, end - 1).replaceAll(close + close, () => close));
     } else if (char === "'" || char === '"') {
       // Postgres reads the escapes of a text with an `E` before it.
       const last = tokens.at(-1);

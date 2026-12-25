@@ -56,7 +56,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@procedures/client": "workspace:*"
+    "@procedures/client": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

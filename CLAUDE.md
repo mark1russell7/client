@@ -45,7 +45,8 @@ Decision D13 sets these rules. The section "Releases of the server stack" of the
 
 ## Dependencies
 
-- A package uses another package of this repository with `workspace:*`.
+- A public package uses another package of this repository with `workspace:^` in `dependencies`. The published range is then a caret range.
+- A dev dependency and a private package use `workspace:*`.
 - A peer dependency on a package of this repository uses `workspace:^`.
 - The general packages are in other repositories, with the npm scope `@mark1russell7`: `cue`, `logger`, `splay`, `splay-react`, `docker-sqlite` and `docker-mongo`.
 - A package of this repository uses a general package with its npm version (for example `"@mark1russell7/cue": "^1.0.0"`). A `github:` specifier blocks the npm release.
