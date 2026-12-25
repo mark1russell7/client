@@ -65,7 +65,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -80,11 +80,11 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/trees/head" "$head"
       # The script of the run imports rigor-statistics and rigor-bench, devDependencies of the root
       - name: Install the root of the checkout
-        uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           args: --frozen-lockfile --filter mark1russell7-monorepo
       - name: Install the tree
-        uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           args: --frozen-lockfile --filter "@procedures/server..."
           working-directory: ${{ runner.temp }}/trees/head

@@ -49,12 +49,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - run: pnpm build
       # The resolver of references, the capabilities, the expose rule and the middleware
       # (packages/client/stryker.config.ts). A score below `thresholds.break` of that file
@@ -86,7 +86,7 @@ jobs:
     if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'lane')) }}
     permissions:
       contents: read
-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@de98e2dd929b496b1feee16b4b6af58faf970670 # main
     with:
       selections: ${{ inputs.selections }}
       build: pnpm --filter "{$DIR}..." build
@@ -102,12 +102,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - run: pnpm build
       - run: pnpm --filter @procedures/client exec vitest bench --run --dir bench
       # The copies of InMemoryStorage (the contract of CollectionStorage): with copies and with
@@ -215,12 +215,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - run: pnpm build
       # The WebSocket soak, then the HTTP soak with its keep-alive lines.
       # --expose-gc: the tests measure the heap after a collection.
@@ -260,12 +260,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - run: pnpm build
       - name: The mongo.* procedures against MongoDB 7
         run: pnpm --filter @procedures/mongo exec vitest run src/live.test.ts
@@ -297,7 +297,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -305,11 +305,11 @@ jobs:
       # `lib new` runs cue-config, which needs the CUE binary (the scaffold test of mark)
       # The SHA-256 that GitHub records for the release asset (CUE publishes no checksums.txt for v0.15.1)
       - name: Install CUE
-        uses: mark1russell7/template/.github/actions/setup-cue@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        uses: mark1russell7/template/.github/actions/setup-cue@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           version: "0.15.1"
           sha256: 516fa080c1af12578ff76a4165cc7bf14ad9bbe5d9724a0c07553860d038885e
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - run: pnpm build
       # The typecheck of each package also examines its tests (tsconfig.test.json)
       - run: pnpm typecheck
@@ -355,7 +355,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -363,11 +363,11 @@ jobs:
       # The scaffold test of mark runs cue-config, which needs the CUE binary
       # The SHA-256 that GitHub records for the release asset (CUE publishes no checksums.txt for v0.15.1)
       - name: Install CUE
-        uses: mark1russell7/template/.github/actions/setup-cue@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        uses: mark1russell7/template/.github/actions/setup-cue@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           version: "0.15.1"
           sha256: aa282261245e9ab0d65b17ec3c7207f5231600106f7b26fc0c2e158b3937ca3f
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - run: pnpm build
       - run: node scripts/coverage.ts --totals "$RUNNER_TEMP/coverage-totals.json"
       - if: always()

@@ -104,7 +104,7 @@ jobs:
           path: systems
           persist-credentials: false
       # The pnpm version comes from "packageManager" in the package.json of systems
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           package-json-file: systems/package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -113,7 +113,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: systems/pnpm-lock.yaml
       - name: Install systems
-        uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           working-directory: systems
       - name: The runner, beside the records
