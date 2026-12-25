@@ -72,19 +72,24 @@ BEGIN
   RETURN NULL;
 END $tell$`;
 
-/** This function gives the statement that reads the columns and the objects of some schemas. */
+/**
+ * This function gives the statement that reads the columns and the objects of some schemas. The first one is the schema of the store.
+ * A table is also in the state when its trigger calls the function of the store. So a catalog that does not have the namespace of a
+ * table finds the table, and makes no second one with no rows.
+ */
 function stateOf(schemas: readonly string[]): string {
   const own = `n.nspname IN (${schemas.map(literal).join(", ")})`;
+  const ownTable = `(${own} OR c.oid IN (SELECT f.tgrelid FROM pg_catalog.pg_trigger AS f JOIN pg_catalog.pg_proc AS p ON p.oid = f.tgfoid JOIN pg_catalog.pg_namespace AS s ON s.oid = p.pronamespace WHERE s.nspname = ${literal(schemas[0]!)} AND p.proname LIKE 'tell:%'))`;
   const text = (name: string): string => `CAST(${name} AS text)`;
-  const ofTable = (kind: string, name: string, from: string): string => `SELECT '${kind}', ${text("c.relname")}, ${text(name)}, '' FROM ${from} JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE ${own}`;
+  const ofTable = (kind: string, name: string, from: string): string => `SELECT '${kind}', ${text("c.relname")}, ${text(name)}, '' FROM ${from} JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE ${ownTable}`;
   return [
-    `SELECT 'column' AS kind, ${text("c.relname")} AS owner, ${text("a.attname")} AS name, format_type(a.atttypid, a.atttypmod) AS type FROM pg_catalog.pg_attribute AS a JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE ${own} AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped`,
+    `SELECT 'column' AS kind, ${text("c.relname")} AS owner, ${text("a.attname")} AS name, format_type(a.atttypid, a.atttypmod) AS type FROM pg_catalog.pg_attribute AS a JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE ${ownTable} AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped`,
     `SELECT 'schema', '', ${text("n.nspname")}, '' FROM pg_catalog.pg_namespace AS n WHERE ${own}`,
     `SELECT 'function', '', ${text("p.proname")}, '' FROM pg_catalog.pg_proc AS p JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace WHERE ${own} AND p.proname LIKE 'tell:%'`,
     ofTable("index", "i.relname", "pg_catalog.pg_index AS x JOIN pg_catalog.pg_class AS i ON i.oid = x.indexrelid JOIN pg_catalog.pg_class AS c ON c.oid = x.indrelid"),
     `${ofTable("key", "k.conname", "pg_catalog.pg_constraint AS k JOIN pg_catalog.pg_class AS c ON c.oid = k.conrelid")} AND k.contype = 'f'`,
     `${ofTable("trigger", "t.tgname", "pg_catalog.pg_trigger AS t JOIN pg_catalog.pg_class AS c ON c.oid = t.tgrelid")} AND NOT t.tgisinternal`,
-    ...(schemas.length === 1 ? [] : [`${ofTable("place", "n.nspname", "pg_catalog.pg_class AS c")} AND c.relkind IN ('r', 'p')`]),
+    `${ofTable("place", "n.nspname", "pg_catalog.pg_class AS c")} AND c.relkind IN ('r', 'p')`,
   ].join(" UNION ALL ");
 }
 

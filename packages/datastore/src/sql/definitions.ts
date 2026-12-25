@@ -180,8 +180,13 @@ const missing = (wanted: readonly Pick<SqlObject, "name" | "sql">[], have: Reado
 const DROP_ORDER = ["feed:", "fk:", "ux:", "ix:"];
 const dropPlace = (name: string): number => DROP_ORDER.findIndex((prefix) => name.startsWith(prefix));
 
-/** This function gives the statements that make a store follow the tables of a catalog. A store that follows them already gives no step. */
-export function definitionPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState): DefinitionPlan {
+/** A plan in two parts. The statements of `moves` make the objects of the store and move the tables. Each other step names a table in its new schema, so it goes after them. */
+interface PlacedPlan extends DefinitionPlan {
+  readonly moves: readonly SqlStatement[];
+}
+
+/** This function gives the two parts of the statements that make a store follow the tables of a catalog. */
+function placedPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState): PlacedPlan {
   const plans = [...tables.values()].map((table) => {
     const plan = dialect.retype === "copy" ? copyPlan(dialect, table, state) : alterPlan(dialect, table, state);
     const wanted = new Set([...table.indexes, ...table.keys, ...table.triggers].map(({ name }) => name));
@@ -194,9 +199,8 @@ export function definitionPlan(dialect: SqlDialect, { tables }: SqlSchema, state
   return {
     copies: plans.some(({ plan }) => plan.copies === true),
     changes: plans.some(({ table, plan }) => plan.steps.length > 0 && state.tables.has(table.stored)),
+    moves: [...missing(dialect.objects, state.objects.get("")), ...moveSteps(dialect, [...tables.keys()], state)],
     steps: [
-      ...missing(dialect.objects, state.objects.get("")),
-      ...moveSteps(dialect, [...tables.keys()], state),
       ...plans.flatMap(({ first, plan }) => [...first, ...plan.steps]),
       ...plans.flatMap(({ table, have }) => missing(table.indexes, have)),
       // Each table is there now, so a key can point to it.
@@ -204,6 +208,12 @@ export function definitionPlan(dialect: SqlDialect, { tables }: SqlSchema, state
       ...plans.flatMap(({ last }) => last),
     ],
   };
+}
+
+/** This function gives the statements that make a store follow the tables of a catalog. A store that follows them already gives no step. */
+export function definitionPlan(dialect: SqlDialect, schema: SqlSchema, state: SqlState): DefinitionPlan {
+  const { moves, steps, copies, changes } = placedPlan(dialect, schema, state);
+  return { copies, changes, steps: [...moves, ...steps] };
 }
 
 /** The statements of a change with its features, and the state before it. */
@@ -216,9 +226,10 @@ export interface FollowPlan extends Omit<DefinitionPlan, "changes"> {
 export function* followPlan(dialect: SqlDialect, schema: SqlSchema): SqlProgram<FollowPlan> {
   const state = yield* readState(dialect);
   const features = yield* readFeatureState(dialect, schema, state.tables);
-  const { steps, copies, changes } = definitionPlan(dialect, schema, state);
+  const { moves, steps, copies, changes } = placedPlan(dialect, schema, state);
   const { first, last } = featurePlan(dialect, schema.features, features, changes);
-  return { state, units: features.units, copies, steps: [...first, ...steps, ...last] };
+  // The drop of a feature names its table in the new schema, so the table is there first.
+  return { state, units: features.units, copies, steps: [...moves, ...first, ...steps, ...last] };
 }
 
 /** This function reads a store after a change that failed, and gives the statements that put the old definitions back. The store has no rollback. */

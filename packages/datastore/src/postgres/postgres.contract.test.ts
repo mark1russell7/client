@@ -233,6 +233,35 @@ describe.runIf(live)("the namespaces of Postgres", () => {
     expect(rows).toEqual([{ name: "Ada", title: "Garden" }]);
     await second.close();
   });
+
+  it("move a table that changes in the same step and has a feature", { timeout: 60_000 }, async () => {
+    const schema = place();
+    const first = await store(schema, placed());
+    await first.collection("teams").set("g1", row("g1", { title: "Garden" }));
+    const next = placed(SHOP.id);
+    expect(await first.change([{ ...next, columns: [...next.columns, { id: "col-teamsize00", table: TEAMS.id, name: "size", stored: "s_size", type: "number", order: 9 }] }])).toMatchObject({ ok: true });
+    expect(await placesOf(schema)).toEqual(["by title in :s-shop", "s-teams in :s-shop"]);
+    await first.collection("teams").set("g2", row("g2", { title: "Kitchen", size: 4 }));
+    expect(await first.collection("teams").getAll()).toEqual([row("g1", { title: "Garden" }), row("g2", { title: "Kitchen", size: 4 })]);
+    await first.close();
+  });
+
+  it("give the rows to an older catalog, which does not have the namespace, and take no table of a different store", { timeout: 60_000 }, async () => {
+    const schema = place();
+    // The name of the second store starts with the name of the first one, as the schema of a namespace does.
+    const other = `${schema}:s-other`;
+    for (const [where, title] of [[schema, "Garden"], [other, "Yard"]] as const) {
+      const adapter = await open(placed(SHOP.id), where);
+      await adapter.write([{ type: "set", collection: "s-teams", id: "g1", row: row("g1", { title }) }]);
+      await adapter.close();
+    }
+    const old = await open(CONTRACT_CATALOG, schema);
+    expect(await old.collection("s-teams").getAll()).toEqual([row("g1", { title: "Garden" })]);
+    await old.close();
+    const rest = await open(placed(SHOP.id), other);
+    expect(await rest.collection("s-teams").getAll()).toEqual([row("g1", { title: "Yard" })]);
+    await rest.close();
+  });
 });
 
 describe.runIf(live)("the feed of Postgres", () => {

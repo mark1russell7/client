@@ -5,8 +5,9 @@ import type { Catalog } from "../catalog/records.js";
 import { postgresDialect } from "../postgres/dialect.js";
 import { secondDialect } from "../../test/second-dialect.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
-import { definitionPlan, readState, type SqlState } from "./definitions.js";
+import { definitionPlan, followPlan, readState, type SqlState } from "./definitions.js";
 import { kindOf, tableName, type SqlDialect } from "./dialect.js";
+import { FEATURES_TABLE } from "./features/plan.js";
 import { dropText, makeText } from "./features/write.js";
 import { runNow, type SqlRecord } from "./program.js";
 import { ID_COLUMN, REST_COLUMN, sqlSchema, type SqlSchema } from "./tables.js";
@@ -104,6 +105,32 @@ describe("the state of a store with namespaces", () => {
     expect(plannedFrom(rows, placed({ "s-teams": SHOP.id }))).toEqual([]);
     expect(plannedFrom(rows, placed({}))).toEqual(['ALTER TABLE "garden:s-shop"."s-teams" SET SCHEMA "garden"']);
     expect(plannedFrom(rows, placed({ "s-teams": SHOP.id, "s-notes": STORE.id }))).toEqual(['ALTER TABLE "garden"."s-notes" SET SCHEMA "garden:s-store"']);
+  });
+
+  it("moves a table back for an older catalog, which does not have the namespace, and makes no second table", () => {
+    const rows = rowsOf(stateOf(sqlSchema(base, placed({ "s-teams": SHOP.id }))));
+    expect(plannedFrom(rows, CONTRACT_CATALOG)).toEqual(['ALTER TABLE "garden:s-shop"."s-teams" SET SCHEMA "garden"']);
+    // The statement of the state looks in the schemas of the catalog, and for each table whose trigger calls the function of this store.
+    expect(base.state.match(/ OR c\.oid IN \(SELECT f\.tgrelid .*? WHERE s\.nspname = 'garden' AND p\.proname LIKE 'tell:%'\)/g)).toHaveLength(5);
+    expect(base.state).toContain("SELECT 'place'");
+  });
+
+  it("moves a table before the drop of its feature, because the drop names the new schema", () => {
+    const teams = CONTRACT_CATALOG.tables.find(({ stored }) => stored === "s-teams")!;
+    const withIndex = (catalog: Catalog): Catalog => ({ ...catalog, features: [{ id: "fea-teamtitle0", kind: "index", name: "by title", stored: "by title", dialect: "postgresql", container: teams.id, text: "(s_title)" }] });
+    const before = sqlSchema(base, withIndex(CONTRACT_CATALOG));
+    const next = placed({ "s-teams": SHOP.id }, [SHOP]);
+    const after = sqlSchema(base, withIndex({ ...next, columns: [...next.columns, { id: "col-teamsize00", table: teams.id, name: "size", stored: "s_size", type: "number", order: 9 }] }));
+    const rows = [...rowsOf(stateOf(before)), { kind: "column", owner: FEATURES_TABLE, name: "unit", type: "text" }];
+    const units = before.features.map((unit) => ({ unit: JSON.stringify(unit) }));
+    const { steps } = runNow(followPlan(after.dialect, after), ({ text }) => ({ rows: text === after.dialect.state ? rows : units, changes: 0 }));
+    expect(steps.map(({ text }) => text).filter((text) => !/set_config|_datastore_features/.test(text))).toEqual([
+      'CREATE SCHEMA "garden:s-shop"',
+      'ALTER TABLE "garden"."s-teams" SET SCHEMA "garden:s-shop"',
+      'DROP INDEX "garden:s-shop"."by title"',
+      'ALTER TABLE "garden:s-shop"."s-teams" ADD COLUMN "s_size" double precision',
+      'CREATE INDEX "by title" ON "garden:s-shop"."s-teams" (s_title)',
+    ]);
   });
 
   it("does not take the schema of a table for an object of the table, also when its name starts as the name of a key", () => {

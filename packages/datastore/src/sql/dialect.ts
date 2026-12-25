@@ -141,8 +141,9 @@ export interface SqlDialect {
   /** The schema of each table that is not in `schema`, by the stored name of the table. */
   readonly schemas?: ReadonlyMap<string, string>;
   /**
-   * This function gives the dialect with a schema for each namespace of a catalog. Its `state` has a row of the kind `place` for each
-   * table: the `owner` is the table, and the `name` is its schema. A dialect with no such function has no namespaces.
+   * This function gives the dialect with a schema for each namespace of a catalog. The `state` of a dialect with this function has a
+   * row of the kind `place` for each table. In that row, the `owner` is the table, and the `name` is its schema. The table can be in a schema that
+   * the catalog does not have. A dialect with no such function has no namespaces.
    */
   readonly placed?: (places: SqlPlaces) => SqlDialect;
   /** The mark of the parameter with a number. The first one is 1. */
