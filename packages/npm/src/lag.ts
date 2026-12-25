@@ -26,7 +26,7 @@ const DEP_TYPES = ["dependencies", "devDependencies", "optionalDependencies"] as
  * For a package with peers, pnpm writes `5.1.0(typescript@7.0.0)`. For a package of the same workspace, it writes `link:../x`.
  */
 export function plainVersion(version: string): string | null {
-  const bare = version.replace(/\(.*$/, "").trim();
+  const bare = version.split("(", 1)[0]!.trim();
   return /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]*)?$/.test(bare) ? bare : null;
 }
 

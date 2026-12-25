@@ -54,6 +54,11 @@ describe("the dependencies of a lockfile", () => {
 
   it("keeps a prerelease version, and gives null for a link, a file or a tarball", () => {
     expect(plainVersion("1.2.0-rc.1")).toBe("1.2.0-rc.1");
+    expect(plainVersion("5.1.0(a@1.0.0(b@2.0.0))(c@3.0.0)")).toBe("5.1.0");
+    // The time grows with the length of the text only: a long text of parentheses is no long wait.
+    const start = performance.now();
+    expect(plainVersion(`${"(".repeat(200_000)}\n`)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(1000);
     expect(plainVersion("link:../x")).toBeNull();
     expect(plainVersion("file:../x.tgz")).toBeNull();
     expect(plainVersion("https://x/y.tgz")).toBeNull();
