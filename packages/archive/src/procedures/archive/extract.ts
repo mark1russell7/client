@@ -98,7 +98,7 @@ async function extractInRoot(input: ArchiveExtractInput, settings: ArchiveSettin
       raw.push({ name: entry.name, kind: entry.kind, size: entry.size, index, ...(entry.kind === "symlink" ? { linkTarget: await readZipLink(archive, entry) } : {}) });
     }
   } else {
-    raw = (await readTarEntries(archive, settings)).map((entry) => ({ name: entry.name, kind: entry.kind, size: entry.size, linkTarget: entry.linkTarget }));
+    raw = (await readTarEntries(archive, settings)).map((entry) => ({ name: entry.name, kind: entry.kind, size: entry.size, linkTarget: entry.linkTarget ?? undefined }));
   }
 
   await mkdir(folder, { recursive: true });

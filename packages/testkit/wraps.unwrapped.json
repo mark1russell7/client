@@ -9,6 +9,86 @@
         "kind": "callback",
         "reason": "It needs the function start, which gives the promise to examine."
       }
+    },
+    "@mark1russell7/rigor-testkit/child": {
+      "childServerGroup": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method start. JSON cannot carry it."
+      },
+      "startChildServer": {
+        "kind": "object-output",
+        "reason": "The result holds an instance of the class ChildProcess, in the field `child`. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/rigor-testkit/http": {
+      "createConnectionLedger": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method now. JSON cannot carry it."
+      },
+      "nextEvent": {
+        "kind": "object-input",
+        "reason": "The input holds `events: AsyncIterable`. JSON cannot carry it."
+      },
+      "quietWithin": {
+        "kind": "object-input",
+        "reason": "The input holds `events: AsyncIterable`. JSON cannot carry it."
+      },
+      "startScriptedServer": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method close. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/rigor-testkit/process-starts": {
+      "countProcessStarts": {
+        "kind": "object-output",
+        "reason": "It wraps `node:child_process` in its own process, and it gives the live map of the counts."
+      },
+      "startsOf": {
+        "kind": "object-output",
+        "reason": "It reads the counts of its own process. The procedure testkit.processStarts.startsIn reads counts as data."
+      }
+    },
+    "@mark1russell7/rigor-testkit/rigs": {
+      "readRigSources": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `read: (source: RigSource) => Promise<string>`."
+      }
+    },
+    "@mark1russell7/rigor-testkit/stop": {
+      "stopPoint": {
+        "kind": "object-output",
+        "reason": "It stops its own process with a signal, at a step of the program of a test."
+      }
+    },
+    "@mark1russell7/rigor-testkit/test-cpu": {
+      "recordTestCpu": {
+        "kind": "callback",
+        "reason": "It needs a function in its input: `hooks.beforeEach: <ExtraContext = object>(fn: BeforeEachListener<ExtraContext>, timeout?: number | undefined) => void`."
+      }
+    },
+    "@mark1russell7/rigor-testkit/test-inputs": {
+      "traceChild": {
+        "kind": "object-output",
+        "reason": "It starts the trace of its own process, before the program of the process loads."
+      },
+      "traceChildren": {
+        "kind": "object-output",
+        "reason": "It changes the environment object of its caller. A change of a copy has no result."
+      },
+      "traceInputs": {
+        "kind": "object-output",
+        "reason": "The result holds an object with the method addFile. JSON cannot carry it."
+      }
+    },
+    "@mark1russell7/rigor-testkit/tls": {
+      "testCertificates": {
+        "kind": "object-output",
+        "reason": "The result holds private keys. A key is not an output of a procedure."
+      },
+      "trustCertificate": {
+        "kind": "object-output",
+        "reason": "It changes the authorities of its own process, and it gives a function that puts them back."
+      }
     }
   }
 }

@@ -1,8 +1,8 @@
 /**
  * The procedures of @procedures/gh as data. Importing this file registers nothing.
  *
- * Each procedure but two runs the GitHub CLI (`gh`) through `shell.run`, with an argument list and
- * no shell (roadmap R42). `gh.pr.ref` and `gh.fault.kind` are pure functions of their input. The reads declare `reads: ["network"]`. The procedures that make or change
+ * Each procedure but three runs the GitHub CLI (`gh`) through `shell.run`, with an argument list and
+ * no shell (roadmap R42). `gh.pr.ref`, `gh.call.parse` and `gh.fault.kind` are pure functions of their input. The reads declare `reads: ["network"]`. The procedures that make or change
  * something on GitHub declare `writes: ["network"]`. `gh.run.download` writes files, so it
  * declares `writes: ["fs"]`.
  *
@@ -17,6 +17,12 @@ import { ghPrView } from "./procedures/gh/pr/view.js";
 import { ghPrRef } from "./procedures/gh/pr/ref.js";
 import { ghPrChecks } from "./procedures/gh/pr/checks.js";
 import { ghPrCommits } from "./procedures/gh/pr/commits.js";
+import { ghPrVerdict } from "./procedures/gh/pr/verdict.js";
+import { ghPrStacks } from "./procedures/gh/pr/stacks.js";
+import { ghPrRestack } from "./procedures/gh/pr/restack.js";
+import { ghPrHotSpots } from "./procedures/gh/pr/hot-spots.js";
+import { ghCallParse } from "./procedures/gh/call/parse.js";
+import { ghRunSkips } from "./procedures/gh/run/skips.js";
 import { PULL_COMMITS_MAX } from "./states.js";
 import { ghPrCreate } from "./procedures/gh/pr/create.js";
 import { ghPrMergeable } from "./procedures/gh/pr/mergeable.js";
@@ -153,9 +159,38 @@ const faultKind = createProcedure()
   .handler(ghFaultKind as never)
   .build() as unknown as AnyProcedure;
 
+/** The procedure `gh.call.parse`. It reads the words of a command and does not run it, so it declares no call of shell.run. */
+const callParse = createProcedure()
+  .path(["gh", "call", "parse"])
+  .input(z.object({ words: z.array(z.string()).min(1).describe("The words after gh. The first one is api") }))
+  .output(
+    z.object({
+      endpoint: z.string().optional().describe("The endpoint as it is in the words"),
+      method: z.string().describe("The method that gh sends: the method of the words, else POST with a field or an input, else GET"),
+      fields: z
+        .array(
+          z.object({
+            flag: z.string().describe("The flag of the field: -f, -F, --raw-field or --field"),
+            name: z.string().describe("The name, or an empty text for a field with no ="),
+            value: z.string().describe("The value"),
+            word: z.number().describe("The position of the word with the value: api is word 1"),
+          }),
+        )
+        .describe("The fields of the call"),
+      input: z.string().optional().describe("The value of --input: a file, or - for stdin"),
+    }),
+  )
+  .meta({ description: "Read the endpoint, the method and the fields from the words of a gh api command, and do not run it", args: [], shorts: {}, output: "json", effects: PURE })
+  .handler(ghCallParse as never)
+  .build() as unknown as AnyProcedure;
+
+const pullText = z.string().min(1).describe("The number, the branch or the URL of the pull request");
+const argv = z.array(z.string());
+
 const procedures: AnyProcedure[] = [
   prRef,
   faultKind,
+  callParse,
   gh(
     ["gh", "pr", "list"],
     "The pull requests of a repository",
@@ -201,6 +236,104 @@ const procedures: AnyProcedure[] = [
     READS,
     ghPrCommits,
     ["pr"],
+  ),
+  gh(
+    ["gh", "pr", "verdict"],
+    "The verdict of the checks of a pull request. Only the newest run of each workflow counts, so a cancelled run with a later green run is not red",
+    z.object({ ...common, pr: pullText }),
+    z.object({
+      pr: z.number().describe("The number of the pull request"),
+      head: z.string().describe("The head commit that the checks belong to"),
+      verdict: z.enum(["passed", "failed", "pending", "no-read", "none"]).describe("no-read: a check has a state that the reader does not know. none: the head has no check"),
+      failed: z.array(z.string()).describe("The names of the newest checks that failed"),
+      pending: z.array(z.string()).describe("The names of the newest checks that are not complete"),
+      unread: z.number().describe("The count of the checks that the reader does not know"),
+      superseded: z.number().describe("The count of the checks of an older run of the same workflow"),
+      cancelledCopies: z.number().describe("The count of the cancelled checks in superseded"),
+    }),
+    READS,
+    ghPrVerdict,
+    ["pr"],
+  ),
+  gh(
+    ["gh", "pr", "stacks"],
+    "The open pull requests as stacks. The base of a child is the branch of its parent",
+    z.object(common),
+    z.object({
+      items: z
+        .array(
+          z.object({
+            pr: z.number().describe("The number of the pull request"),
+            branch: z.string().describe("The head branch"),
+            base: z.string().describe("The base branch"),
+            title: z.string().describe("The title"),
+            draft: z.boolean().describe("True for a draft"),
+            depth: z.number().describe("1 for a pull request that is no child, 2 for its child"),
+            parent: z.number().optional().describe("The number of the parent (absent at depth 1)"),
+          }),
+        )
+        .describe("Each open pull request, a parent before its children"),
+      deepest: z.number().describe("The largest depth, or 0 with no open pull request"),
+    }),
+    READS,
+    ghPrStacks,
+  ),
+  gh(
+    ["gh", "pr", "restack"],
+    "Plan the steps that move the children of a pull request to its base. It gives the arguments of gh and git, and it runs none of them",
+    z.object({ ...common, pr: pullText }),
+    z.object({
+      parent: z
+        .object({
+          pr: z.number().describe("The number of the parent"),
+          state: z.string().describe("OPEN, MERGED or CLOSED"),
+          branch: z.string().describe("The head branch of the parent"),
+          base: z.string().describe("The base branch of the parent"),
+          head: z.string().describe("The head commit of the parent. The rebase of a child starts there"),
+        })
+        .describe("The parent"),
+      steps: z
+        .array(
+          z.object({
+            pr: z.number().describe("The number of the child"),
+            branch: z.string().describe("The head branch of the child"),
+            move: argv.describe("The arguments of gh that change the base of the child"),
+            rebase: argv.nullable().describe("The arguments of git for the rebase (null when the parent did not merge)"),
+            push: argv.nullable().describe("The arguments of git for the push after the rebase (null when the parent did not merge)"),
+          }),
+        )
+        .describe("One step for each open child"),
+    }),
+    READS,
+    ghPrRestack,
+    ["pr"],
+  ),
+  gh(
+    ["gh", "pr", "hot-spots"],
+    "The files that the most merged pull requests changed in a window. Such a file causes the most merge conflicts",
+    z.object({
+      ...common,
+      since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").optional().describe("The first day of the window (default: 7 days before now)"),
+      base: z.string().optional().describe("Only the pull requests into this branch"),
+      top: z.number().int().min(1).max(1000).optional().describe("The most rows (default 20)"),
+      limit: z.number().int().min(0).optional().describe("The count above which a file is a hot spot (default 15)"),
+    }),
+    z.object({
+      since: z.string().describe("The first day of the window"),
+      pulls: z.number().describe("The count of the merged pull requests of the window"),
+      rows: z
+        .array(
+          z.object({
+            file: z.string().describe("The path of the file"),
+            prs: z.number().describe("The count of the pull requests that changed the file"),
+            over: z.boolean().describe("True when the count is more than the limit"),
+          }),
+        )
+        .describe("The files, the most pull requests first"),
+      cut: z.array(z.number()).describe("The pull requests with 100 files or more: gh gives only the first 100"),
+    }),
+    READS,
+    ghPrHotSpots,
   ),
   gh(
     ["gh", "pr", "create"],
@@ -427,6 +560,34 @@ const procedures: AnyProcedure[] = [
     READS,
     ghRunTests,
     ["run"],
+  ),
+  gh(
+    ["gh", "run", "skips"],
+    "The green runs of a workflow with a skipped job. A condition that is always false hides behind such a run",
+    z.object({
+      ...common,
+      workflow: z.string().min(1).describe("The workflow: its file name, its name or its id"),
+      branch: z.string().optional().describe("Only the runs of this branch"),
+      limit: z.number().int().min(1).max(100).optional().describe("The most green runs (default 20). Each run costs one request"),
+    }),
+    z.object({
+      runs: z.number().describe("The count of the green runs that the call read"),
+      skips: z
+        .array(
+          z.object({
+            run: z.number().describe("The id of the run"),
+            createdAt: z.string().describe("The time of the run, in ISO 8601"),
+            event: z.string().describe("The event that started the run"),
+            skipped: z.array(z.string()).describe("The names of the skipped jobs, without the gate summary jobs"),
+            noneRan: z.boolean().describe("True when no job of the run ended with success, without the gate summary jobs"),
+          }),
+        )
+        .describe("The green runs with a skipped job, the newest run first"),
+      streak: z.number().describe("The most of these runs in a row"),
+    }),
+    READS,
+    ghRunSkips,
+    ["workflow"],
   ),
   gh(
     ["gh", "run", "merged"],

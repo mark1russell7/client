@@ -122,7 +122,7 @@ function closedPort(): Promise<number> {
     const probe = createTcpServer();
     probe.listen(0, "127.0.0.1", () => {
       const { port } = probe.address() as AddressInfo;
-      // test-ports: the test needs a refused connection, so no server gets this port
+      // The test needs a refused connection, so no server gets this port.
       probe.close(() => resolve(port));
     });
   });

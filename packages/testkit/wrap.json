@@ -10,5 +10,248 @@
       "reads": [],
       "writes": []
     }
-  }
+  },
+  "entries": [
+    {
+      "entry": "./behavior",
+      "namespace": [
+        "testkit",
+        "behavior"
+      ],
+      "manifest": "src/manifests/behavior.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "behaviorCheck": {
+            "signature": 0,
+            "effects": {
+              "reads": [],
+              "writes": []
+            }
+          },
+          "behaviorDigest": {
+            "signature": 0,
+            "effects": {
+              "reads": [],
+              "writes": []
+            }
+          },
+          "behaviorDraws": {
+            "signature": 0,
+            "effects": {
+              "reads": [],
+              "writes": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "entry": "./child",
+      "namespace": [
+        "testkit",
+        "child"
+      ],
+      "manifest": "src/manifests/child.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./http",
+      "namespace": [
+        "testkit",
+        "http"
+      ],
+      "manifest": "src/manifests/http.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./outcome-pins",
+      "namespace": [
+        "testkit",
+        "outcomePins"
+      ],
+      "manifest": "src/manifests/outcome-pins.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./process-starts",
+      "namespace": [
+        "testkit",
+        "processStarts"
+      ],
+      "manifest": "src/manifests/process-starts.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "countProcessStarts": {
+            "exempt": "It wraps `node:child_process` in its own process, and it gives the live map of the counts."
+          },
+          "startsOf": {
+            "exempt": "It reads the counts of its own process. The procedure testkit.processStarts.startsIn reads counts as data."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./rigs",
+      "namespace": [
+        "testkit",
+        "rigs"
+      ],
+      "manifest": "src/manifests/rigs.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./stop",
+      "namespace": [
+        "testkit",
+        "stop"
+      ],
+      "manifest": "src/manifests/stop.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "countStops": {
+            "effects": {
+              "reads": [
+                "fs",
+                "env"
+              ],
+              "writes": [
+                "process",
+                "fs"
+              ]
+            }
+          },
+          "runToStop": {
+            "effects": {
+              "reads": [
+                "fs",
+                "env",
+                "clock"
+              ],
+              "writes": [
+                "process",
+                "fs"
+              ]
+            }
+          },
+          "stopPoint": {
+            "exempt": "It stops its own process with a signal, at a step of the program of a test."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./test-cpu",
+      "namespace": [
+        "testkit",
+        "testCpu"
+      ],
+      "manifest": "src/manifests/test-cpu.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./test-inputs",
+      "namespace": [
+        "testkit",
+        "testInputs"
+      ],
+      "manifest": "src/manifests/test-inputs.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "traceChild": {
+            "exempt": "It starts the trace of its own process, before the program of the process loads."
+          },
+          "traceChildren": {
+            "exempt": "It changes the environment object of its caller. A change of a copy has no result."
+          },
+          "writeTestInputs": {
+            "effects": {
+              "reads": [
+                "process"
+              ],
+              "writes": [
+                "fs"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "entry": "./test-plan",
+      "namespace": [
+        "testkit",
+        "testPlan"
+      ],
+      "manifest": "src/manifests/test-plan.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        }
+      }
+    },
+    {
+      "entry": "./tls",
+      "namespace": [
+        "testkit",
+        "tls"
+      ],
+      "manifest": "src/manifests/tls.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "testCertificates": {
+            "exempt": "The result holds private keys. A key is not an output of a procedure."
+          },
+          "trustCertificate": {
+            "exempt": "It changes the authorities of its own process, and it gives a function that puts them back."
+          }
+        }
+      }
+    }
+  ]
 }

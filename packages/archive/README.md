@@ -85,13 +85,15 @@ const registry = createRegistry(createArchiveModule({ maxBytes: 100 * 1024 * 102
 ```
 
 - The extract adds the declared sizes before it writes a file. An archive over a limit gives `TOO_LARGE` and changes nothing.
+- The limit of bytes of a tar also counts its extended headers, which hold long names.
 - The list of a tar archive stops at the limits, so a small compressed file with a very large content stops early.
 - A zip entry that gives more bytes than it declares stops the extract (a zip bomb). The extract also examines the size and the CRC-32 of each zip entry.
 - A damaged entry stops the extract. The files before it stay, and the extract removes the part of the damaged file.
 
 ## The formats
 
-- Tar and tar.gz use `tar` (node-tar), the tar library of npm. The archives are portable: they have no user and no group.
+- The list of a tar or tar.gz archive is `listTarEntries` of `@mark1russell7/files/archive`. It refuses an archive that two tar programs read in two ways, for example a link with a size.
+- `tar` (node-tar), the tar library of npm, extracts and makes a tar. The archives are portable: they have no user and no group.
 - Zip uses `node:zlib`, with the reader and the writer of this package. The reader gets the attributes of each entry, so it can see a symbolic link. A zip library that decodes in memory does not give them.
 - The zip reader takes stored and deflated entries, UTF-8 names and the zip64 fields. It refuses an encrypted entry, another method and an archive on more disks.
 - The zip writer deflates a file when that makes it smaller. It writes no zip64 fields, so it refuses more than 65535 entries and an archive of 4 GiB or more.

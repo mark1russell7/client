@@ -16,6 +16,7 @@ import { retry, type Backoff } from "@mark1russell7/service";
 import type { Clock } from "@mark1russell7/service/clock";
 import { numberOf, textOf } from "@mark1russell7/optional/read";
 import { logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
+import { ghApiArgs, ghApiMethod } from "./api-words.js";
 import { describeGh } from "./calls.js";
 import { commandFault, ReadFaultError, type ReadFault, type ReadFaultKind } from "./read-fault.js";
 
@@ -68,8 +69,8 @@ export function faultOfError(error: unknown): ReadFault | null {
 /** The second words of the commands of gh that only read. */
 const READ_WORDS: ReadonlySet<string> = new Set(["list", "view", "status", "checks", "diff"]);
 
-/** A body from a file (`--input`), or a flag with its value in the same word, for example `-XPOST` or `--method=POST`. */
-const UNKNOWN_FLAG = /^(?:-[A-Za-z].|--(?:method|field|raw-field)=|--input(?:=|$))/;
+/** Some short flags in one word, for example `-iXPOST`. `ghApiArgs` does not read the flags after the first one. */
+const FLAG_GROUP = /^-[^-XHfFqtp]./;
 
 /**
  * This function tells if a call of gh only reads, from its arguments. It is true for a GET of the API, for a GraphQL query with no
@@ -77,11 +78,11 @@ const UNKNOWN_FLAG = /^(?:-[A-Za-z].|--(?:method|field|raw-field)=|--input(?:=|$
  */
 export function isReadCall(args: readonly string[]): boolean {
   if (args[0] !== "api") return args[0] === "search" || READ_WORDS.has(args[1] ?? "");
-  if (args.some((arg) => UNKNOWN_FLAG.test(arg))) return false;
-  const { attributes } = describeGh(args);
-  if (attributes["url.template"] !== "/graphql") return attributes["http.request.method"] === "GET";
-  const query = args.find((arg) => arg.startsWith("query="));
-  return query !== undefined && !query.startsWith("query=@") && !/\bmutation\b/.test(query);
+  const call = ghApiArgs(args);
+  if (call.endpoint === undefined || call.input !== undefined || args.some((arg) => FLAG_GROUP.test(arg))) return false;
+  if (!/(?:^|\/)graphql$/.test(call.endpoint)) return ghApiMethod(call) === "GET";
+  const queries = call.fields.filter((field) => field.name === "query");
+  return queries.length === 1 && queries.every(({ value }) => !value.startsWith("@") && !/\bmutation\b/.test(value));
 }
 
 /** The options of `retryRead`. */

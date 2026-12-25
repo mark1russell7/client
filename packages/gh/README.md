@@ -20,6 +20,10 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.fault.kind` | Tell why a `gh` or `git` command did not read from GitHub, and if GitHub is away: code, stdout, stderr. It does not run `gh` | none |
 | `gh.pr.checks` | The checks of a pull request | reads |
 | `gh.pr.commits` | The newest commits of a pull request, with the count of parents and the committer time of each one | reads |
+| `gh.pr.verdict` | The result of the checks of a pull request as one word, from the newest run of each check: pr | reads |
+| `gh.pr.stacks` | The open pull requests with their depth and their parent in a stack: repo | reads |
+| `gh.pr.restack` | The plan for the children of a pull request: the new base, the rebase and the push of each one. It runs no step | reads |
+| `gh.pr.hot-spots` | The files that the most merged pull requests change: since, base, limit, top | reads |
 | `gh.pr.create` | Open a pull request | writes |
 | `gh.pr.mergeable` | The mergeable state of a pull request, read again until GitHub has it: pr, reads, waitMs | reads |
 | `gh.commit.pulls` | The pull requests of a commit, read again until GitHub lists one: sha, reads, waitMs | reads |
@@ -31,6 +35,7 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.run.waiting` | The runs of a workflow that wait and that a merge can cancel, with the reason to hold the merge: repo, workflow | reads |
 | `gh.run.tests` | The time of each test file of a run, from the logs of its jobs: run, name | reads |
 | `gh.run.merged` | The open runs that test a commit of a merged pull request: pr | reads |
+| `gh.run.skips` | The green runs of a workflow that skipped a job, and the longest streak: workflow, branch, limit | reads |
 | `gh.workflow.run` | Start a workflow run: workflow, ref, inputs | writes |
 | `gh.release.list` | The releases of a repository | reads |
 | `gh.release.view` | The release of a tag, or the latest release | reads |
@@ -38,6 +43,7 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.issue.view` | One issue, with its comments | reads |
 | `gh.issue.create` | Open an issue | writes |
 | `gh.issue.comment` | Add a comment to an issue or a pull request | writes |
+| `gh.call.parse` | The endpoint, the method and the fields of the words of a `gh api` command. It does not run `gh` | none |
 | `gh.api` | Send a request to the GitHub API: endpoint, method, fields, body, paginate | writes, destructive |
 
 - A read declares `reads: ["network"]` and changes nothing. A write declares `writes: ["network"]`. It makes something new, so it is not destructive, and a second call makes a second one.
@@ -341,6 +347,7 @@ The entry `@procedures/gh/states` reads the states of many pull requests or file
 
 - `pullStatesQuery(pulls)` gives the text of a query and the key of each alias. One query reads many repositories.
 - `pullStatesOf(answer, keys)` gives `merged`, `open`, `closed` or `missing` for each pull request. With no data in the answer, each state is `null`.
+- `pullFieldsQuery(pulls, fields)` asks for the fields that you name, with the same aliases. `isPullRef(pull)` tells if GitHub can have such a pull request.
 - `pullCommitsQuery(pulls, last)` and `pullCommitsOf(answer, keys)` read the newest commits of each pull request: the id, the count of parents, the committer time and the author.
 - `readPullCommits(pulls, send, last)` does the two steps in batches. `send` is your transport: it sends one query and gives the parsed answer.
 - `newestCommit(commits, { merges: false })` gives the commit with the latest committer time that is not a merge commit.
@@ -380,6 +387,32 @@ const pushed = firstOutput(jobLogLines(log), /^Pushed (\S+)/)?.match[1];
 ```
 
 The procedure `gh.run.log` reads the log of a job through `gh` and gives the same output lines. `gh.run.view` gives the ids of the jobs.
+
+### The checks, the stacks and the runs as data
+
+These entries hold the rules of the procedures above. They have pure functions only: a caller gives them the JSON of `gh` or of the API.
+
+| Entry | What it gives |
+|---|---|
+| `@procedures/gh/checks` | `checkVerdict` gives one word for a list of checks. `latestChecks` removes the older runs of the same check. `effectiveRollupState` gives the state of a head from its GraphQL rollup. |
+| `@procedures/gh/stack` | `stackTrees` puts the open pull requests in trees. `retargetPlan` gives the steps for the children of a parent. `openPrListArgs` and `parentViewArgs` give the arguments of `gh`. |
+| `@procedures/gh/green-skips` | `greenSkipOf` finds the skipped jobs of a green run. `countGreenSkips` and `longestSkipStreak` count them over many runs. |
+| `@procedures/gh/hot-spots` | `rankHotSpots` ranks the files that many pull requests change. `prCommitsOf` reads the log of git in `PR_LOG_FORMAT`. |
+| `@procedures/gh/run-reads` | `runRead` gives the REST path of a `gh run list` or a `gh run view`. `readRuns` gives the answer in the form of `gh --json`. |
+| `@procedures/gh/rate-hold` | `rateHold` holds the reads of a process after a refusal for the rate, and sends them again. |
+| `@procedures/gh/api-words` | `ghApiArgs` and `ghApiMethod` read the words of a `gh api` command, for a guard that decides about it. |
+
+```typescript
+const { verdict, failed, pending } = await client.exec(["gh", "pr", "verdict"], { repo: "owner/name", pr: "42" });
+const { steps } = await client.exec(["gh", "pr", "restack"], { repo: "owner/name", pr: "42" });
+```
+
+- GitHub keeps the cancelled run of a check next to its new run. `gh.pr.verdict` reads only the newest run of each check, so an old cancelled run is no failure.
+- The plan of `gh.pr.restack` has a rebase only after the merge of the parent. Before that, the old commits of the parent are still in the branch.
+- `gh.pr.hot-spots` reads at most 500 pull requests, and more is an error. GitHub gives 100 files for each pull request. The field `cut` names each one that can have more.
+- A green run can have a skipped job, because GitHub counts a skipped job as a success. `gh.run.skips` finds these runs, with one read of the jobs for each run.
+- `runRead` gives `null` for each option that REST does not have. The caller then uses `gh`.
+- `rateHold` waits at most 75 minutes in total. Then the caller gets the refusal. The option `budgetMs` changes this limit.
 
 ## Use
 

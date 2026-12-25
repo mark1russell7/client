@@ -106,8 +106,27 @@ function checkNumbers(pulls: readonly PullRef[]): void {
 
 /** This function gives the query of the states of some pull requests. A number that is not a whole number of 1 or more is refused. */
 export function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery {
+  return pullFieldsQuery(pulls, "state");
+}
+
+/** The largest number that a GraphQL integer holds. */
+const GRAPHQL_INT_MAX = 0x7fffffff;
+
+/**
+ * This function tells if GitHub can have the pull request: the repository is `owner/name`, and a GraphQL integer holds the number.
+ * One bad ref stops the whole query of a batch, so a caller that finds refs in a text filters them with this function first.
+ */
+export function isPullRef(pull: PullRef): boolean {
+  return /^[^/\s]+\/[^/\s]+$/.test(pull.repo) && Number.isSafeInteger(pull.number) && pull.number >= 1 && pull.number <= GRAPHQL_INT_MAX;
+}
+
+/**
+ * This function gives the query of some fields of each pull request, for example `state title`. `fields` is the text of a GraphQL
+ * selection, so it comes from the code of the caller, not from an input. `pullStatesOf` reads the field `state` of the answer.
+ */
+export function pullFieldsQuery(pulls: readonly PullRef[], fields: string): StatesQuery {
   checkNumbers(pulls);
-  return aliasQuery(pulls, "p", (p) => `pullRequest(number: ${p.number}) { state }`, pullKey);
+  return aliasQuery(pulls, "p", (p) => `pullRequest(number: ${p.number}) { ${fields} }`, pullKey);
 }
 
 /** The most commits that GitHub gives for one pull request in one query. */

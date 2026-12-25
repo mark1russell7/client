@@ -45,6 +45,8 @@ GhApiFieldValue: dist/types.d.ts#GhApiFieldValue
 GhApiInput: dist/types.d.ts#GhApiInput
 GhApiMethod: dist/types.d.ts#GhApiMethod
 GhApiOutput: dist/types.d.ts#GhApiOutput
+GhCallParseInput: dist/types.d.ts#GhCallParseInput
+GhCallParseOutput: dist/types.d.ts#GhCallParseOutput
 GhCommitPullsInput: dist/types.d.ts#GhCommitPullsInput
 GhCommitPullsOutput: dist/types.d.ts#GhCommitPullsOutput
 GhCommonInput: dist/types.d.ts#GhCommonInput
@@ -69,12 +71,21 @@ GhPrCommitsInput: dist/types.d.ts#GhPrCommitsInput
 GhPrCommitsOutput: dist/types.d.ts#GhPrCommitsOutput
 GhPrCreateInput: dist/types.d.ts#GhPrCreateInput
 GhPrCreateOutput: dist/types.d.ts#GhPrCreateOutput
+GhPrHotSpotsInput: dist/types.d.ts#GhPrHotSpotsInput
+GhPrHotSpotsOutput: dist/types.d.ts#GhPrHotSpotsOutput
 GhPrListInput: dist/types.d.ts#GhPrListInput
 GhPrListOutput: dist/types.d.ts#GhPrListOutput
 GhPrMergeableInput: dist/types.d.ts#GhPrMergeableInput
 GhPrMergeableOutput: dist/types.d.ts#GhPrMergeableOutput
 GhPrRefInput: dist/types.d.ts#GhPrRefInput
 GhPrRefOutput: dist/types.d.ts#GhPrRefOutput
+GhPrRestackInput: dist/types.d.ts#GhPrRestackInput
+GhPrRestackOutput: dist/types.d.ts#GhPrRestackOutput
+GhPrStackItem: dist/types.d.ts#GhPrStackItem
+GhPrStacksInput: dist/types.d.ts#GhPrStacksInput
+GhPrStacksOutput: dist/types.d.ts#GhPrStacksOutput
+GhPrVerdictInput: dist/types.d.ts#GhPrVerdictInput
+GhPrVerdictOutput: dist/types.d.ts#GhPrVerdictOutput
 GhPrViewInput: dist/types.d.ts#GhPrViewInput
 GhPrViewOutput: dist/types.d.ts#GhPrViewOutput
 GhReleaseListInput: dist/types.d.ts#GhReleaseListInput
@@ -93,6 +104,8 @@ GhRunMergedInput: dist/types.d.ts#GhRunMergedInput
 GhRunMergedOutput: dist/types.d.ts#GhRunMergedOutput
 GhRunRerunInput: dist/types.d.ts#GhRunRerunInput
 GhRunRerunOutput: dist/types.d.ts#GhRunRerunOutput
+GhRunSkipsInput: dist/types.d.ts#GhRunSkipsInput
+GhRunSkipsOutput: dist/types.d.ts#GhRunSkipsOutput
 GhRunTestFile: dist/types.d.ts#GhRunTestFile
 GhRunTestJob: dist/types.d.ts#GhRunTestJob
 GhRunTestsInput: dist/types.d.ts#GhRunTestsInput
@@ -187,6 +200,7 @@ httpTransport: dist/rest.d.ts#httpTransport
 inBatches: dist/states.d.ts#inBatches
 installationTokenGood: dist/app-token.d.ts#installationTokenGood
 installationTokenRequest: dist/app-token.d.ts#installationTokenRequest
+isPullRef: dist/states.d.ts#isPullRef
 isRateRefusal: dist/rest.d.ts#isRateRefusal
 isReadCall: dist/retry.d.ts#isReadCall
 jobLogGroups: dist/job-log.d.ts#jobLogGroups
@@ -201,6 +215,7 @@ outputLines: dist/job-log.d.ts#outputLines
 parsePullRef: dist/pull-ref.d.ts#parsePullRef
 pullCommitsOf: dist/states.d.ts#pullCommitsOf
 pullCommitsQuery: dist/states.d.ts#pullCommitsQuery
+pullFieldsQuery: dist/states.d.ts#pullFieldsQuery
 pullKey: dist/states.d.ts#pullKey
 pullStatesOf: dist/states.d.ts#pullStatesOf
 pullStatesQuery: dist/states.d.ts#pullStatesQuery
@@ -250,9 +265,11 @@ fileKey: dist/states.d.ts#fileKey
 fileStatesOf: dist/states.d.ts#fileStatesOf
 fileStatesQuery: dist/states.d.ts#fileStatesQuery
 inBatches: dist/states.d.ts#inBatches
+isPullRef: dist/states.d.ts#isPullRef
 newestCommit: dist/states.d.ts#newestCommit
 pullCommitsOf: dist/states.d.ts#pullCommitsOf
 pullCommitsQuery: dist/states.d.ts#pullCommitsQuery
+pullFieldsQuery: dist/states.d.ts#pullFieldsQuery
 pullKey: dist/states.d.ts#pullKey
 pullStatesOf: dist/states.d.ts#pullStatesOf
 pullStatesQuery: dist/states.d.ts#pullStatesQuery
@@ -402,6 +419,98 @@ GraphqlMeterOptions: dist/graphql-meter.d.ts#GraphqlMeterOptions
 GraphqlMeterStats: dist/graphql-meter.d.ts#GraphqlMeterStats
 createGraphqlMeter: dist/graphql-meter.d.ts#createGraphqlMeter
 
+## ./checks (dist/checks.d.ts): names
+
+CheckVerdict: dist/checks.d.ts#CheckVerdict
+CheckVerdictWord: dist/checks.d.ts#CheckVerdictWord
+ROLLUP_SELECTION: dist/checks.d.ts#ROLLUP_SELECTION
+RollupCheck: dist/checks.d.ts#RollupCheck
+RollupContext: dist/checks.d.ts#RollupContext
+StateRollup: dist/checks.d.ts#StateRollup
+checkName: dist/checks.d.ts#checkName
+checkVerdict: dist/checks.d.ts#checkVerdict
+effectiveRollupState: dist/checks.d.ts#effectiveRollupState
+latestChecks: dist/checks.d.ts#latestChecks
+newestResults: dist/checks.d.ts#newestResults
+newestState: dist/checks.d.ts#newestState
+rollupState: dist/checks.d.ts#rollupState
+
+## ./stack (dist/stack.d.ts): names
+
+ChildStep: dist/stack.d.ts#ChildStep
+PARENT_FIELDS: dist/stack.d.ts#PARENT_FIELDS
+ParentPr: dist/stack.d.ts#ParentPr
+STACK_FIELDS: dist/stack.d.ts#STACK_FIELDS
+STACK_READ_LIMIT: dist/stack.d.ts#STACK_READ_LIMIT
+StackNode: dist/stack.d.ts#StackNode
+StackRow: dist/stack.d.ts#StackRow
+childBody: dist/stack.d.ts#childBody
+childCreateArgs: dist/stack.d.ts#childCreateArgs
+childrenOf: dist/stack.d.ts#childrenOf
+commandText: dist/stack.d.ts#commandText
+moveBaseArgs: dist/stack.d.ts#moveBaseArgs
+openPrListArgs: dist/stack.d.ts#openPrListArgs
+parentLine: dist/stack.d.ts#parentLine
+parentOf: dist/stack.d.ts#parentOf
+parentViewArgs: dist/stack.d.ts#parentViewArgs
+parseOpenPrs: dist/stack.d.ts#parseOpenPrs
+parseParent: dist/stack.d.ts#parseParent
+retargetPlan: dist/stack.d.ts#retargetPlan
+stackDepth: dist/stack.d.ts#stackDepth
+stackLines: dist/stack.d.ts#stackLines
+stackTrees: dist/stack.d.ts#stackTrees
+
+## ./api-words (dist/api-words.d.ts): names
+
+GhApiArgs: dist/api-words.d.ts#GhApiArgs
+GhApiField: dist/api-words.d.ts#GhApiField
+ghApiArgs: dist/api-words.d.ts#ghApiArgs
+ghApiMethod: dist/api-words.d.ts#ghApiMethod
+
+## ./green-skips (dist/green-skips.d.ts): names
+
+GreenSkip: dist/green-skips.d.ts#GreenSkip
+SkipCount: dist/green-skips.d.ts#SkipCount
+SkipJob: dist/green-skips.d.ts#SkipJob
+SkipRow: dist/green-skips.d.ts#SkipRow
+SkipRun: dist/green-skips.d.ts#SkipRun
+WorkflowCase: dist/green-skips.d.ts#WorkflowCase
+WorkflowFacts: dist/green-skips.d.ts#WorkflowFacts
+countGreenSkips: dist/green-skips.d.ts#countGreenSkips
+greenSkipOf: dist/green-skips.d.ts#greenSkipOf
+isGateJob: dist/green-skips.d.ts#isGateJob
+longestSkipStreak: dist/green-skips.d.ts#longestSkipStreak
+skipSummaryText: dist/green-skips.d.ts#skipSummaryText
+workflowFacts: dist/green-skips.d.ts#workflowFacts
+
+## ./hot-spots (dist/hot-spots.d.ts): names
+
+HOT_SPOT_DAYS: dist/hot-spots.d.ts#HOT_SPOT_DAYS
+HOT_SPOT_LIMIT: dist/hot-spots.d.ts#HOT_SPOT_LIMIT
+HotSpotRow: dist/hot-spots.d.ts#HotSpotRow
+PR_LOG_FORMAT: dist/hot-spots.d.ts#PR_LOG_FORMAT
+PrCommit: dist/hot-spots.d.ts#PrCommit
+PrConflict: dist/hot-spots.d.ts#PrConflict
+RankOptions: dist/hot-spots.d.ts#RankOptions
+conflictFilesOf: dist/hot-spots.d.ts#conflictFilesOf
+hotSpotWarnings: dist/hot-spots.d.ts#hotSpotWarnings
+prCommitsOf: dist/hot-spots.d.ts#prCommitsOf
+rankHotSpots: dist/hot-spots.d.ts#rankHotSpots
+
+## ./rate-hold (dist/rate-hold.d.ts): names
+
+HOLD_BUDGET_MS: dist/rate-hold.d.ts#HOLD_BUDGET_MS
+RateHoldOptions: dist/rate-hold.d.ts#RateHoldOptions
+rateHold: dist/rate-hold.d.ts#rateHold
+refusedForRate: dist/rate-hold.d.ts#refusedForRate
+
+## ./run-reads (dist/run-reads.d.ts): names
+
+RunGet: dist/run-reads.d.ts#RunGet
+RunRead: dist/run-reads.d.ts#RunRead
+readRuns: dist/run-reads.d.ts#readRuns
+runRead: dist/run-reads.d.ts#runRead
+
 ## ./app-token/node (dist/app-token-node.d.ts): names
 
 APP_JWT_MAX_SECONDS: dist/app-token-node.d.ts#APP_JWT_MAX_SECONDS
@@ -422,6 +531,28 @@ ghModule: dist/module.d.ts#ghModule
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
 
 ## Declarations
+
+### dist/api-words.d.ts#GhApiArgs
+export interface GhApiArgs {
+    readonly endpoint: string | undefined;
+    readonly method: string | undefined;
+    readonly fields: readonly GhApiField[];
+    readonly input: string | undefined;
+}
+
+### dist/api-words.d.ts#GhApiField
+export interface GhApiField {
+    readonly flag: string;
+    readonly name: string;
+    readonly value: string;
+    readonly word: number;
+}
+
+### dist/api-words.d.ts#ghApiArgs
+export declare function ghApiArgs(args: readonly string[]): GhApiArgs;
+
+### dist/api-words.d.ts#ghApiMethod
+export declare function ghApiMethod(call: GhApiArgs): string;
 
 ### dist/app-token-node.d.ts#APP_JWT_MAX_SECONDS
 export declare const APP_JWT_MAX_SECONDS = 600;
@@ -718,6 +849,77 @@ export declare function outsideCalls(names: OutsideCallNames): OutsideCalls;
 ### dist/calls.d.ts#urlTemplate
 export declare function urlTemplate(path: string): string;
 
+### dist/checks.d.ts#CheckVerdict
+export interface CheckVerdict {
+    readonly verdict: CheckVerdictWord;
+    readonly failed: readonly string[];
+    readonly pending: readonly string[];
+    readonly unread: number;
+    readonly superseded: number;
+    readonly cancelledCopies: number;
+}
+
+### dist/checks.d.ts#CheckVerdictWord
+export type CheckVerdictWord = "passed" | "failed" | "pending" | "no-read" | "none";
+
+### dist/checks.d.ts#ROLLUP_SELECTION
+export declare const ROLLUP_SELECTION: string;
+
+### dist/checks.d.ts#RollupCheck
+export interface RollupCheck {
+    readonly __typename?: string;
+    readonly workflowName?: string;
+    readonly detailsUrl?: string;
+    readonly startedAt?: string;
+    readonly [field: string]: unknown;
+}
+
+### dist/checks.d.ts#RollupContext
+export interface RollupContext {
+    name?: string;
+    conclusion?: string | null;
+    startedAt?: string | null;
+    context?: string;
+    state?: string;
+    createdAt?: string | null;
+}
+
+### dist/checks.d.ts#StateRollup
+export interface StateRollup {
+    state: string;
+    contexts: {
+        totalCount?: number;
+        nodes: RollupContext[];
+    };
+}
+
+### dist/checks.d.ts#checkName
+export declare function checkName(c: RollupCheck): string;
+
+### dist/checks.d.ts#checkVerdict
+export declare function checkVerdict(rollup: unknown): CheckVerdict;
+
+### dist/checks.d.ts#effectiveRollupState
+export declare function effectiveRollupState(roll: StateRollup | null | undefined): string | null;
+
+### dist/checks.d.ts#latestChecks
+export declare function latestChecks<C extends RollupCheck>(checks: readonly C[]): C[];
+
+### dist/checks.d.ts#newestResults
+export declare function newestResults<C extends RollupCheck>(checks: readonly C[]): C[];
+
+### dist/checks.d.ts#newestState
+export declare function newestState(contexts: readonly RollupContext[]): {
+    state: string;
+    failed: string[];
+};
+
+### dist/checks.d.ts#rollupState
+export declare function rollupState(roll: StateRollup | null | undefined): {
+    state: string;
+    failed: string[];
+};
+
 ### dist/conditional-get-node.d.ts#FileCountSinkOptions
 export interface FileCountSinkOptions {
     readonly maxBytes?: number | undefined;
@@ -982,6 +1184,155 @@ export interface GraphqlMeterStats {
 ### dist/graphql-meter.d.ts#createGraphqlMeter
 export declare function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter;
 
+### dist/green-skips.d.ts#GreenSkip
+export interface GreenSkip {
+    readonly skipped: readonly string[];
+    readonly noneRan: boolean;
+}
+
+### dist/green-skips.d.ts#SkipCount
+export interface SkipCount {
+    readonly rows: readonly SkipRow[];
+    readonly workflows: number;
+    readonly gates: number;
+    readonly cannotSkip: number;
+    readonly repos: readonly string[];
+    readonly skippedRuns: number;
+    readonly noneRanRuns: number;
+    readonly bySharedWorkflow: Readonly<Record<string, number>>;
+    readonly silent: number;
+    readonly windowGates: readonly string[];
+}
+
+### dist/green-skips.d.ts#SkipJob
+export interface SkipJob {
+    readonly name: string;
+    readonly conclusion: string | null;
+}
+
+### dist/green-skips.d.ts#SkipRow
+export interface SkipRow {
+    readonly repo: string;
+    readonly path: string;
+    readonly greenRuns: number;
+    readonly jobsRead: number;
+    readonly greenSkips: number;
+    readonly streak: number;
+    readonly noneRan: number;
+    readonly jobs: readonly string[];
+    readonly firstAt: string;
+    readonly lastAt: string;
+    readonly shared: readonly string[];
+    readonly writesSummary: boolean;
+}
+
+### dist/green-skips.d.ts#SkipRun
+export interface SkipRun {
+    readonly id: number;
+    readonly conclusion: string | null;
+    readonly createdAt: string;
+    readonly event: string;
+}
+
+### dist/green-skips.d.ts#WorkflowCase
+export interface WorkflowCase {
+    readonly repo: string;
+    readonly path: string;
+    readonly facts: WorkflowFacts;
+    readonly greenRuns: number;
+    readonly jobsRead: number;
+    readonly skips: readonly {
+        readonly run: SkipRun;
+        readonly skip: GreenSkip;
+    }[];
+    readonly streak?: number;
+}
+
+### dist/green-skips.d.ts#WorkflowFacts
+export interface WorkflowFacts {
+    readonly gate: boolean;
+    readonly canSkip: boolean;
+    readonly writesSummary: boolean;
+    readonly shared: readonly string[];
+    readonly windowGate: boolean;
+}
+
+### dist/green-skips.d.ts#countGreenSkips
+export declare function countGreenSkips(cases: readonly WorkflowCase[]): SkipCount;
+
+### dist/green-skips.d.ts#greenSkipOf
+export declare function greenSkipOf(run: Pick<SkipRun, "conclusion">, jobs: readonly SkipJob[]): GreenSkip | null;
+
+### dist/green-skips.d.ts#isGateJob
+export declare function isGateJob(name: string): boolean;
+
+### dist/green-skips.d.ts#longestSkipStreak
+export declare function longestSkipStreak(flags: readonly {
+    readonly createdAt: string;
+    readonly skipped: boolean;
+}[]): number;
+
+### dist/green-skips.d.ts#skipSummaryText
+export declare function skipSummaryText(skipped: readonly {
+    readonly job: string;
+    readonly reason?: string | undefined;
+}[]): string;
+
+### dist/green-skips.d.ts#workflowFacts
+export declare function workflowFacts(text: string): WorkflowFacts;
+
+### dist/hot-spots.d.ts#HOT_SPOT_DAYS
+export declare const HOT_SPOT_DAYS = 7;
+
+### dist/hot-spots.d.ts#HOT_SPOT_LIMIT
+export declare const HOT_SPOT_LIMIT = 15;
+
+### dist/hot-spots.d.ts#HotSpotRow
+export interface HotSpotRow {
+    readonly file: string;
+    readonly prs: number;
+    readonly conflicts: number;
+    readonly conflictPrs: readonly number[];
+    readonly over: boolean;
+    readonly known?: string;
+}
+
+### dist/hot-spots.d.ts#PR_LOG_FORMAT
+export declare const PR_LOG_FORMAT = "%x1e%cI%x1f%s";
+
+### dist/hot-spots.d.ts#PrCommit
+export interface PrCommit {
+    readonly pr: number;
+    readonly at: string;
+    readonly files: readonly string[];
+}
+
+### dist/hot-spots.d.ts#PrConflict
+export interface PrConflict {
+    readonly pr: number;
+    readonly files: readonly string[];
+}
+
+### dist/hot-spots.d.ts#RankOptions
+export interface RankOptions {
+    readonly top?: number | undefined;
+    readonly limit?: number | undefined;
+    readonly known?: Readonly<Record<string, string>> | undefined;
+    readonly skip?: ((file: string) => boolean) | undefined;
+}
+
+### dist/hot-spots.d.ts#conflictFilesOf
+export declare function conflictFilesOf(output: string): string[];
+
+### dist/hot-spots.d.ts#hotSpotWarnings
+export declare function hotSpotWarnings(rows: readonly HotSpotRow[], limit?: number): string[];
+
+### dist/hot-spots.d.ts#prCommitsOf
+export declare function prCommitsOf(log: string, skip?: (file: string) => boolean): PrCommit[];
+
+### dist/hot-spots.d.ts#rankHotSpots
+export declare function rankHotSpots(commits: readonly PrCommit[], conflicts: readonly PrConflict[], options?: RankOptions): HotSpotRow[];
+
 ### dist/job-log.d.ts#JobLogGroup
 export interface JobLogGroup {
     readonly title: string;
@@ -1219,6 +1570,23 @@ export declare function formatPullRef(ref: PullTextRef, form: PullRefForm): stri
 ### dist/pull-ref.d.ts#parsePullRef
 export declare function parsePullRef(text: string): PullTextRef | undefined;
 
+### dist/rate-hold.d.ts#HOLD_BUDGET_MS
+export declare const HOLD_BUDGET_MS: number;
+
+### dist/rate-hold.d.ts#RateHoldOptions
+export interface RateHoldOptions {
+    readonly budgetMs?: number;
+    readonly now?: () => number;
+    readonly pause?: (ms: number) => Promise<unknown>;
+    readonly say?: (line: string) => void;
+}
+
+### dist/rate-hold.d.ts#rateHold
+export declare function rateHold({ budgetMs, now, pause, say }?: RateHoldOptions): (read: () => Promise<RestReply>) => Promise<RestReply>;
+
+### dist/rate-hold.d.ts#refusedForRate
+export declare function refusedForRate(reply: RestReply): boolean;
+
 ### dist/read-fault.d.ts#READ_FAULT_KINDS
 export declare const READ_FAULT_KINDS: readonly ["timeout", "rate-limit", "server-error", "client-error", "no-link", "cut-answer", "failed"];
 
@@ -1453,6 +1821,125 @@ export declare function isReadCall(args: readonly string[]): boolean;
 ### dist/retry.d.ts#retryRead
 export declare function retryRead<T>(args: readonly string[], read: (attempt: number) => Promise<T>, options?: RetryReadOptions): Promise<T>;
 
+### dist/run-reads.d.ts#RunGet
+export type RunGet = (path: string) => Promise<unknown>;
+
+### dist/run-reads.d.ts#RunRead
+export interface RunRead {
+    readonly path: string;
+    readonly repo: string;
+    readonly fields: readonly string[];
+    readonly list: boolean;
+}
+
+### dist/run-reads.d.ts#readRuns
+export declare function readRuns(read: RunRead, get: RunGet): Promise<unknown>;
+
+### dist/run-reads.d.ts#runRead
+export declare function runRead(args: readonly string[]): RunRead | null;
+
+### dist/stack.d.ts#ChildStep
+export interface ChildStep {
+    readonly number: number;
+    readonly branch: string;
+    readonly move: readonly string[];
+    readonly rebase: readonly string[] | null;
+    readonly push: readonly string[] | null;
+}
+
+### dist/stack.d.ts#PARENT_FIELDS
+export declare const PARENT_FIELDS: string;
+
+### dist/stack.d.ts#ParentPr
+export interface ParentPr {
+    readonly number: number;
+    readonly state: string;
+    readonly headRefName: string;
+    readonly baseRefName: string;
+    readonly headRefOid: string;
+}
+
+### dist/stack.d.ts#STACK_FIELDS
+export declare const STACK_FIELDS: string;
+
+### dist/stack.d.ts#STACK_READ_LIMIT
+export declare const STACK_READ_LIMIT = 1000;
+
+### dist/stack.d.ts#StackNode
+export interface StackNode {
+    readonly row: StackRow;
+    readonly children: readonly StackNode[];
+}
+
+### dist/stack.d.ts#StackRow
+export interface StackRow {
+    readonly number: number;
+    readonly headRefName: string;
+    readonly baseRefName: string;
+    readonly title: string;
+    readonly isDraft: boolean;
+    readonly isCrossRepository: boolean;
+}
+
+### dist/stack.d.ts#childBody
+export declare function childBody(parent: Pick<StackRow, "number" | "headRefName">, body: string): string;
+
+### dist/stack.d.ts#childCreateArgs
+export declare function childCreateArgs(input: {
+    readonly repo: string | undefined;
+    readonly parent: string;
+    readonly child: string;
+    readonly title: string;
+    readonly body: string;
+}): string[];
+
+### dist/stack.d.ts#childrenOf
+export declare function childrenOf(rows: readonly StackRow[], parent: StackRow): StackRow[];
+
+### dist/stack.d.ts#commandText
+export declare function commandText(program: string, args: readonly string[]): string;
+
+### dist/stack.d.ts#moveBaseArgs
+export declare function moveBaseArgs(repo: string | undefined, number: number, base: string): string[];
+
+### dist/stack.d.ts#openPrListArgs
+export declare function openPrListArgs(repo: string | undefined): string[];
+
+### dist/stack.d.ts#parentLine
+export declare function parentLine(parent: Pick<StackRow, "number" | "headRefName">): string;
+
+### dist/stack.d.ts#parentOf
+export declare function parentOf(rows: readonly StackRow[], branch: string): StackRow | undefined;
+
+### dist/stack.d.ts#parentViewArgs
+export declare function parentViewArgs(repo: string | undefined, parent: string): string[];
+
+### dist/stack.d.ts#parseOpenPrs
+export declare function parseOpenPrs(stdout: string): {
+    readonly rows: readonly StackRow[];
+} | {
+    readonly problem: string;
+};
+
+### dist/stack.d.ts#parseParent
+export declare function parseParent(stdout: string): {
+    readonly parent: ParentPr;
+} | {
+    readonly problem: string;
+};
+
+### dist/stack.d.ts#retargetPlan
+export declare function retargetPlan(rows: readonly StackRow[], parent: ParentPr, repo?: string): ChildStep[];
+
+### dist/stack.d.ts#stackDepth
+export declare function stackDepth(rows: readonly StackRow[], branch: string): number;
+
+### dist/stack.d.ts#stackLines
+export declare function stackLines(trees: readonly StackNode[], repo?: string): string[];
+
+### dist/stack.d.ts#stackTrees
+export declare function stackTrees(rows: readonly StackRow[]): StackNode[];
+
 ### dist/states.d.ts#CommitPlace
 export type CommitPlace = "on-main" | "off-main" | "missing" | null;
 
@@ -1521,6 +2008,9 @@ export declare function fileStatesQuery(files: readonly FileRef[]): StatesQuery;
 ### dist/states.d.ts#inBatches
 export declare function inBatches<T>(list: readonly T[], size?: number): T[][];
 
+### dist/states.d.ts#isPullRef
+export declare function isPullRef(pull: PullRef): boolean;
+
 ### dist/states.d.ts#newestCommit
 export declare function newestCommit(commits: readonly PullCommit[], options?: {
     readonly merges?: boolean;
@@ -1531,6 +2021,9 @@ export declare function pullCommitsOf(answer: unknown, keys: ReadonlyMap<string,
 
 ### dist/states.d.ts#pullCommitsQuery
 export declare function pullCommitsQuery(pulls: readonly PullRef[], last?: number): StatesQuery;
+
+### dist/states.d.ts#pullFieldsQuery
+export declare function pullFieldsQuery(pulls: readonly PullRef[], fields: string): StatesQuery;
 
 ### dist/states.d.ts#pullKey
 export declare function pullKey(pull: PullRef): string;
@@ -1591,6 +2084,24 @@ export type GhApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 ### dist/types.d.ts#GhApiOutput
 export interface GhApiOutput {
     data: unknown;
+}
+
+### dist/types.d.ts#GhCallParseInput
+export interface GhCallParseInput {
+    words: string[];
+}
+
+### dist/types.d.ts#GhCallParseOutput
+export interface GhCallParseOutput {
+    endpoint?: string | undefined;
+    method: string;
+    fields: Array<{
+        flag: string;
+        name: string;
+        value: string;
+        word: number;
+    }>;
+    input?: string | undefined;
 }
 
 ### dist/types.d.ts#GhCommitPullsInput
@@ -1722,6 +2233,26 @@ export interface GhPrCreateInput extends GhCommonInput {
 ### dist/types.d.ts#GhPrCreateOutput
 export type GhPrCreateOutput = GhCreatedOutput;
 
+### dist/types.d.ts#GhPrHotSpotsInput
+export interface GhPrHotSpotsInput extends GhCommonInput {
+    since?: string | undefined;
+    base?: string | undefined;
+    top?: number | undefined;
+    limit?: number | undefined;
+}
+
+### dist/types.d.ts#GhPrHotSpotsOutput
+export interface GhPrHotSpotsOutput {
+    since: string;
+    pulls: number;
+    rows: Array<{
+        file: string;
+        prs: number;
+        over: boolean;
+    }>;
+    cut: number[];
+}
+
 ### dist/types.d.ts#GhPrListInput
 export interface GhPrListInput extends GhCommonInput {
     state?: "open" | "closed" | "merged" | "all" | undefined;
@@ -1754,6 +2285,66 @@ export interface GhPrRefInput {
 export interface GhPrRefOutput {
     ref?: PullTextRef | undefined;
     forms?: Partial<Record<PullRefForm, string>> | undefined;
+}
+
+### dist/types.d.ts#GhPrRestackInput
+export interface GhPrRestackInput extends GhCommonInput {
+    pr: string;
+}
+
+### dist/types.d.ts#GhPrRestackOutput
+export interface GhPrRestackOutput {
+    parent: {
+        pr: number;
+        state: string;
+        branch: string;
+        base: string;
+        head: string;
+    };
+    steps: Array<{
+        pr: number;
+        branch: string;
+        move: string[];
+        rebase: string[] | null;
+        push: string[] | null;
+    }>;
+}
+
+### dist/types.d.ts#GhPrStackItem
+export interface GhPrStackItem {
+    pr: number;
+    branch: string;
+    base: string;
+    title: string;
+    draft: boolean;
+    depth: number;
+    parent?: number | undefined;
+}
+
+### dist/types.d.ts#GhPrStacksInput
+export type GhPrStacksInput = GhCommonInput;
+
+### dist/types.d.ts#GhPrStacksOutput
+export interface GhPrStacksOutput {
+    items: GhPrStackItem[];
+    deepest: number;
+}
+
+### dist/types.d.ts#GhPrVerdictInput
+export interface GhPrVerdictInput extends GhCommonInput {
+    pr: string;
+}
+
+### dist/types.d.ts#GhPrVerdictOutput
+export interface GhPrVerdictOutput {
+    pr: number;
+    head: string;
+    verdict: CheckVerdictWord;
+    failed: string[];
+    pending: string[];
+    unread: number;
+    superseded: number;
+    cancelledCopies: number;
 }
 
 ### dist/types.d.ts#GhPrViewInput
@@ -1861,6 +2452,26 @@ export interface GhRunRerunInput extends GhCommonInput {
 ### dist/types.d.ts#GhRunRerunOutput
 export interface GhRunRerunOutput {
     run: number;
+}
+
+### dist/types.d.ts#GhRunSkipsInput
+export interface GhRunSkipsInput extends GhCommonInput {
+    workflow: string;
+    branch?: string | undefined;
+    limit?: number | undefined;
+}
+
+### dist/types.d.ts#GhRunSkipsOutput
+export interface GhRunSkipsOutput {
+    runs: number;
+    skips: Array<{
+        run: number;
+        createdAt: string;
+        event: string;
+        skipped: string[];
+        noneRan: boolean;
+    }>;
+    streak: number;
 }
 
 ### dist/types.d.ts#GhRunTestFile
