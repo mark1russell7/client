@@ -6014,7 +6014,7 @@ export interface SqlState {
 }
 
 ### dist/sql/definitions.d.ts#definitionPlan
-export declare function definitionPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState): DefinitionPlan;
+export declare function definitionPlan(dialect: SqlDialect, schema: SqlSchema, state: SqlState): DefinitionPlan;
 
 ### dist/sql/definitions.d.ts#metaTable
 export declare const metaTable: (dialect: SqlDialect) => SqlStatement;
