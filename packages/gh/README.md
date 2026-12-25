@@ -17,6 +17,7 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.pr.list` | The pull requests of a repository: state, author, base, head, search, limit | reads |
 | `gh.pr.view` | One pull request | reads |
 | `gh.pr.ref` | Read the ref of a pull request from a text, and write it in each form. It does not run `gh` | none |
+| `gh.fault.kind` | Tell why a `gh` or `git` command did not read from GitHub, and if GitHub is away: code, stdout, stderr. It does not run `gh` | none |
 | `gh.pr.checks` | The checks of a pull request | reads |
 | `gh.pr.commits` | The newest commits of a pull request, with the count of parents and the committer time of each one | reads |
 | `gh.pr.create` | Open a pull request | writes |
@@ -83,7 +84,7 @@ These entries register no procedures. A tool uses them when it starts `gh` itsel
 |---|---|
 | `@procedures/gh/release-runs` | `releaseRunArgs` gives the arguments of `gh`. `releaseReadOf` reads the result: the waiting runs, no such workflow, or no read. |
 | `@procedures/gh/test-log` | `testFilesOfLog` gives the test files of a log with their times. `testFileOfLine` reads one line. |
-| `@procedures/gh/read-fault` | `commandFault` and `answerFault` tell the kind of a fault: a time limit, a rate limit, a 5xx status, a 4xx status or a cut answer. |
+| `@procedures/gh/read-fault` | `commandFault` and `answerFault` tell the kind of a fault: a time limit, a rate limit, a 5xx status, a 4xx status, no link or a cut answer. The field `away` tells that GitHub or the link is away. |
 | `@procedures/gh/calls` | `outsideCalls` gives each call a client span, a point of a histogram and a WARN record for a failure. `describeGh` names a call of `gh` with no number and no commit. |
 
 - An answer that does not read is not "no run waits". The procedure throws, and `releaseHold(null)` gives a reason to hold.

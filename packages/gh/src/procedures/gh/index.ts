@@ -19,5 +19,6 @@ export { ghRunDownload } from "./run/download.js";
 export { ghRunLog } from "./run/log.js";
 export { ghRunWaiting } from "./run/waiting.js";
 export { ghRunTests } from "./run/tests.js";
+export { ghFaultKind } from "./fault/kind.js";
 export { ghRunMerged } from "./run/merged.js";
 export { ghApi } from "./api.js";
