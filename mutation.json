@@ -1,4 +1,7 @@
 {
+  "costs": "mutation-costs.json",
+  "targetMinutes": 90,
+  "planPerClock": 7,
   "packages": {
     "compiler": {
       "dir": "packages/compiler",
@@ -6,8 +9,10 @@
       "stryker": { "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}" },
       "gate": 69,
       "gateOver": "package",
+      "cuts": {
+        "generate": { "files": ["src/exports/generate.ts"], "count": 2 }
+      },
       "parts": {
-        "generate": ["src/exports/generate.ts"],
         "wraps": ["src/exports/!(generate).ts", "src/wraps*.ts"],
         "codegen": [
           "src/api.ts",
@@ -78,9 +83,19 @@
       "stryker": { "ignoreStatic": true },
       "gate": 80,
       "gateOver": "package",
+      "cuts": {
+        "contract": { "files": ["src/contract/[a-c]*.ts", "src/contract/d!(atastore).ts", "src/contract/[e-g]*.ts"], "count": 2 },
+        "dialects": { "files": ["src/sql/features/**/*.ts", "src/sql/native/**/*.ts", "src/duckdb/**/*.ts", "src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/native/**/*.ts", "src/postgres/**/*.ts", "src/sqlite/**/*.ts"], "count": 2 },
+        "catalog": { "files": ["src/catalog/**/*.ts", "src/data/**/*.ts", "src/import/**/*.ts", "src/move/**/*.ts"], "count": 5 },
+        "documents": { "files": ["src/document/**/*.ts", "src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"], "count": 2 }
+      },
       "parts": {
-        "core": ["src/*.ts", "src/contract/datastore.ts"],
-        "contract": ["src/contract/[a-c]*.ts", "src/contract/d!(atastore).ts", "src/contract/[e-g]*.ts"],
+        "core": ["src/*.ts"],
+        "open-reads": ["src/contract/datastore.ts:1-343"],
+        "open-writes": ["src/contract/datastore.ts:344-390"],
+        "open-tables": ["src/contract/datastore.ts:391-580"],
+        "open-queries": ["src/contract/datastore.ts:581-818"],
+        "open-changes": ["src/contract/datastore.ts:819-9999"],
         "query": ["src/contract/[h-q]*.ts"],
         "rows": ["src/contract/[r-z]*.ts", "src/contract/live/**/*.ts", "src/live/**/*.ts"],
         "suite": ["src/testing/contract.ts"],
@@ -88,9 +103,6 @@
         "shapes": ["src/testing/[e-z]*.ts"],
         "sql": ["src/sql/[a-q]*.ts"],
         "tables": ["src/sql/[r-z]*.ts"],
-        "dialects": ["src/sql/features/**/*.ts", "src/sql/native/**/*.ts", "src/duckdb/**/*.ts", "src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/native/**/*.ts", "src/postgres/**/*.ts", "src/sqlite/**/*.ts"],
-        "catalog": ["src/catalog/**/*.ts", "src/data/**/*.ts", "src/import/**/*.ts", "src/move/**/*.ts"],
-        "documents": ["src/document/**/*.ts", "src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"],
         "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/eventlog/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"]
       }
     },

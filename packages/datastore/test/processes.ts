@@ -14,7 +14,7 @@ import { promisify } from "node:util";
  */
 export async function inProcesses(program: string, script: string, lists: readonly (readonly string[])[]): Promise<string[]> {
   const { outputFiles } = await build({
-    stdin: { contents: program, resolveDir: fileURLToPath(new URL("../src", import.meta.url)), loader: "ts" },
+    stdin: { contents: program, resolveDir: fileURLToPath(new URL("../src/", import.meta.url)), loader: "ts" },
     bundle: true,
     write: false,
     format: "esm",

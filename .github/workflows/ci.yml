@@ -429,7 +429,7 @@ jobs:
       - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
       - run: pnpm --filter "@procedures/mongo..." build
@@ -472,7 +472,7 @@ jobs:
       - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
       - run: pnpm --filter "@procedures/datastore^..." build
@@ -539,7 +539,7 @@ jobs:
       - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
       - run: pnpm --filter "@procedures/datastore^..." build
@@ -576,6 +576,112 @@ jobs:
           MYSQL_TEST_URL: mysql://root@127.0.0.1:3311
           MYSQL_TEST_PRODUCT: MariaDB
         run: pnpm --filter @procedures/datastore exec vitest run src/mysql
+
+  duckdb:
+    # The DuckDB adapter of @procedures/datastore against a real DuckDB: the contract tests, and a Parquet file of a file store that
+    # answers a query with no import. The package has native files, so no manifest of this repository names it.
+    name: DuckDB (the contract tests of the datastore)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - run: pnpm --filter "@procedures/datastore^..." build
+      - name: Install DuckDB in a folder of the runner
+        run: npm install --prefix "$RUNNER_TEMP/duckdb" --ignore-scripts --no-audit --no-fund --save-exact @duckdb/node-api@2.0.1-r.2
+      - name: The contract tests on DuckDB
+        run: DUCKDB_TEST_FOLDER="$RUNNER_TEMP/duckdb" pnpm --filter @procedures/datastore exec vitest run src/duckdb
+
+  redis:
+    # The Redis adapter of @procedures/datastore against real servers: the contract tests, the scripts of the adapter and the
+    # texts of a person. The server in memory of the other jobs does not read a script.
+    name: Redis and Valkey (the contract tests of the datastore)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 60
+      valkey:
+        image: valkey/valkey:8
+        ports:
+          - 6380:6379
+        options: --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - run: pnpm --filter "@procedures/datastore^..." build
+      - name: The contract tests on Redis 7
+        env:
+          REDIS_TEST_URL: redis://127.0.0.1:6379
+        run: pnpm --filter @procedures/datastore exec vitest run src/redis src/key/faults.server.test.ts
+      - name: The contract tests on Valkey 8
+        if: ${{ !cancelled() }}
+        env:
+          REDIS_TEST_URL: redis://127.0.0.1:6380
+        run: pnpm --filter @procedures/datastore exec vitest run src/redis src/key/faults.server.test.ts
+
+  etcd:
+    # The etcd adapter of @procedures/datastore against real servers: the contract tests, and a network with faults between.
+    # The image has no shell, so a step waits for the servers in place of a health command.
+    name: etcd (the contract tests of the datastore)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      etcd-old:
+        image: quay.io/coreos/etcd:v3.4.37
+        env:
+          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
+        ports:
+          - 2334:2379
+      etcd-new:
+        image: quay.io/coreos/etcd:v3.5.21
+        env:
+          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
+        ports:
+          - 2335:2379
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - run: pnpm --filter "@procedures/datastore^..." build
+      - name: Wait for the servers
+        run: |
+          curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:2334/health > /dev/null
+          curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:2335/health > /dev/null
+      - name: The contract tests and the faults on etcd 3.4
+        env:
+          ETCD_TEST_URL: http://127.0.0.1:2334
+        run: pnpm --filter @procedures/datastore exec vitest run src/etcd src/key/faults.server.test.ts
+      - name: The contract tests and the faults on etcd 3.5
+        if: ${{ !cancelled() }}
+        env:
+          ETCD_TEST_URL: http://127.0.0.1:2335
+        run: pnpm --filter @procedures/datastore exec vitest run src/etcd src/key/faults.server.test.ts
 
   # The two questions that a pull request answers before the work: the speed gate of the store, and the
   # mutation lane. They are one job, because each more job waits for a runner of its own.
@@ -713,6 +819,9 @@ jobs:
           pattern: store-gate-more-*
           merge-multiple: true
           path: packages/client-mongo/bench-out
+      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
+        with:
+          mode: start
       # A rerun is a further look that the level does not count. So the text states the attempt, and the
       # name of the artifact keeps it, for the count of the reruns of each pull request.
       - name: The verdict
@@ -727,6 +836,11 @@ jobs:
           if [ "$status" = 2 ]; then echo "::error title=The speed gate has no read::$(jq -r .text gate-report.json)"; fi
           if [ "$status" = 1 ]; then echo "::error title=The speed gate blocks this change::$(jq -r .text gate-report.json)"; fi
           exit "$status"
+      # A gate that blocks also keeps its record.
+      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
+        if: always()
+        with:
+          mode: upload
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -826,7 +940,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: ${{ !cancelled() }}
-    needs: [ci, checks, coverage, coverage-floors, mongo, graph, sql, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation]
+    needs: [ci, checks, coverage, coverage-floors, mongo, graph, sql, duckdb, redis, etcd, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
