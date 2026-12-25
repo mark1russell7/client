@@ -23,8 +23,11 @@ const config: UserConfig = {
   // (src/build-time/start-chunks-plugin.ts). The preload links of the fonts keep the order of the bundle.
   plugins: [react(), fontPreloadPlugin({ name: "client-site:font-preload", order: "bundle" }), startChunksPlugin(), staticSitePlugin(STATIC_SITE)],
   // The Web Workers: the build logs the bytes of each folder of each worker (roadmap O95).
+  // A read of a property has no effect in this code. So Rollup drops a constant that nobody reads, also when
+  // its first value reads a property of another object.
   worker: {
     plugins: () => [moduleSizePlugin()],
+    rollupOptions: { treeshake: { propertyReadSideEffects: false } },
   },
   // The unit tests. Playwright runs the browser tests in e2e/ (`pnpm test:e2e`).
   test: {

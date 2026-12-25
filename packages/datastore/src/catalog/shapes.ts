@@ -439,10 +439,10 @@ export interface RelationView {
 
 /** This function gives the live containers of a catalog: the tables and the views first, and then each other shape. */
 export function containersOf(catalog: Catalog): ContainerView[] {
-  const viewOf = (record: TableRecord | ContainerRecord, shape: Shape): ContainerView => ({ id: record.id, shape, name: record.name, title: record.title, stored: record.stored, record });
+  const viewOf = (record: TableRecord | ContainerRecord, shape: Shape): ContainerView => ({ id: record.id, shape, name: record.name, title: record.title, stored: record.stored, record, ...(record.namespace === undefined ? {} : { namespace: record.namespace }) });
   return [
     ...catalog.tables.filter(isLive).map((record) => viewOf(record, "table")),
-    ...recordsIn(catalog, "containers").filter(isLive).map((record) => ({ ...viewOf(record, record.shape), ...(record.namespace === undefined ? {} : { namespace: record.namespace }) })),
+    ...recordsIn(catalog, "containers").filter(isLive).map((record) => viewOf(record, record.shape)),
   ];
 }
 

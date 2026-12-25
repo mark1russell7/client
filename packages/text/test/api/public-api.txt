@@ -6,6 +6,7 @@
 
 ## . (dist/index.d.ts): names
 
+TEXT_SCOPE: dist/procedures/text/telemetry.d.ts#TEXT_SCOPE
 TextLoadArgs: dist/types.d.ts#TextLoadArgs
 TextLoadInput: dist/types.d.ts#TextLoadInput
 TextLoadInputSchema: dist/types.d.ts#TextLoadInputSchema
@@ -20,6 +21,28 @@ TextSearchOutput: dist/types.d.ts#TextSearchOutput
 TextSearchOutputSchema: dist/types.d.ts#TextSearchOutputSchema
 TextSource: dist/types.d.ts#TextSource
 TextSourceSchema: dist/types.d.ts#TextSourceSchema
+WORD_INDEX_ATTRIBUTES: dist/procedures/text/telemetry.d.ts#WORD_INDEX_ATTRIBUTES
+WORD_INDEX_DURATION_METRIC: dist/procedures/text/telemetry.d.ts#WORD_INDEX_DURATION_METRIC
+WORD_INDEX_FAILURE_EVENT: dist/procedures/text/telemetry.d.ts#WORD_INDEX_FAILURE_EVENT
+WORD_INDEX_HANDLE: dist/procedures/text/word-index.d.ts#WORD_INDEX_HANDLE
+WORD_INDEX_MAX_WORDS: dist/procedures/text/word-index.d.ts#WORD_INDEX_MAX_WORDS
+WordIndexDeleteInput: dist/procedures/text/word-index.d.ts#WordIndexDeleteInput
+WordIndexDeleteInputSchema: dist/procedures/text/word-index.d.ts#WordIndexDeleteInputSchema
+WordIndexDeleteOutput: dist/procedures/text/word-index.d.ts#WordIndexDeleteOutput
+WordIndexDeleteOutputSchema: dist/procedures/text/word-index.d.ts#WordIndexDeleteOutputSchema
+WordIndexDocument: dist/procedures/text/word-index.d.ts#WordIndexDocument
+WordIndexHit: dist/procedures/text/word-index.d.ts#WordIndexHit
+WordIndexRef: dist/procedures/text/word-index.d.ts#WordIndexRef
+WordIndexSearchInput: dist/procedures/text/word-index.d.ts#WordIndexSearchInput
+WordIndexSearchInputSchema: dist/procedures/text/word-index.d.ts#WordIndexSearchInputSchema
+WordIndexSearchOutput: dist/procedures/text/word-index.d.ts#WordIndexSearchOutput
+WordIndexSearchOutputSchema: dist/procedures/text/word-index.d.ts#WordIndexSearchOutputSchema
+WordIndexSetInput: dist/procedures/text/word-index.d.ts#WordIndexSetInput
+WordIndexSetInputSchema: dist/procedures/text/word-index.d.ts#WordIndexSetInputSchema
+WordIndexSetOutput: dist/procedures/text/word-index.d.ts#WordIndexSetOutput
+WordIndexSetOutputSchema: dist/procedures/text/word-index.d.ts#WordIndexSetOutputSchema
+WordIndexText: dist/procedures/text/word-index.d.ts#WordIndexText
+observed: dist/procedures/text/telemetry.d.ts#observed
 registerTextProcedures: dist/module.d.ts#registerTextProcedures
 textEntryManifests: dist/entries.d.ts#textEntryManifests
 textEntryProcedures: dist/entries.d.ts#textEntryProcedures
@@ -28,6 +51,7 @@ textLoad: dist/procedures/text/load.d.ts#textLoad
 textManifest: dist/manifest.d.ts#manifest
 textModule: dist/module.d.ts#textModule
 textSearch: dist/procedures/text/search.d.ts#textSearch
+wordIndexProcedures: dist/procedures/text/word-index.d.ts#wordIndexProcedures
 
 ## ./module (dist/module.d.ts): names
 
@@ -73,6 +97,117 @@ export declare function textLoad(input: TextLoadInput): Promise<TextLoadOutput>;
 
 ### dist/procedures/text/search.d.ts#textSearch
 export declare function textSearch(input: TextSearchInput): Promise<TextSearchOutput>;
+
+### dist/procedures/text/telemetry.d.ts#TEXT_SCOPE
+export declare const TEXT_SCOPE = "@procedures/text";
+
+### dist/procedures/text/telemetry.d.ts#WORD_INDEX_ATTRIBUTES
+export declare const WORD_INDEX_ATTRIBUTES: {
+    readonly documents: "procedures.text.word_index.documents";
+    readonly changed: "procedures.text.word_index.changed";
+    readonly searched: "procedures.text.word_index.searched";
+    readonly found: "procedures.text.word_index.found";
+};
+
+### dist/procedures/text/telemetry.d.ts#WORD_INDEX_DURATION_METRIC
+export declare const WORD_INDEX_DURATION_METRIC = "procedures.text.word_index.duration";
+
+### dist/procedures/text/telemetry.d.ts#WORD_INDEX_FAILURE_EVENT
+export declare const WORD_INDEX_FAILURE_EVENT = "procedures.text.word_index.failure";
+
+### dist/procedures/text/telemetry.d.ts#observed
+export declare const observed: ProcedureTelemetry["observed"];
+
+### dist/procedures/text/word-index.d.ts#WORD_INDEX_HANDLE
+export declare const WORD_INDEX_HANDLE = "@mark1russell7/text/word-index#WordIndex";
+
+### dist/procedures/text/word-index.d.ts#WORD_INDEX_MAX_WORDS
+export declare const WORD_INDEX_MAX_WORDS = 2000000;
+
+### dist/procedures/text/word-index.d.ts#WordIndexDeleteInput
+export interface WordIndexDeleteInput {
+    index: WordIndexRef;
+    ids: string[];
+}
+
+### dist/procedures/text/word-index.d.ts#WordIndexDeleteInputSchema
+export declare const WordIndexDeleteInputSchema: z.ZodType<WordIndexDeleteInput, WordIndexDeleteInput>;
+
+### dist/procedures/text/word-index.d.ts#WordIndexDeleteOutput
+export interface WordIndexDeleteOutput {
+    deleted: number;
+    documents: number;
+}
+
+### dist/procedures/text/word-index.d.ts#WordIndexDeleteOutputSchema
+export declare const WordIndexDeleteOutputSchema: z.ZodType<WordIndexDeleteOutput>;
+
+### dist/procedures/text/word-index.d.ts#WordIndexDocument
+export interface WordIndexDocument {
+    id: string;
+    group?: string | undefined;
+    texts: WordIndexText[];
+}
+
+### dist/procedures/text/word-index.d.ts#WordIndexHit
+export interface WordIndexHit {
+    id: string;
+    group: string;
+    score: number;
+}
+
+### dist/procedures/text/word-index.d.ts#WordIndexRef
+export interface WordIndexRef {
+    handle: string;
+}
+
+### dist/procedures/text/word-index.d.ts#WordIndexSearchInput
+export interface WordIndexSearchInput {
+    index: WordIndexRef;
+    query: string;
+    groups?: string[] | undefined;
+    near?: boolean | undefined;
+    limit?: number | undefined;
+}
+
+### dist/procedures/text/word-index.d.ts#WordIndexSearchInputSchema
+export declare const WordIndexSearchInputSchema: z.ZodType<WordIndexSearchInput, WordIndexSearchInput>;
+
+### dist/procedures/text/word-index.d.ts#WordIndexSearchOutput
+export interface WordIndexSearchOutput {
+    hits: WordIndexHit[];
+    found: number;
+    searched: number;
+}
+
+### dist/procedures/text/word-index.d.ts#WordIndexSearchOutputSchema
+export declare const WordIndexSearchOutputSchema: z.ZodType<WordIndexSearchOutput>;
+
+### dist/procedures/text/word-index.d.ts#WordIndexSetInput
+export interface WordIndexSetInput {
+    index: WordIndexRef;
+    documents: WordIndexDocument[];
+}
+
+### dist/procedures/text/word-index.d.ts#WordIndexSetInputSchema
+export declare const WordIndexSetInputSchema: z.ZodType<WordIndexSetInput, WordIndexSetInput>;
+
+### dist/procedures/text/word-index.d.ts#WordIndexSetOutput
+export interface WordIndexSetOutput {
+    documents: number;
+}
+
+### dist/procedures/text/word-index.d.ts#WordIndexSetOutputSchema
+export declare const WordIndexSetOutputSchema: z.ZodType<WordIndexSetOutput>;
+
+### dist/procedures/text/word-index.d.ts#WordIndexText
+export interface WordIndexText {
+    text: string;
+    weight?: number | undefined;
+}
+
+### dist/procedures/text/word-index.d.ts#wordIndexProcedures
+export declare const wordIndexProcedures: readonly AnyProcedure[];
 
 ### dist/types.d.ts#TextLoadArgs
 export interface TextLoadArgs {

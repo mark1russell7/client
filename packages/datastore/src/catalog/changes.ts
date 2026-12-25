@@ -24,7 +24,11 @@ import { collectionOf, compact, edited, isReserved, liveOf, made, noRecord, part
 
 type ChangeOf<O extends SchemaChange["op"]> = Extract<SchemaChange, { readonly op: O }>;
 
-const newTable = (catalog: Catalog, fields: Omit<TableRecord, "stored">, stamp: Stamp | undefined): TableRecord => made({ ...fields, stored: storedName(storedInNamespace(catalog, undefined), fields.name, fields.id) }, stamp);
+/** This function makes a table. Its stored name is different from each table, and from the containers of the first level and of its namespace. */
+function newTable(catalog: Catalog, fields: Omit<TableRecord, "stored">, stamp: Stamp | undefined): TableRecord {
+  const others = [undefined, fields.namespace].flatMap((namespace) => storedInNamespace(catalog, namespace));
+  return made({ ...fields, stored: storedName(others, fields.name, fields.id) }, stamp);
+}
 
 /** This function makes a column. With no `order`, the column is the last one of its table. */
 function newColumn(catalog: Catalog, fields: Omit<ColumnRecord, "stored" | "order"> & { readonly order?: number | undefined }, stamp: Stamp | undefined): ColumnRecord {
@@ -218,7 +222,7 @@ function setRecords(catalog: Catalog, change: ChangeOf<"set-records">): Step {
 function stepOf(catalog: Catalog, change: SchemaChange): Step {
   switch (change.op) {
     case "add-table":
-      return isReserved(change.name) ? reserved(change.id) : ok(addTables(catalog, newTable(catalog, { id: change.id, name: change.name, title: change.title, kind: "table" }, change.stamp)));
+      return isReserved(change.name) ? reserved(change.id) : ok(addTables(catalog, newTable(catalog, { id: change.id, name: change.name, title: change.title, kind: "table", ...(change.namespace === undefined ? {} : { namespace: change.namespace }) }, change.stamp)));
     case "add-view": {
       const { id, name, title, query, kept, stamp } = change;
       return isReserved(name) ? reserved(id) : ok(addTables(catalog, newTable(catalog, { id, name, title, kind: kept ? "kept-view" : "view", query }, stamp)));

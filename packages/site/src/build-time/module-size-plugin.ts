@@ -3,6 +3,7 @@
  * of each folder of a package and of the largest files, as Rollup renders them before the minifier.
  */
 
+import { createPrinter } from "@mark1russell7/text/print";
 import type { Plugin } from "vite";
 
 /** One module of a chunk: its id and its length after Rollup removes the unused code. */
@@ -73,15 +74,16 @@ export function moduleSizePlugin(): Plugin {
     name: "site:module-size",
     apply: "build",
     generateBundle(_options, bundle) {
+      const print = createPrinter({ out: process.stdout });
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== "chunk") continue;
         const modules = Object.entries(chunk.modules).map(([id, info]) => ({ id, renderedLength: info.renderedLength }));
         const sizes = sizeByFolder(modules);
         const total = sizes.reduce((sum, size) => sum + size.bytes, 0);
-        console.log(`size report of the worker ${chunk.fileName}: ${total} bytes before the minifier, in ${modules.length} modules`);
-        for (const size of sizes.slice(0, LINES)) console.log(`  ${String(size.bytes).padStart(8)} ${size.folder}`);
-        console.log(`  the ${LINES} largest files of ${chunk.fileName}:`);
-        for (const size of largestFiles(modules, LINES)) console.log(`  ${String(size.bytes).padStart(8)} ${size.file}`);
+        print.line(`size report of the worker ${chunk.fileName}: ${total} bytes before the minifier, in ${modules.length} modules`);
+        for (const size of sizes.slice(0, LINES)) print.line(`  ${String(size.bytes).padStart(8)} ${size.folder}`);
+        print.line(`  the ${LINES} largest files of ${chunk.fileName}:`);
+        for (const size of largestFiles(modules, LINES)) print.line(`  ${String(size.bytes).padStart(8)} ${size.file}`);
       }
     },
   };

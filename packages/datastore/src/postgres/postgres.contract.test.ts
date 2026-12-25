@@ -35,7 +35,9 @@ const idOf = (change: StoreChange): string => ("id" in change ? change.id : "");
 const wait = (ms: number): Promise<void> => new Promise((resolve) => void setTimeout(resolve, ms));
 
 afterAll(async () => {
-  if (live) for (const schema of schemas) await pool.query(`DROP SCHEMA IF EXISTS "${schema.replaceAll('"', '""')}" CASCADE`);
+  // Each namespace of a test is a schema of its own, with the suffix of this run in its name.
+  const { rows } = live ? await pool.query("SELECT nspname AS name FROM pg_namespace WHERE strpos(nspname, $1) > 0", [suffix]) : { rows: [] };
+  for (const { name } of rows) await pool.query(`DROP SCHEMA IF EXISTS "${String(name).replaceAll('"', '""')}" CASCADE`);
   await pool.end();
 });
 
@@ -199,6 +201,66 @@ describe.runIf(live)("the indexes of a partition of Postgres", () => {
     expect(namesOf(features)).toEqual(["deep_days on visits_2026_a", "rest_days on visits_rest", "visit_days on visits"]);
     expect(namesOf(copy)).toEqual(namesOf(features));
     expect(await indexesOf(second)).toEqual(await indexesOf(first));
+  });
+});
+
+describe.runIf(live)("the namespaces of Postgres", () => {
+  const TEAMS = CONTRACT_CATALOG.tables.find(({ stored }) => stored === "s-teams")!;
+  const SHOP = { id: "nsp-shop000000", name: "shop", stored: "s-shop" };
+  const INDEX: FeatureRecord = { id: "fea-teamtitle0", kind: "index", name: "by title", stored: "by title", dialect: "postgresql", container: TEAMS.id, text: "(s_title)" };
+  const placed = (namespace?: string): Catalog => ({ ...CONTRACT_CATALOG, namespaces: [SHOP], features: [INDEX], tables: CONTRACT_CATALOG.tables.map((table) => (table === TEAMS && namespace !== undefined ? { ...table, namespace } : table)) });
+  const store = async (schema: string, catalog: Catalog): Promise<Datastore<Catalog>> => openDatastore({ catalog, adapter: await open(catalog, schema), changes: TO_CATALOG, features: true, native: { record: () => undefined } });
+  /** This function gives the schema of each object with the title of a team, without the schema of the test. */
+  const placesOf = async (schema: string): Promise<readonly string[]> =>
+    (await pool.query("SELECT c.relname || ' in ' || replace(n.nspname, $1, '') AS line FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace WHERE strpos(n.nspname, $1) = 1 AND c.relname IN ('s-teams', 'by title') ORDER BY 1", [schema])).rows.map(({ line }) => String(line));
+
+  it("keep the rows, the links and the features of a table that moves, and a text needs no schema", { timeout: 60_000 }, async () => {
+    const schema = place();
+    const first = await store(schema, placed());
+    await first.collection("people").set("p1", row("p1", { name: "Ada" }));
+    await first.collection("teams").set("g1", row("g1", { title: "Garden" }));
+    await first.collection("members").set("m1", row("m1", { left: "p1", right: "g1" }));
+    expect(await placesOf(schema)).toEqual(["by title in ", "s-teams in "]);
+    expect(await first.change([placed(SHOP.id)])).toMatchObject({ ok: true });
+    expect(await placesOf(schema)).toEqual(["by title in :s-shop", "s-teams in :s-shop"]);
+    expect(await first.features()).toMatchObject([{ kind: "index", stored: "by title" }]);
+    await first.close();
+
+    // A second open finds the table in its schema, and changes nothing.
+    const second = await store(schema, placed(SHOP.id));
+    expect(await second.collection("teams").getAll()).toEqual([row("g1", { title: "Garden" })]);
+    const { rows } = await second.native.read('SELECT p.s_name AS name, t.s_title AS title FROM "s-members" AS m JOIN "s-people" AS p ON p._id = m.s_left JOIN "s-teams" AS t ON t._id = m.s_right');
+    expect(rows).toEqual([{ name: "Ada", title: "Garden" }]);
+    await second.close();
+  });
+
+  it("move a table that changes in the same step and has a feature", { timeout: 60_000 }, async () => {
+    const schema = place();
+    const first = await store(schema, placed());
+    await first.collection("teams").set("g1", row("g1", { title: "Garden" }));
+    const next = placed(SHOP.id);
+    expect(await first.change([{ ...next, columns: [...next.columns, { id: "col-teamsize00", table: TEAMS.id, name: "size", stored: "s_size", type: "number", order: 9 }] }])).toMatchObject({ ok: true });
+    expect(await placesOf(schema)).toEqual(["by title in :s-shop", "s-teams in :s-shop"]);
+    await first.collection("teams").set("g2", row("g2", { title: "Kitchen", size: 4 }));
+    expect(await first.collection("teams").getAll()).toEqual([row("g1", { title: "Garden" }), row("g2", { title: "Kitchen", size: 4 })]);
+    await first.close();
+  });
+
+  it("give the rows to an older catalog, which does not have the namespace, and take no table of a different store", { timeout: 60_000 }, async () => {
+    const schema = place();
+    // The name of the second store starts with the name of the first one, as the schema of a namespace does.
+    const other = `${schema}:s-other`;
+    for (const [where, title] of [[schema, "Garden"], [other, "Yard"]] as const) {
+      const adapter = await open(placed(SHOP.id), where);
+      await adapter.write([{ type: "set", collection: "s-teams", id: "g1", row: row("g1", { title }) }]);
+      await adapter.close();
+    }
+    const old = await open(CONTRACT_CATALOG, schema);
+    expect(await old.collection("s-teams").getAll()).toEqual([row("g1", { title: "Garden" })]);
+    await old.close();
+    const rest = await open(placed(SHOP.id), other);
+    expect(await rest.collection("s-teams").getAll()).toEqual([row("g1", { title: "Yard" })]);
+    await rest.close();
   });
 });
 
