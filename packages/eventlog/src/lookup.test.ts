@@ -67,6 +67,31 @@ describe("openLookup", () => {
     expect(await lookup.find({ trace: traceId(1) })).toMatchObject({ indexed: 1, events: [{ id: doc(3).id }] });
   });
 
+  it("finds an event with no trace by its type and by its id", async () => {
+    const { log } = testLog();
+    const { traceparent: _none, ...untraced } = doc(1);
+    log.append([untraced, traced(2, 1)], SITE);
+    const lookup = openLookup({ log });
+    expect(idsOf((await lookup.find({ type: ENTRY.type })).events)).toEqual([doc(2).id, doc(1).id]);
+    expect(idsOf((await lookup.find({ trace: traceId(1) })).events)).toEqual([doc(2).id]);
+    expect(await lookup.find({ event: doc(1).id })).toMatchObject({ events: [{ id: doc(1).id }] });
+  });
+
+  it("leaves out a page that the log no longer gives, and keeps the events of the other pages", async () => {
+    const { log } = testLog();
+    log.append(range(0, 201).map((n) => traced(n, 1)), SITE);
+    // The first read of each page fills the index. The log then does not know the cursor of the second page.
+    let reads = 0;
+    const read: EventBackend["read"] = (request) => {
+      reads += 1;
+      return reads > 2 && request.cursor !== undefined ? ({ tag: "err", error: "CURSOR_UNKNOWN" } as never) : log.read(request);
+    };
+    const lookup = openLookup({ log: { get: (id) => log.get(id), read } });
+    const found = await lookup.find({ trace: traceId(1) });
+    expect(idsOf(found.events)).toEqual(range(200 - LOOKUP_LIMIT, 200).reverse().map((n) => doc(n).id));
+    expect(found).toMatchObject({ indexed: 201, complete: true });
+  });
+
   it("gives the error of a log that has no first page, and operates again after it", async () => {
     const { log } = testLog();
     log.append([traced(1, 1)], SITE);
