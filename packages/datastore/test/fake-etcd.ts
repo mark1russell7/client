@@ -16,6 +16,15 @@ interface Event {
   readonly type?: "DELETE";
   readonly key: string;
 }
+/** The fields of a range request. The gateway refuses each other field. */
+const RANGE_FIELDS = new Set(["key", "range_end", "limit", "revision", "sort_order", "sort_target", "serializable", "keys_only", "count_only", "min_mod_revision", "max_mod_revision", "min_create_revision", "max_create_revision"]);
+
+/** One step of a transaction. */
+interface Step {
+  readonly request_put?: { key: string; value: string; lease?: string };
+  readonly request_delete_range?: { key: string };
+  readonly request_range?: { key: string };
+}
 interface Watch {
   readonly key: string;
   readonly end: string;
@@ -75,9 +84,10 @@ export function fakeEtcd(clock: () => number): FakeEtcd {
   };
 
   const steps: Record<string, (body: Record<string, never>) => unknown> = {
-    "/v3/kv/range": ({ key, range_end, limit, keys_only }: { key: string; range_end?: string; limit?: string; keys_only?: boolean }) => {
+    "/v3/kv/range": ({ key, range_end, limit, keys_only, count_only }: { key: string; range_end?: string; limit?: string; keys_only?: boolean; count_only?: boolean }) => {
       const [first, end] = [raw(key), range_end === undefined ? undefined : raw(range_end)];
       const found = [...kvs].filter(([one]) => (end === undefined ? one === first : one >= first && one < end)).sort(([a], [b]) => (a < b ? -1 : 1));
+      if (count_only) return { header: header(), ...(found.length > 0 && { count: String(found.length) }) };
       const kept = found.slice(0, limit === undefined ? undefined : Number(limit));
       return { header: header(), ...(kept.length > 0 && { kvs: kept.map(([one, { value, mod }]) => ({ key: wire(one), mod_revision: String(mod), ...(value !== "" && !keys_only && { value }) })) }) };
     },
@@ -90,14 +100,17 @@ export function fakeEtcd(clock: () => number): FakeEtcd {
       leases.delete(ID);
       return { header: header() };
     },
-    "/v3/kv/txn": ({ compare, success }: { compare: { key: string; mod_revision: string }[]; success: [{ request_put?: { key: string; value: string; lease?: string }; request_delete_range?: { key: string } }] }) => {
-      if (!compare.every(({ key, mod_revision }) => (kvs.get(raw(key))?.mod ?? 0) === Number(mod_revision))) return { header: header() };
-      const [{ request_put: put, request_delete_range: drop }] = success;
-      if (drop !== undefined) return { succeeded: true, responses: [{ response_delete_range: remove(raw(drop.key)) ? { deleted: "1" } : {} }] };
-      revision += 1;
-      kvs.set(raw(put!.key), { value: put!.value, mod: revision, lease: put!.lease });
-      tell({ revision, key: raw(put!.key) });
-      return { header: header(), succeeded: true, responses: [{ response_put: {} }] };
+    "/v3/kv/txn": ({ compare = [], success, failure = [] }: { compare?: { key: string; mod_revision: string }[]; success: Step[]; failure?: Step[] }) => {
+      const succeeded = compare.every(({ key, mod_revision }) => (kvs.get(raw(key))?.mod ?? 0) === Number(mod_revision));
+      const responses = (succeeded ? success : failure).map(({ request_put: put, request_delete_range: drop, request_range: range }) => {
+        if (range !== undefined) return { response_range: steps["/v3/kv/range"]!(range as never) };
+        if (drop !== undefined) return { response_delete_range: remove(raw(drop.key)) ? { deleted: "1" } : {} };
+        revision += 1;
+        kvs.set(raw(put!.key), { value: put!.value, mod: revision, lease: put!.lease });
+        tell({ revision, key: raw(put!.key) });
+        return { response_put: {} };
+      });
+      return { header: header(), ...(succeeded && { succeeded }), ...(responses.length > 0 && { responses }) };
     },
   } as never;
 
@@ -163,6 +176,11 @@ export function fakeEtcd(clock: () => number): FakeEtcd {
       const fault = faults.shift()?.();
       if (fault !== undefined) return answer(fault.status, small(fault.text));
       endLeases();
+      if (path === "/v3/kv/range") {
+        const other = Object.keys(input).find((name) => !RANGE_FIELDS.has(name));
+        const message = other !== undefined ? `unknown field "${other}" in etcdserverpb.RangeRequest` : input["key"] === undefined ? "etcdserver: key is not provided" : undefined;
+        if (message !== undefined) return answer(400, small(JSON.stringify({ error: message, code: 3, message })));
+      }
       if (path === "/v3/watch") return answer(200, watch(input["create_request"]!, signal));
       return answer(200, small(JSON.stringify(steps[path]!(input))));
     },

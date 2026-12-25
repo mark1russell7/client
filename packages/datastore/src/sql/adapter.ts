@@ -5,11 +5,11 @@ import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from "../contract/adapter.js";
 import type { CapabilityList } from "../contract/capabilities.js";
 import { NO_NATIVE_LINES } from "../contract/definition-lines.js";
-import type { NativeValue } from "../contract/native.js";
-import { DatastoreRefusal, refusedWrite } from "../contract/refusal.js";
+import { DatastoreRefusal } from "../contract/refusal.js";
 import { watchLogged } from "../telemetry.js";
 import type { SqlDialect } from "./dialect.js";
 import { readFeatures } from "./features/plan.js";
+import { sessionsOf } from "./native/sessions.js";
 import type { SqlAnswer, SqlCell, SqlProgram } from "./program.js";
 import { runPlan } from "./query.js";
 import { allIds, allRows, countRows, rowsById, versionOf, writeRows } from "./rows.js";
@@ -113,13 +113,6 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
     if (changes.length > 0 && !isClosed) listeners.emit(changes);
   };
 
-  /** This function does a text of a person. A write in a session of reads is a refusal. */
-  const text = (mode: "read" | "write") => (sql: string, values: readonly NativeValue[], most: number): Promise<SqlAnswer> =>
-    checked(() => driver.text!(mode, sql, values.map((value) => (typeof value === "boolean" ? Number(value) : value)), most)).catch((error: unknown) => {
-      if (mode === "read" && dialect.native!.isWrite(error)) throw refusedWrite();
-      throw error;
-    });
-
   return {
     system: dialect.system,
     // A driver with no session for the texts of a person takes none, whatever the list of its product says.
@@ -143,7 +136,7 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
       // The place of the texts is for one transaction.
       features: () => (dialect.features!.place.length === 0 ? driver.read : driver.write)(() => readFeatures(dialect, new Set(schema.tables.keys()))),
     }),
-    ...(driver.text !== undefined && { native: { read: text("read"), write: text("write") } }),
+    ...(driver.text !== undefined && { native: sessionsOf((...call) => checked(() => driver.text!(...call)), (error) => dialect.native!.isWrite(error)) }),
     ...(capabilities.feed.level === "store" && {
       observe: (listener: (changes: readonly StoreChange[]) => void) => {
         const stop = listeners.add(listener);

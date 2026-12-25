@@ -6,11 +6,13 @@
  * - A cell with a text, a boolean or a number is a property. The other cells are together in the property `_json`.
  * - An edge can come before its node in a batch. Then the store makes the node with the label `missing`. A commit with a missing
  *   node at an end of an edge is refused.
+ * - A text of a person is one statement of Cypher, with the values as `$v1`, `$v2` and so on. The header `access-mode` holds its transaction to reads.
  * - A read of the server takes no lock, and the server shows the parts of a commit one by one. So a read can give a row with old and
  *   new cells. Each read of this store first takes the lock of the commits, in the same transaction.
  */
 
-import { DatastoreRefusal } from "../src/contract/refusal.js";
+import type { NativeRow, NativeValue, StoreNativeAnswer } from "../src/contract/native.js";
+import { DatastoreRefusal, refusedWrite } from "../src/contract/refusal.js";
 import type { GraphHop, GraphPage, GraphPath, GraphRead, GraphRecord, GraphShape, GraphStep, GraphStore, GraphWalk } from "../src/graph/index.js";
 import { edgeTypesOf } from "../src/graph/model.js";
 
@@ -39,6 +41,12 @@ interface Answer {
   readonly errors: readonly { readonly code: string; readonly message: string }[];
   readonly commit?: string;
 }
+
+/** The codes of the server for a write in a transaction that reads. */
+const READ_ONLY_CODES = new Set(["Neo.ClientError.Statement.AccessMode", "Neo.ClientError.Security.Forbidden"]);
+
+/** The counts of a statement that are writes of a node, an edge or a property. */
+const WRITTEN = ["nodes_created", "nodes_deleted", "relationships_created", "relationship_deleted", "properties_set"] as const;
 
 type Properties = Readonly<Record<string, unknown>>;
 
@@ -91,6 +99,19 @@ export async function neo4jGraph({ url, namespace, database = "neo4j", fetch: se
     const { results, errors, commit } = (await response.json()) as Answer;
     if (errors[0] !== undefined) throw new Error(`The graph server gives the error ${errors[0].code}: ${errors[0].message}`);
     return { rows: results.map(({ data }) => data.map(({ row }) => row)), ...(commit !== undefined && { commit }) };
+  };
+  /** This function gives the session of a text. The server holds its transaction to the access mode, and refuses a write in a transaction of reads. */
+  const session = (mode: "READ" | "WRITE") => async (text: string, values: readonly NativeValue[], most: number): Promise<StoreNativeAnswer> => {
+    if (isClosed) throw new Error("The graph store is closed");
+    const statement = { statement: text, parameters: Object.fromEntries(values.map((value, index) => [`v${index + 1}`, value])), includeStats: true };
+    const response = await send(`${api}/commit`, { method: "POST", headers: { "accept": "application/json", "content-type": "application/json", "access-mode": mode }, body: JSON.stringify({ statements: [statement] }) });
+    if (!response.ok) throw new Error(`The graph server gives the status ${response.status}`);
+    const { results, errors } = (await response.json()) as { readonly results: readonly { readonly columns: readonly string[]; readonly data: readonly { readonly row: Row }[]; readonly stats: Readonly<Record<string, number>> }[]; readonly errors: Answer["errors"] };
+    const [error] = errors;
+    if (error !== undefined) throw mode === "READ" && READ_ONLY_CODES.has(error.code) ? refusedWrite() : Object.assign(new Error(error.message), { code: error.code });
+    const { columns, data, stats } = results[0]!;
+    const rows = data.slice(0, most).map(({ row }): NativeRow => Object.fromEntries(columns.map((column, index) => [column, row[index]])));
+    return { rows, changes: WRITTEN.reduce((sum, name) => sum + (stats[name] ?? 0), 0) };
   };
   /**
    * This statement takes the lock that each commit takes, and the server keeps it to the end of the transaction. It changes no property
@@ -198,6 +219,7 @@ RETURN count(n)`,
   await call("/commit", [{ statement: `MERGE (l:${LOCK}) ON CREATE SET l.commits = 0` }]);
   return {
     system: "neo4j",
+    native: { read: session("READ"), write: session("WRITE") },
     shapes: async () => new Map((await ask({ statement: `MATCH (s:${SHAPE}) RETURN s.stored, s.shape` })).map(([stored, shape]) => [stored as string, JSON.parse(shape as string) as GraphShape])),
     read: async (read) => recordsOf(read, await ask(readOf(read))),
     page: async (shape, page) => recordsOf({ shape }, await ask(readOf({ shape, page }))),

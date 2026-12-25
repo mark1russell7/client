@@ -6,6 +6,7 @@
 
 import { openDatabase, transaction, type OpenOptions } from "@mark1russell7/sqlite";
 import { migrate, type Migration } from "@mark1russell7/sqlite/portable";
+import { sqliteSessions } from "../sql/native/sqlite.js";
 import { refusalOf } from "../sqlite/refusals.js";
 import { edgeTypesOf, type GraphRecord, type GraphShape, type NodeShape } from "./model.js";
 import type { GraphPage, GraphPath, GraphRead, GraphStep, GraphStore } from "./store.js";
@@ -136,8 +137,19 @@ export function sqliteGraph({ path = ":memory:", open = {} }: SqliteGraphOptions
     }
   };
 
+  const sessions = sqliteSessions(db, (work) => transaction(db, work));
+
   return {
     system: "sqlite",
+    ...(sessions !== undefined && {
+      native: {
+        read: sessions.read,
+        write: (...call) =>
+          sessions.write(...call).catch((error: unknown) => {
+            throw refusalOf(error);
+          }),
+      },
+    }),
     shapes: async () => new Map((sql("SELECT stored, shape FROM graph_shapes").all() as { stored: string; shape: string }[]).map(({ stored, shape }) => [stored, JSON.parse(shape) as GraphShape])),
     read: async (read) => readNow(read),
     page: async (shape, { prefix = "", after = "", limit }: GraphPage) => rowsNow(shape, pageSql, [prefix, after, limit]),

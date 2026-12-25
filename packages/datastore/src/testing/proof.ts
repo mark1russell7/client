@@ -10,6 +10,16 @@ import type { DatastoreWrite } from "../contract/operations.js";
 import type { NativeRun } from "../contract/native.js";
 import { DatastoreRefusal } from "../contract/refusal.js";
 
+/** The texts of a store with tables for the proofs of the group `native`. Each text is about the people. */
+export interface NativeTexts {
+  /** This text reads the names of the people from an age, in their order. The first value is the age. The column of the answer is `name`. */
+  readonly names: string;
+  /** This text gives a different name to the person `p1`. The first value is the name. It gives no row. */
+  readonly rename: string;
+  /** The texts that write. A session of reads refuses each of them. */
+  readonly writes: readonly string[];
+}
+
 /** What a proof gets with its open datastore. */
 export interface ProofContext {
   readonly adapter: StoreAdapter;
@@ -17,6 +27,8 @@ export interface ProofContext {
   readonly pass: (ms: number) => Promise<void>;
   /** The records of the texts in the language of the store. */
   readonly runs: readonly NativeRun[];
+  /** The texts of the store, when the suite does not know its language. */
+  readonly texts?: NativeTexts | undefined;
   /** This function gives rows to a table. A system that takes no write gets them in its own way. */
   readonly fill: (table: string, rows: readonly DatastoreRow[]) => Promise<void>;
 }

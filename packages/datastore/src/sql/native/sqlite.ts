@@ -3,9 +3,11 @@
  * So a text that reads can do no write, no setting, no new file and no transaction.
  */
 
+import type { StoreNative } from "../../contract/native.js";
 import type { SqlDriver } from "../adapter.js";
 import type { SqlNative } from "../dialect.js";
 import type { SqlAnswer, SqlCell, SqlRecord } from "../program.js";
+import { sessionsOf } from "./sessions.js";
 
 /** The actions of a text that reads. The numbers are the action codes of SQLite. */
 const READ_ACTIONS: ReadonlySet<number> = new Set([/* SQLITE_READ */ 20, /* SQLITE_SELECT */ 21, /* SQLITE_FUNCTION */ 31, /* SQLITE_RECURSIVE */ 33]);
@@ -65,4 +67,10 @@ export function sqliteTexts(db: TextConnection, transact: <T>(work: () => T) => 
       }
     },
   };
+}
+
+/** This function gives the two sessions of a connection for a store that keeps no tables of a catalog, for example a graph. It gives nothing on a Node.js with no authorizer. */
+export function sqliteSessions(db: TextConnection, transact: <T>(work: () => T) => T): StoreNative | undefined {
+  const { text } = sqliteTexts(db, transact);
+  return text && sessionsOf(text, SQLITE_NATIVE.isWrite);
 }

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { checkCatalog } from "../catalog/index.js";
 import type { StoreWrite } from "../contract/index.js";
 import { CONTRACT_CATALOG, PEOPLE, row, TASKS } from "../testing/fixtures.js";
+import { HAS_AUTHORIZER, withoutAuthorizer } from "../../test/authorizer.js";
 import { NO_OWNER_CATALOG, NO_TEAMS_CATALOG, ROLE_CATALOG, TREE_CATALOG } from "../../test/graph-catalogs.js";
 import { graphAdapter, MAX_PATH_STEPS, sqliteGraph, type GraphPathStep } from "./index.js";
 
@@ -162,5 +163,30 @@ describe("the graph adapter", () => {
     await expect(adapter.path({ steps: [OWNER] }, { maxPaths: 2 })).rejects.toMatchObject({ code: "TOO_MANY_ROWS", capability: "path" });
     expect(await adapter.path({ steps: [OWNER] }, { maxPaths: 3 })).toHaveLength(3);
     await adapter.close();
+  });
+});
+
+describe("a text in the language of the graph store", () => {
+  it.runIf(HAS_AUTHORIZER)("reads the nodes and the edges, and keeps the rule of the ends in a write", async () => {
+    const { native, ...adapter } = await graphAdapter({ catalog: ROLE_CATALOG, store: sqliteGraph() });
+    await adapter.write(ROWS);
+    const members = "SELECT from_id, to_id, properties ->> 's_role' AS role FROM graph_edges WHERE json_extract(type, '$[0]') = ?";
+    expect(await native!.read(members, ["s-members"], 5)).toEqual({ rows: [{ from_id: "p1", to_id: "g1", role: "lead" }], changes: 0 });
+    await expect(native!.read("DELETE FROM graph_nodes", [], 5)).rejects.toMatchObject({ code: "READ_ONLY" });
+    // An edge names the node, so the store refuses the write, and its transaction has no commit.
+    await expect(native!.write("DELETE FROM graph_nodes WHERE id = 'p1'", [], 5)).rejects.toMatchObject({ code: "BAD_ROWS" });
+    expect(await adapter.collection("s-people").has("p1")).toBe(true);
+    await adapter.close();
+  });
+
+  it("is not there for a store with no session, and on a Node.js with no authorizer", async () => {
+    const levels = async (store: ReturnType<typeof sqliteGraph>): Promise<unknown> => {
+      const { native, capabilities, close } = await graphAdapter({ catalog: ROLE_CATALOG, store });
+      await close();
+      return [native, capabilities["native-read"].level, capabilities["native-write"].level];
+    };
+    const { native: _native, ...plain } = sqliteGraph();
+    expect(await levels(plain)).toEqual([undefined, "none", "none"]);
+    await withoutAuthorizer(async () => expect(await levels(sqliteGraph())).toEqual([undefined, "none", "none"]));
   });
 });

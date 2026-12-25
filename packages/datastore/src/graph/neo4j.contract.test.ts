@@ -10,13 +10,13 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { afterAll, describe, expect, it } from "vitest";
 import { tableOf } from "../../test/capability-table.js";
-import { describeAdapterContract } from "../testing/index.js";
+import { describeAdapterContract, type NativeTexts } from "../testing/index.js";
 import { PEOPLE, row } from "../testing/fixtures.js";
 import { NO_TEAMS_CATALOG, ROLE_CATALOG } from "../../test/graph-catalogs.js";
 import { comparePaths, pathRows } from "../../test/graph-paths.js";
 import { clearNeo4j, neo4jGraph } from "../../test/neo4j-graph.js";
 import { schemaAlgebra, type Catalog } from "../catalog/index.js";
-import { openDatastore } from "../contract/index.js";
+import { openDatastore, type StoreAdapter } from "../contract/index.js";
 import { makeGraphAndRefuse } from "../../test/open-store.js";
 import { graphAdapter, type GraphStep } from "./index.js";
 
@@ -32,7 +32,32 @@ afterAll(async () => {
   if (live) await clearNeo4j(url, prefix);
 });
 
-describeAdapterContract("graphAdapter on Neo4j", { create: async (catalog) => graphAdapter({ catalog, store: await create() }), table: tableOf("Nodes and edges") }, { describe: describe.runIf(live), it });
+/** This function gives the texts of the proofs in Cypher. Each label has the namespace of its store. */
+function cypherOf(namespace: string): NativeTexts {
+  const people = `\`${namespace}:s-people\``;
+  return {
+    names: `MATCH (n:${people}) WHERE n.s_age >= $v1 RETURN n.s_name AS name ORDER BY name`,
+    rename: `MATCH (n:${people} {_id: 'p1'}) SET n.s_name = $v1`,
+    writes: [`MATCH (n:${people}) SET n.s_name = 'Bad'`, `MATCH (n:${people}) DETACH DELETE n`, `CREATE (n:${people} {_id: 'bad'})`, `MERGE (n:${people} {_id: 'bad'}) RETURN n`],
+  };
+}
+
+/** The namespace of each adapter, for the texts of its proofs. */
+const namespaces = new WeakMap<StoreAdapter, string>();
+
+describeAdapterContract(
+  "graphAdapter on Neo4j",
+  {
+    create: async (catalog) => {
+      const adapter = await graphAdapter({ catalog, store: await create() });
+      namespaces.set(adapter, `${prefix}n${count}`);
+      return adapter;
+    },
+    texts: (adapter) => cypherOf(namespaces.get(adapter)!),
+    table: tableOf("Nodes and edges"),
+  },
+  { describe: describe.runIf(live), it },
+);
 
 describe.runIf(live)("the graph adapter on a real server", () => {
   it("gives for a path of five steps the same rows as the SQLite adapter", async () => {
@@ -151,6 +176,28 @@ describe("the calls of the store on a server", () => {
   const begun = { ...rows(1), commit: "http://server.test/db/neo4j/tx/7/commit" };
   const TX = "http://server.test/db/neo4j/tx";
   const shape = { kind: "node", label: "t", refs: [] } as const;
+
+  it("holds a text that reads with the access mode of the server, and tells its refusal", async () => {
+    const seen: { readonly mode: string | null; readonly body: string }[] = [];
+    const answers = [
+      { results: [], errors: [] },
+      { results: [{ columns: ["name", "age"], data: [{ row: ["Ada", 30] }, { row: ["Ben", 7] }], stats: {} }], errors: [] },
+      { results: [], errors: [{ code: "Neo.ClientError.Statement.AccessMode", message: "Writing in read access mode not allowed." }] },
+      { results: [], errors: [{ code: "Neo.ClientError.Statement.SyntaxError", message: "Invalid input" }] },
+      { results: [{ columns: [], data: [], stats: { contains_updates: true, properties_set: 2, nodes_created: 1 } }], errors: [] },
+    ];
+    const send = (async (_address: string, { headers, body }: RequestInit) => {
+      seen.push({ mode: new Headers(headers).get("access-mode"), body: body as string });
+      return Response.json(answers[seen.length - 1]);
+    }) as typeof fetch;
+    const { native } = await neo4jGraph({ url: "http://server.test/", namespace: "a", fetch: send });
+    expect(await native!.read("MATCH (n) RETURN n.name AS name, n.age AS age", [30], 1)).toEqual({ rows: [{ name: "Ada", age: 30 }], changes: 0 });
+    expect(JSON.parse(seen[1]!.body)).toMatchObject({ statements: [{ parameters: { v1: 30 } }] });
+    await expect(native!.read("CREATE (n)", [], 1)).rejects.toMatchObject({ code: "READ_ONLY" });
+    await expect(native!.read("MATCH", [], 1)).rejects.toMatchObject({ code: "Neo.ClientError.Statement.SyntaxError" });
+    expect(await native!.write("CREATE (n)", [], 1)).toEqual({ rows: [], changes: 3 });
+    expect(seen.map(({ mode }) => mode)).toEqual([null, "READ", "READ", "READ", "WRITE"]);
+  });
 
   it("ends a commit with a rollback when the plan throws, a node is missing, or a statement has an error", async () => {
     const planned = server(rows(), begun, rows(), rows());

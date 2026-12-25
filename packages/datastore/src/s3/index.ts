@@ -36,6 +36,8 @@ export const s3Capabilities = ({ conditionalWrites }: Pick<S3Provider, "conditio
     "file-swap": conditionalWrites ? line("The server compares the ETag of the record and writes, in one step.") : line("The provider has no write with a precondition.", "none"),
     "file-grace": line("A deleted file keeps its bytes until the end of its grace time."),
     "file-feed": line("The S3 interface has no feed of the changes.", "none"),
+    "native-read": line("The S3 interface has no language for a query. The names, the times and the sizes come from file-list.", "none"),
+    "native-write": line("The S3 interface has no language for a query.", "none"),
   });
 
 /** The options of `s3Adapter`. */

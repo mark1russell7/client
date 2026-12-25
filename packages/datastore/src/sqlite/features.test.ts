@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Catalog } from "../catalog/records.js";
 import { openDatastore, type Datastore } from "../contract/index.js";
+import { withoutAuthorizer } from "../../test/authorizer.js";
 import { CONTRACT_CATALOG, PEOPLE, TO_CATALOG } from "../testing/fixtures.js";
 import { sqliteAdapter } from "./index.js";
 
@@ -68,21 +69,14 @@ function behaviour(path: string): unknown {
 
 describe("a Node.js with no authorizer", () => {
   it("has no text of a person, because no session holds it to reads", async () => {
-    const db = openDatabase(":memory:");
-    const prototype = Object.getPrototypeOf(db) as { setAuthorizer?: unknown };
-    db.close();
-    const { setAuthorizer } = prototype;
-    prototype.setAuthorizer = undefined;
-    try {
+    await withoutAuthorizer(async () => {
       const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
       expect([adapter.native, adapter.capabilities["native-read"].level, adapter.capabilities["native-write"].level]).toEqual([undefined, "none", "none"]);
       const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter, native: { writes: true, record: () => undefined } });
       expect(await rejects(() => store.native.read("SELECT 1"), "a read")).toMatchObject({ code: "NO_CAPABILITY", capability: "native-read" });
       expect(await rejects(() => store.native.write("SELECT 1"), "a write")).toMatchObject({ code: "NO_CAPABILITY", capability: "native-write" });
       await store.close();
-    } finally {
-      prototype.setAuthorizer = setAuthorizer;
-    }
+    });
   });
 });
 

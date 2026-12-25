@@ -6,6 +6,7 @@
  * - The key of the server is the id of the container, a slash and the key. The option `prefixOf` gives a different start.
  * - One transaction tests the version of a key and writes. The version is the revision of the last change of the key.
  * - A time limit is a lease. The server counts it in full seconds, and removes the key a short time after its end.
+ * - A text in the language of the store is one request of the gateway. A text that reads goes only to the path of a range.
  * - An etcd cluster frequently holds the state of a different system, for example Kubernetes. Thus the adapter reads only,
  *   until the option `writes` is `true`.
  */
@@ -20,6 +21,7 @@ import { listWithoutTables, WITHOUT_TABLES } from "../contract/no-tables.js";
 import { compareNames } from "../contract/order.js";
 import { keyFamily, type KeyRecords } from "../key/family.js";
 import { badStatus, noAnswer } from "../server-faults.js";
+import { etcdNative } from "./native.js";
 
 /** This function makes a line that a contract test shows. */
 const line = (how: string): CapabilityLine => ({ level: "store", how, evidence: "contract" });
@@ -32,6 +34,8 @@ export const ETCD_CAPABILITIES: CapabilityList = listWithoutTables({
   "key-swap": line("One transaction tests the revision of the key and writes."),
   "key-count": line("The adapter reads the number, and writes the sum with the revision of the read. After a conflict, it reads again."),
   "key-feed": line("A watch of the server. After a cut, the adapter starts it again at the next revision."),
+  "native-read": line("The server does a text that reads at the path of a range, which has no write. It refuses the fields of a write."),
+  "native-write": line("The server does the steps of one transaction, after the caller confirms it."),
 });
 
 /** The answer of a `fetch` function: the part that the adapter uses. */
@@ -66,6 +70,15 @@ const NOT_OWNED = "The option writes of the etcd adapter is not true.";
 
 /** The time in milliseconds between the end of a watch and its next start. */
 const RETRY_MS = 500;
+
+/** The status of a request that the server cannot read. */
+const BAD_REQUEST = 400;
+
+/** The most characters of the answer to a bad request in an error. */
+const ANSWER_LENGTH = 500;
+
+/** The bytes of an answer with no body. */
+const NO_BYTES: AsyncIterable<Uint8Array> = { [Symbol.asyncIterator]: () => ({ next: async () => ({ done: true, value: undefined }) }) };
 
 /** The parts of a key in the answers. The gateway gives a 64-bit number as a text, and leaves out an empty field. */
 interface EtcdKey {
@@ -120,11 +133,17 @@ async function* linesOf(body: AsyncIterable<Uint8Array>): AsyncIterable<string> 
  * This function sends one request, and gives each message of its answer. An error has the path only: the address can hold a
  * password, and the text of an answer can hold a value.
  */
-async function* messagesOf<T>({ url, fetch, headers }: EtcdAdapterOptions, path: string, body: unknown, signal?: LiveSignal): AsyncIterable<T> {
+async function* messagesOf<T>({ url, fetch, headers }: EtcdAdapterOptions, path: string, body: unknown, signal?: LiveSignal, refused?: (answer: string) => Error): AsyncIterable<T> {
   const request = { method: "POST" as const, headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), ...(signal && { signal }) };
   const response = await fetch(withoutEndSlash(url) + path, request).catch((reason: unknown) => {
     throw noAnswer(`The etcd server gave no answer to ${path}`, reason);
   });
+  if (response.status === BAD_REQUEST && refused !== undefined) {
+    // The answer has the names of the fields and no value, and the caller of a text needs it.
+    let answer = "";
+    for await (const one of linesOf(response.body ?? NO_BYTES)) answer += one;
+    throw refused(answer.slice(0, ANSWER_LENGTH));
+  }
   if (!response.ok || response.body === null) throw badStatus(`The etcd server refused ${path} with the status ${response.status}`, response.status);
   let reason: unknown;
   try {
@@ -136,13 +155,18 @@ async function* messagesOf<T>({ url, fetch, headers }: EtcdAdapterOptions, path:
   throw noAnswer(`The etcd server ended its answer to ${path}`, reason);
 }
 
-/** This function gives the records of one container of a server. */
-export function etcdRecords(options: EtcdAdapterOptions, start: string): KeyRecords {
-  const send = async <T>(path: string, body: unknown): Promise<T> => {
+/** This function gives the function that sends a request with one answer. */
+const sender =
+  (options: EtcdAdapterOptions) =>
+  async <T>(path: string, body: unknown, refused?: (answer: string) => Error): Promise<T> => {
     // The function above throws for an answer with no message, so this step has a value.
-    const { value } = await messagesOf<T>(options, path, body)[Symbol.asyncIterator]().next();
+    const { value } = await messagesOf<T>(options, path, body, undefined, refused)[Symbol.asyncIterator]().next();
     return value as T;
   };
+
+/** This function gives the records of one container of a server. */
+export function etcdRecords(options: EtcdAdapterOptions, start: string): KeyRecords {
+  const send = sender(options);
   const range = async (body: unknown): Promise<readonly EtcdKey[]> => (await send<{ readonly kvs?: readonly EtcdKey[] }>("/v3/kv/range", body)).kvs ?? [];
   const nameOf = (key: string): string => decoded(key).slice(start.length);
   /** This function gives the keys of a page. The first key after a name is the name with one zero byte more. */
@@ -214,6 +238,7 @@ export function etcdAdapter(options: EtcdAdapterOptions): StoreAdapter {
     system: "etcd",
     capabilities: ETCD_CAPABILITIES,
     ...(!writes && { readOnly: NOT_OWNED }),
+    native: etcdNative(sender(options), { encoded, decoded }),
     keySpace: (container) => {
       const records = etcdRecords(options, prefixOf(container));
       const observe = async (listener: EntryListener): Promise<StopFeed> => {

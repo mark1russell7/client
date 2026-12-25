@@ -38,7 +38,7 @@ import { GRAPH_PROOFS } from "./graph-proofs.js";
 import { DEFINE_PROOFS } from "./define-proofs.js";
 import { FEATURE_PROOFS } from "./feature-proofs.js";
 import { CONTRACT_CATALOG, NEXT_CATALOG, PEOPLE, row, TASKS, TO_CATALOG } from "./fixtures.js";
-import { fill, keepsRows, refused, rowsOf, set, type Proof, type Proofs } from "./proof.js";
+import { fill, keepsRows, refused, rowsOf, set, type NativeTexts, type Proof, type Proofs } from "./proof.js";
 import { OPERATIONS_CASES, runOperations } from "./operations-program.js";
 import { FILE_PROOFS, KEY_PROOFS } from "./shape-proofs.js";
 import { SOURCE_PROOFS } from "./source-proofs.js";
@@ -55,6 +55,11 @@ export interface AdapterContractOptions {
    * write has it, for example an event log. `stored` is the stored name of a table.
    */
   readonly fill?: (adapter: StoreAdapter, stored: string, rows: readonly DatastoreRow[]) => Promise<void>;
+  /**
+   * This function gives the texts of the group `native` in the language of the store. The suite knows SQL, the commands of
+   * MongoDB, the scripts of Redis and the ranges of etcd. A store with a different language has this function.
+   */
+  readonly texts?: (adapter: StoreAdapter) => NativeTexts;
   /**
    * The column of the adapter in a table of `capabilityTable`. The last case of the suite compares the results of the
    * cases with the column.
@@ -401,7 +406,7 @@ function lineCase(options: AdapterContractOptions, capability: CapabilityId, rep
             if (level === "none") await proof?.lacks?.(store);
             else {
               assert.ok(proof?.has !== undefined, `the list says ${capability}: ${level}, and the datastore has no call that uses it. Name the level none`);
-              await proof.has(store, { adapter, pass: options.pass ?? wait, fill: filler(options, store, adapter), runs });
+              await proof.has(store, { adapter, pass: options.pass ?? wait, fill: filler(options, store, adapter), runs, texts: options.texts?.(adapter) });
             }
             passed = true;
           } finally {

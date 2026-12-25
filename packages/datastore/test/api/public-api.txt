@@ -1084,6 +1084,7 @@ DifferentialCase: dist/testing/differential.d.ts#DifferentialCase
 DifferentialFinding: dist/testing/differential.d.ts#DifferentialFinding
 DifferentialReport: dist/testing/differential.d.ts#DifferentialReport
 LineResult: dist/testing/table.d.ts#LineResult
+type NativeTexts: dist/testing/proof.d.ts#NativeTexts
 ProvenLevels: dist/testing/table.d.ts#ProvenLevels
 ShownDifferences: dist/testing/differential.d.ts#ShownDifferences
 adapterContract: dist/testing/contract.d.ts#adapterContract
@@ -4648,6 +4649,7 @@ export interface GraphStore {
     ids(shape: GraphShape): Promise<readonly string[]>;
     commit(reads: readonly GraphRead[], plan: (rows: readonly (readonly GraphRecord[])[]) => readonly GraphStep[]): Promise<readonly boolean[]>;
     walk(walk: GraphWalk, limit: number): Promise<readonly GraphPath[]>;
+    readonly native?: StoreNative;
     close(): Promise<void>;
 }
 
@@ -6372,6 +6374,7 @@ export interface AdapterContractOptions {
     create(catalog: Catalog): StoreAdapter | Promise<StoreAdapter>;
     readonly pass?: (ms: number) => Promise<void>;
     readonly fill?: (adapter: StoreAdapter, stored: string, rows: readonly DatastoreRow[]) => Promise<void>;
+    readonly texts?: (adapter: StoreAdapter) => NativeTexts;
     readonly table?: {
         readonly text: string;
         readonly column: string;
@@ -6461,6 +6464,13 @@ export declare const tableContender: (name: string, create: (catalog: Catalog) =
 
 ### dist/testing/fixtures.d.ts#CONTRACT_CATALOG
 export declare const CONTRACT_CATALOG: Catalog;
+
+### dist/testing/proof.d.ts#NativeTexts
+export interface NativeTexts {
+    readonly names: string;
+    readonly rename: string;
+    readonly writes: readonly string[];
+}
 
 ### dist/testing/table.d.ts#LineResult
 export interface LineResult {
