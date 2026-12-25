@@ -1,0 +1,1610 @@
+{
+  "compiler": {
+    "src/exports/generate.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "ExportsFunctionOverlay": 0,
+        "GenerateExportsOptions": 0,
+        "what": 7586,
+        "inside": 7586,
+        "detail": 26551,
+        "@7": 0,
+        "Factory": 0,
+        "FactoryInput": 0,
+        "MAX_DEPTH": 436951,
+        "generateExportsManifest": 391636,
+        "merged": 118664,
+        "procedureOf": 1127628,
+        "givenSignature": 72067,
+        "secondDetail": 18965,
+        "iteratedType": 121376,
+        "promisedType": 45516,
+        "resultValue": 147927,
+        "factoriesOf": 178271,
+        "constructedSchema": 160078,
+        "constructorNamed": 60688,
+        "handleSchemaOf": 15172,
+        "interfaceHandleSchema": 117583,
+        "canonicalMembers": 45516,
+        "memberKey": 91032,
+        "nullable": 68274,
+        "definedMember": 79653,
+        "classInstance": 91032,
+        "handleClassesOf": 106204,
+        "recordHandlesOf": 221864,
+        "recordSymbolOf": 106204,
+        "isJsonOutput": 14042,
+        "recordKindOf": 26551,
+        "recordHandleSchemaOf": 15172,
+        "recordInputSchema": 183265,
+        "iterableInputSchema": 72067,
+        "iterableKinds": 102411,
+        "hasTypeParameter": 60688,
+        "inlineRecordSchema": 20573,
+        "anyOfMembers": 30344,
+        "handleKind": 68274,
+        "factoryInput": 147927,
+        "schemaOf": 41723,
+        "typeSchema": 610673,
+        "unionMembers": 58970,
+        "holdsItself": 79421,
+        "typesInside": 4980,
+        "unionSchema": 79653,
+        "jsonMembersSchema": 292061,
+        "withoutOptional": 204822,
+        "membersSchema": 261717,
+        "objectSchema": 280682,
+        "codecSchema": 227580,
+        "isEmptyObject": 102411,
+        "withoutNull": 87239,
+        "definition": 56895,
+        "plainObjectSchema": 257924,
+        "programSchema": 386886,
+        "programPath": 7586,
+        "iterablePath": 22758,
+        "nodePath": 227580,
+        "hasUndefinedMember": 41723,
+        "canBeUndefined": 72067,
+        "definitionName": 125169,
+        "numberSchema": 26551,
+        "uniqueName": 30344,
+        "isGlobal": 30344,
+        "text": 11379,
+        "parameterText": 18965,
+        "@70": 0,
+        "firstParagraph": 26551,
+        "reachedDefinitions": 155513,
+        "PRIMITIVES": 11381,
+        "@74": 0,
+        "compareKeys": 37930,
+        "compare": 37930,
+        "isPure": 64481,
+        "@78": 0
+      }
+    }
+  },
+  "datastore": {
+    "src/catalog/algebra.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 32864,
+        "allDiffering": 20224,
+        "distance": 35343,
+        "@4": 0,
+        "stampOf": 129495,
+        "@6": 43885,
+        "const": 40400,
+        "tableEdits": 67545,
+        "columnEdits": 101059,
+        "linkEdits": 11187,
+        "set": 20340,
+        "partsBack": 32957,
+        "editsOf": 32479,
+        "newOf": 37380,
+        "candidates": 39712,
+        "@16": 0,
+        "wholeRecords": 19378,
+        "diffCatalogs": 97345,
+        "@19": 2528,
+        "changeText": 1396574,
+        "@21": 0,
+        "readCatalog": 47914,
+        "catalogOfRows": 196746,
+        "@24": 0
+      }
+    },
+    "src/catalog/change.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "Formula": 0,
+        "NewRefColumn": 0,
+        "NewManySide": 0,
+        "EditFields": 0,
+        "EditCollection": 0
+      }
+    },
+    "src/catalog/changes.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 638778,
+        "addTables": 714294,
+        "setView": 730627,
+        "typeProblem": 916904,
+        "addColumn": 912117,
+        "editColumn": 371440,
+        "setColumn": 949095,
+        "linksOf": 595637,
+        "addManyLink": 578802,
+        "editLink": 347124,
+        "renameEnd": 324129,
+        "setLink": 544581,
+        "editAll": 261915,
+        "drop": 878581,
+        "dropTable": 867491,
+        "dropColumn": 471826,
+        "restore": 932335,
+        "KEPT": 611374,
+        "known": 255689,
+        "setRecords": 657695,
+        "@21": 0,
+        "stepOf": 2898998,
+        "@23": 0,
+        "applyOne": 265422,
+        "step": 682365,
+        "applyEach": 464824,
+        "@27": 0,
+        "applyChanges": 66644,
+        "sameRecord": 32100,
+        "undoRecords": 69494,
+        "undoOne": 2050361,
+        "@32": 0,
+        "undoChanges": 36431,
+        "@34": 0
+      }
+    },
+    "src/catalog/check.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "CatalogCheck": 0,
+        "Index": 0,
+        "indexOf": 3196193,
+        "uniqueIds": 621722,
+        "@6": 0,
+        "uniqueNames": 4767310,
+        "@8": 0,
+        "uniqueStoredNames": 1793037,
+        "@10": 0,
+        "liveTables": 1132147,
+        "@12": 0,
+        "refColumns": 4436064,
+        "@14": 0,
+        "linkedTables": 2166819,
+        "@16": 0,
+        "columnOfLink": 2307730,
+        "@18": 0,
+        "partsOfManyLink": 2334545,
+        "@20": 2330349,
+        "@21": 0,
+        "hasSideName": 1907840,
+        "partsOfLinks": 3832372,
+        "@24": 5437703,
+        "@25": 0,
+        "deleteRules": 4960063,
+        "@27": 0,
+        "RECORD_WORDS": 4070602,
+        "@29": 2099473,
+        "@30": 0,
+        "CHECKS": 2085693,
+        "@32": 0
+      }
+    },
+    "src/catalog/placed.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "Found": 0,
+        "NameUse": 0,
+        "place": 813262,
+        "liveOf": 610089,
+        "liveMap": 609609,
+        "groupsOf": 2031172,
+        "@8": 0,
+        "folded": 854724,
+        "@10": 0,
+        "@11": 0
+      }
+    },
+    "src/catalog/readers.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "readersOf": 1962730,
+        "@3": 0
+      }
+    },
+    "src/catalog/reads.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "ROW_ID": 297094,
+        "idRead": 357238,
+        "columnRead": 1007969,
+        "columnReads": 336297,
+        "filterReads": 226228,
+        "@7": 0,
+        "expressionReads": 384,
+        "computeReads": 56497,
+        "queryReads": 1542046,
+        "@11": 506970,
+        "@12": 337812,
+        "programReads": 1546254,
+        "@14": 0,
+        "@15": 0
+      }
+    },
+    "src/catalog/records.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "TABLE_KINDS": 0,
+        "CatalogRecord": 0,
+        "name": 0,
+        "table": 0,
+        "LinkSide": 0,
+        "cardinality": 0,
+        "ShapeLists": 0,
+        "isLive": 1031580,
+        "@9": 0
+      }
+    },
+    "src/catalog/schema-parts.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "name": 0
+      }
+    },
+    "src/catalog/schema.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0
+      }
+    },
+    "src/catalog/self.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "CatalogTableName": 0,
+        "@3": 0,
+        "CATALOG_OF_CATALOG": 994800,
+        "shapeRows": 493259,
+        "catalogRows": 787954,
+        "StoredCatalogRows": 5987,
+        "endOf": 56146,
+        "@9": 0
+      }
+    },
+    "src/catalog/shape-changes.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 445581,
+        "write": 900329,
+        "@3": 0,
+        "addRecord": 299313,
+        "renameRecord": 310676,
+        "editRecord": 190449,
+        "moveRecord": 352861,
+        "undoShape": 315115,
+        "@9": 0,
+        "@10": 0
+      }
+    },
+    "src/catalog/shape-check.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "indexOf": 1182256,
+        "shapeOf": 3131494,
+        "@4": 483643,
+        "permitted": 1160304,
+        "@6": 1249088,
+        "@7": 1441388,
+        "@8": 1580971,
+        "@9": 1427333,
+        "@10": 2051739,
+        "@11": 0,
+        "FIRST": 1705714,
+        "@13": 0,
+        "placeOfField": 1833693,
+        "@15": 380675,
+        "uniqueStoredNames": 1518268,
+        "refProblem": 2839921,
+        "@18": 0,
+        "liveRefs": 963692,
+        "@20": 1516807,
+        "@21": 0,
+        "nesting": 3527528,
+        "@23": 0,
+        "isPattern": 280650,
+        "@25": 0,
+        "readableParts": 1570328,
+        "@27": 1433325,
+        "@28": 579275,
+        "@29": 430138,
+        "@30": 922047,
+        "@31": 877076,
+        "@32": 0,
+        "CHECKS": 1665278,
+        "@34": 0
+      }
+    },
+    "src/catalog/shape-diff.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 25969,
+        "shapeEdits": 79781,
+        "FIELD_WORDS": 46059,
+        "containerName": 541397,
+        "@5": 0,
+        "@6": 0
+      }
+    },
+    "src/catalog/shape-refs.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 8331015,
+        "ShapeUser": 0,
+        "usersOf": 629076,
+        "@4": 0
+      }
+    },
+    "src/catalog/shape-schema.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "editSchema": 0,
+        "Variants": 0,
+        "@4": 0
+      }
+    },
+    "src/catalog/shapes.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "name": 0,
+        "TimeLimit": 0,
+        "SizeLimit": 0,
+        "SummaryStep": 0,
+        "ContainerSettings": 0,
+        "CONTAINER_SETTINGS": 0,
+        "FIELD_KINDS": 0,
+        "container": 0,
+        "INDEX_KINDS": 0,
+        "container#2": 0,
+        "container#3": 0,
+        "RelationSide": 0,
+        "name#2": 0,
+        "FEATURE_KINDS": 0,
+        "FeatureParts": 0,
+        "kind": 0,
+        "FeatureForm": 0,
+        "FEATURE_FORMS": 417809,
+        "ShapeCollection": 0,
+        "CollectionName": 206589,
+        "ShapeForm": 0,
+        "SHAPE_FORMS": 385350,
+        "holdsFields": 1510815,
+        "COLUMN_VALUES": 34140,
+        "ContainerView": 0,
+        "FieldView": 0,
+        "RelationView": 0,
+        "containersOf": 203748,
+        "fieldsOf": 2649786,
+        "relationsOf": 341,
+        "@32": 0
+      }
+    },
+    "src/catalog/step.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "Step": 0,
+        "refuse": 4558570,
+        "@4": 0
+      }
+    },
+    "src/contract/adapter.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "StoreCollection": 0,
+        "StoreWrite": 0,
+        "StorePlanTable": 0,
+        "StorePlan": 0,
+        "CONDITION_OPERATORS": 0,
+        "StoreRead": 0,
+        "StoreReshape": 0,
+        "StoreContainer": 0,
+        "StoreAdapter": 0,
+        "AdapterProblem": 0,
+        "METHODS": 9233318,
+        "adapterProblems": 1928717,
+        "@14": 0
+      }
+    },
+    "src/contract/bucket.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "FileMetadata": 0,
+        "FileGetOptions": 0,
+        "@4": 0,
+        "type": 0,
+        "@6": 0,
+        "FileSource": 0,
+        "FileStream": 0,
+        "STREAM_BYTES": 0,
+        "Bucket": 0,
+        "permitsType": 455665,
+        "bucketOf": 478407,
+        "checked": 5282000,
+        "@14": 0
+      }
+    },
+    "src/contract/capabilities.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "CapabilityList": 228845,
+        "CORE_ROWS": 0
+      }
+    },
+    "src/contract/closed.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "ClosedPart": 0,
+        "code": 164484,
+        "@3": 0,
+        "@4": 0
+      }
+    },
+    "src/contract/conditions.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "partsOf": 1483675,
+        "conditionsOf": 2845922,
+        "@4": 0,
+        "@5": 0
+      }
+    },
+    "src/contract/container-tables.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "ContainerTables": 0,
+        "TablePlace": 0,
+        "PLACE": 23105,
+        "storedOf": 387164,
+        "tableName": 1422537,
+        "columnName": 543897,
+        "columnTypeOf": 1454961,
+        "FixedColumns": 0,
+        "hasRows": 4043710,
+        "@11": 0,
+        "containerTables": 6398978,
+        "@13": 174132,
+        "@14": 0
+      }
+    },
+    "src/contract/definition-lines.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "Lines": 0
+      }
+    },
+    "src/contract/definitions.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 1361916,
+        "holder": 4313481,
+        "needsOf": 2274552,
+        "featureNeeds": 2591019,
+        "ChangedRecord": 0,
+        "changedRecords": 1780096,
+        "definitionNeeds": 1709429,
+        "@8": 101181,
+        "changeNeeds": 441316,
+        "formProblems": 101198
+      }
+    },
+    "src/contract/documents.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "DocumentWriteOptions": 0,
+        "StoreDocumentWrite": 0,
+        "DocumentSpan": 0,
+        "StoreIndex": 0,
+        "StoreDocuments": 0,
+        "Documents": 0,
+        "form": 0,
+        "wordsOf": 621693,
+        "documentsOf": 2439990,
+        "@11": 0
+      }
+    },
+    "src/contract/explain.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "ConditionTakers": 21452,
+        "explainPrepared": 20476,
+        "explainQuery": 1907,
+        "@5": 0
+      }
+    },
+    "src/contract/faults.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 2247551,
+        "@2": 0,
+        "NAMES": 0,
+        "chainOf": 1489464,
+        "@5": 0,
+        "NO_WRITE_LABELS": 2718,
+        "ownCode": 2695116,
+        "storeFaultCode": 493389,
+        "@9": 0,
+        "withFaults": 1144235,
+        "@11": 0,
+        "@12": 0
+      }
+    },
+    "src/contract/features.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "storeFeature": 334314,
+        "featureRecords": 1381315,
+        "orderOf": 162458,
+        "isAdapterName": 179307
+      }
+    },
+    "src/contract/file-tables.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 6928,
+        "fileRow": 18880,
+        "prefixOf": 16994,
+        "bucketSource": 18049,
+        "storeTables": 2392978,
+        "@6": 0
+      }
+    },
+    "src/contract/graphs.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "NodeEntry": 0,
+        "GraphWriteOptions": 0,
+        "EdgeInput": 0,
+        "StoreEnds": 0,
+        "@6": 0,
+        "StoreGraph": 0,
+        "GraphEntries": 0,
+        "set": 0,
+        "set#2": 0,
+        "GraphData": 0,
+        "form": 0,
+        "entryProblems": 919738,
+        "@14": 0
+      }
+    },
+    "src/data/procedures.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 126,
+        "@2": 0,
+        "refusalOf": 3405,
+        "bytesOf": 472,
+        "wireOf": 15154,
+        "READ": 30553,
+        "dataProcedures": 163510,
+        "@8": 253092,
+        "@9": 0
+      }
+    },
+    "src/data/schemas.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "id": 0,
+        "value": 0,
+        "fields": 0,
+        "DataStreamInput": 0,
+        "DataTransactInput": 0,
+        "DATA_CODES": 0,
+        "DataRecordOutput": 510
+      }
+    },
+    "src/document/check.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "TYPES": 880275,
+        "objectsOf": 1340088,
+        "@4": 0,
+        "valuesAt": 317662,
+        "fieldValues": 387632,
+        "isJson": 1573133,
+        "TESTS": 816629,
+        "documentProblems": 1011225,
+        "@10": 396362,
+        "@11": 97269,
+        "isKeyValue": 89156,
+        "@13": 0
+      }
+    },
+    "src/document/family.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "WriteOutcome": 0,
+        "FamilyDocuments": 0,
+        "entryOf": 2851544,
+        "@5": 0
+      }
+    },
+    "src/document/form.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "DocumentPath": 0,
+        "DocumentPart": 0,
+        "DocumentRule": 0,
+        "DocumentForm": 0,
+        "KEY_TYPES": 779636,
+        "addPaths": 480004,
+        "@8": 0,
+        "FormIndex": 3410180,
+        "FORMS": 1723889,
+        "allFields": 1546466,
+        "documentFormProblems": 5195782,
+        "@13": 174101,
+        "documentHistoryProblems": 760473,
+        "permitsLevel": 1002583,
+        "permitsAll": 1001506,
+        "inBlocks": 189770
+      }
+    },
+    "src/document/mapped.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "TRIES": 22914,
+        "@3": 0,
+        "isConflict": 436096,
+        "@5": 0
+      }
+    },
+    "src/document/mapping-procedures.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "@2": 0,
+        "documents": 0,
+        "MappingProblem": 0,
+        "MappingRefusal": 0,
+        "MappedDocument": 0,
+        "DocumentMapOutput": 11784,
+        "mapDocuments": 33266,
+        "unmapDocuments": 44896,
+        "pure": 19609
+      }
+    },
+    "src/document/mapping.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "MappedTable": 0,
+        "MAPPING_CASES": 0,
+        "DocumentMapping": 0,
+        "MappingAnswer": 165098,
+        "CELL_TYPES": 334002,
+        "columns": 0,
+        "documentMapping": 779272,
+        "MappingRecords": 0,
+        "ownColumnId": 311137,
+        "withMappedTables": 24591,
+        "@12": 0
+      }
+    },
+    "src/document/procedure-schemas.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "CHANGE_ROWS": 0,
+        "StoreChangeOutput": 0,
+        "text": 0,
+        "DocumentListOutput": 0,
+        "DocumentQueryOutput": 0
+      }
+    },
+    "src/document/procedures.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 14297,
+        "OpenAnswer": 22970,
+        "own": 20955,
+        "MakeOpenProcedure": 337026,
+        "@5": 0
+      }
+    },
+    "src/document/query.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "format": 0,
+        "DocumentPlanList": 0,
+        "DocumentPlanCell": 0,
+        "DocumentPlan": 0,
+        "DocumentPlanAnswer": 27295,
+        "placesOf": 800010,
+        "Source": 0,
+        "typeOf": 54720,
+        "add": 136800,
+        "place": 1073605,
+        "cell": 1011527,
+        "list": 673775,
+        "@14": 0,
+        "prepareDocumentQuery": 1988797,
+        "columns": 421601,
+        "stepsOfPlan": 900413,
+        "flatRows": 562518,
+        "@19": 378098,
+        "@20": 0,
+        "finishDocuments": 351528,
+        "@22": 0,
+        "MappedQuery": 68510,
+        "places": 70324,
+        "placed": 36456,
+        "resultOfRows": 14115
+      }
+    },
+    "src/document/steps.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "BlockDefinition": 0,
+        "CollectionState": 0,
+        "DefinitionStep": 32791,
+        "collectionOf": 45746,
+        "same": 617014,
+        "@7": 0
+      }
+    },
+    "src/document/table-rows.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "AsideReason": 0,
+        "DocumentRows": 0,
+        "Part": 0,
+        "EMPTY": 73450,
+        "@6": 0,
+        "HOLDS": 414435,
+        "digestOf": 141578,
+        "code": 98,
+        "@10": 0,
+        "mappedRowsProblem": 12,
+        "documentOfRows": 106130,
+        "itemOf": 169782,
+        "@14": 0
+      }
+    },
+    "src/document/validator.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 47924,
+        "portableRule": 21384,
+        "@3": 0,
+        "emptyOr": 36950,
+        "levelSchema": 98097,
+        "rulesOf": 10482,
+        "@7": 0,
+        "validatorOf": 7368,
+        "@9": 0
+      }
+    },
+    "src/duckdb/dialect.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 302
+      }
+    },
+    "src/duckdb/files.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "fileView": 230,
+        "@3": 0
+      }
+    },
+    "src/duckdb/index.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "queues": 1620,
+        "driver": 1793,
+        "@4": 0
+      }
+    },
+    "src/duckdb/pool.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "DuckdbReader": 0,
+        "DuckdbStatement": 0,
+        "DuckdbConnection": 0,
+        "DuckdbInstance": 0,
+        "countOf": 1226,
+        "connectionOf": 2424,
+        "@7": 0
+      }
+    },
+    "src/graph/container.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "PART": 213122,
+        "entryNode": 8330,
+        "placesOf": 97358,
+        "entryAt": 37734,
+        "graphRecordOf": 924676,
+        "valueWith": 18600,
+        "@8": 0,
+        "labelOf": 689634,
+        "@10": 0
+      }
+    },
+    "src/graph/form.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "GraphKind": 0,
+        "GraphForm": 0,
+        "own": 1518437,
+        "kindOf": 273519,
+        "formOf": 1798731,
+        "graphFormProblems": 2066745,
+        "@8": 0,
+        "graphHistoryProblems": 344438,
+        "permitsKind": 65083,
+        "onceOf": 104201
+      }
+    },
+    "src/graph/index.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "GraphPathOptions": 0,
+        "path": 0,
+        "movedRows": 138509,
+        "follow": 564008,
+        "collectionOf": 471971,
+        "byIds": 73270,
+        "shapeFor": 1197534,
+        "@9": 0
+      }
+    },
+    "src/graph/model.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "NodeShape": 0,
+        "EdgeShape": 0,
+        "GraphShape": 0,
+        "typeOf": 427237,
+        "EDGE_ENDS": 173325,
+        "@7": 0,
+        "graphShapes": 234091,
+        "addGraphs": 22237,
+        "edgeTypesOf": 454591,
+        "@11": 15473,
+        "rowOf": 39380,
+        "GraphPathQuery": 0,
+        "GraphHop": 0,
+        "GraphWalk": 0,
+        "wayOf": 27562,
+        "walkOf": 56551,
+        "@18": 3401,
+        "@19": 0
+      }
+    },
+    "src/graph/procedure-schemas.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "id": 0,
+        "@3": 0,
+        "index": 0,
+        "value": 0,
+        "GraphEntry": 0,
+        "GraphGetOutput": 42693
+      }
+    },
+    "src/graph/procedures.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 194738,
+        "@2": 0
+      }
+    },
+    "src/graph/sqlite.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "MIGRATIONS": 228972,
+        "sql": 2009030,
+        "@4": 0
+      }
+    },
+    "src/graph/store.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "GraphRead": 0,
+        "GraphPage": 0,
+        "GraphStep": 0,
+        "GraphPathEdge": 0,
+        "GraphStore": 0,
+        "@6": 0
+      }
+    },
+    "src/graphql-face/index.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "export": 0
+      }
+    },
+    "src/graphql-face/names.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "graphqlName": 47242,
+        "@2": 0
+      }
+    },
+    "src/graphql-face/procedure-schemas.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "GraphqlSchemaInput": 0,
+        "GraphqlSchemaOutput": 0
+      }
+    },
+    "src/graphql-face/procedures.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 35306,
+        "graphqlProcedures": 185935,
+        "@3": 0
+      }
+    },
+    "src/graphql-face/request.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 1901,
+        "GraphqlOperation": 0,
+        "GraphqlAnswer": 0,
+        "GraphqlRun": 0,
+        "LIST": 0,
+        "ListArguments": 0,
+        "Parents": 0,
+        "Found": 0,
+        "refused": 70812,
+        "filterOf": 9603,
+        "rowsOf": 21094,
+        "readRows": 253115,
+        "@13": 28718,
+        "@14": 0,
+        "whereType": 2332,
+        "errorOf": 374,
+        "names": 1136,
+        "WriteArguments": 0,
+        "resolversOf": 31661,
+        "RESOLVERS": 7756,
+        "problemOf": 2195,
+        "parsed": 7192,
+        "@23": 0,
+        "runGraphql": 148976,
+        "@25": 0
+      }
+    },
+    "src/graphql-face/schema.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "GraphqlStore": 0,
+        "FaceResolvers": 0,
+        "isQueryTable": 100372,
+        "tables": 47692,
+        "@6": 135655,
+        "filters": 73888,
+        "listArguments": 107280,
+        "outputFields": 81040,
+        "rowsOf": 2384,
+        "reads": 114432,
+        "@12": 28608,
+        "@13": 0
+      }
+    },
+    "src/graphql-face/size.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "INTROSPECTION": 63580,
+        "@3": 0
+      }
+    },
+    "src/graphql/call.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "GraphqlProblem": 0,
+        "GraphqlAnswer": 0,
+        "GraphqlCall": 20454,
+        "@5": 0,
+        "dataOf": 17200,
+        "RESULT": 3006,
+        "requestOf": 37561,
+        "GraphqlPost": 0,
+        "graphqlPost": 8,
+        "errors": 23,
+        "@12": 0
+      }
+    },
+    "src/graphql/definitions.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 1678,
+        "inputDraft": 1621,
+        "BUILT_IN": 2594,
+        "@4": 0
+      }
+    },
+    "src/graphql/index.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "NO_DEFINITIONS": 59084,
+        "GRAPHQL_CAPABILITIES": 41328,
+        "pageOf": 46627,
+        "rowOf": 14814,
+        "changeKey": 111171,
+        "get": 83399,
+        "@8": 0
+      }
+    },
+    "src/graphql/model.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "ModelColumn": 0,
+        "ListQuery": 0,
+        "TypeModel": 0,
+        "plain": 77486,
+        "listOf": 179492,
+        "typeModel": 355426,
+        "graphqlModel": 24516,
+        "OPERATORS": 0,
+        "INT_LIMIT": 13006,
+        "@11": 62066,
+        "@12": 0,
+        "inputNames": 96966,
+        "@14": 0,
+        "filterOf": 97673,
+        "CELL_HOLDERS": 12608,
+        "@17": 0
+      }
+    },
+    "src/graphql/schema.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "GraphqlInput": 0,
+        "GraphqlField": 0,
+        "GraphqlType": 0,
+        "GraphqlSchema": 0,
+        "TYPE_REF": 12070,
+        "@7": 7031,
+        "own": 3216,
+        "inputOf": 7869,
+        "graphqlSchemaOf": 31297,
+        "readGraphqlSchema": 54862
+      }
+    },
+    "src/graphql/writes.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "put": 7225,
+        "refuse": 1558,
+        "cellInput": 2881,
+        "@5": 227,
+        "saveMutation": 6798,
+        "@7": 0,
+        "deleteMutation": 132,
+        "PROBLEMS": 4287,
+        "isDone": 3082,
+        "@11": 0
+      }
+    },
+    "src/import/attach.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "DefinitionsReader": 7898,
+        "@2": 0
+      }
+    },
+    "src/import/catalog-of.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "ImportNote": 0,
+        "ImportedCatalog": 0,
+        "ImportOptions": 0,
+        "Prefix": 6879,
+        "itemOf": 240176,
+        "added": 18851,
+        "Added": 25988,
+        "@9": 0
+      }
+    },
+    "src/import/definitions.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "StoreKey": 0,
+        "StoreIndex": 0,
+        "StoreLink": 0,
+        "StoreContainerDefinition": 0,
+        "StoreDefinitions": 0,
+        "pathKey": 36930,
+        "byText": 15005,
+        "@9": 0
+      }
+    },
+    "src/import/drift.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "DriftOptions": 0,
+        "Known": 0,
+        "Expected": 0,
+        "expectedOf": 176768,
+        "permits": 9388,
+        "storeType": 6646,
+        "hasNoValue": 132169,
+        "containerDrift": 90991,
+        "@10": 17664,
+        "links": 169630,
+        "linkDrift": 46385,
+        "known": 5816,
+        "@14": 0
+      }
+    },
+    "src/import/index.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "@1": 0
+      }
+    },
+    "src/import/infer.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "InferredFields": 0,
+        "Counts": 0,
+        "jsonType": 12196,
+        "joinTypes": 11872,
+        "typeWords": 5958,
+        "inferFields": 19933,
+        "@8": 1056,
+        "seenFieldOf": 2464,
+        "@10": 0
+      }
+    },
+    "src/import/mongo.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "BSON": 3581,
+        "COLUMN_TYPES": 81,
+        "indexPath": 5945,
+        "@5": 0,
+        "indexedFields": 6438,
+        "@7": 0,
+        "asRows": 176,
+        "readCollection": 7877,
+        "mongoReader": 19365,
+        "@11": 0
+      }
+    },
+    "src/import/sql-types.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 22417,
+        "NAMED_TYPES": 15917,
+        "@3": 0
+      }
+    },
+    "src/import/sqlite.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "ForeignKeyRow": 0,
+        "IndexRow": 0,
+        "OWN_TABLES": 170049,
+        "links": 103342,
+        "@6": 12923,
+        "sqliteDefinitions": 73880,
+        "sqliteReader": 16330,
+        "@9": 0
+      }
+    },
+    "src/migrate/count.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "StepRows": 0,
+        "LostPart": 0,
+        "hasValues": 766914,
+        "orUnknown": 35588,
+        "@6": 0,
+        "Counted": 3797,
+        "@8": 0,
+        "placeIn": 254,
+        "Counts": 0,
+        "countsOf": 1029722,
+        "@12": 0
+      }
+    },
+    "src/migrate/index.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "type": 0
+      }
+    },
+    "src/migrate/locks.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "StepLock": 0,
+        "LockTable": 0
+      }
+    },
+    "src/migrate/plan.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "MigrationStep": 0,
+        "MigrationPlan": 0,
+        "MigrationProblem": 0,
+        "MigrationPlanning": 0,
+        "READS_ROWS": 332668,
+        "Side": 0,
+        "readsRows": 317495,
+        "problemOf": 2761,
+        "problemsIn": 118846,
+        "needs": 723708,
+        "@12": 39064,
+        "planMigration": 917881,
+        "@14": 158442,
+        "@15": 0
+      }
+    },
+    "src/migrate/run.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "RUN_OUTCOMES": 0,
+        "RunOptions": 0,
+        "OLD": 364984,
+        "Failed": 0,
+        "failureOf": 161133,
+        "runMigration": 1258673,
+        "@8": 74414,
+        "@9": 4970,
+        "@10": 0
+      }
+    },
+    "src/move/documents.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "SchemaDocument": 0,
+        "name": 45099,
+        "documentIssues": 50414,
+        "@5": 0,
+        "SchemaDocumentsSchema": 0
+      }
+    },
+    "src/move/move.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "MoveCounts": 0,
+        "CatalogOfSchemas": 0,
+        "SchemasOfCatalog": 0,
+        "ID_COUNT": 35091,
+        "refusalOf": 48601,
+        "tableIdOf": 15025,
+        "RefPlace": 0,
+        "sideNames": 110195,
+        "catalogOfSchemas": 70143,
+        "known": 350000,
+        "back": 64898,
+        "ok": 29953,
+        "MadeAgain": 0,
+        "madeAgain": 114861,
+        "storedNames": 99825,
+        "columnsOf": 288251,
+        "@18": 165607,
+        "@19": 96673,
+        "@20": 0,
+        "schemasOfCatalog": 104602,
+        "documentsOf": 136859,
+        "@23": 0
+      }
+    },
+    "src/mysql/dialect.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "LOCK": 150,
+        "cast": 151,
+        "dialectOf": 1502,
+        "MYSQL_DIALECT": 3
+      }
+    },
+    "src/mysql/index.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "MysqlPool": 0,
+        "MysqlAdapterOptions": 0,
+        "connectionOf": 570,
+        "isMariaDb": 249,
+        "mysqlAdapter": 134,
+        "@7": 0
+      }
+    },
+    "src/native/procedure-schemas.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "FeatureListOutput": 0,
+        "@3": 0,
+        "StoreErrorAnswer": 0,
+        "NativeReadOutput": 0
+      }
+    },
+    "src/native/procedures.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 819,
+        "nativeProcedures": 232258,
+        "@3": 0
+      }
+    },
+    "src/postgres/dialect.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "channelOf": 1568,
+        "cast": 5522,
+        "@4": 0
+      }
+    },
+    "src/postgres/feed.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "noteOf": 744,
+        "listenTo": 1706,
+        "@4": 0
+      }
+    },
+    "src/postgres/index.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "const": 259,
+        "@3": 0
+      }
+    },
+    "src/postgres/pool.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "PostgresClient": 0,
+        "PostgresPool": 0,
+        "connectionOf": 922,
+        "@4": 0
+      }
+    },
+    "src/sql/features/mysql.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 1681,
+        "readAll": 1785,
+        "@3": 240,
+        "mysqlFeatures": 0
+      }
+    },
+    "src/sql/features/plan.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "FeatureState": 0,
+        "nameOf": 588438,
+        "isSame": 426138,
+        "made": 268,
+        "featurePlan": 2864744,
+        "readFeatures": 157283,
+        "readFeatureState": 491013,
+        "undoUnits": 80
+      }
+    },
+    "src/sql/features/postgres.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 72,
+        "const": 72,
+        "postgresFeatures": 324
+      }
+    },
+    "src/sql/features/read.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 318966,
+        "between": 356877,
+        "some": 693794,
+        "@4": 19925,
+        "NUMBERS": 930,
+        "@6": 0,
+        "readItem": 277893,
+        "as": 719951,
+        "readKey": 1230,
+        "TableRead": 0,
+        "readTable": 1390028,
+        "readCreate": 797000,
+        "@13": 79820,
+        "on": 1297216,
+        "@15": 0
+      }
+    },
+    "src/sql/features/sqlite.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 256171,
+        "SQLITE_FEATURES": 0
+      }
+    },
+    "src/sql/features/tokens.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "SqlMarks": 0,
+        "SqlToken": 0,
+        "WORD": 359225,
+        "@4": 0,
+        "after": 140397,
+        "afterDollars": 16,
+        "tokensOf": 1345699,
+        "@8": 0,
+        "mentions": 8306,
+        "@10": 0
+      }
+    },
+    "src/sql/features/units.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "ORDER": 366759,
+        "isLine": 1228083,
+        "needs": 287020,
+        "inOrder": 762966,
+        "withUsers": 174269,
+        "featureUnits": 1251438,
+        "@8": 107087,
+        "@9": 0
+      }
+    },
+    "src/sql/features/write.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 1313261,
+        "@2": 0,
+        "clauseOf": 206488,
+        "isDivision": 325036,
+        "@5": 1516,
+        "numbersOf": 697518,
+        "@7": 0,
+        "alterSequence": 253,
+        "dropText": 2966,
+        "@10": 0,
+        "@11": 0
+      }
+    },
+    "src/sql/native/duckdb.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 381,
+        "@2": 0
+      }
+    },
+    "src/sql/native/mysql.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 58
+      }
+    },
+    "src/sql/native/postgres.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 562
+      }
+    },
+    "src/sql/native/sessions.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 789972,
+        "@2": 0
+      }
+    },
+    "src/sql/native/sqlite.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 78424,
+        "TextConnection": 0,
+        "Authorized": 0,
+        "sqliteAnswer": 306265,
+        "sqliteTexts": 666136,
+        "sqliteSessions": 130130,
+        "@7": 0
+      }
+    },
+    "src/sqlite/dialect.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 375379
+      }
+    },
+    "src/sqlite/index.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "sqlTables": 1822686,
+        "follow": 1239475,
+        "@4": 0,
+        "sqliteAdapter": 1188735,
+        "keysOf": 991238,
+        "ReadSqliteCatalogOptions": 0,
+        "readSqliteCatalog": 4437,
+        "@9": 0
+      }
+    },
+    "src/sqlite/keys.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0,
+        "SqliteKeys": 0,
+        "sqliteKeys": 3491532,
+        "@4": 0
+      }
+    },
+    "src/sqlite/refusals.ts": {
+      "run": "compiler.generate",
+      "segments": {
+        "import": 0
+      }
+    }
+  }
+}

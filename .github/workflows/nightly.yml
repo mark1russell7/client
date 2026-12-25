@@ -75,9 +75,11 @@ jobs:
   # gate is approximately 2 to 4 points below the scores of the nightly runs of 2026-12-19 and 2026-12-22.
   # The selection compiler-rules holds the tests of two small rules of the loader: without the tests
   # second-call.test.ts and typed-arrays.test.ts, its score falls from 90 % to 59 %.
-  # The minutes of Stryker on 2026-12-22: compiler.codegen 22, compiler.core 103, cli-kit 12, shell
-  # 41, apps 27, pages 38, workflow 4. One part for the wrap generator needed 131, and one for the
-  # datastore needed 135. The run stops a part after 110 minutes, so the two have smaller parts now.
+  # The run stops a part after 110 minutes. The minutes of the slowest parts on 2026-12-25: apps 86,
+  # datastore.rows 82, datastore.stores 81, copilot.talk 73. The wrap generator took 107, and five
+  # parts of the datastore passed the limit. The lane file divides these six into smaller parts now:
+  # by the cost maps of mutation-costs.json, and by line ranges for the function openDatastore.
+  # scripts/mutation-lane.test.ts gives the measures, and it holds the parts on each pull request.
   # The tests of these packages import the build of other packages of this repository. Thus the
   # input build builds each package and the packages that it imports before Stryker starts.
   lane:
