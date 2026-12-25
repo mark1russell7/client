@@ -1,0 +1,37 @@
+# A temporary measurement. It leaves the branch before the review.
+name: SQL server times (temporary)
+on:
+  push:
+    branches: [feat/sql-lane-time-1225]
+permissions:
+  contents: read
+concurrency:
+  group: zz-sql-measure
+  cancel-in-progress: true
+jobs:
+  measure:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "mysql:8.0", kind: mysql }
+          - { image: "mysql:8.4", kind: mysql }
+          - { image: "mariadb:10.5", kind: mariadb }
+          - { image: "mariadb:11.4", kind: mariadb }
+          - { image: "postgres:14", kind: postgres }
+          - { image: "postgres:18", kind: postgres }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - run: pnpm --filter "@procedures/datastore^..." build
+      - run: bash scripts/zz-measure.sh "${{ matrix.image }}" "${{ matrix.kind }}"
