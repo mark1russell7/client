@@ -16,7 +16,7 @@ import { LOG_ATTRIBUTE_PREFIX, logAttributes, type Logger } from "@procedures/cl
 export const HOST_LOG_SCOPE = "@procedures/peer";
 
 /** The prefix of the attributes of a line. The field `requestId` gives `procedure.log.request_id`. */
-export const HOST_LOG_PREFIX = LOG_ATTRIBUTE_PREFIX;
+export const HOST_LOG_PREFIX: "procedure.log." = LOG_ATTRIBUTE_PREFIX;
 
 /** The records go to the global logger provider of the moment of each line, so a host can start before the SDK. */
 const records = diagnostics(HOST_LOG_SCOPE);
