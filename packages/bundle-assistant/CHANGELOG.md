@@ -1,5 +1,21 @@
 # @procedures/bundle-assistant
 
+## 0.76.2
+
+### Patch Changes
+
+- 473c168: The bundle gives 46 more `geo` procedures as tools, 108 in total. The newer geo library describes each field of these functions, and the rule of the bundle makes such a procedure a tool. The exception for `geo.distanceKm` is gone, because its fields have a description now. Each new tool is pure.
+- Updated dependencies [473c168]
+- Updated dependencies [473c168]
+  - @procedures/geo@0.76.2
+  - @procedures/client@0.76.2
+  - @procedures/compiler@0.76.2
+  - @procedures/exif@0.76.2
+  - @procedures/http@0.76.2
+  - @procedures/ics@0.76.2
+  - @procedures/mail@0.76.2
+  - @procedures/weather@0.76.2
+
 ## 0.76.1
 
 ### Patch Changes

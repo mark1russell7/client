@@ -1,5 +1,23 @@
 # @procedures/datastore
 
+## 0.76.2
+
+### Patch Changes
+
+- 473c168: A query with `distinct`, `sets`, a `right` or `full` join, a `median` or a `percentile` gives the correct rows on each store.
+  
+  Before, a store with its own query language got these parts of the newer `query/1`, left them out and gave wrong rows. Now the
+  core of the datastore does such a query, on 10,000 rows at most. The lines `full-join` and `sets` of the capability list have
+  the level `core` for each store that keeps tables. An adapter with the level `none` refuses the query. `CORE_SETS` gives the two lines to an adapter.
+- 4342007: The four packages take `@mark1russell7/sqlite` 0.10.8 or later in 0.10. `@procedures/datastore` and `@mark1russell7/service` asked for two ranges with no common version, so npm refused an install of both.
+- Updated dependencies [4342007]
+  - @procedures/eventlog@0.76.2
+  - @procedures/client@0.76.2
+  - @procedures/collections@0.76.2
+  - @procedures/fs@0.76.2
+  - @procedures/mongo@0.76.2
+  - @procedures/media@0.76.2
+
 ## 0.76.1
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @procedures/copilot
 
+## 0.76.2
+
+### Patch Changes
+
+- 4342007: The four packages take `@mark1russell7/sqlite` 0.10.8 or later in 0.10. `@procedures/datastore` and `@mark1russell7/service` asked for two ranges with no common version, so npm refused an install of both.
+- @procedures/client@0.76.2
+  - @procedures/mcp-server@0.76.2
+  - @procedures/shell@0.76.2
+
 ## 0.76.1
 
 ### Patch Changes

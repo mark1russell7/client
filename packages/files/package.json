@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/files",
-  "version": "0.76.1",
+  "version": "0.76.2",
   "private": true,
   "description": "The functions of @mark1russell7/files as procedures, made from its types: paths, glob matching, file walks and URL paths.",
   "keywords": [
