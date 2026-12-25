@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/coeval",
-  "version": "0.76.3",
+  "version": "0.76.4",
   "private": true,
   "description": "The functions of coeval as procedures, made from its types: the text and the documents of a declarative language, the analysis of a graph, queries, and the versions of a document, as typed calls, MCP tools and CLI commands.",
   "keywords": [

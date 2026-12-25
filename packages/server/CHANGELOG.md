@@ -1,5 +1,18 @@
 # @procedures/server
 
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/shell@0.76.4
+  - @procedures/client@0.76.4
+  - @procedures/peer@0.76.4
+  - @procedures/fs@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

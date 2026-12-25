@@ -1,5 +1,22 @@
 # @procedures/peer
 
+## 0.76.4
+
+### Patch Changes
+
+- 4bf7336: The import of `@procedures/peer` builds no schema.
+  
+  - The schemas of `server.*`, `manifest.*`, `session.copy.*`, `host.*` and the event publisher are built at their first use. The import of the peer and the client built 349 schemas before.
+  - `zodAdapter` keeps a schema of `lazySchema` lazy. Before, it built the schema immediately.
+- 4bf7336: The new entry `@procedures/peer/session-copy` tells if a new session of Claude Code is a copy of a session that a host knows.
+  
+  - `copyCandidates`, `copyCommand`, `copyFactsIn` and `copyVerdict` give the owner of the copy from the facts of the computer of the session. They start no program.
+  - `homeFolderOf`, `folderOnHost`, `projectKeyOf`, `shortSessionId` and `isCopiedTranscript` are its parts.
+  - The procedures `session.copy.command` and `session.copy.verdict` give the same answers over each transport.
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/client@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes
