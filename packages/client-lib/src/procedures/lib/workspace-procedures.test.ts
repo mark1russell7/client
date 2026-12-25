@@ -174,6 +174,24 @@ describe("workspace lib procedures", () => {
       ]);
     });
 
+    it("tells the caret link for a range that npm publishes, and the plain link for a dev dependency", async () => {
+      for (const name of ["a", "b", "c"]) makePackage(root, name, { name: `@mark1russell7/${name}` });
+      makePackage(root, "d", {
+        name: "@mark1russell7/d",
+        dependencies: { "@mark1russell7/a": "1.0.0" },
+        devDependencies: { "@mark1russell7/b": "1.0.0" },
+        peerDependencies: { "@mark1russell7/c": "1.0.0" },
+      });
+
+      const result = await libAudit({ rootPath: root, fix: false }, fakeContext());
+
+      expect(result.results.find((r) => r.name === "@mark1russell7/d")?.pnpmIssues.map(({ package: name, message }) => [name, message.split(" - ")[1]])).toEqual([
+        ["@mark1russell7/a", 'use "workspace:^"'],
+        ["@mark1russell7/b", 'use "workspace:*"'],
+        ["@mark1russell7/c", 'use "workspace:^"'],
+      ]);
+    });
+
     it("skips packages/cli, the repository tool of the template", async () => {
       mkdirSync(join(root, "packages", "cli", "src"), { recursive: true });
       writeJson(join(root, "packages", "cli", "package.json"), { name: "@procedures/repo-cli" });
@@ -230,7 +248,7 @@ describe("workspace lib procedures", () => {
       const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Record<string, unknown>;
       expect(pkg["name"]).toBe("@procedures/my-demo");
       expect(pkg["client"]).toEqual({ procedures: "./dist/register.js" });
-      expect(pkg["dependencies"]).toEqual({ tslib: "^2.8.1", "@procedures/client": "workspace:*", zod: "^4.6.5" });
+      expect(pkg["dependencies"]).toEqual({ tslib: "^2.8.1", "@procedures/client": "workspace:^", zod: "^4.6.5" });
     });
 
     it("gives the error of a cue-config run that fails", async () => {
