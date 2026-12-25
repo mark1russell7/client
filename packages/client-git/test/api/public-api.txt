@@ -168,6 +168,17 @@ lineKeys: dist/join-check.d.ts#lineKeys
 lineRemovals: dist/join-check.d.ts#lineRemovals
 patchLines: dist/join-check.d.ts#patchLines
 
+## ./ask (dist/ask.d.ts): names
+
+ASK_ENV: dist/ask.d.ts#ASK_ENV
+ASK_SCOPE: dist/ask.d.ts#ASK_SCOPE
+AskGitOptions: dist/ask.d.ts#AskGitOptions
+GIT_ANSWERS: dist/ask.d.ts#GIT_ANSWERS
+GitAnswer: dist/ask.d.ts#GitAnswer
+GitFault: dist/ask.d.ts#GitFault
+askGit: dist/ask.d.ts#askGit
+isGitAnswer: dist/ask.d.ts#isGitAnswer
+
 ## ./network (dist/network.d.ts): names
 
 GH_CREDENTIAL_ARGS: dist/network.d.ts#GH_CREDENTIAL_ARGS
@@ -247,6 +258,49 @@ gitModule: dist/module.d.ts#gitModule
 registerGitProcedures: dist/module.d.ts#registerGitProcedures
 
 ## Declarations
+
+### dist/ask.d.ts#ASK_ENV
+export declare const ASK_ENV: Readonly<Record<string, string>>;
+
+### dist/ask.d.ts#ASK_SCOPE
+export declare const ASK_SCOPE = "@procedures/git";
+
+### dist/ask.d.ts#AskGitOptions
+export interface AskGitOptions {
+    readonly cwd?: string | undefined;
+    readonly timeout?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/ask.d.ts#GIT_ANSWERS
+export declare const GIT_ANSWERS: RegExp;
+
+### dist/ask.d.ts#GitAnswer
+export type GitAnswer = {
+    readonly kind: "yes";
+    readonly text: string;
+} | {
+    readonly kind: "no";
+} | {
+    readonly kind: "fault";
+    readonly fault: GitFault;
+};
+
+### dist/ask.d.ts#GitFault
+export interface GitFault {
+    readonly command: string;
+    readonly end: string;
+    readonly words: string;
+}
+
+### dist/ask.d.ts#askGit
+export declare function askGit(args: readonly string[], options?: AskGitOptions): Promise<GitAnswer>;
+
+### dist/ask.d.ts#isGitAnswer
+export declare function isGitAnswer(result: {
+    readonly exitCode: number;
+    readonly stderr: string;
+}): boolean;
 
 ### dist/join-branches.d.ts#BranchJoin
 export interface BranchJoin {
@@ -820,6 +874,10 @@ export interface GitRunOptions extends GitContext {
     encoding?: BufferEncoding | undefined;
     timeout?: number | undefined;
     env?: Record<string, string> | undefined;
+    isAnswer?: ((result: {
+        readonly exitCode: number;
+        readonly stderr: string;
+    }) => boolean) | undefined;
 }
 
 ### dist/procedures/git/run.d.ts#GitTryResult

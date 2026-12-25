@@ -50,6 +50,23 @@ export interface CommandOptions extends SpawnOptions {
   stdoutTo?: Writable | undefined;
   /** The encoding of the output (default: utf8). */
   encoding?: BufferEncoding | undefined;
+  /**
+   * This function tells if an exit code that is not 0 is an answer of the program, and no fault. An example is
+   * `git remote get-url origin` in a folder that is no checkout. Then the span of the command has no error. The result does
+   * not change: `success` stays false. A time limit, an abort, a signal or a start error is always a fault. When the
+   * function throws, the end is a fault.
+   */
+  isAnswer?: ((result: Pick<CommandResult, "exitCode" | "stdout" | "stderr">) => boolean) | undefined;
+}
+
+/** This function asks the option `isAnswer` about a program that ended by itself with an exit code that is not 0. */
+function answered(isAnswer: CommandOptions["isAnswer"], result: CommandResult): boolean {
+  if (isAnswer === undefined || result.exitCode === 0 || result.signal !== undefined) return false;
+  try {
+    return isAnswer(result);
+  } catch {
+    return false;
+  }
 }
 
 export interface CommandResult {
@@ -248,7 +265,6 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
     });
 
     child.on("close", (code, signal) => {
-      span.end({ code, signal, timedOut, aborted });
       const result: CommandResult = {
         exitCode: code ?? 1,
         stdout: stdout.text(encoding),
@@ -266,6 +282,7 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
       if (outTruncated || stderr.truncated) {
         result.truncated = { stdout: outTruncated, stderr: stderr.truncated };
       }
+      span.end({ code, signal, timedOut, aborted, answer: child.pid !== undefined && answered(options.isAnswer, result) });
       finish(result);
     });
   });

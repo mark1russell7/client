@@ -259,6 +259,7 @@ export function createRetryMiddleware(options: RetryOptions = {}): TypedClientMi
       let outcome: { success: boolean; attempt: number } | undefined;
       try {
         let attempt = 0;
+        // no-raw-loop: the tries of one call, which the caller waits for (ends when the loop core has a retry of one call)
         for (;;) {
           // Update retry metadata with current state
           context.message.metadata.retry = {

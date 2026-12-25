@@ -127,6 +127,10 @@ type ServerCreateInput: dist/types.d.ts#ServerCreateInput
 type ServerCreateOutput: dist/types.d.ts#ServerCreateOutput
 type ServerDisconnectInput: dist/types.d.ts#ServerDisconnectInput
 type ServerDisconnectOutput: dist/types.d.ts#ServerDisconnectOutput
+type SessionCopyCommandInput: dist/procedures/session.copy.d.ts#SessionCopyCommandInput
+type SessionCopyCommandOutput: dist/procedures/session.copy.d.ts#SessionCopyCommandOutput
+type SessionCopyVerdictInput: dist/procedures/session.copy.d.ts#SessionCopyVerdictInput
+type SessionCopyVerdictOutput: dist/procedures/session.copy.d.ts#SessionCopyVerdictOutput
 getActivePeerIds: dist/procedures/server.create.d.ts#getActivePeerIds
 getPeer: dist/procedures/server.create.d.ts#getPeer
 manifestGenerateProcedure: dist/procedures/manifest.generate.d.ts#manifestGenerateProcedure
@@ -135,6 +139,8 @@ serverConnectProcedure: dist/procedures/server.connect.d.ts#serverConnectProcedu
 serverConnectionsProcedure: dist/procedures/server.connections.d.ts#serverConnectionsProcedure
 serverCreateProcedure: dist/procedures/server.create.d.ts#serverCreateProcedure
 serverDisconnectProcedure: dist/procedures/server.disconnect.d.ts#serverDisconnectProcedure
+sessionCopyCommandProcedure: dist/procedures/session.copy.d.ts#sessionCopyCommandProcedure
+sessionCopyVerdictProcedure: dist/procedures/session.copy.d.ts#sessionCopyVerdictProcedure
 
 ## ./lockfile (dist/lockfile.d.ts): names
 
@@ -188,6 +194,28 @@ PageFollowOptions: dist/page-follow.d.ts#PageFollowOptions
 PageFollowReason: dist/page-follow.d.ts#PageFollowReason
 PageFollowState: dist/page-follow.d.ts#PageFollowState
 createPageFollow: dist/page-follow.d.ts#createPageFollow
+
+## ./session-copy (dist/session-copy.d.ts): names
+
+COPY_OUTCOMES: dist/session-copy.d.ts#COPY_OUTCOMES
+COPY_SCRIPT: dist/session-copy.d.ts#COPY_SCRIPT
+CopyCandidate: dist/session-copy.d.ts#CopyCandidate
+CopyCommandOptions: dist/session-copy.d.ts#CopyCommandOptions
+CopyFacts: dist/session-copy.d.ts#CopyFacts
+CopyMarks: dist/session-copy.d.ts#CopyMarks
+CopyOutcome: dist/session-copy.d.ts#CopyOutcome
+CopyVerdict: dist/session-copy.d.ts#CopyVerdict
+SessionRecord: dist/session-copy.d.ts#SessionRecord
+copyCandidates: dist/session-copy.d.ts#copyCandidates
+copyCommand: dist/session-copy.d.ts#copyCommand
+copyFactsIn: dist/session-copy.d.ts#copyFactsIn
+copyVerdict: dist/session-copy.d.ts#copyVerdict
+folderOnHost: dist/session-copy.d.ts#folderOnHost
+homeFolderOf: dist/session-copy.d.ts#homeFolderOf
+isCopiedTranscript: dist/session-copy.d.ts#isCopiedTranscript
+isSessionId: dist/session-copy.d.ts#isSessionId
+projectKeyOf: dist/session-copy.d.ts#projectKeyOf
+shortSessionId: dist/session-copy.d.ts#shortSessionId
 
 ## Declarations
 
@@ -848,6 +876,137 @@ export declare const serverDisconnectProcedure: Procedure<ServerDisconnectInput,
     description: string;
     effects: Effects;
 }>;
+
+### dist/procedures/session.copy.d.ts#SessionCopyCommandInput
+export interface SessionCopyCommandInput {
+    home: string;
+    session: string;
+    records: SessionRecord[];
+    ssh?: boolean | undefined;
+}
+
+### dist/procedures/session.copy.d.ts#SessionCopyCommandOutput
+export interface SessionCopyCommandOutput {
+    candidates: CopyCandidate[];
+    command?: string[] | undefined;
+}
+
+### dist/procedures/session.copy.d.ts#SessionCopyVerdictInput
+export interface SessionCopyVerdictInput {
+    session: string;
+    candidates: CopyCandidate[];
+    output: string;
+}
+
+### dist/procedures/session.copy.d.ts#SessionCopyVerdictOutput
+export interface SessionCopyVerdictOutput {
+    outcome: CopyOutcome;
+    candidate?: CopyCandidate | undefined;
+}
+
+### dist/procedures/session.copy.d.ts#sessionCopyCommandProcedure
+export declare const sessionCopyCommandProcedure: Procedure<SessionCopyCommandInput, SessionCopyCommandOutput, {
+    description: string;
+    effects: Effects;
+    output: string;
+}>;
+
+### dist/procedures/session.copy.d.ts#sessionCopyVerdictProcedure
+export declare const sessionCopyVerdictProcedure: Procedure<SessionCopyVerdictInput, SessionCopyVerdictOutput, {
+    description: string;
+    effects: Effects;
+    output: string;
+}>;
+
+### dist/session-copy.d.ts#COPY_OUTCOMES
+export declare const COPY_OUTCOMES: readonly ["not-live", "other-folder", "no-copy", "two-owners", "old-live", "followed"];
+
+### dist/session-copy.d.ts#COPY_SCRIPT
+export declare const COPY_SCRIPT: string;
+
+### dist/session-copy.d.ts#CopyCandidate
+export interface CopyCandidate {
+    readonly owner: string;
+    readonly before: string;
+    readonly folder: string;
+}
+
+### dist/session-copy.d.ts#CopyCommandOptions
+export interface CopyCommandOptions {
+    readonly home: string;
+    readonly session: string;
+    readonly candidates: readonly CopyCandidate[];
+    readonly ssh?: boolean | undefined;
+}
+
+### dist/session-copy.d.ts#CopyFacts
+export interface CopyFacts {
+    readonly live: readonly {
+        readonly session: string;
+        readonly folder: string;
+    }[];
+    readonly marks: ReadonlyMap<string, CopyMarks>;
+}
+
+### dist/session-copy.d.ts#CopyMarks
+export interface CopyMarks {
+    readonly fork: number;
+    readonly total: number;
+    readonly shared: number;
+}
+
+### dist/session-copy.d.ts#CopyOutcome
+export type CopyOutcome = (typeof COPY_OUTCOMES)[number];
+
+### dist/session-copy.d.ts#CopyVerdict
+export interface CopyVerdict {
+    readonly outcome: CopyOutcome;
+    readonly candidate?: CopyCandidate | undefined;
+}
+
+### dist/session-copy.d.ts#SessionRecord
+export interface SessionRecord {
+    readonly owner: string;
+    readonly session?: string | undefined;
+    readonly previous?: string | undefined;
+    readonly folder?: string | undefined;
+}
+
+### dist/session-copy.d.ts#copyCandidates
+export declare function copyCandidates(records: readonly SessionRecord[], options: {
+    readonly home: string;
+    readonly session: string;
+}): CopyCandidate[];
+
+### dist/session-copy.d.ts#copyCommand
+export declare function copyCommand(options: CopyCommandOptions): string[];
+
+### dist/session-copy.d.ts#copyFactsIn
+export declare function copyFactsIn(output: string): CopyFacts;
+
+### dist/session-copy.d.ts#copyVerdict
+export declare function copyVerdict(session: string, candidates: readonly CopyCandidate[], facts: CopyFacts): CopyVerdict;
+
+### dist/session-copy.d.ts#folderOnHost
+export declare function folderOnHost(home: string, folder: unknown): string | undefined;
+
+### dist/session-copy.d.ts#homeFolderOf
+export declare function homeFolderOf(login: {
+    readonly user: string;
+    readonly runAs?: string | undefined;
+}): string;
+
+### dist/session-copy.d.ts#isCopiedTranscript
+export declare function isCopiedTranscript(marks: CopyMarks | undefined): boolean;
+
+### dist/session-copy.d.ts#isSessionId
+export declare function isSessionId(value: unknown): value is string;
+
+### dist/session-copy.d.ts#projectKeyOf
+export declare function projectKeyOf(folder: string): string;
+
+### dist/session-copy.d.ts#shortSessionId
+export declare function shortSessionId(session: string): string;
 
 ### dist/types.d.ts#HttpTransportConfig
 export interface HttpTransportConfig {

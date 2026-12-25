@@ -231,6 +231,26 @@ One event tells that a write changed one document of a table. The event has the 
 - The key is the table, the id, the hash and the time. Two writes that give the same document at two times get two events.
 - `changedRows` folds events into one change for each row: the union of the changed fields, the last flag `removed` and the last `sequence`.
 
+## The event type `telemetry.threshold.crossed`
+
+Telemetry is not copied into the log. Only a crossing of a threshold becomes an event: a burn alert of an SLO that starts (`firing`) or stops (`resolved`). The entry `@procedures/eventlog/threshold` has the parts, with no input or output and no Node import.
+
+```ts
+import { alertState, crossingLine, parseThresholdRule, thresholdCrossedFact } from "@procedures/eventlog/threshold";
+
+const { value: rule, problems } = parseThresholdRule(document); // { enabled, procedure: "sink.slo", hysteresis, workspace, workspaces }
+const { state } = alertState(text); // the alerts that are on, from the lines of the last passes
+const lines = crossings.map((crossing) => crossingLine(crossing, rule, traceparent));
+const facts = lines.map((line) => thresholdCrossedFact(line, { source: "/example/site" }));
+```
+
+- `sloCrossings` of `@mark1russell7/otel-sink` gives the crossings. This package has no dependency on the sink.
+- A line holds its evidence: the query, the two windows with their burn rates, the value, the threshold and the budget. The event keeps its meaning after a prune of the telemetry.
+- The lines are also the state of the alerts. Append them to a file before the next pass.
+- The trace context of the pass goes to the envelope, so the event links to that trace. A context with a wrong form gives an event with no trace.
+- `thresholdCrossedEntry` gives the catalog entry for the producers of a host.
+- `thresholdProcedures` of the entry `/procedures` has `eventlog.threshold.check`, `lines`, `state` and `facts`. A host adds them to its module.
+
 ## Retention and redaction
 
 The log uses the prune and the redaction of `@mark1russell7/sqlite`. A prune keeps the event at the head. Thus the head does not go down, and no position comes two times.
@@ -408,7 +428,7 @@ promiseBreaks(history); // [] or, for example, ["loss: consumer-0 did not get e1
 
 ## The procedures
 
-The entry `@procedures/eventlog/procedures` has `eventlog.append`, `read`, `follow`, `ack`, `positions`, `deadLetters`, `retry`, `redact` and `sweep`. `eventOptionsProcedures` has `eventlog.options.switches`, `types` and `preview`. `replicaProcedures` has `eventlog.replica.apply`, `position` and `promote`.
+The entry `@procedures/eventlog/procedures` has `eventlog.append`, `read`, `follow`, `ack`, `positions`, `deadLetters`, `retry`, `redact` and `sweep`. `eventOptionsProcedures` has `eventlog.options.switches`, `types` and `preview`. `thresholdProcedures` has `eventlog.threshold.check`, `lines`, `state` and `facts`. `replicaProcedures` has `eventlog.replica.apply`, `position` and `promote`.
 
 ```ts
 import { createRegistry, defineModule } from "@procedures/client";

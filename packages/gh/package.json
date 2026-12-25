@@ -47,6 +47,11 @@
       "import": "./dist/job-log.js",
       "default": "./dist/job-log.js"
     },
+    "./log-read": {
+      "types": "./dist/log-read.d.ts",
+      "import": "./dist/log-read.js",
+      "default": "./dist/log-read.js"
+    },
     "./test-log": {
       "types": "./dist/test-log.d.ts",
       "import": "./dist/test-log.js",
@@ -61,6 +66,11 @@
       "types": "./dist/read-fault.d.ts",
       "import": "./dist/read-fault.js",
       "default": "./dist/read-fault.js"
+    },
+    "./retry": {
+      "types": "./dist/retry.d.ts",
+      "import": "./dist/retry.js",
+      "default": "./dist/retry.js"
     },
     "./calls": {
       "types": "./dist/calls.d.ts",

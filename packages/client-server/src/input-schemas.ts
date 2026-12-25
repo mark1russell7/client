@@ -5,10 +5,12 @@
  * options, and a port such as "abc" reached the handler. Each schema now validates its input,
  * and the CLI help shows the fields. The schemas of `server.start`, `server.stop` and
  * `server.status` are in `@procedures/server`.
+ *
+ * Each schema is built at its first use, so the import of the peer builds none.
  */
 
 import * as z from "zod";
-import { type ZodLikeSchema } from "@procedures/client";
+import { lazySchema, type ZodLikeSchema } from "@procedures/client";
 import type {
   ManifestGenerateInput,
   ServerConnectInput,
@@ -18,11 +20,11 @@ import type {
 import type { ServerCallInput } from "./procedures/server.call.js";
 import type { ServerConnectionsInput } from "./procedures/server.connections.js";
 
-const port = z.number().int().min(1).max(65535);
+const port = () => z.number().int().min(1).max(65535);
 
-const httpTransport = z.object({
+const httpTransport = () => z.object({
   type: z.literal("http"),
-  port: port.optional(),
+  port: port().optional(),
   host: z.string().min(1).optional(),
   basePath: z.string().optional(),
   cors: z.boolean().optional(),
@@ -31,20 +33,20 @@ const httpTransport = z.object({
   token: z.string().min(1).optional(),
 });
 
-const webSocketTransport = z.object({
+const webSocketTransport = () => z.object({
   type: z.literal("websocket"),
-  port: port.optional(),
+  port: port().optional(),
   host: z.string().min(1).optional(),
   path: z.string().optional(),
   origins: z.array(z.string()).optional(),
   token: z.string().min(1).optional(),
 });
 
-const localTransport = z.object({ type: z.literal("local") });
+const localTransport = () => z.object({ type: z.literal("local") });
 
-export const serverCreateInputSchema: ZodLikeSchema<ServerCreateInput> = z.object({
+export const serverCreateInputSchema: ZodLikeSchema<ServerCreateInput> = lazySchema(() => z.object({
     transports: z
-      .array(z.discriminatedUnion("type", [httpTransport, webSocketTransport, localTransport]))
+      .array(z.discriminatedUnion("type", [httpTransport(), webSocketTransport(), localTransport()]))
       .optional()
       .describe("The transports to start (default: HTTP on port 3000)"),
     autoRegister: z.boolean().optional().describe("Serve every procedure of the registry (default: true)"),
@@ -53,19 +55,19 @@ export const serverCreateInputSchema: ZodLikeSchema<ServerCreateInput> = z.objec
       .array(z.string().min(1))
       .optional()
       .describe("The procedures to serve: exact keys (git.status) or prefixes (git.*). Default: every procedure"),
-  });
+  }));
 
-export const serverConnectInputSchema: ZodLikeSchema<ServerConnectInput> = z.object({
+export const serverConnectInputSchema: ZodLikeSchema<ServerConnectInput> = lazySchema(() => z.object({
     address: z.string().min(1).describe("The address of the remote peer"),
     transport: z.enum(["http", "websocket", "local"]).optional().describe("The transport to use"),
     timeout: z.number().int().positive().optional().describe("The connection timeout in milliseconds"),
-  });
+  }));
 
-export const serverDisconnectInputSchema: ZodLikeSchema<ServerDisconnectInput> = z.object({
+export const serverDisconnectInputSchema: ZodLikeSchema<ServerDisconnectInput> = lazySchema(() => z.object({
     connectionId: z.string().min(1).describe("The connection id from server connect"),
-  });
+  }));
 
-export const serverCallInputSchema: ZodLikeSchema<ServerCallInput> = z
+export const serverCallInputSchema: ZodLikeSchema<ServerCallInput> = lazySchema(() => z
     .object({
       connectionId: z.string().min(1).optional().describe("The connection id from server connect"),
       address: z.string().min(1).optional().describe("The address of a peer, for a one-time connection"),
@@ -76,13 +78,12 @@ export const serverCallInputSchema: ZodLikeSchema<ServerCallInput> = z
     })
     .refine((input) => input.connectionId !== undefined || input.address !== undefined, {
       message: "Give connectionId or address",
-    });
+    }));
 
-export const serverConnectionsInputSchema: ZodLikeSchema<ServerConnectionsInput> =
-  z.object({});
+export const serverConnectionsInputSchema: ZodLikeSchema<ServerConnectionsInput> = lazySchema(() => z.object({}));
 
-export const manifestGenerateInputSchema: ZodLikeSchema<ManifestGenerateInput> = z.object({
+export const manifestGenerateInputSchema: ZodLikeSchema<ManifestGenerateInput> = lazySchema(() => z.object({
     formats: z.array(z.enum(["json", "typescript"])).optional().describe("The manifest formats (default: json)"),
     namespace: z.array(z.string()).optional().describe("Only the procedures under this path"),
     outputDir: z.string().optional().describe("The folder for the manifest files"),
-  });
+  }));

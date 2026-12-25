@@ -7,14 +7,12 @@ import { describe, expect, it } from "vitest";
 import { createRegistry, effectsOf, invokePath, jsonSchemaOf, outputValue, registerModules, surfaceRule, type AnyProcedure } from "@procedures/client";
 import { proceduresWithoutText } from "@procedures/compiler";
 import { isHostNotAllowed } from "@procedures/http";
-import geoModule, { geoManifest } from "@procedures/geo/module";
+import geoModule, { geoAdmin1Manifest, geoFipsManifest, geoManifest, geoProjectionManifest, geoShapefileManifest } from "@procedures/geo/module";
 import icsModule from "@procedures/ics/module";
 import { bundleAssistantModule, mcpExclude, mcpHostModules, mcpNamespaces } from "./module.js";
 
 const TOOLS = [
   "exif.read",
-  "geo.admin1.admin1OfGeonameId",
-  "geo.admin1.admin1OfIso3166",
   "geo.archivedAlerts",
   "geo.areaSquareMeters",
   "geo.bboxCenter",
@@ -44,8 +42,6 @@ const TOOLS = [
   "geo.distanceToGeometryKm",
   "geo.distanceToGeometryMeters",
   "geo.earthquakes",
-  "geo.fips.countryOfFips",
-  "geo.fips.fipsOfCountry",
   "geo.followsRightHandRule",
   "geo.fromGeoJsonBBox",
   "geo.fromPosition",
@@ -78,23 +74,12 @@ const TOOLS = [
   "geo.pointAlongLine",
   "geo.polygonIntersectsBBox",
   "geo.polygonsIntersect",
-  "geo.projection.fromStatePlane",
-  "geo.projection.statePlaneZone",
-  "geo.projection.toStatePlane",
   "geo.rewind",
   "geo.ringWinding",
   "geo.roadGraph",
   "geo.route",
   "geo.routeLine",
   "geo.routeSteps",
-  "geo.shapefile.dbfRecordOffset",
-  "geo.shapefile.readDbfHeader",
-  "geo.shapefile.readDbfRecord",
-  "geo.shapefile.readShpHeader",
-  "geo.shapefile.readShpRecord",
-  "geo.shapefile.shapeGeometry",
-  "geo.shapefile.shapeKind",
-  "geo.shapefile.shpRecordBytes",
   "geo.simplifyLines",
   "geo.simplifyRegions",
   "geo.slopeAspect",
@@ -121,6 +106,9 @@ const TOOLS = [
   "mail.parse",
   "weather.forecast",
 ];
+
+/** The manifest of each entry of `geo`. The gates below read all of them. */
+const GEO_MANIFESTS = [geoManifest, geoAdmin1Manifest, geoFipsManifest, geoProjectionManifest, geoShapefileManifest];
 
 /** The fields of the input, and of an object output, of a registered procedure with no description, as the MCP server lists them. */
 function fieldsWithoutDescription(procedure: AnyProcedure): string[] {
@@ -156,9 +144,9 @@ describe("bundle-assistant", () => {
   });
 
   it("has the generated procedures of geo, and each one with text for each field is a tool", () => {
-    const generated = geoManifest.procedures.map((procedure) => procedure.path.join("."));
-    const withoutText = new Set(proceduresWithoutText(geoManifest));
-    expect(generated.length).toBeGreaterThan(1);
+    const generated = GEO_MANIFESTS.flatMap((manifest) => manifest.procedures.map((procedure) => procedure.path.join(".")));
+    const withoutText = new Set(GEO_MANIFESTS.flatMap(proceduresWithoutText));
+    expect(generated).toEqual(expect.arrayContaining(["geo.distanceKm", "geo.admin1.admin1OfIso3166", "geo.fips.countryOfFips", "geo.projection.toStatePlane", "geo.shapefile.readShpHeader"]));
     for (const key of generated) {
       expect(registry.get(key.split("."))?.handler, key).toBeDefined();
       expect(tools.includes(key), key).toBe(!withoutText.has(key));
@@ -168,7 +156,7 @@ describe("bundle-assistant", () => {
   // The gate: a generated procedure is a tool only when the model can read the text of each field.
   // It reads the schemas of the registered procedures, so it does not trust the rule of the bundle.
   it("refuses a generated procedure in the tools when a field of its input or of its object output has no description", () => {
-    const generated = new Set(geoManifest.procedures.map((procedure) => procedure.path.join(".")));
+    const generated = new Set(GEO_MANIFESTS.flatMap((manifest) => manifest.procedures.map((procedure) => procedure.path.join("."))));
     const undescribed: string[] = [];
     for (const key of tools.filter((tool) => generated.has(tool))) {
       undescribed.push(...fieldsWithoutDescription(registry.get(key.split("."))!).map((field) => `${key} ${field}`));

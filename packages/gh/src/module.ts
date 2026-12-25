@@ -1,8 +1,8 @@
 /**
  * The procedures of @procedures/gh as data. Importing this file registers nothing.
  *
- * Each procedure but two runs the GitHub CLI (`gh`) through `shell.run`, with an argument list and
- * no shell (roadmap R42). `gh.pr.ref` and `gh.call.parse` are pure functions of their input. The reads declare `reads: ["network"]`. The procedures that make or change
+ * Each procedure but three runs the GitHub CLI (`gh`) through `shell.run`, with an argument list and
+ * no shell (roadmap R42). `gh.pr.ref`, `gh.call.parse` and `gh.fault.kind` are pure functions of their input. The reads declare `reads: ["network"]`. The procedures that make or change
  * something on GitHub declare `writes: ["network"]`. `gh.run.download` writes files, so it
  * declares `writes: ["fs"]`.
  *
@@ -39,6 +39,8 @@ import { ghIssueComment } from "./procedures/gh/issue/comment.js";
 import { ghWorkflowRun } from "./procedures/gh/workflow/run.js";
 import { ghRunDownload } from "./procedures/gh/run/download.js";
 import { ghRunLog } from "./procedures/gh/run/log.js";
+import { ghFaultKind } from "./procedures/gh/fault/kind.js";
+import { READ_FAULT_KINDS } from "./read-fault.js";
 import { ghRunMerged } from "./procedures/gh/run/merged.js";
 import { ghRunTests } from "./procedures/gh/run/tests.js";
 import { ghRunWaiting } from "./procedures/gh/run/waiting.js";
@@ -131,6 +133,32 @@ const prRef = createProcedure()
   .handler(ghPrRef as never)
   .build() as unknown as AnyProcedure;
 
+/** The procedure `gh.fault.kind`. It is a pure function of its input. */
+const faultKind = createProcedure()
+  .path(["gh", "fault", "kind"])
+  .input(
+    z.object({
+      code: z.number().int().nullable().describe("The exit code of the command, or null when it did not start or passed its time limit"),
+      stdout: z.string().optional().describe("The standard output of the command"),
+      stderr: z.string().optional().describe("The error output of the command"),
+    }),
+  )
+  .output(
+    z.object({
+      fault: z
+        .object({
+          kind: z.enum(READ_FAULT_KINDS).describe("The kind of the fault"),
+          text: z.string().describe("The last line of the output, of 200 characters or less"),
+          away: z.boolean().describe("True when GitHub or the link to it is away. Such a fault is not a fault of the program that reads"),
+        })
+        .optional()
+        .describe("The fault (absent when the command passed)"),
+    }),
+  )
+  .meta({ description: "Tell why a gh or git command did not read from GitHub: a time limit, a rate limit, a 5xx or a 4xx status, no link or a cut answer", args: [], shorts: {}, output: "json", effects: PURE })
+  .handler(ghFaultKind as never)
+  .build() as unknown as AnyProcedure;
+
 /** The procedure `gh.call.parse`. It reads the words of a command and does not run it, so it declares no call of shell.run. */
 const callParse = createProcedure()
   .path(["gh", "call", "parse"])
@@ -161,6 +189,7 @@ const argv = z.array(z.string());
 
 const procedures: AnyProcedure[] = [
   prRef,
+  faultKind,
   callParse,
   gh(
     ["gh", "pr", "list"],
@@ -597,6 +626,7 @@ const procedures: AnyProcedure[] = [
         .describe("The parameters: a string goes as -f, another value as -F. GET sends them in the query"),
       body: z.unknown().optional().describe("A JSON body, sent with --input from a temporary file"),
       paginate: z.boolean().optional().describe("Get all the pages. The pages of an array become one array"),
+      tries: z.number().int().min(1).max(10).optional().describe("The most tries of a read (default 1). It starts again after a 5xx status, a time limit or no link. A write gets one try"),
     }),
     z.object({ data: z.unknown().describe("The parsed JSON of the response (null when it is empty)") }),
     CALLS_API,

@@ -1080,6 +1080,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 |---|---|
 | `@procedures/git/objects` | `readObjects` and `readObjectsSync` read many objects with one start of git. `catFileReader` reads the output in chunks, with no buffer limit. |
 | `@procedures/git/work-files` | `headBlobs` records the base of each work file. `workOntoHead` merges the work file with a newer `HEAD` before a commit. `setAside` copies a file with a conflict to an archive. |
+| `@procedures/git/ask` | `askGit` asks git a question. Its end is `yes` with the output, `no`, or `fault` with the cause. `isGitAnswer` is the rule for a "no". |
 | `@procedures/git/network` | `runNetworkGit` and `runNetworkGitSync` do a push or a fetch with a time limit. At the limit, the whole process tree of git stops. |
 | `@procedures/git/merge-probe` | `probeMerge` does the merge test of a pull request with a runner that you can replace. `fetchCache` fetches many pull requests in one fetch. `conflictNext` gives the next step of a conflict. |
 | `@procedures/git/join-branches` | `joinBranches` joins many branches on one new branch, with no work tree. |

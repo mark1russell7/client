@@ -55,6 +55,11 @@
       "import": "./dist/join-check.js",
       "default": "./dist/join-check.js"
     },
+    "./ask": {
+      "types": "./dist/ask.d.ts",
+      "import": "./dist/ask.js",
+      "default": "./dist/ask.js"
+    },
     "./network": {
       "types": "./dist/network.d.ts",
       "import": "./dist/network.js",

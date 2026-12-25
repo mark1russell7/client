@@ -84,6 +84,7 @@ export async function* liveSession(source: LiveSource, options: LiveSessionOptio
   yield* opening;
   let sent = positionAfter(opening, options.since) ?? source.head();
   const aborted = (): boolean => signal?.aborted === true;
+  // no-raw-loop: the items of one stream, which its reader pulls (ends when the reader stops the stream)
   while (!aborted()) {
     const moved = await source.wait(sent, beatMs, signal);
     if (aborted()) return;

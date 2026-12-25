@@ -7,6 +7,7 @@
 
 import type { CheckVerdictWord } from "./checks.js";
 import type { CommitPull, CommitPullsRead, MergeableRead } from "./late-reads.js";
+import type { ReadFaultKind } from "./read-fault.js";
 import type { PullCommit } from "./states.js";
 import type { LoggedTestFile } from "./test-log.js";
 import type { PullRefForm, PullTextRef } from "./pull-ref.js";
@@ -51,6 +52,17 @@ export interface GhPrViewInput extends GhCommonInput {
   pr: string;
 }
 export type GhPrViewOutput = GhItemOutput;
+
+export interface GhFaultKindInput {
+  /** The exit code of the command, or null when it did not start or passed its time limit */
+  code: number | null;
+  stdout?: string | undefined;
+  stderr?: string | undefined;
+}
+export interface GhFaultKindOutput {
+  /** The fault. It is absent when the command passed */
+  fault?: { kind: ReadFaultKind; text: string; away: boolean };
+}
 
 export interface GhPrRefInput {
   /** The ref: `12`, `#12`, `owner/name#12` or a URL */
@@ -411,6 +423,8 @@ export interface GhApiInput extends GhCommonInput {
   body?: unknown;
   /** Get all the pages of the result */
   paginate?: boolean | undefined;
+  /** The most tries of a read (default 1). A write gets one try. */
+  tries?: number | undefined;
 }
 export interface GhApiOutput {
   /** The parsed JSON of the response. An empty response gives null. */

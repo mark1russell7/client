@@ -721,6 +721,7 @@ export interface CommandOptions extends SpawnOptions {
     onLimit?: "keep" | "stop" | undefined;
     stdoutTo?: Writable | undefined;
     encoding?: BufferEncoding | undefined;
+    isAnswer?: ((result: Pick<CommandResult, "exitCode" | "stdout" | "stderr">) => boolean) | undefined;
 }
 
 ### dist/command/run.d.ts#CommandResult
@@ -805,6 +806,7 @@ export interface CommandEnd {
     readonly signal?: string | null | undefined;
     readonly timedOut?: boolean | undefined;
     readonly aborted?: boolean | undefined;
+    readonly answer?: boolean | undefined;
     readonly startError?: unknown;
 }
 
