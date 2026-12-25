@@ -74,6 +74,8 @@ type EventBackend: dist/backend.d.ts#EventBackend
 type EventDecoderOptions: dist/envelope.d.ts#EventDecoderOptions
 type EventEnvelope: dist/envelope.d.ts#EventEnvelope
 type EventFact: dist/identity.d.ts#EventFact
+type EventKey: dist/lookup.d.ts#EventKey
+type EventLookup: dist/lookup.d.ts#EventLookup
 type EventOptions: dist/options.d.ts#EventOptions
 type EventPromises: dist/options.d.ts#EventPromises
 type EventSettings: dist/options.d.ts#EventSettings
@@ -103,10 +105,14 @@ JSON_SCHEMA_DRAFT: dist/catalog.d.ts#JSON_SCHEMA_DRAFT
 type JsonValue: @mark1russell7/optional/read#JsonValue (external)
 KEY_ROOTS: dist/catalog.d.ts#KEY_ROOTS
 LOG_FIELDS: dist/admission.d.ts#LOG_FIELDS
+LOOKUP_LIMIT: dist/lookup.d.ts#LOOKUP_LIMIT
+LOOKUP_TRACES: dist/lookup.d.ts#LOOKUP_TRACES
 type LetterKey: dist/replica.d.ts#LetterKey
 type Log: dist/log.d.ts#Log
 type LogLoopOptions: dist/loops.d.ts#LogLoopOptions
 type LogOptions: dist/log.d.ts#LogOptions
+type LookupAnswer: dist/lookup.d.ts#LookupAnswer
+type LookupOptions: dist/lookup.d.ts#LookupOptions
 type LossCause: dist/options.d.ts#LossCause
 MAX_APPEND_EVENTS: dist/admission.d.ts#MAX_APPEND_EVENTS
 MAX_DATA_BYTES: dist/envelope.d.ts#MAX_DATA_BYTES
@@ -221,6 +227,7 @@ followEvents: dist/follow-stream.d.ts#followEvents
 followStep: dist/follow.d.ts#followStep
 openBrokerLog: dist/broker-log.d.ts#openBrokerLog
 openLog: dist/log.d.ts#openLog
+openLookup: dist/lookup.d.ts#openLookup
 openMemoryLog: dist/memory-log.d.ts#openMemoryLog
 openOutbox: dist/outbox.d.ts#openOutbox
 openProcessed: dist/processed.d.ts#openProcessed
@@ -1278,6 +1285,44 @@ export interface Topic {
 
 ### dist/log.d.ts#openLog
 export declare function openLog(options: LogOptions): Log;
+
+### dist/lookup.d.ts#EventKey
+export type EventKey = {
+    readonly event: string;
+}
+ | {
+    readonly trace: string;
+} | {
+    readonly type: string;
+};
+
+### dist/lookup.d.ts#EventLookup
+export interface EventLookup {
+    find(key: EventKey): Promise<LookupAnswer>;
+}
+
+### dist/lookup.d.ts#LOOKUP_LIMIT
+export declare const LOOKUP_LIMIT = 50;
+
+### dist/lookup.d.ts#LOOKUP_TRACES
+export declare const LOOKUP_TRACES = 100000;
+
+### dist/lookup.d.ts#LookupAnswer
+export interface LookupAnswer {
+    readonly events: readonly EventEnvelope[];
+    readonly indexed: number;
+    readonly complete: boolean;
+}
+
+### dist/lookup.d.ts#LookupOptions
+export interface LookupOptions {
+    readonly log: Pick<EventBackend, "get" | "read">;
+    readonly maxTraces?: number | undefined;
+    readonly clock?: Clock | undefined;
+}
+
+### dist/lookup.d.ts#openLookup
+export declare function openLookup(options: LookupOptions): EventLookup;
 
 ### dist/loops.d.ts#DEFAULT_SWEEP_LIMIT
 export declare const DEFAULT_SWEEP_LIMIT: number;

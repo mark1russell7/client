@@ -192,6 +192,7 @@ export {
   type ThresholdRuleCheck,
 } from "./threshold.js";
 export { CURSOR_PRUNED, followStep, type FollowRequest, type FollowStep } from "./follow.js";
+export { LOOKUP_LIMIT, LOOKUP_TRACES, openLookup, type EventKey, type EventLookup, type LookupAnswer, type LookupOptions } from "./lookup.js";
 export { createDoorbell, type Doorbell, type WaitOptions } from "./doorbell.js";
 export { FOLLOW_BACKSTOP_MS, FOLLOW_JOIN_MS, FOLLOW_SLOW_MS, FollowError, followEvents, type FollowItem, type FollowOptions } from "./follow-stream.js";
 export { DEFAULT_TRIES, consumeStep, type ConsumeOptions, type ConsumeReport } from "./consume.js";
