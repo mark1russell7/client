@@ -9,7 +9,7 @@ on:
   # A pull request starts this gate from gates.yml, when it changes an input of the gate
   workflow_call:
   schedule:
-    - cron: "18 4 * * *"
+    - cron: "31 4 * * *"
   workflow_dispatch:
     inputs:
       plant:
