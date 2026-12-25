@@ -73,6 +73,40 @@ describe("cron", () => {
   });
 });
 
+describe("the lines of a workflow file", () => {
+  const cron = (line: string): string[] => cronLines(`on:\n  schedule:\n    ${line}\n`);
+
+  it("reads a cron line with each quote, with a comment and with no quote", () => {
+    for (const line of ["- cron: '5 4 * * *'", '- cron: "5 4 * * *"', "- cron: 5 4 * * *", "- cron: 5 4 * * * # night", "-   cron :  '5 4 * * *' # night", "cron: '5 4 * * *'"])
+      expect(cron(line), line).toEqual(["5 4 * * *"]);
+  });
+
+  it("gives no cron line for a comment, an empty value and a quote with no end", () => {
+    for (const line of ["# - cron: '5 4 * * *'", "- cron:", "- cron: ''", "- cron: '5 4 * * *", "- cron: '5 4 * * *\"", "- crons: '5 4 * * *'"]) expect(cron(line), line).toEqual([]);
+    expect(cronLines("# schedule:\n- schedule: x\n  - cron: '5 4 * * *'\n")).toEqual([]);
+  });
+
+  it("reads the name at the start of a line, with and without quotes", () => {
+    const name = (text: string): string => workflowName(text, ".github/workflows/ci.yml");
+    expect(["name: A b", "name : 'A b'", 'x: 1\r\nname: "A b"\r\n', "names: c\nname: A b"].map(name)).toEqual(["A b", "A b", "A b", "A b"]);
+    expect(name("name: 'A b")).toBe("'A b");
+    expect(["name:\n", "jobs:\n  name: c\n", "- name: c\n"].map(name)).toEqual(["ci.yml", "ci.yml", "ci.yml"]);
+  });
+
+  it("starts a comment only after a white space", () => {
+    expect(hasDispatchTrigger("on: [push#1, workflow_dispatch]\n")).toBe(true);
+    expect(hasDispatchTrigger("on: [push#1] # workflow_dispatch\n")).toBe(false);
+    expect(hasDispatchTrigger("on: [push]\t# workflow_dispatch\n")).toBe(false);
+  });
+
+  it("finds the action nightly-tick only at the end of the path of an action", () => {
+    const step = (uses: string, after = "after: '03:30'"): string[] => nightlyTickTimes(`steps:\n  - uses: ${uses}\n    with:\n      ${after}\n`);
+    expect(["o/r/nightly-tick@v1 # v1", '"o/r/nightly-tick"', "./nightly-tick"].map((uses) => step(uses))).toEqual([["03:30"], ["03:30"], ["03:30"]]);
+    expect(["o/nightly-ticks", "nightly-tick", "o/nightly-tick/x", "o/a b/nightly-tick"].map((uses) => step(uses))).toEqual([[], [], [], []]);
+    expect(["after: 24:00", "after: 3:30", "- after: '03:30'", "after: 03:30 x"].map((after) => step("./nightly-tick", after))).toEqual([[], [], [], []]);
+  });
+});
+
 describe("red streak", () => {
   const now = Date.parse("2026-12-01T22:00:00Z");
   const weekly = { ...base, name: "Coverage", crons: ["0 5 * * 1"] };

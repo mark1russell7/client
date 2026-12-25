@@ -260,6 +260,11 @@ test("the pattern match counts the character before ? and +, and reads a set and
   assert.deepEqual(["v1", "v22", "v"].map((file) => filterMatches(["v[0-9]+"], file)), [true, true, false]);
   assert.deepEqual(["a+b", "aab"].map((file) => filterMatches(["a\\+b"], file)), [true, false]);
   assert.equal(filterMatches(["?a"], "?a"), true);
+  assert.deepEqual(["[a", "[]", "a]"].map((name) => filterMatches([name], name)), [true, true, true]);
+  assert.deepEqual(["a", "b", "ab", "["].map((file) => filterMatches(["[ab]"], file)), [true, true, false, false]);
+  assert.deepEqual(["a.b", "axb"].map((file) => filterMatches(["a.b"], file)), [true, false]);
+  assert.deepEqual(["x**/a", "x/b/a"].map((file) => filterMatches(["x**/a"], file)), [true, true]);
+  assert.equal(filterMatches(["a\\"], "a\\"), true);
   assert.deepEqual(["docs/a/x.md", "docs/x.md", "docs.x.md"].map((file) => filterMatches(["docs/**/*.md"], file)), [true, true, false]);
 });
 

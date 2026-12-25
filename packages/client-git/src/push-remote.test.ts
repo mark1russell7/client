@@ -64,6 +64,10 @@ describe("the repository of a value that a person typed", () => {
       expect(ownerRepoOf(value), value).toBe("octo/r.js");
   });
 
+  it("removes each slash at the end", () => {
+    expect(ownerRepoOf("https://github.com/octo/r.js.git///")).toBe("octo/r.js");
+  });
+
   it("gives nothing when a part is missing", () => {
     for (const value of ["", "octo", "octo/", "/", "https://octo", "https://github.com/octo"]) expect(ownerRepoOf(value), value).toBeUndefined();
   });

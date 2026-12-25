@@ -206,12 +206,48 @@ export function reconcileDue(periods: readonly Period[], now: number, tried: Rea
   return p.slot;
 }
 
+/** A line `key: value` of a YAML text, also as an item of a list. */
+interface YamlLine {
+  /** The column of the key. */
+  readonly column: number;
+  /** The line starts an item of a list. */
+  readonly item: boolean;
+  readonly key: string;
+  readonly value: string;
+}
+
+// The next functions read a line one time from left to right. A regular expression for the same work can read it again from each character.
+
+/** This function gives a line of a YAML text without its comment. A `#` starts a comment at the start of the line or after a white space. */
+function withoutComment(line: string): string {
+  for (let at = line.indexOf("#"); at !== -1; at = line.indexOf("#", at + 1)) {
+    if (at === 0 || line.charAt(at - 1).trim() === "") return line.slice(0, at);
+  }
+  return line;
+}
+
+/** This function reads a line `key: value` or `- key: value`. It gives `undefined` for a line with no colon. */
+function yamlLine(line: string): YamlLine | undefined {
+  const colon = line.indexOf(":");
+  if (colon === -1) return undefined;
+  const head = line.slice(0, colon);
+  const text = head.trimStart();
+  const item = text.startsWith("-");
+  const key = item ? text.slice(1).trimStart() : text;
+  return { column: head.length - key.length, item, key: key.trimEnd(), value: line.slice(colon + 1).trim() };
+}
+
+/** This function removes one quote at the start and one at the end of a value. */
+function unquoted(value: string): string {
+  return value.replace(/^['"]/, "").replace(/['"]$/, "");
+}
+
 /**
  * This function tells if a workflow file has the trigger workflow_dispatch in its `on`: in a list, in a map, or as the one event.
  * Only a workflow with this trigger can start by the API, so a caller cannot start the missed period of another workflow.
  */
 export function hasDispatchTrigger(yaml: string): boolean {
-  const lines = yaml.split(/\r?\n/).map((l) => l.replace(/(^|\s)#.*$/, ""));
+  const lines = yaml.split(/\r?\n/).map(withoutComment);
   const at = lines.findIndex((l) => /^(?:on|"on"|'on')\s*:/.test(l));
   if (at < 0) return false;
   const rest = (lines[at] ?? "").replace(/^[^:]*:/, "");
@@ -364,18 +400,21 @@ export function scheduleProblem(w: {
  */
 export function nightlyTickTimes(yaml: string): string[] {
   const out: string[] = [];
-  const lines = yaml.split(/\r?\n/).map((l) => l.replace(/(^|\s)#.*$/, ""));
+  const lines = yaml.split(/\r?\n/).map(withoutComment);
   for (let i = 0; i < lines.length; i++) {
-    const uses = /^(\s*(?:-\s*)?)uses\s*:\s*['"]?[^'"\s]*\/nightly-tick(?:@[^'"\s]*)?['"]?\s*$/.exec((lines[i] ?? ""));
-    if (!uses) continue;
+    const uses = yamlLine(lines[i] ?? "");
+    if (uses?.key !== "uses") continue;
+    const action = unquoted(uses.value);
+    if (/['"\s]/.test(action) || !(action.endsWith("/nightly-tick") || action.includes("/nightly-tick@"))) continue;
     // The keys of the step start at the column of `uses`. A line that starts left of it ends the step.
-    const column = (uses[1] ?? "").length;
+    const { column } = uses;
     for (let j = i + 1; j < lines.length; j++) {
       const l = (lines[j] ?? "");
       if (l.trim() === "") continue;
       if (l.search(/\S/) < column) break;
-      const after = /^\s*after\s*:\s*['"]?([01]\d|2[0-3]):([0-5]\d)['"]?\s*$/.exec(l);
-      if (after) { out.push(`${after[1]}:${after[2]}`); break; }
+      const after = yamlLine(l);
+      const time = after?.key === "after" && !after.item ? unquoted(after.value) : "";
+      if (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) { out.push(time); break; }
     }
   }
   return [...new Set(out)];
@@ -387,16 +426,27 @@ export function nightlyTickTimes(yaml: string): string[] {
  * dropped hourly ticks itself. A start for each dropped tick starts the night jobs again.
  */
 export function cronLines(yaml: string): string[] {
-  if (!/^\s*schedule\s*:/m.test(yaml)) return [];
+  const lines = yaml.split(/\r?\n/).map(yamlLine);
+  if (!lines.some((line) => line?.key === "schedule" && !line.item)) return [];
   const nightly = nightlyTickTimes(yaml);
   if (nightly.length > 0) return nightly.map((t) => `${Number(t.slice(3))} ${Number(t.slice(0, 2))} * * *`);
   const out: string[] = [];
-  for (const m of yaml.matchAll(/^\s*-?\s*cron\s*:\s*(['"]?)([^'"#\r\n]+)\1/gm)) out.push((m[2] ?? "").trim());
+  for (const line of lines) {
+    if (line?.key !== "cron") continue;
+    const quote = /^['"]/.exec(line.value)?.[0] ?? "";
+    const rest = line.value.slice(quote.length);
+    // The line ends at its quote. Without a quote, it ends at a comment.
+    const end = rest.search(/['"#]/);
+    const cron = (end === -1 ? rest : rest.slice(0, end)).trim();
+    if (cron !== "" && (quote === "" || rest.charAt(end) === quote)) out.push(cron);
+  }
   return out;
 }
 
 /** This function gives the name of a workflow file: its top `name:` line, or the file name. */
 export function workflowName(yaml: string, file: string): string {
-  const m = /^name\s*:\s*(['"]?)(.+?)\1\s*$/m.exec(yaml);
-  return m?.[2]?.trim() || file.replace(/^.*\//, "");
+  const lines = yaml.split(/\r?\n/).map(yamlLine);
+  const value = lines.find((line) => line?.key === "name" && line.column === 0 && line.value !== "")?.value ?? "";
+  const quoted = value.length > 2 && /^['"]/.test(value) && value.endsWith(value.charAt(0));
+  return (quoted ? value.slice(1, -1).trim() : value) || file.replace(/^.*\//, "");
 }

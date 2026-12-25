@@ -6,6 +6,7 @@
  * procedure `git.push.repo` gives the same answer as `pushRepo`. This entry point registers no procedures.
  */
 
+import { withoutEndSlash } from "@mark1russell7/files/url-path";
 import { askGit } from "./ask.js";
 
 /** The default time limit of one read of git, in milliseconds. */
@@ -27,11 +28,11 @@ export function gitHubRepoOf(url: string): string | undefined {
  * which refuses a different host.
  */
 export function ownerRepoOf(value: string): string | undefined {
-  const parts = value
+  const path = value
     .trim()
     .replace(/^(?:https?|ssh):\/\//i, "")
-    .replace(/^(?:[^@/]+@)?github\.com(?:-[^/:]*)?[:/](?:\d+\/)?/i, "")
-    .replace(/\/+$/, "")
+    .replace(/^(?:[^@/]+@)?github\.com(?:-[^/:]*)?[:/](?:\d+\/)?/i, "");
+  const parts = withoutEndSlash(path)
     .replace(/\.git$/, "")
     .split("/")
     .filter((part) => part !== "");

@@ -10,6 +10,7 @@
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
+import { escapeRegExp } from "@mark1russell7/text";
 
 /** The parser of a YAML text. It gives the value of the document. */
 export type WorkflowYaml = (text: string) => unknown;
@@ -66,8 +67,20 @@ export const LOCK_FILE = "pnpm-lock.yaml";
 /** The actions that read a list of path patterns from the input `paths`. */
 const PATH_ACTIONS = ["/.github/actions/changes@", "/.github/actions/pass-stamp@"];
 
-/** The parts of a path pattern: folders, a path, a name, an escaped character, a set of characters and one character. */
-const PATTERN_PART = /(?<=^|\/)\*\*\/|\*\*|\*|\\.|\[[^\]]+\]|[\s\S]/g;
+/** This function divides a path pattern into its parts: folders, a path, a name, an escaped character, a set of characters or one character. It reads the pattern one time. */
+function patternParts(pattern: string): string[] {
+  const parts: string[] = [];
+  const lastEnd = pattern.lastIndexOf("]");
+  for (let at = 0; at < pattern.length; at += parts.at(-1)!.length) {
+    const two = pattern.slice(at, at + 2);
+    // A `[` with no `]` after it, or with nothing in the set, is one character.
+    const end = pattern[at] === "[" && at < lastEnd ? pattern.indexOf("]", at) : -1;
+    if (two === "**") parts.push(pattern[at + 2] === "/" && (at === 0 || pattern[at - 1] === "/") ? "**/" : two);
+    else if (end > at + 1) parts.push(pattern.slice(at, end + 1));
+    else parts.push(two.startsWith("\\") ? two : pattern.charAt(at));
+  }
+  return parts;
+}
 
 /**
  * This function turns one path pattern of GitHub Actions into a regular expression. `*` matches a part of a name, and `**` a path.
@@ -77,7 +90,7 @@ function patternToRegExp(pattern: string): RegExp {
   let source = "";
   // A `?` or a `+` counts the part before it only when that part is one character or a set. Else it is itself.
   let countable = false;
-  for (const [part] of pattern.matchAll(PATTERN_PART)) {
+  for (const part of patternParts(pattern)) {
     const count = countable && (part === "?" || part === "+");
     countable = false;
     if (part === "**/") source += "(?:.*/)?";
@@ -85,7 +98,7 @@ function patternToRegExp(pattern: string): RegExp {
     else if (part === "*") source += "[^/]*";
     else if (count) source += part;
     else {
-      source += part.length > 2 ? `[${part.slice(1, -1).replace(/[\\\]^[]/g, "\\$&")}]` : part.slice(-1).replace(/[.*+?^${}()|[\]\\/]/, "\\$&");
+      source += part.length > 2 ? `[${part.slice(1, -1).replace(/[\\\]^[]/g, "\\$&")}]` : escapeRegExp(part.slice(-1));
       countable = true;
     }
   }
