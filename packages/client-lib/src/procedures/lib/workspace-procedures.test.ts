@@ -174,10 +174,14 @@ describe("workspace lib procedures", () => {
       ]);
     });
 
-    it("tells the caret link for a range that npm publishes, and the plain link for a dev dependency", async () => {
+    it.each([
+      ["a public package", {}, "workspace:^"],
+      ["a private package", { private: true }, "workspace:*"],
+    ])("tells the link of each kind of dependency for %s", async (_, fields, link) => {
       for (const name of ["a", "b", "c"]) makePackage(root, name, { name: `@mark1russell7/${name}` });
       makePackage(root, "d", {
         name: "@mark1russell7/d",
+        ...fields,
         dependencies: { "@mark1russell7/a": "1.0.0" },
         devDependencies: { "@mark1russell7/b": "1.0.0" },
         peerDependencies: { "@mark1russell7/c": "1.0.0" },
@@ -186,7 +190,7 @@ describe("workspace lib procedures", () => {
       const result = await libAudit({ rootPath: root, fix: false }, fakeContext());
 
       expect(result.results.find((r) => r.name === "@mark1russell7/d")?.pnpmIssues.map(({ package: name, message }) => [name, message.split(" - ")[1]])).toEqual([
-        ["@mark1russell7/a", 'use "workspace:^"'],
+        ["@mark1russell7/a", `use "${link}"`],
         ["@mark1russell7/b", 'use "workspace:*"'],
         ["@mark1russell7/c", 'use "workspace:^"'],
       ]);

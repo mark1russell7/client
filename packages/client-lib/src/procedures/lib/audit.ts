@@ -65,6 +65,7 @@ async function pathExists(pathStr: string, ctx: ProcedureContext): Promise<boole
  */
 interface PackageJson {
   name?: string;
+  private?: boolean;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
@@ -113,8 +114,8 @@ async function checkPnpmIssues(
   }
 
   // A dependency on another workspace package must use the workspace link, not a git reference.
-  // The users of the package get the range of `dependencies` and `peerDependencies`, so it is a caret range.
-  for (const [deps, link] of [[pkgJson.dependencies, "workspace:^"], [pkgJson.devDependencies, "workspace:*"], [pkgJson.peerDependencies, "workspace:^"]] as const) {
+  // The users of a public package get the range of its `dependencies`, so it is a caret range. A peer range is always one.
+  for (const [deps, link] of [[pkgJson.dependencies, pkgJson.private === true ? "workspace:*" : "workspace:^"], [pkgJson.devDependencies, "workspace:*"], [pkgJson.peerDependencies, "workspace:^"]] as const) {
     for (const [name, spec] of Object.entries(deps ?? {})) {
       if (workspacePackages.has(name) && !spec.startsWith("workspace:")) {
         issues.push({
