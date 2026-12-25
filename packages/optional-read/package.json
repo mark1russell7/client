@@ -71,8 +71,8 @@
   },
   "dependencies": {
     "@mark1russell7/optional": "^1.10.1",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*"
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

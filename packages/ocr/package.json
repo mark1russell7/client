@@ -96,8 +96,8 @@
   "dependencies": {
     "@mark1russell7/layout-contract": "^0.11.1",
     "@mark1russell7/rigor-statistics": "^0.2.19",
-    "@procedures/client": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"
   }
 }

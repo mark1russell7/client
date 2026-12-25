@@ -89,8 +89,8 @@
   },
   "dependencies": {
     "@mark1russell7/collections": "^0.13.3",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^",
     "zod": "^4.6.5"
   },
   "client": {

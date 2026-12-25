@@ -79,14 +79,14 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*",
-    "@procedures/exif": "workspace:*",
-    "@procedures/geo": "workspace:*",
-    "@procedures/http": "workspace:*",
-    "@procedures/ics": "workspace:*",
-    "@procedures/mail": "workspace:*",
-    "@procedures/weather": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^",
+    "@procedures/exif": "workspace:^",
+    "@procedures/geo": "workspace:^",
+    "@procedures/http": "workspace:^",
+    "@procedures/ics": "workspace:^",
+    "@procedures/mail": "workspace:^",
+    "@procedures/weather": "workspace:^",
     "zod": "^4.6.5"
   },
   "publishConfig": {

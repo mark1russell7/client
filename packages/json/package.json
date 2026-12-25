@@ -93,8 +93,8 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^",
     "yaml": "^2.9.1",
     "zod": "^4.6.5"
   }

@@ -68,7 +68,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
+    "@procedures/client": "workspace:^",
     "zod": "^4.6.5",
     "imapflow": "^2.2.1"
   },

@@ -100,9 +100,9 @@
     "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/splay": "^0.2.9",
     "@opentelemetry/api": "^1.10.0",
-    "@procedures/access": "workspace:*",
-    "@procedures/client": "workspace:*",
-    "@procedures/datastore": "workspace:*",
+    "@procedures/access": "workspace:^",
+    "@procedures/client": "workspace:^",
+    "@procedures/datastore": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

@@ -73,10 +73,10 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*",
-    "@procedures/fs": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^",
+    "@procedures/fs": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "@mark1russell7/cue": "^2.1.5",
     "zod": "^4.6.5"
   },

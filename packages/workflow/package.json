@@ -70,7 +70,7 @@
   "dependencies": {
     "@mark1russell7/workflow": "^0.3.3",
     "@opentelemetry/api": "^1.10.0",
-    "@procedures/client": "workspace:*",
+    "@procedures/client": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

@@ -65,8 +65,8 @@
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
-    "@procedures/http": "workspace:*",
-    "@procedures/shell": "workspace:*"
+    "@procedures/http": "workspace:^",
+    "@procedures/shell": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

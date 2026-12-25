@@ -74,16 +74,16 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@procedures/cli-run": "workspace:*",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*",
-    "@procedures/dag": "workspace:*",
-    "@procedures/fs": "workspace:*",
-    "@procedures/git": "workspace:*",
-    "@procedures/lib": "workspace:*",
-    "@procedures/pnpm": "workspace:*",
-    "@procedures/procedure": "workspace:*",
-    "@procedures/shell": "workspace:*"
+    "@procedures/cli-run": "workspace:^",
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^",
+    "@procedures/dag": "workspace:^",
+    "@procedures/fs": "workspace:^",
+    "@procedures/git": "workspace:^",
+    "@procedures/lib": "workspace:^",
+    "@procedures/pnpm": "workspace:^",
+    "@procedures/procedure": "workspace:^",
+    "@procedures/shell": "workspace:^"
   },
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.1",

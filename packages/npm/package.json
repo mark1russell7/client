@@ -107,9 +107,9 @@
   "dependencies": {
     "@mark1russell7/optional": "^1.10.1",
     "@mark1russell7/rigor-statistics": "^0.2.48",
-    "@procedures/client": "workspace:*",
-    "@procedures/json": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/json": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"
   }
 }
