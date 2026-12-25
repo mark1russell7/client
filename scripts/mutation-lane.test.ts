@@ -10,7 +10,8 @@
  * that they ended, they need 106 to 366 minutes. Thus `cuts` divides four of them by the cost maps of `mutation-costs.json`,
  * and it also divides the wrap generator, which took 107 minutes. The tool cuts a file only after a function of the top level,
  * and `openDatastore` is one function of 744 lines. Thus five parts, `open-*`, take line ranges of its file. A range can go
- * through a changed function, and the only loss is a mutant that crosses the line.
+ * through a changed function, and the only loss is a mutant that crosses the line. The plan of 2026-12-25 gives the ranges
+ * 311, 277, 334, 241 and 238 planned minutes. That is 48 minutes or less at 7 planned minutes for each minute, and 67 at 5.
  *
  * A minute of the clock did 5 to 13 planned minutes in the parts of that run. `planPerClock` is 7, near the lower end.
  * After a large change of a part, make its plan again with `rigor-mutation config <part> --plan`, and write the cost maps

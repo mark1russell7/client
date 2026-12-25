@@ -49,7 +49,7 @@ export function describeServerStore(name: string, { live, place, open, checkedAt
 
     itAgreesWithTheReference(tableContender(name, (catalog) => open(catalog, place())));
 
-    it(`does random batches as ${checkedAt === "core" ? "the memory store" : "SQLite"} does them`, { timeout: 120_000 }, () => withAdapter(CONTRACT_CATALOG, (adapter) => checkBatches({ adapter, checkedAt, runs: 40 })));
+    it("does random batches as SQLite does them", { timeout: 120_000 }, () => withAdapter(CONTRACT_CATALOG, (adapter) => checkBatches({ adapter, checkedAt, runs: 40 })));
 
     it.each(TYPE_CHANGES)("gives each cell its new form from %s to %s", (from, to, values) => withAdapter(typedCatalog(from), (adapter) => checkTypeChange(adapter, from, to, values)));
 

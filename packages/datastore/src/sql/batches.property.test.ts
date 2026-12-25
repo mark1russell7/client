@@ -1,4 +1,4 @@
-/** The property of the writes of the SQL layer, on SQLite and on a dialect of each way to check the foreign keys. A dialect with no foreign key has the memory store as its reference. */
+/** The property of the writes of the SQL layer, on SQLite and on a dialect of each way to check the foreign keys. A dialect with no foreign key also has the memory store as its reference. */
 
 import { expect, it } from "vitest";
 import { checkBatches } from "../../test/batches.js";

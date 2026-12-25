@@ -1,7 +1,7 @@
 /**
  * The property of the writes of the SQL layer: a random batch has the same outcome, the same rows and the same end of the feed on SQLite
- * and on a different SQL store. When the core holds the links of the store, the memory store takes the place of SQLite. A batch can write a link before its row, delete a row before its links, and break a rule. The
- * seeds come from `rigor-generators`. The tests of the layer and the tests with a server use it.
+ * and on a different SQL store. When the core holds the links of the store, the property also reads the memory store.
+ * A batch can write a link before its row, delete a row before its links, and break a rule. The seeds come from `rigor-generators`. The tests of the layer and the tests with a server use it.
  */
 
 import { seedOf } from "@mark1russell7/rigor-generators";
@@ -42,6 +42,9 @@ const START: DatastoreWrite[] = [0, 1, 2].flatMap((n): DatastoreWrite[] => [
 /** This function gives the rows that a row points to. */
 const linksOf = ({ values }: DatastoreRow): string[] => ["s_owner", "s_helper", "s_person", "s_left", "s_right"].flatMap((name) => (typeof values[name] === "string" ? [values[name]] : []));
 
+/** This function tells if a write removes the row with an id. */
+const removes = (one: DatastoreWrite, id: string): boolean => one.type !== "set" && id.startsWith(PREFIX[one.table as keyof typeof PREFIX]) && (one.type === "clear" || one.id === id);
+
 /**
  * This function tells if a batch can be good at the commit only: it has a link to a row that is not there at that write, or it
  * removes a row and makes it again. A store that checks each write refuses some of these batches.
@@ -49,7 +52,6 @@ const linksOf = ({ values }: DatastoreRow): string[] => ["s_owner", "s_helper", 
 function needsCommit(batch: readonly DatastoreWrite[], before: ReadonlySet<string>): boolean {
   const live = new Set(before);
   const removed = new Set<string>();
-  const removes = (one: DatastoreWrite, id: string): boolean => one.type !== "set" && id.startsWith(PREFIX[one.table as keyof typeof PREFIX]) && (one.type === "clear" || one.id === id);
   for (const one of batch) if (one.type === "set") live.add(one.id);
   for (const [index, one] of batch.entries()) {
     if (one.type === "set") {
@@ -60,6 +62,13 @@ function needsCommit(batch: readonly DatastoreWrite[], before: ReadonlySet<strin
   }
   return false;
 }
+
+/**
+ * This function tells if a write of a batch comes after the delete of its own row, or of a row that it points to. The core reads the
+ * rows after the batch, so it does not see this order.
+ */
+const comesAfterDelete = (batch: readonly DatastoreWrite[]): boolean =>
+  batch.some((one, index) => one.type === "set" && batch.slice(0, index).some((earlier) => [one.id, ...linksOf(one.row)].some((id) => removes(earlier, id))));
 
 /** This function gives the outcome of the sets of a batch. When a delete comes later, the delete rule of a different one can remove its row first. */
 const outcomeOf = (batch: readonly DatastoreWrite[], outcome: unknown): unknown => (Array.isArray(outcome) ? outcome.filter((_, index) => batch[index]?.type === "set") : outcome);
@@ -89,16 +98,17 @@ export interface BatchOptions {
   /**
    * - `commit`: the store checks the links at the commit, so each answer is equal to the answer of SQLite.
    * - `write`: the store checks the links at each write, so it refuses some batches.
-   * - `core`: the core holds the links, and it reads the rows after the batch. A row that a batch removes and makes again keeps the
-   *   rows that point to it, and SQLite removes them. Thus each answer is equal to the answer of the memory store.
+   * - `core`: the core holds the links, and it reads the rows after the batch. Each answer is equal to the answer of the memory
+   *   store. SQLite sees the order of the writes, and the core does not. Thus the two can differ after a write that follows a delete of its
+   *   row or of its link, and SQLite can refuse a value that a later write makes free. SQLite must then take the rows of the store.
    */
   readonly checkedAt: "commit" | "write" | "core";
   readonly runs: number;
 }
 
-/** This function compares a store with SQLite for random batches, or with the memory store when the core holds the links. */
+/** This function compares a store with SQLite for random batches, and also with the memory store when the core holds the links. */
 export async function checkBatches({ adapter, checkedAt, runs }: BatchOptions): Promise<void> {
-  const stores = [checkedAt === "core" ? memoryAdapter() : sqliteAdapter({ catalog: CONTRACT_CATALOG }), adapter].map((one) => {
+  const stores = [sqliteAdapter({ catalog: CONTRACT_CATALOG }), adapter, ...(checkedAt === "core" ? [memoryAdapter()] : [])].map((one) => {
     const told: StoreChange[] = [];
     // A store with no feed gives no changes, and the test compares the rows only.
     const stop = one.observe?.((changes) => told.push(...changes));
@@ -121,14 +131,21 @@ export async function checkBatches({ adapter, checkedAt, runs }: BatchOptions): 
         let before: Copy = TABLES.map(() => new Map());
         for (const batch of [START, ...batches]) {
           const isHard = checkedAt === "write" && needsCommit(batch, new Set(before.flatMap((rows) => [...rows.keys()])));
-          const [first, second] = await answers(batch);
+          const [first, second, third] = await answers(batch);
+          if (third !== undefined) expect({ outcome: second!.outcome, rows: second!.rows }).toEqual({ outcome: third.outcome, rows: third.rows });
+          if (checkedAt === "core" && (comesAfterDelete(batch) || (first!.outcome === "BAD_ROWS" && second!.outcome !== "BAD_ROWS"))) {
+            const sets = second!.rows.flatMap((rows, index) => rows.map((one): DatastoreWrite => ({ type: "set", table: TABLES[index]!, id: one.id, row: one })));
+            const refusal = await stores[0]!.store.write([...EMPTY, ...sets]).then(() => undefined, String);
+            expect(refusal, "the rows of the store break no rule of SQLite").toBeUndefined();
+            return;
+          }
           // The two stores are different after such a refusal, so the case ends.
           if (isHard && second!.outcome === "BAD_ROWS" && first!.outcome !== "BAD_ROWS") return;
-          if (checkedAt !== "write") expect({ outcome: second!.outcome, rows: second!.rows }).toEqual({ outcome: first!.outcome, rows: first!.rows });
+          if (checkedAt === "commit") expect({ outcome: second!.outcome, rows: second!.rows }).toEqual({ outcome: first!.outcome, rows: first!.rows });
           const after: Copy = first!.rows.map((rows) => new Map(rows.map((one) => [one.id, one])));
           expect({ outcome: outcomeOf(batch, second!.outcome), rows: second!.rows.map((rows) => new Map(rows.map((one) => [one.id, one]))) }).toEqual({ outcome: outcomeOf(batch, first!.outcome), rows: after });
           // The order of the changes can differ, but a listener gets the rows of the store in each one.
-          expect(afterChanges(before, first!.told), "the feed of the reference").toEqual(after);
+          expect(afterChanges(before, first!.told), "the feed of SQLite").toEqual(after);
           if (adapter.observe !== undefined) expect(afterChanges(before, second!.told), "the feed of the store").toEqual(after);
           before = after;
         }

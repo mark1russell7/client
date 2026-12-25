@@ -98,6 +98,8 @@ jobs:
 
   report:
     needs: bench
+    # A run with a failed job is a no read, and the gate keeps its record
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

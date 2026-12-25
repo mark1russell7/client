@@ -744,7 +744,10 @@ const adapter = await duckdbAdapter({
 - Each column of the catalog has its stored name in the files. Without `id`, the id of a row is its number.
 - DuckDB reads paths, and a file store keeps a file in chunks. `localFiles(bucket, { names, folder })` of the entry `/folder` copies the files of a bucket to a folder, and gives the paths. It copies each version one time.
 - The core holds the links and the unique values. Thus a table with a key and more than 10,000 rows takes no write.
-- The core reads the rows after a batch. When a batch removes a row and makes it again, the rows with a link to it stay as they are. In SQLite and Postgres, the delete rule of the link applies to them.
+- The core reads the rows after a batch, so it does not see the order of the writes. Thus three kinds of batches have a different answer than in SQLite and Postgres:
+  - A batch removes a row and makes it again. The rows with a link to it stay as they are. In SQLite, the delete rule of the link applies to them.
+  - A batch removes a row, and then writes a row with a link to it. The delete rule applies to the new row. SQLite refuses the batch.
+  - A batch gives a unique value to a row, and a later write takes the value from a different row. DuckDB takes the batch, and SQLite refuses it.
 - The adapters of one instance write one after the other. One process at a time can open a database file for writes.
 - The adapter has no feed and no features. `DUCKDB_CAPABILITIES` gives the reason of each line.
 
