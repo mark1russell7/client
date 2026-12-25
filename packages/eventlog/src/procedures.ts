@@ -223,8 +223,8 @@ const CrossingSchema = z.object({
 });
 
 /**
- * This function makes the procedures `eventlog.threshold.*`. They give the check of a rule, the lines of the crossings of one pass,
- * the state of the alerts and the facts of the events. They read no event and no telemetry, so each caller can use them.
+ * This function makes the procedures `eventlog.threshold.*`. They check a rule, and they give the lines of the crossings of
+ * one pass. They also give the state of the alerts and the facts of the events. They read no event and no telemetry, so each caller can use them.
  */
 export function thresholdProcedures(): AnyProcedure[] {
   const pure: Effects = { reads: [], writes: [], idempotent: true, destructive: false };
