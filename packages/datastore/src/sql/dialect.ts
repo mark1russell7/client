@@ -157,7 +157,8 @@ export interface SqlDialect {
   readonly tableOptions: string;
   /**
    * True: the text of a new table also has its indexes and its keys. A store that commits each definition then has one commit
-   * for the table and not one for each object. The text of an index in a table is not standard SQL, so a dialect must name it.
+   * for the table and not one for each object. The text of an index in a table is not standard SQL, so a dialect must ask for it.
+   * A dialect with the way `copy` does not use it, because it keeps the text of each table in a table of its own.
    */
   readonly wholeTables?: boolean;
   /** The most bytes of a name. With it, the names of the indexes and the keys are hashes, and a long stored name is refused. */

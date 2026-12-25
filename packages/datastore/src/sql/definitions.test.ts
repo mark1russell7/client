@@ -11,6 +11,7 @@ import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow } from "../contract/index.js";
 import { MARIADB_DIALECT, MYSQL_DIALECT } from "../mysql/index.js";
 import { postgresDialect } from "../postgres/index.js";
+import { SQLITE_DIALECT } from "../sqlite/dialect.js";
 import { CONTRACT_CATALOG, PEOPLE } from "../testing/fixtures.js";
 import { undoSteps } from "./definitions.js";
 import { definitionPlan, ID_COLUMN, kindOf, readState, REST_COLUMN, runNow, sqlSchema, type SqlAnswer, type SqlDialect, type SqlState, type SqlStatement } from "./index.js";
@@ -108,6 +109,11 @@ describe("the plan of the definitions", () => {
     }
     // Each table is there before the first statement that points to a later one.
     expect(texts.slice(0, tables.length).every((text) => text.startsWith("CREATE TABLE"))).toBe(true);
+  });
+
+  it("still keeps the text of each new table in a dialect that copies a table", () => {
+    const planOf = (dialect: SqlDialect): string[] => definitionPlan(dialect, sqlSchema(dialect, CONTRACT_CATALOG), { tables: new Map(), objects: new Map(), known: new Map() }).steps.map(({ text }) => text);
+    expect(planOf({ ...SQLITE_DIALECT, wholeTables: true })).toEqual(planOf(SQLITE_DIALECT));
   });
 
   it("puts a key to an old table and to its own table in the new table, and changes the old table on its own", () => {

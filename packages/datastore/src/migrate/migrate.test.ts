@@ -309,16 +309,17 @@ describe("the cuts that the tests of the servers use", () => {
     expect(open).toBe(0);
   }, 60_000);
 
-  it("stop at the first failure, and close each store", async () => {
+  it("start no new cut after one of them fails, and end only when each store is closed", async () => {
     let [open, all] = [0, 0];
     await expect(checkMigrationCuts(async () => {
       const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
-      all++;
+      const isBad = ++all === 3;
       open++;
-      return { ...adapter, write: () => Promise.reject(new Error("the disk is full")), close: async () => void (open--, await adapter.close()) };
-    })).rejects.toThrow();
-    await new Promise((resolve) => void setTimeout(resolve, 50));
-    expect([open, all]).toEqual([0, 4]);
+      return { ...adapter, ...(isBad ? { write: () => Promise.reject(new Error("the disk is full")) } : {}), close: async () => void (await adapter.close(), open--) };
+    })).rejects.toThrow("the disk is full");
+    expect(open).toBe(0);
+    // A cut that runs ends its two stores. The 110 stores of a full run do not start.
+    expect(all).toBeLessThanOrEqual(12);
   });
 });
 

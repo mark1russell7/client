@@ -86,6 +86,8 @@ export async function checkMigrationCuts(openStore: () => Promise<StoreAdapter>)
       }
     }
   };
-  await Promise.all(Array.from({ length: CUTS_TOGETHER }, work));
+  // The cuts that run end before the test does, also after a failure, so none of them works on a server that the cleanup empties.
+  const ends = await Promise.allSettled(Array.from({ length: CUTS_TOGETHER }, work));
+  for (const end of ends) if (end.status === "rejected") throw end.reason;
   return reached;
 }

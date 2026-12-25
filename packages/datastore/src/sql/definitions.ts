@@ -205,7 +205,7 @@ function wholeTable(dialect: SqlDialect, table: SqlTable, ready: (stored: string
 function placedPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState): PlacedPlan {
   const made = new Set(state.tables.keys());
   const plans = [...tables.values()].map((table) => {
-    if (dialect.wholeTables === true && !made.has(table.stored)) {
+    if (dialect.wholeTables === true && dialect.retype !== "copy" && !made.has(table.stored)) {
       const { plan, later } = wholeTable(dialect, table, (stored) => made.has(stored));
       made.add(table.stored);
       const have = new Set([...table.indexes, ...table.keys].map(({ name }) => name));
