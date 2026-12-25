@@ -22,6 +22,7 @@ describe("the dependencies of a lockfile", () => {
     ]);
     // Version 5 of the lockfile writes the version as a text.
     expect(lockDeps({ importers: { ".": { dependencies: { zod: "3.0.0", local: "link:../x" } } } })).toEqual([{ importer: ".", name: "zod", type: "dependencies", specifier: "", version: "3.0.0" }]);
+    expect(lockDeps({ importers: { ".": { dependencies: { zod: { specifier: "^4.1.0" }, vite: { version: 8 } } } } })).toEqual([]);
     expect(lockDeps(null)).toEqual([]);
     expect(lockDeps({ lockfileVersion: "9.0" })).toEqual([]);
   });
@@ -31,6 +32,8 @@ describe("the dependencies of a lockfile", () => {
     expect(importersText(text)).toBe("importers:\n\n  .:\n    dependencies:\n      zod:\n        specifier: ^4.1.0\n        version: 4.1.2\n\n");
     expect(importersText("importers:\n  .: {}\n")).toBe("importers:\n  .: {}\n");
     expect(importersText("lockfileVersion: '9.0'\npackages: {}\n")).toBeNull();
+    // A text that stops at the key has no dependency.
+    expect(importersText("importers:")).toBe("importers:");
   });
 
   it("reads the last document of a lockfile with a pinned package manager", () => {
@@ -75,6 +78,7 @@ describe("the gap of a version", () => {
     expect(lagDays(times, "1.0.0", "1.1.0")).toBe(10.5);
     expect(lagDays(times, "1.1.0", "1.0.0")).toBe(0);
     expect(lagDays(times, "0.9.0", "1.1.0")).toBeNull();
+    expect(lagDays({ ...times, "1.0.0": "not a date" }, "1.0.0", "1.1.0")).toBeNull();
   });
 });
 
@@ -139,6 +143,25 @@ describe("the lag by package", () => {
     // A current package and a package with no npm facts are not behind.
     expect(got.outside.map((p) => [p.name, p.gap, p.days])).toEqual([["zod", "minor", 10], ["nodate", "patch", null]]);
     expect(gapCounts(got.outside)).toEqual({ major: 0, minor: 1, patch: 1 });
+  });
+
+  it("gives one order for all orders of the rows, also with no date and with equal gaps", () => {
+    const undated: Record<string, NpmFacts> = { p: { latest: "1.0.9", times: {} }, q: { latest: "1.0.9", times: {} } };
+    const old = (repo: string, ...deps: [string, string][]) =>
+      repoLag(repo, depLags(deps.map(([name, version]) => ({ importer: ".", name, type: "dependencies", specifier: "", version })), (n) => undated[n]));
+    const rows = [old("b", ["q", "1.0.2"], ["q", "1.0.1"]), old("a", ["q", "1.0.3"], ["p", "1.0.1"]), old("c", ["p", "1.0.1"]), old("c", ["p", "1.0.1"])];
+    const got = packageLags(rows, isOwn);
+    expect(got.outside.map((p) => [p.name, p.uses.map((use) => `${use.repo} ${use.version}`)])).toEqual([
+      ["p", ["a 1.0.1", "c 1.0.1", "c 1.0.1"]],
+      ["q", ["a 1.0.3", "b 1.0.1", "b 1.0.2"]],
+    ]);
+    expect(packageLags([...rows].reverse(), isOwn)).toEqual(got);
+  });
+
+  it("skips a row that a caller made by hand with no latest version or with no old version", () => {
+    const dep = { importer: ".", name: "p", type: "dependencies", specifier: "", version: "1.0.0", days: null } as const;
+    const behind = [{ ...dep, latest: null, gap: "major" }, { ...dep, latest: "1.0.0", gap: "current" }] as const;
+    expect(packageLags([{ ...repoLag("a", []), behind }], isOwn)).toEqual({ outside: [], own: [] });
   });
 
   it("gives empty lists with no rows", () => {
