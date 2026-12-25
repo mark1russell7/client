@@ -6045,6 +6045,7 @@ export interface SqlDialect {
         readonly definition?: string;
     };
     readonly tableOptions: string;
+    readonly wholeTables?: boolean;
     readonly nameBytes?: number;
     readonly parameters: number;
     readonly references: {
@@ -6257,6 +6258,8 @@ export interface SqlColumn {
 export interface SqlIndex {
     readonly name: string;
     readonly sql: string;
+    readonly part?: string;
+    readonly target?: string;
 }
 
 ### dist/sql/tables.d.ts#SqlReference
@@ -6285,7 +6288,7 @@ export interface SqlTable {
     readonly triggers: readonly SqlIndex[];
     readonly clauses: readonly string[];
     readonly create: string;
-    readonly createAs: (name: string) => string;
+    readonly createAs: (name: string, parts?: readonly string[]) => string;
 }
 
 ### dist/sql/tables.d.ts#decodeRow
