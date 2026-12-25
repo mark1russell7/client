@@ -66,6 +66,11 @@
       "types": "./dist/page-follow.d.ts",
       "import": "./dist/page-follow.js",
       "default": "./dist/page-follow.js"
+    },
+    "./session-copy": {
+      "types": "./dist/session-copy.d.ts",
+      "import": "./dist/session-copy.js",
+      "default": "./dist/session-copy.js"
     }
   },
   "files": [

@@ -23,3 +23,6 @@ export type { ServerCallInput, ServerCallOutput } from "./server.call.js";
 
 export { serverConnectionsProcedure } from "./server.connections.js";
 export type { ServerConnectionsInput, ServerConnectionsOutput } from "./server.connections.js";
+
+export { sessionCopyCommandProcedure, sessionCopyVerdictProcedure } from "./session.copy.js";
+export type { SessionCopyCommandInput, SessionCopyCommandOutput, SessionCopyVerdictInput, SessionCopyVerdictOutput } from "./session.copy.js";

@@ -17,6 +17,7 @@ import { manifestGenerateProcedure } from "./procedures/manifest.generate.js";
 import { discoveryAnnounceProcedure } from "./discovery/index.js";
 import { serverCallProcedure } from "./procedures/server.call.js";
 import { serverConnectionsProcedure } from "./procedures/server.connections.js";
+import { sessionCopyCommandProcedure, sessionCopyVerdictProcedure } from "./procedures/session.copy.js";
 
 /**
  * All server procedures. `server.start`, `server.stop` and `server.status` manage the background
@@ -30,6 +31,8 @@ export const procedures: readonly AnyProcedure[] = [
   discoveryAnnounceProcedure,
   serverCallProcedure,
   serverConnectionsProcedure,
+  sessionCopyCommandProcedure,
+  sessionCopyVerdictProcedure,
 ];
 
 const serverPackage: PackageDefinition = definePackage("@procedures/peer", [...procedures]);
