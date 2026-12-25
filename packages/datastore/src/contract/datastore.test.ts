@@ -258,6 +258,27 @@ describe("the limit of the core", () => {
   });
 });
 
+describe("a cell of a row", () => {
+  it.each<[type: string, good: readonly unknown[], bad: readonly unknown[]]>([
+    ["text", ["", "a", "2026-02-30"], [1, true, {}, []]],
+    ["link", ["a"], [1]],
+    ["number", [0, -1.5, 1e300], [Number.NaN, Number.POSITIVE_INFINITY, "5", true, 5n]],
+    ["yes-no", [true, false], ["true", 1]],
+    ["date", ["2026-02-28", "2024-02-29", "0001-01-01"], ["2026-02-29", "2026-2-1", "2026-13-01", "2026-02", "2026-02-28T00:00:00Z", "", 20260228]],
+  ])("follows the rule of a query for the type %s", (type, good, bad) => {
+    const catalog: Catalog = {
+      workspace: "cells",
+      tables: [{ id: "tbl-cells00000", name: "cells", title: "Cells", kind: "table", stored: "cells" }],
+      columns: [{ id: "col-cell000000", table: "tbl-cells00000", name: "cell", stored: "cell", type, order: 0 }],
+      links: [],
+    };
+    const table = schemaOf(catalog).byId.get("tbl-cells00000")!;
+    const accepted = (cell: unknown): boolean => cellProblems(table, { cell }).length === 0;
+    expect(good.filter((cell) => !accepted(cell))).toEqual([]);
+    expect(bad.filter(accepted)).toEqual([]);
+  });
+});
+
 describe("a change of the type of a column", () => {
   const TYPES = ["text", "link", "number", "yes-no", "date", "json", "formula"] as const;
   type CellType = (typeof TYPES)[number];

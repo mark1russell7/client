@@ -8,7 +8,8 @@
  * These functions do not check the form of a query or of a program. The owners of the two languages do that.
  *
  * The change of the names of a formula to ids, and back, is `bindProgram` and `nameProgram` of `@mark1russell7/coeval/query`.
- * `programReads` stays here, because coeval does not export the reads of a program.
+ * `programReads` stays here, because that entry does not export the reads of a program. The function `refsOf` of coeval needs a
+ * world of formula kinds, and its entry is many times larger than this one. A test compares the reads with `nameProgram`.
  */
 
 import { isRecord, type Path } from "@mark1russell7/optional/read";
