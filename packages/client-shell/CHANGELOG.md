@@ -1,5 +1,13 @@
 # @procedures/shell
 
+## 0.76.3
+
+### Patch Changes
+
+- 105a502: `@procedures/shell/command` gets `OutputLimitError`, `withinLimit` and `readWithin`: an output that Node cut at its limit is an error that names the program. The new entry `@procedures/shell/estimate` estimates the process starts of a bash command from its text. The new entry `@procedures/shell/leftovers` ends the processes that a job left, by a mark in their environment, with a span for each sweep.
+- Updated dependencies [105a502]
+  - @procedures/client@0.76.3
+
 ## 0.76.2
 
 ### Patch Changes

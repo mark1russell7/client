@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/vex-domains-quantity",
-  "version": "0.76.2",
+  "version": "0.76.3",
   "private": true,
   "description": "The functions of the entry quantity of @mark1russell7/vex-domains as procedures, made from its types: the check of a quantity value of Vex formulas as a typed call.",
   "keywords": [

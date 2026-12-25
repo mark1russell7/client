@@ -1,5 +1,17 @@
 # @procedures/snapshot
 
+## 0.76.3
+
+### Patch Changes
+
+- Updated dependencies [105a502]
+- Updated dependencies [105a502]
+  - @procedures/client@0.76.3
+  - @procedures/git@0.76.3
+  - @procedures/fs@0.76.3
+  - @procedures/pnpm@0.76.3
+  - @procedures/s3@0.76.3
+
 ## 0.76.2
 
 ### Patch Changes
