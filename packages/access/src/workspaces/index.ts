@@ -68,5 +68,5 @@ export {
   writeChoices,
 } from "./checks.js";
 export type { AccessDecision, FlowCheck, FlowRow, LinkTarget, LinkView, PickResult, WriteChoice } from "./checks.js";
-export { decisionDiff, decisionsOf } from "./decisions.js";
+export { decisionCount, decisionDiff, decisionsOf } from "./decisions.js";
 export type { DecisionChange, DecisionEngine } from "./decisions.js";

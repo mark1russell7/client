@@ -1,5 +1,5 @@
 /**
- * The procedures of `@procedures/access`: the checks of a pipeline of workspaces as typed calls.
+ * The procedures of `@procedures/access`: the checks of a workspace model and of a pipeline of workspaces as typed calls.
  *
  * - `access.pipeline.check` gives the problems of the model, the findings of the pipeline and the table of its moves.
  * - `access.pipeline.plan` gives the workspaces and the grants that the model needs for the pipeline, the model with them,
@@ -8,6 +8,9 @@
  *   It refuses each move on a model or a pipeline with a problem. A refused move is an error by default, so the run stops
  *   before it writes the new record.
  *
+ * - `access.model.diff` gives each decision that differs between two models. It is the gate of a change of a model.
+ * - `access.flow.check` tells if data can move from one workspace into another, through which workspaces, and who sees more by it.
+ *
  * The procedures are pure: the caller gives the model and the pipeline, and they read and write no store.
  * The host of the call gives the span, the counts and the durations of each call.
  */
@@ -15,6 +18,8 @@
 import { createProcedure, ServerError, type AnyProcedure } from "@procedures/client/browser";
 import * as z from "zod";
 import { pipelineFindings, pipelineMove, pipelinePlan, pipelineTable, PIPELINE_NOTES, PIPELINE_PROBLEMS, withPipelinePlan, type MoveDecision, type Pipeline, type PipelineFinding, type PipelinePlan, type PipelineRow } from "./workspaces/pipeline.js";
+import { flowPaths, canFlow, readersOf, type FlowCheck } from "./workspaces/checks.js";
+import { decisionCount, decisionDiff, decisionsOf, type DecisionChange } from "./workspaces/decisions.js";
 import { ACCESS, modelProblems, type Grant, type Member, type Workspace, type WorkspaceModel } from "./workspaces/model.js";
 import { WORKSPACE_RIGHTS, type Role } from "./workspaces/roles.js";
 
@@ -196,5 +201,91 @@ export const accessPipelineMoveProcedure: AnyProcedure = createProcedure()
   })
   .build() as AnyProcedure;
 
+// =============================================================================
+// access.model.diff
+// =============================================================================
+
+/**
+ * The most decisions of one model in `access.model.diff`. The count of the moves is the cube of the count of the workspaces, so a large
+ * model of a caller can hold the host for a long time. `decisionsOf` has no limit.
+ */
+export const MODEL_DECISIONS_MAX = 500_000;
+
+/** A model with no problem. The words of the first problem are in the error. */
+const soundModelSchema = modelSchema.superRefine((model, context) => {
+  const problems = modelProblems(model);
+  if (problems.length > 0) context.addIssue({ code: "custom", message: `The model has a problem: ${problems[0]}` });
+});
+const comparedModelSchema = soundModelSchema.superRefine((model, context) => {
+  const count = decisionCount(model);
+  if (count > MODEL_DECISIONS_MAX) context.addIssue({ code: "custom", message: `The model has ${count} decisions, more than ${MODEL_DECISIONS_MAX}. Call decisionsOf in your own process.` });
+});
+
+const DiffInputSchema = z.object({ before: comparedModelSchema, after: comparedModelSchema });
+type DiffInput = z.infer<typeof DiffInputSchema>;
+
+/** The decisions that differ between two models. */
+export interface ModelDiffOutput {
+  /** True when the two models decide the same. */
+  readonly same: boolean;
+  /** Each decision that differs, in the order of its words (`decisionDiff`). */
+  readonly changes: readonly DecisionChange[];
+  /** The count of the decisions of each model. */
+  readonly decisions: { readonly before: number; readonly after: number };
+}
+const sideSchema = z.union([z.boolean(), z.literal("absent")]);
+const DiffOutputSchema: z.ZodType<ModelDiffOutput> = z.object({
+  same: z.boolean(),
+  changes: z.array(z.object({ decision: z.string(), before: sideSchema, after: sideSchema })),
+  decisions: z.object({ before: z.number(), after: z.number() }),
+});
+
+export const accessModelDiffProcedure: AnyProcedure = createProcedure()
+  .path(["access", "model", "diff"])
+  .input(DiffInputSchema)
+  .output(DiffOutputSchema)
+  .meta({ description: "Give each right and each move of data that differs between two workspace models. No change: the two models decide the same.", output: "json", effects: PURE })
+  .handler(async ({ before, after }: DiffInput): Promise<ModelDiffOutput> => {
+    const [old, next] = [decisionsOf(before), decisionsOf(after)];
+    const changes = decisionDiff(old, next);
+    return { same: changes.length === 0, changes, decisions: { before: old.size, after: next.size } };
+  })
+  .build() as AnyProcedure;
+
+// =============================================================================
+// access.flow.check
+// =============================================================================
+
+const FlowInputSchema = z.object({
+  model: soundModelSchema,
+  from: idSchema.describe("The workspace that has the data"),
+  to: idSchema.describe("The workspace that gets the data"),
+  via: idSchema.optional().describe("The workspace that the automation acts as. Without it, the answer has each workspace that can move the data."),
+});
+type FlowInput = z.infer<typeof FlowInputSchema>;
+
+/** The answer of a move of data between two workspaces. */
+export interface FlowCheckOutput {
+  /** True when the workspace `via` can move the data. With no `via`: true when a workspace can. */
+  readonly ok: boolean;
+  /** The check of `via`, also when it refuses. With no `via`: each workspace that can move the data (`flowPaths`). */
+  readonly paths: readonly FlowCheck[];
+  /** The people who read the target but not the source. A move shows them data that they did not read before. */
+  readonly widens: readonly string[];
+}
+const FlowOutputSchema: z.ZodType<FlowCheckOutput> = z.object({ ok: z.boolean(), paths: z.array(flowSchema), widens: z.array(z.string()) });
+
+export const accessFlowCheckProcedure: AnyProcedure = createProcedure()
+  .path(["access", "flow", "check"])
+  .input(FlowInputSchema)
+  .output(FlowOutputSchema)
+  .meta({ description: "Tell if data can move from one workspace into another, through which workspaces, and which people then see more", args: ["from", "to"], output: "json", effects: PURE })
+  .handler(async ({ model, from, to, via }: FlowInput): Promise<FlowCheckOutput> => {
+    const paths = via === undefined ? flowPaths(model, from, to) : [canFlow(model, via, from, to)];
+    const readers = readersOf(model, [from]);
+    return { ok: paths.some((path) => path.ok), paths, widens: [...readersOf(model, [to])].filter((person) => !readers.has(person)) };
+  })
+  .build() as AnyProcedure;
+
 /** The procedures of this package. */
-export const accessProcedures: readonly AnyProcedure[] = [accessPipelineCheckProcedure, accessPipelinePlanProcedure, accessPipelineMoveProcedure];
+export const accessProcedures: readonly AnyProcedure[] = [accessPipelineCheckProcedure, accessPipelinePlanProcedure, accessPipelineMoveProcedure, accessModelDiffProcedure, accessFlowCheckProcedure];
