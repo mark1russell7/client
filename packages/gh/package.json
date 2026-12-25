@@ -87,6 +87,41 @@
       "import": "./dist/graphql-meter.js",
       "default": "./dist/graphql-meter.js"
     },
+    "./checks": {
+      "types": "./dist/checks.d.ts",
+      "import": "./dist/checks.js",
+      "default": "./dist/checks.js"
+    },
+    "./stack": {
+      "types": "./dist/stack.d.ts",
+      "import": "./dist/stack.js",
+      "default": "./dist/stack.js"
+    },
+    "./api-words": {
+      "types": "./dist/api-words.d.ts",
+      "import": "./dist/api-words.js",
+      "default": "./dist/api-words.js"
+    },
+    "./green-skips": {
+      "types": "./dist/green-skips.d.ts",
+      "import": "./dist/green-skips.js",
+      "default": "./dist/green-skips.js"
+    },
+    "./hot-spots": {
+      "types": "./dist/hot-spots.d.ts",
+      "import": "./dist/hot-spots.js",
+      "default": "./dist/hot-spots.js"
+    },
+    "./rate-hold": {
+      "types": "./dist/rate-hold.d.ts",
+      "import": "./dist/rate-hold.js",
+      "default": "./dist/rate-hold.js"
+    },
+    "./run-reads": {
+      "types": "./dist/run-reads.d.ts",
+      "import": "./dist/run-reads.js",
+      "default": "./dist/run-reads.js"
+    },
     "./app-token/node": {
       "types": "./dist/app-token-node.d.ts",
       "import": "./dist/app-token-node.js",

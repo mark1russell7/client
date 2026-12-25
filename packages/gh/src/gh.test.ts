@@ -102,12 +102,12 @@ describe("the gh procedures (R42)", () => {
   it("declare the effects and the call of shell.run of each procedure", () => {
     const { registry } = fake();
     const all = registry.getAll().filter((procedure) => procedure.path[0] === "gh");
-    expect(all).toHaveLength(24);
-    // gh.pr.ref is a pure function of its input: no effect, and no call of shell.run
+    expect(all).toHaveLength(30);
+    // gh.pr.ref and gh.call.parse are pure functions of their input: no effect, and no call of shell.run
     const pure = all.filter((procedure) => (procedure.metadata as { calls?: string[] }).calls === undefined);
-    expect(pure.map((procedure) => procedure.path.join("."))).toEqual(["gh.pr.ref"]);
-    expect(effectsOf(pure[0]!)).toMatchObject({ reads: [], writes: [] });
-    const gh = all.filter((procedure) => procedure !== pure[0]);
+    expect(pure.map((procedure) => procedure.path.join(".")).sort()).toEqual(["gh.call.parse", "gh.pr.ref"]);
+    for (const procedure of pure) expect(effectsOf(procedure)).toMatchObject({ reads: [], writes: [] });
+    const gh = all.filter((procedure) => !pure.includes(procedure));
     const writesOf: Record<string, string[]> = { "gh.run.download": ["fs"], "gh.api": ["network"], "gh.workflow.run": ["network"] };
     for (const procedure of gh) {
       const key = procedure.path.join(".");
