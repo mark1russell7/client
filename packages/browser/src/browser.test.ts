@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BROWSER_ENV, CHROME_PATH_ENV, browserCandidates, findBrowser, findBrowsers } from "./browser.js";
+import { BROWSER_ENV, CHROME_PATH_ENV, browserCandidates, findBrowser, findBrowsers, findEdge } from "./browser.js";
 
 const none = (): boolean => false;
 
@@ -103,5 +103,33 @@ describe("findBrowsers", () => {
     const exists = (path: string): boolean => path.toLowerCase().endsWith("application\\chrome.exe") && path.toLowerCase().startsWith("d:\\apps\\google");
     const found = findBrowsers({ env: { ProgramFiles: "D:\\Apps", "ProgramFiles(x86)": "D:\\APPS" }, platform: "win32", realPath: same, exists });
     expect(found).toEqual(["D:\\Apps\\Google\\Chrome\\Application\\chrome.exe"]);
+  });
+});
+
+describe("findEdge", () => {
+  const env = { ProgramFiles: "E:\\Programs", "ProgramFiles(x86)": "E:\\Programs (x86)", LOCALAPPDATA: "E:\\Local", Path: "E:\\bin" };
+  const edge = "Microsoft\\Edge\\Application\\msedge.exe";
+  const wide = `E:\\Programs\\${edge}`;
+  const narrow = `E:\\Programs (x86)\\${edge}`;
+  const on = (...files: string[]) => findEdge({ platform: "win32", env, exists: (path) => files.includes(path) });
+
+  it("gives the 32-bit folder first, then the 64-bit folder, then the PATH", () => {
+    expect([on(wide, narrow, "E:\\bin\\msedge.exe"), on(wide, "E:\\bin\\msedge.exe"), on("E:\\bin\\msedge.exe")]).toEqual([narrow, wide, "E:\\bin\\msedge.exe"]);
+  });
+
+  it("gives no other browser, also when the environment names one", () => {
+    const chrome = "E:\\Programs\\Google\\Chrome\\Application\\chrome.exe";
+    expect(on(chrome, "E:\\bin\\chrome.exe")).toBeUndefined();
+    expect(findEdge({ platform: "win32", env: { ...env, [BROWSER_ENV]: chrome, [CHROME_PATH_ENV]: chrome }, exists: (path) => path === wide })).toBe(wide);
+  });
+
+  it("finds the Edge of Linux and macOS", () => {
+    expect(findEdge({ platform: "linux", env: { PATH: "/usr/bin" }, exists: () => true })).toBe("/usr/bin/microsoft-edge");
+    expect(findEdge({ platform: "linux", env: { PATH: "/usr/bin" }, exists: (path) => path.endsWith("-stable") })).toBe("/usr/bin/microsoft-edge-stable");
+    expect(findEdge({ platform: "darwin", env: {}, exists: () => true })).toBe("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge");
+  });
+
+  it("examines this computer when the caller gives no option", () => {
+    expect(findEdge() ?? "microsoft-edge").toMatch(/edge/i);
   });
 });

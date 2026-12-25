@@ -44,6 +44,7 @@ MAX_BOOKMARKS_BYTES: dist/bookmarks.d.ts#MAX_BOOKMARKS_BYTES
 MAX_BOOKMARK_DEPTH: dist/bookmarks.d.ts#MAX_BOOKMARK_DEPTH
 MAX_SCREENSHOT_SIDE: dist/screenshot-format.d.ts#MAX_SCREENSHOT_SIDE
 PROFILE_BROWSERS: dist/profiles.d.ts#PROFILE_BROWSERS
+PageShot: dist/shots.d.ts#PageShot
 type PageSource: dist/run.d.ts#PageSource
 ParseChromeBookmarksOptions: dist/bookmarks.d.ts#ParseChromeBookmarksOptions
 PlaywrightFolderOptions: dist/launch.d.ts#PlaywrightFolderOptions
@@ -56,10 +57,19 @@ RenderScreenshotBytesResult: dist/screenshot.d.ts#RenderScreenshotBytesResult
 RenderScreenshotOptions: dist/screenshot.d.ts#RenderScreenshotOptions
 RenderScreenshotResult: dist/screenshot.d.ts#RenderScreenshotResult
 SCREENSHOT_EXTENSIONS: dist/screenshot-format.d.ts#SCREENSHOT_EXTENSIONS
+SHOT_IDLE_MS: dist/shots.d.ts#SHOT_IDLE_MS
+SHOT_LOAD_MS: dist/shots.d.ts#SHOT_LOAD_MS
+SHOT_SPAN_ATTRIBUTES: dist/shots.d.ts#SHOT_SPAN_ATTRIBUTES
 type ScreenshotFormat: dist/screenshot-format.d.ts#ScreenshotFormat
 type ScreenshotSize: dist/screenshot-format.d.ts#ScreenshotSize
 type SessionPageOptions: dist/session.d.ts#SessionPageOptions
 type SessionScreenshotOptions: dist/session.d.ts#SessionScreenshotOptions
+ShotBrowser: dist/shots.d.ts#ShotBrowser
+ShotFailure: dist/shots.d.ts#ShotFailure
+ShotFailureKind: dist/shots.d.ts#ShotFailureKind
+ShotPage: dist/shots.d.ts#ShotPage
+ShotsResult: dist/shots.d.ts#ShotsResult
+TakeShotsOptions: dist/shots.d.ts#TakeShotsOptions
 WINDOWS_BROWSER_NAMES: dist/browser.d.ts#WINDOWS_BROWSER_NAMES
 browserCandidates: dist/browser.d.ts#browserCandidates
 browserDataFolders: dist/profiles.d.ts#browserDataFolders
@@ -69,6 +79,7 @@ diskFileAccess: dist/profiles.d.ts#diskFileAccess
 findBookmarkFiles: dist/profiles.d.ts#findBookmarkFiles
 findBrowser: dist/browser.d.ts#findBrowser
 findBrowsers: dist/browser.d.ts#findBrowsers
+findEdge: dist/browser.d.ts#findEdge
 isImageFile: dist/screenshot-format.d.ts#isImageFile
 isPdfFile: dist/pdf.d.ts#isPdfFile
 launchChromium: dist/launch.d.ts#launchChromium
@@ -87,6 +98,7 @@ renderScreenshotBytes: dist/screenshot.d.ts#renderScreenshotBytes
 screenshotArgs: dist/screenshot.d.ts#screenshotArgs
 screenshotFormatOf: dist/screenshot-format.d.ts#screenshotFormatOf
 sessionArgs: dist/session.d.ts#sessionArgs
+takeShots: dist/shots.d.ts#takeShots
 withBrowserSession: dist/session.d.ts#withBrowserSession
 
 ## ./bookmarks (dist/bookmarks.d.ts): names
@@ -200,6 +212,9 @@ export declare function findBrowser(options?: FindBrowserOptions): string | unde
 
 ### dist/browser.d.ts#findBrowsers
 export declare function findBrowsers(options?: FindBrowserOptions): string[];
+
+### dist/browser.d.ts#findEdge
+export declare function findEdge(options?: Omit<FindBrowserOptions, "executable" | "realPath">): string | undefined;
 
 ### dist/cdp.d.ts#BrowserLauncher
 export type BrowserLauncher = (program: string, args: readonly string[]) => CdpTransport;
@@ -505,3 +520,92 @@ export declare function sessionArgs(profile: string, extra?: readonly string[]):
 
 ### dist/session.d.ts#withBrowserSession
 export declare function withBrowserSession<T>(options: BrowserSessionOptions, use: (session: BrowserSession) => Promise<T>): Promise<T>;
+
+### dist/shots.d.ts#PageShot
+export interface PageShot {
+    readonly page: string;
+    readonly width: number;
+    readonly height: number;
+    readonly file: string;
+    readonly scale?: number | undefined;
+    readonly answer?: "ok" | undefined;
+}
+
+### dist/shots.d.ts#SHOT_IDLE_MS
+export declare const SHOT_IDLE_MS = 6000;
+
+### dist/shots.d.ts#SHOT_LOAD_MS
+export declare const SHOT_LOAD_MS = 30000;
+
+### dist/shots.d.ts#SHOT_SPAN_ATTRIBUTES
+export declare const SHOT_SPAN_ATTRIBUTES: {
+    readonly planned: "browser.shots.planned";
+    readonly taken: "browser.shots.taken";
+    readonly failed: "browser.shots.failed";
+    readonly errorType: "error.type";
+};
+
+### dist/shots.d.ts#ShotBrowser
+export interface ShotBrowser {
+    newContext(options: {
+        viewport: {
+            width: number;
+            height: number;
+        };
+        deviceScaleFactor: number;
+        colorScheme: "light" | "dark";
+        serviceWorkers: "block";
+    }): Promise<{
+        newPage(): Promise<ShotPage>;
+        close(): Promise<void>;
+    }>;
+    close(): Promise<void>;
+}
+
+### dist/shots.d.ts#ShotFailure
+export interface ShotFailure {
+    readonly shot: PageShot;
+    readonly kind: ShotFailureKind;
+    readonly reason: string;
+}
+
+### dist/shots.d.ts#ShotFailureKind
+export type ShotFailureKind = "status" | "away" | "failed";
+
+### dist/shots.d.ts#ShotPage
+export interface ShotPage {
+    goto(url: string, options: {
+        waitUntil: "load";
+        timeout: number;
+    }): Promise<{
+        ok(): boolean;
+        status(): number;
+    } | null>;
+    waitForLoadState(state: "networkidle", options: {
+        timeout: number;
+    }): Promise<void>;
+    screenshot(options: {
+        path: string;
+        animations: "disabled";
+    }): Promise<unknown>;
+}
+
+### dist/shots.d.ts#ShotsResult
+export interface ShotsResult {
+    readonly taken: number;
+    readonly failures: readonly ShotFailure[];
+    readonly away: boolean;
+}
+
+### dist/shots.d.ts#TakeShotsOptions
+export interface TakeShotsOptions {
+    readonly site: string;
+    readonly launch: () => Promise<ShotBrowser>;
+    readonly colorScheme?: "light" | "dark" | undefined;
+    readonly loadMs?: number | undefined;
+    readonly idleMs?: number | undefined;
+    readonly onFailure?: ((failure: ShotFailure) => void) | undefined;
+}
+
+### dist/shots.d.ts#takeShots
+export declare function takeShots(plan: readonly PageShot[], options: TakeShotsOptions): Promise<ShotsResult>;

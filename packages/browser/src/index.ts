@@ -2,6 +2,8 @@
 export * from "./browser.js";
 // The start of the Chromium of Playwright, or of the system browser
 export * from "./launch.js";
+// The screenshots of many pages from a plan as data, in a browser of Playwright that the caller starts
+export * from "./shots.js";
 export { DEFAULT_TIMEOUT_MS, policyProxyArgs, type CommandRunner, type HeadlessOptions, type PageSource, type RenderResult } from "./run.js";
 export { isPdfFile, pdfArgs, renderPdf, type RenderPdfOptions, type RenderPdfResult } from "./pdf.js";
 export { pdfPageCount } from "./pdf-pages.js";
