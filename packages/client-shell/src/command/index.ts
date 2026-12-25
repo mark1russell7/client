@@ -41,3 +41,4 @@ export {
   type ExecProgramSyncOptions,
   type ProgramError,
 } from "./exec.js";
+export { limitError, OutputLimitError, readWithin, withinLimit } from "./limit.js";

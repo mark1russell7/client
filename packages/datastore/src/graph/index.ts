@@ -17,7 +17,7 @@ import { changesOfBatch } from "../batch-changes.js";
 import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow, StoreAdapter, StoreChange, StoreCollection } from "../contract/adapter.js";
 import { CORE_ROWS, type CapabilityLine, type CapabilityList } from "../contract/capabilities.js";
-import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, CORE_SETS, NO_CALL, NO_SQL, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
+import { CORE_DEFINITIONS, CORE_INDEX, CORE_SEARCH, CORE_SETS, NO_CALL, NO_FEATURE_LINES, NO_NATIVE_LINES, ONE_NAMESPACE, TABLES_ONLY } from "../contract/definition-lines.js";
 import { withFaults } from "../contract/faults.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { copyOf } from "../copy.js";
@@ -69,7 +69,9 @@ export const GRAPH_CAPABILITIES: CapabilityList = {
   ...NO_CALL,
   ...ONE_NAMESPACE,
   ...TABLES_ONLY,
-  ...NO_SQL,
+  ...NO_FEATURE_LINES,
+  "native-read": line("store", "The graph store does the text in a session that reads: SQL on the tables of the nodes and the edges, or Cypher. The store refuses a write in it."),
+  "native-write": line("store", "One transaction of the graph store does the text, after the caller confirms it."),
   "graph-value": line("store", "A kind of nodes is a label, and a relation of a kind of edges is a type of an edge. The core permits only the pairs of the relations."),
   "graph-ends": line("store", "The store refuses an edge with no node at an end, and a delete of a node with an edge. The commit reads the other edge of a node that permits one."),
   "graph-list": line("store", "The store reads a page of a kind by the ids."),
@@ -169,7 +171,9 @@ export async function graphAdapter({ catalog: first, store }: GraphAdapterOption
 
   return {
     system: store.system,
-    capabilities: GRAPH_CAPABILITIES,
+    // A graph store with no session for the texts of a person takes none.
+    capabilities: store.native === undefined ? { ...GRAPH_CAPABILITIES, ...NO_NATIVE_LINES } : GRAPH_CAPABILITIES,
+    ...(store.native !== undefined && { native: store.native }),
     versionOf,
     collection: (stored) => collectionOf(store, shapes.get(stored)),
     write: async (batch, { origin } = {}) => {

@@ -768,6 +768,7 @@ validateSchemaAsync: dist/procedures/schema.d.ts#validateSchemaAsync
 versionConflict: dist/procedures/collection/precondition.d.ts#versionConflict
 versionConflicts: dist/procedures/collection/precondition.d.ts#versionConflicts
 versionConflictsOf: dist/procedures/collection/precondition.d.ts#versionConflictsOf
+watchFailure: dist/procedures/watch-failure.d.ts#watchFailure
 withEffects: dist/procedures/effects.d.ts#withEffects
 withEventBusSignal: dist/events/bus.d.ts#withEventBusSignal
 withHintImages: dist/procedures/collection/hint-filter.d.ts#withHintImages
@@ -1529,6 +1530,7 @@ validateSchemaAsync: dist/procedures/schema.d.ts#validateSchemaAsync
 versionConflict: dist/procedures/collection/precondition.d.ts#versionConflict
 versionConflicts: dist/procedures/collection/precondition.d.ts#versionConflicts
 versionConflictsOf: dist/procedures/collection/precondition.d.ts#versionConflictsOf
+watchFailure: dist/procedures/watch-failure.d.ts#watchFailure
 withEffects: dist/procedures/effects.d.ts#withEffects
 withEventBusSignal: dist/events/bus.d.ts#withEventBusSignal
 withHintImages: dist/procedures/collection/hint-filter.d.ts#withHintImages
@@ -6991,6 +6993,9 @@ export declare function untrustedText(text: string, source?: UntrustedSource): U
 
 ### dist/procedures/untrusted.d.ts#untrustedTextsOf
 export declare function untrustedTextsOf(value: unknown): UntrustedText[];
+
+### dist/procedures/watch-failure.d.ts#watchFailure
+export declare function watchFailure<T>(run: () => Promise<ProcedureOutput<T>>, failed: (error: unknown) => void): Promise<ProcedureOutput<T>>;
 
 ### dist/protocol.d.ts#ERROR_CODES
 export declare const ERROR_CODES: Readonly<Record<ProtocolErrorCode, ErrorCodeInfo>>;

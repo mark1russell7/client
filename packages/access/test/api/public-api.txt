@@ -61,6 +61,8 @@ type ChangeDecision: dist/workspaces/changes.d.ts#ChangeDecision
 type ChangeKind: dist/workspaces/changes.d.ts#ChangeKind
 type ChangeRequest: dist/workspaces/changes.d.ts#ChangeRequest
 DEFAULT_ROLES: dist/workspaces/roles.d.ts#DEFAULT_ROLES
+type DecisionChange: dist/workspaces/decisions.d.ts#DecisionChange
+type DecisionEngine: dist/workspaces/decisions.d.ts#DecisionEngine
 type FlowCheck: dist/workspaces/checks.d.ts#FlowCheck
 type FlowRow: dist/workspaces/checks.d.ts#FlowRow
 type Grant: dist/workspaces/model.d.ts#Grant
@@ -138,6 +140,8 @@ changeWorkspace: dist/workspaces/changes.d.ts#changeWorkspace
 changeWorkspaces: dist/workspaces/changes.d.ts#changeWorkspaces
 checkChange: dist/workspaces/changes.d.ts#checkChange
 countLabels: dist/workspaces/labels.d.ts#countLabels
+decisionDiff: dist/workspaces/decisions.d.ts#decisionDiff
+decisionsOf: dist/workspaces/decisions.d.ts#decisionsOf
 explainRight: dist/workspaces/changes.d.ts#explainRight
 flowPaths: dist/workspaces/checks.d.ts#flowPaths
 flowTable: dist/workspaces/checks.d.ts#flowTable
@@ -778,6 +782,28 @@ export declare function writable(model: WorkspaceModel, person: string | undefin
 
 ### dist/workspaces/checks.d.ts#writeChoices
 export declare function writeChoices(model: WorkspaceModel, person: string | undefined, selected?: string): WriteChoice;
+
+### dist/workspaces/decisions.d.ts#DecisionChange
+export interface DecisionChange {
+    readonly decision: string;
+    readonly before: boolean | "absent";
+    readonly after: boolean | "absent";
+}
+
+### dist/workspaces/decisions.d.ts#DecisionEngine
+export interface DecisionEngine {
+    readonly canFlow: typeof canFlow;
+    readonly canIn: typeof canIn;
+    readonly personSubject: typeof personSubject;
+    readonly workspaceSubject: typeof workspaceSubject;
+    readonly WORKSPACE_RIGHTS: typeof WORKSPACE_RIGHTS;
+}
+
+### dist/workspaces/decisions.d.ts#decisionDiff
+export declare function decisionDiff(before: ReadonlyMap<string, boolean>, after: ReadonlyMap<string, boolean>): readonly DecisionChange[];
+
+### dist/workspaces/decisions.d.ts#decisionsOf
+export declare function decisionsOf(model: WorkspaceModel, engine?: DecisionEngine): ReadonlyMap<string, boolean>;
 
 ### dist/workspaces/ids.d.ts#ID_PATTERN
 export declare const ID_PATTERN: RegExp;

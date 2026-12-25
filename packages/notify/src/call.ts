@@ -3,18 +3,21 @@
  * of each notification service (`./pushover`, `./twilio`) use it. This file imports no Node built-in.
  */
 
-/** The part of `fetch` that a call uses. `globalThis.fetch` fits this type. */
-export type ApiFetch = (
+/** The part of `fetch` that a call uses, with the type of its body. `globalThis.fetch` fits this type. */
+export type ApiFetchOf<Body> = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal; redirect?: "follow" | "manual" | "error" },
+  init: { method: string; headers: Record<string, string>; body?: Body; signal: AbortSignal; redirect?: "follow" | "manual" | "error" },
 ) => Promise<{ readonly status: number; text(): Promise<string>; readonly headers: { get(name: string): string | null } }>;
 
+/** The part of `fetch` that a call with a text body uses. */
+export type ApiFetch = ApiFetchOf<string>;
+
 /** One request of an API. Its fields fit the `init` of `fetch`. */
-export interface ApiRequest {
+export interface ApiRequest<Body = string> {
   readonly url: string;
   readonly method: "GET" | "POST";
   readonly headers: Readonly<Record<string, string>>;
-  readonly body?: string;
+  readonly body?: Body;
   /** The rule of a redirect. Without it, the fetch follows a redirect. */
   readonly redirect?: "follow" | "manual" | "error";
 }
@@ -31,9 +34,9 @@ export interface ApiResponse {
  * no answer comes, or the time limit ends first, it gives the failure of `lost`. It throws only the
  * reason of `signal`, when the caller aborts. It does not send a request again.
  */
-export async function callApi<Result, Failure>(
-  fetch: ApiFetch,
-  request: ApiRequest,
+export async function callApi<Result, Failure, Body = string>(
+  fetch: ApiFetchOf<Body>,
+  request: ApiRequest<Body>,
   extract: (response: ApiResponse) => Result | Failure,
   options: { readonly timeoutMs: number; readonly signal?: AbortSignal | undefined },
   lost: (kind: "network" | "timeout") => Failure,

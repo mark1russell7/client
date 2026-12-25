@@ -59,6 +59,11 @@
       "types": "./dist/register.d.ts",
       "import": "./dist/register.js",
       "default": "./dist/register.js"
+    },
+    "./visuals": {
+      "types": "./dist/visuals.d.ts",
+      "import": "./dist/visuals.js",
+      "default": "./dist/visuals.js"
     }
   },
   "files": [
@@ -93,6 +98,7 @@
     "@mark1russell7/optional": "^1.10.1",
     "@mark1russell7/otel-ts": "^0.16.9",
     "@mark1russell7/rigor-generators": "^0.2.10",
+    "@mark1russell7/splay": "^0.2.9",
     "@opentelemetry/api": "^1.10.0",
     "@procedures/access": "workspace:*",
     "@procedures/client": "workspace:*",

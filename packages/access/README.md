@@ -173,6 +173,18 @@ roleRights(custom, "clerk", "vault"); // => []
 - A scope with no list gives no right. An unknown person reads nothing.
 - In this rights model, `write` does not give `read`, and `share` gives no other right.
 
+### The diff of all decisions
+
+`decisionsOf(model)` gives each decision of a model: each right of each person and each workspace, and each move of data. `decisionDiff` gives the decisions that differ. Use it as a gate for a change of a model.
+
+```ts
+const changes = decisionDiff(decisionsOf(before), decisionsOf(after));
+// => [{ decision: "person ada: write in vault", before: false, after: true }]
+```
+
+- An empty list means that the two models decide the same.
+- To compare two versions of this package, give the entry of the other version as the second argument of `decisionsOf`.
+
 ### Record scopes
 
 A record grant shares one record (a table, a workflow, a unit or a file) with another workspace. A record has the scope `record:<home>:<kind>:<id>`. Its parent is the scope of its home.

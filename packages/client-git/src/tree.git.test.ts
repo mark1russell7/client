@@ -16,6 +16,9 @@ import type { GitRefUpdateOutput, GitTreeCommitOutput, GitTreeWriteOutput } from
 const repos = useRepos();
 let repo: string;
 const MAIN = "refs/heads/main";
+/** Git for Windows refuses a path with a control character, because its file system has no such name. */
+const WINDOWS = process.platform === "win32";
+const DEEP = WINDOWS ? "a.txt/deep line" : "a.txt/deep\nline";
 
 beforeEach(() => {
   repo = repos.repo;
@@ -81,10 +84,14 @@ describe("a commit from data", () => {
   it("tells that nothing changed, and puts a file in the place of a folder and back", async () => {
     expect((await write({ base: "HEAD", entries: [{ path: "a.txt", content: "one\n" }] })).changed).toBe(false);
     expect((await write({ base: "HEAD", entries: [{ path: "not-there.txt", remove: true }] })).changed).toBe(false);
-    const folder = await write({ base: "HEAD", entries: [{ path: "a.txt/deep\nline", hash: hashOf("HEAD:a.txt") }] });
-    expect(filesOf(folder.tree)).toEqual({ "a.txt/deep\nline": "100644" });
-    const back = await write({ base: folder.tree, entries: [{ path: "a.txt", content: "one\n" }, { path: "a.txt/deep\nline", remove: true }] });
+    const folder = await write({ base: "HEAD", entries: [{ path: DEEP, hash: hashOf("HEAD:a.txt") }] });
+    expect(filesOf(folder.tree)).toEqual({ [DEEP]: "100644" });
+    const back = await write({ base: folder.tree, entries: [{ path: "a.txt", content: "one\n" }, { path: DEEP, remove: true }] });
     expect(back.tree).toBe(hashOf("HEAD^{tree}"));
+  });
+
+  it.runIf(WINDOWS)("refuses a path with a control character, as Git for Windows does", async () => {
+    await expect(write({ base: "HEAD", entries: [{ path: "deep\nline", content: "" }] })).rejects.toThrow(/one tree: deep/);
   });
 
   it("gives the tree that git gives for the same files", async () => {

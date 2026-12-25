@@ -170,12 +170,15 @@ function later(run: () => void): void {
   void Promise.resolve().then(run);
 }
 
-/** The timer of the platform. The test config has no Node types. */
-const platformTimer = (globalThis as unknown as { setTimeout(run: () => void, ms: number): unknown }).setTimeout;
+/** The next task of Node, with no timer. The test config has no Node types. */
+const nextTask = (globalThis as unknown as { setImmediate(run: () => void): unknown }).setImmediate;
 
-/** This function runs a step in a later task, after each microtask. */
+/**
+ * This function runs a step in a later task, after each microtask. It uses no timer: on Windows, a timer of 0 ms can take
+ * 16 ms, and a test of a long call waits for hundreds of tasks.
+ */
 export function task(run: () => void): void {
-  platformTimer(run, 0);
+  nextTask(run);
 }
 
 /** This function lets the tasks and the microtasks of the calls run. */

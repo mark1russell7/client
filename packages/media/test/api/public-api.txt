@@ -240,6 +240,16 @@ resumeUploads: dist/resume.d.ts#resumeUploads
 uploadKept: dist/resume.d.ts#uploadKept
 uploadLocks: dist/resume.d.ts#uploadLocks
 
+## ./shelf (dist/shelf.d.ts): names
+
+ShelfEnv: dist/shelf.d.ts#ShelfEnv
+ShelfFile: dist/shelf.d.ts#ShelfFile
+ShelfPart: dist/shelf.d.ts#ShelfPart
+ShelfUpload: dist/shelf.d.ts#ShelfUpload
+UploadShelf: dist/shelf.d.ts#UploadShelf
+UploadShelfOptions: dist/shelf.d.ts#UploadShelfOptions
+uploadShelf: dist/shelf.d.ts#uploadShelf
+
 ## ./text (dist/text.d.ts): names
 
 type FileText: dist/media-text.d.ts#FileText
@@ -903,6 +913,64 @@ export declare function uploadKept(call: MediaCall, options: UploadKeptOptions):
 
 ### dist/resume.d.ts#uploadLocks
 export declare function uploadLocks(): MediaUploadLocks;
+
+### dist/shelf.d.ts#ShelfEnv
+export interface ShelfEnv {
+    readonly indexedDB?: unknown;
+    readonly localStorage?: unknown;
+    readonly navigator?: unknown;
+}
+
+### dist/shelf.d.ts#ShelfFile
+export interface ShelfFile {
+    readonly sha256: string;
+    readonly name: string;
+    readonly type: string;
+    readonly bytes: {
+        readonly size: number;
+        arrayBuffer(): Promise<ArrayBuffer>;
+    };
+}
+
+### dist/shelf.d.ts#ShelfPart
+export interface ShelfPart {
+    readonly name: string;
+    readonly sha256: string;
+    readonly part: number;
+    readonly etag: string;
+    readonly upload: string;
+}
+
+### dist/shelf.d.ts#ShelfUpload
+export interface ShelfUpload {
+    readonly name: string;
+    readonly token: string;
+    readonly to: Readonly<Record<string, unknown>>;
+    readonly at: number;
+    readonly files: readonly ShelfFile[];
+}
+
+### dist/shelf.d.ts#UploadShelf
+export interface UploadShelf {
+    save(upload: ShelfUpload): Promise<boolean>;
+    addPart(part: ShelfPart): Promise<void>;
+    names(): Promise<readonly string[]>;
+    get(name: string): Promise<{
+        readonly upload: ShelfUpload;
+        readonly parts: readonly ShelfPart[];
+    } | undefined>;
+    drop(name: string): Promise<void>;
+    hold(name: string, run: () => Promise<void>): Promise<void>;
+}
+
+### dist/shelf.d.ts#UploadShelfOptions
+export interface UploadShelfOptions {
+    readonly database: string;
+    readonly env?: ShelfEnv | undefined;
+}
+
+### dist/shelf.d.ts#uploadShelf
+export declare function uploadShelf({ database, env }: UploadShelfOptions): UploadShelf | undefined;
 
 ### dist/store-copy.d.ts#COPY_BROKEN
 export declare const COPY_BROKEN = "COPY_BROKEN";

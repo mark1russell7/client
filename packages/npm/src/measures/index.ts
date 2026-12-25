@@ -8,3 +8,4 @@ export * from "./deps-dev.js";
 export * from "./jsdelivr.js";
 export * from "./registry.js";
 export * from "./integrity.js";
+export * from "./placeholder.js";

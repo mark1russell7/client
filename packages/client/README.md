@@ -135,6 +135,7 @@ A host controls which procedures its callers reach, also through nested calls. S
 - A procedure of code declares its nested calls in `metadata.calls`. With `strictCalls`, a procedure that declares nothing calls only exposed procedures.
 - `maxDepth`: the highest depth of a nested call. The default is 64. A deeper call gets `FORBIDDEN` with the reason `depth`.
 - Interceptors run around each invocation and its nested calls: `timeoutInterceptor`, `tracingInterceptor`, `metricsInterceptor`.
+- `next()` of an interceptor gives a stream before its first item, so a `catch` around it sees no later failure. `watchFailure(next, failed)` gives the same output, and `failed` gets the error of the call or of a step of its stream.
 
 #### Traces with OpenTelemetry
 

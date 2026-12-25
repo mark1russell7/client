@@ -107,6 +107,18 @@ export function findBrowser(options: FindBrowserOptions = {}): string | undefine
   return browserCandidates(options.platform ?? process.platform, options.env ?? process.env).find((candidate) => exists(candidate));
 }
 
+/** The end of the path of Microsoft Edge on each operating system. */
+const EDGE_PROGRAM = /(?:^|[\\/])(?:msedge\.exe|microsoft-edge(?:-stable)?|Microsoft Edge)$/;
+
+/**
+ * This function finds Microsoft Edge, in the install folders and on the `PATH`. It ignores `PDF_BROWSER` and
+ * `CHROME_PATH`, because they can name a different browser. It gives `undefined` on a computer with no Edge.
+ */
+export function findEdge(options: Omit<FindBrowserOptions, "executable" | "realPath"> = {}): string | undefined {
+  const exists = options.exists ?? existsSync;
+  return browserCandidates(options.platform ?? process.platform, options.env ?? process.env).find((candidate) => EDGE_PROGRAM.test(candidate) && exists(candidate));
+}
+
 /** This function gives the true path of a file, or the path as it is when the file system does not give one. */
 function truePath(path: string, realPath: (path: string) => string): string {
   try {

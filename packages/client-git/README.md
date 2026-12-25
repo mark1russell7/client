@@ -1085,6 +1085,8 @@ These entries register no procedures. A tool uses them when it commits its own f
 | `@procedures/git/join-branches` | `joinBranches` joins many branches on one new branch, with no work tree. |
 | `@procedures/git/join-check` | `checkJoin` compares the added lines of each member of a join with the target. `addedLines`, `compareLines`, `lineRemovals` and `contentHolds` are its parts with no I/O. |
 | `@procedures/git/shared-tree` | `sharedTreeRefusal` gives the reason why a git command is not safe in a shared checkout. |
+| `@procedures/git/push-remote` | `pushRepo` gives the GitHub repository that a `git push` in a folder goes to, with no credential of the URL. |
+| `@procedures/git/worktree-links` | `unlinkOutside` removes the links of a worktree that go into a different checkout. Use it before a recursive delete of the worktree. |
 
 - A function with the name `…Sync` blocks its thread. Do not use it in a server.
 - A network command gets the credential helper of the GitHub CLI. Thus no sign-in window can stop it.

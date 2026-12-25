@@ -190,6 +190,31 @@ const browser = await launchChromium(chromium, { launch: { headless: true } });
 
 `chromiumBuilds(names)` gives the Chromium builds of a folder listing. `playwrightBrowsersFolder(options)` gives the folder of the builds. With an SDK of OpenTelemetry, each launch is one span, `browser launch`. The span names the browser that started, and it has no path.
 
+### The screenshots of a plan with Playwright
+
+`takeShots(plan, options)` takes the screenshots of many pages of one site, in one browser of Playwright.
+
+```ts
+import { chromium } from "playwright";
+import { launchChromium, takeShots } from "@procedures/browser";
+
+const plan = [
+  { page: "/", width: 1280, height: 800, file: "shots/home.png" },
+  { page: "/help/", width: 390, height: 844, scale: 2, file: "shots/help.png", answer: "ok" },
+];
+const { taken, failures, away } = await takeShots(plan, { site: "http://127.0.0.1:8080", launch: () => launchChromium(chromium) });
+```
+
+- The function writes each file in one step. A shot that fails keeps its old file, and the next shot starts.
+- With `answer: "ok"`, a page with a bad status gives no file. With no value, the shot shows the error page.
+- `away` is true when the site does not answer the first shot. Then the function does not try the other shots.
+- `failures` has the shot, the kind (`status`, `away` or `failed`) and one line for a person. `onFailure` gets each one when it occurs.
+- With an SDK of OpenTelemetry, the plan is one span, `browser shots`, with one child `browser shot` for each shot. No span has an address.
+
+### Microsoft Edge only
+
+`findEdge(options)` gives the path of Microsoft Edge, or `undefined`. It ignores `PDF_BROWSER` and `CHROME_PATH`, because they can name a different browser.
+
 ### The next browser of a render
 
 `findBrowsers(options)` gives each browser program in the same order, and each program one time. A browser that rule 1 or rule 2 names is the only one.

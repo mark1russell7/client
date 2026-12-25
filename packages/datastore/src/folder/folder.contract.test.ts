@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, it } from "vitest";
-import { tableOf } from "../../test/capability-table.js";
+import { tableHere } from "../../test/authorizer.js";
 import { describeAdapterContract } from "../testing/index.js";
 import { folderAdapter } from "./index.js";
 
@@ -17,7 +17,7 @@ describeAdapterContract(
   {
     create: () => folderAdapter({ root: mkdtempSync(join(parent, "case-")), now: () => Date.now() + ahead }),
     pass: async (ms) => void (ahead += ms),
-    table: tableOf("Folder"),
+    table: tableHere("Folder"),
   },
   { describe, it },
 );

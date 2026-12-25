@@ -221,6 +221,25 @@ await uploadKept(call, { journal, name: "shelf-3", document, files: [{ id, sourc
 - When the journal fails, the upload goes on, and its result has `kept: false`.
 - The journal holds owner tokens. Call `journal.clear()` at a sign-out, and use one `database` name for each person.
 
+### The open uploads of a host with its own protocol
+
+The entry `./shelf` keeps the open uploads of a page that sends the files itself, for example in parts to a cloud store. It sends nothing.
+
+```ts
+import { uploadShelf } from "@procedures/media/shelf";
+
+const shelf = uploadShelf({ database: "my-app-uploads" });
+await shelf?.save({ name, token, to: { message: "m1" }, at: Date.now(), files });
+await shelf?.addPart({ name, sha256, part: 0, etag, upload: uploadId });
+```
+
+- A new page reads `names()` and `get(name)`. The answer has the files with their bytes, and the ETag of each part that the store has.
+- `hold(name, run)` waits for the lock of the upload. Two tabs do not send one upload at the same time.
+- While an upload is on the shelf, the local storage has an item with the name of the database. A page with no such item does not need this module.
+- `save` gives false when the device has no room. The upload then goes on, and a reload ends it. Each failure is a log record.
+- The function gives undefined in a browser with no IndexedDB, no local storage or no Web Locks.
+- The shelf holds owner tokens and files. At a sign-out, delete the database and the item with its name.
+
 ### The id of a file, with no large read
 
 The document needs the id of each file before the upload. `mediaIdOf(read, options)` of the same entry gives it. The helper reads the file in parts of 512 KiB, so it holds one part and not the file.

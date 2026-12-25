@@ -150,6 +150,45 @@ readLockfileForPort: dist/lockfile.d.ts#readLockfileForPort
 removeLockfileForPort: dist/lockfile.d.ts#removeLockfileForPort
 writeLockfile: dist/lockfile.d.ts#writeLockfile
 
+## ./http (dist/http/index.d.ts): names
+
+type BodyFault: dist/http/body.d.ts#BodyFault
+type BodyRead: dist/http/body.d.ts#BodyRead
+type BytesRead: dist/http/body.d.ts#BytesRead
+FORWARD_RETRY_BODY_MAX: dist/http/forward-retry.d.ts#FORWARD_RETRY_BODY_MAX
+FORWARD_RETRY_CONNECT_MS: dist/http/forward-retry.d.ts#FORWARD_RETRY_CONNECT_MS
+type KeptBody: dist/http/forward-retry.d.ts#KeptBody
+keepBody: dist/http/forward-retry.d.ts#keepBody
+keepStage: dist/http/stage.d.ts#keepStage
+limitConnect: dist/http/forward-retry.d.ts#limitConnect
+readBody: dist/http/body.d.ts#readBody
+readBytes: dist/http/body.d.ts#readBytes
+sendJson: dist/http/body.d.ts#sendJson
+stageOf: dist/http/stage.d.ts#stageOf
+staleCheck: dist/http/forward-retry.d.ts#staleCheck
+
+## ./local-caller (dist/local-caller.d.ts): names
+
+LocalFacts: dist/local-caller.d.ts#LocalFacts
+LocalOptions: dist/local-caller.d.ts#LocalOptions
+NODE_FETCH_HEADER: dist/local-caller.d.ts#NODE_FETCH_HEADER
+REFUSED_HEADERS: dist/local-caller.d.ts#REFUSED_HEADERS
+REFUSED_PREFIXES: dist/local-caller.d.ts#REFUSED_PREFIXES
+headerRefusal: dist/local-caller.d.ts#headerRefusal
+isLoopbackPeer: dist/local-caller.d.ts#isLoopbackPeer
+localRefusal: dist/local-caller.d.ts#localRefusal
+refusedHeader: dist/local-caller.d.ts#refusedHeader
+
+## ./page-follow (dist/page-follow.d.ts): names
+
+PageFollow: dist/page-follow.d.ts#PageFollow
+PageFollowAbort: dist/page-follow.d.ts#PageFollowAbort
+PageFollowItem: dist/page-follow.d.ts#PageFollowItem
+PageFollowOptions: dist/page-follow.d.ts#PageFollowOptions
+PageFollowReason: dist/page-follow.d.ts#PageFollowReason
+PageFollowState: dist/page-follow.d.ts#PageFollowState
+createPageFollow: dist/page-follow.d.ts#createPageFollow
+
 ## Declarations
 
 ### dist/connection/index.d.ts#ConnectOptions
@@ -476,6 +515,87 @@ export declare function httpTracker(options: HttpTrackerOptions): HttpTracker;
 ### dist/host/tracking.d.ts#operationOfCall
 export declare const operationOfCall: OperationOf;
 
+### dist/http/body.d.ts#BodyFault
+export interface BodyFault {
+    readonly error: string;
+    readonly tooLarge?: true;
+}
+
+### dist/http/body.d.ts#BodyRead
+export type BodyRead = {
+    readonly text: string;
+} | BodyFault;
+
+### dist/http/body.d.ts#BytesRead
+export type BytesRead = {
+    readonly bytes: Buffer;
+} | BodyFault;
+
+### dist/http/body.d.ts#readBody
+export declare function readBody(req: IncomingMessage, max: number): Promise<BodyRead>;
+
+### dist/http/body.d.ts#readBytes
+export declare function readBytes(req: IncomingMessage, max: number): Promise<BytesRead>;
+
+### dist/http/body.d.ts#sendJson
+export declare function sendJson(res: ServerResponse, status: number, body: unknown): void;
+
+### dist/http/forward-retry.d.ts#FORWARD_RETRY_BODY_MAX
+export declare const FORWARD_RETRY_BODY_MAX: number;
+
+### dist/http/forward-retry.d.ts#FORWARD_RETRY_CONNECT_MS
+export declare const FORWARD_RETRY_CONNECT_MS: number;
+
+### dist/http/forward-retry.d.ts#KeptBody
+export interface KeptBody {
+    readonly whole: () => Promise<readonly Buffer[] | undefined>;
+    readonly drop: () => void;
+}
+
+### dist/http/forward-retry.d.ts#keepBody
+export declare function keepBody(req: IncomingMessage, max?: number): KeptBody;
+
+### dist/http/forward-retry.d.ts#limitConnect
+export declare function limitConnect(upstream: ClientRequest, ms?: number): void;
+
+### dist/http/forward-retry.d.ts#staleCheck
+export declare function staleCheck(upstream: ClientRequest): (error: Error) => boolean;
+
+### dist/http/stage.d.ts#keepStage
+export declare function keepStage<T extends (...args: never[]) => unknown>(wrapper: T, ...inner: readonly unknown[]): T;
+
+### dist/http/stage.d.ts#stageOf
+export declare function stageOf(handlers: readonly unknown[]): MountStage | undefined;
+
+### dist/local-caller.d.ts#LocalFacts
+export type LocalFacts = Pick<Credentials, "headers" | "connection">;
+
+### dist/local-caller.d.ts#LocalOptions
+export interface LocalOptions {
+    readonly nodeFetch?: boolean | undefined;
+}
+
+### dist/local-caller.d.ts#NODE_FETCH_HEADER
+export declare const NODE_FETCH_HEADER: string;
+
+### dist/local-caller.d.ts#REFUSED_HEADERS
+export declare const REFUSED_HEADERS: readonly string[];
+
+### dist/local-caller.d.ts#REFUSED_PREFIXES
+export declare const REFUSED_PREFIXES: readonly string[];
+
+### dist/local-caller.d.ts#headerRefusal
+export declare function headerRefusal(headers: Readonly<Record<string, unknown>>, options?: LocalOptions): string | null;
+
+### dist/local-caller.d.ts#isLoopbackPeer
+export declare function isLoopbackPeer(connection: RequestConnection | undefined): boolean;
+
+### dist/local-caller.d.ts#localRefusal
+export declare function localRefusal(facts: LocalFacts, options?: LocalOptions): string | null;
+
+### dist/local-caller.d.ts#refusedHeader
+export declare function refusedHeader(headers: Readonly<Record<string, unknown>>, options?: LocalOptions): string | undefined;
+
 ### dist/lockfile.d.ts#LockfileData
 export interface LockfileData {
     pid: number;
@@ -551,6 +671,65 @@ export declare const registerServerProcedures: PackageDefinition["register"];
 
 ### dist/module.d.ts#serverModule
 export declare const serverModule: ProcedureModule;
+
+### dist/page-follow.d.ts#PageFollow
+export interface PageFollow {
+    start(): void;
+    stop(): void;
+    state(): PageFollowState;
+}
+
+### dist/page-follow.d.ts#PageFollowAbort
+export interface PageFollowAbort {
+    readonly signal: unknown;
+    abort(): void;
+}
+
+### dist/page-follow.d.ts#PageFollowItem
+export interface PageFollowItem {
+    readonly kind: string;
+    readonly cursor?: string;
+    readonly epoch?: string;
+    readonly seq?: number;
+    readonly artifact?: number;
+    readonly at?: number;
+}
+
+### dist/page-follow.d.ts#PageFollowOptions
+export interface PageFollowOptions {
+    open(input: {
+        readonly cursor?: string;
+        readonly reason: PageFollowReason;
+    }, onItem: (item: unknown) => void, signal: unknown): Promise<void>;
+    change(item: PageFollowItem): void;
+    live(on: boolean): void;
+    refused(error: unknown): boolean;
+    setTimeout(handler: () => void, ms: number): unknown;
+    now(): number;
+    abort(): PageFollowAbort;
+    random?(): number;
+    firstWaitMs?: number;
+    maxWaitMs?: number;
+    silentMs?: number;
+}
+
+### dist/page-follow.d.ts#PageFollowReason
+export type PageFollowReason = "first" | "renew" | "drop";
+
+### dist/page-follow.d.ts#PageFollowState
+export interface PageFollowState {
+    readonly live: boolean;
+    readonly stopped: boolean;
+    readonly refused: boolean;
+    readonly cursor: string | undefined;
+    readonly opens: number;
+    readonly reconnects: number;
+    readonly lagMs: number | null;
+    readonly heardAt: number | null;
+}
+
+### dist/page-follow.d.ts#createPageFollow
+export declare function createPageFollow(options: PageFollowOptions): PageFollow;
 
 ### dist/peer/index.d.ts#PEER_PROFILE
 export declare const PEER_PROFILE: Profile;

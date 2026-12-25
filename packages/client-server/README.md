@@ -232,6 +232,29 @@ const host = createProcedureHost({
 - Each response also has `X-Content-Type-Options: nosniff`. A file has an `ETag`, and the same tag in `If-None-Match` gets 304.
 - The request tracking of the host tracks each request, so the drain of a stop waits for it.
 
+### Parts for a handler of your own
+
+A host can have a route that is not a procedure, for example a webhook, or a wrapper of a face. Three entries have the parts of such a handler. They register no procedures.
+
+| Entry | What it gives |
+| --- | --- |
+| `@procedures/peer/http` | `readBytes` and `readBody` read a body to a limit, with a result and no throw. `sendJson` sends an answer that no cache keeps. `keepStage` gives a wrapper the mount stage of its face. `staleCheck`, `keepBody` and `limitConnect` are the parts of one retry of a forwarder. |
+| `@procedures/peer/local-caller` | `localRefusal` gives the reason why a request does not come from a program of this computer: its peer, its `Host` header, or a header of a browser or a proxy. |
+| `@procedures/peer/page-follow` | `createPageFollow` keeps an event stream of a page open. It opens the stream again from the last cursor after a cut or a silence. |
+
+```typescript
+import { readBytes, sendJson } from "@procedures/peer/http";
+import { localRefusal } from "@procedures/peer/local-caller";
+
+async function hook(req, res) {
+  const refusal = localRefusal({ headers: req.headers, connection: { remoteAddress: req.socket.remoteAddress } });
+  if (refusal !== null) return sendJson(res, 403, { error: refusal });
+  const body = await readBytes(req, 64 * 1024);
+  if ("error" in body) return sendJson(res, body.tooLarge ? 413 : 400, { error: body.error });
+  sendJson(res, 200, { bytes: body.bytes.length });
+}
+```
+
 ### Creating a Server Peer
 
 `createPeer()` is for a process that has no service of its own: a test, or a host that a procedure starts (`server.create`). The peer builds a host with `createProcedureHost()`, declares its parts in a service of its own, and starts `run()` of `@mark1russell7/service` on a process port that installs no signal handler and never ends the process. `stop()` asks that lifecycle for its shutdown. A process that has a service of its own uses `createProcedureHost()` and `host.declare(svc)` in place of a peer.

@@ -198,6 +198,13 @@ readObjects: dist/objects.d.ts#readObjects
 readObjectsSync: dist/objects.d.ts#readObjectsSync
 runGitSync: dist/sync.d.ts#runGitSync
 
+## ./push-remote (dist/push-remote.d.ts): names
+
+PUSH_REMOTE_MS: dist/push-remote.d.ts#PUSH_REMOTE_MS
+PushRepoOptions: dist/push-remote.d.ts#PushRepoOptions
+gitHubRepoOf: dist/push-remote.d.ts#gitHubRepoOf
+pushRepo: dist/push-remote.d.ts#pushRepo
+
 ## ./shared-tree (dist/shared-tree.d.ts): names
 
 REFUSED_COMMANDS: dist/shared-tree.d.ts#REFUSED_COMMANDS
@@ -220,6 +227,19 @@ mergeTextsSync: dist/work-files.d.ts#mergeTextsSync
 runGitSync: dist/sync.d.ts#runGitSync
 setAside: dist/work-files.d.ts#setAside
 workOntoHead: dist/work-files.d.ts#workOntoHead
+
+## ./worktree-links (dist/worktree-links.d.ts): names
+
+OutsideLink: dist/worktree-links.d.ts#OutsideLink
+UNLINK_SPAN_ATTRIBUTES: dist/worktree-links.d.ts#UNLINK_SPAN_ATTRIBUTES
+UnlinkOutsideOptions: dist/worktree-links.d.ts#UnlinkOutsideOptions
+UnlinkOutsideResult: dist/worktree-links.d.ts#UnlinkOutsideResult
+WorktreePlace: dist/worktree-links.d.ts#WorktreePlace
+gitDirOf: dist/worktree-links.d.ts#gitDirOf
+outsideLinks: dist/worktree-links.d.ts#outsideLinks
+removeLink: dist/worktree-links.d.ts#removeLink
+unlinkOutside: dist/worktree-links.d.ts#unlinkOutside
+unlinkRefusal: dist/worktree-links.d.ts#unlinkRefusal
 
 ## ./register (dist/register.d.ts): names
 
@@ -874,6 +894,22 @@ export declare function gitWorktreeList(input: GitWorktreeListInput, ctx?: GitCo
 ### dist/procedures/git/worktree/remove.d.ts#gitWorktreeRemove
 export declare function gitWorktreeRemove(input: GitWorktreeRemoveInput, ctx?: GitContext): Promise<GitWorktreeRemoveOutput>;
 
+### dist/push-remote.d.ts#PUSH_REMOTE_MS
+export declare const PUSH_REMOTE_MS: number;
+
+### dist/push-remote.d.ts#PushRepoOptions
+export interface PushRepoOptions {
+    readonly remote?: string | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/push-remote.d.ts#gitHubRepoOf
+export declare function gitHubRepoOf(url: string): string | undefined;
+
+### dist/push-remote.d.ts#pushRepo
+export declare function pushRepo(folder: string, options?: PushRepoOptions): Promise<string | undefined>;
+
 ### dist/repo-files.d.ts#GitFileAccess
 export interface GitFileAccess {
     entries(path: string): readonly {
@@ -1031,3 +1067,46 @@ export declare function setAside(root: string, paths: readonly string[], archive
 
 ### dist/work-files.d.ts#workOntoHead
 export declare function workOntoHead(root: string, gitDir: string, paths: readonly string[], bases: WorkBases, rules?: WorkMergeRules, run?: GitSyncRunner): OntoHead;
+
+### dist/worktree-links.d.ts#OutsideLink
+export interface OutsideLink {
+    readonly path: string;
+    readonly target: string;
+}
+
+### dist/worktree-links.d.ts#UNLINK_SPAN_ATTRIBUTES
+export declare const UNLINK_SPAN_ATTRIBUTES: Readonly<Record<"outcome" | "links", string>>;
+
+### dist/worktree-links.d.ts#UnlinkOutsideOptions
+export interface UnlinkOutsideOptions extends WorktreePlace {
+    readonly dryRun?: boolean | undefined;
+}
+
+### dist/worktree-links.d.ts#UnlinkOutsideResult
+export type UnlinkOutsideResult = {
+    readonly ok: true;
+    readonly removed: readonly OutsideLink[];
+} | {
+    readonly ok: false;
+    readonly refusal: string;
+};
+
+### dist/worktree-links.d.ts#WorktreePlace
+export interface WorktreePlace {
+    readonly container?: ((main: string) => string) | undefined;
+}
+
+### dist/worktree-links.d.ts#gitDirOf
+export declare function gitDirOf(root: string): string | undefined;
+
+### dist/worktree-links.d.ts#outsideLinks
+export declare function outsideLinks(tree: string): OutsideLink[];
+
+### dist/worktree-links.d.ts#removeLink
+export declare function removeLink(path: string): boolean;
+
+### dist/worktree-links.d.ts#unlinkOutside
+export declare function unlinkOutside(tree: string, options?: UnlinkOutsideOptions): UnlinkOutsideResult;
+
+### dist/worktree-links.d.ts#unlinkRefusal
+export declare function unlinkRefusal(tree: string, place?: WorktreePlace): string | undefined;

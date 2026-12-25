@@ -36,6 +36,11 @@
       "import": "./dist/resume.js",
       "default": "./dist/resume.js"
     },
+    "./shelf": {
+      "types": "./dist/shelf.d.ts",
+      "import": "./dist/shelf.js",
+      "default": "./dist/shelf.js"
+    },
     "./text": {
       "types": "./dist/text.d.ts",
       "import": "./dist/text.js",
@@ -78,7 +83,8 @@
       ".",
       "./module",
       "./upload",
-      "./resume"
+      "./resume",
+      "./shelf"
     ]
   },
   "dependencies": {

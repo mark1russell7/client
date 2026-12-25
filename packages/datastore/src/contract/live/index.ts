@@ -8,6 +8,7 @@
 export * from "./format.js";
 export * from "./apply.js";
 export * from "./source.js";
+export * from "./read-source.js";
 export * from "./procedures.js";
 export * from "./reader.js";
 export * from "./fallback.js";

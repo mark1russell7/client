@@ -45,6 +45,16 @@
       "types": "./dist/register.d.ts",
       "import": "./dist/register.js",
       "default": "./dist/register.js"
+    },
+    "./lag": {
+      "types": "./dist/lag.d.ts",
+      "import": "./dist/lag.js",
+      "default": "./dist/lag.js"
+    },
+    "./install": {
+      "types": "./dist/install.d.ts",
+      "import": "./dist/install.js",
+      "default": "./dist/install.js"
     }
   },
   "files": [
@@ -88,11 +98,15 @@
   },
   "client": {
     "browser": [
-      "./measures"
+      "./measures",
+      "./lag",
+      "./install"
     ],
     "procedures": "./dist/register.js"
   },
   "dependencies": {
+    "@mark1russell7/optional": "^1.10.1",
+    "@mark1russell7/rigor-statistics": "^0.2.48",
     "@procedures/client": "workspace:*",
     "@procedures/json": "workspace:*",
     "@procedures/shell": "workspace:*",

@@ -443,6 +443,48 @@ webhookBody: dist/webhook.d.ts#webhookBody
 webhookRequest: dist/webhook.d.ts#webhookRequest
 webhookSecretText: dist/webhook.d.ts#webhookSecretText
 
+## ./web-push (dist/web-push.d.ts): names
+
+EncryptFixture: dist/web-push.d.ts#EncryptFixture
+PUSH_PLAINTEXT_MAX: dist/web-push.d.ts#PUSH_PLAINTEXT_MAX
+PushKeys: dist/web-push.d.ts#PushKeys
+PushReceiver: dist/web-push.d.ts#PushReceiver
+SendWebPushOptions: dist/web-push.d.ts#SendWebPushOptions
+WEB_PUSH_MIN_WAIT_MS: dist/web-push.d.ts#WEB_PUSH_MIN_WAIT_MS
+WEB_PUSH_TIMEOUT_MS: dist/web-push.d.ts#WEB_PUSH_TIMEOUT_MS
+WebPushFailure: dist/web-push.d.ts#WebPushFailure
+WebPushFailureKind: dist/web-push.d.ts#WebPushFailureKind
+WebPushFetch: dist/web-push.d.ts#WebPushFetch
+WebPushMessage: dist/web-push.d.ts#WebPushMessage
+WebPushRequest: dist/web-push.d.ts#WebPushRequest
+WebPushSender: dist/web-push.d.ts#WebPushSender
+WebPushSent: dist/web-push.d.ts#WebPushSent
+WebPushSubscription: dist/web-push.d.ts#WebPushSubscription
+WebPushUrgency: dist/web-push.d.ts#WebPushUrgency
+encryptPush: dist/web-push.d.ts#encryptPush
+extractWebPushSent: dist/web-push.d.ts#extractWebPushSent
+fullPrivateKey: dist/web-push.d.ts#fullPrivateKey
+isPublicKey: dist/web-push.d.ts#isPublicKey
+newPushKeys: dist/web-push.d.ts#newPushKeys
+sendWebPush: dist/web-push.d.ts#sendWebPush
+vapidAuthorization: dist/web-push.d.ts#vapidAuthorization
+webPushRequest: dist/web-push.d.ts#webPushRequest
+
+## ./web-push-page (dist/web-push-page.d.ts): names
+
+PagePush: dist/web-push-page.d.ts#PagePush
+PagePushBrowser: dist/web-push-page.d.ts#PagePushBrowser
+PagePushError: dist/web-push-page.d.ts#PagePushError
+PagePushOptions: dist/web-push-page.d.ts#PagePushOptions
+PagePushRefusal: dist/web-push-page.d.ts#PagePushRefusal
+PagePushRegistration: dist/web-push-page.d.ts#PagePushRegistration
+PagePushServer: dist/web-push-page.d.ts#PagePushServer
+PagePushStatus: dist/web-push-page.d.ts#PagePushStatus
+PagePushSubscription: dist/web-push-page.d.ts#PagePushSubscription
+PagePushSupport: dist/web-push-page.d.ts#PagePushSupport
+createPagePush: dist/web-push-page.d.ts#createPagePush
+pagePushSupport: dist/web-push-page.d.ts#pagePushSupport
+
 ## ./email (dist/email.d.ts): names
 
 EMAIL_BUILDER_HEADERS: dist/email.d.ts#EMAIL_BUILDER_HEADERS
@@ -1696,6 +1738,214 @@ export declare function twilioTextStatusRequest(credentials: TwilioCredentials, 
 
 ### dist/twilio.d.ts#twilioUsageRecordsRequest
 export declare function twilioUsageRecordsRequest(credentials: TwilioCredentials, query?: TwilioUsageQuery): TwilioRequest;
+
+### dist/web-push-page.d.ts#PagePush
+export interface PagePush {
+    state(): Promise<{
+        readonly on: boolean;
+        readonly devices: number;
+    }>;
+    on(asked: Promise<string> | undefined): Promise<unknown>;
+    off(): Promise<unknown>;
+}
+
+### dist/web-push-page.d.ts#PagePushBrowser
+export interface PagePushBrowser {
+    readonly navigator?: {
+        readonly userAgent?: string;
+        readonly maxTouchPoints?: number;
+        readonly standalone?: boolean;
+        readonly serviceWorker?: {
+            register(url: string, options: {
+                scope: string;
+            }): Promise<PagePushRegistration>;
+            getRegistration(scope: string): Promise<PagePushRegistration | undefined>;
+        };
+    };
+    readonly Notification?: {
+        readonly permission: string;
+    };
+    readonly PushManager?: unknown;
+    matchMedia?(query: string): {
+        readonly matches: boolean;
+    };
+}
+
+### dist/web-push-page.d.ts#PagePushError
+export declare class PagePushError extends Error {
+    readonly kind: PagePushRefusal;
+    constructor(kind: PagePushRefusal);
+}
+
+### dist/web-push-page.d.ts#PagePushOptions
+export interface PagePushOptions {
+    readonly browser: PagePushBrowser;
+    readonly server: PagePushServer;
+    readonly worker: {
+        readonly url: string;
+        readonly scope: string;
+    };
+    readonly pollMs?: number | undefined;
+}
+
+### dist/web-push-page.d.ts#PagePushRefusal
+export type PagePushRefusal = Exclude<PagePushSupport, "ok"> | "denied" | "no-key" | "no-keys";
+
+### dist/web-push-page.d.ts#PagePushRegistration
+export interface PagePushRegistration {
+    readonly active?: unknown;
+    readonly pushManager: {
+        getSubscription(): Promise<PagePushSubscription | null>;
+        subscribe(options: {
+            userVisibleOnly: true;
+            applicationServerKey: Uint8Array<ArrayBuffer>;
+        }): Promise<PagePushSubscription>;
+    };
+}
+
+### dist/web-push-page.d.ts#PagePushServer
+export interface PagePushServer {
+    status(endpoint?: string): Promise<PagePushStatus>;
+    on(subscription: {
+        readonly endpoint: string;
+        readonly p256dh: string;
+        readonly auth: string;
+    }): Promise<unknown>;
+    off(endpoint: string): Promise<unknown>;
+}
+
+### dist/web-push-page.d.ts#PagePushStatus
+export interface PagePushStatus {
+    readonly on?: boolean;
+    readonly devices?: number;
+    readonly publicKey?: string | null;
+}
+
+### dist/web-push-page.d.ts#PagePushSubscription
+export interface PagePushSubscription {
+    readonly endpoint: string;
+    toJSON(): {
+        readonly keys?: Readonly<Record<string, string>>;
+    };
+    unsubscribe(): Promise<boolean>;
+}
+
+### dist/web-push-page.d.ts#PagePushSupport
+export type PagePushSupport = "ok" | "home-screen" | "blocked" | "none";
+
+### dist/web-push-page.d.ts#createPagePush
+export declare function createPagePush({ browser, server, worker, pollMs }: PagePushOptions): PagePush;
+
+### dist/web-push-page.d.ts#pagePushSupport
+export declare function pagePushSupport(browser: PagePushBrowser): PagePushSupport;
+
+### dist/web-push.d.ts#EncryptFixture
+export interface EncryptFixture {
+    readonly salt: Uint8Array;
+    readonly sender: PushKeys;
+}
+
+### dist/web-push.d.ts#PUSH_PLAINTEXT_MAX
+export declare const PUSH_PLAINTEXT_MAX: number;
+
+### dist/web-push.d.ts#PushKeys
+export interface PushKeys {
+    readonly publicKey: string;
+    readonly privateKey: string;
+}
+
+### dist/web-push.d.ts#PushReceiver
+export interface PushReceiver {
+    readonly p256dh: string;
+    readonly auth: string;
+}
+
+### dist/web-push.d.ts#SendWebPushOptions
+export interface SendWebPushOptions {
+    readonly timeoutMs?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly now?: (() => number) | undefined;
+}
+
+### dist/web-push.d.ts#WEB_PUSH_MIN_WAIT_MS
+export declare const WEB_PUSH_MIN_WAIT_MS: number;
+
+### dist/web-push.d.ts#WEB_PUSH_TIMEOUT_MS
+export declare const WEB_PUSH_TIMEOUT_MS: number;
+
+### dist/web-push.d.ts#WebPushFailure
+export interface WebPushFailure {
+    readonly ok: false;
+    readonly kind: WebPushFailureKind;
+    readonly status?: number;
+    readonly retryAfterMs?: number;
+}
+
+### dist/web-push.d.ts#WebPushFailureKind
+export type WebPushFailureKind = "network" | "timeout" | "gone" | "auth" | "too-large" | "throttled" | "server" | "refused";
+
+### dist/web-push.d.ts#WebPushFetch
+export type WebPushFetch = ApiFetchOf<Uint8Array<ArrayBuffer>>;
+
+### dist/web-push.d.ts#WebPushMessage
+export interface WebPushMessage {
+    readonly subscription: WebPushSubscription;
+    readonly data: string | Uint8Array;
+    readonly ttlMs: number;
+    readonly urgency?: WebPushUrgency | undefined;
+    readonly topic?: string | undefined;
+}
+
+### dist/web-push.d.ts#WebPushRequest
+export type WebPushRequest = ApiRequest<Uint8Array<ArrayBuffer>> & {
+    readonly method: "POST";
+    readonly body: Uint8Array<ArrayBuffer>;
+    readonly redirect: "manual";
+};
+
+### dist/web-push.d.ts#WebPushSender
+export interface WebPushSender {
+    readonly keys: PushKeys;
+    readonly subject: string;
+}
+
+### dist/web-push.d.ts#WebPushSent
+export interface WebPushSent {
+    readonly ok: true;
+    readonly status: number;
+}
+
+### dist/web-push.d.ts#WebPushSubscription
+export interface WebPushSubscription extends PushReceiver {
+    readonly endpoint: string;
+}
+
+### dist/web-push.d.ts#WebPushUrgency
+export type WebPushUrgency = "very-low" | "low" | "normal" | "high";
+
+### dist/web-push.d.ts#encryptPush
+export declare function encryptPush(plaintext: Uint8Array, receiver: PushReceiver, fixture?: EncryptFixture): Buffer<ArrayBuffer>;
+
+### dist/web-push.d.ts#extractWebPushSent
+export declare function extractWebPushSent(response: ApiResponse, nowMs?: number): WebPushSent | WebPushFailure;
+
+### dist/web-push.d.ts#fullPrivateKey
+export declare function fullPrivateKey(key: Uint8Array): Buffer;
+
+### dist/web-push.d.ts#isPublicKey
+export declare function isPublicKey(text: string): boolean;
+
+### dist/web-push.d.ts#newPushKeys
+export declare function newPushKeys(): PushKeys;
+
+### dist/web-push.d.ts#sendWebPush
+export declare function sendWebPush(fetch: WebPushFetch, message: WebPushMessage, sender: WebPushSender, options?: SendWebPushOptions): Promise<WebPushSent | WebPushFailure>;
+
+### dist/web-push.d.ts#vapidAuthorization
+export declare function vapidAuthorization(endpoint: string, keys: PushKeys, subject: string, nowMs: number): string;
+
+### dist/web-push.d.ts#webPushRequest
+export declare function webPushRequest(message: WebPushMessage, sender: WebPushSender, nowMs?: number): WebPushRequest;
 
 ### dist/webhook.d.ts#WEBHOOK_HEADERS
 export declare const WEBHOOK_HEADERS: {

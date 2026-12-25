@@ -1,5 +1,6 @@
 /** The interface of a graph store: the nodes and the edges that the adapter of the entry `@procedures/datastore/graph` needs. */
 
+import type { StoreNative } from "../contract/native.js";
 import type { GraphRecord, GraphShape, GraphWalk } from "./model.js";
 
 /** One read of the rows of a table. Without `ids`, it is each row. */
@@ -73,6 +74,8 @@ export interface GraphStore {
    * join of a query can.
    */
   walk(walk: GraphWalk, limit: number): Promise<readonly GraphPath[]>;
+  /** The sessions for a text in the language of the store, for example Cypher. A store that cannot hold a text to reads does not have them. */
+  readonly native?: StoreNative;
   /** This method ends the use of the store. A second call does nothing. */
   close(): Promise<void>;
 }

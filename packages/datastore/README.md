@@ -807,10 +807,14 @@ await store.native.write("DELETE FROM drafts", { confirm: first.confirm }); // {
 | The SQL adapters | One statement. The marks of the values are the marks of the store. | A read-only transaction or connection. SQLite needs Node.js 24.10 or later. |
 | MongoDB, replica set | One command as Extended JSON. The values are `$$v1`, `$$v2` and so on. | A transaction with no commit. MongoDB refuses `$out` and `$merge` in it. |
 | Redis 7 or later, Valkey | One script in Lua. The values are `ARGV[1]`, `ARGV[2]` and so on. | `EVAL_RO`. The server refuses each command that writes. |
+| etcd | One request of its JSON gateway. The text `"$1"` in it is the first value as base64. | The path of a range. It has no write, and the server refuses the fields of a write. |
+| The graph store on SQLite | One statement of SQL on the tables `graph_nodes` and `graph_edges`. | A connection that permits only the reads. It needs Node.js 24.10 or later. |
+| The folder | One statement of SQL on the index `_datastore_keys`. A text that writes is not there. | The same as for the graph store on SQLite. |
 
 ```ts
 await mongo.native.read('{"aggregate": "plants", "pipeline": [{"$match": {"$expr": {"$gt": ["$values.height", "$$v1"]}}}]}', { values: [10] });
 await redis.native.read("return redis.call('HGETALL', ARGV[1])", { values: ["plants:1"] });
+await etcd.native.read('{"key": "$1", "range_end": "$2"}', { values: ["plants/", "plants0"] });
 ```
 
 - A read of MongoDB takes only the command `aggregate` with `pipeline` and `let`. A different text has the code `BAD_TEXT`.
@@ -818,7 +822,10 @@ await redis.native.read("return redis.call('HGETALL', ARGV[1])", { values: ["pla
 - The rows of MongoDB are Extended JSON, so a date is `{ "$date": "…" }`.
 - A script of Redis that fails keeps the writes before the error.
 - The feed tells a write of a text as a write of a different program.
-- The document stores with a single server, the graph store, `etcd`, the folder, the bucket and the systems of others have no such session.
+- A write of etcd is one request of `/v3/kv/txn`. Its changes are the keys that it put and deleted.
+- A different graph store has the field `native` of `GraphStore`. The Neo4j store of the tests holds Cypher with the header `access-mode`.
+- The folder takes no text that writes, because a write to the index can lose the bytes of a file.
+- The S3 interface has no language for a query, so a bucket has no such session. The single server of MongoDB and the systems of others have none too.
 
 ## A MongoDB database
 
@@ -1162,6 +1169,18 @@ const sourceOf = (context) =>
 - The host writes the row, and then appends the event `db.document.changed`. The event holds no value. The source reads the current row from the host.
 - A position before a prune gives a reset, and so does a position of another log. A snapshot names its log, and the reader gives the name back with its position.
 - `readable`, `rows` and `row` hold the access rule of one reader. Make one source for each reader.
+
+A store with no log of its changes uses `readLiveSource`. The host reads the whole query again after a sign of a change, and the source finds the difference:
+
+```ts
+import { readLiveSource } from "@procedures/datastore/contract";
+
+const source = readLiveSource({ log: startId });
+const refresh = () => source.take(openAsks());
+```
+
+- A read with no difference sends nothing. One read after a gap in the signs gives each change of the gap.
+- The positions start again with the host, so give a new `log` at each start.
 
 A reader uses one of five strategies. The three stream strategies differ only in the transport of the client.
 

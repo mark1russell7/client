@@ -52,6 +52,7 @@ type AppRightsNeeds: @procedures/access/app-rights#AppRightsNeeds (external)
 AppRole: dist/types.d.ts#AppRole
 AppShape: dist/types.d.ts#AppShape
 AppSource: dist/types.d.ts#AppSource
+AppTheme: dist/style.d.ts#AppTheme
 AppUpgrade: dist/types.d.ts#AppUpgrade
 AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
 AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
@@ -74,11 +75,15 @@ EXPORT_PATTERN: dist/schema.d.ts#EXPORT_PATTERN
 ExtraNeeds: dist/needs.d.ts#ExtraNeeds
 FIELD_TYPES: dist/schema.d.ts#FIELD_TYPES
 FieldType: dist/types.d.ts#FieldType
+MAX_INSTRUCTIONS: dist/style.d.ts#MAX_INSTRUCTIONS
+MAX_NEXT_STEPS: dist/next-steps.d.ts#MAX_NEXT_STEPS
 MODULE_PATTERN: dist/schema.d.ts#MODULE_PATTERN
 NAME_PATTERN: dist/schema.d.ts#NAME_PATTERN
 NO_CODE: dist/code.d.ts#NO_CODE
 NO_NEEDS: dist/needs.d.ts#NO_NEEDS
 NeedsCheck: dist/needs.d.ts#NeedsCheck
+NextStep: dist/next-steps.d.ts#NextStep
+NextStepsApp: dist/next-steps.d.ts#NextStepsApp
 OPERATION_PATTERN: dist/schema.d.ts#OPERATION_PATTERN
 POWERS: dist/powers.d.ts#POWERS
 POWER_NAMES: dist/powers.d.ts#POWER_NAMES
@@ -90,6 +95,11 @@ ServedFamily: dist/families.d.ts#ServedFamily
 ServedProcedure: dist/families.d.ts#ServedProcedure
 ShapeDescription: dist/types.d.ts#ShapeDescription
 ShapeKind: dist/types.d.ts#ShapeKind
+THEME_CHOICES: dist/style.d.ts#THEME_CHOICES
+THEME_PARTS: dist/style.d.ts#THEME_PARTS
+ThemeId: dist/style.d.ts#ThemeId
+ThemePart: dist/style.d.ts#ThemePart
+ThemeTokens: dist/style.d.ts#ThemeTokens
 VERSION_PATTERN: dist/schema.d.ts#VERSION_PATTERN
 WAITING_FAMILIES: @procedures/access/app-rights#WAITING_FAMILIES (external)
 WAITING_POWERS: dist/powers.d.ts#WAITING_POWERS
@@ -115,6 +125,7 @@ extraNeedsText: dist/needs.d.ts#extraNeedsText
 hasExtraNeeds: dist/needs.d.ts#hasExtraNeeds
 leastNeeds: dist/needs.d.ts#leastNeeds
 narrowed: dist/needs.d.ts#narrowed
+nextSteps: dist/next-steps.d.ts#nextSteps
 operationWrites: dist/code.d.ts#operationWrites
 permitsProcedure: @procedures/access/app-rights#permitsProcedure (external)
 powerOf: dist/powers.d.ts#powerOf
@@ -129,6 +140,7 @@ rightsOfCall: @procedures/access/app-rights#rightsOfCall (external)
 rightsOfHost: dist/code.d.ts#rightsOfHost
 rightsOfProcedures: @procedures/access/app-rights#rightsOfProcedures (external)
 servedFamilies: dist/families.d.ts#servedFamilies
+themeTokens: dist/style.d.ts#themeTokens
 
 ## ./changes (dist/changes.d.ts): names
 
@@ -310,6 +322,12 @@ appsOfArtifact: dist/module.d.ts#appsOfArtifact
 appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
 registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
 
+## ./visuals (dist/visuals.d.ts): names
+
+APP_VISUAL_PLACE: dist/visuals.d.ts#APP_VISUAL_PLACE
+VISUAL_ROWS_MAX: dist/visuals.d.ts#VISUAL_ROWS_MAX
+appVisuals: dist/visuals.d.ts#appVisuals
+
 ## Declarations
 
 ### dist/app-context.d.ts#APP_NAME_KEY
@@ -393,7 +411,7 @@ export interface AppChangeProblem {
 export type AppFieldName = AppFixedField | `powers.${string}`;
 
 ### dist/changes.d.ts#AppFixedField
-export type AppFixedField = "$schema" | "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights";
+export type AppFixedField = "$schema" | "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights" | "accent" | "font" | "corners" | "instructions";
 
 ### dist/changes.d.ts#AppList
 export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "upgrades" | "components" | "procedures";
@@ -1147,6 +1165,24 @@ export declare function leastNeeds(manifest: Pick<AppManifest, "needs">, saved?:
 ### dist/needs.d.ts#narrowed
 export declare function narrowed(manifest: AppManifest, saved?: AppNeeds): AppManifest;
 
+### dist/next-steps.d.ts#MAX_NEXT_STEPS
+export declare const MAX_NEXT_STEPS = 3;
+
+### dist/next-steps.d.ts#NextStep
+export interface NextStep {
+    readonly title: string;
+    readonly text: string;
+}
+
+### dist/next-steps.d.ts#NextStepsApp
+export type NextStepsApp = Pick<AppManifest, "shapes" | "operations" | "access">;
+
+### dist/next-steps.d.ts#nextSteps
+export declare function nextSteps(app: NextStepsApp, workflows?: readonly {
+    readonly operation: string;
+    readonly title: string;
+}[]): readonly NextStep[];
+
 ### dist/powers.d.ts#POWERS
 export declare const POWERS: readonly Power[];
 
@@ -1215,6 +1251,65 @@ export declare const APP_LIST_LIMIT = 1000;
 
 ### dist/size.d.ts#APP_VALUE_LIMIT
 export declare const APP_VALUE_LIMIT = 20000;
+
+### dist/style.d.ts#AppTheme
+export type AppTheme = {
+    readonly [Part in ThemePart]?: ThemeId<Part>;
+};
+
+### dist/style.d.ts#MAX_INSTRUCTIONS
+export declare const MAX_INSTRUCTIONS = 4000;
+
+### dist/style.d.ts#THEME_CHOICES
+export declare const THEME_CHOICES: {
+    readonly accent: readonly [{
+        readonly id: "blue";
+        readonly title: "Blue";
+    }, {
+        readonly id: "green";
+        readonly title: "Green";
+    }, {
+        readonly id: "violet";
+        readonly title: "Violet";
+    }, {
+        readonly id: "amber";
+        readonly title: "Amber";
+    }, {
+        readonly id: "red";
+        readonly title: "Red";
+    }];
+    readonly font: readonly [{
+        readonly id: "condensed";
+        readonly title: "Condensed";
+    }, {
+        readonly id: "mono";
+        readonly title: "Mono";
+    }];
+    readonly corners: readonly [{
+        readonly id: "square";
+        readonly title: "Square";
+    }, {
+        readonly id: "round";
+        readonly title: "Round";
+    }];
+};
+
+### dist/style.d.ts#THEME_PARTS
+export declare const THEME_PARTS: readonly ThemePart[];
+
+### dist/style.d.ts#ThemeId
+export type ThemeId<Part extends ThemePart> = (typeof THEME_CHOICES)[Part][number]["id"];
+
+### dist/style.d.ts#ThemePart
+export type ThemePart = keyof typeof THEME_CHOICES;
+
+### dist/style.d.ts#ThemeTokens
+export type ThemeTokens = {
+    readonly [Part in ThemePart]: Readonly<Record<ThemeId<Part>, Readonly<Record<string, string>>>>;
+};
+
+### dist/style.d.ts#themeTokens
+export declare function themeTokens(theme: AppTheme | undefined, tokens: ThemeTokens): Readonly<Record<string, string>>;
 
 ### dist/telemetry.d.ts#APPS_DURATION_METRIC
 export declare const APPS_DURATION_METRIC = "apps.call.duration";
@@ -1351,6 +1446,8 @@ export interface AppManifest {
     readonly needs: AppNeeds;
     readonly history: AppHistory;
     readonly lifecycle: AppLifecycle;
+    readonly theme?: AppTheme;
+    readonly instructions?: string;
     readonly components?: readonly AppComponent[];
     readonly procedures?: readonly AppOwnProcedure[];
 }
@@ -1454,3 +1551,12 @@ export interface ShapeDescription {
 
 ### dist/types.d.ts#ShapeKind
 export type ShapeKind = "value" | "record" | "list" | "set" | "table" | "tree" | "graph" | "grid" | "series" | "stream" | "event" | "document" | "file";
+
+### dist/visuals.d.ts#APP_VISUAL_PLACE
+export declare const APP_VISUAL_PLACE = "app";
+
+### dist/visuals.d.ts#VISUAL_ROWS_MAX
+export declare const VISUAL_ROWS_MAX = 500;
+
+### dist/visuals.d.ts#appVisuals
+export declare const appVisuals: (href: string) => readonly ComponentRecord[];

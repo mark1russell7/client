@@ -4,6 +4,8 @@ export * from "./types.js";
 export * from "./schema.js";
 export * from "./powers.js";
 export * from "./families.js";
+export * from "./next-steps.js";
+export * from "./style.js";;
 export * from "./needs.js";
 export * from "./app-context.js";
 export * from "./check.js";

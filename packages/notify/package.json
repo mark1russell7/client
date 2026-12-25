@@ -57,6 +57,16 @@
       "import": "./dist/webhook.js",
       "default": "./dist/webhook.js"
     },
+    "./web-push": {
+      "types": "./dist/web-push.d.ts",
+      "import": "./dist/web-push.js",
+      "default": "./dist/web-push.js"
+    },
+    "./web-push-page": {
+      "types": "./dist/web-push-page.d.ts",
+      "import": "./dist/web-push-page.js",
+      "default": "./dist/web-push-page.js"
+    },
     "./email": {
       "types": "./dist/email.d.ts",
       "import": "./dist/email.js",
@@ -118,6 +128,7 @@
     "@mark1russell7/algebra": "^0.9.16",
     "@mark1russell7/optional": "^1.10.1",
     "@mark1russell7/text": "^0.0.49",
+    "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:*",
     "zod": "^4.6.5",
     "nodemailer": "^10.6.0"
@@ -139,7 +150,6 @@
     "@procedures/compiler": "workspace:*",
     "fast-check": "^4.10.2",
     "@types/nodemailer": "^8.0.2",
-    "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/sdk-logs": "^3.1.1",
@@ -153,6 +163,7 @@
       "./twilio-serverless",
       "./twilio-sync",
       "./webhook",
+      "./web-push-page",
       "./email"
     ],
     "procedures": "./dist/register.js"

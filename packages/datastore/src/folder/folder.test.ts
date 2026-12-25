@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { HAS_AUTHORIZER, withoutAuthorizer } from "../../test/authorizer.js";
 import { inProcesses } from "../../test/processes.js";
 import { isDatastoreRefusal, openDatastore, type EntryChange } from "../contract/index.js";
 import { SHAPES_CATALOG } from "../testing/shape-proofs.js";
@@ -163,5 +164,30 @@ describe("two processes with one folder", () => {
     expect(readdirSync(place)).toHaveLength(31);
     await expect.poll(() => new Set(seen.map(({ name }) => name)).size, { timeout: 5_000 }).toBe(31);
     await store.close();
+  });
+});
+
+describe("a text on the index of the folder", () => {
+  it.runIf(HAS_AUTHORIZER)("gives the files of a container with SQL, and writes nothing", async () => {
+    const { root } = places();
+    const store = openDatastore({ catalog: SHAPES_CATALOG, adapter: await folderAdapter({ root }), native: { writes: true, record: () => undefined } });
+    const files = store.bucket("papers");
+    await files.put("a.txt", one(1, 2), text);
+    await files.put("b/c.txt", one(1, 2, 3), text);
+    const names = "SELECT key AS name FROM _datastore_keys WHERE container = ? AND key LIKE ? ORDER BY key";
+    const { id } = store.catalog.containers!.find(({ name }) => name === "papers")!;
+    expect(await store.native.read(names, { values: [id, "b/%"] })).toEqual({ rows: [{ name: "b/c.txt" }], more: false });
+    expect(await rejects(() => store.native.read("DELETE FROM _datastore_keys"), "a write in a text that reads")).toMatchObject({ code: "READ_ONLY" });
+    expect(await rejects(() => store.native.write("DELETE FROM _datastore_keys"), "a write")).toMatchObject({ code: "NO_CAPABILITY", capability: "native-write" });
+    expect((await files.list()).map(({ name }) => name)).toEqual(["a.txt", "b/c.txt"]);
+    await store.close();
+  });
+
+  it("is not there on a Node.js with no authorizer", async () => {
+    await withoutAuthorizer(async () => {
+      const adapter = await folderAdapter({ root: places().root });
+      expect([adapter.native, adapter.capabilities["native-read"].level]).toEqual([undefined, "none"]);
+      await adapter.close();
+    });
   });
 });

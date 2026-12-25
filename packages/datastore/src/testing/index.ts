@@ -5,5 +5,6 @@
 
 export * from "./contract.js";
 export * from "./differential.js";
+export type { NativeTexts } from "./proof.js";
 export * from "./table.js";
 export { CONTRACT_CATALOG } from "./fixtures.js";

@@ -6,6 +6,7 @@
  */
 
 import { POWERS } from "./powers.js";
+import { MAX_INSTRUCTIONS, THEME_CHOICES, THEME_PARTS } from "./style.js";
 import { APP_FORMAT, type FieldType, type ShapeKind } from "./types.js";
 
 /** The address of the schema. */
@@ -71,6 +72,9 @@ const moduleExport = { type: "string", maxLength: 128, pattern: EXPORT_PATTERN }
 const powerLines = Object.fromEntries(
   POWERS.map((power) => [power.name, { type: "array", minItems: 1, items: power.names === "operations" ? operationName : name, description: `${power.title}. The power needs ${power.needs}.` }]),
 );
+
+/** The schema of each part of a theme: an id of its choices. */
+const themeParts = Object.fromEntries(THEME_PARTS.map((part) => [part, { enum: THEME_CHOICES[part].map((choice) => choice.id) }]));
 
 /** The JSON Schema of the `app/1` manifest. Do not change it: the checker reads it one time. */
 export const APP_SCHEMA: Readonly<Record<string, unknown>> = Object.freeze({
@@ -161,6 +165,8 @@ export const APP_SCHEMA: Readonly<Record<string, unknown>> = Object.freeze({
         remove: { enum: ["archive"] },
       },
     },
+    theme: { type: "object", minProperties: 1, additionalProperties: false, properties: themeParts },
+    instructions: { type: "string", maxLength: MAX_INSTRUCTIONS, pattern: "\\S" },
     components: { type: "array", minItems: 1, maxItems: APP_CODE_LIMIT, items: { $ref: "#/$defs/component" } },
     procedures: { type: "array", minItems: 1, maxItems: APP_CODE_LIMIT, items: { $ref: "#/$defs/procedure" } },
   },
