@@ -182,7 +182,8 @@ export function copyCommand(options: CopyCommandOptions): string[] {
 }
 
 /** The JSON part of a live line. */
-const liveSchema = z.object({ sessionId: z.unknown(), cwd: z.unknown() }).partial();
+/** The fields of a live session. It is a function, so the import of this module builds no schema. */
+const liveSchema = () => z.object({ sessionId: z.unknown(), cwd: z.unknown() }).partial();
 
 /**
  * This function parses the output of the command. A live line that does not parse fails the read, because an unknown session can be the
@@ -205,9 +206,9 @@ export function copyFactsIn(output: string): CopyFacts {
   return { live, marks };
 }
 
-function liveOf(text: string): z.infer<typeof liveSchema> {
+function liveOf(text: string): z.infer<ReturnType<typeof liveSchema>> {
   try {
-    return liveSchema.parse(JSON.parse(`{${text.replace(/,$/, "")}}`));
+    return liveSchema().parse(JSON.parse(`{${text.replace(/,$/, "")}}`));
   } catch {
     throw new Error("A line of a live session does not parse, so the live sessions are not known");
   }

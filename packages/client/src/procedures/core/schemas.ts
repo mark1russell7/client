@@ -7,6 +7,7 @@
  */
 
 import type { ZodLike, ZodErrorLike } from "../../client/validation/types.js";
+import { builtSchema, isLazySchema, lazySchema } from "../lazy-schema.js";
 import { isStandardSchema, type JsonSchema, type StandardSchemaV1 } from "../schema.js";
 
 // =============================================================================
@@ -89,6 +90,8 @@ export function typedAnySchema<T>(): ZodLike<T> & StandardSchemaV1<unknown, T> {
  * schema is a Standard Schema already, so the function returns it unchanged: the validation and
  * the JSON Schema come from zod itself.
  *
+ * A lazy schema (`lazySchema`) stays lazy: its first use builds it.
+ *
  * An object with only a `parse` method gets `safeParse` and `~standard` around that method.
  *
  * @deprecated Give the zod schema to `input()` and `output()` directly: they take each Standard
@@ -97,6 +100,8 @@ export function typedAnySchema<T>(): ZodLike<T> & StandardSchemaV1<unknown, T> {
  * `zodAdapter` (tracker item O58, decision D13).
  */
 export function zodAdapter<T>(schema: { parse: (data: unknown) => T }): ZodLikeSchema<T> {
+  // The check of the kind reads the schema, and each read of a lazy schema builds it
+  if (isLazySchema(schema)) return lazySchema(() => zodAdapter<T>(builtSchema(schema)));
   if (isStandardSchema(schema) && typeof (schema as { safeParse?: unknown }).safeParse === "function") {
     return schema as unknown as ZodLikeSchema<T>;
   }

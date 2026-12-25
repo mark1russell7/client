@@ -6,6 +6,7 @@
 import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
+import { zodAdapter } from "./core/schemas.js";
 import { namespace, defineProcedure } from "./define.js";
 import { invokeProcedure, outputValue } from "./invoke.js";
 import { builtSchema, lazySchema } from "./lazy-schema.js";
@@ -35,6 +36,23 @@ describe("lazySchema", () => {
     await invokeProcedure(entry, { id: "b" });
     describeProcedure(entry as never, { schemas: true } as never);
     expect(input).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays lazy in zodAdapter, for a zod schema and for an object with only a parse method", () => {
+    const build = vi.fn(user);
+    const adapted = zodAdapter(lazySchema(build));
+    expect(build).not.toHaveBeenCalled();
+    expect(adapted.parse({ id: "a" })).toEqual({ id: "a" });
+    expect(validateSchema(adapted, { id: 1 })).toMatchObject({ ok: false });
+    expect(jsonSchemaOf(adapted)).toEqual(jsonSchemaOf(user()));
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(builtSchema(adapted)).toBe(build.mock.results[0]!.value);
+
+    const plain = vi.fn(() => ({ parse: (data: unknown) => String(data) }));
+    const text = zodAdapter(lazySchema(plain));
+    expect(plain).not.toHaveBeenCalled();
+    expect(text.safeParse(5)).toEqual({ success: true, data: "5" });
+    expect(plain).toHaveBeenCalledTimes(1);
   });
 
   it("gives the JSON Schema of the built schema, with the descriptions of its metadata", () => {
