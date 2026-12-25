@@ -71,7 +71,7 @@ export const MEDIA_ATTRIBUTES = {
   chunks: "procedures.media.chunks",
   /** The count of the files and chunks that a copy lost or that are bad. Only the span has it. */
   problems: "procedures.media.problems",
-  /** The step of the journal of open uploads that failed: `put`, `stored` or `remove`. */
+  /** The step of the journal or of the shelf of open uploads that failed: `put`, `stored`, `part`, `list` or `remove`. */
   journalStep: "procedures.media.upload.journal_step",
 } as const;
 
@@ -139,7 +139,7 @@ export function errorTypeOf(error: unknown): string {
 }
 
 /** This function records a failed step of the journal of the open uploads, as a log record in the context of the active span. */
-export function noteJournalFailure(step: "put" | "stored" | "remove", error: unknown): void {
+export function noteJournalFailure(step: "put" | "stored" | "part" | "list" | "remove", error: unknown): void {
   const type = errorTypeOf(error);
   logs.getLogger(MEDIA_SCOPE).emit({
     eventName: MEDIA_JOURNAL_EVENT,
