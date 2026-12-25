@@ -16,6 +16,7 @@
  * Each decision (which change, and which body) is one log record and one count by its outcome, with the scope `@procedures/gh`.
  */
 
+import { errorMessage } from "@mark1russell7/text";
 import { readFileSync } from "node:fs";
 import { isRecord } from "@mark1russell7/optional/read";
 import { logs, metrics, SeverityNumber, trace, type Counter, type MeterProvider } from "@opentelemetry/api";
@@ -52,11 +53,6 @@ function record(read: "change" | "body", outcome: Outcome, reason: string, pull?
   const failed = outcome === "read_failed";
   trace.getActiveSpan()?.addEvent("gh.run.change", all);
   logs.getLogger(SCOPE).emit({ severityNumber: failed ? SeverityNumber.ERROR : SeverityNumber.INFO, severityText: failed ? "ERROR" : "INFO", body: `the ${read} of the run: ${outcome}: ${reason}`, attributes: all });
-}
-
-/** This function gives the text of a thrown value. */
-function textOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** The pull request of a run: its number and its body. */
@@ -111,7 +107,7 @@ function need<T>(what: string, read: () => T | null): T {
   try {
     value = read();
   } catch (error) {
-    throw new Error(`the pull request of the run cannot be read: ${what}: ${textOf(error)}`, { cause: error });
+    throw new Error(`the pull request of the run cannot be read: ${what}: ${errorMessage(error)}`, { cause: error });
   }
   if (value === null) throw new Error(`the pull request of the run cannot be read: ${what}`);
   return value;
@@ -141,7 +137,7 @@ export function changeOfRun(reads: RunChangeReads = runChangeReads()): RunChange
   try {
     change = readRunChange(reads);
   } catch (error) {
-    record("change", "read_failed", textOf(error));
+    record("change", "read_failed", errorMessage(error));
     throw error;
   }
   const event = reads.env["GITHUB_EVENT_NAME"];
@@ -198,7 +194,7 @@ async function readBody(change: RunPullRequest, reads: LiveBodyReads): Promise<B
   try {
     pull = runPullOf(await reads.get(`repos/${repo}/pulls/${change.number}`));
   } catch (error) {
-    throw new Error(`the pull request of the run cannot be read: the live body: ${textOf(error)}`, { cause: error });
+    throw new Error(`the pull request of the run cannot be read: the live body: ${errorMessage(error)}`, { cause: error });
   }
   if (pull?.number !== change.number) throw new Error(`the pull request of the run cannot be read: the live body: GitHub gave no pull request #${change.number}`);
   return { body: pull.body, source: "live", note: "" };
@@ -217,7 +213,7 @@ export async function liveBodyOf(change: RunPullRequest, reads: LiveBodyReads = 
     record("body", read.source, read.note || "the live pull request gives the body", change.number);
     return read;
   } catch (error) {
-    record("body", "read_failed", textOf(error), change.number);
+    record("body", "read_failed", errorMessage(error), change.number);
     throw error;
   }
 }
