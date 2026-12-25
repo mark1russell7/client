@@ -93,6 +93,13 @@ jobs:
       contents: read
     uses: ./.github/workflows/schema-change-speed.yml
 
+  driver-speed:
+    needs: changes
+    if: contains(needs.changes.outputs.gates, 'driver-speed')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/driver-speed.yml
+
   mongo-contract-repeat:
     needs: changes
     if: contains(needs.changes.outputs.gates, 'mongo-contract-repeat')
@@ -192,6 +199,19 @@ jobs:
           needs: '{"schema-change-speed": ${{ toJSON(needs.schema-change-speed) }}}'
           gate: speed
 
+  driver-speed-ok:
+    name: Driver speed OK
+    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'driver-speed') }}
+    needs: [changes, driver-speed]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          needs: '{"driver-speed": ${{ toJSON(needs.driver-speed) }}}'
+          gate: speed
+
   mongo-contract-repeat-ok:
     name: MongoDB contract repeat OK
     if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'mongo-contract-repeat') }}
@@ -262,7 +282,7 @@ jobs:
   harness-ok:
     name: ${{ github.event.pull_request.draft && 'The gates wait for ready' || 'Harness OK' }}
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
-    needs: [changes, harness, store-gate-spread, event-fan-out, workflow-speed, page-speed, schema-change-speed, mongo-contract-repeat, eventlog-gates, mcp-cold-start, live-query-delay, event-brokers]
+    needs: [changes, harness, store-gate-spread, event-fan-out, workflow-speed, page-speed, schema-change-speed, driver-speed, mongo-contract-repeat, eventlog-gates, mcp-cold-start, live-query-delay, event-brokers]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}

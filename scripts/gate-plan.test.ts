@@ -25,6 +25,7 @@ describe("the gates that a change starts", () => {
     "workflow-speed": ["packages/workflow/bench/speed-arm.ts", "packages/workflow/src/module.ts", "packages/client/src/procedures/invoke.ts"],
     "page-speed": ["packages/pages/bench/page-arm.ts", "packages/pages/test/pages.ts", "packages/pages/src/draw.ts", "packages/client/src/procedures/invoke.ts"],
     "schema-change-speed": ["packages/datastore/bench/change-arm.ts", "packages/datastore/src/catalog/index.ts", "packages/datastore/bench/store-arm.ts", "packages/datastore/src/sqlite/index.ts"],
+    "driver-speed": ["packages/datastore/bench/driver-arm.ts", "packages/datastore/bench/driver-cases.ts", "packages/datastore/src/mongo/index.ts", ".github/actions/start-mongo/action.yml"],
     "mongo-contract-repeat": ["packages/client-mongo/src/storage/document-storage.ts", "packages/client-mongo/test/contract-it.ts", "packages/client-collections/src/testing/storage-contract.ts"],
     "eventlog-gates": ["packages/eventlog/bench/gates.ts", "packages/eventlog/src/index.ts"],
     "live-query-delay": ["packages/datastore/bench/live-rig.ts", "packages/datastore/src/contract/live/session.ts", "packages/client/src/adapters/websocket/client/transport.ts"],
@@ -45,7 +46,7 @@ describe("the gates that a change starts", () => {
   it("starts only the gates that load a file", async () => {
     assert.deepEqual(await started(["packages/workflow/src/module.ts"]), ["workflow-speed"]);
     // The bench of the datastore opens a store, and the bench of the event log opens a log in a thread. The two load the client
-    assert.deepEqual(await started(["packages/client/src/procedures/invoke.ts"]), ["event-fan-out", "workflow-speed", "page-speed", "schema-change-speed", "eventlog-gates", "live-query-delay"]);
+    assert.deepEqual(await started(["packages/client/src/procedures/invoke.ts"]), ["event-fan-out", "workflow-speed", "page-speed", "schema-change-speed", "driver-speed", "eventlog-gates", "live-query-delay"]);
     // The bench of the backends and the bench of the live queries each start an HTTP server, thus only their gates start
     assert.deepEqual(await started(["packages/client/src/adapters/http/server/handler.ts"]), ["eventlog-gates", "live-query-delay"]);
   });
