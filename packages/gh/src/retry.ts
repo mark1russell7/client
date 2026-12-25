@@ -68,8 +68,8 @@ export function faultOfError(error: unknown): ReadFault | null {
 /** The second words of the commands of gh that only read. */
 const READ_WORDS: ReadonlySet<string> = new Set(["list", "view", "status", "checks", "diff"]);
 
-/** A flag with its value in the same word, for example `-XPOST` or `--method=POST`. */
-const JOINED_FLAG = /^(?:-[A-Za-z].|--(?:method|field|raw-field|input)=)/;
+/** A body from a file (`--input`), or a flag with its value in the same word, for example `-XPOST` or `--method=POST`. */
+const UNKNOWN_FLAG = /^(?:-[A-Za-z].|--(?:method|field|raw-field)=|--input(?:=|$))/;
 
 /**
  * This function tells if a call of gh only reads, from its arguments. It is true for a GET of the API, for a GraphQL query with no
@@ -77,11 +77,11 @@ const JOINED_FLAG = /^(?:-[A-Za-z].|--(?:method|field|raw-field|input)=)/;
  */
 export function isReadCall(args: readonly string[]): boolean {
   if (args[0] !== "api") return args[0] === "search" || READ_WORDS.has(args[1] ?? "");
-  if (args.some((arg) => JOINED_FLAG.test(arg))) return false;
+  if (args.some((arg) => UNKNOWN_FLAG.test(arg))) return false;
   const { attributes } = describeGh(args);
   if (attributes["url.template"] !== "/graphql") return attributes["http.request.method"] === "GET";
   const query = args.find((arg) => arg.startsWith("query="));
-  return query !== undefined && !query.startsWith("query=@") && !args.includes("--input") && !/\bmutation\b/.test(query);
+  return query !== undefined && !query.startsWith("query=@") && !/\bmutation\b/.test(query);
 }
 
 /** The options of `retryRead`. */

@@ -9,12 +9,12 @@
  * - Each write removes the rows whose time ended. No read gives such a row before that.
  */
 
-import { loop, pollSchedule, type Loop } from "@mark1russell7/service/loop";
 import { transaction, type openDatabase } from "@mark1russell7/sqlite";
 import { StorageListeners } from "@procedures/collections";
 import type { CapabilityId, CapabilityLine } from "../contract/capabilities.js";
 import type { EntryChange } from "../contract/key-space.js";
 import type { KeyRecords, NamedText, StoredText } from "../key/family.js";
+import { startLooks } from "../key/looks.js";
 import type { Clock } from "../key/memory.js";
 import { contractLine } from "../sql/capabilities.js";
 import { quotedName } from "../sql/dialect.js";
@@ -41,12 +41,6 @@ const DELETED_FOR = 24 * 60 * 60 * 1000;
 
 /** The time in milliseconds between two looks for the writes of a different connection. */
 export const POLL_MS = 250;
-
-/**
- * The looks of one file: one look for each period, with no hold on the process. A look that fails, for example on a locked file,
- * is a failed round in `loop.failures`, and the next look tells its changes.
- */
-const LOOKS = pollSchedule({ interval: { value: POLL_MS, unit: "ms" }, jitter: 0, timeout: { value: POLL_MS, unit: "ms" } }, { first: { value: POLL_MS, unit: "ms" }, hold: false });
 
 /** The options of `sqliteKeys`. */
 export interface SqliteKeysOptions {
@@ -87,10 +81,10 @@ export function sqliteKeys(db: ReturnType<typeof openDatabase>, { now }: SqliteK
   /** The number of the last change that the feeds told, and the count of the writes of other connections at that time. */
   let told = 0;
   let seen: unknown;
-  let looks: Loop | undefined;
+  let stopLooks: (() => void) | undefined;
   /** This function tells each change after the last one, of this connection and of the others. */
   const tell = (): void => {
-    if (looks === undefined) return;
+    if (stopLooks === undefined) return;
     for (const { seq, container, name, gone } of since.all(told) as unknown as { seq: number; container: string; name: string; gone: number }[]) {
       // A listener can write, and then the call of that write told the later changes.
       if (seq <= told) continue;
@@ -98,22 +92,20 @@ export function sqliteKeys(db: ReturnType<typeof openDatabase>, { now }: SqliteK
       feeds.get(container)?.emit({ type: gone === 1 ? "delete" : "set", name });
     }
   };
-  const stopLooks = (): void => {
-    // A look has no work after its return, so the stop does not wait
-    void looks?.stop().catch(() => undefined);
-    looks = undefined;
+  const endLooks = (): void => {
+    stopLooks?.();
+    stopLooks = undefined;
   };
   /** This function starts the looks for the writes of other connections. They do not keep the process alive. */
-  const startLooks = (): void => {
-    if (looks !== undefined) return;
+  const beginLooks = (): void => {
+    if (stopLooks !== undefined) return;
     told = (last.get(KEYS_TABLE) as { seq: number }).seq;
     seen = outside.get()!["data_version"];
-    looks = loop(LOOKS, () => {
+    stopLooks = startLooks("datastore key feed", POLL_MS, () => {
       const version = outside.get()!["data_version"];
       if (version !== seen) tell();
       seen = version;
-    }, { name: "datastore key feed" });
-    looks.start();
+    });
   };
 
   return {
@@ -142,19 +134,19 @@ export function sqliteKeys(db: ReturnType<typeof openDatabase>, { now }: SqliteK
         return found;
       },
       observe: async (listener) => {
-        startLooks();
+        beginLooks();
         const listeners = feeds.get(container) ?? new StorageListeners<EntryChange>();
         feeds.set(container, listeners);
         const stop = listeners.add(listener);
         return () => {
           stop();
-          if ([...feeds.values()].every(({ size }) => size === 0)) stopLooks();
+          if ([...feeds.values()].every(({ size }) => size === 0)) endLooks();
         };
       },
     }),
     close: () => {
       for (const listeners of feeds.values()) listeners.clear();
-      stopLooks();
+      endLooks();
     },
   };
 }
