@@ -131,6 +131,7 @@ With an SDK of OpenTelemetry, `runCommand` and `streamCommand` make one span for
 - The name of the span is the program name, for example `git`. Its parent is the active span, for example the span of a procedure call.
 - The span has `process.executable.name`, `process.pid` and `process.exit.code`. A failure adds `error.type` and the status `ERROR`.
 - The value of `error.type` is the exit code, the code of a start error, `timeout`, `aborted` or the signal.
+- With the option `isAnswer` of `runCommand`, an exit code can be an answer, for example a "no" of git. Then the span has no error.
 - The span never holds an argument, the environment, the working folder or the output. An argument can hold a secret.
 - The child gets `TRACEPARENT` and `TRACESTATE` of the span. Thus a program that reads them continues the trace.
 - A variable of the option `env` wins over them.

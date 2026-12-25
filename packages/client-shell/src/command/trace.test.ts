@@ -129,6 +129,31 @@ describe("the span of a command, with an SDK", () => {
     expect(span!.attributes[COMMAND_SPAN_ATTRIBUTES.errorType]).toBe("3");
   });
 
+  it("gives an exit code that is an answer no error, and the result stays the same", async () => {
+    const seen: number[] = [];
+    const result = await runCommand(process.execPath, { args: argsOf(3), isAnswer: ({ exitCode }) => seen.push(exitCode) === 1 });
+    expect([result.exitCode, result.success, seen]).toEqual([3, false, [3]]);
+    const [span] = await commandSpans();
+    expect(span!.status.code).toBe(SpanStatusCode.UNSET);
+    expect(span!.attributes[COMMAND_SPAN_ATTRIBUTES.exitCode]).toBe(3);
+    expect(span!.attributes[COMMAND_SPAN_ATTRIBUTES.errorType]).toBeUndefined();
+  });
+
+  it("asks about an answer only for an exit code that is not 0, and a throw of the question is a fault", async () => {
+    let asked = 0;
+    const isAnswer = (): boolean => {
+      asked++;
+      throw new Error("no rule");
+    };
+    await runCommand(process.execPath, { args: argsOf(0), isAnswer });
+    await runCommand("no-such-program-of-the-trace-test", { isAnswer });
+    await runCommand(process.execPath, { args: ["-e", "setInterval(() => {}, 1000)"], timeout: 100, isAnswer });
+    expect(asked).toBe(0);
+    expect((await runCommand(process.execPath, { args: argsOf(3), isAnswer })).exitCode).toBe(3);
+    expect(asked).toBe(1);
+    expect((await commandSpans()).map((span) => span.attributes[COMMAND_SPAN_ATTRIBUTES.errorType])).toEqual([undefined, "ENOENT", "timeout", "3"]);
+  });
+
   it("gives a program that does not start the code of its start error, and no exit code", async () => {
     const result = await runCommand("no-such-program-of-the-trace-test", { args: [`--token=${SECRET}`] });
     expect(result.success).toBe(false);

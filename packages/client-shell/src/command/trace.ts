@@ -46,6 +46,8 @@ export interface CommandEnd {
   readonly timedOut?: boolean | undefined;
   /** True when the abort signal stopped the program */
   readonly aborted?: boolean | undefined;
+  /** True when the exit code is an answer of the program, and no fault */
+  readonly answer?: boolean | undefined;
   /** The error that kept the program from starting */
   readonly startError?: unknown;
 }
@@ -75,7 +77,7 @@ export function traceEnv(span: SpanContext): Record<string, string> {
   return env;
 }
 
-/** This function gives the value of `error.type` of the end of a command, or undefined for a success. */
+/** This function gives the value of `error.type` of the end of a command, or undefined for a success or an answer. */
 export function commandErrorType(end: CommandEnd): string | undefined {
   if (end.startError !== undefined) {
     const code = (end.startError as { code?: unknown } | null)?.code;
@@ -84,7 +86,7 @@ export function commandErrorType(end: CommandEnd): string | undefined {
   if (end.timedOut === true) return "timeout";
   if (end.aborted === true) return "aborted";
   if (end.code === null) return end.signal ?? "_OTHER";
-  return end.code === 0 ? undefined : String(end.code);
+  return end.code === 0 || end.answer === true ? undefined : String(end.code);
 }
 
 /**

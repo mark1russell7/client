@@ -26,6 +26,8 @@ export interface GitRunOptions extends GitContext {
   timeout?: number | undefined;
   /** Environment variables to add for git (for example `GIT_EDITOR`). */
   env?: Record<string, string> | undefined;
+  /** This function tells if an exit code that is not 0 is an answer of git, and no fault. Then the span of git has no error. */
+  isAnswer?: ((result: { readonly exitCode: number; readonly stderr: string }) => boolean) | undefined;
 }
 
 /** A git command that ended with an exit code other than 0. */
@@ -96,6 +98,7 @@ export async function gitTry(args: string[], options: GitRunOptions = {}): Promi
     env: command.env,
     timeout: options.timeout,
     maxOutputBytes: GIT_MAX_BUFFER,
+    isAnswer: options.isAnswer,
   });
   return {
     exitCode: result.exitCode,
