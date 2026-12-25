@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
 import type { GhApiInput, GhApiOutput } from "../../types.js";
-import { fieldArg, ghArg, GhError, runGh } from "./shared.js";
+import { fieldArg, ghArg, GhError, runGh, runGhTries } from "./shared.js";
 
 /**
  * This function splits text that has JSON objects and arrays one after the other, as
@@ -72,7 +72,8 @@ export function parseGhApiOutput(output: string, paginate = false): unknown {
  * `--method`, because without it gh changes GET to POST when the call has fields. A string field
  * goes as `-f` (gh sends it as text). Another value goes as `-F`, and gh converts its type. A
  * `body` goes to gh as `--input` from a temporary file, which the call removes. A `repo` goes to
- * gh as `GH_REPO`: gh replaces `{owner}` and `{repo}` in the endpoint with it.
+ * gh as `GH_REPO`: gh replaces `{owner}` and `{repo}` in the endpoint with it. With `tries`, a read
+ * starts again after a fault of GitHub, and a write gets one try.
  */
 export async function ghApi(input: GhApiInput, ctx: ProcedureContext): Promise<GhApiOutput> {
   const args = ["api", ghArg("endpoint", input.endpoint), "--method", input.method ?? "GET"];
@@ -83,16 +84,17 @@ export async function ghApi(input: GhApiInput, ctx: ProcedureContext): Promise<G
   }
   if (input.paginate) args.push("--paginate");
   const env = input.repo === undefined ? undefined : { GH_REPO: input.repo };
+  const run = (): Promise<string> => (input.tries === undefined ? runGh(args, input, ctx, env) : runGhTries(args, input.tries, input, ctx, env));
 
   if (input.body === undefined) {
-    return { data: parseGhApiOutput(await runGh(args, input, ctx, env), input.paginate) };
+    return { data: parseGhApiOutput(await run(), input.paginate) };
   }
   const folder = await mkdtemp(join(tmpdir(), "procedures-gh-api-"));
   try {
     const file = join(folder, "body.json");
     await writeFile(file, JSON.stringify(input.body), "utf8");
     args.push("--input", file);
-    return { data: parseGhApiOutput(await runGh(args, input, ctx, env), input.paginate) };
+    return { data: parseGhApiOutput(await run(), input.paginate) };
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

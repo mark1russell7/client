@@ -85,6 +85,7 @@ These entries register no procedures. A tool uses them when it starts `gh` itsel
 | `@procedures/gh/release-runs` | `releaseRunArgs` gives the arguments of `gh`. `releaseReadOf` reads the result: the waiting runs, no such workflow, or no read. |
 | `@procedures/gh/test-log` | `testFilesOfLog` gives the test files of a log with their times. `testFileOfLine` reads one line. |
 | `@procedures/gh/read-fault` | `commandFault` and `answerFault` tell the kind of a fault: a time limit, a rate limit, a 5xx status, a 4xx status, no link or a cut answer. The field `away` tells that GitHub or the link is away. |
+| `@procedures/gh/retry` | `retryRead` does a read again after a time limit, a 5xx status, no link or a cut answer. `isReadCall` tells if a call of `gh` only reads. |
 | `@procedures/gh/calls` | `outsideCalls` gives each call a client span, a point of a histogram and a WARN record for a failure. `describeGh` names a call of `gh` with no number and no commit. |
 
 - An answer that does not read is not "no run waits". The procedure throws, and `releaseHold(null)` gives a reason to hold.
@@ -98,6 +99,9 @@ These entries register no procedures. A tool uses them when it starts `gh` itsel
 - `gh api` has no `--repo` option. The procedure gives `repo` to `gh` as `GH_REPO`. Then `gh` replaces `{owner}` and `{repo}` in the endpoint.
 - The output is `{ data }`, the parsed JSON. An empty response (HTTP 204) gives `null`.
 - With `paginate: true`, the pages of an array become one array. The pages of an object become an array of the pages.
+- With `tries: 4`, a read starts again after a time limit, a 5xx status, no link or a cut answer. The default is one try.
+- A 4xx status is an answer, so it ends the call at once. A write gets one try: after a 504, GitHub can have done it.
+- The waits are 1 s, 2 s and 4 s, less a random part. The span attribute `gh.tries`, the metrics `gh.read.tries` and `gh.read.duration` and one WARN record for each new try show them.
 - The method is an input, and `PUT` or `DELETE` can replace or remove data. Thus `gh.api` declares `writes: ["network"]` and keeps the default: destructive.
 
 ### The REST client

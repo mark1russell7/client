@@ -127,6 +127,10 @@ PullTextRef: dist/pull-ref.d.ts#PullTextRef
 RATE_WAIT_MS: dist/rest.d.ts#RATE_WAIT_MS
 REST_MOST_PAGES: dist/lists.d.ts#REST_MOST_PAGES
 REST_PAGE_SIZE: dist/lists.d.ts#REST_PAGE_SIZE
+RETRY_ATTRIBUTES: dist/retry.d.ts#RETRY_ATTRIBUTES
+RETRY_DEFAULTS: dist/retry.d.ts#RETRY_DEFAULTS
+RETRY_METRICS: dist/retry.d.ts#RETRY_METRICS
+RETRY_SCOPE: dist/retry.d.ts#RETRY_SCOPE
 RepositoryOwner: dist/lists.d.ts#RepositoryOwner
 RestAnswer: dist/rest.d.ts#RestAnswer
 RestClient: dist/rest.d.ts#RestClient
@@ -139,6 +143,8 @@ RestRateError: dist/rest.d.ts#RestRateError
 RestReply: dist/rest.d.ts#RestReply
 RestRequest: dist/rest.d.ts#RestRequest
 RestTransport: dist/rest.d.ts#RestTransport
+RetryPolicy: dist/retry.d.ts#RetryPolicy
+RetryReadOptions: dist/retry.d.ts#RetryReadOptions
 STATES_BATCH: dist/states.d.ts#STATES_BATCH
 StatesQuery: dist/states.d.ts#StatesQuery
 TestLogOptions: dist/test-log.d.ts#TestLogOptions
@@ -150,6 +156,7 @@ behindMergeNoRead: dist/behind-merge.d.ts#behindMergeNoRead
 behindMergeTargetOf: dist/behind-merge.d.ts#behindMergeTargetOf
 billingUsageRequest: dist/billing.d.ts#billingUsageRequest
 blockedFiles: dist/behind-merge.d.ts#blockedFiles
+canPass: dist/retry.d.ts#canPass
 commitComparePath: dist/states.d.ts#commitComparePath
 commitPlaceOf: dist/states.d.ts#commitPlaceOf
 commitPlaceOfRefusal: dist/states.d.ts#commitPlaceOfRefusal
@@ -161,6 +168,7 @@ extractInstallationId: dist/app-token.d.ts#extractInstallationId
 extractInstallationToken: dist/app-token.d.ts#extractInstallationToken
 extractOrganizationBudgets: dist/billing.d.ts#extractOrganizationBudgets
 extractViewerLogin: dist/lists.d.ts#extractViewerLogin
+faultOfError: dist/retry.d.ts#faultOfError
 fileKey: dist/states.d.ts#fileKey
 fileStatesOf: dist/states.d.ts#fileStatesOf
 fileStatesQuery: dist/states.d.ts#fileStatesQuery
@@ -175,6 +183,7 @@ inBatches: dist/states.d.ts#inBatches
 installationTokenGood: dist/app-token.d.ts#installationTokenGood
 installationTokenRequest: dist/app-token.d.ts#installationTokenRequest
 isRateRefusal: dist/rest.d.ts#isRateRefusal
+isReadCall: dist/retry.d.ts#isReadCall
 jobLogGroups: dist/job-log.d.ts#jobLogGroups
 jobLogLines: dist/job-log.d.ts#jobLogLines
 jobLogSteps: dist/job-log.d.ts#jobLogSteps
@@ -203,6 +212,7 @@ readViewerLogin: dist/lists.d.ts#readViewerLogin
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
 repositoryInstallationRequest: dist/app-token.d.ts#repositoryInstallationRequest
 restBehindMergeGet: dist/behind-merge.d.ts#restBehindMergeGet
+retryRead: dist/retry.d.ts#retryRead
 stampOf: dist/job-log.d.ts#stampOf
 testFileOfLine: dist/test-log.d.ts#testFileOfLine
 testFilesOfLog: dist/test-log.d.ts#testFilesOfLog
@@ -282,6 +292,19 @@ ReadFaultKind: dist/read-fault.d.ts#ReadFaultKind
 ReadResult: dist/read-fault.d.ts#ReadResult
 answerFault: dist/read-fault.d.ts#answerFault
 commandFault: dist/read-fault.d.ts#commandFault
+
+## ./retry (dist/retry.d.ts): names
+
+RETRY_ATTRIBUTES: dist/retry.d.ts#RETRY_ATTRIBUTES
+RETRY_DEFAULTS: dist/retry.d.ts#RETRY_DEFAULTS
+RETRY_METRICS: dist/retry.d.ts#RETRY_METRICS
+RETRY_SCOPE: dist/retry.d.ts#RETRY_SCOPE
+RetryPolicy: dist/retry.d.ts#RetryPolicy
+RetryReadOptions: dist/retry.d.ts#RetryReadOptions
+canPass: dist/retry.d.ts#canPass
+faultOfError: dist/retry.d.ts#faultOfError
+isReadCall: dist/retry.d.ts#isReadCall
+retryRead: dist/retry.d.ts#retryRead
 
 ## ./calls (dist/calls.d.ts): names
 
@@ -1350,6 +1373,54 @@ export declare function isRateRefusal(reply: RestReply): boolean;
 ### dist/rest.d.ts#rateWaitMs
 export declare function rateWaitMs(reply: RestReply, strikes: number): number;
 
+### dist/retry.d.ts#RETRY_ATTRIBUTES
+export declare const RETRY_ATTRIBUTES: {
+    readonly call: "gh.call";
+    readonly outcome: "gh.outcome";
+    readonly tries: "gh.tries";
+    readonly errorType: "error.type";
+};
+
+### dist/retry.d.ts#RETRY_DEFAULTS
+export declare const RETRY_DEFAULTS: RetryPolicy;
+
+### dist/retry.d.ts#RETRY_METRICS
+export declare const RETRY_METRICS: {
+    readonly tries: "gh.read.tries";
+    readonly duration: "gh.read.duration";
+};
+
+### dist/retry.d.ts#RETRY_SCOPE
+export declare const RETRY_SCOPE = "@procedures/gh";
+
+### dist/retry.d.ts#RetryPolicy
+export interface RetryPolicy {
+    readonly tries: number;
+    readonly backoff: Backoff;
+}
+
+### dist/retry.d.ts#RetryReadOptions
+export interface RetryReadOptions {
+    readonly policy?: RetryPolicy | undefined;
+    readonly repeatable?: boolean | undefined;
+    readonly faultOf?: ((error: unknown) => ReadFault | null) | undefined;
+    readonly clock?: Clock | undefined;
+    readonly random?: (() => number) | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/retry.d.ts#canPass
+export declare function canPass(fault: ReadFault): boolean;
+
+### dist/retry.d.ts#faultOfError
+export declare function faultOfError(error: unknown): ReadFault | null;
+
+### dist/retry.d.ts#isReadCall
+export declare function isReadCall(args: readonly string[]): boolean;
+
+### dist/retry.d.ts#retryRead
+export declare function retryRead<T>(args: readonly string[], read: (attempt: number) => Promise<T>, options?: RetryReadOptions): Promise<T>;
+
 ### dist/states.d.ts#CommitPlace
 export type CommitPlace = "on-main" | "off-main" | "missing" | null;
 
@@ -1479,6 +1550,7 @@ export interface GhApiInput extends GhCommonInput {
     fields?: Record<string, GhApiFieldValue> | undefined;
     body?: unknown;
     paginate?: boolean | undefined;
+    tries?: number | undefined;
 }
 
 ### dist/types.d.ts#GhApiMethod

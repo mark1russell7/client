@@ -329,6 +329,8 @@ export interface GhApiInput extends GhCommonInput {
   body?: unknown;
   /** Get all the pages of the result */
   paginate?: boolean | undefined;
+  /** The most tries of a read (default 1). A write gets one try. */
+  tries?: number | undefined;
 }
 export interface GhApiOutput {
   /** The parsed JSON of the response. An empty response gives null. */

@@ -9,6 +9,8 @@ import { devNull } from "node:os";
 import type { ProcedureContext } from "@procedures/client";
 import { defineCliTool, type CliRunOptions } from "@procedures/shell/cli";
 import type { GhCommonInput } from "../../types.js";
+import type { ReadFault } from "../../read-fault.js";
+import { faultOfError, RETRY_DEFAULTS, retryRead } from "../../retry.js";
 import { ghTimeZoneEnv } from "../../time-zone.js";
 
 /** A failed gh command: its exit code and its error text. */
@@ -59,6 +61,24 @@ function runOptions(input: GhCommonInput, ctx: ProcedureContext, env?: Record<st
  */
 export async function runGh(args: string[], input: GhCommonInput, ctx: ProcedureContext, env?: Record<string, string>): Promise<string> {
   return gh.output(args, runOptions(input, ctx, env), ctx);
+}
+
+/**
+ * This function is `runGh` with at most `tries` tries: a read starts again after a time limit, a 5xx status or no link
+ * (`retryRead`). A write gets one try.
+ */
+export async function runGhTries(args: string[], tries: number, input: GhCommonInput, ctx: ProcedureContext, env?: Record<string, string>): Promise<string> {
+  let from = 0;
+  // A command that the time limit stopped has no error text, and its exit code is 1. Only its time tells the cause.
+  const faultOf = (error: unknown): ReadFault | null => {
+    const stopped = error instanceof GhError && error.stderr.trim() === "" && input.timeoutMs !== undefined && Date.now() - from >= input.timeoutMs;
+    return stopped ? { kind: "timeout", text: `the time limit of ${input.timeoutMs} ms stopped gh`, away: true } : faultOfError(error);
+  };
+  const read = (): Promise<string> => {
+    from = Date.now();
+    return runGh(args, input, ctx, env);
+  };
+  return retryRead(args, read, { policy: { ...RETRY_DEFAULTS, tries }, faultOf, signal: ctx.signal });
 }
 
 /** This function runs gh with `--json` and gives the parsed value. */

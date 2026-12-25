@@ -465,6 +465,7 @@ const procedures: AnyProcedure[] = [
         .describe("The parameters: a string goes as -f, another value as -F. GET sends them in the query"),
       body: z.unknown().optional().describe("A JSON body, sent with --input from a temporary file"),
       paginate: z.boolean().optional().describe("Get all the pages. The pages of an array become one array"),
+      tries: z.number().int().min(1).max(10).optional().describe("The most tries of a read (default 1). It starts again after a 5xx status, a time limit or no link. A write gets one try"),
     }),
     z.object({ data: z.unknown().describe("The parsed JSON of the response (null when it is empty)") }),
     CALLS_API,

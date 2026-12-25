@@ -62,6 +62,11 @@
       "import": "./dist/read-fault.js",
       "default": "./dist/read-fault.js"
     },
+    "./retry": {
+      "types": "./dist/retry.d.ts",
+      "import": "./dist/retry.js",
+      "default": "./dist/retry.js"
+    },
     "./calls": {
       "types": "./dist/calls.d.ts",
       "import": "./dist/calls.js",
