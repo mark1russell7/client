@@ -1,5 +1,15 @@
 # @procedures/netdiag
 
+## 0.76.3
+
+### Patch Changes
+
+- Updated dependencies [105a502]
+- Updated dependencies [105a502]
+  - @procedures/client@0.76.3
+  - @procedures/shell@0.76.3
+  - @procedures/compiler@0.76.3
+
 ## 0.76.2
 
 ### Patch Changes

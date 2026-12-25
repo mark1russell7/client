@@ -1,5 +1,13 @@
 # @procedures/client
 
+## 0.76.3
+
+### Patch Changes
+
+- 105a502: `watchFailure(next, failed)` tells an interceptor each failure of a call: the error of the call, and the error of a later step of its stream.
+  
+  A `catch` around `next()` sees no failure of a stream after its first item.
+
 ## 0.76.2
 
 No changes in this release.

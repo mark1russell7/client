@@ -1,5 +1,19 @@
 # @procedures/git
 
+## 0.76.3
+
+### Patch Changes
+
+- 105a502: Two new entries help a tool that pushes from worktrees and removes them.
+  
+  - `@procedures/git/push-remote`: `pushRepo(folder, { remote })` gives the GitHub repository of a push. It reads the push remote of the branch, a `pushurl` and an `insteadOf`.
+  - `@procedures/git/worktree-links`: `unlinkOutside(tree)` removes each link in `node_modules` that goes out of a linked worktree. A delete of the worktree then keeps the files of the main checkout.
+- Updated dependencies [105a502]
+- Updated dependencies [105a502]
+  - @procedures/client@0.76.3
+  - @procedures/shell@0.76.3
+  - @procedures/fs@0.76.3
+
 ## 0.76.2
 
 ### Patch Changes

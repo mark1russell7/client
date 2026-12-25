@@ -1,5 +1,16 @@
 # @procedures/browser
 
+## 0.76.3
+
+### Patch Changes
+
+- 105a502: `takeShots(plan, options)` takes the screenshots of many pages of one site, in one browser of Playwright, and `findEdge(options)` finds Microsoft Edge only.
+  
+  A shot that fails keeps its old file. The result has each failure with its cause, and the plan is one span with one child for each shot.
+- Updated dependencies [105a502]
+  - @procedures/shell@0.76.3
+  - @procedures/http@0.76.3
+
 ## 0.76.2
 
 ### Patch Changes
