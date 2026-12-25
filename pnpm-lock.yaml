@@ -2815,8 +2815,8 @@ importers:
         specifier: ^7.0.2
         version: 7.1.2
       typescript-api:
-        specifier: npm:typescript@^5.9.3
-        version: typescript@5.9.3
+        specifier: npm:typescript@^7.0.0
+        version: typescript@7.1.2
       vitest:
         specifier: ^5.0.3
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.8)(tsx@4.23.16)(yaml@2.9.1))
@@ -7025,8 +7025,8 @@ importers:
         specifier: ^7.0.2
         version: 7.1.2
       typescript-api:
-        specifier: npm:typescript@^5.9.3
-        version: typescript@5.9.3
+        specifier: npm:typescript@^7.0.0
+        version: typescript@7.1.2
       vite:
         specifier: ^6.0.0
         version: 6.4.6(@types/node@22.20.8)(tsx@4.23.16)(yaml@2.9.1)
@@ -12170,11 +12170,6 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  typescript@5.9.3:
-    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
-    engines: {node: '>=14.17'}
-    hasBin: true
-
   typescript@7.1.2:
     resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
     engines: {node: '>=16.20.0'}
@@ -17076,8 +17071,6 @@ snapshots:
       underscore: 1.13.8
 
   typescript@5.6.1-rc: {}
-
-  typescript@5.9.3: {}
 
   typescript@7.1.2:
     optionalDependencies:
