@@ -590,6 +590,8 @@ export type {
   MetricsInterceptor,
   MetricsInterceptorOptions,
 } from "./procedures/interceptors.js";
+// The failure of a stream after its first item, for an interceptor
+export { watchFailure } from "./procedures/watch-failure.js";
 
 // The policy of a host (roadmap 2.3): one builder for the MCP server, the server CLI and mark
 export { hostPolicy, procedureServerOptions, exposePatterns, surfaceRule } from "./server/host-policy.js";
