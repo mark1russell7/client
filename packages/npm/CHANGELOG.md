@@ -1,5 +1,16 @@
 # @procedures/npm
 
+## 0.76.3
+
+### Patch Changes
+
+- 105a502: The new entry `@procedures/npm/lag` tells how far the dependencies of repositories are behind: the direct dependencies of a pnpm lockfile, the gap and the days of each one, and the counts by repository and by package. The new entry `@procedures/npm/install` starts a pnpm install one more time after the failure "concurrent package import did not settle". `@procedures/npm/measures` gets `isPlaceholderVersion` and `releasedLatest`.
+- Updated dependencies [105a502]
+- Updated dependencies [105a502]
+  - @procedures/client@0.76.3
+  - @procedures/shell@0.76.3
+  - @procedures/json@0.76.3
+
 ## 0.76.2
 
 ### Patch Changes

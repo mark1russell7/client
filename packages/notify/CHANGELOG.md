@@ -1,5 +1,16 @@
 # @procedures/notify
 
+## 0.76.3
+
+### Patch Changes
+
+- 105a502: Web push to a browser, in two new entries.
+  
+  - `@procedures/notify/web-push`: `sendWebPush` encrypts, signs and sends one message through a fetch of the caller. `newPushKeys` makes the VAPID keys.
+  - `@procedures/notify/web-push-page`: `createPagePush` starts and stops the notifications of a browser, and `pagePushSupport` tells if the browser has web push.
+- Updated dependencies [105a502]
+  - @procedures/client@0.76.3
+
 ## 0.76.2
 
 ### Patch Changes

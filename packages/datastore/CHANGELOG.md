@@ -1,5 +1,28 @@
 # @procedures/datastore
 
+## 0.76.3
+
+### Patch Changes
+
+- 105a502: The native texts of a store work on more stores. The graph store on SQLite and on Neo4j, the etcd store and the folder store
+  give `store.native.read`, and all of them but the folder store give `store.native.write`.
+  
+  A read runs in a session that the store itself makes read-only. SQLite uses its authorizer, Neo4j uses the access mode of the
+  transaction, and etcd accepts only a range request. A write in a read gives the error `READ_ONLY`. The index of the folder
+  store takes a read only, because the files are the truth. The S3 store gives the reason why it has no native text.
+  A graph store of your own can give the new optional part `native` of `GraphStore`.
+- 105a502: `readLiveSource` of `@procedures/datastore/contract` makes a live query from whole reads of the query.
+  
+  It is for a store with no log of its changes. The host gives each read to `take`, and a reader gets only the rows that changed and the ids that left.
+- Updated dependencies [105a502]
+- Updated dependencies [105a502]
+  - @procedures/client@0.76.3
+  - @procedures/media@0.76.3
+  - @procedures/collections@0.76.3
+  - @procedures/fs@0.76.3
+  - @procedures/mongo@0.76.3
+  - @procedures/eventlog@0.76.3
+
 ## 0.76.2
 
 ### Patch Changes

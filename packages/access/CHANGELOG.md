@@ -1,5 +1,16 @@
 # @procedures/access
 
+## 0.76.3
+
+### Patch Changes
+
+- 105a502: The diff of all decisions of two workspace models, in the entry `@procedures/access/workspaces`.
+  
+  - `decisionsOf` gives each decision of a model by its words, and `decisionDiff` gives the decisions that differ.
+  - An engine as the second argument compares two versions of the package.
+- Updated dependencies [105a502]
+  - @procedures/client@0.76.3
+
 ## 0.76.2
 
 ### Patch Changes

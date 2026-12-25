@@ -1,5 +1,19 @@
 # @procedures/bundle-assistant
 
+## 0.76.3
+
+### Patch Changes
+
+- Updated dependencies [105a502]
+  - @procedures/client@0.76.3
+  - @procedures/compiler@0.76.3
+  - @procedures/exif@0.76.3
+  - @procedures/geo@0.76.3
+  - @procedures/http@0.76.3
+  - @procedures/ics@0.76.3
+  - @procedures/mail@0.76.3
+  - @procedures/weather@0.76.3
+
 ## 0.76.2
 
 ### Patch Changes
