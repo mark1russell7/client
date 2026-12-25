@@ -137,7 +137,7 @@ export function sqliteGraph({ path = ":memory:", open = {} }: SqliteGraphOptions
     }
   };
 
-  const sessions = sqliteSessions(db, (work) => transaction(db, work));
+  const sessions = sqliteSessions(db, transaction);
 
   return {
     system: "sqlite",

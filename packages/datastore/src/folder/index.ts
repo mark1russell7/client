@@ -110,7 +110,7 @@ export async function folderAdapter({ root: folder, chunkBytes, now = Date.now }
       },
     };
   };
-  const sessions = sqliteSessions(db, (work) => transaction(db, work));
+  const sessions = sqliteSessions(db, transaction);
   const problemOf = (name: string): string | undefined => (isInside(root.folder, resolve(root.folder, name)) ? undefined : "the name of the file leaves the folder");
   return {
     ...WITHOUT_TABLES,

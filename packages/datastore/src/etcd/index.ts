@@ -77,9 +77,6 @@ const BAD_REQUEST = 400;
 /** The most characters of the answer to a bad request in an error. */
 const ANSWER_LENGTH = 500;
 
-/** The bytes of an answer with no body. */
-const NO_BYTES: AsyncIterable<Uint8Array> = { [Symbol.asyncIterator]: () => ({ next: async () => ({ done: true, value: undefined }) }) };
-
 /** The parts of a key in the answers. The gateway gives a 64-bit number as a text, and leaves out an empty field. */
 interface EtcdKey {
   readonly key: string;
@@ -141,7 +138,7 @@ async function* messagesOf<T>({ url, fetch, headers }: EtcdAdapterOptions, path:
   if (response.status === BAD_REQUEST && refused !== undefined) {
     // The answer has the names of the fields and no value, and the caller of a text needs it.
     let answer = "";
-    for await (const one of linesOf(response.body ?? NO_BYTES)) answer += one;
+    if (response.body !== null) for await (const one of linesOf(response.body)) answer += one;
     throw refused(answer.slice(0, ANSWER_LENGTH));
   }
   if (!response.ok || response.body === null) throw badStatus(`The etcd server refused ${path} with the status ${response.status}`, response.status);

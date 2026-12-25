@@ -70,7 +70,7 @@ export function sqliteTexts(db: TextConnection, transact: <T>(work: () => T) => 
 }
 
 /** This function gives the two sessions of a connection for a store that keeps no tables of a catalog, for example a graph. It gives nothing on a Node.js with no authorizer. */
-export function sqliteSessions(db: TextConnection, transact: <T>(work: () => T) => T): StoreNative | undefined {
-  const { text } = sqliteTexts(db, transact);
+export function sqliteSessions<Db extends TextConnection>(db: Db, transact: <T>(db: Db, work: () => T) => T): StoreNative | undefined {
+  const { text } = sqliteTexts(db, (work) => transact(db, work));
   return text && sessionsOf(text, SQLITE_NATIVE.isWrite);
 }
