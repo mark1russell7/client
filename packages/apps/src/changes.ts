@@ -22,6 +22,7 @@ import { AppsError } from "./errors.js";
 import { POWER_NAMES, powerOf } from "./powers.js";
 import { problemAt } from "./problem.js";
 import { APP_CHANGE_LIMIT, APP_LIST_LIMIT, APP_VALUE_LIMIT, moreValuesThan, sizeProblem } from "./size.js";
+import { THEME_PARTS } from "./style.js";
 import { APP_FORMAT, type AppManifest, type AppProblem } from "./types.js";
 
 export { APP_CHANGE_LIMIT, APP_LIST_LIMIT, APP_VALUE_LIMIT };
@@ -33,10 +34,10 @@ export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "u
 export const APP_LISTS: readonly AppList[] = ["shapes", "operations", "roles", "grants", "apps", "upgrades", "components", "procedures"];
 
 /** The fixed single fields of a manifest that a change can set. */
-export type AppFixedField = "$schema" | "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights";
+export type AppFixedField = "$schema" | "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights" | "accent" | "font" | "corners" | "instructions";
 
 /** The fixed single fields in a fixed order. */
-export const APP_FIELDS: readonly AppFixedField[] = ["$schema", "name", "title", "owner", "version", "keepDays", "install", "remove", "rights"];
+export const APP_FIELDS: readonly AppFixedField[] = ["$schema", "name", "title", "owner", "version", "keepDays", "install", "remove", "rights", "accent", "font", "corners", "instructions"];
 
 /** A single field of a manifest that a change can set: a fixed field, or the line of a power, for example `powers.pages`. */
 export type AppFieldName = AppFixedField | `powers.${string}`;
@@ -50,7 +51,7 @@ export const RENAMED_LISTS: readonly RenamedList[] = ["shapes", "operations", "r
 /**
  * A change of an app manifest.
  *
- * - `set`: a single field gets a new value. `null` is an absent `$schema`, `install` or `rights`, an absent line of a power, and the value `null` of `keepDays`.
+ * - `set`: a single field gets a new value. `null` is an absent `$schema`, `install`, `rights` or `instructions`, an absent part of the theme, an absent line of a power, and the value `null` of `keepDays`.
  * - `add`: an item goes into a list, after the item with the key `after`, or at the start when `after` is `null`.
  * - `remove`: the item goes out of the list. `after` is the key of the item before it.
  * - `edit`: the item with the key `key` gets a new value with the same key.
@@ -81,6 +82,7 @@ type Mutable = {
   needs: { powers: Record<string, unknown>; apps: Item[]; rights?: unknown };
   history: Item;
   lifecycle: { upgrades: Item[]; [key: string]: unknown };
+  theme?: Item;
   components?: Item[];
   procedures?: Item[];
 };
@@ -136,6 +138,10 @@ const FIELD_PLACE: Readonly<Record<AppFixedField, readonly string[]>> = {
   install: ["lifecycle", "install"],
   remove: ["lifecycle", "remove"],
   rights: ["needs", "rights"],
+  accent: ["theme", "accent"],
+  font: ["theme", "font"],
+  corners: ["theme", "corners"],
+  instructions: ["instructions"],
 };
 
 /** The path of each list in the manifest. */
@@ -150,8 +156,14 @@ const isFieldName = (value: unknown): value is AppFieldName => typeof value === 
 /** This function gives the place of a single field: the keys from the root. */
 const placeOf = (field: AppFieldName): readonly string[] => (isPowerField(field) ? ["needs", "powers", field.slice(POWER_PREFIX.length)] : FIELD_PLACE[field]);
 
+/** This function tells if a field is a part of the theme. */
+const isThemeField = (field: AppFieldName): boolean => (THEME_PARTS as readonly string[]).includes(field);
+
+/** The fixed fields that a manifest can leave out. */
+const OPTIONAL_FIELDS: ReadonlySet<AppFieldName> = new Set<AppFieldName>(["$schema", "install", "rights", "instructions", ...THEME_PARTS]);
+
 /** This function tells if the value `null` of a field is an absent field. Only `keepDays` has the value `null`. */
-const absentWhenNull = (field: AppFieldName): boolean => field === "$schema" || field === "install" || field === "rights" || isPowerField(field);
+const absentWhenNull = (field: AppFieldName): boolean => OPTIONAL_FIELDS.has(field) || isPowerField(field);
 
 /** This function gives a deep copy of a JSON value. A manifest and each change are JSON values, so the copy is equal to the value. */
 const copyJson = <T>(value: T): T => (value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T));
@@ -259,11 +271,15 @@ function applyOne(doc: Mutable, change: AppChange): string | undefined {
   switch (change.op) {
     case "set": {
       if (!sameValue(singleField(doc, change.field), change.before)) return `the field ${change.field} is not ${JSON.stringify(change.before)} now`;
+      // The first part of a theme makes the theme, and the last part removes it, because a theme has one part at least.
+      if (isThemeField(change.field)) doc.theme ??= {};
       const holder = holderOf(doc, change.field) as Item;
+      if (!isItem(holder)) return `the manifest has no place for the field ${change.field}`;
       const key = placeOf(change.field).at(-1)!;
       if (change.after === null && absentWhenNull(change.field)) delete holder[key];
       // A define makes an own key also for a name such as `__proto__`, so the key never changes the prototype.
       else Object.defineProperty(holder, key, { value: copyJson(change.after), enumerable: true, writable: true, configurable: true });
+      if (isThemeField(change.field) && Object.keys(holder).length === 0) delete doc.theme;
       return undefined;
     }
     case "add": {
@@ -429,11 +445,12 @@ function listChanges(list: AppList, a: readonly unknown[], b: readonly unknown[]
 const NOT_JSON = "The value is not JSON: it has a bigint, a cycle or a function.";
 
 /**
- * This function gives the first part of a manifest that the diff cannot use, or undefined. The diff needs these three rules:
+ * This function gives the first part of a manifest that the diff cannot use, or undefined. The diff needs these four rules:
  *
  * - Each item of a list has a key, and each key comes one time in its list.
  * - No power line has the value `null`, because a `set` to `null` removes the line.
  * - No code list is empty, because a remove of the last item removes the list.
+ * - A theme has one part at least, and only the known parts, because the diff has one field for each part.
  */
 function diffProblem(manifest: AppManifest): AppProblem | undefined {
   const doc = manifest as unknown as Mutable;
@@ -445,6 +462,10 @@ function diffProblem(manifest: AppManifest): AppProblem | undefined {
     const seen = new Set<string | undefined>();
     const twice = keys.findIndex((key) => seen.size === seen.add(key).size);
     if (twice >= 0) return problemAt("duplicate", [...LIST_PATH[list], twice], "The key of this item comes two times in its list.");
+  }
+  const theme: unknown = doc.theme;
+  if (theme !== undefined && (!isItem(theme) || Object.keys(theme).length === 0 || Object.keys(theme).some((part) => !(THEME_PARTS as readonly string[]).includes(part) || theme[part] === null))) {
+    return problemAt("schema", ["theme"], `A theme has one or more of these parts: ${THEME_PARTS.join(", ")}. Remove the theme to keep the style of the host.`);
   }
   const powers = doc.needs.powers;
   const empty = Object.keys(powers).find((line) => powers[line] === null);

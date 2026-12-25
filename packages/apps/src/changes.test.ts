@@ -112,6 +112,8 @@ const manifestArb: fc.Arbitrary<AppManifest> = fc
     rights: fc.option(fc.uniqueArray(fc.constantFrom("tables.read", "pages.read", "pages.write"), { maxLength: 3 }), { nil: undefined }),
     apps: fc.uniqueArray(fc.constantFrom("seeds", "search-box"), { maxLength: 2 }).chain((names) => fc.tuple(...names.map((name) => fc.record({ name: fc.constant(name), version: fc.constantFrom("^1.0.0", "^2.0.0") })))),
     keepDays: fc.constantFrom(null, 30, 90),
+    theme: fc.option(fc.record({ accent: fc.constantFrom("green" as const, "red" as const), font: fc.constant("mono" as const), corners: fc.constantFrom("square" as const, "round" as const) }, { requiredKeys: [] }).filter((theme) => Object.keys(theme).length > 0), { nil: undefined }),
+    instructions: fc.option(textArb("Use short words.", "Keep each table small.").filter((text) => /\S/u.test(text)), { nil: undefined }),
     install: fc.option(fc.constantFrom(...OPERATIONS), { nil: undefined }),
     upgrades: fc.array(fc.record({ shape: fc.constantFrom(...SHAPES), from: fc.integer({ min: 1, max: 2 }), step: fc.constantFrom(...OPERATIONS) }), { maxLength: 3 }),
   })
@@ -125,6 +127,8 @@ const manifestArb: fc.Arbitrary<AppManifest> = fc
       access: { roles: unique(parts.roles, (role) => role.name), grants: unique(parts.grants, (grant) => grant.role) },
       needs: { powers: parts.powers, apps: parts.apps, ...(parts.rights === undefined ? {} : { rights: parts.rights }) },
       history: { keepDays: parts.keepDays },
+      ...(parts.theme === undefined ? {} : { theme: parts.theme }),
+      ...(parts.instructions === undefined ? {} : { instructions: parts.instructions }),
       lifecycle: { ...(parts.install === undefined ? {} : { install: parts.install }), upgrades: unique(parts.upgrades, (upgrade) => `${upgrade.shape}@${upgrade.from}`).map((upgrade) => ({ ...upgrade, to: upgrade.from + 1 })), remove: "archive" },
       ...(parts.components === undefined ? {} : { components: parts.components }),
       ...(parts.procedures === undefined ? {} : { procedures: parts.procedures }),

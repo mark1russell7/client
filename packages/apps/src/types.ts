@@ -8,6 +8,8 @@
  * An app of a folder can also have code parts: components and procedures of its own.
  */
 
+import type { AppTheme } from "./style.js";
+
 /** The name of the format of the manifest. */
 export const APP_FORMAT = "app/1";
 
@@ -257,6 +259,10 @@ export interface AppManifest {
   readonly history: AppHistory;
   /** The lifecycle part. */
   readonly lifecycle: AppLifecycle;
+  /** The style of the app. An app with no theme has the style of its host. */
+  readonly theme?: AppTheme;
+  /** The text that an agent reads before it changes the app: `MAX_INSTRUCTIONS` characters at most, and not only spaces. */
+  readonly instructions?: string;
   /** The components of the app. The list has one item at least. An app with no component has no list. */
   readonly components?: readonly AppComponent[];
   /** The procedures of the app. The list has one item at least. An app with no procedure has no list. */

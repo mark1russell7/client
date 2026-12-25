@@ -436,6 +436,9 @@ importers:
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.10
         version: 0.2.12
+      '@mark1russell7/splay':
+        specifier: ^0.2.9
+        version: 0.2.9
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0

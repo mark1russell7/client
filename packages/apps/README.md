@@ -26,6 +26,8 @@ An app is a named set of declarations with a version. Each manifest has these se
 | History | `history` | The number of days that the platform keeps the record of each change. |
 | Lifecycle | `lifecycle` | The operation of the install, the upgrade steps of each stored shape, and the rule of the remove. The rule `archive` keeps the data of a removed app in an archive. |
 
+Two more fields are optional: `theme` and `instructions`. [The style and the instructions](#the-style-and-the-instructions) tells what they hold.
+
 A page is not a part. An app with no page is valid: a page is one power in the needs. Two examples are an app with one workflow, and an app with one tool for an agent.
 
 This is a small manifest:
@@ -42,6 +44,24 @@ This is a small manifest:
   "lifecycle": { "upgrades": [], "remove": "archive" }
 }
 ```
+
+## The style and the instructions
+
+- `theme` has an `accent`, a `font` and `corners`. Each value is an id of `THEME_CHOICES`, for example `{ "accent": "green", "corners": "round" }`. A manifest has no color value and no CSS.
+- `instructions` is a text that an agent reads before it changes the app. It has `MAX_INSTRUCTIONS` (4000) characters at most.
+
+A host gives each id its custom properties. The type `ThemeTokens` needs an entry for each choice, so a new choice with no tokens does not compile.
+
+```ts
+import { themeTokens } from "@procedures/apps";
+
+for (const [name, value] of Object.entries(themeTokens(manifest.theme, TOKENS_OF_THE_HOST))) root.style.setProperty(name, value);
+```
+
+## The next steps and the visuals
+
+- `nextSteps(manifest, workflows)` gives two or three changes that a person can ask an agent for. The gaps of the app come first, for example a table with no view. It calls no model.
+- `appVisuals(href)` of `@procedures/apps/visuals` gives the bar chart, the line chart and the table as records of the catalog of `@mark1russell7/splay`. `href` is the address of the module of the host that mounts them: a path under `/shared/`. Splay refuses each other path.
 
 ## Powers
 
@@ -248,7 +268,7 @@ const undo = inverseOf(changes); // its apply to after gives before
 
 | Op | What it changes |
 | --- | --- |
-| `set` | A single field: `$schema`, the name, the title, the owner, the version, `keepDays`, `install`, `remove`, `rights`, or one power line, for example `powers.pages`. The value `null` is an absent field. |
+| `set` | A single field: `$schema`, the name, the title, the owner, the version, `keepDays`, `install`, `remove`, `rights`, `accent`, `font`, `corners`, `instructions`, or one power line, for example `powers.pages`. The value `null` is an absent field. |
 | `add`, `remove` | An item of a list: shapes, operations, roles, grants, apps, upgrades, components or procedures. The change names the key of the item before it. |
 | `edit` | An item of a list, with the same key. |
 | `rename` | A shape, an operation or a role, and each reference to it: links, operations, grants, upgrade steps, power lines and code parts. |
@@ -273,6 +293,7 @@ A version in the middle of a history can have other problems, for example a code
 - Each item of a list has a key, and each key comes one time in its list.
 - No power line has the value `null`.
 - No list of components or of procedures is empty.
+- A theme has one part at least, and only the parts `accent`, `font` and `corners`.
 
 A manifest that `readAppDoc` accepts has these properties. A manifest without one of them causes an `AppsError` with the code `INVALID_MANIFEST`. `diffApps` does not check the size or the other rules of `readAppDoc`.
 
