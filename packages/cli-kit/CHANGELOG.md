@@ -1,5 +1,11 @@
 # @procedures/cli-kit
 
+## 0.76.2
+
+### Patch Changes
+
+- @procedures/client@0.76.2
+
 ## 0.76.1
 
 ### Patch Changes

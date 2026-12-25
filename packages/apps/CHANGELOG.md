@@ -1,5 +1,15 @@
 # @procedures/apps
 
+## 0.76.2
+
+### Patch Changes
+
+- Updated dependencies [473c168]
+- Updated dependencies [4342007]
+  - @procedures/datastore@0.76.2
+  - @procedures/access@0.76.2
+  - @procedures/client@0.76.2
+
 ## 0.76.1
 
 ### Patch Changes
