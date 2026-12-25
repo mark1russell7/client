@@ -2,18 +2,25 @@
  * The logger port of the server side (roadmap CLI-87).
  *
  * - Without a logger, each line goes to the console with the same method and the same arguments as before.
+ * - Without a logger, each line is a log record too, with the trace of its call and with no secret.
  * - With a logger, the logger gets each line, and the console gets no call.
  * - `onError` gets the logger of the server as its third argument.
  * - The `Logger` of `@mark1russell7/service` is assignable to the port, and the port to it.
  */
 
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { context, logs, trace } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import type { Logger as RunnerLogger } from "@mark1russell7/service";
-import { CONSOLE_LOGGER, writeLog, type LogFields, type Logger, type LogLevel } from "./logger.js";
+import { DIAGNOSTIC_SCOPE } from "./diagnostics.js";
+import { CONSOLE_LOGGER, writeClientLog, writeLog, type LogFields, type Logger, type LogLevel } from "./logger.js";
 import { Server, type ServerErrorContext } from "./server/server.js";
 import type { ServerRequest } from "./server/types.js";
 import { upgradeHandler } from "./adapters/websocket/server/upgrade.js";
 import { StreamSequence } from "./adapters/sequence.js";
+import { WebSocketTransport } from "./adapters/websocket/client/transport.js";
+import { DefaultEventBus } from "./events/bus.js";
 
 /** A log line, as the recording logger keeps it. */
 interface Line {
@@ -64,6 +71,110 @@ describe("the type of the port", () => {
   it("is the shape of the Logger of the runner, in the two directions", () => {
     expectTypeOf<RunnerLogger>().toExtend<Logger>();
     expectTypeOf<Logger>().toExtend<RunnerLogger>();
+  });
+});
+
+describe("the log records of the core", () => {
+  const capture = captureTelemetry();
+  let unregister: () => void = () => undefined;
+  beforeAll(() => {
+    context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+    unregister = capture.register();
+  });
+  afterEach(() => capture.reset());
+  afterAll(async () => {
+    unregister();
+    await capture.shutdown();
+    context.disable();
+  });
+  const records = async () => (await capture.logRecords()).filter((record) => record.instrumentationScope.name === DIAGNOSTIC_SCOPE);
+
+  it("makes one record of a line with no logger, with the trace of the call, and keeps the console line", async () => {
+    const spies = spyConsole();
+    const spanId = trace.getTracer("test").startActiveSpan("call", (span) => {
+      writeLog(undefined, "error", "Connection error", { requestId: "req-1", procedure: "notes.get", error: new TypeError("broken") }, "[x] Connection error:", 1);
+      span.end();
+      return span.spanContext().spanId;
+    });
+    const [record, ...others] = await records();
+    expect(others).toEqual([]);
+    expect(record?.severityText).toBe("ERROR");
+    expect(record?.body).toBe("Connection error");
+    expect(record?.spanContext?.spanId).toBe(spanId);
+    expect(record?.attributes).toMatchObject({ "procedure.log.request_id": "req-1", "rpc.method": "notes.get", "exception.type": "TypeError", "exception.message": "broken" });
+    expect(spies.error.mock.calls).toEqual([["[x] Connection error:", 1]]);
+  });
+
+  it("makes no record of a line that a logger gets", async () => {
+    writeLog(recordingLogger(), "warn", "Frames lost", {}, "[stream] lost");
+    expect(await records()).toEqual([]);
+  });
+
+  it("writes a line of the client side to stderr, and its record has the level of the line", async () => {
+    const spies = spyConsole();
+    writeClientLog("info", "Connected", { transport: "ws" }, "[ws] Connected");
+    writeClientLog("warn", "Heartbeat timeout", {}, "[ws] Heartbeat");
+    expect((await records()).map(({ severityText, body }) => [severityText, body])).toEqual([["INFO", "Connected"], ["WARN", "Heartbeat timeout"]]);
+    expect(spies.error.mock.calls).toEqual([["[ws] Connected"]]);
+    expect(spies.warn.mock.calls).toEqual([["[ws] Heartbeat"]]);
+    expect(consoleCalls(spies)).toBe(2);
+  });
+
+  it("puts a mark in place of a secret in the text, a field and an error", async () => {
+    spyConsole();
+    const secret = `ghp_${"a1B2".repeat(9)}`;
+    writeLog(undefined, "error", `The key ${secret}`, { url: `https://x.test/?key=${secret}`, error: new Error(`no access with ${secret}`) });
+    const [record] = await records();
+    expect(record?.body).toMatch(/^The key ./);
+    expect(JSON.stringify([record?.body, record?.attributes])).not.toContain(secret);
+  });
+
+  it("gives one record of an error that the policy hides, with and without a logger that keeps the console", async () => {
+    spyConsole();
+    await hidingServer().handle(REQUEST);
+    expect((await records()).map(({ body }) => body)).toEqual(["The error policy hid an error"]);
+    await capture.reset();
+    const logger = { ...recordingLogger(), keepsConsole: true };
+    await hidingServer({ logger }).handle(REQUEST);
+    expect(await records()).toEqual([]);
+    expect(logger.lines.map(({ message }) => message)).toContain("The error policy hid an error");
+  });
+
+  it("makes a record of each line of the WebSocket transport and of the event bus, with no url and no data", async () => {
+    const spies = spyConsole();
+    vi.stubGlobal("WebSocket", class {
+      constructor() {
+        throw new Error("no network");
+      }
+    });
+    new WebSocketTransport({ url: "ws://x.test/?key=private-1", reconnect: { enabled: false } });
+    const bus = new DefaultEventBus({ debug: true });
+    bus.on("orders", () => {
+      throw new RangeError("a bad order");
+    });
+    bus.emit("orders", { note: "private-2" });
+    vi.unstubAllGlobals();
+    const made = await records();
+    expect(made.map(({ severityText, body, attributes }) => [severityText, body, attributes["exception.type"]])).toEqual([
+      ["ERROR", "Failed to create a WebSocket", "Error"],
+      ["INFO", "Disconnected", undefined],
+      ["INFO", "Event bus: subscribe", undefined],
+      ["INFO", "Event bus: emit", undefined],
+      ["ERROR", "An event handler failed", "RangeError"],
+    ]);
+    expect(made[0]?.attributes["procedure.log.transport"]).toBe("websocket");
+    expect(JSON.stringify(made.map(({ body, attributes }) => [body, attributes]))).not.toContain("private");
+    expect(consoleCalls(spies)).toBe(made.length);
+  });
+
+  it("does not throw when the provider fails", () => {
+    const spies = spyConsole();
+    const broken = vi.spyOn(logs, "getLogger").mockImplementation(() => {
+      throw new Error("no provider");
+    });
+    expect(() => writeLog(undefined, "warn", "Frames lost", {}, "[stream] lost")).not.toThrow();
+    broken.mockRestore();
+    expect(spies.warn).toHaveBeenCalledTimes(1);
   });
 });
 

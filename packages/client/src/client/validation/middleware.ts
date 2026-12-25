@@ -18,6 +18,7 @@ import type {
   ZodValidationContext,
 } from "./types.js";
 import { methodToKey, ValidationError } from "./types.js";
+import { writeLog } from "../../logger.js";
 import { validateSchema, type ProcedureSchema } from "../../procedures/schema.js";
 
 // =============================================================================
@@ -233,7 +234,7 @@ async function validatePayload<T>(
         throw error;
 
       case "warn":
-        console.warn(`[Zod Validation] ${error.details}`);
+        writeLog(undefined, "warn", "A message is not of its schema", { phase, procedure: methodToKey(method) }, `[Zod Validation] ${error.details}`);
         break;
 
       case "silent":

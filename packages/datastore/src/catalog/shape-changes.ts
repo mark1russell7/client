@@ -5,7 +5,7 @@
 
 import { ok } from "@mark1russell7/optional";
 import type { AddRecord, ShapeChange } from "./change.js";
-import type { Catalog, Stamp } from "./records.js";
+import type { Catalog, Stamp, TableRecord } from "./records.js";
 import { featurePlace, recordsIn, SHAPE_COLLECTIONS, type CatalogRecords, type ContainerRecord, type FeatureRecord, type FieldRecord, type ShapeCollection, type ShapeRecords } from "./shapes.js";
 import { collectionOf, compact, edited, isReserved, liveOf, made, noRecord, refuse, reserved, storedInNamespace, storedName, withOne, withRecords, type Step } from "./step.js";
 
@@ -72,12 +72,14 @@ export function editRecord(catalog: Catalog, { collection, record: id, set, stam
   return ok(write(catalog, collection, edited(compact({ ...record, ...values }) as AnyRecord, stamp)));
 }
 
-/** This function moves a container to a namespace, or a field to a parent and a place. */
+/** This function moves a table or a container to a namespace, or a field to a parent and a place. */
 export function moveRecord(catalog: Catalog, { record: id, to, order, stamp }: ShapeChangeOf<"move-record">): Step {
+  const table = liveOf(catalog.tables, id);
   const found = shapeRecord(catalog, id);
-  if (found === undefined) return noRecord("container or field", id);
-  const isContainer = found.collection === "containers";
+  if (table === undefined && found === undefined) return noRecord("table, container or field", id);
+  const isContainer = found?.collection !== "fields";
   if (isContainer && order !== undefined) return refuse("BAD_CHANGE", "A container has no place in an order. Give the namespace only.", { record: id });
+  if (found === undefined) return ok({ ...catalog, tables: withOne(catalog.tables, edited(compact({ ...table!, ...(to === undefined ? {} : { namespace: to ?? undefined }) }) as TableRecord, stamp)) });
   const place = to === undefined ? {} : { [isContainer ? "namespace" : "parent"]: to ?? undefined };
   return ok(write(catalog, found.collection, edited(compact({ ...found.record, ...place, ...(order === undefined ? {} : { order }) }), stamp)));
 }
@@ -86,7 +88,7 @@ export function moveRecord(catalog: Catalog, { record: id, to, order, stamp }: S
 export function undoShape(before: Catalog, change: Exclude<ShapeChange, { readonly op: "drop-record" }>, stamp: Stamp | undefined): ShapeChange {
   const by = stamp === undefined ? {} : { stamp };
   if (change.op === "add-record") return { op: "drop-record", record: change.record.id, ...by };
-  const { record } = shapeRecord(before, change.record)!;
+  const record = shapeRecord(before, change.record)?.record ?? before.tables.find(({ id }) => id === change.record)!;
   switch (change.op) {
     case "rename-record":
       return { op: "rename-record", record: record.id, name: record.name, ...by };

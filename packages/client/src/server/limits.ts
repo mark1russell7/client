@@ -40,6 +40,7 @@ import {
 import { errorMessage } from "@mark1russell7/text";
 import type { Clock } from "../clock.js";
 import { millisecondsIn } from "../duration.js";
+import { writeLog } from "../logger.js";
 import { effectsOf, isReadOnly } from "../procedures/capability.js";
 import { pathToKey, type Effects, type ProcedurePath } from "../procedures/types.js";
 import { exposePatterns } from "./host-policy.js";
@@ -207,7 +208,7 @@ interface Held {
 /** The default report of a failed release. */
 function warnReleaseFailure(limit: string, error: unknown): void {
   const text = errorMessage(error);
-  console.warn(`[callLimiter] The limit ${limit} cannot release the units of a call: ${text}. The units count until their lease ends.`);
+  writeLog(undefined, "warn", "A limit cannot release the units of a call", { limit, error }, `[callLimiter] The limit ${limit} cannot release the units of a call: ${text}. The units count until their lease ends.`);
 }
 
 /** The metadata key of the wait of a refusal, in milliseconds (the same key as `retry-after` of wire v1). */

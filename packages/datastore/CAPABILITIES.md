@@ -31,12 +31,12 @@ the column of the adapter. The build stops for a level that no test shows.
 | live | `kept` | Keep the result of a view | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
 | speed | `index` | Index a column | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
 | speed | `explain` | Explain a query | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
-| define | `define-namespace` | Make a namespace | store | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
+| define | `define-namespace` | Make a namespace | store | none | store | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
 | define | `define-container` | Make a container | core | store | store | store | store | store | none | none | none | none | none | store | core | none | none | none | none |
 | define | `define-field` | Add a field | core | store | store | store | store | store | none | none | none | none | none | core | core | none | none | none | none |
 | define | `define-type` | Change the type of a field | core | core | core | core | core | core | none | none | none | none | none | core | core | none | none | none | none |
 | define | `define-rename` | Rename a definition | core | core | core | core | core | core | none | none | none | none | none | core | core | none | none | none | none |
-| define | `define-move` | Move a container or a field | store | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
+| define | `define-move` | Move a container or a field | store | none | store | none | none | none | none | none | none | none | none | none | none | none | none | none | none |
 | define | `define-drop` | Drop and restore a definition | core | core | core | core | core | core | none | none | none | none | none | core | core | none | none | none | none |
 | define | `define-key` | Define a key | core | store | store | store | store | core | none | none | none | none | none | core | store | none | none | none | none |
 | define | `define-index` | Define an index | core | core | core | core | core | core | none | none | none | none | none | core | core | none | none | none | none |
