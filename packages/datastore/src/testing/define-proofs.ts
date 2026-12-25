@@ -62,13 +62,17 @@ const NO_LINK = editing(editing(WITH_LINK, "columns", LEAD.id, { dropped: true }
 type PlacedShape = "key" | "file" | "table";
 const space = (shape: Exclude<PlacedShape, "table">, id: string, name: string, namespace?: string): CatalogRecords["containers"] => ({ id: `ctr-${id}`, shape, name, title: name, stored: `s-${id}`, ...(namespace === undefined ? {} : { namespace }) });
 const SHOP = { id: "nsp-shop000000", name: "shop", stored: "s-shop" };
-/** A table of a namespace, with a link to a table that is not in it. */
+/** A table of a namespace. */
 const PLOTS = { id: "tbl-plots00000", name: "plots", title: "Plots", kind: "table", stored: "s-plots", namespace: SHOP.id } as const;
 const PLOT_OWNER = { id: "col-plotowner0", table: PLOTS.id, name: "owner", stored: "s_owner", type: "ref", order: 1, link: "lnk-plots00000", side: "left" } as const;
 const WITH_PLOTS: Catalog = adding(CONTRACT_CATALOG, {
   namespaces: [SHOP],
   tables: [PLOTS],
-  columns: [{ id: "col-plotname00", table: PLOTS.id, name: "name", stored: "s_name", type: "text", order: 0 }, PLOT_OWNER],
+  columns: [{ id: "col-plotname00", table: PLOTS.id, name: "name", stored: "s_name", type: "text", order: 0 }],
+});
+/** The same table with a link to a table that is not in the namespace. */
+const WITH_LINKED_PLOTS: Catalog = adding(WITH_PLOTS, {
+  columns: [PLOT_OWNER],
   links: [{ id: PLOT_OWNER.link, cardinality: "one-to-many", left: { table: PEOPLE_ID, name: "plots" }, right: { table: PLOTS.id }, onDelete: "refuse" }],
 });
 const withNamespace = (shape: Exclude<PlacedShape, "table">): Catalog => adding(CONTRACT_CATALOG, { namespaces: [SHOP], containers: [space(shape, "words00000", "words"), space(shape, "shopwords0", "words", SHOP.id), space(shape, "tools00000", "tools")] });
@@ -78,14 +82,15 @@ const MOVED = editing(editing(editing(BOTH, "containers", "ctr-tools00000", { na
 /** This function gives the shape of the containers that the store can keep in a namespace. */
 const placedShape = ({ capabilities }: Datastore): PlacedShape => (capabilities["key-value"].level !== "none" ? "key" : capabilities["file-value"].level !== "none" ? "file" : "table");
 
-/** This function checks a table of a namespace: its rows, and its link to a table that is not in the namespace. */
+/** This function checks a table of a namespace: its rows, and its link to a table that is not in the namespace. A store that takes no new link gets the table with no link. */
 async function usesPlots(store: Datastore<Catalog>): Promise<void> {
+  const links = store.capabilities["define-link"].level !== "none";
   await fill(store, "people", PEOPLE.slice(0, 2));
-  await change(store, WITH_PLOTS);
-  const plot = row("l1", { name: "North", owner: "p1" });
+  await change(store, links ? WITH_LINKED_PLOTS : WITH_PLOTS);
+  const plot = row("l1", { name: "North", ...(links ? { owner: "p1" } : {}) });
   await fill(store, "plots", [plot]);
   assert.deepEqual(await store.collection("plots").getAll(), [plot], "the rows of a table in a namespace");
-  if (store.capabilities.keys.level === "none") return;
+  if (!links) return;
   await keepsRows(store, "a link from a namespace to a missing row", [set("plots", row("l2", { owner: "nobody" }))]);
   await keepsRows(store, "a delete of a row with a link from a namespace", [{ type: "delete", table: "people", id: "p1" }]);
 }

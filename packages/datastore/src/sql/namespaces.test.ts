@@ -5,9 +5,10 @@ import type { Catalog } from "../catalog/records.js";
 import { postgresDialect } from "../postgres/dialect.js";
 import { secondDialect } from "../../test/second-dialect.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
-import { definitionPlan, type SqlState } from "./definitions.js";
+import { definitionPlan, readState, type SqlState } from "./definitions.js";
 import { kindOf, tableName, type SqlDialect } from "./dialect.js";
 import { dropText, makeText } from "./features/write.js";
+import { runNow, type SqlRecord } from "./program.js";
 import { ID_COLUMN, REST_COLUMN, sqlSchema, type SqlSchema } from "./tables.js";
 
 const base = postgresDialect({ schema: "garden", writer: "w" });
@@ -25,7 +26,7 @@ function stateOf({ dialect, tables }: SqlSchema): SqlState {
   return {
     tables: new Map([...tables].map(([stored, table]) => [stored, new Map([[ID_COLUMN, dialect.types.id.name!], [REST_COLUMN, dialect.types.json.name!], ...table.columns.map((column) => [column.stored, dialect.types[kindOf(column.type)].name!] as const)])])),
     objects: new Map<string, ReadonlySet<string>>([["", new Set(dialect.objects.map(({ name }) => name))], ...[...tables].map(([stored, table]) => [stored, new Set([...table.indexes, ...table.keys, ...table.triggers].map(({ name }) => name))] as const)]),
-    places: new Map([...tables.keys()].map((stored) => [stored, dialect.schemas?.get(stored) ?? "garden"])),
+    places: new Map([...tables.keys()].map((stored) => [stored, dialect.schemas?.get(stored) ?? dialect.schema!])),
     known: new Map(),
   };
 }
@@ -82,6 +83,33 @@ describe("a change of a namespace", () => {
   it("drops an index in the schema of its table", () => {
     const withKey = (key: boolean): Catalog => ({ ...placed({ "s-teams": SHOP.id }), keys: key ? [{ id: "key-teamtitle0", container: "tbl-teams00000", name: "title", fields: [CONTRACT_CATALOG.columns.find(({ table }) => table === "tbl-teams00000")!.id] }] : [] });
     expect(stepsOf(withKey(true), withKey(false))).toEqual([expect.stringMatching(/^DROP INDEX "garden:s-shop"\."ux:[0-9a-f]{24}"$/)]);
+  });
+});
+
+describe("the state of a store with namespaces", () => {
+  /** This function gives the rows that a store gives for its state. The kind of an object is only a word, because the reader finds an object by its name. */
+  const rowsOf = ({ tables, objects, places }: SqlState): SqlRecord[] => [
+    ...[...tables].flatMap(([owner, columns]) => [...columns].map(([name, type]) => ({ kind: "column", owner, name, type }))),
+    ...[...objects].flatMap(([owner, names]) => [...names].map((name) => ({ kind: "object", owner, name, type: "" }))),
+    ...[...places!].map(([owner, name]) => ({ kind: "place", owner, name, type: "" })),
+  ];
+  /** This function plans the change of a store from the rows of its state. */
+  const plannedFrom = (rows: readonly SqlRecord[], after: Catalog, dialect: SqlDialect = base): string[] => {
+    const next = sqlSchema(dialect, after);
+    return definitionPlan(next.dialect, next, runNow(readState(next.dialect), () => ({ rows, changes: 0 }))).steps.map(({ text }) => text);
+  };
+
+  it("has the schema of each table, so only a table in a different schema moves", () => {
+    const rows = rowsOf(stateOf(sqlSchema(base, placed({ "s-teams": SHOP.id }))));
+    expect(plannedFrom(rows, placed({ "s-teams": SHOP.id }))).toEqual([]);
+    expect(plannedFrom(rows, placed({}))).toEqual(['ALTER TABLE "garden:s-shop"."s-teams" SET SCHEMA "garden"']);
+    expect(plannedFrom(rows, placed({ "s-teams": SHOP.id, "s-notes": STORE.id }))).toEqual(['ALTER TABLE "garden"."s-notes" SET SCHEMA "garden:s-store"']);
+  });
+
+  it("does not take the schema of a table for an object of the table, also when its name starts as the name of a key", () => {
+    const dialect = postgresDialect({ schema: "fk:garden", writer: "w" });
+    const rows = rowsOf(stateOf(sqlSchema(dialect, placed({}))));
+    expect(plannedFrom(rows, placed({}), dialect)).toEqual([]);
   });
 });
 

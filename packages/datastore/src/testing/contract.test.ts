@@ -419,6 +419,15 @@ describe("a store with fewer capabilities", () => {
       },
     });
     expect(await failures(() => changed(lines, refuses))).toEqual({ "define-namespace": "no such table" });
+    // A store with no check of the links takes no new link. Its table in a namespace has none, and the suite still uses the table.
+    const noLinks = { ...lines, ...Object.fromEntries(CAPABILITY_IDS.filter((id) => builtOn(id).includes("keys")).map((id) => [id, says("none")])) };
+    expect(await failures(() => changed(noLinks))).toEqual({});
+    expect(await failures(() => changed(noLinks, refuses))).toEqual({ "define-namespace": "no such table" });
+  });
+
+  it("fails the case of the namespaces when it keeps only tables, and does not check a link from a namespace", async () => {
+    const failed = await failures(() => changed({ ...TABLES_ONLY, nested: says("none"), keys: says("store") }));
+    expect(failed["define-namespace"]).toMatch(/a link from a namespace to a missing row/);
   });
 
   it("passes when it stops a bad change with its own error, and not with a list of the bad rows", async () => {
