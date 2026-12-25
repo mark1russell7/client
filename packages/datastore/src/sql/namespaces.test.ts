@@ -111,7 +111,11 @@ describe("the state of a store with namespaces", () => {
     const rows = rowsOf(stateOf(sqlSchema(base, placed({ "s-teams": SHOP.id }))));
     expect(plannedFrom(rows, CONTRACT_CATALOG)).toEqual(['ALTER TABLE "garden:s-shop"."s-teams" SET SCHEMA "garden"']);
     // The statement of the state looks in the schemas of the catalog, and for each table whose trigger calls the function of this store.
-    expect(base.state.match(/ OR c\.oid IN \(SELECT f\.tgrelid .*? WHERE s\.nspname = 'garden' AND p\.proname LIKE 'tell:%'\)/g)).toHaveLength(5);
+    expect(base.state).toMatch(/^WITH own AS \(SELECT c\.oid .*? WHERE n\.nspname IN \('garden'\) UNION SELECT f\.tgrelid .*? WHERE n\.nspname = 'garden' AND p\.proname LIKE 'tell:%'\) SELECT 'column'/);
+    // It looks one time, and each part about a table starts from that list. So the server does not read the columns of the other schemas.
+    expect(base.state.match(/f\.tgrelid/g)).toHaveLength(1);
+    expect(base.state.match(/ FROM own JOIN /g)).toHaveLength(5);
+    expect(base.state.match(/ FROM pg_catalog\.pg_(?:attribute|index|constraint)/g)).toBeNull();
     expect(base.state).toContain("SELECT 'place'");
   });
 
