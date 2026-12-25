@@ -210,6 +210,16 @@ const { taken, failures, away } = await takeShots(plan, { site: "http://127.0.0.
 - `away` is true when the site does not answer the first shot. Then the function does not try the other shots.
 - `failures` has the shot, the kind (`status`, `away` or `failed`) and one line for a person. `onFailure` gets each one when it occurs.
 - With an SDK of OpenTelemetry, the plan is one span, `browser shots`, with one child `browser shot` for each shot. No span has an address.
+- After its load, a page gets `idleMs` (6 seconds) to read its data. The wait ends early when the page has no open request for 500 milliseconds.
+- A page that follows its server keeps one request open, so each picture takes the whole `idleMs`. Name such streams with `isStream(url)`, and the wait does not count them.
+
+`watchNetwork(page, options)` gives the same wait to a test or a script. Call it before the page loads:
+
+```ts
+const network = watchNetwork(page, { isStream: ({ pathname }) => pathname === "/events" });
+await page.goto("http://127.0.0.1:8080/");
+const quiet = await network.quiet(6_000); // false when the time ended first
+```
 
 ### Microsoft Edge only
 
