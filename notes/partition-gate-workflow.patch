@@ -1,8 +1,61 @@
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index 16ba7b724..57aacc8ed 100644
+index 33f9c0013..2a9e30e95 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
-@@ -579,6 +579,177 @@ jobs:
+@@ -577,8 +577,8 @@ jobs:
+           MYSQL_TEST_PRODUCT: MariaDB
+         run: pnpm --filter @procedures/datastore exec vitest run src/mysql
+ 
+-  # The two questions that a pull request answers before the work: the speed gate of the store, and the
+-  # mutation lane. They are one job, because each more job waits for a runner of its own.
++  # The three questions that a pull request answers before the work: the speed gate of the store, the gate
++  # row of the partitions, and the mutation lane. They are one job, because each more job waits for a runner of its own.
+   plan:
+     name: Plan (a change of the store or of the mutation lane)
+     if: github.event_name == 'pull_request'
+@@ -589,6 +589,8 @@ jobs:
+       pull-requests: read
+     outputs:
+       store: ${{ steps.store.outputs.changed }}
++      partition: ${{ steps.partition.outputs.changed }}
++      cases: ${{ steps.partition.outputs.cases }}
+       mutation: ${{ steps.mutation.outputs.match }}
+     steps:
+       - id: mutation
+@@ -609,12 +611,31 @@ jobs:
+         run: |
+           changed=$(git diff --name-only HEAD^1 HEAD | grep -E '^packages/client-mongo/(src/|bench/(gate|read-|write-))' | grep -vE '\.test\.tsx?$' || true)
+           if [ -n "$changed" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; echo "No file of the store changed, so this gate has nothing to compare."; fi
++      - name: Find a change of the storage or of its limits
++        id: partition
++        run: |
++          changed=$(git diff --name-only HEAD^1 HEAD | grep -E '^packages/client-mongo/src/storage/' | grep -vE '\.test\.tsx?$' || true)
++          if [ -n "$changed" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; echo "No file of the storage changed, so the gate row has nothing to read."; fi
++          # The cases of PARTITION_GATE_CASES. The verdict reads that list, so a case with no job here reads "no read".
++          echo 'cases=["200-p2","200-p4"]' >> "$GITHUB_OUTPUT"
++          if ! git diff --quiet HEAD^1 HEAD -- packages/client-mongo/bench/partition-limits.json; then echo "limits=true" >> "$GITHUB_OUTPUT"; fi
+       # The tests of the verdict come first, because a fault in them makes the 34 minutes of the jobs worth nothing
+       - uses: ./.github/actions/store-gate-tools
+-        if: steps.store.outputs.changed == 'true'
++        if: steps.store.outputs.changed == 'true' || steps.partition.outputs.changed == 'true' || steps.partition.outputs.limits == 'true'
+       - name: Test the verdict
+         if: steps.store.outputs.changed == 'true'
+         run: pnpm --filter @procedures/mongo exec vitest run bench/gate-verdict.test.ts
++      - name: Test the verdict of the partitions
++        if: steps.partition.outputs.changed == 'true' || steps.partition.outputs.limits == 'true'
++        run: pnpm --filter @procedures/mongo exec vitest run bench/partition-limits.test.ts
++      # A tighter limit and a new model are free. A looser limit needs a new reason in the file.
++      - name: Check the file of limits against its base
++        if: steps.partition.outputs.limits == 'true'
++        working-directory: packages/client-mongo
++        run: |
++          before=()
++          if git show HEAD^1:packages/client-mongo/bench/partition-limits.json > "$RUNNER_TEMP/limits-before.json" 2>/dev/null; then before=(--before "$RUNNER_TEMP/limits-before.json"); fi
++          node --import tsx bench/partition-limits-check.ts "${before[@]}"
+ 
+   # The speed gate of the store (roadmap CLI-94). A pull request that changes the source of the store
+   # compares the reads and the writes of its merge with its base on a real MongoDB, with an A/A beside
+@@ -755,6 +776,139 @@ jobs:
            allow-skip: mongo-speed-more
            gate: speed
  
@@ -11,55 +64,17 @@ index 16ba7b724..57aacc8ed 100644
 +  # job reads against the frozen limit of its CPU model in bench/partition-limits.json, and the rung keeps
 +  # its absolute reading. A case with no read on a model with a limit gets one more job. "No read" is red
 +  # with its own text: it is not a block and not a pass.
-+  mongo-partition-plan:
-+    name: MongoDB (a change of the storage)
-+    if: github.event_name == 'pull_request'
-+    runs-on: ubuntu-latest
-+    timeout-minutes: 10
-+    outputs:
-+      changed: ${{ steps.storage.outputs.changed }}
-+      # The summary job MongoDB partition OK reads match: "false" lets it pass the skipped jobs of the gate
-+      match: ${{ steps.storage.outputs.changed == 'true' && 'true' || 'false' }}
-+      cases: ${{ steps.storage.outputs.cases }}
-+    steps:
-+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-+        with:
-+          persist-credentials: false
-+          fetch-depth: 0
-+      # HEAD is the merge of the pull request, and its first parent is the base of that merge
-+      - name: Find a change of the storage or of the limits
-+        id: storage
-+        run: |
-+          changed=$(git diff --name-only HEAD^1 HEAD | grep -E '^packages/client-mongo/src/storage/' | grep -vE '\.test\.tsx?$' || true)
-+          if [ -n "$changed" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "No file of the storage changed, so this gate has nothing to read."; fi
-+          # The cases of PARTITION_GATE_CASES. The verdict reads that list, so a case with no job here reads "no read".
-+          echo 'cases=["200-p2","200-p4"]' >> "$GITHUB_OUTPUT"
-+          if ! git diff --quiet HEAD^1 HEAD -- packages/client-mongo/bench/partition-limits.json; then echo "limits=true" >> "$GITHUB_OUTPUT"; fi
-+      - uses: ./.github/actions/store-gate-tools
-+        if: steps.storage.outputs.changed == 'true' || steps.storage.outputs.limits == 'true'
-+      - name: Test the verdict
-+        if: steps.storage.outputs.changed == 'true' || steps.storage.outputs.limits == 'true'
-+        run: pnpm --filter @procedures/mongo exec vitest run bench/partition-limits.test.ts
-+      # A tighter limit and a new model are free. A looser limit needs a new reason in the file.
-+      - name: Check the file of limits against its base
-+        if: steps.storage.outputs.limits == 'true'
-+        working-directory: packages/client-mongo
-+        run: |
-+          before=()
-+          if git show HEAD^1:packages/client-mongo/bench/partition-limits.json > "$RUNNER_TEMP/limits-before.json" 2>/dev/null; then before=(--before "$RUNNER_TEMP/limits-before.json"); fi
-+          node --import tsx bench/partition-limits-check.ts "${before[@]}"
-+
 +  mongo-partition:
 +    name: MongoDB (the partition gate row, ${{ matrix.case }})
-+    needs: mongo-partition-plan
-+    if: needs.mongo-partition-plan.outputs.changed == 'true'
++    needs: plan
++    if: needs.plan.outputs.partition == 'true'
 +    runs-on: ubuntu-latest
 +    timeout-minutes: 45
 +    strategy:
 +      fail-fast: false
 +      max-parallel: 2
 +      matrix:
-+        case: ${{ fromJSON(needs.mongo-partition-plan.outputs.cases) }}
++        case: ${{ fromJSON(needs.plan.outputs.cases) }}
 +    steps:
 +      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 +        with:
@@ -72,8 +87,8 @@ index 16ba7b724..57aacc8ed 100644
 +
 +  mongo-partition-look:
 +    name: MongoDB (the first look of the partition gate row)
-+    needs: [mongo-partition-plan, mongo-partition]
-+    if: ${{ !cancelled() && needs.mongo-partition-plan.outputs.changed == 'true' }}
++    needs: [plan, mongo-partition]
++    if: ${{ !cancelled() && needs.plan.outputs.partition == 'true' }}
 +    runs-on: ubuntu-latest
 +    timeout-minutes: 10
 +    outputs:
@@ -119,8 +134,8 @@ index 16ba7b724..57aacc8ed 100644
 +
 +  mongo-partition-verdict:
 +    name: MongoDB (the verdict of the partition gate row)
-+    needs: [mongo-partition-plan, mongo-partition, mongo-partition-look, mongo-partition-more]
-+    if: ${{ !cancelled() && needs.mongo-partition-plan.outputs.changed == 'true' }}
++    needs: [plan, mongo-partition, mongo-partition-look, mongo-partition-more]
++    if: ${{ !cancelled() && needs.plan.outputs.partition == 'true' }}
 +    runs-on: ubuntu-latest
 +    timeout-minutes: 10
 +    steps:
@@ -159,12 +174,12 @@ index 16ba7b724..57aacc8ed 100644
 +            packages/client-mongo/partition-gate.json
 +          if-no-files-found: warn
 +
-+  # The summary of the partition gate row. It passes when each job of the gate passed, or when no file of the
-+  # storage changed and the jobs of the gate were skipped. The job runs only on a pull request.
++  # The summary of the partition gate row. It passes when each job of the gate passed. When no file of the
++  # storage changed, it is skipped as the jobs of the gate are, so it uses no runner.
 +  mongo-partition-ok:
 +    name: MongoDB partition OK
-+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-+    needs: [mongo-partition-plan, mongo-partition, mongo-partition-look, mongo-partition-more, mongo-partition-verdict]
++    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.plan.outputs.partition != 'false' }}
++    needs: [plan, mongo-partition, mongo-partition-look, mongo-partition-more, mongo-partition-verdict]
 +    runs-on: ubuntu-latest
 +    timeout-minutes: 10
 +    permissions: {}
@@ -172,7 +187,7 @@ index 16ba7b724..57aacc8ed 100644
 +      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
 +        with:
 +          needs: ${{ toJSON(needs) }}
-+          changes: mongo-partition-plan
++          changes: none
 +          # The second look runs only for the cases with no read after the first look
 +          allow-skip: mongo-partition-more
 +          gate: speed
@@ -180,21 +195,21 @@ index 16ba7b724..57aacc8ed 100644
    # The shared site check of the template (reusable-pages-check.yml, its CI.md "The site config").
    # It reads .github/site.json, as pages.yml does, so it builds the site that main deploys: the
    # measured record, the prerendered pages, the browser smoke test of packages/site (the examples,
-@@ -669,7 +840,7 @@ jobs:
+@@ -826,7 +980,7 @@ jobs:
    ci-ok:
      name: CI OK
      if: ${{ !cancelled() }}
--    needs: [ci, changesets, checks, mongo, mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation-changes, mutation]
-+    needs: [ci, changesets, checks, mongo, mongo-speed-plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, mongo-partition-plan, mongo-partition, mongo-partition-look, mongo-partition-more, mongo-partition-verdict, mongo-partition-ok, site, windows, mutation-changes, mutation]
+-    needs: [ci, checks, coverage, coverage-floors, mongo, graph, sql, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, site, windows, mutation]
++    needs: [ci, checks, coverage, coverage-floors, mongo, graph, sql, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, mongo-partition, mongo-partition-look, mongo-partition-more, mongo-partition-verdict, mongo-partition-ok, site, windows, mutation]
      runs-on: ubuntu-latest
      timeout-minutes: 10
      permissions: {}
-@@ -678,7 +849,7 @@ jobs:
+@@ -835,7 +989,7 @@ jobs:
          env:
            NEEDS: ${{ toJSON(needs) }}
            # The jobs that their own if may skip, separated by spaces. Each other job must pass.
--          ALLOW_SKIP: "changesets mutation-changes mongo-speed-plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok"
-+          ALLOW_SKIP: "changesets mutation-changes mongo-speed-plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok mongo-partition-plan mongo-partition mongo-partition-look mongo-partition-more mongo-partition-verdict mongo-partition-ok"
+-          ALLOW_SKIP: "plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok"
++          ALLOW_SKIP: "plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok mongo-partition mongo-partition-look mongo-partition-more mongo-partition-verdict mongo-partition-ok"
          run: |
            echo "$NEEDS" | jq -r 'to_entries[] | "\(.key) \(.value.result)"' > results
            cat results
