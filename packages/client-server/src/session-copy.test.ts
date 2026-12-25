@@ -151,24 +151,24 @@ describe("the parts of the rule", () => {
   });
 
   it("takes only a plain folder", () => {
-    expect(folderOnHost("/home/dev", "~/work/")).toBe("/home/dev/work");
-    expect(folderOnHost("/home/dev", "~")).toBe("/home/dev");
-    expect(folderOnHost("/home/dev", "/srv/x")).toBe("/srv/x");
-    expect(folderOnHost("/home/dev", "/")).toBe("/");
-    for (const folder of [undefined, "", "work", "~other/x", "/a/../b", "/a b", "/a;b", "/a$(b)"]) expect(folderOnHost("/home/dev", folder), String(folder)).toBeUndefined();
+    expect(folderOnHost("/home/someone", "~/work/")).toBe("/home/someone/work");
+    expect(folderOnHost("/home/someone", "~")).toBe("/home/someone");
+    expect(folderOnHost("/home/someone", "/srv/x")).toBe("/srv/x");
+    expect(folderOnHost("/home/someone", "/")).toBe("/");
+    for (const folder of [undefined, "", "work", "~other/x", "/a/../b", "/a b", "/a;b", "/a$(b)"]) expect(folderOnHost("/home/someone", folder), String(folder)).toBeUndefined();
   });
 
   it("gives the home folder of the user of the sessions, and refuses another form", () => {
-    expect(homeFolderOf({ user: "admin", runAs: "dev" })).toBe("/home/dev");
-    expect(homeFolderOf({ user: "admin" })).toBe("/home/admin");
+    expect(homeFolderOf({ user: "test", runAs: "someone" })).toBe("/home/someone");
+    expect(homeFolderOf({ user: "test" })).toBe("/home/test");
     expect(homeFolderOf({ user: "root" })).toBe("/root");
     for (const user of ["", "../x", "a b", "A"]) expect(() => homeFolderOf({ user })).toThrow("user name");
   });
 
   it("gives no candidate for the record of the session itself, and none for the id before", () => {
-    const at = { home: "/home/dev", session: NEW };
+    const at = { home: "/home/someone", session: NEW };
     expect(copyCandidates([record({ session: NEW }), record({ previous: NEW }), record({ session: undefined }), record({ session: "unknown" }), record({ folder: undefined })], at)).toEqual([]);
-    expect(copyCandidates([record()], at)).toEqual([{ owner: "alpha", before: OLD, folder: "/home/dev/work" }]);
+    expect(copyCandidates([record()], at)).toEqual([{ owner: "alpha", before: OLD, folder: "/home/someone/work" }]);
   });
 
   it("needs five shared messages, or each one of a short transcript", () => {

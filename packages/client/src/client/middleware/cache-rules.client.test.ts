@@ -425,20 +425,20 @@ describe("the cache: invalidation", () => {
 
 describe("the cache: statistics and options", () => {
   it("reports the hits, the misses, the size and the evictions at each interval", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     const stats: CacheStats[] = [];
     const t = scripted();
     const cache = createCacheMiddleware({ methods: ["users.get"], capacity: 1, statsInterval: ms(1_000), onStats: (s) => stats.push(s) });
     const client = new Client(t.transport).use(cache);
-    vi.advanceTimersByTime(1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(stats).toEqual([{ hits: 0, misses: 0, size: 0, evictions: 0, hitRate: 0 }]);
     await client.call(read, { id: 1 });
     await client.call(read, { id: 1 });
     // The capacity is 1: this entry takes the place of the first one
     await client.call(read, { id: 2 });
-    vi.advanceTimersByTime(999);
+    await vi.advanceTimersByTimeAsync(999);
     expect(stats).toHaveLength(1);
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(stats[1]).toEqual({ hits: 1, misses: 2, size: 1, evictions: 1, hitRate: 33.33 });
   });
 
@@ -449,7 +449,7 @@ describe("the cache: statistics and options", () => {
   });
 
   it("counts the response of a call in flight as a hit", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     const stats: CacheStats[] = [];
     const t = scripted();
     const release = t.hold();
@@ -459,7 +459,7 @@ describe("the cache: statistics and options", () => {
     await tick();
     release();
     await both;
-    vi.advanceTimersByTime(1_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(stats[0]).toMatchObject({ hits: 1, misses: 1, hitRate: 50 });
   });
 
@@ -470,8 +470,23 @@ describe("the cache: statistics and options", () => {
   });
 
   it("starts its statistics on a platform whose timers are numbers (a browser)", () => {
-    vi.stubGlobal("setInterval", () => 7);
+    vi.stubGlobal("setTimeout", () => 7);
     expect(() => createCacheMiddleware({ methods: ["users.get"], onStats: () => undefined })).not.toThrow();
+  });
+
+  it("goes on with its statistics after an error of onStats", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    let reports = 0;
+    createCacheMiddleware({
+      methods: ["users.get"],
+      statsInterval: ms(1_000),
+      onStats: () => {
+        reports += 1;
+        throw new Error("The reader of the statistics failed");
+      },
+    });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(reports).toBe(3);
   });
 
   it("names the option in the error of a time that is not a duration", () => {

@@ -262,8 +262,8 @@ When a person copies a session of Claude Code, the copy gets a new session id. A
 ```typescript
 import { copyCandidates, copyCommand, copyFactsIn, copyVerdict } from "@procedures/peer/session-copy";
 
-const candidates = copyCandidates(records, { home: "/home/dev", session });
-const { stdout } = await run(copyCommand({ home: "/home/dev", session, candidates }));
+const candidates = copyCandidates(records, { home: "/home/someone", session });
+const { stdout } = await run(copyCommand({ home: "/home/someone", session, candidates }));
 const { outcome, candidate } = copyVerdict(session, candidates, copyFactsIn(stdout));
 ```
 
