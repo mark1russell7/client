@@ -16,4 +16,4 @@ export { tokensOf, type SqlMarks, type SqlToken } from "./features/tokens.js";
 export { define, native, read, runLater, runNow, write, type SqlAnswer, type SqlCell, type SqlProgram, type SqlRecord, type SqlStatement } from "./program.js";
 export { compileSql, type SqlQuery } from "./query.js";
 export { serverDriver, TRANSACTION_TRIES, type SqlConnection } from "./server.js";
-export { decodeRow, encodeRow, ID_COLUMN, REST_COLUMN, sqlSchema, type SqlAction, type SqlColumn, type SqlIndex, type SqlPart, type SqlReference, type SqlSchema, type SqlTable } from "./tables.js";
+export { decodeRow, encodeRow, ID_COLUMN, REST_COLUMN, sqlSchema, type SqlAction, type SqlColumn, type SqlIndex, type SqlReference, type SqlSchema, type SqlTable } from "./tables.js";

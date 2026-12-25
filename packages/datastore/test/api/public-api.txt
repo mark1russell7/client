@@ -1016,7 +1016,6 @@ type SqlMarks: dist/sql/features/tokens.d.ts#SqlMarks
 type SqlNative: dist/sql/dialect.d.ts#SqlNative
 type SqlNote: dist/sql/adapter.d.ts#SqlNote
 type SqlObject: dist/sql/dialect.d.ts#SqlObject
-type SqlPart: dist/sql/tables.d.ts#SqlPart
 type SqlProgram: dist/sql/program.d.ts#SqlProgram
 type SqlQuery: dist/sql/query.d.ts#SqlQuery
 type SqlRecord: dist/sql/program.d.ts#SqlRecord
@@ -6259,11 +6258,7 @@ export interface SqlColumn {
 export interface SqlIndex {
     readonly name: string;
     readonly sql: string;
-}
-
-### dist/sql/tables.d.ts#SqlPart
-export interface SqlPart extends SqlIndex {
-    readonly part: string;
+    readonly part?: string;
     readonly target?: string;
 }
 
@@ -6288,8 +6283,8 @@ export interface SqlTable {
     readonly stored: string;
     readonly columns: readonly SqlColumn[];
     readonly references: readonly SqlReference[];
-    readonly indexes: readonly SqlPart[];
-    readonly keys: readonly SqlPart[];
+    readonly indexes: readonly SqlIndex[];
+    readonly keys: readonly SqlIndex[];
     readonly triggers: readonly SqlIndex[];
     readonly clauses: readonly string[];
     readonly create: string;

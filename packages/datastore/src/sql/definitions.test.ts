@@ -111,6 +111,16 @@ describe("the plan of the definitions", () => {
     expect(texts.slice(0, tables.length).every((text) => text.startsWith("CREATE TABLE"))).toBe(true);
   });
 
+  it("gives an index with no text for the table a statement of its own", () => {
+    const schema = sqlSchema(MYSQL_DIALECT, CONTRACT_CATALOG);
+    const table = [...schema.tables.values()].find(({ indexes }) => indexes.length > 0)!;
+    const [first, ...others] = table.indexes;
+    const tables = new Map([[table.stored, { ...table, indexes: [{ name: first!.name, sql: first!.sql }, ...others] }]]);
+    const texts = definitionPlan(MYSQL_DIALECT, { ...schema, tables }, { tables: new Map(), objects: new Map(), known: new Map() }).steps.map(({ text }) => text);
+    expect(texts[0]).not.toContain(first!.name);
+    expect(texts.slice(1)).toContain(first!.sql);
+  });
+
   it("still keeps the text of each new table in a dialect that copies a table", () => {
     const planOf = (dialect: SqlDialect): string[] => definitionPlan(dialect, sqlSchema(dialect, CONTRACT_CATALOG), { tables: new Map(), objects: new Map(), known: new Map() }).steps.map(({ text }) => text);
     expect(planOf({ ...SQLITE_DIALECT, wholeTables: true })).toEqual(planOf(SQLITE_DIALECT));

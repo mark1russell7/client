@@ -54,12 +54,8 @@ export interface SqlColumn {
 export interface SqlIndex {
   readonly name: string;
   readonly sql: string;
-}
-
-/** An index or a foreign key that can also be a part of the text of its table. */
-export interface SqlPart extends SqlIndex {
-  /** The text in `CREATE TABLE`. */
-  readonly part: string;
+  /** The text of an index or a foreign key in `CREATE TABLE`. Without it, a new table gets the object from `sql`. */
+  readonly part?: string;
   /** The stored name of the table that a foreign key points to. */
   readonly target?: string;
 }
@@ -71,9 +67,9 @@ export interface SqlTable {
   /** The data columns in the order of the catalog. The table also has `_id` first and `_rest`. */
   readonly columns: readonly SqlColumn[];
   readonly references: readonly SqlReference[];
-  readonly indexes: readonly SqlPart[];
+  readonly indexes: readonly SqlIndex[];
   /** The foreign keys and the triggers that a statement of their own makes. A dialect with keys in the columns has no keys here. */
-  readonly keys: readonly SqlPart[];
+  readonly keys: readonly SqlIndex[];
   readonly triggers: readonly SqlIndex[];
   /** The checks and the generated columns in the text of the table. A dialect that adds them with a statement of their own has none here. */
   readonly clauses: readonly string[];
@@ -142,7 +138,7 @@ function tableOf(dialect: SqlDialect, view: TableView, catalog: Catalog, tables:
     ].join(", ")})${dialect.tableOptions}`;
   // A name with a hash of its text is short, and it changes when the object changes. The text has the first schema, so a move changes no name.
   const nameOf = (prefix: string, readable: string, text: string): string => `${prefix}:${dialect.nameBytes === undefined ? readable : canonicalHash(text).slice(0, 24)}`;
-  const index = (prefix: "ix" | "ux", list: readonly string[], parts: readonly string[]): SqlPart => {
+  const index = (prefix: "ix" | "ux", list: readonly string[], parts: readonly string[]): SqlIndex => {
     const on = `(${parts.join(", ")})`;
     const name = nameOf(prefix, `${stored}:${list.join(":")}`, `ON ${first}${on}`);
     const words = `${prefix === "ux" ? "UNIQUE " : ""}INDEX ${quoted(name)}`;

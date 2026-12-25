@@ -16,7 +16,7 @@ import { firstName, kindOf, quotedName, tableName, type SqlDialect, type SqlKind
 import { featurePlan, readFeatureState, undoUnits } from "./features/plan.js";
 import type { FeatureUnit } from "./features/units.js";
 import { define, read, write, type SqlProgram, type SqlRecord, type SqlStatement } from "./program.js";
-import { cellColumns, type SqlPart, type SqlSchema, type SqlTable } from "./tables.js";
+import { cellColumns, type SqlIndex, type SqlSchema, type SqlTable } from "./tables.js";
 
 /** The table of the adapter that keeps the SQL text of each table that it made. Only a dialect with the way `copy` has it. */
 export const META_TABLE = "_datastore_tables";
@@ -191,12 +191,13 @@ interface PlacedPlan extends DefinitionPlan {
  * This function gives the text of a new table with its indexes and its keys. `ready` tells if a table is there before this one. A key to a
  * later table goes into `later`.
  */
-function wholeTable(dialect: SqlDialect, table: SqlTable, ready: (stored: string) => boolean): { readonly plan: TablePlan; readonly later: readonly SqlStatement[] } {
-  const isReady = ({ target }: SqlPart): boolean => target === undefined || target === table.stored || ready(target);
-  const parts = [...table.indexes, ...table.keys];
+function wholeTable(dialect: SqlDialect, table: SqlTable, ready: (stored: string) => boolean): { readonly plan: TablePlan; readonly have: ReadonlySet<string>; readonly later: readonly SqlStatement[] } {
+  const isReady = ({ target }: SqlIndex): boolean => target === undefined || target === table.stored || ready(target);
+  const parts = [...table.indexes, ...table.keys].filter(({ part }) => part !== undefined);
   const later = parts.filter((part) => !isReady(part)).map(({ part }) => `ADD ${part}`);
   return {
-    plan: { steps: [define(table.createAs(table.stored, parts.filter(isReady).map(({ part }) => part)))] },
+    plan: { steps: [define(table.createAs(table.stored, parts.filter(isReady).map(({ part }) => part!)))] },
+    have: new Set(parts.map(({ name }) => name)),
     later: later.length === 0 ? [] : [define(`ALTER TABLE ${tableName(dialect, table.stored)} ${later.join(", ")}`)],
   };
 }
@@ -206,9 +207,8 @@ function placedPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState)
   const made = new Set(state.tables.keys());
   const plans = [...tables.values()].map((table) => {
     if (dialect.wholeTables === true && dialect.retype !== "copy" && !made.has(table.stored)) {
-      const { plan, later } = wholeTable(dialect, table, (stored) => made.has(stored));
+      const { plan, have, later } = wholeTable(dialect, table, (stored) => made.has(stored));
       made.add(table.stored);
-      const have = new Set([...table.indexes, ...table.keys].map(({ name }) => name));
       return { table, plan, first: [], have, later, last: [] };
     }
     const plan = dialect.retype === "copy" ? copyPlan(dialect, table, state) : alterPlan(dialect, table, state);
