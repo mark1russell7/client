@@ -1,5 +1,21 @@
 # @procedures/git
 
+## 0.76.4
+
+### Patch Changes
+
+- 4bf7336: A "no" of git is an answer, and it gives no error in the telemetry.
+  
+  - `runCommand` has the new option `isAnswer`. It tells if an exit code that is not 0 is an answer of the program. Then the span has no error.
+  - The new entry `@procedures/git/ask` has `askGit`. It gives `yes` with the output, `no`, or `fault` with the cause.
+  - The predicates, for example `git.hasLocalCommits`, give no failed span for a branch with no upstream or a folder that is no checkout.
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/shell@0.76.4
+  - @procedures/client@0.76.4
+  - @procedures/fs@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

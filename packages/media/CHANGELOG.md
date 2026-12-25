@@ -1,5 +1,16 @@
 # @procedures/media
 
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/client@0.76.4
+  - @procedures/fs@0.76.4
+  - @procedures/store@0.76.4
+  - @procedures/json@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

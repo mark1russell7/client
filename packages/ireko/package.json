@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/ireko",
-  "version": "0.76.3",
+  "version": "0.76.4",
   "private": true,
   "description": "The functions of ireko as procedures, made from its types: the layout of a graph or a tree with a strategy for each container, its text language and its SVG image, as typed calls, MCP tools and CLI commands.",
   "keywords": [
