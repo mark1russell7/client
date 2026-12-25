@@ -9,6 +9,7 @@
  * const adapter = await postgresAdapter({ catalog, pool, schema: "garden" });
  * ```
  *
+ * - Each namespace of the catalog is a schema of its own, with the name `<schema>:<stored name>`. A dropped namespace keeps its schema.
  * - The caller makes the pool of the package `pg`, and closes it after the adapter. The adapter does not import `pg`.
  * - Each table has typed columns: `text`, `double precision`, `boolean` and `jsonb`. A list is `jsonb`, because the catalog has no type of a list item.
  * - Each change of the definitions is one transaction. A change that fails changes nothing.

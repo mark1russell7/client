@@ -1317,6 +1317,7 @@ export type SchemaChange = ({
     readonly id: string;
     readonly name: string;
     readonly title: string;
+    readonly namespace?: string | undefined;
 } & Stamped) | ({
     readonly op: "rename-table";
     readonly table: string;
@@ -1576,6 +1577,7 @@ export interface TableRecord extends CatalogRecord {
     readonly title: string;
     readonly kind: TableKind;
     readonly stored: string;
+    readonly namespace?: string;
     readonly link?: string;
     readonly query?: Readonly<Record<string, unknown>>;
 }
@@ -5666,10 +5668,11 @@ export interface OwnerHostOptions {
 export interface PostgresDialectOptions {
     readonly schema: string;
     readonly writer: string;
+    readonly places?: SqlPlaces;
 }
 
 ### dist/postgres/dialect.d.ts#postgresDialect
-export declare function postgresDialect({ schema, writer }: PostgresDialectOptions): SqlDialect;
+export declare function postgresDialect({ schema, writer, places }: PostgresDialectOptions): SqlDialect;
 
 ### dist/postgres/index.d.ts#POSTGRES_CAPABILITIES
 export declare const POSTGRES_CAPABILITIES: CapabilityList;
@@ -5976,6 +5979,7 @@ export interface SqlWords {
     readonly totals?: readonly DifferenceId[];
     readonly definitions?: string;
     readonly without?: Readonly<Partial<Record<FeatureLine, string>>>;
+    readonly namespaces?: string;
     readonly reads?: string;
 }
 
@@ -5983,10 +5987,10 @@ export interface SqlWords {
 export declare const contractLine: (level: CapabilityLine["level"], how: string) => CapabilityLine;
 
 ### dist/sql/capabilities.d.ts#dialectWords
-export declare const dialectWords: ({ features, native, rollsBack }: Pick<SqlDialect, "features" | "native" | "rollsBack">) => Pick<SqlWords, "without" | "reads" | "definitions">;
+export declare const dialectWords: ({ features, native, placed, rollsBack }: Pick<SqlDialect, "features" | "native" | "placed" | "rollsBack">) => Pick<SqlWords, "without" | "reads" | "definitions" | "namespaces">;
 
 ### dist/sql/capabilities.d.ts#sqlCapabilities
-export declare function sqlCapabilities({ product, values, keys, container, type, feed, totals, definitions, without, reads }: SqlWords): CapabilityList;
+export declare function sqlCapabilities({ product, values, keys, container, type, feed, totals, definitions, without, namespaces, reads }: SqlWords): CapabilityList;
 
 ### dist/sql/definitions.d.ts#DefinitionPlan
 export interface DefinitionPlan {
@@ -6002,6 +6006,7 @@ export declare const META_TABLE = "_datastore_tables";
 export interface SqlState {
     readonly tables: ReadonlyMap<string, ReadonlyMap<string, string>>;
     readonly objects: ReadonlyMap<string, ReadonlySet<string>>;
+    readonly places?: ReadonlyMap<string, string>;
     readonly known: ReadonlyMap<string, {
         readonly ddl: string;
         readonly columns: readonly string[];
@@ -6030,6 +6035,8 @@ export interface SqlDialect {
     readonly system: string;
     readonly quote: '"' | "`";
     readonly schema?: string;
+    readonly schemas?: ReadonlyMap<string, string>;
+    readonly placed?: (places: SqlPlaces) => SqlDialect;
     readonly mark: (index: number) => string;
     readonly types: Readonly<Record<SqlKind, SqlType>>;
     readonly idDefinition: string;
@@ -6048,7 +6055,7 @@ export interface SqlDialect {
     readonly uniquePart: (sql: string, kind: SqlKind) => string;
     readonly upsert: "conflict" | "row-first";
     readonly retype: "copy" | "in-place" | "new-column";
-    readonly dropIndex: (table: string, index: string) => string;
+    readonly dropIndex: (table: string, index: string, stored?: string) => string;
     readonly dropKey: "CONSTRAINT" | "FOREIGN KEY";
     readonly rollsBack: boolean;
     readonly state: string;
@@ -6134,7 +6141,7 @@ export declare const literal: (text: string) => string;
 export declare const quotedName: ({ quote }: Pick<SqlDialect, "quote">, name: string) => string;
 
 ### dist/sql/dialect.d.ts#tableName
-export declare const tableName: (dialect: Pick<SqlDialect, "quote" | "schema">, stored: string) => string;
+export declare const tableName: ({ quote, schema, schemas }: Pick<SqlDialect, "quote" | "schema" | "schemas">, stored: string) => string;
 
 ### dist/sql/features/read.d.ts#readCreate
 export declare function readCreate(marks: SqlMarks, sql: string, take?: (owner: string, item: string) => StoreFeature | undefined): readonly StoreFeature[];
@@ -6262,6 +6269,7 @@ export interface SqlReference {
 
 ### dist/sql/tables.d.ts#SqlSchema
 export interface SqlSchema {
+    readonly dialect: SqlDialect;
     readonly tables: ReadonlyMap<string, SqlTable>;
     readonly incoming: ReadonlyMap<string, readonly SqlReference[]>;
     readonly features: readonly FeatureUnit[];
@@ -6287,7 +6295,7 @@ export declare function decodeRow(table: Pick<SqlTable, "columns">, stored: SqlR
 export declare function encodeRow(table: Pick<SqlTable, "columns">, row: DatastoreRow): SqlCell[];
 
 ### dist/sql/tables.d.ts#sqlSchema
-export declare function sqlSchema(dialect: SqlDialect, catalog: Catalog): SqlSchema;
+export declare function sqlSchema(base: SqlDialect, catalog: Catalog): SqlSchema;
 
 ### dist/sqlite/dialect.d.ts#SQLITE_DIALECT
 export declare const SQLITE_DIALECT: SqlDialect;

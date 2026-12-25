@@ -38,6 +38,8 @@ export function isLostBy(error: unknown): boolean {
 
 /** This function makes the driver of a store with a server. */
 export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConnection>): Omit<SqlDriver, "watch" | "close"> {
+  /** The dialect with the schemas of the current catalog. A text of a person can name each table with no schema. */
+  let placed = dialect;
   /** This function does a piece of work in a frame on one connection. With `isOnce`, no other work gets the connection after it. */
   const framed = async <T,>({ begin, end, fail }: SqlFrame, work: (connection: SqlConnection) => Promise<T>, isOnce = false): Promise<T> => {
     const connection = await connect();
@@ -76,12 +78,12 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
     }
   };
 
-  const follow = (next: SqlSchema, before: SqlSchema): Promise<void> =>
-    framed(dialect.definitions, async ({ run }) => {
+  const follow = async (next: SqlSchema, before: SqlSchema): Promise<void> => {
+    await framed(dialect.definitions, async ({ run }) => {
       const runAll = async (steps: readonly SqlStatement[]): Promise<void> => {
         for (const step of steps) await run(step);
       };
-      const plan = await runLater(followPlan(dialect, next), run);
+      const plan = await runLater(followPlan(next.dialect, next), run);
       try {
         await runAll(plan.steps);
       } catch (error) {
@@ -92,10 +94,12 @@ export function serverDriver(dialect: SqlDialect, connect: () => Promise<SqlConn
         throw error;
       }
     });
+    placed = next.dialect;
+  };
 
   /** This function does a text in a session of its own. The text can change the settings of the session, so the connection closes after it. */
   const text = (mode: "read" | "write", sql: string, values: readonly SqlCell[], most: number): Promise<SqlAnswer> => {
-    const frame = mode === "read" ? dialect.native!.reads : { ...TEXT_WRITES, begin: [...TEXT_WRITES.begin, ...(dialect.features?.place ?? [])] };
+    const frame = mode === "read" ? placed.native!.reads : { ...TEXT_WRITES, begin: [...TEXT_WRITES.begin, ...(placed.features?.place ?? [])] };
     return framed(
       frame,
       async ({ run }) => {

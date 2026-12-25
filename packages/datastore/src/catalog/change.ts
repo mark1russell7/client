@@ -72,13 +72,13 @@ export type ShapeChange =
   | AddRecord
   | ({ readonly op: "rename-record"; readonly record: string; readonly name: string } & Stamped)
   | EditRecord
-  /** This change moves a container to a namespace, or a field to a parent. The value `null` of `to` is the first level. */
+  /** This change moves a table or a container to a namespace, or a field to a parent. The value `null` of `to` is the first level. */
   | ({ readonly op: "move-record"; readonly record: string; readonly to?: string | null | undefined; readonly order?: number | undefined } & Stamped)
   | ({ readonly op: "drop-record"; readonly record: string } & Stamped);
 
 /** One typed change of a catalog. `set-records` is for a catalog from a different source and for an undo that no other change can say. */
 export type SchemaChange =
-  | ({ readonly op: "add-table"; readonly id: string; readonly name: string; readonly title: string } & Stamped)
+  | ({ readonly op: "add-table"; readonly id: string; readonly name: string; readonly title: string; readonly namespace?: string | undefined } & Stamped)
   | ({ readonly op: "rename-table"; readonly table: string; readonly name: string; readonly title?: string | undefined } & Stamped)
   | ({ readonly op: "drop-table"; readonly table: string } & Stamped)
   | ({ readonly op: "add-view"; readonly id: string; readonly name: string; readonly title: string; readonly query: Readonly<Record<string, unknown>>; readonly kept?: boolean | undefined } & Stamped)

@@ -26,7 +26,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./mongo` | An adapter that keeps the tables of a catalog in one MongoDB database. It operates in Node.js, and it needs `@procedures/mongo` and `mongodb`. |
 | `./move` | The move from schema documents to a catalog, and back. |
 | `./mysql` | An adapter that keeps the tables of a catalog in one database of MySQL or MariaDB. The caller gives a pool of `mysql2`. |
-| `./postgres` | An adapter that keeps the tables of a catalog in one schema of Postgres. The caller gives a pool of `pg`. |
+| `./postgres` | An adapter that keeps the tables of a catalog in one schema of Postgres, and the tables of each namespace in a schema of their own. The caller gives a pool of `pg`. |
 | `./redis` | An adapter that keeps keys in Redis or Valkey. The caller gives the connection. |
 | `./s3` | An adapter that keeps files in a bucket with the S3 interface. It operates in Node.js, and it needs `@mark1russell7/backup` and `polite-crawler`. |
 | `./series` | An adapter that gives values over time as tables, for example the metrics of `@procedures/sink`. |
@@ -71,7 +71,7 @@ A store holds namespaces, a namespace holds containers, and each container has o
 - `SHAPE_FORMS` tells as data which settings, fields and parts each shape permits. The check refuses a different record.
 - `containersOf`, `fieldsOf` and `relationsOf` give the records of all shapes in one form. A caller reads a table as each other container.
 - A key, an index and a rule can also name a table and its columns.
-- A table has no namespace at this time.
+- A table can have a namespace too, and `move-record` moves it. The names of the tables stay unique in the full catalog, because a query names a table with no namespace.
 
 ```ts
 const shop: Catalog = {
@@ -697,7 +697,10 @@ Each adapter is a dialect record and a driver on the SQL layer of `@procedures/d
 | Column types | `TEXT`, `REAL`, `INTEGER` | `text`, `double precision`, `boolean`, `jsonb` | `LONGTEXT`, `DOUBLE`, `TINYINT`, `JSON`, and `VARCHAR(255)` for an id |
 | A change of the definitions | One transaction | One transaction behind a lock | Each statement commits at once, behind a lock. There is no rollback. |
 | The check of a link | At the commit | At the commit | At each write |
+| A namespace | None | A schema of its own, with the name `<schema>:<stored name>` | None |
 | The feed | The writes of the adapter | The writes of all programs, through a trigger and `NOTIFY` | None |
+
+A move of a table to a different namespace is one `ALTER TABLE … SET SCHEMA` in Postgres. The rows, the indexes, the keys and the trigger go with the table. A link can go from one schema to a different one. The texts of a person find the tables of each namespace with no schema.
 
 These limits are in the products:
 

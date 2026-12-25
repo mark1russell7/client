@@ -120,6 +120,16 @@ export interface SqlNative {
   readonly isWrite: (error: unknown) => boolean;
 }
 
+/** The namespaces of a catalog, as the stored names of its records. */
+export interface SqlPlaces {
+  /** Each namespace, also a dropped one: its tables can still be there. */
+  readonly all: readonly string[];
+  /** Each namespace that is not dropped. */
+  readonly live: readonly string[];
+  /** The namespace of each table that is in one. */
+  readonly tables: ReadonlyMap<string, string>;
+}
+
 /** The record of a dialect. */
 export interface SqlDialect {
   /** The kind of the store, as `db.system.name` of the semantic conventions. */
@@ -128,6 +138,13 @@ export interface SqlDialect {
   readonly quote: '"' | "`";
   /** The schema of each table. A dialect with no schema does not have it. */
   readonly schema?: string;
+  /** The schema of each table that is not in `schema`, by the stored name of the table. */
+  readonly schemas?: ReadonlyMap<string, string>;
+  /**
+   * This function gives the dialect with a schema for each namespace of a catalog. Its `state` has a row of the kind `place` for each
+   * table: the `owner` is the table, and the `name` is its schema. A dialect with no such function has no namespaces.
+   */
+  readonly placed?: (places: SqlPlaces) => SqlDialect;
   /** The mark of the parameter with a number. The first one is 1. */
   readonly mark: (index: number) => string;
   readonly types: Readonly<Record<SqlKind, SqlType>>;
@@ -161,7 +178,8 @@ export interface SqlDialect {
    * column. `new-column`: the adapter fills a second column, and gives it the name of the first one.
    */
   readonly retype: "copy" | "in-place" | "new-column";
-  readonly dropIndex: (table: string, index: string) => string;
+  /** The text that drops an index. `stored` is the stored name of the table, and `table` is its name in SQL. */
+  readonly dropIndex: (table: string, index: string, stored?: string) => string;
   /** The words of `ALTER TABLE … DROP` for a foreign key. */
   readonly dropKey: "CONSTRAINT" | "FOREIGN KEY";
   /** True: a change of the definitions that fails changes nothing. */
@@ -191,8 +209,14 @@ export interface SqlDialect {
 /** This function gives a name in the quotes of a dialect. */
 export const quotedName = ({ quote }: Pick<SqlDialect, "quote">, name: string): string => `${quote}${name.replaceAll(quote, () => quote + quote)}${quote}`;
 
+/** This function gives the name of a table in the first schema. A name that is a hash of its text uses it, so a move of a table to a different schema changes no name. */
+export const firstName = (dialect: Pick<SqlDialect, "quote" | "schema">, stored: string): string => `${dialect.schema === undefined ? "" : `${quotedName(dialect, dialect.schema)}.`}${quotedName(dialect, stored)}`;
+
 /** This function gives the name of a table with its schema. */
-export const tableName = (dialect: Pick<SqlDialect, "quote" | "schema">, stored: string): string => `${dialect.schema === undefined ? "" : `${quotedName(dialect, dialect.schema)}.`}${quotedName(dialect, stored)}`;
+export const tableName = ({ quote, schema, schemas }: Pick<SqlDialect, "quote" | "schema" | "schemas">, stored: string): string => {
+  const place = schemas?.get(stored) ?? schema;
+  return firstName({ quote, ...(place !== undefined && { schema: place }) }, stored);
+};
 
 /** This function gives a text of SQL in single quotes. The text of a caller goes into a parameter, and not here. */
 export const literal = (text: string): string => `'${text.replaceAll("'", "''")}'`;

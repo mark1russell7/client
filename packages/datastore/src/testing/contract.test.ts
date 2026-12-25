@@ -16,6 +16,7 @@ import type { GraphForm } from "../graph/form.js";
 import { graphAdapter, sqliteGraph } from "../graph/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import { sqliteAdapter } from "../sqlite/index.js";
+import { TABLES_ONLY } from "../contract/definition-lines.js";
 import type { StoreFeature } from "../contract/features.js";
 import { HAS_AUTHORIZER } from "../../test/authorizer.js";
 import { CONTRACT_CATALOG } from "./fixtures.js";
@@ -202,6 +203,7 @@ const FALSE_LINES: readonly FalseLine[] = [
   ["define-type", "the store does not check the cells", () => changed({ "define-type": says("store") })],
   ["define-rename", "the store finds a table by the name of a person", clears(({ before, after }) => before.tables.filter(({ id, name }) => after.tables.some((one) => one.id === id && one.name !== name)).map(({ stored }) => stored))],
   ["define-move", "a container has its place in its namespace", placedByNamespace],
+  ["define-move", "a table loses its rows when it moves", clears(({ before, after }) => after.tables.filter(({ id, namespace }) => before.tables.some((one) => one.id === id && one.namespace !== namespace)).map(({ stored }) => stored))],
   ["define-drop", "the store removes the rows of a dropped table", clears(({ after }) => after.tables.filter(({ dropped }) => dropped).map(({ stored }) => stored))],
   ["define-key", "the store does not check the rows", () => changed({ "define-key": says("store") })],
   ["define-index", "the store refuses the record of an index", writesWith((batch) => { if (batch.some(({ collection }) => collection === "catalog-indexes")) throw new Error("no such table"); return batch; }), ["document-value", "document-size"]],
@@ -261,10 +263,10 @@ const FALSE_LINES: readonly FalseLine[] = [
     inParts(({ collection }) => collection),
   ],
   ["version", "the store does not read the expected version", () => changed({}, (adapter) => ({ write: (batch, options) => adapter.write(batch.map((write) => ({ ...write, expectedVersion: undefined })), options) }))],
-  ["version", "each row has the same version", () => changed({}, () => ({ versionOf: () => "1" })), ["define-drop", "define-link", "document-value"]],
+  ["version", "each row has the same version", () => changed({}, () => ({ versionOf: () => "1" })), ["define-move", "define-drop", "define-link", "document-value"]],
   ["values", "the store does not check the values", () => changed({ values: says("store") })],
   ["unique", "the store does not check the unique values", () => changed({ unique: says("store") }), ["define-key"]],
-  ["keys", "the store does not check the links", () => changed({ keys: says("store") }), ["define-link"]],
+  ["keys", "the store does not check the links", () => changed({ keys: says("store") }), ["define-move", "define-link"]],
   ["feed", "the store has the method and tells no change", () => changed({}, () => ({ observe: () => () => undefined }))],
   ["feed", "the store has no method for the feed", () => changed({}, () => ({ observe: undefined }) as unknown as Partial<StoreAdapter>)],
   ["sets", "the datastore gives it to no store", () => changed({ sets: says("store") })],
@@ -405,6 +407,18 @@ describe("a store with fewer capabilities", () => {
       return { ...adapter, capabilities: { ...adapter.capabilities, ...Object.fromEntries(lines) } };
     });
     expect(failed).toEqual({});
+  });
+
+  it("shows its namespaces with tables when it keeps only tables", async () => {
+    const lines = { ...TABLES_ONLY, nested: says("none") };
+    expect(await failures(() => changed(lines))).toEqual({});
+    const refuses = (adapter: StoreAdapter): Partial<StoreAdapter> => ({
+      write: async (batch, options) => {
+        if (batch.some(({ collection }) => collection === "s-plots")) throw new Error("no such table");
+        return adapter.write(batch, options);
+      },
+    });
+    expect(await failures(() => changed(lines, refuses))).toEqual({ "define-namespace": "no such table" });
   });
 
   it("passes when it stops a bad change with its own error, and not with a list of the bad rows", async () => {

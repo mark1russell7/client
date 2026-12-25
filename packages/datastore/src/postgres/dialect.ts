@@ -1,8 +1,9 @@
 /** The dialect of Postgres for the SQL layer: its types, its quotes, its limits, its transactions and the trigger of its feed. */
 
 import { canonicalHash } from "@mark1russell7/rigor-generators";
+import { utf8Size } from "@mark1russell7/text/unicode";
 import { ID_COLUMN } from "../sql/tables.js";
-import { literal, quotedName, tableName, type SqlDialect, type SqlFault, type SqlKind, type SqlObject } from "../sql/dialect.js";
+import { literal, quotedName, tableName, type SqlDialect, type SqlFault, type SqlKind, type SqlObject, type SqlPlaces } from "../sql/dialect.js";
 import { postgresFeatures } from "../sql/features/postgres.js";
 import { postgresNative } from "../sql/native/postgres.js";
 import { define, read } from "../sql/program.js";
@@ -42,6 +43,17 @@ export interface PostgresDialectOptions {
   readonly schema: string;
   /** The id of the adapter. Each message of the feed has the id of its writer. */
   readonly writer: string;
+  /** The namespaces of the catalog. The schema of one has the name of `schema`, a colon and the stored name of the namespace. */
+  readonly places?: SqlPlaces;
+}
+
+/** The most bytes of a name. Postgres cuts a longer one. */
+const NAME_BYTES = 63;
+
+/** This function gives the schema of a namespace. A name that is too long is a hash. */
+function schemaIn(schema: string, namespace: string): string {
+  const name = `${schema}:${namespace}`;
+  return utf8Size(name) > NAME_BYTES ? `namespace:${canonicalHash(name).slice(0, 24)}` : name;
 }
 
 /** This function gives the name of the channel of the feed of a schema. */
@@ -60,9 +72,9 @@ BEGIN
   RETURN NULL;
 END $tell$`;
 
-/** This function gives the statement that reads the columns and the objects of a schema. */
-function stateOf(schema: string): string {
-  const own = `n.nspname = ${literal(schema)}`;
+/** This function gives the statement that reads the columns and the objects of some schemas. */
+function stateOf(schemas: readonly string[]): string {
+  const own = `n.nspname IN (${schemas.map(literal).join(", ")})`;
   const text = (name: string): string => `CAST(${name} AS text)`;
   const ofTable = (kind: string, name: string, from: string): string => `SELECT '${kind}', ${text("c.relname")}, ${text(name)}, '' FROM ${from} JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE ${own}`;
   return [
@@ -72,6 +84,7 @@ function stateOf(schema: string): string {
     ofTable("index", "i.relname", "pg_catalog.pg_index AS x JOIN pg_catalog.pg_class AS i ON i.oid = x.indexrelid JOIN pg_catalog.pg_class AS c ON c.oid = x.indrelid"),
     `${ofTable("key", "k.conname", "pg_catalog.pg_constraint AS k JOIN pg_catalog.pg_class AS c ON c.oid = k.conrelid")} AND k.contype = 'f'`,
     `${ofTable("trigger", "t.tgname", "pg_catalog.pg_trigger AS t JOIN pg_catalog.pg_class AS c ON c.oid = t.tgrelid")} AND NOT t.tgisinternal`,
+    ...(schemas.length === 1 ? [] : [`${ofTable("place", "n.nspname", "pg_catalog.pg_class AS c")} AND c.relkind IN ('r', 'p')`]),
   ].join(" UNION ALL ");
 }
 
@@ -79,17 +92,23 @@ function stateOf(schema: string): string {
 const cast = (sql: string, to: SqlKind): string => (to === "number" ? `CAST(${sql} AS double precision)` : to === "yes-no" ? `CAST(${sql} AS boolean)` : `CAST(${sql} AS text)`);
 
 /** This function gives the dialect of Postgres for the tables of one schema. */
-export function postgresDialect({ schema, writer }: PostgresDialectOptions): SqlDialect {
+export function postgresDialect({ schema, writer, places = { all: [], live: [], tables: new Map() } }: PostgresDialectOptions): SqlDialect {
   const quote = '"';
   const channel = channelOf(schema);
   const tell = `tell:${canonicalHash(TELL).slice(0, 24)}`;
   const tellName = tableName({ quote, schema }, tell);
   const same = (sql: string): string => sql;
-  const features = postgresFeatures(schema);
+  const inPlace = (namespace: string): string => schemaIn(schema, namespace);
+  const schemas = new Map([...places.tables].map(([table, namespace]) => [table, inPlace(namespace)]));
+  const all = [schema, ...places.all.map(inPlace)];
+  const features = postgresFeatures(all);
+  const madeBy = (name: string): SqlObject => ({ kind: "schema", name, sql: `CREATE SCHEMA ${quotedName({ quote }, name)}` });
   return {
     system: POSTGRES_SYSTEM,
     quote,
     schema,
+    schemas,
+    placed: (next) => postgresDialect({ schema, writer, places: next }),
     mark: (index) => `$${index}`,
     types: {
       "id": { definition: TEXT, name: "text" },
@@ -108,18 +127,21 @@ export function postgresDialect({ schema, writer }: PostgresDialectOptions): Sql
     uniquePart: same,
     upsert: "conflict",
     retype: "in-place",
-    dropIndex: (_table, index) => `DROP INDEX ${tableName({ quote, schema }, index)}`,
+    // An index is in the schema of its table.
+    dropIndex: (_table, index, stored = "") => `DROP INDEX ${tableName({ quote, schema: schemas.get(stored) ?? schema }, index)}`,
     dropKey: "CONSTRAINT",
     rollsBack: true,
-    state: stateOf(schema),
+    state: stateOf(all),
     objects: [
-      { kind: "schema", name: schema, sql: `CREATE SCHEMA ${quotedName({ quote }, schema)}` },
+      madeBy(schema),
+      ...places.live.map((namespace) => madeBy(inPlace(namespace))),
       { kind: "function", name: tell, sql: `CREATE FUNCTION ${tellName}() ${TELL}` },
     ],
-    triggers: (table): SqlObject[] => {
-      const text = `AFTER INSERT OR UPDATE OR DELETE ON ${table} FOR EACH ROW EXECUTE FUNCTION ${tellName}(${literal(channel)})`;
-      const name = `feed:${canonicalHash(text).slice(0, 24)}`;
-      return [{ kind: "trigger", name, sql: `CREATE TRIGGER ${quotedName({ quote }, name)} ${text}` }];
+    triggers: (table, stored): SqlObject[] => {
+      const textOn = (on: string): string => `AFTER INSERT OR UPDATE OR DELETE ON ${on} FOR EACH ROW EXECUTE FUNCTION ${tellName}(${literal(channel)})`;
+      // The name has the table in the first schema, so a move of the table keeps its trigger.
+      const name = `feed:${canonicalHash(textOn(tableName({ quote, schema }, stored))).slice(0, 24)}`;
+      return [{ kind: "trigger", name, sql: `CREATE TRIGGER ${quotedName({ quote }, name)} ${textOn(table)}` }];
     },
     expressions: {
       yes: "TRUE",
