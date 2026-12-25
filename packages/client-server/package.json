@@ -51,6 +51,21 @@
       "types": "./dist/lockfile.d.ts",
       "import": "./dist/lockfile.js",
       "default": "./dist/lockfile.js"
+    },
+    "./http": {
+      "types": "./dist/http/index.d.ts",
+      "import": "./dist/http/index.js",
+      "default": "./dist/http/index.js"
+    },
+    "./local-caller": {
+      "types": "./dist/local-caller.d.ts",
+      "import": "./dist/local-caller.js",
+      "default": "./dist/local-caller.js"
+    },
+    "./page-follow": {
+      "types": "./dist/page-follow.d.ts",
+      "import": "./dist/page-follow.js",
+      "default": "./dist/page-follow.js"
     }
   },
   "files": [
@@ -75,6 +90,7 @@
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/otel-ts": "^0.16.9",
+    "@mark1russell7/rigor-generators": "^0.2.0",
     "@mark1russell7/rigor-testkit": "^0.3.0",
     "@mark1russell7/service": "^0.15.1",
     "@modelcontextprotocol/sdk": "^1.32.1",
@@ -90,6 +106,7 @@
     "@procedures/mcp-server": "workspace:*",
     "@procedures/shell": "workspace:*",
     "@types/node": "^22.0.0",
+    "fast-check": "^4.10.2",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"
   },
@@ -101,7 +118,10 @@
     "test:watch": "vitest"
   },
   "client": {
-    "procedures": "./dist/register.js"
+    "procedures": "./dist/register.js",
+    "browser": [
+      "./page-follow"
+    ]
   },
   "dependencies": {
     "@mark1russell7/files": "^0.0.4",

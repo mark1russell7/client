@@ -2018,6 +2018,9 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.9
+      '@mark1russell7/rigor-generators':
+        specifier: ^0.2.0
+        version: 0.2.12
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
         version: 0.3.1(@mark1russell7/rigor-chaos@0.5.1)(@mark1russell7/rigor-proxy@0.5.3(patch_hash=697e6d63ca7d3c9b66286a1533e6497d9e89d3334baa00172bb86b95d7b0bfc5)(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
@@ -2063,6 +2066,9 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.8
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
