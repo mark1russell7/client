@@ -21,9 +21,6 @@ export const DIAGNOSTIC_SCOPE = "@procedures/client";
 /** The prefix of the attributes of a line. The field `requestId` gives `procedure.log.request_id`. */
 export const LOG_ATTRIBUTE_PREFIX = "procedure.log.";
 
-/** The severity of each level. */
-const SEVERITIES = Object.freeze({ debug: SeverityNumber.DEBUG, info: SeverityNumber.INFO, warn: SeverityNumber.WARN, error: SeverityNumber.ERROR } as const);
-
 /** This function gives an object as text. An object that JSON cannot write gives its text of `String()`. */
 function attributeText(value: unknown): string {
   if (value instanceof Error) return `${value.name}: ${value.message}`;
@@ -49,24 +46,25 @@ export function logAttributes(fields: LogFields): Record<string, string | number
   return attributes;
 }
 
-/** This function gives the attributes of an error, with the names of the semantic conventions. */
-function errorAttributes(error: unknown): Record<string, string> {
-  if (error === undefined || error === null) return {};
-  const message = errorMessage(error);
-  if (!(error instanceof Error)) return { "exception.message": message };
-  return { "exception.type": error.name, "exception.message": message, ...(error.stack === undefined ? {} : { "exception.stacktrace": error.stack }) };
-}
-
-/** This function makes one log record of a line, in the active context. It does not throw. */
+/**
+ * This function makes one log record of a line, in the active context. It does not throw. The attributes of
+ * an error have the names of the semantic conventions.
+ */
 export function recordLine(level: LogLevel, message: string, fields: LogFields): void {
   const { error, ...rest } = fields;
-  const from = context.active();
   try {
+    const severityText = level.toUpperCase() as Uppercase<LogLevel>;
+    const at = { severityNumber: SeverityNumber[severityText], context: context.active() };
     const logger = logs.getLogger(DIAGNOSTIC_SCOPE);
-    if (!logger.enabled({ severityNumber: SEVERITIES[level], context: from })) return;
-    const attributes: Record<string, string | number | boolean> = { ...logAttributes(rest), ...errorAttributes(error) };
+    if (!logger.enabled(at)) return;
+    const attributes = logAttributes(rest);
+    if (error !== undefined && error !== null) attributes["exception.message"] = errorMessage(error);
+    if (error instanceof Error) {
+      attributes["exception.type"] = error.name;
+      if (error.stack !== undefined) attributes["exception.stacktrace"] = error.stack;
+    }
     for (const [name, value] of Object.entries(attributes)) if (typeof value === "string") attributes[name] = redactSecretShapes(value);
-    logger.emit({ severityNumber: SEVERITIES[level], severityText: level.toUpperCase(), body: redactSecretShapes(message), attributes, context: from });
+    logger.emit({ ...at, severityText, body: redactSecretShapes(message), attributes });
   } catch {
     // A provider that fails must not stop the call that writes the line
   }

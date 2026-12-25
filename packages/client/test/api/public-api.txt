@@ -668,6 +668,7 @@ minutes: dist/duration.d.ts#minutes
 mockBuilder: dist/adapters/mock/client/builder.d.ts#mockBuilder
 moduleClosure: dist/procedures/module.d.ts#moduleClosure
 ms: dist/duration.d.ts#ms
+multiplyProcedure: dist/procedures/core/math.d.ts#multiplyProcedure
 nameKey: dist/procedures/program.d.ts#nameKey
 nameOfKey: dist/procedures/program.d.ts#nameOfKey
 namesOfScope: dist/procedures/program.d.ts#namesOfScope
@@ -741,6 +742,7 @@ shouldExecuteRef: dist/procedures/ref.d.ts#shouldExecuteRef
 streamOutput: dist/procedures/invoke.d.ts#streamOutput
 stringifyProcedureJson: dist/procedures/ref.d.ts#stringifyProcedureJson
 subscribeRemote: dist/events/remote.d.ts#subscribeRemote
+sumProcedure: dist/procedures/core/math.d.ts#sumProcedure
 surfaceRule: dist/server/host-policy.d.ts#surfaceRule
 takesRawInput: dist/procedures/ref.d.ts#takesRawInput
 throwProcedure: dist/procedures/core/index.d.ts#throwProcedure
@@ -1434,6 +1436,7 @@ minutes: dist/duration.d.ts#minutes
 mockBuilder: dist/adapters/mock/client/builder.d.ts#mockBuilder
 moduleClosure: dist/procedures/module.d.ts#moduleClosure
 ms: dist/duration.d.ts#ms
+multiplyProcedure: dist/procedures/core/math.d.ts#multiplyProcedure
 nameKey: dist/procedures/program.d.ts#nameKey
 nameOfKey: dist/procedures/program.d.ts#nameOfKey
 namesOfScope: dist/procedures/program.d.ts#namesOfScope
@@ -1506,6 +1509,7 @@ shouldExecuteRef: dist/procedures/ref.d.ts#shouldExecuteRef
 streamOutput: dist/procedures/invoke.d.ts#streamOutput
 stringifyProcedureJson: dist/procedures/ref.d.ts#stringifyProcedureJson
 subscribeRemote: dist/events/remote.d.ts#subscribeRemote
+sumProcedure: dist/procedures/core/math.d.ts#sumProcedure
 surfaceRule: dist/server/host-policy.d.ts#surfaceRule
 takesRawInput: dist/procedures/ref.d.ts#takesRawInput
 throwProcedure: dist/procedures/core/index.d.ts#throwProcedure
@@ -2177,6 +2181,7 @@ meetResource: dist/procedures/resources.d.ts#meetResource
 mergePatch: dist/procedures/collection/query.d.ts#mergePatch
 metaProcedures: dist/procedures/define-procedure.d.ts#metaProcedures
 moduleClosure: dist/procedures/module.d.ts#moduleClosure
+multiplyProcedure: dist/procedures/core/math.d.ts#multiplyProcedure
 nameKey: dist/procedures/program.d.ts#nameKey
 nameOfKey: dist/procedures/program.d.ts#nameOfKey
 namesOfScope: dist/procedures/program.d.ts#namesOfScope
@@ -2230,6 +2235,7 @@ segmentsToTopic: dist/procedures/segments.d.ts#segmentsToTopic
 selectorProblems: dist/procedures/collection/query.d.ts#selectorProblems
 shouldExecuteRef: dist/procedures/ref.d.ts#shouldExecuteRef
 stringifyProcedureJson: dist/procedures/ref.d.ts#stringifyProcedureJson
+sumProcedure: dist/procedures/core/math.d.ts#sumProcedure
 takesRawInput: dist/procedures/ref.d.ts#takesRawInput
 throwProcedure: dist/procedures/core/index.d.ts#throwProcedure
 toEnvelopeProgram: dist/procedures/envelope.d.ts#toEnvelopeProgram
@@ -5150,6 +5156,12 @@ declare const tryCatchProcedure: TryCatchProcedure;
 
 ### dist/procedures/core/math.d.ts#mathProcedures
 export declare const mathProcedures: AnyProcedure[];
+
+### dist/procedures/core/math.d.ts#multiplyProcedure
+declare const multiplyProcedure: MultiplyProcedure;
+
+### dist/procedures/core/math.d.ts#sumProcedure
+declare const sumProcedure: SumProcedure;
 
 ### dist/procedures/core/schemas.d.ts#ZodLikeSchema
 export interface ZodLikeSchema<T> extends ZodLike<T> {
