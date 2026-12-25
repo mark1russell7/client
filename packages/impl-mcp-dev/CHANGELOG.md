@@ -1,5 +1,19 @@
 # @procedures/mcp-dev-tools
 
+## 0.76.2
+
+### Patch Changes
+
+- 473c168: The dev-tools server gives 14 more `cue` procedures as tools, 154 tools in total. The newer cue library describes each field of these functions, and the rule of the bundle makes such a procedure a tool. The new tools write nothing. No older tool changes.
+- Updated dependencies [473c168]
+- Updated dependencies [473c168]
+  - @procedures/bundle-mcp@0.76.2
+  - @procedures/client@0.76.2
+  - @procedures/fs@0.76.2
+  - @procedures/mcp-server@0.76.2
+  - @procedures/pnpm@0.76.2
+  - @procedures/compiler@0.76.2
+
 ## 0.76.1
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @procedures/market
 
+## 0.76.2
+
+### Patch Changes
+
+- 473c168: The wraps follow the newest versions of their libraries, and each new function has a procedure or a reason. No older procedure changes.
+  
+  - `algebra.*` (28 procedures): the models of a network card, of netfilter, of routes and of a failover.
+  - `algebra.clock.*` (22 procedures): calendar dates, recurrences, schedules with holidays, and the texts of an instant.
+  - `algebra.cron.*`, `algebra.openingHours.*` and `algebra.availability.*` (7 procedures).
+  - `statistics.*` (13 procedures): two modes, clusters, strata, linear histograms, the reliability of sets and the indices of a Saltelli design.
+  - `quantity.*` (4 procedures): the product and the quotient of two units, and the factor between two units.
+  - `coeval.query.*` (5 procedures): a query from and to Cypher.
+  - `conventions.*` (3 procedures), `boundaries.*` (2), `generators.millsRatio` and `typeset.fonts.inspect.shapingBudget`.
+- @procedures/client@0.76.2
+  - @procedures/compiler@0.76.2
+
 ## 0.76.1
 
 ### Patch Changes
