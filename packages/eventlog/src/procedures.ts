@@ -3,6 +3,7 @@
  * registers the procedures. An import of this file registers nothing.
  *
  * - `append`, `read`, `follow`, `ack` and `positions` are the procedures of producers and consumers.
+ * - `lookup` gives the event of an id, the events of a trace or the last events of a type.
  * - `deadLetters` and `retry` show the dead letters and ask for one more delivery.
  * - `redact` and `sweep` remove data. Only an administrator uses them.
  *
@@ -21,6 +22,7 @@ import { type EventBackend } from "./backend.js";
 import { type EventTypeEntry } from "./catalog.js";
 import { type Doorbell } from "./doorbell.js";
 import { followEvents, FollowError, type FollowItem } from "./follow-stream.js";
+import { LOOKUP_LIMIT, openLookup, type EventKey } from "./lookup.js";
 import { MAX_APPEND_EVENTS, MAX_READ_EVENTS, type Appender, type ReadRequest, type Topic } from "./log.js";
 import { SWITCHES, SWITCH_NAMES, SWITCH_RULES, decodeEventOptions, entryOptions, previewOptions, type OptionsPreview, type SwitchInfo, type SwitchName } from "./options.js";
 import { CROSSING_STATES, alertState, crossingLine, parseThresholdRule, thresholdCrossedFact, type ThresholdRule } from "./threshold.js";
@@ -50,6 +52,9 @@ export interface EventlogProceduresOptions {
 const Id = z.string().min(1).max(200);
 const TopicSchema = z.object({ types: z.array(Id).max(100), workspaces: z.array(Id).max(1000).optional(), subjectPrefix: z.string().max(500).optional() });
 const ReadSchema = z.object({ topic: TopicSchema, cursor: z.string().max(200).optional(), limit: z.number().int().min(1).max(MAX_READ_EVENTS).optional() });
+const LookupSchema = z
+  .object({ event: Id.optional(), trace: z.string().regex(/^[0-9a-f]{32}$/u).optional(), type: Id.optional() })
+  .refine((input) => Object.values(input).filter((value) => value !== undefined).length === 1, "Give one of event, trace and type.");
 const ConsumerSchema = z.object({ consumer: Id });
 
 const READS: Effects = { reads: ["eventlog"], writes: [], idempotent: true, destructive: false };
@@ -78,6 +83,7 @@ function procedure<I>(name: string | readonly [group: string, name: string], des
 /** This function makes the procedures of one log. */
 export function eventlogProcedures(options: EventlogProceduresOptions): AnyProcedure[] {
   const { log, doorbell, callerOf, clock } = options;
+  const lookup = openLookup({ log, clock });
 
   /** This function needs the owner of a consumer, or an administrator. */
   const ownerOf = async (context: ProcedureContext, consumer: string): Promise<void> => {
@@ -106,6 +112,12 @@ export function eventlogProcedures(options: EventlogProceduresOptions): AnyProce
       const page = await log.read({ topic, cursor, limit, readable: (await callerOf(context)).readable });
       if (page.tag === "err") throw new ServerError("The log does not know the cursor.", page.error, false);
       return page.value;
+    }),
+    procedure("lookup", `Give the event of an id, the events of a trace or the last events of a type: at most ${LOOKUP_LIMIT}, the newest first`, LookupSchema, READS, async (key, context) => {
+      const caller = await callerOf(context);
+      // The index has the events of each workspace, so a caller of some workspaces cannot use it.
+      need(caller.admin === true || caller.readable === "all", "look up an event");
+      return lookup.find(key as EventKey);
     }),
     createProcedure()
       .path(["eventlog", "follow"])

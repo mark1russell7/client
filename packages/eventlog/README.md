@@ -428,7 +428,7 @@ promiseBreaks(history); // [] or, for example, ["loss: consumer-0 did not get e1
 
 ## The procedures
 
-The entry `@procedures/eventlog/procedures` has `eventlog.append`, `read`, `follow`, `ack`, `positions`, `deadLetters`, `retry`, `redact` and `sweep`. `eventOptionsProcedures` has `eventlog.options.switches`, `types` and `preview`. `thresholdProcedures` has `eventlog.threshold.check`, `lines`, `state` and `facts`. `replicaProcedures` has `eventlog.replica.apply`, `position` and `promote`.
+The entry `@procedures/eventlog/procedures` has `eventlog.append`, `read`, `lookup`, `follow`, `ack`, `positions`, `deadLetters`, `retry`, `redact` and `sweep`. `eventOptionsProcedures` has `eventlog.options.switches`, `types` and `preview`. `thresholdProcedures` has `eventlog.threshold.check`, `lines`, `state` and `facts`. `replicaProcedures` has `eventlog.replica.apply`, `position` and `promote`.
 
 ```ts
 import { createRegistry, defineModule } from "@procedures/client";
@@ -439,6 +439,8 @@ const registry = createRegistry(defineModule("@procedures/eventlog", procedures)
 ```
 
 - The host proves each caller. `callerOf` gives its workspaces, its producer, its consumers and the right of an administrator.
+- `lookup` takes one of `event`, `trace` and `type`. It gives the event of an id, the events of a trace or the last events of a type. The newest event is first, and an answer has 50 events at most.
+- The first `lookup` of a trace or a type reads the full log into an index of ids and cursors. The host needs the right to read each workspace. `openLookup` is the same function with no procedure.
 - The answers of `read` and `follow` have cursors and positions of the log. Do not serve them to a guest.
 
 ## The host of a log
