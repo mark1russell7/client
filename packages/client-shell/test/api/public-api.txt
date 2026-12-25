@@ -46,6 +46,7 @@ type LineSplitter: dist/command/lines.d.ts#LineSplitter
 type LineSplitterOptions: dist/command/lines.d.ts#LineSplitterOptions
 type ManagedProcessInfo: dist/command/processes.d.ts#ManagedProcessInfo
 type OtherProgram: dist/cli/search.d.ts#OtherProgram
+OutputLimitError: dist/command/limit.d.ts#OutputLimitError
 type ProcessFollowItem: dist/command/processes.d.ts#ProcessFollowItem
 type ProcessOutputChunk: dist/command/processes.d.ts#ProcessOutputChunk
 type ProcessOutputListener: dist/command/processes.d.ts#ProcessOutputListener
@@ -93,6 +94,7 @@ execProgramSync: dist/command/exec.d.ts#execProgramSync
 findInPath: dist/cli/program.d.ts#findInPath
 findProgram: dist/cli/search.d.ts#findProgram
 killTree: dist/command/tree-kill.d.ts#killTree
+limitError: dist/command/limit.d.ts#limitError
 nodeScript: dist/cli/program.d.ts#nodeScript
 parseJsonDocument: dist/cli/argv.d.ts#parseJsonDocument
 parseJsonOutput: dist/cli/argv.d.ts#parseJsonOutput
@@ -102,6 +104,7 @@ programError: dist/command/exec.d.ts#programError
 programFilesFolders: dist/cli/search.d.ts#programFilesFolders
 programNotFound: dist/cli/search.d.ts#programNotFound
 readCommandLine: dist/command/parse.d.ts#readCommandLine
+readWithin: dist/command/limit.d.ts#readWithin
 registerShellProcedures: dist/module.d.ts#registerShellProcedures
 requireProgram: dist/cli/search.d.ts#requireProgram
 runCommand: dist/command/run.d.ts#runCommand
@@ -114,6 +117,7 @@ spawnProgram: dist/command/spawn.d.ts#spawnProgram
 spawnProgramSync: dist/command/spawn.d.ts#spawnProgramSync
 startCommandSpan: dist/command/trace.d.ts#startCommandSpan
 streamCommand: dist/command/stream.d.ts#streamCommand
+withinLimit: dist/command/limit.d.ts#withinLimit
 
 ## ./module (dist/module.d.ts): names
 
@@ -147,6 +151,7 @@ type FollowOptions: dist/command/processes.d.ts#FollowOptions
 type LineSplitter: dist/command/lines.d.ts#LineSplitter
 type LineSplitterOptions: dist/command/lines.d.ts#LineSplitterOptions
 type ManagedProcessInfo: dist/command/processes.d.ts#ManagedProcessInfo
+OutputLimitError: dist/command/limit.d.ts#OutputLimitError
 type ProcessFollowItem: dist/command/processes.d.ts#ProcessFollowItem
 type ProcessOutputChunk: dist/command/processes.d.ts#ProcessOutputChunk
 type ProcessOutputListener: dist/command/processes.d.ts#ProcessOutputListener
@@ -163,14 +168,17 @@ createLineSplitter: dist/command/lines.d.ts#createLineSplitter
 execProgram: dist/command/exec.d.ts#execProgram
 execProgramSync: dist/command/exec.d.ts#execProgramSync
 killTree: dist/command/tree-kill.d.ts#killTree
+limitError: dist/command/limit.d.ts#limitError
 processes: dist/command/processes.d.ts#processes
 programError: dist/command/exec.d.ts#programError
 readCommandLine: dist/command/parse.d.ts#readCommandLine
+readWithin: dist/command/limit.d.ts#readWithin
 runCommand: dist/command/run.d.ts#runCommand
 spawnProgram: dist/command/spawn.d.ts#spawnProgram
 spawnProgramSync: dist/command/spawn.d.ts#spawnProgramSync
 startCommandSpan: dist/command/trace.d.ts#startCommandSpan
 streamCommand: dist/command/stream.d.ts#streamCommand
+withinLimit: dist/command/limit.d.ts#withinLimit
 
 ## ./lock (dist/lock.d.ts): names
 
@@ -261,6 +269,32 @@ FakeShellOptions: dist/testing.d.ts#FakeShellOptions
 FakeShellResult: dist/testing.d.ts#FakeShellResult
 FakeShellResults: dist/testing.d.ts#FakeShellResults
 fakeShell: dist/testing.d.ts#fakeShell
+
+## ./estimate (dist/estimate.d.ts): names
+
+BASH_BUILTINS: dist/estimate.d.ts#BASH_BUILTINS
+StartEstimate: dist/estimate.d.ts#StartEstimate
+estimateStarts: dist/estimate.d.ts#estimateStarts
+maskHeredocs: dist/estimate.d.ts#maskHeredocs
+maskQuotes: dist/estimate.d.ts#maskQuotes
+
+## ./leftovers (dist/leftovers.d.ts): names
+
+ProcessReads: dist/leftovers.d.ts#ProcessReads
+ProcessesOfRunOptions: dist/leftovers.d.ts#ProcessesOfRunOptions
+RunMark: dist/leftovers.d.ts#RunMark
+SWEEP_ATTRIBUTES: dist/leftovers.d.ts#SWEEP_ATTRIBUTES
+SWEEP_GRACE_MS: dist/leftovers.d.ts#SWEEP_GRACE_MS
+SWEEP_LIMIT_MS: dist/leftovers.d.ts#SWEEP_LIMIT_MS
+SweepEnd: dist/leftovers.d.ts#SweepEnd
+SweepIo: dist/leftovers.d.ts#SweepIo
+SweepOptions: dist/leftovers.d.ts#SweepOptions
+procReads: dist/leftovers.d.ts#procReads
+processesOfRun: dist/leftovers.d.ts#processesOfRun
+runMark: dist/leftovers.d.ts#runMark
+sweepProcesses: dist/leftovers.d.ts#sweepProcesses
+sweepRun: dist/leftovers.d.ts#sweepRun
+sweepText: dist/leftovers.d.ts#sweepText
 
 ## Declarations
 
@@ -523,6 +557,23 @@ export declare function execProgramSync(command: string, args: readonly string[]
 ### dist/command/exec.d.ts#programError
 export declare function programError(result: SpawnSyncReturns<string | Buffer>, words: readonly string[]): ProgramError | undefined;
 
+### dist/command/limit.d.ts#OutputLimitError
+export declare class OutputLimitError extends Error {
+    readonly maxBuffer: number;
+    constructor(command: string, maxBuffer: number);
+}
+
+### dist/command/limit.d.ts#limitError
+export declare function limitError(error: unknown, command: string, maxBuffer: number): OutputLimitError | undefined;
+
+### dist/command/limit.d.ts#readWithin
+export declare function readWithin<Value>(command: string, maxBuffer: number, read: () => Value): Value;
+
+### dist/command/limit.d.ts#withinLimit
+export declare function withinLimit<Run extends {
+    readonly error?: unknown;
+}>(run: Run, command: string, maxBuffer: number): Run;
+
 ### dist/command/lines.d.ts#DEFAULT_MAX_LINE_LENGTH
 export declare const DEFAULT_MAX_LINE_LENGTH: number;
 
@@ -778,6 +829,97 @@ export declare function startCommandSpan(command: string): CommandSpan;
 
 ### dist/command/tree-kill.d.ts#killTree
 export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals): void;
+
+### dist/estimate.d.ts#BASH_BUILTINS
+export declare const BASH_BUILTINS: ReadonlySet<string>;
+
+### dist/estimate.d.ts#StartEstimate
+export interface StartEstimate {
+    readonly starts: number;
+    readonly programs: number;
+    readonly forks: number;
+}
+
+### dist/estimate.d.ts#estimateStarts
+export declare function estimateStarts(cmd: unknown): StartEstimate;
+
+### dist/estimate.d.ts#maskHeredocs
+export declare function maskHeredocs(cmd: string): string;
+
+### dist/estimate.d.ts#maskQuotes
+export declare function maskQuotes(cmd: string): string;
+
+### dist/leftovers.d.ts#ProcessReads
+export interface ProcessReads {
+    pids(): readonly number[];
+    read(pid: number, file: "environ" | "cgroup" | "stat"): string | null;
+}
+
+### dist/leftovers.d.ts#ProcessesOfRunOptions
+export interface ProcessesOfRunOptions {
+    readonly reads?: ProcessReads;
+    readonly self?: number;
+    readonly hasOwner?: (cgroup: string, live: ReadonlySet<number>) => boolean;
+}
+
+### dist/leftovers.d.ts#RunMark
+export interface RunMark {
+    readonly variable: string;
+    readonly value: string;
+}
+
+### dist/leftovers.d.ts#SWEEP_ATTRIBUTES
+export declare const SWEEP_ATTRIBUTES: {
+    readonly left: "shell.sweep.left";
+    readonly killed: "shell.sweep.killed";
+    readonly alive: "shell.sweep.alive";
+};
+
+### dist/leftovers.d.ts#SWEEP_GRACE_MS
+export declare const SWEEP_GRACE_MS = 3000;
+
+### dist/leftovers.d.ts#SWEEP_LIMIT_MS
+export declare const SWEEP_LIMIT_MS = 10000;
+
+### dist/leftovers.d.ts#SweepEnd
+export interface SweepEnd {
+    readonly left: number;
+    readonly killed: number;
+    readonly alive: readonly number[];
+}
+
+### dist/leftovers.d.ts#SweepIo
+export interface SweepIo {
+    now(): number;
+    pause(ms: number): Promise<unknown>;
+    signal(pid: number, signal: "SIGTERM" | "SIGKILL"): void;
+}
+
+### dist/leftovers.d.ts#SweepOptions
+export interface SweepOptions {
+    readonly graceMs?: number;
+    readonly limitMs?: number;
+    readonly io?: SweepIo;
+    readonly tracer?: Tracer;
+}
+
+### dist/leftovers.d.ts#procReads
+export declare const procReads: ProcessReads;
+
+### dist/leftovers.d.ts#processesOfRun
+export declare function processesOfRun(mark: RunMark, options?: ProcessesOfRunOptions): number[];
+
+### dist/leftovers.d.ts#runMark
+export declare function runMark(variable: string, name: string, startedAt: number): RunMark;
+
+### dist/leftovers.d.ts#sweepProcesses
+export declare function sweepProcesses(list: () => readonly number[], options?: SweepOptions): Promise<SweepEnd>;
+
+### dist/leftovers.d.ts#sweepRun
+export declare function sweepRun(mark: RunMark, options?: ProcessesOfRunOptions & SweepOptions): Promise<SweepEnd>;
+
+### dist/leftovers.d.ts#sweepText
+export declare function sweepText(end: SweepEnd): string | null;
 
 ### dist/lock-telemetry.d.ts#FILE_LOCK_ATTRIBUTES
 export declare const FILE_LOCK_ATTRIBUTES: {

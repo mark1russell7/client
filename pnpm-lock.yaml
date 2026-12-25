@@ -5214,6 +5214,12 @@ importers:
 
   packages/npm:
     dependencies:
+      '@mark1russell7/optional':
+        specifier: ^1.10.1
+        version: 1.10.1
+      '@mark1russell7/rigor-statistics':
+        specifier: ^0.2.48
+        version: 0.2.48
       '@procedures/client':
         specifier: workspace:*
         version: link:../client

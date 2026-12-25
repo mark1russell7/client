@@ -91,6 +91,41 @@ for (const request of downloadsRequests(["sockette", "@stomp/stompjs"], "last-we
 
 `measure` does not wait between two requests. Keep the pace of each source: the npm downloads API refuses fast series of requests with HTTP 429.
 
+### A placeholder version
+
+The first publish of a new package puts a version `0.0.0-<tag>` on the registry, and npm gives that version the dist-tag `latest`. `isPlaceholderVersion(version)` tells such a version from a release. `releasedLatest(distTags)` gives the version of `latest`, or `null` when the package has no release.
+
+## The lag of dependencies
+
+The entry `@procedures/npm/lag` tells how far the dependencies of repositories are behind. Each function is pure, so a browser can also use it. The caller reads the lockfiles and gets the release dates, for example with `registryReleasesRequest`.
+
+| Function | What it gives |
+|---|---|
+| `importersText(lock)` | The `importers` part of the text of a pnpm lockfile. A lockfile of pnpm 12 with two documents gives the part of the project. |
+| `lockDeps(lock)` | The direct dependencies of each importer of a parsed lockfile, with the resolved version. |
+| `versionGap(resolved, latest)` | `current`, `patch`, `minor`, `major`, `ahead` or `unknown`. Before `1.0.0` a minor step counts as major. |
+| `lagDays(times, resolved, latest)` | The days between the two releases. |
+| `depLags(deps, facts)` | The lag of each dependency. |
+| `repoLag(repo, lags)` | The counts of one repository. |
+| `packageLags(rows, isOwn)` | The same lag by package, with the repositories that have an old version of it. |
+| `lagSummary(rows, updates, now, options)` | The numbers over all repositories and the age of the open update pull requests. |
+
+- A dependency with no facts of npm has the gap `unknown`. It does not count in the share of the current dependencies.
+- `lagSummary` counts the updates by kind with `kindOf(title)` of the caller, because each update bot has its own titles.
+
+```typescript
+import { depLags, lockDeps, repoLag } from "@procedures/npm/lag";
+
+const facts = { zod: { latest: "4.1.0", times: { "4.0.0": "2026-01-01T00:00:00Z", "4.1.0": "2026-01-11T00:00:00Z" } } };
+const lock = { importers: { ".": { dependencies: { zod: { specifier: "^4.0.0", version: "4.0.0" } } } } };
+const row = repoLag("site", depLags(lockDeps(lock), (name) => facts[name as "zod"]));
+// row.minor is 1, and row.lagDaysSum is 10
+```
+
+## An install that starts again
+
+Sometimes a pnpm install stops with "concurrent package import did not settle". `installOrCopy(args, start)` of `@procedures/npm/install` starts such an install one more time, with the import method `copy`. Each other failure gets no second start. `start` is a function of the caller that starts pnpm and gives its exit code and its output.
+
 ## How the package finds npm
 
 On Windows, `npm` is a `.cmd` file, and Node starts a `.cmd` file only through a shell. So `resolveNpm()` finds the `npm-cli.js` script of the npm of this Node, and starts it with Node. When the npm CLI starts the process, the script comes from `npm_execpath`.

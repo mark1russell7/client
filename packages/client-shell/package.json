@@ -60,6 +60,16 @@
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.js",
       "default": "./dist/testing.js"
+    },
+    "./estimate": {
+      "types": "./dist/estimate.d.ts",
+      "import": "./dist/estimate.js",
+      "default": "./dist/estimate.js"
+    },
+    "./leftovers": {
+      "types": "./dist/leftovers.d.ts",
+      "import": "./dist/leftovers.js",
+      "default": "./dist/leftovers.js"
     }
   },
   "files": [
@@ -109,6 +119,9 @@
     "zod": "^4.6.5"
   },
   "client": {
-    "procedures": "./dist/register.js"
+    "procedures": "./dist/register.js",
+    "browser": [
+      "./estimate"
+    ]
   }
 }

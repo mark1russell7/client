@@ -61,6 +61,10 @@ The wrapper packages start their programs with the helpers of `@procedures/shell
 | `spawnProgramSync(command, args, options)` | It starts a program and waits for its end, as `spawnSync` of Node does. |
 | `execProgramSync(command, args, options)` | It starts a program, waits for its end and gives its standard output, as `execFileSync` of Node does. It throws when the program fails, with the fields `status`, `signal`, `stdout` and `stderr`. |
 | `execProgram(command, args, options)` | It starts a program and gives a promise of its standard output and standard error, as the promise form of `execFile` of Node does. The promise fails when the program fails, passes its `timeout` or writes more than `maxBuffer`. |
+| `withinLimit(run, command, maxBuffer)` | It gives the result of `spawnProgramSync` back. It throws an `OutputLimitError` when the output passed its limit. |
+| `readWithin(command, maxBuffer, read)` | It does the same for a call of `execProgramSync` or `execProgram`, which throws its fault. |
+
+Past `maxBuffer`, Node cuts the output and gives an empty standard error. A caller that looks only at the status has no cause to tell. The text of `OutputLimitError` names the program and the limit.
 
 The rules of the helpers:
 
@@ -84,6 +88,41 @@ import { runCommand } from "@procedures/shell/command";
 
 const result = await runCommand("git", { args: ["status", "--porcelain"], cwd, signal: ctx.signal });
 ```
+
+#### The process starts of a command text
+
+`estimateStarts(text)` of `@procedures/shell/estimate` estimates the process starts of a bash command from its text. It starts no program, so a guard can call it before the command starts, also in a browser. A builtin alone starts no process, and each other program counts two: the fork and the program. The estimate counts the body of a loop one time.
+
+```typescript
+import { estimateStarts } from "@procedures/shell/estimate";
+
+estimateStarts("git log | head -3"); // { starts: 4, programs: 2, forks: 0 }
+```
+
+#### The processes that a job left
+
+A test runner starts its browser in its own process group. When the job stops with an error, the browser goes on with no owner. `@procedures/shell/leftovers` ends such processes on Linux.
+
+1. Give the job a mark: `runMark(variable, name, startedAt)` gives a variable and a value for the environment of the job.
+2. At the end of the job, call `sweepRun(mark)`. It ends each process with the mark, and each descendant of such a process.
+
+```typescript
+import { spawnProgram } from "@procedures/shell/command";
+import { runMark, sweepRun, sweepText } from "@procedures/shell/leftovers";
+
+const mark = runMark("JOB_RUN", "browser-tests", Date.now());
+const job = spawnProgram(process.execPath, ["tests.js"], { env: { ...process.env, [mark.variable]: mark.value } });
+job.once("close", async () => {
+  const text = sweepText(await sweepRun(mark));
+  if (text !== null) process.stderr.write(`${text}\n`);
+});
+```
+
+- Each process first gets SIGTERM. After `graceMs` (3 seconds), the processes that are still alive get SIGKILL. The sweep ends after `limitMs` (10 seconds) at the latest.
+- A process with no mark, or with the mark of another job, gets no signal. A mark with an empty value gives a `RangeError`.
+- `hasOwner(cgroup, live)` keeps a process that another owner ends, for example a job queue.
+- The span `processes sweep` has the counts `shell.sweep.left`, `shell.sweep.killed` and `shell.sweep.alive`. Its status is an error when a process did not end.
+- A system with no `/proc` gives no process.
 
 #### The span of a command
 

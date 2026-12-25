@@ -85,11 +85,13 @@ extractRegistryDist: dist/measures/registry.d.ts#extractRegistryDist
 extractRegistryDocument: dist/measures/registry.d.ts#extractRegistryDocument
 extractRegistryReleases: dist/measures/registry.d.ts#extractRegistryReleases
 extractRegistryVersion: dist/measures/registry.d.ts#extractRegistryVersion
+isPlaceholderVersion: dist/measures/placeholder.d.ts#isPlaceholderVersion
 jsdelivrHitsRequest: dist/measures/jsdelivr.d.ts#jsdelivrHitsRequest
 measure: dist/measures/shared.d.ts#measure
 registryDocumentRequest: dist/measures/registry.d.ts#registryDocumentRequest
 registryReleasesRequest: dist/measures/registry.d.ts#registryReleasesRequest
 registryVersionRequest: dist/measures/registry.d.ts#registryVersionRequest
+releasedLatest: dist/measures/placeholder.d.ts#releasedLatest
 tarballIntegrity: dist/measures/integrity.d.ts#tarballIntegrity
 
 ## ./module (dist/module.d.ts): names
@@ -103,7 +105,197 @@ registerNpmProcedures: dist/module.d.ts#registerNpmProcedures
 npmModule: dist/module.d.ts#npmModule
 registerNpmProcedures: dist/module.d.ts#registerNpmProcedures
 
+## ./lag (dist/lag.d.ts): names
+
+BEHIND_GAPS: dist/lag.d.ts#BEHIND_GAPS
+BehindGap: dist/lag.d.ts#BehindGap
+DepLag: dist/lag.d.ts#DepLag
+Gap: dist/lag.d.ts#Gap
+LagSummary: dist/lag.d.ts#LagSummary
+LagSummaryOptions: dist/lag.d.ts#LagSummaryOptions
+LockDep: dist/lag.d.ts#LockDep
+NpmFacts: dist/lag.d.ts#NpmFacts
+OpenUpdate: dist/lag.d.ts#OpenUpdate
+PackageLag: dist/lag.d.ts#PackageLag
+PackageLags: dist/lag.d.ts#PackageLags
+PackageUse: dist/lag.d.ts#PackageUse
+RepoLag: dist/lag.d.ts#RepoLag
+STALE_DAYS: dist/lag.d.ts#STALE_DAYS
+depLags: dist/lag.d.ts#depLags
+gapCounts: dist/lag.d.ts#gapCounts
+importersText: dist/lag.d.ts#importersText
+lagDays: dist/lag.d.ts#lagDays
+lagSummary: dist/lag.d.ts#lagSummary
+lockDeps: dist/lag.d.ts#lockDeps
+packageLags: dist/lag.d.ts#packageLags
+plainVersion: dist/lag.d.ts#plainVersion
+repoLag: dist/lag.d.ts#repoLag
+versionGap: dist/lag.d.ts#versionGap
+
+## ./install (dist/install.d.ts): names
+
+IMPORT_AGAIN_LINE: dist/install.d.ts#IMPORT_AGAIN_LINE
+IMPORT_COPY_ARG: dist/install.d.ts#IMPORT_COPY_ARG
+IMPORT_RACE: dist/install.d.ts#IMPORT_RACE
+ImportRun: dist/install.d.ts#ImportRun
+installOrCopy: dist/install.d.ts#installOrCopy
+isImportRace: dist/install.d.ts#isImportRace
+
 ## Declarations
+
+### dist/install.d.ts#IMPORT_AGAIN_LINE
+export declare const IMPORT_AGAIN_LINE: string;
+
+### dist/install.d.ts#IMPORT_COPY_ARG
+export declare const IMPORT_COPY_ARG = "--config.package-import-method=copy";
+
+### dist/install.d.ts#IMPORT_RACE
+export declare const IMPORT_RACE: RegExp;
+
+### dist/install.d.ts#ImportRun
+export interface ImportRun {
+    readonly code: number;
+    readonly out: string;
+}
+
+### dist/install.d.ts#installOrCopy
+export declare function installOrCopy(args: readonly string[], start: (args: readonly string[]) => ImportRun | Promise<ImportRun>): Promise<ImportRun>;
+
+### dist/install.d.ts#isImportRace
+export declare function isImportRace(run: ImportRun): boolean;
+
+### dist/lag.d.ts#BEHIND_GAPS
+export declare const BEHIND_GAPS: readonly ["major", "minor", "patch"];
+
+### dist/lag.d.ts#BehindGap
+export type BehindGap = (typeof BEHIND_GAPS)[number];
+
+### dist/lag.d.ts#DepLag
+export interface DepLag extends LockDep {
+    readonly latest: string | null;
+    readonly gap: Gap;
+    readonly days: number | null;
+}
+
+### dist/lag.d.ts#Gap
+export type Gap = "current" | "patch" | "minor" | "major" | "ahead" | "unknown";
+
+### dist/lag.d.ts#LagSummary
+export interface LagSummary {
+    readonly repos: number;
+    readonly deps: number;
+    readonly currentShare: number;
+    readonly patch: number;
+    readonly minor: number;
+    readonly major: number;
+    readonly lagDaysSum: number;
+    readonly openUpdates: number;
+    readonly openMedianDays: number | null;
+    readonly openStale: number;
+    readonly byKind: Readonly<Record<string, number>>;
+    readonly byChecks: Readonly<Record<string, number>>;
+}
+
+### dist/lag.d.ts#LagSummaryOptions
+export interface LagSummaryOptions {
+    readonly kindOf?: (title: string) => string;
+    readonly staleDays?: number;
+}
+
+### dist/lag.d.ts#LockDep
+export interface LockDep {
+    readonly importer: string;
+    readonly name: string;
+    readonly type: "dependencies" | "devDependencies" | "optionalDependencies";
+    readonly specifier: string;
+    readonly version: string;
+}
+
+### dist/lag.d.ts#NpmFacts
+export interface NpmFacts {
+    readonly latest: string;
+    readonly times: Readonly<Record<string, string>>;
+}
+
+### dist/lag.d.ts#OpenUpdate
+export interface OpenUpdate {
+    readonly repo: string;
+    readonly full: string;
+    readonly url: string;
+    readonly title: string;
+    readonly createdAt: string;
+    readonly checks: string | null;
+    readonly mergeable: string;
+}
+
+### dist/lag.d.ts#PackageLag
+export interface PackageLag {
+    readonly name: string;
+    readonly latest: string;
+    readonly gap: BehindGap;
+    readonly days: number | null;
+    readonly uses: readonly PackageUse[];
+}
+
+### dist/lag.d.ts#PackageLags
+export interface PackageLags {
+    readonly outside: readonly PackageLag[];
+    readonly own: readonly PackageLag[];
+}
+
+### dist/lag.d.ts#PackageUse
+export interface PackageUse {
+    readonly repo: string;
+    readonly version: string;
+    readonly gap: BehindGap;
+    readonly days: number | null;
+}
+
+### dist/lag.d.ts#RepoLag
+export interface RepoLag {
+    readonly repo: string;
+    readonly deps: number;
+    readonly current: number;
+    readonly patch: number;
+    readonly minor: number;
+    readonly major: number;
+    readonly unknown: number;
+    readonly lagDaysSum: number;
+    readonly behind: readonly DepLag[];
+}
+
+### dist/lag.d.ts#STALE_DAYS
+export declare const STALE_DAYS = 7;
+
+### dist/lag.d.ts#depLags
+export declare function depLags(deps: readonly LockDep[], facts: (name: string) => NpmFacts | undefined): DepLag[];
+
+### dist/lag.d.ts#gapCounts
+export declare function gapCounts(packages: readonly PackageLag[]): Record<BehindGap, number>;
+
+### dist/lag.d.ts#importersText
+export declare function importersText(lock: string): string | null;
+
+### dist/lag.d.ts#lagDays
+export declare function lagDays(times: Readonly<Record<string, string>>, resolved: string, latest: string): number | null;
+
+### dist/lag.d.ts#lagSummary
+export declare function lagSummary(rows: readonly RepoLag[], updates: readonly OpenUpdate[], now: number, options?: LagSummaryOptions): LagSummary;
+
+### dist/lag.d.ts#lockDeps
+export declare function lockDeps(lock: unknown): LockDep[];
+
+### dist/lag.d.ts#packageLags
+export declare function packageLags(rows: readonly RepoLag[], isOwn: (name: string) => boolean): PackageLags;
+
+### dist/lag.d.ts#plainVersion
+export declare function plainVersion(version: string): string | null;
+
+### dist/lag.d.ts#repoLag
+export declare function repoLag(repo: string, lags: readonly DepLag[]): RepoLag;
+
+### dist/lag.d.ts#versionGap
+export declare function versionGap(resolved: string, latest: string): Gap;
 
 ### dist/measures/deps-dev.d.ts#DepsDevDependents
 export interface DepsDevDependents {
@@ -200,6 +392,12 @@ export declare function extractJsdelivrHits(text: string, url: string): Extracte
 
 ### dist/measures/jsdelivr.d.ts#jsdelivrHitsRequest
 export declare function jsdelivrHitsRequest(name: string, period?: JsdelivrPeriod): MeasureRequest;
+
+### dist/measures/placeholder.d.ts#isPlaceholderVersion
+export declare function isPlaceholderVersion(version: string): boolean;
+
+### dist/measures/placeholder.d.ts#releasedLatest
+export declare function releasedLatest(distTags: unknown): string | null;
 
 ### dist/measures/registry.d.ts#ACCEPT_ABBREVIATED
 export declare const ACCEPT_ABBREVIATED = "application/vnd.npm.install-v1+json";
