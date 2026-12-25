@@ -1,5 +1,25 @@
 # @procedures/datastore
 
+## 0.76.4
+
+### Patch Changes
+
+- 694fe81: The check of a cell of a row is the function `isCellOf` of `@mark1russell7/coeval/query`, and the local copy is gone. A row and a query thus have one rule for each type. A property test compares the columns that a formula reads with `nameProgram` of the same entry.
+- 4bf7336: The last two `setInterval` loops of the packages run on `loop()` of `@mark1russell7/service/loop`.
+  
+  - The statistics of `createCacheMiddleware` go on after an error of `onStats`. Before, the error ended the process.
+  - The key feed of a SQLite file goes on after a look that fails, and the next look tells the changes. Before, the error ended the process.
+  - Each round counts in the metrics `loop.rounds`, `loop.failures` and `loop.lateness`.
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/eventlog@0.76.4
+  - @procedures/client@0.76.4
+  - @procedures/collections@0.76.4
+  - @procedures/fs@0.76.4
+  - @procedures/mongo@0.76.4
+  - @procedures/media@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

@@ -1,5 +1,36 @@
 # @procedures/gh
 
+## 0.76.4
+
+### Patch Changes
+
+- 4bf7336: A failed read of GitHub tells if GitHub is away, and the procedure `gh.fault.kind` gives the kind of a failure text.
+  
+  - `READ_FAULT_KINDS` has the new kind `no-link`: the connection to GitHub failed.
+  - A fault has the new optional field `away`: true when a later read can pass with no change of the caller.
+  - The words `returned error: 5xx` of git and an answer that is cut have their kinds.
+  - `ReadFaultError.of` makes the error from the output of a failed command.
+- 694fe81: Six new procedures read the state of pull requests and runs. `gh.pr.verdict` gives the result of the checks as one word. `gh.pr.stacks` gives the stacks of the open pull requests, and `gh.pr.restack` plans the steps for the children of a parent. `gh.pr.hot-spots` ranks the files that many pull requests change. `gh.run.skips` finds the green runs that skipped a job. `gh.call.parse` reads the words of a `gh api` command.
+  
+  Their rules are pure functions in the new entries `/checks`, `/stack`, `/green-skips`, `/hot-spots` and `/api-words`. The entry `/run-reads` reads workflow runs through REST in the form of `gh --json`. The entry `/rate-hold` holds the reads of a process after a refusal for the rate. The entry `/states` has `pullFieldsQuery` and `isPullRef`.
+- 4bf7336: `gh.run.log` and `gh.run.tests` read a job log also with `gh` 2.107. That version refuses to print the color codes of a log.
+  
+  - When `gh` asks for the option `--allow-escape-sequences`, the procedures read the log again with it.
+  - The new entry `@procedures/gh/log-read` gives this read to a program that starts `gh` itself: `ghLogText`, `ghLogReader` and `ghLogAnswer`.
+- 4bf7336: A read of GitHub can start again after a fault of GitHub or of the link to it.
+  
+  - The new entry `@procedures/gh/retry` has `retryRead`. It starts a read again after a time limit, a 5xx status, no link or a cut answer.
+  - A 4xx status ends the read at once. A write gets one try, because GitHub can have done it before the fault.
+  - `gh.api` has the new option `tries`. The default is one try, as before.
+  - Each read has one span with the count of its tries. The metrics are `gh.read.tries` and `gh.read.duration`.
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/shell@0.76.4
+  - @procedures/client@0.76.4
+  - @procedures/fs@0.76.4
+  - @procedures/http@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

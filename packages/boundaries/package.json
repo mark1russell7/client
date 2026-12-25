@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/boundaries",
-  "version": "0.76.3",
+  "version": "0.76.4",
   "private": true,
   "description": "The functions of @mark1russell7/boundaries as procedures, made from its types: the import rules of a workspace for dependency-cruiser, from its package.json files.",
   "keywords": [

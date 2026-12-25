@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/electrical",
-  "version": "0.76.3",
+  "version": "0.76.4",
   "private": true,
   "description": "The electrical add-on of the room model as procedures: the known load of each circuit of a room file against its limit, and the electrical layer for the procedures room.*.",
   "keywords": [

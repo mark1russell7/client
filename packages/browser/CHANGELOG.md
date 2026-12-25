@@ -1,5 +1,13 @@
 # @procedures/browser
 
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [4bf7336]
+  - @procedures/shell@0.76.4
+  - @procedures/http@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

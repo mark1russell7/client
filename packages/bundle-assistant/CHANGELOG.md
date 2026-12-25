@@ -1,5 +1,21 @@
 # @procedures/bundle-assistant
 
+## 0.76.4
+
+### Patch Changes
+
+- 4bf7336: The rule of the tools reads the manifest of each entry of `geo`. Before, it read only the manifest of the root entry, so 15 generated procedures of `/admin1`, `/fips`, `/projection` and `/shapefile` were tools with 23 fields that had no description. These procedures are still procedures of `geo`, and each one becomes a tool when the home gives the text of its fields.
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/client@0.76.4
+  - @procedures/compiler@0.76.4
+  - @procedures/exif@0.76.4
+  - @procedures/geo@0.76.4
+  - @procedures/http@0.76.4
+  - @procedures/ics@0.76.4
+  - @procedures/mail@0.76.4
+  - @procedures/weather@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

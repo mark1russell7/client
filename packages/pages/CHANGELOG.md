@@ -1,5 +1,17 @@
 # @procedures/pages
 
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [694fe81]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/datastore@0.76.4
+  - @procedures/client@0.76.4
+  - @procedures/access@0.76.4
+  - @procedures/media@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

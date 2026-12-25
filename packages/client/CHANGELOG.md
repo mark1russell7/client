@@ -1,5 +1,19 @@
 # @procedures/client
 
+## 0.76.4
+
+### Patch Changes
+
+- 4bf7336: The last two `setInterval` loops of the packages run on `loop()` of `@mark1russell7/service/loop`.
+  
+  - The statistics of `createCacheMiddleware` go on after an error of `onStats`. Before, the error ended the process.
+  - The key feed of a SQLite file goes on after a look that fails, and the next look tells the changes. Before, the error ended the process.
+  - Each round counts in the metrics `loop.rounds`, `loop.failures` and `loop.lateness`.
+- 4bf7336: The import of `@procedures/peer` builds no schema.
+  
+  - The schemas of `server.*`, `manifest.*`, `session.copy.*`, `host.*` and the event publisher are built at their first use. The import of the peer and the client built 349 schemas before.
+  - `zodAdapter` keeps a schema of `lazySchema` lazy. Before, it built the schema immediately.
+
 ## 0.76.3
 
 ### Patch Changes

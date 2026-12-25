@@ -1,5 +1,21 @@
 # @procedures/testkit
 
+## 0.76.4
+
+### Patch Changes
+
+- 694fe81: `@procedures/service` and `@procedures/testkit` wrap the other entries of their libraries, not only the root entry.
+  
+  `@procedures/service` has 164 procedures in place of 56. The new ones cover 23 entries, for example `service.host.serviceStatus` and `service.schedule.cronProblems`. `serviceEntryManifests` gives the manifest of each entry.
+  
+  `@procedures/testkit` has 73 procedures in place of 2. The new ones cover 11 entries, for example `testkit.testPlan.planTests`. `testkitEntryManifests` gives the manifest of each entry.
+  
+  Each entry with no procedure has a decision with its cause, and the README lists it. Each earlier procedure keeps its name, its input and its output.
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/client@0.76.4
+  - @procedures/compiler@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

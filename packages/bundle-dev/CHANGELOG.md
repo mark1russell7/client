@@ -1,5 +1,23 @@
 # @procedures/bundle-dev
 
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/shell@0.76.4
+  - @procedures/git@0.76.4
+  - @procedures/client@0.76.4
+  - @procedures/cli-run@0.76.4
+  - @procedures/lib@0.76.4
+  - @procedures/pnpm@0.76.4
+  - @procedures/dag@0.76.4
+  - @procedures/fs@0.76.4
+  - @procedures/procedure@0.76.4
+  - @procedures/compiler@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

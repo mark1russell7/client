@@ -1,5 +1,13 @@
 # @procedures/exif
 
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/client@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes
