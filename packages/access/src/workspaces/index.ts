@@ -8,6 +8,7 @@
  * - The record scopes (records.ts) make one record a scope with its home as parent, so a record grant shares one record, not a workspace.
  * - The checks (checks.ts) answer the questions of a host: who reads a record, who writes it, and how data moves.
  * - The changes (changes.ts) are typed changes of the members, the roles and the grants, with their guard, their step-up and their event.
+ * - The decisions (decisions.ts) are each answer of a model by its words, and the diff of the answers of two models or two engines.
  * - A pipeline (pipeline.ts) is data: its stages, and the moves of the work from one stage into the next through a join.
  *
  * The add-on names no app, no person and no workspace. The data comes from the caller.
@@ -67,3 +68,5 @@ export {
   writeChoices,
 } from "./checks.js";
 export type { AccessDecision, FlowCheck, FlowRow, LinkTarget, LinkView, PickResult, WriteChoice } from "./checks.js";
+export { decisionDiff, decisionsOf } from "./decisions.js";
+export type { DecisionChange, DecisionEngine } from "./decisions.js";
