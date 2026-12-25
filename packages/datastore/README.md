@@ -1170,6 +1170,18 @@ const sourceOf = (context) =>
 - A position before a prune gives a reset, and so does a position of another log. A snapshot names its log, and the reader gives the name back with its position.
 - `readable`, `rows` and `row` hold the access rule of one reader. Make one source for each reader.
 
+A store with no log of its changes uses `readLiveSource`. The host reads the whole query again after a sign of a change, and the source finds the difference:
+
+```ts
+import { readLiveSource } from "@procedures/datastore/contract";
+
+const source = readLiveSource({ log: startId });
+const refresh = () => source.take(openAsks());
+```
+
+- A read with no difference sends nothing. One read after a gap in the signs gives each change of the gap.
+- The positions start again with the host, so give a new `log` at each start.
+
 A reader uses one of five strategies. The three stream strategies differ only in the transport of the client.
 
 | Strategy | The function | The procedure |

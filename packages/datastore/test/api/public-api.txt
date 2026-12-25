@@ -536,6 +536,10 @@ type PlanCondition: dist/contract/explain.d.ts#PlanCondition
 type PlanStep: dist/contract/planner.d.ts#PlanStep
 type PlanStepName: dist/contract/planner.d.ts#PlanStepName
 type QueryExplanation: dist/contract/explain.d.ts#QueryExplanation
+ReadDifference: dist/contract/live/read-source.d.ts#ReadDifference
+ReadLiveSource: dist/contract/live/read-source.d.ts#ReadLiveSource
+ReadLiveSourceOptions: dist/contract/live/read-source.d.ts#ReadLiveSourceOptions
+ReadRow: dist/contract/live/read-source.d.ts#ReadRow
 RowProblem: dist/contract/refusal.d.ts#RowProblem
 STORE_FAULT_CODES: dist/contract/faults.d.ts#STORE_FAULT_CODES
 STREAM_BYTES: dist/contract/bucket.d.ts#STREAM_BYTES
@@ -607,6 +611,7 @@ pollStrategy: dist/contract/live/reader.d.ts#pollStrategy
 prepareDocumentQuery: dist/document/query.d.ts#prepareDocumentQuery
 readLiveMessage: dist/contract/live/format.d.ts#readLiveMessage
 readLiveQuery: dist/contract/live/reader.d.ts#readLiveQuery
+readLiveSource: dist/contract/live/read-source.d.ts#readLiveSource
 refusedWrite: dist/contract/refusal.d.ts#refusedWrite
 rowsOfDocument: dist/document/table-rows.d.ts#rowsOfDocument
 storeFaultCode: dist/contract/faults.d.ts#storeFaultCode
@@ -3097,6 +3102,27 @@ export interface LiveQueryProceduresOptions {
 
 ### dist/contract/live/procedures.d.ts#liveQueryProcedures
 export declare function liveQueryProcedures(options: LiveQueryProceduresOptions): AnyProcedure[];
+
+### dist/contract/live/read-source.d.ts#ReadDifference
+export interface ReadDifference {
+    readonly changed: readonly ReadRow[];
+    readonly left: readonly string[];
+}
+
+### dist/contract/live/read-source.d.ts#ReadLiveSource
+export interface ReadLiveSource extends LiveSource {
+    take(read: readonly ReadRow[]): ReadDifference;
+    rows(): LiveRow[];
+}
+
+### dist/contract/live/read-source.d.ts#ReadLiveSourceOptions
+export type ReadLiveSourceOptions = Omit<MemoryLiveSourceOptions, "admits">;
+
+### dist/contract/live/read-source.d.ts#ReadRow
+export type ReadRow = Pick<LiveRow, "id" | "values">;
+
+### dist/contract/live/read-source.d.ts#readLiveSource
+export declare function readLiveSource(options?: ReadLiveSourceOptions): ReadLiveSource;
 
 ### dist/contract/live/reader.d.ts#LIVE_STRATEGIES
 export declare const LIVE_STRATEGIES: readonly ["local", "websocket", "http-stream", "long-poll", "poll"];
