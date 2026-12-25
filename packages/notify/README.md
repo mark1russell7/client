@@ -7,6 +7,7 @@ Push notifications through ntfy (the public server or your own) and through Push
 - With ntfy, each phone that subscribes to the topic gets the message.
 - With Pushover, each device of the user gets the message. An emergency message repeats until the user acknowledges it.
 - With Twilio, a phone gets a text message or a voice call. A call can tell a person from an answering machine.
+- With web push, a browser gets a notification, also when the page is closed.
 - With a webhook, a server of your choice gets a signed JSON request in the form of Standard Webhooks.
 
 ## Install
@@ -362,3 +363,39 @@ const check = await verifyWebhook({ headers: request.headers, body: text }, [par
 - `network` and `timeout` have no answer. The time limit is 15 seconds.
 
 Each send of one message keeps its id, thus the receiver drops a second copy. A secret is a key: do not log it.
+
+## Web push
+
+A web push goes to a browser through the push service of its maker, with no account and no app. Two entries have the two halves. They register no procedures.
+
+- `@procedures/notify/web-push` is for the server: the encryption (RFC 8291), the signature (RFC 8292) and the send (RFC 8030), with `node:crypto` and no other package.
+- `@procedures/notify/web-push-page` is for the page: the support of the browser, and the start and the stop of its notifications. The service worker is a file of the page.
+
+```ts
+import { newPushKeys, sendWebPush } from "@procedures/notify/web-push";
+
+// Make the keys one time, and keep the private key as a secret. A new key pair ends each subscription.
+const keys = newPushKeys();
+
+const sent = await sendWebPush(fetch, { subscription, data: JSON.stringify({ title: "Build done" }), ttlMs: 3_600_000, urgency: "high" }, { keys, subject: "mailto:operator@example.com" });
+if (!sent.ok && sent.kind === "gone") await forget(subscription);
+```
+
+```ts
+import { createPagePush } from "@procedures/notify/web-push-page";
+
+const push = createPagePush({ browser: window, server, worker: { url: "/push-worker.js", scope: "/" } });
+button.onclick = () => push.on(Notification.requestPermission());
+```
+
+- A message has 3993 bytes at most (`PUSH_PLAINTEXT_MAX`).
+- The endpoint of a subscription is a secret. The errors and the spans of a send do not hold it.
+- Each send is a client span `web push send` with the host of the push service, the status and the kind of a failure.
+
+| Kind | Cause | What to do |
+| --- | --- | --- |
+| `gone` | 404 or 410 | Delete the subscription. |
+| `auth` | 401 or 403 | Compare the key of the sender with the key of the subscription. |
+| `too-large` | 413 | Send less text. |
+| `throttled`, `server`, `network`, `timeout` | 429, 5xx or no answer | Send again after `retryAfterMs`. |
+| `refused` | A different status | Correct the request. The same message fails again. |
