@@ -1,6 +1,6 @@
 /**
  * The property of the writes of the SQL layer: a random batch has the same outcome, the same rows and the same end of the feed on SQLite
- * and on a different SQL store. A batch can write a link before its row, delete a row before its links, and break a rule. The
+ * and on a different SQL store. When the core holds the links of the store, the memory store takes the place of SQLite. A batch can write a link before its row, delete a row before its links, and break a rule. The
  * seeds come from `rigor-generators`. The tests of the layer and the tests with a server use it.
  */
 
@@ -8,6 +8,7 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { expect } from "vitest";
 import { openDatastore, type DatastoreRow, type DatastoreWrite, type StoreAdapter, type StoreChange } from "../src/contract/index.js";
+import { memoryAdapter } from "../src/memory/index.js";
 import { sqliteAdapter } from "../src/sqlite/index.js";
 import { CONTRACT_CATALOG, row } from "../src/testing/fixtures.js";
 
@@ -85,14 +86,19 @@ const EMPTY: DatastoreWrite[] = ["tasks", "notes", "badges", "members", "people"
 export interface BatchOptions {
   /** The store of the test. It has the catalog of the contract tests, and no row. The caller closes it. */
   readonly adapter: StoreAdapter;
-  /** `commit`: the store checks the links at the commit, so each answer is equal. `write`: it checks them at each write. */
-  readonly checkedAt: "commit" | "write";
+  /**
+   * - `commit`: the store checks the links at the commit, so each answer is equal to the answer of SQLite.
+   * - `write`: the store checks the links at each write, so it refuses some batches.
+   * - `core`: the core holds the links, and it reads the rows after the batch. A row that a batch removes and makes again keeps the
+   *   rows that point to it, and SQLite removes them. Thus each answer is equal to the answer of the memory store.
+   */
+  readonly checkedAt: "commit" | "write" | "core";
   readonly runs: number;
 }
 
-/** This function compares a store with SQLite for random batches. */
+/** This function compares a store with SQLite for random batches, or with the memory store when the core holds the links. */
 export async function checkBatches({ adapter, checkedAt, runs }: BatchOptions): Promise<void> {
-  const stores = [sqliteAdapter({ catalog: CONTRACT_CATALOG }), adapter].map((one) => {
+  const stores = [checkedAt === "core" ? memoryAdapter() : sqliteAdapter({ catalog: CONTRACT_CATALOG }), adapter].map((one) => {
     const told: StoreChange[] = [];
     // A store with no feed gives no changes, and the test compares the rows only.
     const stop = one.observe?.((changes) => told.push(...changes));
@@ -118,11 +124,11 @@ export async function checkBatches({ adapter, checkedAt, runs }: BatchOptions): 
           const [first, second] = await answers(batch);
           // The two stores are different after such a refusal, so the case ends.
           if (isHard && second!.outcome === "BAD_ROWS" && first!.outcome !== "BAD_ROWS") return;
-          if (checkedAt === "commit") expect({ outcome: second!.outcome, rows: second!.rows }).toEqual({ outcome: first!.outcome, rows: first!.rows });
+          if (checkedAt !== "write") expect({ outcome: second!.outcome, rows: second!.rows }).toEqual({ outcome: first!.outcome, rows: first!.rows });
           const after: Copy = first!.rows.map((rows) => new Map(rows.map((one) => [one.id, one])));
           expect({ outcome: outcomeOf(batch, second!.outcome), rows: second!.rows.map((rows) => new Map(rows.map((one) => [one.id, one]))) }).toEqual({ outcome: outcomeOf(batch, first!.outcome), rows: after });
           // The order of the changes can differ, but a listener gets the rows of the store in each one.
-          expect(afterChanges(before, first!.told), "the feed of SQLite").toEqual(after);
+          expect(afterChanges(before, first!.told), "the feed of the reference").toEqual(after);
           if (adapter.observe !== undefined) expect(afterChanges(before, second!.told), "the feed of the store").toEqual(after);
           before = after;
         }

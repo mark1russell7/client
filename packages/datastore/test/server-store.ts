@@ -9,7 +9,7 @@ import { openDatastore, type DatastoreRow, type StoreAdapter } from "../src/cont
 import { memoryAdapter } from "../src/memory/index.js";
 import { CONTRACT_CATALOG, row } from "../src/testing/fixtures.js";
 import { tableContender } from "../src/testing/index.js";
-import { checkBatches } from "./batches.js";
+import { checkBatches, type BatchOptions } from "./batches.js";
 import { checkMigrationCuts } from "./migration-cuts.js";
 import { CORPUS_ROWS, corpusResults } from "./query-corpus.js";
 import { itAgreesWithTheReference } from "./server-differential.js";
@@ -23,7 +23,7 @@ export interface ServerStoreOptions {
   readonly place: () => string;
   /** This function opens an adapter on a place. Two adapters on one place are two programs. */
   readonly open: (catalog: Catalog, place: string) => Promise<StoreAdapter>;
-  readonly checkedAt: "commit" | "write";
+  readonly checkedAt: BatchOptions["checkedAt"];
 }
 
 /** This function adds the tests of an SQL store with a server. */
@@ -49,7 +49,7 @@ export function describeServerStore(name: string, { live, place, open, checkedAt
 
     itAgreesWithTheReference(tableContender(name, (catalog) => open(catalog, place())));
 
-    it("does random batches as SQLite does them", { timeout: 120_000 }, () => withAdapter(CONTRACT_CATALOG, (adapter) => checkBatches({ adapter, checkedAt, runs: 40 })));
+    it(`does random batches as ${checkedAt === "core" ? "the memory store" : "SQLite"} does them`, { timeout: 120_000 }, () => withAdapter(CONTRACT_CATALOG, (adapter) => checkBatches({ adapter, checkedAt, runs: 40 })));
 
     it.each(TYPE_CHANGES)("gives each cell its new form from %s to %s", (from, to, values) => withAdapter(typedCatalog(from), (adapter) => checkTypeChange(adapter, from, to, values)));
 

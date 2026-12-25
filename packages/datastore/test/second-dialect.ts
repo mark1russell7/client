@@ -1,10 +1,11 @@
 /**
- * Two more dialects for the tests of the SQL layer, and a pool of one connection for them. SQLite is the engine, but each record
+ * Three more dialects for the tests of the SQL layer, and a pool of one connection for them. SQLite is the engine, but each record
  * differs from the dialect of SQLite in the quotes, the marks, the types, the short names, the place of a row, the frames
  * and the way to change a type. The layer has no line for them.
  *
  * - `late`: the engine checks a foreign key at the commit, as Postgres does.
  * - `early`: the engine checks a foreign key at each write, and the rows of a batch come first, as in MySQL.
+ * - `core`: the engine has no foreign key and no unique index, so the core holds the links and the unique values, as in DuckDB.
  */
 
 import { openDatabase } from "@mark1russell7/sqlite";
@@ -19,8 +20,11 @@ const FAULTS: ReadonlyMap<unknown, SqlFault> = new Map([[787, "link"], [2067, "u
 const FRAME: SqlFrame = { begin: [define("BEGIN IMMEDIATE")], end: [define("COMMIT")], fail: [define("ROLLBACK")] };
 const same = (sql: string): string => sql;
 
+/** The ways to check the foreign keys. */
+export type SecondKeys = "late" | "early" | "core";
+
 /** This function gives the dialect of a way to check the foreign keys. */
-export const secondDialect = (keys: "late" | "early"): SqlDialect => ({
+export const secondDialect = (keys: SecondKeys): SqlDialect => ({
   system: `other_sql.${keys}`,
   quote: "`",
   mark: (index) => `?${index}`,
@@ -36,9 +40,9 @@ export const secondDialect = (keys: "late" | "early"): SqlDialect => ({
   tableOptions: "",
   nameBytes: 59,
   parameters: 3,
-  references: { form: "constraint", suffix: keys === "late" ? " DEFERRABLE INITIALLY DEFERRED" : "", checkedAt: keys === "late" ? "commit" : "write" },
+  references: { form: keys === "core" ? "none" : "constraint", suffix: keys === "late" ? " DEFERRABLE INITIALLY DEFERRED" : "", checkedAt: keys === "early" ? "write" : "commit" },
   uniquePart: same,
-  upsert: keys === "late" ? "conflict" : "row-first",
+  upsert: keys === "early" ? "row-first" : "conflict",
   retype: "new-column",
   dropIndex: (_table, index) => `DROP INDEX \`${index}\``,
   dropKey: "CONSTRAINT",
@@ -148,18 +152,22 @@ export function onePool(): OnePool {
   };
 }
 
-/** The capability list of an adapter of the two dialects. */
-export const SECOND_CAPABILITIES: CapabilityList = sqlCapabilities({
+const WORDS = {
   product: "The other store",
   values: "The core checks each value.",
-  keys: "The engine checks it.",
   container: "The adapter makes a table.",
   type: "The adapter fills a second column.",
   feed: contractLine("store", "The adapter tells each commit of its process."),
-});
+};
+
+/** The capability list of an adapter of the dialects with a foreign key. */
+export const SECOND_CAPABILITIES: CapabilityList = sqlCapabilities({ ...WORDS, keys: "The engine checks it." });
+
+/** The capability list of an adapter of the dialect with no foreign key. */
+const CORE_CAPABILITIES: CapabilityList = sqlCapabilities(WORDS);
 
 /** This function makes an adapter of a dialect of this file. */
-export function secondAdapter(catalog: Catalog, keys: "late" | "early", pool: OnePool = onePool(), isOwner = true): Promise<StoreAdapter> {
+export function secondAdapter(catalog: Catalog, keys: SecondKeys, pool: OnePool = onePool(), isOwner = true): Promise<StoreAdapter> {
   const dialect = secondDialect(keys);
-  return openSqlAdapter({ dialect, catalog, capabilities: SECOND_CAPABILITIES, driver: { ...serverDriver(dialect, pool.connect), close: async () => void (isOwner && pool.db.close()) } });
+  return openSqlAdapter({ dialect, catalog, capabilities: keys === "core" ? CORE_CAPABILITIES : SECOND_CAPABILITIES, driver: { ...serverDriver(dialect, pool.connect), close: async () => void (isOwner && pool.db.close()) } });
 }
