@@ -2,7 +2,7 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { childBody, childCreateArgs, childrenOf, moveBaseArgs, openPrListArgs, parentLine, parentOf, parseOpenPrs, parseParent, retargetPlan, STACK_READ_LIMIT, stackDepth, stackLines, stackTrees, type StackRow } from "./stack.js";
+import { childBody, childCreateArgs, childrenOf, commandText, moveBaseArgs, openPrListArgs, parentLine, parentOf, parseOpenPrs, parseParent, retargetPlan, STACK_READ_LIMIT, stackDepth, stackLines, stackTrees, type StackRow } from "./stack.js";
 
 const row = (number: number, headRefName: string, baseRefName = "main", extra: Partial<StackRow> = {}): StackRow => ({ number, headRefName, baseRefName, title: `t${number}`, isDraft: false, isCrossRepository: false, ...extra });
 // 902 and 907 are stacked on 901, and 903 is stacked on 902.
@@ -20,6 +20,10 @@ describe("the stacks of the open PRs", () => {
       "  o/r#907 kit-two -> serves t907",
     ]);
     expect(stackLines([{ row: row(5, "a", "main", { isDraft: true, title: "" }), children: [] }])).toEqual(["#5 a -> main (draft)"]);
+  });
+
+  it("gives a command as one line for a person", () => {
+    expect(commandText("git", ["rebase", "--onto", "origin/main", "abc", "kit"])).toBe("git rebase --onto origin/main abc kit");
   });
 
   it("does not take a PR from a fork as a parent, and finds the open PR of a branch", () => {

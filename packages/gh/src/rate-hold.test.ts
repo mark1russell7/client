@@ -1,5 +1,5 @@
 /** The hold of the reads for a rate limit: one wait for all the reads, and an end to the waits. The clock of the test does not wait. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { rateHold, refusedForRate } from "./rate-hold.js";
 import type { RestReply } from "./rest.js";
 
@@ -45,6 +45,21 @@ describe("rateHold", () => {
     expect(source.count()).toBe(2);
     expect(pauses).toEqual([30_000]);
     expect(lines).toEqual(["github: the rate limit refused a read (HTTP 429). The reads wait 30 s."]);
+  });
+
+  it("waits on the clock of the process when the caller gives no clock", async () => {
+    vi.useFakeTimers();
+    try {
+      const source = answers(REFUSED, OK);
+      const reply = rateHold()(source.read);
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(source.count()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(await reply).toBe(OK);
+      expect(source.count()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("makes one wait for the reads that the same refusal stopped", async () => {

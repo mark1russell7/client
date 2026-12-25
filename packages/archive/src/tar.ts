@@ -18,7 +18,6 @@ import { ArchiveError } from "./errors.js";
 
 /** An error of node-tar as an `ArchiveError`. */
 function archiveErrorOf(error: unknown): ArchiveError {
-  if (error instanceof ArchiveError) return error;
   const message = error instanceof Error ? error.message : String(error);
   return new ArchiveError("BAD_ARCHIVE", `The tar archive is damaged: ${message}`);
 }
