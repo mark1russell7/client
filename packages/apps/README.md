@@ -60,7 +60,7 @@ for (const [name, value] of Object.entries(themeTokens(manifest.theme, TOKENS_OF
 
 ## The next steps and the visuals
 
-- `nextSteps(manifest, workflows)` gives two or three changes that a person can ask an agent for. The gaps of the app come first, for example a table with no view. It calls no model.
+- `nextSteps(manifest, workflows)` gives two or three changes that a person can ask an agent for. The gaps of the app come first, for example a table with no view. It calls no model. The procedure `apps.nextSteps` is its call form.
 - `appVisuals(href)` of `@procedures/apps/visuals` gives the bar chart, the line chart and the table as records of the catalog of `@mark1russell7/splay`. `href` is the address of the module of the host that mounts them: a path under `/shared/`. Splay refuses each other path.
 
 ## Powers
@@ -320,6 +320,7 @@ The generated manifests have texts with lone surrogates. These texts are valid J
 | `apps.checkNeeds` | `{ needs, saved? }` | `{ ok, least, extra, message? }` |
 | `apps.diff` | `{ before, after }` | `{ ok, changes, problems }`: the pointer of a problem starts with `/before` or `/after` |
 | `apps.applyChanges` | `{ manifest, changes }` | `{ ok, manifest, problems }`: the manifest is `null` when a change does not fit, or when the result is too large. One call takes 1000 changes at most. |
+| `apps.nextSteps` | `{ manifest, workflows? }` | `{ ok, steps, problems }`: two or three steps, each with the words of its button and the ask for an agent |
 
 No procedure of this table writes. `apps.families` reads the registry of the host, and the others read nothing.
 
@@ -427,7 +428,7 @@ Each call of the store of the engine is a child span `apps.store`, with the name
 
 The counter `apps.check.problems` counts the problems of each code. The counter `apps.artifact.gaps` counts the gaps of each code. The counter `apps.needs.extra` counts the extra needs of each kind.
 
-For `apps.diff` and `apps.applyChanges`, the problem code is `manifest` for each problem of a manifest, so one refused manifest can add more than 1. The code is `change` for the problem of the changes.
+For `apps.diff`, `apps.applyChanges` and `apps.nextSteps`, the problem code is `manifest` for each problem of a manifest, so one refused manifest can add more than 1. The code is `change` for the problem of the changes.
 
 No span, point or log record of these procedures holds a value of the manifest or of `artifact.json`. No signal has the id of a workspace or of a caller.
 

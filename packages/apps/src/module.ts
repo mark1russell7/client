@@ -9,6 +9,7 @@
  * - `apps.checkNeeds` gives the needs of a proposal of an agent that the saved app does not have, and the least needs.
  * - `apps.diff` gives the typed changes from one manifest to another (the entry `/changes`).
  * - `apps.applyChanges` applies typed changes to a manifest, or gives the problem of the first change that does not fit.
+ * - `apps.nextSteps` gives two or three changes that a person can ask an agent for, with no call of a model.
  *
  * Each procedure writes nothing. `apps.families` reads the registry of the call, and the others read nothing. Each call has a span, a duration and a count of problems, gaps or extra needs.
  */
@@ -34,6 +35,7 @@ import { AppsError } from "./errors.js";
 import { proceduresOfRights, rightsOfCall, servedFamilies, type ServedFamily } from "./families.js";
 import { APP_CHANGE_LIMIT, APP_LIST_LIMIT, sizeProblem } from "./size.js";
 import { checkNeeds, extraCount, type NeedsCheck } from "./needs.js";
+import { MAX_NEXT_STEPS, nextSteps, type NextStep } from "./next-steps.js";
 import { countExtraNeeds, countGaps, countProblems, observed } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest, AppNeeds, AppSource } from "./types.js";
 
@@ -193,6 +195,42 @@ const AppsApplyChangesOutputSchema = z.object({
   manifest: z.looseObject({ format: z.string() }).nullable().describe("The manifest after the changes, or null when a change does not fit"),
   problems: z.array(changeProblem).describe("The problem of the first change that does not fit, of the size of the changes or of their result, or of the manifest. The pointer starts with /changes or /manifest"),
 });
+
+const AppsNextStepsInputSchema = z.object({
+  manifest,
+  workflows: z
+    .array(z.object({ operation: z.string().describe("The name of the operation that the workflow gives"), title: z.string() }))
+    .max(APP_LIST_LIMIT)
+    .optional()
+    .describe("The saved workflows that the app can use"),
+});
+
+const AppsNextStepsOutputSchema = z.object({
+  ok: z.boolean().describe("True when the manifest has the form of app/1"),
+  steps: z
+    .array(z.object({ title: z.string().describe("The words of the button"), text: z.string().describe("The full ask for the agent") }))
+    .max(MAX_NEXT_STEPS)
+    .describe("The next steps, the gaps of the app first"),
+  problems: z.array(changeProblem).describe("The problems of the manifest. The pointer starts with /manifest"),
+});
+
+/** The input of `apps.nextSteps`. */
+export interface AppsNextStepsInput {
+  /** The manifest of `app/1`, as JSON. */
+  readonly manifest: unknown;
+  /** The saved workflows that the app can use. */
+  readonly workflows?: readonly { readonly operation: string; readonly title: string }[] | undefined;
+}
+
+/** The output of `apps.nextSteps`. */
+export interface AppsNextStepsOutput {
+  /** This value is true when the manifest has the form of `app/1`. */
+  readonly ok: boolean;
+  /** Two or three next steps, or none for a manifest with a problem. */
+  readonly steps: readonly NextStep[];
+  /** The problems of the manifest. The pointer starts with `/manifest`. */
+  readonly problems: readonly AppChangeProblem[];
+}
 
 /** The input of `apps.diff`. */
 export interface AppsDiffInput {
@@ -405,6 +443,18 @@ export function appsApplyChanges(input: AppsApplyChangesInput): Promise<AppsAppl
   });
 }
 
+/** The handler of `apps.nextSteps`. A manifest that `readAppDoc` refuses gives its problems, not an error. */
+export function appsNextSteps(input: AppsNextStepsInput): Promise<AppsNextStepsOutput> {
+  return observed("apps.nextSteps", (note) => {
+    const read = readAppDoc(input.manifest);
+    const problems = read.tag === "err" ? under("manifest", read.error) : [];
+    const steps = read.tag === "ok" ? nextSteps(read.value, input.workflows) : [];
+    note({ "apps.ok": problems.length === 0, "apps.problem.count": problems.length, "apps.step.count": steps.length });
+    countProblems("apps.nextSteps", problems.map(() => "manifest"));
+    return { ok: problems.length === 0, steps, problems };
+  });
+}
+
 // =============================================================================
 // Procedures
 // =============================================================================
@@ -529,6 +579,21 @@ const appsApplyChangesProcedure = createProcedure()
   .handler(async (input: AppsApplyChangesInput) => (await appsApplyChanges(input)) as unknown as z.infer<typeof AppsApplyChangesOutputSchema>)
   .build();
 
+const appsNextStepsProcedure = createProcedure()
+  .path(["apps", "nextSteps"])
+  .input(AppsNextStepsInputSchema)
+  .output(AppsNextStepsOutputSchema)
+  .meta({
+    description: "Give two or three changes that a person can ask an agent for after a change of an app: the gaps of the app first",
+    tags: ["apps", "manifest"],
+    args: ["manifest"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: AppsNextStepsInput) => (await appsNextSteps(input)) as unknown as z.infer<typeof AppsNextStepsOutputSchema>)
+  .build();
+
 export const appsModule: ProcedureModule = defineModule("@procedures/apps", [
   appsCheckProcedure,
   appsDescribeProcedure,
@@ -538,6 +603,7 @@ export const appsModule: ProcedureModule = defineModule("@procedures/apps", [
   appsCheckNeedsProcedure,
   appsDiffProcedure,
   appsApplyChangesProcedure,
+  appsNextStepsProcedure,
 ]);
 
 export default appsModule;
