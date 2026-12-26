@@ -72,6 +72,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
       "datastore.query.name",
       "datastore.query.expand",
       "datastore.explain",
+      "datastore.fault.list",
       "datastore.data.get",
       "datastore.data.list",
       "datastore.data.stream",

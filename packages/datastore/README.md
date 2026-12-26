@@ -15,6 +15,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./etcd` | An adapter that keeps keys in etcd. It operates in Node.js. |
 | `./events` | An adapter that gives an event log as tables. It reads the log of `@procedures/eventlog`, or an other log with the same form. |
 | `./eventlog` | A source of a live query over the durable log of `@procedures/eventlog`. A reader resumes after a restart of the host. |
+| `./faults` | The reasons for which a store does not answer, in words for a person. It operates in a browser. |
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./folder` | An adapter that keeps files in a folder of the host. It operates in Node.js, and it needs `@mark1russell7/backup`, `@mark1russell7/sqlite` and `@procedures/fs`. |
 | `./graph` | An adapter that keeps the tables of a catalog as a graph, and follows links many steps. Its store on SQLite operates in Node.js, and it needs `@mark1russell7/sqlite`. |
@@ -1448,6 +1449,23 @@ if (written.stopped) show(writtenText(written, `the document "${written.stopped.
 - `failureCode` gives the code of a failure for telemetry. It gives no text of a person.
 - `typeTables` gives the tables that a query reads from the containers. The procedure `datastore.catalog.tables` does the same.
 
+### A store that does not answer
+
+```ts
+import { storeReasonOf, StoreUnavailable } from "@procedures/datastore/faults";
+
+try {
+  await keys.set("a", 1, {});
+} catch (error) {
+  throw new StoreUnavailable(storeReasonOf(error, sqliteFault(error)?.kind), "nothing", { cause: error });
+}
+```
+
+- A reason is one word of `STORE_REASONS`, for example `busy`, `full` or `no-answer`. The words of a reason have no path, no secret and no text of an error.
+- `storeFaultText` tells the cause, the effect of the call and the next step. The effect is `read`, `nothing`, `unknown`, or the words of a call that stopped in the middle.
+- An error is retryable only when nothing changed and the fault goes away by itself. A client can then do the call again.
+- The procedure `datastore.fault.list` gives each reason with its words.
+
 ## A column of files
 
 A column of the type `file` holds files in its cells. The value of a cell is a list of 1 to 100 names of media documents of `@procedures/media`. A cell with no file is `null`. The datastore refuses each other value with `BAD_ROWS`.
@@ -1576,6 +1594,7 @@ Each run also has an arm with a planted delay. A gate that does not see the dela
 | `datastore.catalog.toText` | `{ language, catalog }` | It gives `{ ok, text, kept }`: the catalog as a text. |
 | `datastore.catalog.part` | `{ catalog, hidden }` | It gives `{ ok, catalog }`: the part of a catalog with no hidden container or field, or `{ ok, problems }`. |
 | `datastore.catalog.tables` | `{ catalog, hidden }` | It gives `{ ok, tables }`: the tables that a query reads from the containers of the other shapes, or `{ ok, problems }`. |
+| `datastore.fault.list` | `{ effect }` | It gives `{ reasons }`: each reason for which a store does not answer, its words, and if the same call can be done again. |
 | `datastore.document.toNames` | `{ catalog, hidden, container, document }` | It gives `{ ok, document }`: a stored document with the names of today. |
 | `datastore.document.toStored` | `{ catalog, hidden, container, document, current }` | It gives `{ ok, document }`: the document with its stored names. A name with no field gives `{ ok, problems }`, with a path. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
@@ -1700,7 +1719,7 @@ The span of `datastore.graphql.*` has the kind of the operation and its depth. I
 
 The span of `datastore.catalog.fromText` has the language of the text. It also has the count and the kinds of the changes, or the count of the problems.
 
-The span of `datastore.catalog.part` has the count of the containers of the part. The span of `datastore.catalog.tables` has the outcome and the count of the problems. The spans of `datastore.document.toNames` and `datastore.document.toStored` have the count of the problems.
+The span of `datastore.catalog.part` has the count of the containers of the part. The span of `datastore.fault.list` has the outcome. The span of `datastore.catalog.tables` has the outcome and the count of the problems. The spans of `datastore.document.toNames` and `datastore.document.toStored` have the count of the problems.
 
 The span of `datastore.store.drift` has the count of the differences. The span of `datastore.migration.run` has the outcome of the run, the count of its steps and the codes of its failures.
 
