@@ -69,7 +69,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
+    "@procedures/client": "workspace:^",
     "zod": "^4.6.5",
     "@mark1russell7/text": "^0.0.49"
   },

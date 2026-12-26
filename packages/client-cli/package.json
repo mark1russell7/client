@@ -72,9 +72,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@procedures/cli-kit": "workspace:*",
-    "@procedures/client": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/cli-kit": "workspace:^",
+    "@procedures/client": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

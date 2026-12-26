@@ -379,7 +379,8 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
     pkgJson["client"] = { procedures: "./dist/register.js" };
     pkgJson["dependencies"] = {
       ...((pkgJson["dependencies"] as Record<string, string> | undefined) ?? {}),
-      "@procedures/client": "workspace:*",
+      // The published range is a caret range, so an app that installs two packages can get one copy of the client.
+      "@procedures/client": "workspace:^",
       zod: "^4.6.5",
     };
 

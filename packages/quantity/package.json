@@ -70,8 +70,8 @@
   },
   "dependencies": {
     "@mark1russell7/quantity": "^0.4.8",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

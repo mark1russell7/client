@@ -78,8 +78,8 @@
     ]
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"
   },
   "homepage": "https://mark1russell7.github.io/client/",
