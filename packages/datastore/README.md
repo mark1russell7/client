@@ -28,6 +28,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./move` | The move from schema documents to a catalog, and back. |
 | `./mysql` | An adapter that keeps the tables of a catalog in one database of MySQL or MariaDB. The caller gives a pool of `mysql2`. |
 | `./postgres` | An adapter that keeps the tables of a catalog in one schema of Postgres, and the tables of each namespace in a schema of their own. The caller gives a pool of `pg`. |
+| `./query-text` | The plan of a query in words for a person. It operates in a browser. |
 | `./redis` | An adapter that keeps keys in Redis or Valkey. The caller gives the connection. |
 | `./s3` | An adapter that keeps files in a bucket with the S3 interface. It operates in Node.js, and it needs `@mark1russell7/backup` and `polite-crawler`. |
 | `./series` | An adapter that gives values over time as tables, for example the metrics of `@procedures/sink`. |
@@ -1415,6 +1416,19 @@ const saved = storedDocument(names, edited, stored);
 
 The procedures `datastore.catalog.part`, `datastore.document.toNames` and `datastore.document.toStored` do the same for a caller with no import.
 
+### The plan of a query in words
+
+```ts
+import { planText } from "@procedures/datastore/query-text";
+
+const { lines, read, whole } = planText(query, plan.steps, capabilities, { rowsOf });
+```
+
+- Each line has its words, the program that does it, and how. The reason comes from the capability list of the store.
+- `read` is the count of the rows that the query reads. The plan has it only when the caller gives each count.
+- `whole` names each table that the query reads with no filter and no link. A page can mark such a query.
+- The procedure `datastore.explain` has `lines` and `whole` in its answer.
+
 ## A column of files
 
 A column of the type `file` holds files in its cells. The value of a cell is a list of 1 to 100 names of media documents of `@procedures/media`. A cell with no file is `null`. The datastore refuses each other value with `BAD_ROWS`.
@@ -1553,7 +1567,7 @@ Each run also has an arm with a planted delay. A gate that does not see the dela
 | `datastore.data.patch` | `{ store, container, id, fields }` | It changes some fields, and gives `{ ok, record }` with the new record. |
 | `datastore.data.delete` | `{ store, container, id, expectedVersion }` | It removes one record, and gives `{ ok, changed }`. |
 | `datastore.data.transact` | `{ store, level, writes }` | It does all writes or none, and gives `{ ok, changed }` with one answer for each write. |
-| `datastore.explain` | `{ store, query }` | It gives `{ ok, system, columns, steps, conditions }`: the plan of a query. A step that no program does gives the code `NO_CAPABILITY`, the capability and the reason. |
+| `datastore.explain` | `{ store, query }` | It gives `{ ok, system, columns, steps, conditions, lines, whole }`: the plan of a query, also in words. A step that no program does gives the code `NO_CAPABILITY`, the capability and the reason. |
 | `datastore.file.list` | `{ store, table, row, column }` | It gives `{ ok, files, missing }`: the name, the type, the size and the state of each file of a cell. |
 | `datastore.file.read` | `{ store, table, row, column, document, offset, length }` | It gives `{ ok, type, size, offset, base64 }`: at most 4 MiB of a file of a cell. |
 | `datastore.feature.list` | `{ store }` | It gives `{ ok, features }`: the features of an SQL store as records. |

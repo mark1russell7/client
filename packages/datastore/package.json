@@ -162,6 +162,11 @@
       "import": "./dist/postgres/index.js",
       "default": "./dist/postgres/index.js"
     },
+    "./query-text": {
+      "types": "./dist/query-text/index.d.ts",
+      "import": "./dist/query-text/index.js",
+      "default": "./dist/query-text/index.js"
+    },
     "./redis": {
       "types": "./dist/redis/index.d.ts",
       "import": "./dist/redis/index.js",
@@ -330,6 +335,7 @@
       "./migrate",
       "./module",
       "./move",
+      "./query-text",
       "./register",
       "./series",
       "./source"

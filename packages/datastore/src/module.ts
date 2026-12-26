@@ -25,7 +25,7 @@
  *   a container of any shape. They open only the containers that the host gives with its option `dataOf`.
  * - `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` change the spelling of a saved query, over the
  *   catalog of a store. The logic is the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
- * - `datastore.explain` gives the plan of a query for a store of the host: the program that does each step. It reads no row.
+ * - `datastore.explain` gives the plan of a query for a store of the host: the program that does each step, and its words. It reads no row.
  * - `datastore.search` gives the best rows of an index of a store of the host: by words, or by the nearest vectors.
  * - `datastore.store.change` changes the definitions of an open store with typed changes.
  * - `datastore.feature.list` gives the features of an SQL store as records. `datastore.native.read` and `datastore.native.write` give a
@@ -49,7 +49,7 @@
  * Each host gives its stores to `createDatastoreModule`. The default module has no store.
  */
 
-import { bindQuery, expandQuery, nameQuery, type QueryCatalog } from "@mark1russell7/coeval/query";
+import { bindQuery, expandQuery, nameQuery, type QueryCatalog, type QueryDocument } from "@mark1russell7/coeval/query";
 import { createProcedure, defineModule, pathToKey, registerModules, PROCEDURE_REGISTRY, PURE_EFFECTS, type AnyProcedure, type Effects, type ProcedureContext, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
 import { base64Size } from "@procedures/media";
 import { catalogOfRows, changeText, readCatalog } from "./catalog/algebra.js";
@@ -79,6 +79,7 @@ import { graphqlSchemaOf, type GraphqlSchema } from "./graphql/schema.js";
 import { importChanges } from "./source/import.js";
 import { DATASTORE_ATTRIBUTES, observed, planAttributes, type CallReport } from "./telemetry.js";
 import type { Datastore } from "./contract/datastore.js";
+import { planText } from "./query-text/index.js";
 import {
   CapabilitiesInputSchema,
   CapabilitiesOutputSchema,
@@ -582,7 +583,9 @@ async function explainStore({ storeOf }: DatastoreHostOptions, { store: id, quer
   if (store?.catalog === undefined) return { ok: false, code: "NOT_FOUND" };
   try {
     const answer = explainQuery(query, store.catalog, store.capabilities, store.takesOf);
-    return answer.ok ? { ...answer, system: store.system } : answer;
+    if (!answer.ok) return answer;
+    const { lines, whole } = planText(query as unknown as QueryDocument, answer.steps, store.capabilities);
+    return { ...answer, system: store.system, lines, whole };
   } catch (error) {
     if (!(error instanceof DatastoreRefusal) || error.capability === undefined) throw error;
     return { ok: false, code: "NO_CAPABILITY", capability: error.capability, message: error.message };
