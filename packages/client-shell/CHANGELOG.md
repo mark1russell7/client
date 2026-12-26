@@ -1,5 +1,11 @@
 # @procedures/shell
 
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/client@0.76.6
+
 ## 0.76.5
 
 ### Patch Changes
