@@ -137,7 +137,11 @@ export async function checkBatches({ adapter, checkedAt, runs }: BatchOptions): 
             const sets = second!.rows.flatMap((rows, index) => rows.map((one): DatastoreWrite => ({ type: "set", table: TABLES[index]!, id: one.id, row: one })));
             const refusal = await stores[0]!.store.write([...EMPTY, ...sets]).then(() => undefined, String);
             expect(refusal, "the rows of the store break no rule of SQLite").toBeUndefined();
-            return;
+            // SQLite has the rows of the store now, so the next batch starts from the same rows on each store.
+            const taken: Copy = second!.rows.map((rows) => new Map(rows.map((one) => [one.id, one])));
+            if (adapter.observe !== undefined) expect(afterChanges(before, second!.told), "the feed of the store").toEqual(taken);
+            before = taken;
+            continue;
           }
           // The two stores are different after such a refusal, so the case ends.
           if (isHard && second!.outcome === "BAD_ROWS" && first!.outcome !== "BAD_ROWS") return;
@@ -154,6 +158,6 @@ export async function checkBatches({ adapter, checkedAt, runs }: BatchOptions): 
     );
   } finally {
     for (const { stop } of stores) stop?.();
-    await stores[0]!.store.close();
+    for (const { store } of stores.filter((_, index) => index !== 1)) await store.close();
   }
 }
