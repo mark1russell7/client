@@ -9,14 +9,17 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./blob` | The common part of the adapters that keep files, and the bridge from an upload to a file. It operates in Node.js, and it needs `@mark1russell7/backup`. |
 | `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
 | `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
+| `./define` | The part of a catalog that a reader sees, the names in a document, and the changes of a define form. It operates in a browser. |
 | `./definition-text` | The definitions of a catalog as a text in GraphQL, SQL or JSON Schema, and the typed changes of a new text. |
 | `./duckdb` | An adapter that keeps the tables of a catalog in a DuckDB database, and reads Parquet, CSV and JSON files as tables. The caller gives an instance of `@duckdb/node-api`. |
 | `./etcd` | An adapter that keeps keys in etcd. It operates in Node.js. |
 | `./events` | An adapter that gives an event log as tables. It reads the log of `@procedures/eventlog`, or an other log with the same form. |
 | `./eventlog` | A source of a live query over the durable log of `@procedures/eventlog`. A reader resumes after a restart of the host. |
+| `./faults` | The reasons for which a store does not answer, in words for a person. It operates in a browser. |
 | `./file-cell` | The client part of a file column: the upload after a drop, the read of a file, and the safe types of a view. It operates in a browser. |
 | `./folder` | An adapter that keeps files in a folder of the host. It operates in Node.js, and it needs `@mark1russell7/backup`, `@mark1russell7/sqlite` and `@procedures/fs`. |
 | `./graph` | An adapter that keeps the tables of a catalog as a graph, and follows links many steps. Its store on SQLite operates in Node.js, and it needs `@mark1russell7/sqlite`. |
+| `./frames` | The frames of the answers of a store: pages, large results, the bytes of a file, and the tables of the containers. It operates in a browser. |
 | `./graphql` | An adapter that gives a GraphQL service as tables, and the import of its schema. |
 | `./graphql-face` | The GraphQL schema of an open store for a caller, and the answer of a GraphQL request. |
 | `./import` | The definitions of a store that exists as catalog records, and the drift check. Its readers are `./import/sqlite` and `./import/mongo`, and they operate in Node.js. |
@@ -27,6 +30,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./move` | The move from schema documents to a catalog, and back. |
 | `./mysql` | An adapter that keeps the tables of a catalog in one database of MySQL or MariaDB. The caller gives a pool of `mysql2`. |
 | `./postgres` | An adapter that keeps the tables of a catalog in one schema of Postgres, and the tables of each namespace in a schema of their own. The caller gives a pool of `pg`. |
+| `./query-text` | The plan of a query in words for a person. It operates in a browser. |
 | `./redis` | An adapter that keeps keys in Redis or Valkey. The caller gives the connection. |
 | `./s3` | An adapter that keeps files in a bucket with the S3 interface. It operates in Node.js, and it needs `@mark1russell7/backup` and `polite-crawler`. |
 | `./series` | An adapter that gives values over time as tables, for example the metrics of `@procedures/sink`. |
@@ -34,6 +38,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./sql` | The SQL layer of the SQL adapters, for an adapter of a different SQL store. |
 | `./sqlite` | An adapter that keeps the tables and the keys of a catalog in one SQLite file. It operates in Node.js, and it needs `@mark1russell7/sqlite`. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
+| `./time` | The pages of an event log and of a series, with the newest entry first, and a log with only the events that a reader sees. It operates in a browser. |
 
 ## Install
 
@@ -380,6 +385,17 @@ Three settings of a container give its documents an end or an order.
 - A container with a `sizeLimit` or a `timeField` writes a document one time. It has no delete of one document. It gets the setting when it is made.
 - A container with a `timeField` has no key and no index of the words.
 - A stricter change reads the documents of its container, 10,000 at most. The answer names each document that breaks the new rule.
+
+### Documents over keys
+
+An adapter with keys and no documents can give documents with `keyDocuments` of `./contract`. Each document is the JSON value of a key. It has the version and the time limit of the key.
+
+```ts
+import { KEY_DOCUMENT_LINES, keyDocuments } from "@procedures/datastore/contract";
+
+const keys = sqliteAdapter({ catalog, path });
+const adapter = { ...keys, capabilities: { ...keys.capabilities, ...KEY_DOCUMENT_LINES }, documents: (container) => keyDocuments(keys.keySpace(container)) };
+```
 
 ### A query of documents
 
@@ -1389,6 +1405,96 @@ A plan changes nothing. It has the typed changes, their words, their undo and th
 - SQL has no statement for the order of the columns.
 - A text has at most 100000 characters, and a plan has at most 2000 changes.
 
+## A page over a store
+
+The entries of this part are for a page that shows a store, and for the host of that page. They have plain functions with no `node:` import, no schema and no adapter. A test holds the packages and the size of each entry.
+
+### The definitions
+
+```ts
+import { namedDocument, readablePart, storedDocument } from "@procedures/datastore/define";
+
+const part = readablePart(catalog, (container, field) => canRead(container, field));
+const names = { catalog, part, container: customers.id };
+const shown = namedDocument(names, stored);
+const saved = storedDocument(names, edited, stored);
+```
+
+- `readablePart` gives the live records that the test accepts. No record of the part names a hidden record. For example, a view, a formula, a key or a relation that reads a hidden field is not in the part.
+- The part of a correct catalog is a correct catalog.
+- `namedDocument` gives a stored document with the names of today. A dropped field and a hidden field are not in it. A value with no field keeps its stored name, and only a reader of each field of its level sees it.
+- `storedDocument` gives the stored names again. Each value of the current document that the reader does not see stays. A name with no field is a problem, with its path.
+- `problemText` gives the problems of a store in the names of today. It does not name a hidden field.
+- `readChanges` reads the changes of a define form, and removes the stamp of the caller. `changedRecords` gives the records that a change made or changed.
+- `plainContainers` gives each container that is not a table in the form of a table, for example for a list of rights.
+
+The procedures `datastore.catalog.part`, `datastore.document.toNames` and `datastore.document.toStored` do the same for a caller with no import.
+
+### The plan of a query in words
+
+```ts
+import { planText } from "@procedures/datastore/query-text";
+
+const { lines, read, whole } = planText(query, plan.steps, capabilities, { rowsOf });
+```
+
+- Each line has its words, the program that does it, and how. The reason comes from the capability list of the store.
+- `read` is the count of the rows that the query reads. The plan has it only when the caller gives each count.
+- `whole` names each table that the query reads with no filter and no link. A page can mark such a query.
+- The procedure `datastore.explain` has `lines` and `whole` in its answer.
+
+### The frames of an answer
+
+```ts
+import { cappedQuery, cutPage, writeEach, writtenText } from "@procedures/datastore/frames";
+
+const page = cutPage(await documents.list({ limit: 51, after }), 50, ({ id }) => id);
+const answer = await cappedQuery((asked) => store.query(asked), query, 1000);
+const written = await writeEach(entries, ({ id, value }) => documents.set(id, value));
+if (written.stopped) show(writtenText(written, `the document "${written.stopped.entry.id}"`));
+```
+
+- `cutPage` cuts one page, and `next` tells that there is more. The read has one more item than the page.
+- `cappedQuery` refuses the result of a query with no limit when it has too many rows. Thus a cut result does not look like a full one.
+- `writeEach` writes entries one after the other. A failure gives the count of the entries that the store has, and `writtenText` tells it in words.
+- `entryFault` and `fileBytes` examine an entry and the base64 text of a file before the first write. `changedFields` gives the fields that a save changes.
+- `failureCode` gives the code of a failure for telemetry. It gives no text of a person.
+- `typeTables` gives the tables that a query reads from the containers. The procedure `datastore.catalog.tables` does the same.
+
+### A store that does not answer
+
+```ts
+import { storeReasonOf, StoreUnavailable } from "@procedures/datastore/faults";
+
+try {
+  await keys.set("a", 1, {});
+} catch (error) {
+  throw new StoreUnavailable(storeReasonOf(error, sqliteFault(error)?.kind), "nothing", { cause: error });
+}
+```
+
+- A reason is one word of `STORE_REASONS`, for example `busy`, `full` or `no-answer`. The words of a reason have no path, no secret and no text of an error.
+- `storeFaultText` tells the cause, the effect of the call and the next step. The effect is `read`, `nothing`, `unknown`, or the words of a call that stopped in the middle.
+- An error is retryable only when nothing changed and the fault goes away by itself. A client can then do the call again.
+- The procedure `datastore.fault.list` gives each reason with its words.
+
+### Entries with a time
+
+```ts
+import { cutEventLog, keptFor, newestEvents, pointsPage, seriesInWindow } from "@procedures/datastore/time";
+
+const page = await pointsPage(sinkPoints, { series: "http.server.duration", limit: 50, after });
+const source = cutEventLog(log, { types, sees: (event) => canRead(event), mostPages: 100 });
+const shapes = keptFor<WindowSeries>(60_000);
+const { series, isWhole } = await shapes.read(() => seriesInWindow({ names, points }, { since: Date.now() - DAY }));
+```
+
+- `pointsPage` gives the points of a series in pages, also when more than one point has the same time. An id that the store no longer has gives the reason `gone`.
+- `newestEvents` gives the newest events of a log in pages.
+- `cutEventLog` gives a log with only the events that a reader sees. It reads on when a page has hidden events, so a query does not end too early. It refuses the positions of the readers, because they tell the count of the hidden events.
+- `seriesInWindow` gives the series with a value in a window, for `seriesDraft`. When `isWhole` is false, the window can have more series. `keptFor` keeps an answer for a short time, and it does not keep a failed read.
+- `eventTypeOf` reads an entry of a catalog of event types for `eventLogDraft`. `secondsLeft` gives the time limit of a write that keeps the end of a record.
+
 ## A column of files
 
 A column of the type `file` holds files in its cells. The value of a cell is a list of 1 to 100 names of media documents of `@procedures/media`. A cell with no file is `null`. The datastore refuses each other value with `BAD_ROWS`.
@@ -1515,6 +1621,11 @@ Each run also has an arm with a planted delay. A gate that does not see the dela
 | `datastore.catalog.fromGraphql` | `{ catalog, name, introspection }` | It gives `{ ok, changes, counts }`: the typed changes that put the schema of a GraphQL service into the catalog. The caller asks the service, and it applies the changes. |
 | `datastore.catalog.fromText` | `{ language, text, catalog }` | It gives `{ ok, changes, words, undo, needs, catalog }`: the plan of a text. A wrong text gives `{ ok, problems }`, with a line and a column. |
 | `datastore.catalog.toText` | `{ language, catalog }` | It gives `{ ok, text, kept }`: the catalog as a text. |
+| `datastore.catalog.part` | `{ catalog, hidden }` | It gives `{ ok, catalog }`: the part of a catalog with no hidden container or field, or `{ ok, problems }`. |
+| `datastore.catalog.tables` | `{ catalog, hidden }` | It gives `{ ok, tables }`: the tables that a query reads from the containers of the other shapes, or `{ ok, problems }`. |
+| `datastore.fault.list` | `{ effect }` | It gives `{ reasons }`: each reason for which a store does not answer, its words, and if the same call can be done again. |
+| `datastore.document.toNames` | `{ catalog, hidden, container, document }` | It gives `{ ok, document }`: a stored document with the names of today. |
+| `datastore.document.toStored` | `{ catalog, hidden, container, document, current }` | It gives `{ ok, document }`: the document with its stored names. A name with no field gives `{ ok, problems }`, with a path. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
 | `datastore.data.get` | `{ store, container, id }` | It gives `{ ok, record }`. An answer with no `record` tells that the id is not there. |
 | `datastore.data.list` | `{ store, container, prefix, after, limit }` | It gives `{ ok, records }`: a page in the order of the ids. |
@@ -1524,7 +1635,7 @@ Each run also has an arm with a planted delay. A gate that does not see the dela
 | `datastore.data.patch` | `{ store, container, id, fields }` | It changes some fields, and gives `{ ok, record }` with the new record. |
 | `datastore.data.delete` | `{ store, container, id, expectedVersion }` | It removes one record, and gives `{ ok, changed }`. |
 | `datastore.data.transact` | `{ store, level, writes }` | It does all writes or none, and gives `{ ok, changed }` with one answer for each write. |
-| `datastore.explain` | `{ store, query }` | It gives `{ ok, system, columns, steps, conditions }`: the plan of a query. A step that no program does gives the code `NO_CAPABILITY`, the capability and the reason. |
+| `datastore.explain` | `{ store, query }` | It gives `{ ok, system, columns, steps, conditions, lines, whole }`: the plan of a query, also in words. A step that no program does gives the code `NO_CAPABILITY`, the capability and the reason. |
 | `datastore.file.list` | `{ store, table, row, column }` | It gives `{ ok, files, missing }`: the name, the type, the size and the state of each file of a cell. |
 | `datastore.file.read` | `{ store, table, row, column, document, offset, length }` | It gives `{ ok, type, size, offset, base64 }`: at most 4 MiB of a file of a cell. |
 | `datastore.feature.list` | `{ store }` | It gives `{ ok, features }`: the features of an SQL store as records. |
@@ -1636,6 +1747,8 @@ The span of `datastore.data.*` has the count of the records that it gives or cha
 The span of `datastore.graphql.*` has the kind of the operation and its depth. It also has the count of the rows that it read, and the codes of its errors.
 
 The span of `datastore.catalog.fromText` has the language of the text. It also has the count and the kinds of the changes, or the count of the problems.
+
+The span of `datastore.catalog.part` has the count of the containers of the part. The span of `datastore.fault.list` has the outcome. The span of `datastore.catalog.tables` has the outcome and the count of the problems. The spans of `datastore.document.toNames` and `datastore.document.toStored` have the count of the problems.
 
 The span of `datastore.store.drift` has the count of the differences. The span of `datastore.migration.run` has the outcome of the run, the count of its steps and the codes of its failures.
 
