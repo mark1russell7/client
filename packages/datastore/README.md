@@ -38,6 +38,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./sql` | The SQL layer of the SQL adapters, for an adapter of a different SQL store. |
 | `./sqlite` | An adapter that keeps the tables and the keys of a catalog in one SQLite file. It operates in Node.js, and it needs `@mark1russell7/sqlite`. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
+| `./time` | The pages of an event log and of a series, with the newest entry first, and a log with only the events that a reader sees. It operates in a browser. |
 
 ## Install
 
@@ -384,6 +385,17 @@ Three settings of a container give its documents an end or an order.
 - A container with a `sizeLimit` or a `timeField` writes a document one time. It has no delete of one document. It gets the setting when it is made.
 - A container with a `timeField` has no key and no index of the words.
 - A stricter change reads the documents of its container, 10,000 at most. The answer names each document that breaks the new rule.
+
+### Documents over keys
+
+An adapter with keys and no documents can give documents with `keyDocuments` of `./contract`. Each document is the JSON value of a key. It has the version and the time limit of the key.
+
+```ts
+import { KEY_DOCUMENT_LINES, keyDocuments } from "@procedures/datastore/contract";
+
+const keys = sqliteAdapter({ catalog, path });
+const adapter = { ...keys, capabilities: { ...keys.capabilities, ...KEY_DOCUMENT_LINES }, documents: (container) => keyDocuments(keys.keySpace(container)) };
+```
 
 ### A query of documents
 
@@ -1465,6 +1477,23 @@ try {
 - `storeFaultText` tells the cause, the effect of the call and the next step. The effect is `read`, `nothing`, `unknown`, or the words of a call that stopped in the middle.
 - An error is retryable only when nothing changed and the fault goes away by itself. A client can then do the call again.
 - The procedure `datastore.fault.list` gives each reason with its words.
+
+### Entries with a time
+
+```ts
+import { cutEventLog, keptFor, newestEvents, pointsPage, seriesInWindow } from "@procedures/datastore/time";
+
+const page = await pointsPage(sinkPoints, { series: "http.server.duration", limit: 50, after });
+const source = cutEventLog(log, { types, sees: (event) => canRead(event), mostPages: 100 });
+const shapes = keptFor<readonly SeriesType[]>(60_000);
+const series = await shapes.read(() => seriesInWindow({ names, points }, { since: Date.now() - DAY }));
+```
+
+- `pointsPage` gives the points of a series in pages, also when more than one point has the same time. An id that the store no longer has gives the reason `gone`.
+- `newestEvents` gives the newest events of a log in pages.
+- `cutEventLog` gives a log with only the events that a reader sees. It reads on when a page has hidden events, so a query does not end too early. It refuses the positions of the readers, because they tell the count of the hidden events.
+- `seriesInWindow` gives the series with a value in a window, for `seriesDraft`. `keptFor` keeps an answer for a short time, and it does not keep a failed read.
+- `eventTypeOf` reads an entry of a catalog of event types for `eventLogDraft`. `secondsLeft` gives the time limit of a write that keeps the end of a record.
 
 ## A column of files
 
