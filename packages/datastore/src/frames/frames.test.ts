@@ -139,6 +139,12 @@ describe("the writes of entries", () => {
     expect(changedFields(fields, undefined, before)).toEqual([{ stored: "a" }, { stored: "b" }, { stored: "c" }]);
     expect(changedFields(fields, before, before)).toEqual([]);
   });
+
+  it("reads only the own fields of a document", () => {
+    const fields = [{ stored: "constructor" }];
+    expect(changedFields(fields, undefined, {})).toEqual([]);
+    expect(changedFields(fields, {}, { constructor: "Ada" })).toEqual(fields);
+  });
 });
 
 describe("typeTables", () => {

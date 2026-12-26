@@ -72,6 +72,6 @@ export function entryFault(shape: Shape, entry: EntryValue, isKnown: boolean): E
 /** This function gives the fields whose value is different in two stored documents, for example to test the right to write each one. */
 export function changedFields<F extends { readonly stored: string }>(fields: readonly F[], before: unknown, after: unknown): readonly F[] {
   // A field that is not there is different from a field with the value null
-  const textOf = (document: unknown, stored: string): string => (isRecord(document) && document[stored] !== undefined ? canonicalJson(document[stored]) : "");
-  return fields.filter(({ stored }) => textOf(before, stored) !== textOf(after, stored));
+  const jsonIn = (document: unknown, stored: string): string => (isRecord(document) && Object.hasOwn(document, stored) && document[stored] !== undefined ? canonicalJson(document[stored]) : "");
+  return fields.filter(({ stored }) => jsonIn(before, stored) !== jsonIn(after, stored));
 }
