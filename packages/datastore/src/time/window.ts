@@ -18,6 +18,13 @@ export interface WindowOptions {
   readonly most?: number | undefined;
 }
 
+/** The answer of `seriesInWindow`. */
+export interface WindowSeries {
+  readonly series: readonly SeriesType[];
+  /** This property is false when the sink gave as many names as one read takes. The window can then have more series. */
+  readonly isWhole: boolean;
+}
+
 /** The newest points of one metric whose labels go into the definitions. */
 const LABEL_POINTS = 100;
 
@@ -25,22 +32,26 @@ const LABEL_POINTS = 100;
 const LANES = 8;
 
 /**
- * This function gives each series with a value in a window, with its labels, for `seriesDraft`. The newest points of all metrics
- * give most of the labels in one read, and each other metric gets a small read. The names and the labels are in one order, so
+ * This function gives the series with a value in a window, with their labels, for `seriesDraft`. The newest points of all metrics
+ * give most of the labels in one read. A metric with few points in that read gets a small read, because its other points can have more labels. The names and the labels are in one order, so
  * each series gets the same id and the same place at each read.
  */
-export async function seriesInWindow({ names, points }: WindowReads, { since, most = 1000 }: WindowOptions): Promise<readonly SeriesType[]> {
+export async function seriesInWindow({ names, points }: WindowReads, { since, most = 1000 }: WindowOptions): Promise<WindowSeries> {
   const [known, newest] = await Promise.all([names({ of: "metrics", since, limit: most }), points({ name: "*", since, limit: most })]);
   const all: SinkPoint[] = [...newest.points];
-  const seen = new Set(all.map(({ metric }) => metric));
-  const rest = known.names.map(({ name }) => name).filter((name) => !seen.has(name));
+  const counts = new Map<string, number>();
+  for (const { metric } of all) counts.set(metric, (counts.get(metric) ?? 0) + 1);
+  // A first read that is not full has each point of the window
+  const enough = all.length < most ? 1 : LABEL_POINTS;
+  const rest = [...new Set([...known.names.map(({ name }) => name), ...counts.keys()])].filter((name) => (counts.get(name) ?? 0) < enough);
   for (let at = 0; at < rest.length; at += LANES) {
     const pages = await Promise.all(rest.slice(at, at + LANES).map((name) => points({ name, since, limit: LABEL_POINTS })));
     all.push(...pages.flatMap((page) => page.points));
   }
-  return seriesOfPoints(all)
+  const series = seriesOfPoints(all)
     .map(({ name, labels }) => ({ name, labels: [...labels].sort() }))
     .sort((a, b) => (a.name < b.name ? -1 : 1));
+  return { series, isWhole: known.names.length < most };
 }
 
 /** An answer that a host keeps for a short time. */

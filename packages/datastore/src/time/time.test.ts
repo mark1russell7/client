@@ -207,7 +207,7 @@ describe("the series of a window", () => {
         const points = all.map(([time, metric]) => pointOf(time, metric, `m${metric}`));
         const reads = readsOf(points);
         const names = [...new Set(points.filter(({ timeMs }) => timeMs >= 10).map(({ metric }) => metric))].sort();
-        expect(await seriesInWindow(reads, { since: 10, most })).toEqual(names.map((name) => ({ name, labels: ["host", "service"] })));
+        expect(await seriesInWindow(reads, { since: 10, most })).toEqual({ isWhole: true, series: names.map((name) => ({ name, labels: ["host", "service"] })) });
         expect(reads.most()).toBeLessThanOrEqual(8);
       }),
       seed("window"),
@@ -217,8 +217,18 @@ describe("the series of a window", () => {
   it("reads each metric that the first read does not have, eight at one time", async () => {
     const points = [...Array.from({ length: 20 }, () => pointOf(99, 1, "busy")), ...Array.from({ length: 19 }, (_, at) => pointOf(20, at, `m${at}`))];
     const reads = readsOf(points);
-    expect(await seriesInWindow(reads, { since: 0, most: 20 })).toHaveLength(20);
+    const { series, isWhole } = await seriesInWindow(reads, { since: 0, most: 20 });
+    expect(series).toHaveLength(20);
     expect(reads.most()).toBe(8);
+    // The sink gave 20 names, and a read takes 20, so it can have more
+    expect(isWhole).toBe(false);
+  });
+
+  it("has the labels of older points when a full first read has few points of a metric", async () => {
+    const rare = { ...pointOf(1, 1, "quiet"), attributes: { error: "x" } };
+    const points = [pointOf(99, 1, "quiet"), ...Array.from({ length: 9 }, () => pointOf(50, 1, "busy")), rare];
+    const reads = { ...readsOf(points), points: async (input: { readonly name: string; readonly since: number; readonly limit: number }) => readsOf(points).points(input.name === "*" ? { ...input, limit: 10 } : input) };
+    expect((await seriesInWindow(reads, { since: 0, most: 10 })).series.find(({ name }) => name === "quiet")).toEqual({ name: "quiet", labels: ["error", "host", "service"] });
   });
 });
 

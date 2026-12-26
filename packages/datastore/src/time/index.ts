@@ -8,4 +8,4 @@
 export { cutEventLog, eventTypeOf, newestEvents, type CutLogOptions, type NewestPage, type NewestRequest } from "./events.js";
 export { secondsLeft, SHORTEST_SECONDS } from "./left.js";
 export { pointId, pointsPage, pointValue, timeOfPointId, type PointsPage, type PointsRequest } from "./points.js";
-export { keptFor, seriesInWindow, type KeptAnswer, type WindowOptions, type WindowReads } from "./window.js";
+export { keptFor, seriesInWindow, type KeptAnswer, type WindowOptions, type WindowReads, type WindowSeries } from "./window.js";

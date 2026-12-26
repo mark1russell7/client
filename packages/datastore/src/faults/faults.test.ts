@@ -70,13 +70,18 @@ describe("the reason of an error", () => {
     expect(reasonOf(thrownBy(readWrong))).toBe("not-a-database");
   });
 
+  it("does not tell one cause for a file that SQLite cannot open", () => {
+    const reasonAt = (path: string, readOnly: boolean): StoreReason => reasonOf(thrownBy(() => openDatabase(path, { readOnly, wal: false }).close()));
+    expect([reasonAt(join(folder, "lost.db"), true), reasonAt(join(folder, "lost", "a.db"), true), reasonAt(folder, false)]).toEqual(["cannot-open", "cannot-open", "cannot-open"]);
+  });
+
   it.each<[string, unknown, string | undefined, StoreReason]>([
     ["a refused connection", Object.assign(new Error("x"), { code: "ECONNREFUSED", syscall: "connect" }), undefined, "no-answer"],
     ["a cut connection", new StoreFault("STORE_CUT", "write"), undefined, "no-answer"],
     ["no answer in time", new StoreFault("STORE_TIMEOUT", "read"), undefined, "no-answer"],
     ["a lock of a server", new StoreFault("STORE_BUSY", "write"), undefined, "busy"],
     ["a broken file", new Error("x"), "corrupt", "broken"],
-    ["a file with no access", new Error("x"), "cannot-open", "no-access"],
+    ["a file with no right of the user", new Error("x"), "permission", "no-access"],
     ["a file system with no access", Object.assign(new Error("x"), { code: "EACCES" }), undefined, "no-access"],
     ["a file that is not there", Object.assign(new Error("x"), { code: "ENOENT" }), undefined, "file-missing"],
     ["a kind that the list does not have", new Error("x"), "misuse", "other"],

@@ -15,6 +15,7 @@ export const STORE_REASONS = {
   "file-missing": "The file of the store is not there. Put the file back, or make the store again.",
   "not-a-file": "The address of the store is a folder or a link, and not a file. Give the address of a file.",
   "not-a-database": "The file is there, but it is not a database of this kind. Put a correct file in its place.",
+  "cannot-open": "The host cannot open the file of the store. The file or its folder is not there, or the host has no access to it. Look for the file first, and then give the host access to it.",
   "no-access": "The host cannot read the store. Give the host access to it.",
   "read-only": "The host can read the store, but it cannot write it. Give the host access to write, or use the store to read only.",
   busy: "Another program locks the store now. Try again in a moment.",
@@ -52,7 +53,8 @@ const BY_KIND: ReadonlyMap<string | undefined, StoreReason> = new Map([
   ["locked", "busy"],
   ["full", "full"],
   ["permission", "no-access"],
-  ["cannot-open", "no-access"],
+  // SQLite gives one error for a file that is not there, for a folder and for a file with no access
+  ["cannot-open", "cannot-open"],
   ["read-only", "read-only"],
 ]);
 

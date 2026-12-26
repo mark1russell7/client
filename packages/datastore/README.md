@@ -1422,8 +1422,8 @@ const saved = storedDocument(names, edited, stored);
 
 - `readablePart` gives the live records that the test accepts. No record of the part names a hidden record. For example, a view, a formula, a key or a relation that reads a hidden field is not in the part.
 - The part of a correct catalog is a correct catalog.
-- `namedDocument` gives a stored document with the names of today. A dropped field and a hidden field are not in it.
-- `storedDocument` gives the stored names again. A dropped or hidden value of the current document stays. A name with no field is a problem, with its path.
+- `namedDocument` gives a stored document with the names of today. A dropped field and a hidden field are not in it. A value with no field keeps its stored name, and only a reader of each field of its level sees it.
+- `storedDocument` gives the stored names again. Each value of the current document that the reader does not see stays. A name with no field is a problem, with its path.
 - `problemText` gives the problems of a store in the names of today. It does not name a hidden field.
 - `readChanges` reads the changes of a define form, and removes the stamp of the caller. `changedRecords` gives the records that a change made or changed.
 - `plainContainers` gives each container that is not a table in the form of a table, for example for a list of rights.
@@ -1485,14 +1485,14 @@ import { cutEventLog, keptFor, newestEvents, pointsPage, seriesInWindow } from "
 
 const page = await pointsPage(sinkPoints, { series: "http.server.duration", limit: 50, after });
 const source = cutEventLog(log, { types, sees: (event) => canRead(event), mostPages: 100 });
-const shapes = keptFor<readonly SeriesType[]>(60_000);
-const series = await shapes.read(() => seriesInWindow({ names, points }, { since: Date.now() - DAY }));
+const shapes = keptFor<WindowSeries>(60_000);
+const { series, isWhole } = await shapes.read(() => seriesInWindow({ names, points }, { since: Date.now() - DAY }));
 ```
 
 - `pointsPage` gives the points of a series in pages, also when more than one point has the same time. An id that the store no longer has gives the reason `gone`.
 - `newestEvents` gives the newest events of a log in pages.
 - `cutEventLog` gives a log with only the events that a reader sees. It reads on when a page has hidden events, so a query does not end too early. It refuses the positions of the readers, because they tell the count of the hidden events.
-- `seriesInWindow` gives the series with a value in a window, for `seriesDraft`. `keptFor` keeps an answer for a short time, and it does not keep a failed read.
+- `seriesInWindow` gives the series with a value in a window, for `seriesDraft`. When `isWhole` is false, the window can have more series. `keptFor` keeps an answer for a short time, and it does not keep a failed read.
 - `eventTypeOf` reads an entry of a catalog of event types for `eventLogDraft`. `secondsLeft` gives the time limit of a write that keeps the end of a record.
 
 ## A column of files

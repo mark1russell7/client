@@ -2,8 +2,9 @@
  * The names in a document. A store has the stored names of the fields, and a person sees the names of today.
  *
  * - `namedDocument` gives a stored document with the names of today. A dropped field and a hidden field are not in it.
+ * - A value with no field in the definition keeps its stored name. A person who does not see each field of the level does not see it.
  * - `storedDocument` gives the document of a person with the stored names. A name with no field in the definition is a
- *   problem, with its path. A dropped or hidden value of the current document stays.
+ *   problem, with its path. Each value of the current document that the person does not see stays.
  * - In a list, such a value stays only when the list keeps its length, because an item has no id.
  * - A level with no field in the definition takes each name, so its value goes through as it is.
  */
@@ -22,34 +23,51 @@ export interface DocumentNames {
   readonly container: string;
 }
 
-/** The fields of a container by the level that holds them, and the test of a field that the person sees. */
-interface Levels {
-  readonly of: (parent: string | undefined) => readonly FieldRecord[];
-  readonly sees: (field: FieldRecord) => boolean;
+/** The fields of one level of a document, as a person sees them. */
+interface Level {
+  /** The field of a stored name. A live field goes before a dropped field with the same stored name. */
+  readonly byStored: ReadonlyMap<string, FieldRecord>;
+  /** The fields that the person sees, by their names of today. */
+  readonly byName: ReadonlyMap<string, FieldRecord>;
+  /** This property tells if the definition has no live field here, so the level takes each name. */
+  readonly isFree: boolean;
+  /** This function tells if the person sees the value of a stored name. */
+  readonly shows: (stored: string) => boolean;
 }
 
-/** This function gives the levels of the fields of a container. */
-function levelsOf({ catalog, part = catalog, container }: DocumentNames): Levels {
+/** This function gives the levels of the fields of a container. The key of a level is the field that holds it. */
+function levelsOf({ catalog, part = catalog, container }: DocumentNames): (parent: string | undefined) => Level {
   const seen = new Set(recordsIn(part, "fields").filter(isLive).map(({ id }) => id));
   const levels = Map.groupBy(
     recordsIn(catalog, "fields").filter((one) => one.container === container),
     ({ parent }) => parent,
   );
-  return { of: (parent) => levels.get(parent) ?? [], sees: ({ id }) => seen.has(id) };
+  return (parent) => {
+    const fields = levels.get(parent) ?? [];
+    const live = fields.filter(isLive);
+    const byStored = new Map([...fields.filter((one) => !isLive(one)), ...live].map((field) => [field.stored, field] as const));
+    const byName = new Map(live.filter(({ id }) => seen.has(id)).map((field) => [field.name, field] as const));
+    // A value with no field can be of any kind, so only a person who sees each field of the level sees it
+    const seesAll = byName.size === live.length;
+    const shows = (stored: string): boolean => {
+      const field = byStored.get(stored);
+      return field === undefined ? seesAll && !byName.has(stored) : seen.has(field.id);
+    };
+    return { byStored, byName, isFree: live.length === 0, shows };
+  };
 }
 
 /** This function gives a stored document with the names that a person sees. */
 export function namedDocument(names: DocumentNames, value: unknown): unknown {
-  const levels = levelsOf(names);
+  const levelOf = levelsOf(names);
   const named = (one: unknown, parent?: string): unknown => {
     if (Array.isArray(one)) return one.map((item) => named(item, parent));
     if (!isRecord(one)) return one;
-    const fields = new Map(levels.of(parent).map((field) => [field.stored, field] as const));
+    const { byStored, shows } = levelOf(parent);
     return Object.fromEntries(
-      Object.entries(one).flatMap(([key, item]) => {
-        const field = fields.get(key);
-        if (field === undefined) return [[key, item] as const];
-        return levels.sees(field) ? [[field.name, named(item, field.id)] as const] : [];
+      Object.entries(one).filter(([key]) => shows(key)).map(([key, item]) => {
+        const field = byStored.get(key);
+        return field === undefined ? [key, item] : [field.name, named(item, field.id)];
       }),
     );
   };
@@ -61,24 +79,24 @@ export type StoredDocument = { readonly ok: true; readonly value: unknown } | { 
 
 /** This function gives the document of a person with the stored names. `current` is the document of the store. */
 export function storedDocument(names: DocumentNames, value: unknown, current?: unknown): StoredDocument {
-  const levels = levelsOf(names);
+  const levelOf = levelsOf(names);
   const unknown: string[] = [];
   const stored = (one: unknown, old: unknown, path: readonly string[], parent?: string): unknown => {
     if (Array.isArray(one)) return one.map((item, n) => stored(item, Array.isArray(old) && old.length === one.length ? old[n] : undefined, [...path, String(n + 1)], parent));
     if (!isRecord(one)) return one;
-    const fields = levels.of(parent);
-    // A level with no live field takes each name.
-    if (!fields.some(isLive)) return one;
-    const seen = new Map(fields.filter(levels.sees).map((field) => [field.name, field] as const));
+    const { byName, isFree, shows } = levelOf(parent);
     const before = isRecord(old) ? old : {};
-    const kept = fields.filter((field) => !levels.sees(field) && Object.hasOwn(before, field.stored)).map((field) => [field.stored, before[field.stored]] as const);
     const given = Object.entries(one).flatMap(([name, item]) => {
-      const field = seen.get(name);
-      if (field !== undefined) return [[field.stored, stored(item, before[field.stored], [...path, name], field.id)] as const];
+      const field = byName.get(name);
+      if (field !== undefined) return [[field.stored, stored(item, Object.hasOwn(before, field.stored) ? before[field.stored] : undefined, [...path, name], field.id)] as const];
+      // The person saw a value with no field, so it comes back with its stored name
+      if (isFree || (Object.hasOwn(before, name) && shows(name))) return [[name, item] as const];
       unknown.push([...path, name].join("."));
       return [];
     });
-    return Object.fromEntries([...given, ...kept]);
+    const kept = Object.entries(before).filter(([key]) => !shows(key));
+    // A value that the person gives goes before a kept value with the same stored name
+    return Object.fromEntries([...kept, ...given]);
   };
   const made = stored(value, current, []);
   if (unknown.length === 0) return { ok: true, value: made };

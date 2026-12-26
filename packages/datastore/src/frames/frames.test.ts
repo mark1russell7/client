@@ -63,7 +63,9 @@ describe("failureCode", () => {
     expect(failureCode({ errors: [{ message: "x", extensions: { code: "BAD_QUERY" } }] })).toBe("BAD_QUERY");
     expect(failureCode({ ok: true, run: { failure: { code: "STORE_CUT" } } })).toBe("STORE_CUT");
     expect(failureCode({ ok: false, problems: [{ code: "HAS_READERS" }] })).toBe("HAS_READERS");
-    expect(failureCode({ ok: true, problems: [{ code: "HAS_READERS" }] })).toBeUndefined();
+    expect(failureCode({ ok: false, code: "NO_CAPABILITY", capability: "filter", message: "x" })).toBe("NO_CAPABILITY");
+    expect(failureCode({ ok: false, code: "BAD_ROWS", problems: [{ problem: "x" }] })).toBe("BAD_ROWS");
+    expect(failureCode({ ok: true, code: "NOT_FOUND", problems: [{ code: "HAS_READERS" }] })).toBeUndefined();
   });
 
   it("gives no text that a person wrote", () => {

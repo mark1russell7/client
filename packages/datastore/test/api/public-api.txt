@@ -1179,6 +1179,7 @@ type PointsRequest: dist/time/points.d.ts#PointsRequest
 SHORTEST_SECONDS: dist/time/left.d.ts#SHORTEST_SECONDS
 type WindowOptions: dist/time/window.d.ts#WindowOptions
 type WindowReads: dist/time/window.d.ts#WindowReads
+type WindowSeries: dist/time/window.d.ts#WindowSeries
 cutEventLog: dist/time/events.d.ts#cutEventLog
 eventTypeOf: dist/time/events.d.ts#eventTypeOf
 keptFor: dist/time/window.d.ts#keptFor
@@ -4486,6 +4487,7 @@ export declare const STORE_REASONS: {
     readonly "file-missing": "The file of the store is not there. Put the file back, or make the store again.";
     readonly "not-a-file": "The address of the store is a folder or a link, and not a file. Give the address of a file.";
     readonly "not-a-database": "The file is there, but it is not a database of this kind. Put a correct file in its place.";
+    readonly "cannot-open": "The host cannot open the file of the store. The file or its folder is not there, or the host has no access to it. Look for the file first, and then give the host access to it.";
     readonly "no-access": "The host cannot read the store. Give the host access to it.";
     readonly "read-only": "The host can read the store, but it cannot write it. Give the host access to write, or use the store to read only.";
     readonly busy: "Another program locks the store now. Try again in a moment.";
@@ -6983,11 +6985,17 @@ export interface WindowReads {
     readonly points: SinkPointsCall;
 }
 
+### dist/time/window.d.ts#WindowSeries
+export interface WindowSeries {
+    readonly series: readonly SeriesType[];
+    readonly isWhole: boolean;
+}
+
 ### dist/time/window.d.ts#keptFor
 export declare function keptFor<T>(ms: number, now?: () => number): KeptAnswer<T>;
 
 ### dist/time/window.d.ts#seriesInWindow
-export declare function seriesInWindow({ names, points }: WindowReads, { since, most }: WindowOptions): Promise<readonly SeriesType[]>;
+export declare function seriesInWindow({ names, points }: WindowReads, { since, most }: WindowOptions): Promise<WindowSeries>;
 
 ### dist/types.d.ts#CapabilitiesInput
 export interface CapabilitiesInput {

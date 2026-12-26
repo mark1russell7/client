@@ -43,15 +43,14 @@ const firstOf = (list: unknown): unknown => (Array.isArray(list) ? list[0] : und
 
 /**
  * This function gives the code of a failure that an answer tells as data. It reads the first error of GraphQL, then the step
- * that stopped a run, then the first problem of a refused call. It gives no other text, so the code is safe in telemetry.
+ * that stopped a run, then the first problem of a refused call, then the refusal. It gives no other text, so the code is safe in telemetry.
  */
 export function failureCode(answer: unknown): string | undefined {
   if (!isRecord(answer)) return undefined;
   const { run, ok, problems, errors } = answer;
   const error = firstOf(errors);
-  const failure = isRecord(error) ? error["extensions"] : isRecord(run) ? run["failure"] : ok === false ? firstOf(problems) : undefined;
-  const code = isRecord(failure) ? failure["code"] : undefined;
-  return typeof code === "string" && CODE.test(code) ? code : undefined;
+  const failures = [isRecord(error) ? error["extensions"] : undefined, isRecord(run) ? run["failure"] : undefined, ...(ok === false ? [firstOf(problems), answer] : [])];
+  return failures.map((one) => (isRecord(one) ? one["code"] : undefined)).find((code): code is string => typeof code === "string" && CODE.test(code));
 }
 
 /** The answer of `fileBytes`. */
