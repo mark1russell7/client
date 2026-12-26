@@ -69,6 +69,12 @@ describe("readablePart", () => {
     expect(names(recordsIn(readablePart(store, all), "namespaces"))).toEqual(["Sales", "Staff", "Empty"]);
   });
 
+  it("removes a live record that names a dropped one, with the records that name it", () => {
+    const [first] = recordsIn(store, "keys");
+    const broken = { ...store, keys: [first, { ...first, id: id("keys", 2), fields: [id("fields", 7)] }] } as unknown as Catalog;
+    expect(recordsIn(readablePart(broken, all), "keys")).toEqual([first]);
+  });
+
   it("gives a correct catalog of live records that names no hidden record, for each catalog and each reader", () => {
     let views = 0;
     fc.assert(
