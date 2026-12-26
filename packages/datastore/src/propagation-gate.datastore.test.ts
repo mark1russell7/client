@@ -2,7 +2,7 @@
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromRows`, `datastore.catalog.fromSchemas`,
  * `datastore.catalog.toSchemas`, `datastore.catalog.fromText`, `datastore.catalog.toText`, `datastore.data.get`, `datastore.data.stream`, `datastore.explain`,
  * `datastore.file.list`, `datastore.file.read`, `datastore.store.*`, `datastore.migration.*`, `datastore.search`, `datastore.document.search`,
- * `datastore.document.query`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set`, `datastore.key.set`,
+ * `datastore.document.query`, `datastore.document.toNames`, `datastore.document.toStored`, `datastore.catalog.part`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set`, `datastore.key.set`,
  * `datastore.bucket.read`, `datastore.bucket.put` and `datastore.graphql.*`.
  * One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
@@ -10,7 +10,7 @@
  *
  * The calls of `datastore.capabilities`, `datastore.data.get`, `datastore.data.stream` and `datastore.explain` reach the gate in the host function that gives the store. The call of `datastore.search` reaches it in the function that gives the search. The calls of
  * `datastore.file.*` reach it in the host function that gives the row. The calls that use an open store reach it in `openStoreOf`. The calls of the
- * owner of a store reach it in `ownerOf`, and each of them has a new store, so the plan of a run fits each time. The procedures of the move and of the mapping are
+ * owner of a store reach it in `ownerOf`, and each of them has a new store, so the plan of a run fits each time. The procedures of the move, of the mapping and of the names are
  * pure and call no host function, so an interceptor reaches the gate in the context of their call. For each procedure, the
  * gate also reads the span that the procedure makes: it must be in the trace of the caller, with the context id. A search has
  * also the span of the open store with the same name, and only the span of the procedure has the attribute of its method.
@@ -87,6 +87,9 @@ const CALLS = {
   "datastore.catalog.toSchemas": { input: { catalog: MOVED.catalog }, answer: { ok: true, documents: FULL_DOCUMENTS } },
   "datastore.catalog.fromText": { input: { language: "sql", text: "DROP TABLE people;", catalog: CONTRACT_CATALOG }, answer: { ok: false, problems: [{ line: 1 }] } },
   "datastore.catalog.toText": { input: { language: "graphql", catalog: CONTRACT_CATALOG }, answer: { ok: true } },
+  "datastore.catalog.part": { input: { catalog: WORDS, hidden: [DOCS] }, answer: { ok: true } },
+  "datastore.document.toNames": { input: { catalog: WORDS, container: DOCS, document: LISTED }, answer: { ok: true } },
+  "datastore.document.toStored": { input: { catalog: WORDS, container: DOCS, document: { nothing: 1 } }, answer: { ok: false, problems: [{ path: "nothing" }] } },
   "datastore.data.get": { input: { store: STORE, container: "people", id: "p1" }, answer: { ok: true, record: { id: "p1", value: { s_name: "Ada" } } } },
   "datastore.data.stream": { input: { store: STORE, container: "people" }, answer: { ok: true, records: [{ id: "p1", value: { s_name: "Ada" } }] } },
   "datastore.explain": { input: { store: STORE, query: { format: "query/1", from: { table: "people" } } }, answer: { ok: true, system: "memory" } },
@@ -209,7 +212,7 @@ const datastore = createDatastoreModule({
 const interceptors = [
   tracingInterceptor({ onSpan: () => {} }),
   async (invocation: { path: readonly string[] }, next: () => Promise<unknown>) => {
-    if (/Schemas$|Rows$|Text$|map$/.test(invocation.path.at(-1) ?? "")) await reached();
+    if (/Schemas$|Rows$|Text$|map$|^part$|^toNames$|^toStored$/.test(invocation.path.at(-1) ?? "")) await reached();
     return next();
   },
 ] as NonNullable<ConstructorParameters<typeof ProcedureServer>[0]>["interceptors"] & object;
@@ -326,7 +329,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(151);
+    expect(report.lines).toHaveLength(166);
     expect(report.ok).toBe(true);
   });
 });

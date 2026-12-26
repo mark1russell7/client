@@ -52,6 +52,11 @@
       "import": "./dist/contract/index.js",
       "default": "./dist/contract/index.js"
     },
+    "./define": {
+      "types": "./dist/define/index.d.ts",
+      "import": "./dist/define/index.js",
+      "default": "./dist/define/index.js"
+    },
     "./definition-text": {
       "types": "./dist/definition-text/index.d.ts",
       "import": "./dist/definition-text/index.js",
@@ -315,6 +320,7 @@
       ".",
       "./catalog",
       "./contract",
+      "./define",
       "./events",
       "./file-cell",
       "./graphql",

@@ -9,6 +9,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./blob` | The common part of the adapters that keep files, and the bridge from an upload to a file. It operates in Node.js, and it needs `@mark1russell7/backup`. |
 | `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
 | `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
+| `./define` | The part of a catalog that a reader sees, the names in a document, and the changes of a define form. It operates in a browser. |
 | `./definition-text` | The definitions of a catalog as a text in GraphQL, SQL or JSON Schema, and the typed changes of a new text. |
 | `./duckdb` | An adapter that keeps the tables of a catalog in a DuckDB database, and reads Parquet, CSV and JSON files as tables. The caller gives an instance of `@duckdb/node-api`. |
 | `./etcd` | An adapter that keeps keys in etcd. It operates in Node.js. |
@@ -1389,6 +1390,31 @@ A plan changes nothing. It has the typed changes, their words, their undo and th
 - SQL has no statement for the order of the columns.
 - A text has at most 100000 characters, and a plan has at most 2000 changes.
 
+## A page over a store
+
+The entries of this part are for a page that shows a store, and for the host of that page. They have plain functions with no `node:` import, no schema and no adapter. A test holds the packages and the size of each entry.
+
+### The definitions
+
+```ts
+import { namedDocument, readablePart, storedDocument } from "@procedures/datastore/define";
+
+const part = readablePart(catalog, (container, field) => canRead(container, field));
+const names = { catalog, part, container: customers.id };
+const shown = namedDocument(names, stored);
+const saved = storedDocument(names, edited, stored);
+```
+
+- `readablePart` gives the live records that the test accepts. No record of the part names a hidden record. For example, a view, a formula, a key or a relation that reads a hidden field is not in the part.
+- The part of a correct catalog is a correct catalog.
+- `namedDocument` gives a stored document with the names of today. A dropped field and a hidden field are not in it.
+- `storedDocument` gives the stored names again. A dropped or hidden value of the current document stays. A name with no field is a problem, with its path.
+- `problemText` gives the problems of a store in the names of today. It does not name a hidden field.
+- `readChanges` reads the changes of a define form, and removes the stamp of the caller. `changedRecords` gives the records that a change made or changed.
+- `plainContainers` gives each container that is not a table in the form of a table, for example for a list of rights.
+
+The procedures `datastore.catalog.part`, `datastore.document.toNames` and `datastore.document.toStored` do the same for a caller with no import.
+
 ## A column of files
 
 A column of the type `file` holds files in its cells. The value of a cell is a list of 1 to 100 names of media documents of `@procedures/media`. A cell with no file is `null`. The datastore refuses each other value with `BAD_ROWS`.
@@ -1515,6 +1541,9 @@ Each run also has an arm with a planted delay. A gate that does not see the dela
 | `datastore.catalog.fromGraphql` | `{ catalog, name, introspection }` | It gives `{ ok, changes, counts }`: the typed changes that put the schema of a GraphQL service into the catalog. The caller asks the service, and it applies the changes. |
 | `datastore.catalog.fromText` | `{ language, text, catalog }` | It gives `{ ok, changes, words, undo, needs, catalog }`: the plan of a text. A wrong text gives `{ ok, problems }`, with a line and a column. |
 | `datastore.catalog.toText` | `{ language, catalog }` | It gives `{ ok, text, kept }`: the catalog as a text. |
+| `datastore.catalog.part` | `{ catalog, hidden }` | It gives `{ ok, catalog }`: the part of a catalog with no hidden container or field, or `{ ok, problems }`. |
+| `datastore.document.toNames` | `{ catalog, hidden, container, document }` | It gives `{ ok, document }`: a stored document with the names of today. |
+| `datastore.document.toStored` | `{ catalog, hidden, container, document, current }` | It gives `{ ok, document }`: the document with its stored names. A name with no field gives `{ ok, problems }`, with a path. |
 | `datastore.capabilities` | `{ store }` | It gives `{ ok, system, capabilities }` for a store of the host. The host decides which stores a caller can see. A different id gives the code `NOT_FOUND`. |
 | `datastore.data.get` | `{ store, container, id }` | It gives `{ ok, record }`. An answer with no `record` tells that the id is not there. |
 | `datastore.data.list` | `{ store, container, prefix, after, limit }` | It gives `{ ok, records }`: a page in the order of the ids. |
@@ -1636,6 +1665,8 @@ The span of `datastore.data.*` has the count of the records that it gives or cha
 The span of `datastore.graphql.*` has the kind of the operation and its depth. It also has the count of the rows that it read, and the codes of its errors.
 
 The span of `datastore.catalog.fromText` has the language of the text. It also has the count and the kinds of the changes, or the count of the problems.
+
+The span of `datastore.catalog.part` has the count of the containers of the part. The spans of `datastore.document.toNames` and `datastore.document.toStored` have the count of the problems.
 
 The span of `datastore.store.drift` has the count of the differences. The span of `datastore.migration.run` has the outcome of the run, the count of its steps and the codes of its failures.
 
