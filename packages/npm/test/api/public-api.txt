@@ -26,6 +26,10 @@ NpmDistTagsRemoveOutput: dist/types.d.ts#NpmDistTagsRemoveOutput
 NpmDistTagsRemoveOutputSchema: dist/types.d.ts#NpmDistTagsRemoveOutputSchema
 NpmJsonOutput: dist/types.d.ts#NpmJsonOutput
 NpmJsonOutputSchema: dist/types.d.ts#NpmJsonOutputSchema
+NpmLagInput: dist/types.d.ts#NpmLagInput
+NpmLagInputSchema: dist/types.d.ts#NpmLagInputSchema
+NpmLagOutput: dist/types.d.ts#NpmLagOutput
+NpmLagOutputSchema: dist/types.d.ts#NpmLagOutputSchema
 NpmPackInput: dist/types.d.ts#NpmPackInput
 NpmPackInputSchema: dist/types.d.ts#NpmPackInputSchema
 NpmPackOutput: dist/types.d.ts#NpmPackOutput
@@ -42,6 +46,7 @@ npmDeprecate: dist/procedures/npm/deprecate.d.ts#npmDeprecate
 npmDistTagsAdd: dist/procedures/npm/distTags/add.d.ts#npmDistTagsAdd
 npmDistTagsList: dist/procedures/npm/distTags/list.d.ts#npmDistTagsList
 npmDistTagsRemove: dist/procedures/npm/distTags/remove.d.ts#npmDistTagsRemove
+npmLag: dist/procedures/npm/lag.d.ts#npmLag
 npmModule: dist/module.d.ts#npmModule
 npmPack: dist/procedures/npm/pack.d.ts#npmPack
 npmView: dist/procedures/npm/view.d.ts#npmView
@@ -107,6 +112,7 @@ registerNpmProcedures: dist/module.d.ts#registerNpmProcedures
 
 ## ./lag (dist/lag.d.ts): names
 
+AUTOMERGE_KINDS: dist/lag.d.ts#AUTOMERGE_KINDS
 BEHIND_GAPS: dist/lag.d.ts#BEHIND_GAPS
 BehindGap: dist/lag.d.ts#BehindGap
 DepLag: dist/lag.d.ts#DepLag
@@ -121,6 +127,7 @@ PackageLags: dist/lag.d.ts#PackageLags
 PackageUse: dist/lag.d.ts#PackageUse
 RepoLag: dist/lag.d.ts#RepoLag
 STALE_DAYS: dist/lag.d.ts#STALE_DAYS
+UpdateKind: dist/lag.d.ts#UpdateKind
 depLags: dist/lag.d.ts#depLags
 gapCounts: dist/lag.d.ts#gapCounts
 importersText: dist/lag.d.ts#importersText
@@ -130,6 +137,7 @@ lockDeps: dist/lag.d.ts#lockDeps
 packageLags: dist/lag.d.ts#packageLags
 plainVersion: dist/lag.d.ts#plainVersion
 repoLag: dist/lag.d.ts#repoLag
+updateKind: dist/lag.d.ts#updateKind
 versionGap: dist/lag.d.ts#versionGap
 
 ## ./install (dist/install.d.ts): names
@@ -163,6 +171,9 @@ export declare function installOrCopy(args: readonly string[], start: (args: rea
 
 ### dist/install.d.ts#isImportRace
 export declare function isImportRace(run: ImportRun): boolean;
+
+### dist/lag.d.ts#AUTOMERGE_KINDS
+export declare const AUTOMERGE_KINDS: readonly UpdateKind[];
 
 ### dist/lag.d.ts#BEHIND_GAPS
 export declare const BEHIND_GAPS: readonly ["major", "minor", "patch"];
@@ -267,6 +278,9 @@ export interface RepoLag {
 ### dist/lag.d.ts#STALE_DAYS
 export declare const STALE_DAYS = 7;
 
+### dist/lag.d.ts#UpdateKind
+export type UpdateKind = "train" | "npm-patch" | "npm-minor" | "npm-dev-minor" | "npm-zero-minor" | "template-pins" | "actions" | "package-manager" | "major" | "onboarding" | "single";
+
 ### dist/lag.d.ts#depLags
 export declare function depLags(deps: readonly LockDep[], facts: (name: string) => NpmFacts | undefined): DepLag[];
 
@@ -293,6 +307,9 @@ export declare function plainVersion(version: string): string | null;
 
 ### dist/lag.d.ts#repoLag
 export declare function repoLag(repo: string, lags: readonly DepLag[]): RepoLag;
+
+### dist/lag.d.ts#updateKind
+export declare function updateKind(title: string): UpdateKind;
 
 ### dist/lag.d.ts#versionGap
 export declare function versionGap(resolved: string, latest: string): Gap;
@@ -509,6 +526,9 @@ export declare function parseDistTags(stdout: string): Record<string, string>;
 ### dist/procedures/npm/distTags/remove.d.ts#npmDistTagsRemove
 export declare function npmDistTagsRemove(input: NpmDistTagsRemoveInput, ctx: ProcedureContext): Promise<NpmDistTagsRemoveOutput>;
 
+### dist/procedures/npm/lag.d.ts#npmLag
+export declare function npmLag(input: NpmLagInput): NpmLagOutput;
+
 ### dist/procedures/npm/pack.d.ts#npmPack
 export declare function npmPack(input: NpmPackInput, ctx: ProcedureContext): Promise<NpmPackOutput>;
 
@@ -618,6 +638,22 @@ export interface NpmJsonOutput extends NpmCommandOutput {
 
 ### dist/types.d.ts#NpmJsonOutputSchema
 export declare const NpmJsonOutputSchema: z.ZodType<NpmJsonOutput>;
+
+### dist/types.d.ts#NpmLagInput
+export type NpmLagInput = z.infer<typeof NpmLagInputSchema>;
+
+### dist/types.d.ts#NpmLagInputSchema
+export declare const NpmLagInputSchema: z.ZodObject<{
+    repo: z.ZodString;
+    lock: z.ZodUnknown;
+    facts: z.ZodRecord<z.ZodString, z.ZodType<NpmFacts, NpmFacts>>;
+}>;
+
+### dist/types.d.ts#NpmLagOutput
+export type NpmLagOutput = RepoLag;
+
+### dist/types.d.ts#NpmLagOutputSchema
+export declare const NpmLagOutputSchema: z.ZodType<NpmLagOutput>;
 
 ### dist/types.d.ts#NpmPackInput
 export type NpmPackInput = z.infer<typeof NpmPackInputSchema>;

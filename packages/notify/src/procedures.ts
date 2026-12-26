@@ -7,6 +7,7 @@ import * as z from "zod";
 import { sendNotification } from "./notify.js";
 import { emailProcedures } from "./email-procedures.js";
 import { pushoverProcedures } from "./pushover-procedures.js";
+import { webPushProcedures } from "./web-push-procedures.js";
 
 /**
  * The names of the variables that `tokenEnv` of `notify.send` can name: `NTFY_` or `NOTIFY_`,
@@ -59,5 +60,5 @@ export const notifySendProcedure: AnyProcedure = createProcedure()
   })
   .build();
 
-/** The procedures of the package: `notify.send` (ntfy), the Pushover procedures and `notify.email.send`. */
-export const notifyProcedures: AnyProcedure[] = [notifySendProcedure, ...pushoverProcedures, ...emailProcedures];
+/** The procedures of the package: `notify.send` (ntfy), the Pushover procedures, `notify.email.send` and `notify.web-push.send`. */
+export const notifyProcedures: AnyProcedure[] = [notifySendProcedure, ...pushoverProcedures, ...emailProcedures, ...webPushProcedures];

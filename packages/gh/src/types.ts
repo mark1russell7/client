@@ -5,6 +5,9 @@
  * `module.ts`: an exported schema needs a written type (isolatedDeclarations).
  */
 
+import type { GroupVerdict } from "./dispatch-group.js";
+import type { FateCount, RunFate } from "./head-minutes.js";
+import type { ScheduleProblem } from "./scheduled-runs.js";
 import type { CheckVerdictWord } from "./checks.js";
 import type { CommitPull, CommitPullsRead, MergeableRead } from "./late-reads.js";
 import type { ReadFaultKind } from "./read-fault.js";
@@ -336,6 +339,120 @@ export interface GhRunSkipsOutput {
   skips: Array<{ run: number; createdAt: string; event: string; skipped: string[]; noneRan: boolean }>;
   /** The most green skips in a row */
   streak: number;
+}
+
+export interface GhRunHeadMinutesInput extends GhCommonInput {
+  /** The repository as owner/name */
+  repo: string;
+  /** The name of the workflow, as its field `name` has it */
+  workflow: string;
+  /** The start of the window, in ISO 8601. A run at this time counts */
+  from: string;
+  /** The end of the window, in ISO 8601. A run at this time does not count */
+  to: string;
+}
+export interface GhRunHeadMinutesOutput {
+  fates: Record<RunFate, FateCount>;
+  /** The part of `replaced` on pull requests that were not a draft at any time */
+  neverDraft: FateCount;
+  pulls: number;
+  drafted: number;
+  /** The heads that the read does not have. With a count above 0, the minutes are the least value */
+  lostHeads: number;
+}
+
+export interface GhRunChangeInput {
+  /** The folder of the checkout, where git runs */
+  cwd?: string | undefined;
+  /** Read the body of now from the GitHub API */
+  live?: boolean | undefined;
+}
+export interface GhRunChangeOutput {
+  /** The change (absent for a run with no pull request) */
+  change?: { number: number; body: string; from: string; dispatched: boolean } | undefined;
+  /** The source of the body: `live` or the `event` of the start of the run */
+  source?: "live" | "event" | undefined;
+  /** The reason that a read of the live body gives the body of the event */
+  note?: string | undefined;
+}
+
+/** A rule of `gh.workflow.faults`. */
+export type GhWorkflowRule = "path" | "lock" | "paid";
+export interface GhWorkflowFaultsInput {
+  /** The text of the workflow file */
+  text: string;
+  /** The rules (default `lock`) */
+  rules?: GhWorkflowRule[] | undefined;
+  /** For `path`: the files that the path filter must have */
+  paths?: string[] | undefined;
+  /** For `lock`: the lock file (default `pnpm-lock.yaml`) */
+  lock?: string | undefined;
+  /** For `paid`: the inputs that each call of `reusable-ci.yml` sets to false */
+  offInputs?: string[] | undefined;
+  /** For `paid`: the value of the input `runners` of each call of `reusable-mutation.yml` */
+  mutationRunners?: string | undefined;
+}
+export interface GhWorkflowFaultsOutput {
+  faults: Array<{ rule: GhWorkflowRule; text: string }>;
+}
+
+export interface GhWorkflowGroupInput extends GhCommonInput {
+  /** The file name of the workflow */
+  workflow: string;
+  /** The branch or the tag of the dispatch (default: the default branch) */
+  ref?: string | undefined;
+  /** The inputs of the dispatch, as name=value. A run with inputs that waits can lose them */
+  inputs?: string[] | undefined;
+}
+export interface GhGroupRun {
+  run: number;
+  url: string;
+  status: string;
+  event: string;
+  branch: string;
+  sha: string;
+}
+export interface GhWorkflowGroupOutput {
+  ref: string;
+  /** The group as text (absent when the workflow has none) */
+  group?: string | undefined;
+  /** The ids of the jobs with a group of their own. The verdict does not read these groups */
+  jobGroups: string[];
+  verdict: GroupVerdict["kind"];
+  reason?: string | undefined;
+  /** The runs that a dispatch cancels */
+  cancels: GhGroupRun[];
+  /** The runs that a dispatch waits for */
+  behind: GhGroupRun[];
+  /** The active runs that the reader cannot place */
+  unsure: GhGroupRun[];
+  /** The run to wait for before a dispatch with inputs. A newer run replaces a waiting run, and its inputs are lost */
+  waitFirst?: GhGroupRun | undefined;
+  /** False when a status has more active runs than one page */
+  complete: boolean;
+}
+
+export interface GhWorkflowScheduleInput extends GhCommonInput {
+  /** The file name of the workflow */
+  workflow: string;
+  /** The days of the window (default 7) */
+  days?: number | undefined;
+}
+export interface GhWorkflowScheduleOutput {
+  name: string;
+  path: string;
+  url: string;
+  state: string;
+  /** The cron lines of now. An empty list: the workflow has no schedule */
+  crons: string[];
+  /** The time of the commit that last changed the cron lines */
+  since?: string | undefined;
+  /** The largest gap between two times of the cron lines, in milliseconds */
+  periodMs?: number | undefined;
+  /** The next time of the cron lines */
+  next?: string | undefined;
+  record?: { slots: number; scheduled: number; dropped: number; filled: number; unserved: number; rate?: number | undefined; newestDrop?: string | undefined } | undefined;
+  problem?: { kind: ScheduleProblem["kind"]; text: string; url: string } | undefined;
 }
 
 export interface GhCallParseInput {

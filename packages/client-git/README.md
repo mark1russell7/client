@@ -3,11 +3,11 @@
 [![npm version](https://img.shields.io/npm/v/@procedures/git.svg)](https://www.npmjs.com/package/@procedures/git)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> Git operations as RPC procedures - `git.add`, `git.commit`, `git.push`, `git.status`, and 50 more git commands exposed as type-safe procedures.
+> Git operations as RPC procedures - `git.add`, `git.commit`, `git.push`, `git.status`, and 52 more git commands exposed as type-safe procedures.
 
 ## Overview
 
-`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 56 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
+`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 58 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
 
 The package starts git with `runCommand` of `@procedures/shell`: an argument list, no shell. Each call is async, and its signal stops git. Zod schemas validate the input and the output.
 
@@ -36,12 +36,12 @@ graph TB
 
 ```mermaid
 graph LR
-    A[client-git<br/>56 Procedures] --> B[Repository State<br/>7 procedures]
+    A[client-git<br/>58 Procedures] --> B[Repository State<br/>7 procedures]
     A --> C[Staging & Commits<br/>3 procedures]
-    A --> D[Remote Operations<br/>5 procedures]
+    A --> D[Remote Operations<br/>6 procedures]
     A --> E[Predicates<br/>6 procedures]
     A --> F[Stash Operations<br/>7 procedures]
-    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects, Joins<br/>28 procedures]
+    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects, Joins<br/>29 procedures]
 
     B -.-> B1[status, log, diff,<br/>branch, init]
     C -.-> C1[add, commit,<br/>checkout]
@@ -933,10 +933,14 @@ Each procedure takes `cwd`, the folder of the repository. A value that starts wi
 | `git.worktree.list` | none | `worktrees`: `path`, `head`, `branch`, `detached`, `bare`, `locked`, `prunable` | reads |
 | `git.worktree.add` | `path`, `ref`, `branch`, `detach` | `path`, `head`, `branch` | writes, process, not destructive, idempotent |
 | `git.worktree.remove` | `path`, `force` | `path` | writes, destructive, idempotent |
+| `git.worktree.unlink` | `path`, `dryRun` | `path`, `removed`: `path`, `target`, and `refusal` | writes, destructive, idempotent |
+| `git.push.repo` | `remote` | `repo` (`<owner>/<name>`), or no field | reads |
 | `git.branch.list` | `remote` | `branches`, `current` | reads |
 | `git.branch.add` | `name`, `startPoint` | `name`, `hash` | writes, not destructive, idempotent |
 | `git.branch.delete` | `name`, `force` | `name`, `hash` (the last commit) | writes, destructive, idempotent |
 
+- `git.worktree.unlink` removes the `node_modules` links of a linked worktree that go out of it. Use it before a recursive delete of the folder. It does not touch the target of a link. The walk is synchronous, so a host does no other work during it.
+- `git.push.repo` gives no `repo` for an unknown remote, a different host, or push URLs of two repositories. These are answers, so the span of git has no error.
 - A merge or a rebase that stops on conflicts is a result, not an error. Then `conflict` is `true`, and `conflicts` names the files.
 - After the conflicts of a merge, resolve them and call `git.commit`, or call `git.merge.abort`.
 - After the conflicts of a rebase, resolve them, stage them with `git.add`, and call `git.rebase.continue`. Or call `git.rebase.abort`.
@@ -1086,7 +1090,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | `@procedures/git/join-branches` | `joinBranches` joins many branches on one new branch, with no work tree. |
 | `@procedures/git/join-check` | `checkJoin` compares the added lines of each member of a join with the target. `addedLines`, `compareLines`, `lineRemovals` and `contentHolds` are its parts with no I/O. |
 | `@procedures/git/shared-tree` | `sharedTreeRefusal` gives the reason why a git command is not safe in a shared checkout. |
-| `@procedures/git/push-remote` | `pushRepo` gives the GitHub repository that a `git push` in a folder goes to, with no credential of the URL. |
+| `@procedures/git/push-remote` | `pushRepo` gives the GitHub repository that a `git push` in a folder goes to, with no credential of the URL. `gitHubRepoOf` reads the URL of a remote. `ownerRepoOf` reads a value that a person typed, for example the value of `gh --repo`. |
 | `@procedures/git/worktree-links` | `unlinkOutside` removes the links of a worktree that go into a different checkout. Use it before a recursive delete of the worktree. |
 
 - A function with the name `…Sync` blocks its thread. Do not use it in a server.
@@ -1123,6 +1127,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | **Working Trees** | `git.worktree.list` | List the working trees |
 | | `git.worktree.add` | Add a working tree |
 | | `git.worktree.remove` | Remove a working tree |
+| | `git.worktree.unlink` | Remove the links of a working tree that go out of it |
 | **Undo** | `git.reset` | Move `HEAD`, reset the index or the working tree |
 | | `git.restore` | Restore files |
 | **Trees and Refs** | `git.tree.write` | Write a tree from a base tree and changed files |
@@ -1135,6 +1140,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | | `git.commit` | Create commit |
 | | `git.checkout` | Checkout branch/files |
 | **Remote Operations** | `git.push` | Push to remote |
+| | `git.push.repo` | Give the GitHub repository of a push |
 | | `git.pull` | Pull from remote |
 | | `git.fetch` | Fetch from remote |
 | | `git.clone` | Clone repository |

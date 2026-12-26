@@ -23,6 +23,7 @@ npm install @procedures/shell
   - [shell.exec](#shellexec)
   - [shell.which](#shellwhich)
   - [shell.parse](#shellparse)
+  - [shell.estimate](#shellestimate)
   - [shell.lock.read](#shelllockread)
 - [Lock files](#lock-files)
 - [Use Cases](#use-cases)
@@ -42,6 +43,7 @@ npm install @procedures/shell
 - **shell.which** - Find command paths cross-platform
 - **shell.stream** - Run a command with arguments, and give each output line while it runs
 - **shell.parse** - Read a command line into argument lists, with no shell
+- **shell.estimate** - Estimate the process starts of a command text
 - **shell.lock.read** - Read the owner and the state of a lock file
 
 This package is the **foundation** for all CLI wrapper packages.
@@ -120,7 +122,7 @@ job.once("close", async () => {
 
 - Each process first gets SIGTERM. After `graceMs` (3 seconds), the processes that are still alive get SIGKILL. The sweep ends after `limitMs` (10 seconds) at the latest.
 - A process with no mark, or with the mark of another job, gets no signal. A mark with an empty value gives a `RangeError`.
-- `hasOwner(cgroup, live)` keeps a process that another owner ends, for example a job queue.
+- `hasOwner(cgroup, live, own)` keeps a process that another owner ends, for example a job queue. `own` is the cgroup of the sweep. An owner of the sweep itself does not count, because only the sweep ends the processes of its job.
 - The span `processes sweep` has the counts `shell.sweep.left`, `shell.sweep.killed` and `shell.sweep.alive`. Its status is an error when a process did not end.
 - A system with no `/proc` gives no process.
 
@@ -296,6 +298,7 @@ console.log(result.stdout);
 | `shell.exec` | Execute command string through shell |
 | `shell.which` | Find full path to a command |
 | `shell.parse` | Read a command line into argument lists |
+| `shell.estimate` | Estimate the process starts of a command text |
 | `shell.lock.read` | Read the owner and the state of a lock file |
 
 ---
@@ -430,6 +433,19 @@ await client.exec(["shell", "parse"], { command: "echo $HOME" });
 | `character` | A control character or half of a surrogate pair |
 
 The function `readCommandLine` of `@procedures/shell/command` gives the same result without a client.
+
+---
+
+### shell.estimate
+
+Estimate the process starts of a bash command from its text. No program starts.
+
+```typescript
+await client.exec(["shell", "estimate"], { command: "git log | head -3" });
+// { starts: 4, programs: 2, forks: 0 }
+```
+
+A builtin alone starts no process. A loop counts its body one time, and the children of a program do not count. The function `estimateStarts` of `@procedures/shell/estimate` gives the same result without a client.
 
 ---
 

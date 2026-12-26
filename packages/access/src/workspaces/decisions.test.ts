@@ -1,7 +1,7 @@
 // The diff of all decisions: no difference for one engine and one model, and each changed right as one line.
 import { describe, expect, it } from "vitest";
 import * as entry from "./index.js";
-import { decisionDiff, decisionsOf, type DecisionEngine, type WorkspaceModel } from "./index.js";
+import { decisionCount, decisionDiff, decisionsOf, type DecisionEngine, type WorkspaceModel } from "./index.js";
 
 const MODEL: WorkspaceModel = {
   people: [
@@ -23,6 +23,7 @@ describe("the diff of all decisions", () => {
     expect(entry.modelProblems(MODEL)).toEqual([]);
     // 2 people and 2 probes on 3 workspaces with 4 rights, 3 workspaces on 3 with 4 rights, and 3 x 3 x 3 moves.
     expect(base.size).toBe(4 * 3 * 4 + 3 * 3 * 4 + 27);
+    expect(decisionCount(MODEL)).toBe(base.size);
     expect(base.get("person ben: read in lab")).toBe(true);
     expect(base.get("person ben: write in lab")).toBe(false);
     expect(base.get("workspace join: read in lab")).toBe(true);
