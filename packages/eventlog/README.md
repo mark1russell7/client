@@ -518,6 +518,7 @@ CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the pla
 - One log has one primary and one replica. An append with one event is one sync of the disk, so send events in groups for a high rate.
 - A primary that pruned events before the replica got them needs a new replica from a copy of its file.
 - The connection to a broker has no TLS, so use it in a private network. A NATS stream has one replica. The login to Kafka is SASL PLAIN.
+- The tests of Kafka use a server in the test process. A run on a real Kafka server is the next step.
 - On a broker, `lag` counts positions and not events. A redaction also uses a position, so `lag` can be higher than the count of events.
 - On a broker, two appends of one moment can together pass the daily budget of a producer by the size of one append.
 - The sweep of a broker reads the log from its start. The stub of a redacted event stays for the age of its type, counted from the redaction.

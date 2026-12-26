@@ -56,6 +56,8 @@ interface Chain {
 
 /** The state of one topic. */
 export interface KafkaIndex {
+  /** This function makes the state empty, for a read from the start of the topic. A watch stays. */
+  clear(): void;
   /** This function takes the next records of the topic. The list goes to the end of the topic at one moment. */
   apply(records: readonly KafkaRecord[]): void;
   /** This function gives the last put of a key, when it is there. */
@@ -125,6 +127,11 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
   };
 
   return {
+    clear() {
+      chains.clear();
+      live.clear();
+      head = 0;
+    },
     apply(records) {
       const dropped = new Set(records.filter((record) => record.value === undefined).map((record) => record.key));
       const steps: { readonly position: number; run(): void }[] = [];

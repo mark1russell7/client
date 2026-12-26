@@ -1,5 +1,6 @@
 // The adapter of Kafka on the server of the tests: races, removals, the compaction, and each answer that is an error.
 import { connect, createServer, type AddressInfo } from "node:net";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startServer } from "../../test/fake-brokers.js";
 import { startFakeKafka, type FakeKafka, type FakeKafkaOptions } from "../../test/fake-kafka.js";
@@ -211,6 +212,40 @@ describe("the log on Kafka", () => {
       await expect(events(await start({ settings: { [name]: value } }))).rejects.toThrow(`The Kafka topic has another value of ${name}`);
     }
     await expect(events(await start({ partitions: 2 }))).rejects.toThrow("The Kafka topic has 2 partitions, and a log has one.");
+  });
+
+  it("tells that a new put counts after a stop of more than one day", async () => {
+    const server = await start();
+    const topic = await events(server);
+    await topic.publish("a", "one", 0);
+    const real = performance.now.bind(performance);
+    vi.spyOn(performance, "now").mockImplementation(() => real() + 172_800_000);
+    expect(await topic.publish("b", "two", 0)).toEqual({ kind: "published", position: 2 });
+  });
+
+  it("keeps the calls of the other topics when Kafka refuses the settings of one", async () => {
+    const server = await start({ answer: (call) => (call === "DescribeConfigs probe-events" ? "29" : undefined) });
+    const broker = await open(server.port);
+    const [refused, opened] = await Promise.all([codeOf(broker.topic("events", { latest: false })), codeOf(broker.topic("state", { latest: true }))]);
+    expect([refused, opened]).toEqual(["REFUSED", "no error"]);
+  });
+
+  it("gives a log record of severity WARN when Kafka refuses the removal of an old body", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    stops.push(async () => {
+      unregister();
+      await capture.shutdown();
+    });
+    let writes = 0;
+    const server = await start({ answer: (call) => (call.startsWith("Produce") && (writes += 1) === 3 ? "29" : undefined) });
+    const topic = await (await open(server.port)).topic("state", { latest: true });
+    await topic.publish("k", "one", 0);
+    expect(await topic.publish("k", "two", 1)).toEqual({ kind: "published", position: 2 });
+    await expect.poll(async () => (await capture.logRecords()).map((record) => [record.severityText, record.attributes["messaging.operation.name"], record.attributes["error.type"]])).toEqual([["WARN", "tidy", "BrokerError"]]);
+    // The next write removes the body that stays.
+    await topic.publish("k", "three", 2);
+    await expect.poll(() => (server.compact(), server.records("probe-state").filter((record) => ["one", "two"].includes(record.value ?? "")).length)).toBe(0);
   });
 
   it("refuses a server that is too old", async () => {

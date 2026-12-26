@@ -19,6 +19,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { chunk } from "@mark1russell7/collections";
 import { type Broker, type BrokerRecord, type BrokerTopic, type BrokerTopicName } from "../broker.js";
 import { decodeBatches, encodeBatch, int16, int32, int64, int8, kafkaReader, list, sized, text, type KafkaBytes, type KafkaEntry, type KafkaReader, type KafkaRecord } from "./kafka-format.js";
+import { observeBroker } from "../telemetry.js";
 import { createKafkaIndex, logKey, NAME_LETTERS } from "./kafka-index.js";
 import { BrokerError, DEFAULT_TIMEOUT_MS, logName, openWire, type BrokerAddress, type Wire, type WireSession } from "./wire.js";
 
@@ -214,23 +215,26 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
   const checkSettings = async (topic: string): Promise<void> => {
     const names = Object.keys(SETTINGS);
     const body = Buffer.concat([list([Buffer.concat([int8(2), text(topic), list(names.map(text))])]), int8(0)]);
-    const found = await first.use((session) =>
+    // A throw in the reader closes the connection for each other call, so the check of the code comes after it.
+    const [code, found] = await first.use((session) =>
       session.request(DESCRIBE_CONFIGS, body, (reader) => {
         reader.int32();
-        return reader.list(() => {
-          check(reader.int16(), "the settings of a topic");
+        return only(reader.list(() => {
+          const problem = reader.int16();
           reader.text();
           reader.int8();
           reader.text();
-          return reader.list(() => {
+          const entries = reader.list(() => {
             const entry = [reader.text(), reader.text()] as const;
             reader.bytes(3);
             reader.list(() => [reader.text(), reader.text(), reader.int8()]);
             return entry;
           });
-        }).flat();
+          return [problem, entries] as const;
+        }));
       }),
     );
+    check(code, "the settings of a topic");
     const wrong = names.find((name) => new Map(found).get(name) !== SETTINGS[name]);
     if (wrong !== undefined) throw new BrokerError("REFUSED", `The Kafka topic has another value of ${wrong} than ${SETTINGS[wrong]!}.`);
   };
@@ -282,7 +286,7 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
   const openTopic = async (name: BrokerTopicName, latest: boolean): Promise<BrokerTopic> => {
     const topic = `${log}-${name}`;
     await onLeader(topic, () => checkSettings(topic));
-    let index = createKafkaIndex({ latest, now: () => performance.now() });
+    const index = createKafkaIndex({ latest, now: () => performance.now() });
     /** The next offset of the index, the records that wait for the end of a read, and the time of the last whole read. */
     let next = 0;
     let partial: KafkaRecord[] = [];
@@ -294,7 +298,7 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
     /** This function takes all records up to the end of the topic. A cut keeps the records that it has. */
     const follow = async (): Promise<void> => {
       if (performance.now() - readAt > STALE_MS) {
-        index = createKafkaIndex({ latest, now: () => performance.now() });
+        index.clear();
         [next, offset, partial] = [0, 0, []];
       }
       const started = performance.now();
@@ -342,10 +346,10 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
       );
     };
     const newName = (): string => randomBytes((NAME_LETTERS * 3) / 4).toString("base64url");
-    /** This function removes the records that a key does not need. A failure only leaves them for the next time. */
+    /** This function removes the records that a key does not need. A failure is a log record, and it leaves them for the next time. */
     const tidy = (key: string): void => {
       const entries = index.tidy(key, newName);
-      if (entries.length > 0) void produce(entries).catch(() => undefined);
+      if (entries.length > 0) void observeBroker({ system: "kafka", topic: name, operation: "tidy" }, () => produce(entries)).catch(() => undefined);
     };
 
     const lastOf = async (key: string): Promise<BrokerRecord | undefined> => {
