@@ -1,5 +1,20 @@
 # @procedures/text
 
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- d00f877: New procedures keep a word index behind a handle: `text.wordIndex.open`, `text.wordIndex.set`, `text.wordIndex.delete` and `text.wordIndex.search`. A change of one document costs only the words of that document. An index has at most 2,000,000 words. Each call has a span with counts, a duration point and, for a failure, a log record with the trace link.
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+  - @procedures/compiler@0.76.5
+  - @procedures/client@0.76.5
+
 ## 0.76.4
 
 ### Patch Changes
