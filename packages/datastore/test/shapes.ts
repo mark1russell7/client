@@ -200,7 +200,12 @@ function withShapes(catalog: Catalog, plan: ShapePlan): Catalog {
     const place = featureIn({ ...catalog, ...lists }, kind, at);
     if (place !== undefined) lists.features.push({ id: shapeId("features", n), name: `feature${n}`, stored: `feature${n}`, ...place, ...drop(dropped) });
   }
-  return { ...catalog, ...Object.fromEntries(Object.entries(lists).filter(([, records]) => records.length > 0)) };
+  // Some tables are in a namespace. A view has none.
+  const tables = catalog.tables.map((table, n) => {
+    const home = table.kind === "table" || table.kind === "join" ? itemAt([undefined, ...lists.namespaces.filter(isLive)], n) : undefined;
+    return home === undefined ? table : { ...table, namespace: home.id };
+  });
+  return { ...catalog, tables, ...Object.fromEntries(Object.entries(lists).filter(([, records]) => records.length > 0)) };
 }
 
 /** Random valid catalogs with records of the shapes. Each part can be empty. */
@@ -298,6 +303,7 @@ export const SHAPE_BREAKS: readonly Break[] = [
   edits("S1", "a field is a query", "fields", inShape("document"), "/operation", () => ({ operation: "query" }) as const),
   edits("S1", "an operation has no kind", "fields", inShape("graphql", "operation"), "", () => ({ operation: undefined }) as object),
   adds("S1", "a key container has a rule", "rules", "/container", (catalog) => ({ id: "rul-fresh00000", container: store(catalog, "key"), name: "fresh", schema: {} })),
+  edits("S1", "a view has a namespace", "tables", ({ kind }) => kind === "view" || kind === "kept-view", "/namespace", (_view, catalog) => ({ namespace: live(catalog, "namespaces").id })),
   adds("S1", "a view has a rule", "rules", "/container", (catalog) => ({ id: "rul-fresh00000", container: live(catalog, "tables", ({ kind }) => kind === "view" || kind === "kept-view").id, name: "fresh", schema: {} })),
   adds("S1", "a relation is between two tables", "relations", "/right/container", (catalog) => ({ id: "rel-fresh00000", name: "fresh", left: { container: plainTable(catalog) }, right: { container: valuesOf(catalog).keys().next().value! }, via: valueIn(catalog, valuesOf(catalog).keys().next().value!), cardinality: "one-to-many" })),
   {
@@ -312,6 +318,15 @@ export const SHAPE_BREAKS: readonly Break[] = [
   edits("S1", "a relation of a graph names no kind of nodes", "relations", ({ right }) => right.part !== undefined, "/right", ({ right }) => ({ right: { container: right.container } })),
   adds("S2", "two namespaces have one name", "namespaces", "/name", (catalog) => ({ id: "nsp-fresh00000", name: live(catalog, "namespaces").name.toUpperCase(), stored: "fresh" })),
   adds("S2", "a container has the name of a table", "containers", "/name", (catalog) => freshContainer({ name: live(catalog, "tables").name })),
+  {
+    rule: "S2",
+    name: "a container has the name of a table of its namespace",
+    change: (catalog) => {
+      const at = catalog.tables.findIndex((table) => isLive(table) && table.kind === "table");
+      const namespace = live(catalog, "namespaces").id;
+      return { catalog: add(edit(catalog, "tables", at, { namespace }), "containers", freshContainer({ name: catalog.tables[at]!.name, namespace })), pointer: `/containers/${recordsIn(catalog, "containers").length}/name` };
+    },
+  },
   adds("S2", "two containers of one namespace have one name", "containers", "/name", (catalog) => freshContainer({ name: live(catalog, "containers", ({ namespace }) => namespace !== undefined).name, namespace: live(catalog, "containers", ({ namespace }) => namespace !== undefined).namespace! })),
   adds("S2", "two fields of one place have one name", "fields", "/name", (catalog) => freshField(catalog, "document", { name: live(catalog, "fields", (one) => one.container === store(catalog, "document") && one.parent === undefined).name })),
   adds("S2", "two keys of one container have one name", "keys", "/name", (catalog) => ({ ...live(catalog, "keys"), id: "key-fresh00000", primary: false })),
@@ -320,6 +335,7 @@ export const SHAPE_BREAKS: readonly Break[] = [
   adds("S3", "a container has the stored name of a table", "containers", "/stored", (catalog) => freshContainer({ stored: catalog.tables[0]!.stored })),
   adds("S3", "two fields of one place have one stored name", "fields", "/stored", (catalog) => freshField(catalog, "graph", { kind: "node", stored: live(catalog, "fields", (one) => one.container === store(catalog, "graph") && one.parent === undefined).stored })),
   adds("S4", "a container names a namespace that is not live", "containers", "/namespace", () => freshContainer({ namespace: "nsp-none000000" })),
+  edits("S4", "a table names a namespace that is not live", "tables", ({ kind }) => kind === "table", "/namespace", () => ({ namespace: "nsp-none000000" })),
   adds("S4", "a field names a table", "fields", "/container", (catalog) => freshField(catalog, "document", { container: plainTable(catalog) })),
   adds("S4", "a rule names a container that is not live", "rules", "/container", () => ({ id: "rul-fresh00000", container: "ctr-none000000", name: "fresh", schema: {} })),
   edits("S4", "a field of a document names a type", "fields", inShape("document"), "/of", (_field, catalog) => ({ of: live(catalog, "fields", ({ kind }) => kind === "type").id })),

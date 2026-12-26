@@ -17,6 +17,7 @@ const TableSchema = z.strictObject({
   title: z.string(),
   kind: z.enum(TABLE_KINDS),
   stored: name("The name in the store. It never changes"),
+  namespace: z.string().optional().describe("For a table: the id of its namespace. A table without it is in the first level"),
   link: z.string().optional().describe("For a join table: the id of its link"),
   query: document("For a view: its query, with ids in the place of names").optional(),
   ...COMMON,
@@ -81,7 +82,7 @@ const manySide = z.strictObject({ table: tableId, name: sideName, column: newCol
 
 /** The schema of one typed change of a catalog. */
 export const SchemaChangeSchema: z.ZodType<SchemaChange> = z.discriminatedUnion("op", [
-  change("add-table", { id: tableId, name: newName, title: z.string() }),
+  change("add-table", { id: tableId, name: newName, title: z.string(), namespace: z.string().regex(ID_PATTERNS.namespaces).optional().describe("The id of the namespace of the table") }),
   change("rename-table", { table: tableId, name: newName, title: z.string().optional() }),
   change("drop-table", { table: tableId }),
   change("add-view", { id: tableId, name: newName, title: z.string(), query, kept: z.boolean().optional().describe("True when the store keeps the rows of the view") }),

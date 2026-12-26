@@ -74,9 +74,9 @@
   },
   "dependencies": {
     "@mark1russell7/text": "^0.0.49",
-    "@procedures/client": "workspace:*",
-    "@procedures/peer": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/peer": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

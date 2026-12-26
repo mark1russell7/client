@@ -85,8 +85,8 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
       const table = schema.tables.get(stored);
       return table === undefined ? empty : driver.read(() => program(table));
     };
-    const byId = (ids: readonly string[]): Promise<Map<string, DatastoreRow>> => from(new Map(), (table) => rowsById(dialect, table, ids));
-    const rows = (): Promise<DatastoreRow[]> => from([], (table) => allRows(dialect, table));
+    const byId = (ids: readonly string[]): Promise<Map<string, DatastoreRow>> => from(new Map(), (table) => rowsById(schema.dialect, table, ids));
+    const rows = (): Promise<DatastoreRow[]> => from([], (table) => allRows(schema.dialect, table));
     return {
       get: async (id) => (await byId([id])).get(id),
       getAll: rows,
@@ -95,10 +95,10 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
         return new Map(ids.flatMap((id) => (found.has(id) ? [[id, found.get(id)!] as const] : [])));
       },
       getEntries: async () => (await rows()).map((one): [string, DatastoreRow] => [one.id, one]),
-      getIds: () => from([], (table) => allIds(dialect, table)),
+      getIds: () => from([], (table) => allIds(schema.dialect, table)),
       find: async (predicate) => (await rows()).filter(predicate),
       has: async (id) => (await byId([id])).has(id),
-      size: () => from(0, (table) => countRows(dialect, table)),
+      size: () => from(0, (table) => countRows(schema.dialect, table)),
     };
   };
 
@@ -121,11 +121,11 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
     collection,
     write: async (batch, { origin } = {}) => {
       // The changes read the rows of the delete rules, so a store with no listener does not find them.
-      const { done, changes } = await checked(() => driver.write(() => writeRows(dialect, schema, batch, { origin, told: listeners.size > 0 })));
+      const { done, changes } = await checked(() => driver.write(() => writeRows(schema.dialect, schema, batch, { origin, told: listeners.size > 0 })));
       if (changes.length > 0) listeners.emit(changes);
       return done;
     },
-    run: (plan) => checked(() => driver.read(() => runPlan(dialect, plan))),
+    run: (plan) => checked(() => driver.read(() => runPlan(schema.dialect, plan))),
     reshape: ({ after }: { readonly after: Catalog }) =>
       checked(async () => {
         const next = sqlSchema(dialect, after);
@@ -134,7 +134,7 @@ export function sqlAdapter({ dialect, driver, schema: first, capabilities }: Sql
       }),
     ...(dialect.features !== undefined && {
       // The place of the texts is for one transaction.
-      features: () => (dialect.features!.place.length === 0 ? driver.read : driver.write)(() => readFeatures(dialect, new Set(schema.tables.keys()))),
+      features: () => (dialect.features!.place.length === 0 ? driver.read : driver.write)(() => readFeatures(schema.dialect, new Set(schema.tables.keys()))),
     }),
     ...(driver.text !== undefined && { native: sessionsOf((...call) => checked(() => driver.text!(...call)), (error) => dialect.native!.isWrite(error)) }),
     ...(capabilities.feed.level === "store" && {

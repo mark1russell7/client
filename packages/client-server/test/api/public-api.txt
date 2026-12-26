@@ -471,7 +471,7 @@ export interface LocalFace {
 export declare function localFace(): LocalFace;
 
 ### dist/host/log-records.d.ts#HOST_LOG_PREFIX
-export declare const HOST_LOG_PREFIX = "procedure.log.";
+export declare const HOST_LOG_PREFIX: "procedure.log.";
 
 ### dist/host/log-records.d.ts#HOST_LOG_SCOPE
 export declare const HOST_LOG_SCOPE = "@procedures/peer";

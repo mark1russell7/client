@@ -77,6 +77,7 @@ describe("the catalog of the catalog", () => {
         "tbl-relations0",
         "tbl-features00",
         "lnk-tlink00000",
+        "lnk-tnamespace",
         "lnk-ctable0000",
         "lnk-clink00000",
         "lnk-lleft00000",
@@ -100,6 +101,7 @@ describe("the catalog of the catalog", () => {
         "col-tat0000000",
         "col-tchangedby",
         "col-tchangedat",
+        "col-tnamespace",
         "col-ctable0000",
         "col-cname00000",
         "col-cstored000",
@@ -237,6 +239,7 @@ describe("the catalog of the catalog", () => {
     const words = links.map(({ left, right }: LinkRecord) => `${tables.find(({ id }) => id === left.table)?.name}.${left.name} -> ${tables.find(({ id }) => id === right.table)?.name}`);
     expect(words).toEqual([
       "catalog-links.joinTables -> catalog-tables",
+      "catalog-namespaces.tables -> catalog-tables",
       "catalog-tables.columns -> catalog-columns",
       "catalog-links.refColumns -> catalog-columns",
       "catalog-tables.leftLinks -> catalog-links",

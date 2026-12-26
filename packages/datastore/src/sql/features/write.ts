@@ -133,7 +133,7 @@ export function dropText(dialect: SqlDialect, { kind, stored, owner = "", argume
     case "generated":
       return `ALTER TABLE ${of} DROP COLUMN ${name}`;
     case "index":
-      return dialect.dropIndex(of, stored);
+      return dialect.dropIndex(of, stored, owner);
     case "trigger":
       return `DROP TRIGGER IF EXISTS ${name}${dialect.features!.triggerOfTable ? ` ON ${of}` : ""}`;
     case "routine":

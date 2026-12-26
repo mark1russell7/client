@@ -17,6 +17,7 @@ import type {
 } from "./types.js";
 import { realClock, type Clock } from "../clock.js";
 import { toMs, type Duration } from "../duration.js";
+import { writeLog } from "../logger.js";
 
 /** The error of a wait that its signal ended. */
 function abortedError(channel: string): Error {
@@ -115,7 +116,7 @@ export class DefaultEventBus implements EventBus {
     this.options = {
       bufferSize: options.bufferSize ?? 0,
       onError: options.onError ?? ((error, channel) => {
-        console.error(`EventBus error on channel "${channel}":`, error);
+        writeLog(undefined, "error", "An event handler failed", { channel, error }, `EventBus error on channel "${channel}":`, error);
       }),
       debug: options.debug ?? false,
     };
@@ -132,7 +133,7 @@ export class DefaultEventBus implements EventBus {
    */
   emit<T>(channel: string, data: T): void {
     if (this.options.debug) {
-      console.log(`[EventBus] emit "${channel}":`, data);
+      writeLog(undefined, "info", "Event bus: emit", { channel }, `[EventBus] emit "${channel}":`, data);
     }
 
     // Buffer event if configured
@@ -262,7 +263,7 @@ export class DefaultEventBus implements EventBus {
    */
   on<T>(channel: string, handler: EventHandler<T>, options: EventListenOptions = {}): Unsubscribe {
     if (this.options.debug) {
-      console.log(`[EventBus] subscribe "${channel}"`);
+      writeLog(undefined, "info", "Event bus: subscribe", { channel }, `[EventBus] subscribe "${channel}"`);
     }
 
     let channelSubs = this.subscribers.get(channel);
@@ -310,7 +311,7 @@ export class DefaultEventBus implements EventBus {
       if (!subscribed) return;
       subscribed = false;
       if (this.options.debug) {
-        console.log(`[EventBus] unsubscribe "${channel}"`);
+        writeLog(undefined, "info", "Event bus: unsubscribe", { channel }, `[EventBus] unsubscribe "${channel}"`);
       }
       channelSubs.delete(handler as EventHandler<unknown>);
 
@@ -491,7 +492,7 @@ export class DefaultEventBus implements EventBus {
    */
   clear(channel: string): void {
     if (this.options.debug) {
-      console.log(`[EventBus] clear "${channel}"`);
+      writeLog(undefined, "info", "Event bus: clear", { channel }, `[EventBus] clear "${channel}"`);
     }
     this.subscribers.delete(channel);
     this.buffer.delete(channel);
@@ -506,7 +507,7 @@ export class DefaultEventBus implements EventBus {
    */
   clearAll(): void {
     if (this.options.debug) {
-      console.log("[EventBus] clearAll");
+      writeLog(undefined, "info", "Event bus: clear all", {}, "[EventBus] clearAll");
     }
     this.subscribers.clear();
     this.buffer.clear();

@@ -164,6 +164,34 @@ describe("the typed changes of the shapes", () => {
     expect(freed.containers!.slice(-2).map(({ stored }) => stored)).toEqual(["ctr-plants0000", "plants"]);
     const table = apply(STORE, [{ op: "rename-record", record: "ctr-cache00000", name: "old" }, { op: "add-table", id: "tbl-cache00000", name: "cache", title: "Cache" }]);
     expect(table.tables.at(-1)?.stored).toBe("tbl-cache00000");
+    // A table with a namespace keeps away from the containers of the first level and of its namespace.
+    const beside = apply(STORE, [
+      { op: "rename-record", record: "ctr-cache00000", name: "old" },
+      { op: "rename-record", record: "ctr-orders0000", name: "older" },
+      { op: "add-table", id: "tbl-cache00000", name: "cache", title: "Cache", namespace: "nsp-main000000" },
+      { op: "add-table", id: "tbl-orders0000", name: "orders", title: "Orders", namespace: "nsp-main000000" },
+    ]);
+    expect(beside.tables.slice(-2).map(({ stored }) => stored)).toEqual(["tbl-cache00000", "tbl-orders0000"]);
+  });
+
+  it("keep a table in its namespace, from its addition to the end of the namespace", () => {
+    const add: SchemaChange = { op: "add-table", id: "tbl-tools00000", name: "tools", title: "Tools", namespace: "nsp-main000000" };
+    const after = apply(STORE, [add]);
+    expect(after.tables.at(-1)).toEqual({ id: "tbl-tools00000", name: "tools", title: "Tools", kind: "table", stored: "tools", namespace: "nsp-main000000" });
+    expect(containersOf(after).find(({ id }) => id === "tbl-tools00000")).toMatchObject({ shape: "table", namespace: "nsp-main000000" });
+    expect(diffCatalogs(STORE, after)).toEqual([add]);
+    expect(undoOf(STORE, add)).toEqual([{ op: "drop-table", table: "tbl-tools00000" }]);
+    const free = apply(after, [{ op: "move-record", record: "ctr-orders0000", to: null }]);
+    expect(problemsOf(free, { op: "drop-record", record: "nsp-main000000" })).toMatchObject([{ code: "IN_USE", users: [{ id: "tbl-tools00000", words: 'the table "tools"' }] }]);
+    const gone = apply(free, [{ op: "drop-table", table: "tbl-tools00000" }, { op: "drop-record", record: "nsp-main000000" }]);
+    // A restore of the table needs its namespace.
+    expect(problemsOf(gone, { op: "restore", record: "tbl-tools00000", parts: [] })).toMatchObject([{ code: "BROKEN_RULE", problem: { rule: "S4" } }]);
+  });
+
+  it("put the join table of a link in a namespace, and give it back in a diff", () => {
+    const join = STORE.tables.find(({ kind }) => kind === "join")!;
+    const move: SchemaChange = { op: "move-record", record: join.id, to: "nsp-main000000" };
+    expect(diffCatalogs(STORE, apply(STORE, [move]))).toEqual([move]);
   });
 
   it("refuse a drop of a record that a live record names, and name each user", () => {
@@ -207,6 +235,7 @@ describe("the typed changes of the shapes", () => {
     ["a new name", { op: "rename-record", record: "key-buyer00000", name: "x" }, { op: "rename-record", record: "key-buyer00000", name: "one order" }],
     ["a field that goes and a field that comes", { op: "edit-record", collection: "containers", record: "ctr-cache00000", set: { keyPattern: null, timeLimit: { seconds: 5 } } }, { op: "edit-record", collection: "containers", record: "ctr-cache00000", set: { keyPattern: "^user:", timeLimit: null } }],
     ["a namespace", { op: "move-record", record: "ctr-orders0000", to: null }, { op: "move-record", record: "ctr-orders0000", to: "nsp-main000000" }],
+    ["a namespace of a table", { op: "move-record", record: "tbl-notes00000", to: "nsp-main000000" }, { op: "move-record", record: "tbl-notes00000", to: null }],
     ["a parent and a place", { op: "move-record", record: "fld-buyer00000", to: "fld-lines00000", order: 7 }, { op: "move-record", record: "fld-buyer00000", to: null, order: 1 }],
     ["a place only", { op: "move-record", record: "fld-buyer00000", order: 7 }, { op: "move-record", record: "fld-buyer00000", order: 1 }],
   ])("have a typed undo for %s, and the diff gives the change back", (_name, change, undo) => {
@@ -238,6 +267,10 @@ describe("the typed changes of the shapes", () => {
     ["a record that is not there to drop", { op: "drop-record", record: "idx-none000000" }, { code: "NO_RECORD" }],
     ["a record of a table catalog to rename", { op: "rename-record", record: "tbl-people0000", name: "x" } as never, { code: "BAD_CHANGE" }],
     ["a place of a container", { op: "move-record", record: "ctr-cache00000", order: 1 }, { code: "BAD_CHANGE" }],
+    ["a table that is not there to move", { op: "move-record", record: "tbl-none000000", to: null }, { code: "NO_RECORD", message: 'No live table, container or field has the id "tbl-none000000".' }],
+    ["a place of a table", { op: "move-record", record: "tbl-notes00000", order: 1 }, { code: "BAD_CHANGE" }],
+    ["a namespace of a table that is not live", { op: "move-record", record: "tbl-notes00000", to: "nsp-none000000" }, { code: "BROKEN_RULE", problem: expect.objectContaining({ rule: "S4" }) as never }],
+    ["a field as the namespace of a table", { op: "move-record", record: "tbl-notes00000", to: "fld-lines00000" }, { code: "BROKEN_RULE" }],
     ["a move of a field into itself", { op: "move-record", record: "fld-lines00000", to: "fld-lines00000" }, { code: "BROKEN_RULE", problem: expect.objectContaining({ rule: "S5" }) as never }],
     ["a stored name in an addition", { op: "add-record", collection: "namespaces", record: { id: "nsp-x000000000", name: "x", stored: "y" } } as never, { code: "BAD_CHANGE" }],
     ["a required field that goes", { op: "edit-record", collection: "indexes", record: "idx-words00000", set: { kind: null } } as never, { code: "BAD_CHANGE" }],
@@ -275,6 +308,7 @@ describe("the typed changes of the shapes", () => {
         { op: "edit-record", collection: "containers", record: "ctr-cache00000", set: { keyPattern: null, title: "C" } },
         { op: "edit-record", collection: "keys", record: "key-people0000", set: {} },
         { op: "move-record", record: "ctr-cache00000", to: "nsp-main000000" },
+        { op: "move-record", record: "tbl-notes00000", to: "nsp-main000000" },
         { op: "move-record", record: "fld-price00000", to: null, order: 4 },
         { op: "move-record", record: "fld-price00000" },
         { op: "drop-record", record: "ctr-photos0000" },
@@ -288,6 +322,7 @@ describe("the typed changes of the shapes", () => {
       'Change the container "cache": the pattern of the keys, the title',
       'Change the key "one name" of "people": nothing',
       'Move the container "cache" to the namespace "main"',
+      'Move the table "notes" to the namespace "main"',
       'Move the field "price" of "orders" to the first level, the place 4',
       'Move the field "price" of "orders" to the same place',
       'Drop the container "photos"',

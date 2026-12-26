@@ -71,8 +71,8 @@
   },
   "dependencies": {
     "@mark1russell7/rational": "^0.1.3",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*"
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

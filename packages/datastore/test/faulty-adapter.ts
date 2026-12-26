@@ -74,6 +74,7 @@ export function faultyAdapter(adapter: StoreAdapter, plan: FaultPlan | BehindFau
     ...(adapter.run && { run: own.run! }),
     ...(adapter.reshape && { reshape: own.reshape! }),
     ...(adapter.definitions && { definitions: own.definitions! }),
+    ...(adapter.native && { native: behind(adapter.native, (method) => `native.${method}`) }),
     ...(adapter.keySpace && { keySpace: (container) => behind(adapter.keySpace!(container), (method) => `key.${method}`) }),
     ...(adapter.bucket && { bucket: (container) => behind(adapter.bucket!(container), (method) => `file.${method}`) }),
   };

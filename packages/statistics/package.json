@@ -68,8 +68,8 @@
   },
   "dependencies": {
     "@mark1russell7/rigor-statistics": "^0.2.48",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*"
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

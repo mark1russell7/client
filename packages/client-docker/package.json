@@ -76,8 +76,8 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

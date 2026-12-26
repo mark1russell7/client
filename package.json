@@ -36,7 +36,7 @@
     "@changesets/cli": "^3.0.3",
     "@mark1russell7/api-report": "^0.5.0",
     "@mark1russell7/boundaries": "^0.4.0",
-    "@mark1russell7/conventions": "^0.69.0",
+    "@mark1russell7/conventions": "^0.74.9",
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/rigor-bench": "^0.3.36",
     "@mark1russell7/rigor-generators": "^0.2.0",
@@ -64,8 +64,8 @@
         "reason": "the file is data that the wrap generator writes. It has the text location.hash only in the description of a function, and it reads no hash"
       },
       "no-console": {
-        "baseline": 51,
-        "reason": "28 calls are the documented default logger of the core, which has no dependency on a logger. 16 calls print the result of a command, and the printer hides a text with the form of a token. 7 calls are in the site"
+        "baseline": 19,
+        "reason": "16 calls print the result of a command, and the printer hides a text with the form of a token. 3 calls are in the site: 2 are the text of a sample program, and 1 shows the error of a page"
       },
       "no-local-paths": {
         "allow": [
