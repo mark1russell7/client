@@ -1,5 +1,26 @@
 # @procedures/datastore
 
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- d00f877: `datastore.native.read` and `datastore.native.write` give a fault of the connection as a `StoreFault`, with its code, its next step and `retryable`. Before, each such fault came back as the answer `STORE_ERROR`, so a caller could not tell a cut connection from a wrong text.
+- d00f877: A table can be in a namespace. `TableRecord` and `add-table` have the optional field `namespace`, and `move-record` moves a table. The Postgres adapter keeps each namespace in a schema of its own, so `define-namespace` and `define-move` have the level `store`. A move keeps the rows, the indexes, the links and the trigger of the table, and it changes no name of a store that is there already. An older catalog, which does not have the namespace, moves the table back when it opens, so the rows stay. The other adapters of SQL keep each table in one place, as before.
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+- Updated dependencies [889ded1]
+  - @procedures/collections@0.76.5
+  - @procedures/eventlog@0.76.5
+  - @procedures/fs@0.76.5
+  - @procedures/media@0.76.5
+  - @procedures/mongo@0.76.5
+  - @procedures/client@0.76.5
+
 ## 0.76.4
 
 ### Patch Changes

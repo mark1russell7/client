@@ -1,5 +1,31 @@
 # @procedures/bundle-mcp
 
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+  - @procedures/compiler@0.76.5
+  - @procedures/cue@0.76.5
+  - @procedures/dag@0.76.5
+  - @procedures/docker@0.76.5
+  - @procedures/json@0.76.5
+  - @procedures/lib@0.76.5
+  - @procedures/mongo@0.76.5
+  - @procedures/pnpm@0.76.5
+  - @procedures/procedure@0.76.5
+  - @procedures/sink@0.76.5
+  - @procedures/sqlite@0.76.5
+  - @procedures/vitest@0.76.5
+  - @procedures/workflow@0.76.5
+  - @procedures/client@0.76.5
+
 ## 0.76.4
 
 ### Patch Changes

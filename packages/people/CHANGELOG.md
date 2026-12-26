@@ -1,5 +1,16 @@
 # @procedures/people
 
+## 0.76.5
+
+### Patch Changes
+
+- Updated dependencies [539495b]
+- Updated dependencies [539495b]
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+  - @procedures/access@0.76.5
+  - @procedures/client@0.76.5
+
 ## 0.76.4
 
 ### Patch Changes

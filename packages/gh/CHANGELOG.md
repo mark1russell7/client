@@ -1,5 +1,24 @@
 # @procedures/gh
 
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- 539495b: Add six entries: `/dispatch-group`, `/workflow-rules`, `/run-change`, `/head-minutes`, `/scheduled-runs` and `/cron-history`. Add the procedures `gh.workflow.group`, `gh.workflow.schedule`, `gh.workflow.faults`, `gh.run.change` and `gh.run.head-minutes`, and `isRepoRef` on `/states`.
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+- Updated dependencies [539495b]
+  - @procedures/fs@0.76.5
+  - @procedures/http@0.76.5
+  - @procedures/json@0.76.5
+  - @procedures/shell@0.76.5
+  - @procedures/client@0.76.5
+
 ## 0.76.4
 
 ### Patch Changes
