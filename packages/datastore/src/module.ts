@@ -19,6 +19,8 @@
  * - `datastore.catalog.part` gives the part of a catalog that a reader sees. `datastore.document.toNames` gives a stored document
  *   with the names of today, and `datastore.document.toStored` gives the stored names again. They are the functions of the entry
  *   `@procedures/datastore/define`, and they are pure.
+ * - `datastore.catalog.tables` gives the tables that a query reads from the containers of the other shapes. It is the function
+ *   `typeTables` of the entry `@procedures/datastore/frames`, and it is pure.
  * - `datastore.capabilities` gives the capability list of one store of the host. It reads no row.
  * - `datastore.file.list` and `datastore.file.read` give the files of a cell and their bytes, under the rights of the row.
  * - `datastore.data.get`, `list`, `stream`, `write`, `writeMany`, `patch`, `delete` and `transact` operate on the records of

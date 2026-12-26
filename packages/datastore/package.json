@@ -92,6 +92,11 @@
       "import": "./dist/folder/index.js",
       "default": "./dist/folder/index.js"
     },
+    "./frames": {
+      "types": "./dist/frames/index.d.ts",
+      "import": "./dist/frames/index.js",
+      "default": "./dist/frames/index.js"
+    },
     "./graph": {
       "types": "./dist/graph/index.d.ts",
       "import": "./dist/graph/index.js",
@@ -328,6 +333,7 @@
       "./define",
       "./events",
       "./file-cell",
+      "./frames",
       "./graphql",
       "./import",
       "./live",
