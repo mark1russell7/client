@@ -1,14 +1,14 @@
-// The procedures access.pipeline.check, access.pipeline.plan and access.pipeline.move, called through a registry.
+// The procedures access.pipeline.*, access.model.diff and access.flow.check, called through a registry.
 import { createRegistry, invokePath, outputValue, PROCEDURE_REGISTRY, type ProcedurePath } from "@procedures/client";
 import { describe, expect, it } from "vitest";
 import { accessModule } from "./module.js";
 import "./register.js";
-import { MOVE_REFUSED, type PipelineCheckOutput, type PipelinePlanOutput } from "./procedures.js";
+import { MODEL_DECISIONS_MAX, MOVE_REFUSED, type FlowCheckOutput, type ModelDiffOutput, type PipelineCheckOutput, type PipelinePlanOutput } from "./procedures.js";
 import type { MoveDecision, Pipeline, Workspace, WorkspaceModel } from "./workspaces/index.js";
 
 const registry = createRegistry(accessModule);
-const call = async <T>(name: string, input: unknown): Promise<T> => {
-  const path: ProcedurePath = ["access", "pipeline", name];
+const call = async <T>(name: string, input: unknown, group = "pipeline"): Promise<T> => {
+  const path: ProcedurePath = ["access", group, name];
   return (await outputValue(await invokePath(path, input, { registry }), path)) as T;
 };
 
@@ -37,7 +37,7 @@ const WIDENS = { level: "note", code: "widens", subject: "research>product", tex
 
 describe("the procedures of a pipeline", () => {
   it("are in the module and, after the import of the register entry, in the global registry", () => {
-    expect(accessModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(["access.pipeline.check", "access.pipeline.plan", "access.pipeline.move"]);
+    expect(accessModule.procedures.map((procedure) => procedure.path.join("."))).toEqual(["access.pipeline.check", "access.pipeline.plan", "access.pipeline.move", "access.model.diff", "access.flow.check"]);
     for (const procedure of accessModule.procedures) expect(PROCEDURE_REGISTRY.get(procedure.path)?.path).toEqual(procedure.path);
   });
 
@@ -98,5 +98,43 @@ describe("the procedures of a pipeline", () => {
 
   it("refuses an input that is not a model", async () => {
     await expect(call("move", { model: { people: [] }, pipeline: PIPELINE, from: "research", to: "product", labels: ["research"] })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+});
+
+describe("access.model.diff", () => {
+  const withGrant: WorkspaceModel = { ...MODEL, grants: [...MODEL.grants, { from: "vault", to: "product", access: ["read"] }] };
+
+  it("gives each decision that a new grant changes, and no change for a model of another form with the same rights", async () => {
+    const output = await call<ModelDiffOutput>("diff", { before: MODEL, after: withGrant }, "model");
+    expect(output.same).toBe(false);
+    expect(output.changes).toEqual([
+      { decision: "move as vault: product to vault", before: false, after: true },
+      { decision: "workspace vault: read in product", before: false, after: true },
+    ]);
+    // 2 people and 2 probes on 4 workspaces with 4 rights, 4 workspaces on 4 with 4 rights, and 4 x 4 x 4 moves.
+    expect(output.decisions).toEqual({ before: 192, after: 192 });
+    const renamed = { ...MODEL, workspaces: MODEL.workspaces.map((workspace) => ({ ...workspace, title: `The ${workspace.title}` })) };
+    expect(await call<ModelDiffOutput>("diff", { before: MODEL, after: renamed }, "model")).toMatchObject({ same: true, changes: [] });
+  });
+
+  it("refuses a model with a problem and a model with too many decisions, so no answer comes from a bad base", async () => {
+    const bad = { ...MODEL, grants: [{ from: "nowhere", to: "product", access: ["read"] }] };
+    await expect(call("diff", { before: MODEL, after: bad }, "model")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    const large: WorkspaceModel = { ...BEFORE, workspaces: [...BEFORE.workspaces, ...Array.from({ length: Math.ceil(Math.cbrt(MODEL_DECISIONS_MAX)) }, (_, at) => space(`space-${at}`, "ada", 0))] };
+    await expect(call("diff", { before: MODEL, after: large }, "model")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+});
+
+describe("access.flow.check", () => {
+  it("gives each workspace that can move the data, and the people who then see more", async () => {
+    const output = await call<FlowCheckOutput>("check", { model: MODEL, from: "research", to: "product" }, "flow");
+    expect(output).toMatchObject({ ok: true, paths: [{ ok: true, via: "research-to-product" }], widens: ["ben"] });
+    expect(await call<FlowCheckOutput>("check", { model: MODEL, from: "product", to: "research" }, "flow")).toEqual({ ok: false, paths: [], widens: ["ada"] });
+  });
+
+  it("gives the reason when the named workspace cannot move the data", async () => {
+    const output = await call<FlowCheckOutput>("check", { model: MODEL, from: "research", to: "product", via: "vault" }, "flow");
+    expect(output.ok).toBe(false);
+    expect(output.paths.map((path) => [path.via, path.read.why])).toEqual([["vault", `"vault" has no grant in "research".`]]);
   });
 });

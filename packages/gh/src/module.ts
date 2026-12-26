@@ -1,8 +1,9 @@
 /**
  * The procedures of @procedures/gh as data. Importing this file registers nothing.
  *
- * Each procedure but three runs the GitHub CLI (`gh`) through `shell.run`, with an argument list and
- * no shell (roadmap R42). `gh.pr.ref`, `gh.call.parse` and `gh.fault.kind` are pure functions of their input. The reads declare `reads: ["network"]`. The procedures that make or change
+ * Each procedure but five runs the GitHub CLI (`gh`) through `shell.run`, with an argument list and
+ * no shell (roadmap R42). `gh.pr.ref`, `gh.call.parse`, `gh.fault.kind` and `gh.workflow.faults` are pure functions of their
+ * input. `gh.run.change` reads the environment of a step of GitHub Actions, and a root of the files refuses it. The reads declare `reads: ["network"]`. The procedures that make or change
  * something on GitHub declare `writes: ["network"]`. `gh.run.download` writes files, so it
  * declares `writes: ["fs"]`.
  *
@@ -23,6 +24,11 @@ import { ghPrRestack } from "./procedures/gh/pr/restack.js";
 import { ghPrHotSpots } from "./procedures/gh/pr/hot-spots.js";
 import { ghCallParse } from "./procedures/gh/call/parse.js";
 import { ghRunSkips } from "./procedures/gh/run/skips.js";
+import { ghRunHeadMinutes } from "./procedures/gh/run/head-minutes.js";
+import { ghRunChange } from "./procedures/gh/run/change.js";
+import { ghWorkflowFaults } from "./procedures/gh/workflow/faults.js";
+import { ghWorkflowGroup } from "./procedures/gh/workflow/group.js";
+import { ghWorkflowSchedule } from "./procedures/gh/workflow/schedule.js";
 import { PULL_COMMITS_MAX } from "./states.js";
 import { ghPrCreate } from "./procedures/gh/pr/create.js";
 import { ghPrMergeable } from "./procedures/gh/pr/mergeable.js";
@@ -184,6 +190,72 @@ const callParse = createProcedure()
   .handler(ghCallParse as never)
   .build() as unknown as AnyProcedure;
 
+/** The procedure `gh.workflow.faults`. It is a pure function of its input. */
+const workflowFaults = createProcedure()
+  .path(["gh", "workflow", "faults"])
+  .input(
+    z.object({
+      text: z.string().min(1).describe("The text of the workflow file"),
+      rules: z.array(z.enum(["path", "lock", "paid"])).min(1).optional().describe("path: a pull request starts the workflow only by path. lock: each path filter has the lock file. paid: a push, a draft and a replaced commit cost no run (default lock)"),
+      paths: z.array(z.string()).optional().describe("For path: the files that the path filter must have"),
+      lock: z.string().min(1).optional().describe("For lock: the lock file (default pnpm-lock.yaml)"),
+      offInputs: z.array(z.string()).optional().describe("For paid: the inputs that each call of reusable-ci.yml sets to false"),
+      mutationRunners: z.string().optional().describe("For paid: the value of the input runners of each call of reusable-mutation.yml"),
+    }),
+  )
+  .output(
+    z.object({
+      faults: z.array(z.object({ rule: z.enum(["path", "lock", "paid"]).describe("The rule"), text: z.string().describe("The fault") })).describe("The faults. An empty list means that the file keeps the rules"),
+    }),
+  )
+  .meta({ description: "Find the faults of a GitHub Actions workflow file that cost runner minutes or let a gate pass by skip", args: ["text"], shorts: {}, output: "json", effects: PURE })
+  .handler(ghWorkflowFaults as never)
+  .build() as unknown as AnyProcedure;
+
+/** The procedure `gh.run.change`. It reads the environment, the event file and git of its own process, so it runs in a step of a workflow. */
+const runChange = createProcedure()
+  .path(["gh", "run", "change"])
+  .input(
+    z.object({
+      cwd: z.string().optional().describe("The folder of the checkout, where git runs"),
+      live: z.boolean().optional().describe("Read the body of now from the GitHub API with GH_TOKEN or GITHUB_TOKEN of the step"),
+    }),
+  )
+  .output(
+    z.object({
+      change: z
+        .object({
+          number: z.number().describe("The number of the pull request"),
+          body: z.string().describe("The body of the pull request"),
+          from: z.string().describe("The commit where the diff to HEAD starts"),
+          dispatched: z.boolean().describe("True when the checkout is the head of the branch and not a merge commit"),
+        })
+        .optional()
+        .describe("The change (absent for a run with no pull request)"),
+      source: z.enum(["live", "event"]).optional().describe("The source of the body"),
+      note: z.string().optional().describe("The reason that a live read gives the body of the event"),
+    }),
+  )
+  .meta({ description: "The pull request and the start of the diff that this run of GitHub Actions examines", args: [], shorts: {}, output: "json", effects: { reads: ["env", "fs", "network"], writes: [] }, fsRoot: { refuse: "it reads the event file that the environment of the host names" } })
+  .handler(ghRunChange as never)
+  .build() as unknown as AnyProcedure;
+
+/** The file name of a workflow. It goes into a path of the API, so it has no separator. */
+const workflowFile = z.string().regex(/^[\w.-]+\.ya?ml$/, "a file name, for example ci.yml").describe("The file name of the workflow, for example ci.yml");
+const fateCount = z.object({
+  runs: z.number().describe("The count of the runs"),
+  minutes: z.number().describe("The started minutes of their jobs"),
+  weekMinutes: z.number().describe("The minutes of 7 days at the pace of the window"),
+});
+const groupRun = z.object({
+  run: z.number().describe("The id of the run"),
+  url: z.string().describe("The page of the run"),
+  status: z.string().describe("pending, queued, waiting, requested or in_progress"),
+  event: z.string().describe("The event that started the run"),
+  branch: z.string().describe("The branch of the run"),
+  sha: z.string().describe("The commit of the run"),
+});
+
 const pullText = z.string().min(1).describe("The number, the branch or the URL of the pull request");
 const argv = z.array(z.string());
 
@@ -191,6 +263,8 @@ const procedures: AnyProcedure[] = [
   prRef,
   faultKind,
   callParse,
+  workflowFaults,
+  runChange,
   gh(
     ["gh", "pr", "list"],
     "The pull requests of a repository",
@@ -587,6 +661,94 @@ const procedures: AnyProcedure[] = [
     }),
     READS,
     ghRunSkips,
+    ["workflow"],
+  ),
+  gh(
+    ["gh", "run", "head-minutes"],
+    "The job minutes of the pull request runs of a workflow: cancelled runs, green runs on a head that a later push replaced, and runs on the last head",
+    z.object({
+      ...common,
+      repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/, "owner/name").describe("The repository as owner/name"),
+      workflow: z.string().min(1).describe("The name of the workflow, as its field name has it"),
+      from: z.iso.datetime({ offset: true }).describe("The start of the window, in ISO 8601"),
+      to: z.iso.datetime({ offset: true }).describe("The end of the window, in ISO 8601"),
+    }),
+    z.object({
+      fates: z.object({ cancelled: fateCount, replaced: fateCount, last: fateCount, failed: fateCount }).describe("The runs and the minutes of each fate"),
+      neverDraft: fateCount.describe("The part of replaced on pull requests that were not a draft at any time"),
+      pulls: z.number().describe("The pull requests that were open in the window"),
+      drafted: z.number().describe("The pull requests that were a draft at some time"),
+      lostHeads: z.number().describe("The heads that the read does not have. Above 0, the minutes are the least value"),
+    }),
+    READS,
+    ghRunHeadMinutes,
+    ["repo", "workflow"],
+  ),
+  gh(
+    ["gh", "workflow", "group"],
+    "Tell which runs a dispatch of a workflow cancels or waits for, from its concurrency group. It starts no run",
+    z.object({
+      ...common,
+      workflow: workflowFile,
+      ref: z.string().regex(/^[\w][\w./-]*$/, "a branch or a tag").optional().describe("The branch or the tag of the dispatch (default: the default branch)"),
+      inputs: z.array(z.string()).optional().describe("The inputs of the dispatch, as name=value"),
+    }),
+    z.object({
+      ref: z.string().describe("The branch or the tag"),
+      group: z.string().optional().describe("The group as text (absent when the workflow has none)"),
+      jobGroups: z.array(z.string()).describe("The jobs with a group of their own. The verdict does not read these groups"),
+      verdict: z.enum(["free", "waits", "cancels", "unknown"]).describe("free: no run is affected. waits: the new run waits. cancels: it cancels runs. unknown: the group depends on a value that the API does not give"),
+      reason: z.string().optional().describe("The reason of the verdict"),
+      cancels: z.array(groupRun).describe("The runs that a dispatch cancels"),
+      behind: z.array(groupRun).describe("The runs that a dispatch waits for"),
+      unsure: z.array(groupRun).describe("The active runs that the reader cannot place"),
+      waitFirst: groupRun.optional().describe("The run to wait for before a dispatch with inputs. A newer run replaces a waiting run, and its inputs are lost"),
+      complete: z.boolean().describe("False when a status has more active runs than one page"),
+    }),
+    READS,
+    ghWorkflowGroup,
+    ["workflow"],
+  ),
+  gh(
+    ["gh", "workflow", "schedule"],
+    "The cron lines of a workflow, the periods that GitHub dropped, and the problem of its newest scheduled runs. It starts no run",
+    z.object({
+      ...common,
+      workflow: workflowFile,
+      days: z.number().int().min(1).max(90).optional().describe("The days of the window (default 7)"),
+    }),
+    z.object({
+      name: z.string().describe("The name of the workflow"),
+      path: z.string().describe("The path of the file"),
+      url: z.string().describe("The page of the workflow"),
+      state: z.string().describe("The state: active, or for example disabled_inactivity"),
+      crons: z.array(z.string()).describe("The cron lines of now. An empty list means no schedule"),
+      since: z.string().optional().describe("The time of the commit that last changed the cron lines"),
+      periodMs: z.number().optional().describe("The largest gap between two times of the cron lines, in milliseconds"),
+      next: z.string().optional().describe("The next time of the cron lines"),
+      record: z
+        .object({
+          slots: z.number().describe("The periods whose grace passed"),
+          scheduled: z.number().describe("The periods with a scheduled run"),
+          dropped: z.number().describe("The periods with no scheduled run"),
+          filled: z.number().describe("The dropped periods that a green run of a different event filled"),
+          unserved: z.number().describe("The dropped periods with no green run"),
+          rate: z.number().optional().describe("dropped / slots (absent with no period)"),
+          newestDrop: z.string().optional().describe("The start of the newest dropped period"),
+        })
+        .optional()
+        .describe("The periods of the window, from the last change of the cron lines"),
+      problem: z
+        .object({
+          kind: z.enum(["red", "red-streak", "missing", "schedule-off"]).describe("The kind of the problem"),
+          text: z.string().describe("The problem in words"),
+          url: z.string().describe("The page to open"),
+        })
+        .optional()
+        .describe("The problem (absent when there is none)"),
+    }),
+    READS,
+    ghWorkflowSchedule,
     ["workflow"],
   ),
   gh(
