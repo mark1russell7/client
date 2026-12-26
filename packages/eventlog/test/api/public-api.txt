@@ -312,9 +312,11 @@ BrokerError: dist/brokers/wire.d.ts#BrokerError
 type BrokerErrorCode: dist/brokers/wire.d.ts#BrokerErrorCode
 DEFAULT_TIMEOUT_MS: dist/brokers/wire.d.ts#DEFAULT_TIMEOUT_MS
 EventBackendOptions: dist/brokers.d.ts#EventBackendOptions
+KAFKA_PORT: dist/brokers/kafka.d.ts#KAFKA_PORT
 NATS_PORT: dist/brokers/nats.d.ts#NATS_PORT
 OpenEventBackend: dist/brokers.d.ts#OpenEventBackend
 REDIS_PORT: dist/brokers/redis.d.ts#REDIS_PORT
+connectKafka: dist/brokers/kafka.d.ts#connectKafka
 connectNats: dist/brokers/nats.d.ts#connectNats
 connectRedis: dist/brokers/redis.d.ts#connectRedis
 openEventBackend: dist/brokers.d.ts#openEventBackend
@@ -559,6 +561,12 @@ export interface OpenEventBackend {
 
 ### dist/brokers.d.ts#openEventBackend
 export declare function openEventBackend(options: EventBackendOptions): Promise<OpenEventBackend>;
+
+### dist/brokers/kafka.d.ts#KAFKA_PORT
+export declare const KAFKA_PORT: number;
+
+### dist/brokers/kafka.d.ts#connectKafka
+export declare function connectKafka(address: BrokerAddress): Promise<Broker>;
 
 ### dist/brokers/nats.d.ts#NATS_PORT
 export declare const NATS_PORT: number;
