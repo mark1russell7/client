@@ -1,5 +1,26 @@
 # @procedures/apps
 
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: Apply a long list of changes in less time. The apply keeps the keys of each list, and does not make them again for each change.
+- 539495b: Add the procedure `apps.nextSteps`: two or three changes that a person can ask an agent for, from the manifest and the saved workflows, with no call of a model.
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- Updated dependencies [539495b]
+- Updated dependencies [539495b]
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+- Updated dependencies [d00f877]
+- Updated dependencies [d00f877]
+  - @procedures/access@0.76.5
+  - @procedures/datastore@0.76.5
+  - @procedures/client@0.76.5
+
 ## 0.76.4
 
 ### Patch Changes
