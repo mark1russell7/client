@@ -52,6 +52,11 @@
       "import": "./dist/contract/index.js",
       "default": "./dist/contract/index.js"
     },
+    "./define": {
+      "types": "./dist/define/index.d.ts",
+      "import": "./dist/define/index.js",
+      "default": "./dist/define/index.js"
+    },
     "./definition-text": {
       "types": "./dist/definition-text/index.d.ts",
       "import": "./dist/definition-text/index.js",
@@ -77,6 +82,11 @@
       "import": "./dist/eventlog/index.js",
       "default": "./dist/eventlog/index.js"
     },
+    "./faults": {
+      "types": "./dist/faults/index.d.ts",
+      "import": "./dist/faults/index.js",
+      "default": "./dist/faults/index.js"
+    },
     "./file-cell": {
       "types": "./dist/file-cell/index.d.ts",
       "import": "./dist/file-cell/index.js",
@@ -86,6 +96,11 @@
       "types": "./dist/folder/index.d.ts",
       "import": "./dist/folder/index.js",
       "default": "./dist/folder/index.js"
+    },
+    "./frames": {
+      "types": "./dist/frames/index.d.ts",
+      "import": "./dist/frames/index.js",
+      "default": "./dist/frames/index.js"
     },
     "./graph": {
       "types": "./dist/graph/index.d.ts",
@@ -157,6 +172,11 @@
       "import": "./dist/postgres/index.js",
       "default": "./dist/postgres/index.js"
     },
+    "./query-text": {
+      "types": "./dist/query-text/index.d.ts",
+      "import": "./dist/query-text/index.js",
+      "default": "./dist/query-text/index.js"
+    },
     "./redis": {
       "types": "./dist/redis/index.d.ts",
       "import": "./dist/redis/index.js",
@@ -196,6 +216,11 @@
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",
       "default": "./dist/testing/index.js"
+    },
+    "./time": {
+      "types": "./dist/time/index.d.ts",
+      "import": "./dist/time/index.js",
+      "default": "./dist/time/index.js"
     }
   },
   "files": [
@@ -315,8 +340,11 @@
       ".",
       "./catalog",
       "./contract",
+      "./define",
       "./events",
+      "./faults",
       "./file-cell",
+      "./frames",
       "./graphql",
       "./import",
       "./live",
@@ -324,9 +352,11 @@
       "./migrate",
       "./module",
       "./move",
+      "./query-text",
       "./register",
       "./series",
-      "./source"
+      "./source",
+      "./time"
     ]
   }
 }
