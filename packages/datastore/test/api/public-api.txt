@@ -447,6 +447,7 @@ type GraphForm: dist/graph/form.d.ts#GraphForm
 type GraphKind: dist/graph/form.d.ts#GraphKind
 type GraphPair: dist/graph/form.d.ts#GraphPair
 type GraphWriteOptions: dist/contract/graphs.d.ts#GraphWriteOptions
+KEY_DOCUMENT_LINES: dist/document/keys.d.ts#KEY_DOCUMENT_LINES
 type KeyEntry: dist/contract/key-space.d.ts#KeyEntry
 type KeySpace: dist/contract/key-space.d.ts#KeySpace
 type KeySpaceEntry: dist/contract/key-space.d.ts#KeySpaceEntry
@@ -593,6 +594,7 @@ fallbackStrategy: dist/contract/live/fallback.d.ts#fallbackStrategy
 featureRecords: dist/contract/features.d.ts#featureRecords
 finishDocuments: dist/document/query.d.ts#finishDocuments
 isDatastoreRefusal: dist/contract/refusal.d.ts#isDatastoreRefusal
+keyDocuments: dist/document/keys.d.ts#keyDocuments
 liveAbort: dist/contract/live/format.d.ts#liveAbort
 liveAnswer: dist/contract/live/source.d.ts#liveAnswer
 liveOpening: dist/contract/live/source.d.ts#liveOpening
@@ -620,6 +622,27 @@ storedOf: dist/contract/container-tables.d.ts#storedOf
 streamStrategy: dist/contract/live/reader.d.ts#streamStrategy
 withFaults: dist/contract/faults.d.ts#withFaults
 withMappedTables: dist/document/mapping.d.ts#withMappedTables
+
+## ./define (dist/define/index.d.ts): names
+
+type CatalogReads: dist/define/part.d.ts#CatalogReads
+type DocumentNames: dist/define/names.d.ts#DocumentNames
+type DocumentProblem: dist/define/names.d.ts#DocumentProblem
+type PlainContainer: dist/define/part.d.ts#PlainContainer
+type PlainField: dist/define/part.d.ts#PlainField
+type ReadChanges: dist/define/changes.d.ts#ReadChanges
+type StoredDocument: dist/define/names.d.ts#StoredDocument
+changedRecords: dist/define/changes.d.ts#changedRecords
+containersById: dist/define/changes.d.ts#containersById
+fieldsUnder: dist/define/part.d.ts#fieldsUnder
+liveContainers: dist/define/part.d.ts#liveContainers
+namedDocument: dist/define/names.d.ts#namedDocument
+plainContainers: dist/define/part.d.ts#plainContainers
+problemText: dist/define/names.d.ts#problemText
+readChanges: dist/define/changes.d.ts#readChanges
+readablePart: dist/define/part.d.ts#readablePart
+storedDocument: dist/define/names.d.ts#storedDocument
+withoutStamp: dist/define/changes.d.ts#withoutStamp
 
 ## ./definition-text (dist/definition-text/index.d.ts): names
 
@@ -675,6 +698,18 @@ EventLogLiveSourceOptions: dist/eventlog/index.d.ts#EventLogLiveSourceOptions
 LiveValues: dist/eventlog/index.d.ts#LiveValues
 eventLogLiveSource: dist/eventlog/index.d.ts#eventLogLiveSource
 
+## ./faults (dist/faults/index.d.ts): names
+
+FaultEffect: dist/faults/index.d.ts#FaultEffect
+STORE_REASONS: dist/faults/index.d.ts#STORE_REASONS
+StoreFaultText: dist/faults/index.d.ts#StoreFaultText
+StoreReason: dist/faults/index.d.ts#StoreReason
+StoreUnavailable: dist/faults/index.d.ts#StoreUnavailable
+isPassing: dist/faults/index.d.ts#isPassing
+isStoreReason: dist/faults/index.d.ts#isStoreReason
+storeFaultText: dist/faults/index.d.ts#storeFaultText
+storeReasonOf: dist/faults/index.d.ts#storeReasonOf
+
 ## ./file-cell (dist/file-cell/index.d.ts): names
 
 CellFileError: dist/file-cell/index.d.ts#CellFileError
@@ -701,6 +736,26 @@ FolderAdapterOptions: dist/folder/index.d.ts#FolderAdapterOptions
 type LocalFilesOptions: dist/folder/local.d.ts#LocalFilesOptions
 folderAdapter: dist/folder/index.d.ts#folderAdapter
 localFiles: dist/folder/local.d.ts#localFiles
+
+## ./frames (dist/frames/index.d.ts): names
+
+type CappedAnswer: dist/frames/answers.d.ts#CappedAnswer
+type EntryFault: dist/frames/entries.d.ts#EntryFault
+type EntryValue: dist/frames/entries.d.ts#EntryValue
+type FileBytes: dist/frames/answers.d.ts#FileBytes
+type Page: dist/frames/answers.d.ts#Page
+type TypeTable: dist/frames/tables.d.ts#TypeTable
+type WrittenEntries: dist/frames/entries.d.ts#WrittenEntries
+cappedQuery: dist/frames/answers.d.ts#cappedQuery
+changedFields: dist/frames/entries.d.ts#changedFields
+cutPage: dist/frames/answers.d.ts#cutPage
+entryFault: dist/frames/entries.d.ts#entryFault
+eventValue: dist/frames/tables.d.ts#eventValue
+failureCode: dist/frames/answers.d.ts#failureCode
+fileBytes: dist/frames/answers.d.ts#fileBytes
+typeTables: dist/frames/tables.d.ts#typeTables
+writeEach: dist/frames/entries.d.ts#writeEach
+writtenText: dist/frames/entries.d.ts#writtenText
 
 ## ./graph (dist/graph/index.d.ts): names
 
@@ -929,6 +984,15 @@ type PostgresPool: dist/postgres/pool.d.ts#PostgresPool
 postgresAdapter: dist/postgres/index.d.ts#postgresAdapter
 postgresDialect: dist/postgres/dialect.d.ts#postgresDialect
 
+## ./query-text (dist/query-text/index.d.ts): names
+
+PlanLine: dist/query-text/index.d.ts#PlanLine
+PlanText: dist/query-text/index.d.ts#PlanText
+PlanTextOptions: dist/query-text/index.d.ts#PlanTextOptions
+isOpenQuery: dist/query-text/index.d.ts#isOpenQuery
+planText: dist/query-text/index.d.ts#planText
+wholeTables: dist/query-text/index.d.ts#wholeTables
+
 ## ./redis (dist/redis/index.d.ts): names
 
 REDIS_CAPABILITIES: dist/redis/index.d.ts#REDIS_CAPABILITIES
@@ -968,12 +1032,12 @@ SeriesDraftInput: dist/series/index.d.ts#SeriesDraftInput
 SeriesPoint: dist/series/index.d.ts#SeriesPoint
 SeriesRange: dist/series/index.d.ts#SeriesRange
 SeriesSource: dist/series/index.d.ts#SeriesSource
-SeriesType: dist/series/index.d.ts#SeriesType
-SinkPoint: dist/series/index.d.ts#SinkPoint
-SinkPointsCall: dist/series/index.d.ts#SinkPointsCall
+type SeriesType: dist/series/points.d.ts#SeriesType
+type SinkPoint: dist/series/points.d.ts#SinkPoint
+type SinkPointsCall: dist/series/points.d.ts#SinkPointsCall
 seriesAdapter: dist/series/index.d.ts#seriesAdapter
 seriesDraft: dist/series/index.d.ts#seriesDraft
-seriesOfPoints: dist/series/index.d.ts#seriesOfPoints
+seriesOfPoints: dist/series/points.d.ts#seriesOfPoints
 sinkSeries: dist/series/index.d.ts#sinkSeries
 
 ## ./source (dist/source/index.d.ts): names
@@ -1103,6 +1167,28 @@ rowsDifference: dist/testing/differential.d.ts#rowsDifference
 runDifferential: dist/testing/differential.d.ts#runDifferential
 shownDifferences: dist/testing/differential.d.ts#shownDifferences
 tableContender: dist/testing/differential.d.ts#tableContender
+
+## ./time (dist/time/index.d.ts): names
+
+type CutLogOptions: dist/time/events.d.ts#CutLogOptions
+type KeptAnswer: dist/time/window.d.ts#KeptAnswer
+type NewestPage: dist/time/events.d.ts#NewestPage
+type NewestRequest: dist/time/events.d.ts#NewestRequest
+type PointsPage: dist/time/points.d.ts#PointsPage
+type PointsRequest: dist/time/points.d.ts#PointsRequest
+SHORTEST_SECONDS: dist/time/left.d.ts#SHORTEST_SECONDS
+type WindowOptions: dist/time/window.d.ts#WindowOptions
+type WindowReads: dist/time/window.d.ts#WindowReads
+cutEventLog: dist/time/events.d.ts#cutEventLog
+eventTypeOf: dist/time/events.d.ts#eventTypeOf
+keptFor: dist/time/window.d.ts#keptFor
+newestEvents: dist/time/events.d.ts#newestEvents
+pointId: dist/time/points.d.ts#pointId
+pointValue: dist/time/points.d.ts#pointValue
+pointsPage: dist/time/points.d.ts#pointsPage
+secondsLeft: dist/time/left.d.ts#secondsLeft
+seriesInWindow: dist/time/window.d.ts#seriesInWindow
+timeOfPointId: dist/time/points.d.ts#timeOfPointId
 
 ## Declarations
 
@@ -3630,6 +3716,90 @@ export declare const DataWriteOutputSchema: z.ZodType<DataWriteOutput>;
 ### dist/data/schemas.d.ts#WRITE_MANY_LIMIT
 export declare const WRITE_MANY_LIMIT = 10000;
 
+### dist/define/changes.d.ts#ReadChanges
+export type ReadChanges = {
+    readonly ok: true;
+    readonly changes: readonly SchemaChange[];
+} | {
+    readonly ok: false;
+    readonly index: number;
+    readonly problem: string;
+};
+
+### dist/define/changes.d.ts#changedRecords
+export declare function changedRecords<K extends CollectionName>(before: Catalog, after: Catalog, collection: K, { dropped }?: {
+    readonly dropped?: boolean | undefined;
+}): readonly CatalogRecords[K][];
+
+### dist/define/changes.d.ts#containersById
+export declare const containersById: (catalog: Catalog) => ReadonlyMap<string, TableRecord | ContainerRecord>;
+
+### dist/define/changes.d.ts#readChanges
+export declare function readChanges(values: readonly unknown[], isChange: (value: unknown) => boolean): ReadChanges;
+
+### dist/define/changes.d.ts#withoutStamp
+export declare function withoutStamp(change: SchemaChange): SchemaChange;
+
+### dist/define/names.d.ts#DocumentNames
+export interface DocumentNames {
+    readonly catalog: Catalog;
+    readonly part?: Catalog | undefined;
+    readonly container: string;
+}
+
+### dist/define/names.d.ts#DocumentProblem
+export interface DocumentProblem {
+    readonly column?: string | undefined;
+    readonly problem: string;
+}
+
+### dist/define/names.d.ts#StoredDocument
+export type StoredDocument = {
+    readonly ok: true;
+    readonly value: unknown;
+} | {
+    readonly ok: false;
+    readonly unknown: readonly string[];
+    readonly problem: string;
+};
+
+### dist/define/names.d.ts#namedDocument
+export declare function namedDocument(names: DocumentNames, value: unknown): unknown;
+
+### dist/define/names.d.ts#problemText
+export declare function problemText(part: Catalog, problems: readonly DocumentProblem[]): string;
+
+### dist/define/names.d.ts#storedDocument
+export declare function storedDocument(names: DocumentNames, value: unknown, current?: unknown): StoredDocument;
+
+### dist/define/part.d.ts#CatalogReads
+export type CatalogReads = (container: TableRecord | ContainerRecord, field?: ColumnRecord | FieldRecord) => boolean;
+
+### dist/define/part.d.ts#PlainContainer
+export interface PlainContainer {
+    readonly record: ContainerRecord;
+    readonly fields: readonly PlainField[];
+}
+
+### dist/define/part.d.ts#PlainField
+export interface PlainField {
+    readonly name: string;
+    readonly stored: string;
+    readonly type: "text" | "number" | "yes-no";
+}
+
+### dist/define/part.d.ts#fieldsUnder
+export declare const fieldsUnder: (catalog: Catalog, container: string, parent?: string) => readonly FieldRecord[];
+
+### dist/define/part.d.ts#liveContainers
+export declare const liveContainers: (catalog: Catalog) => readonly ContainerRecord[];
+
+### dist/define/part.d.ts#plainContainers
+export declare const plainContainers: (catalog: Catalog) => readonly PlainContainer[];
+
+### dist/define/part.d.ts#readablePart
+export declare function readablePart(catalog: Catalog, reads: CatalogReads): Catalog;
+
 ### dist/definition-text/draft.d.ts#TextPlace
 export interface TextPlace {
     readonly line: number;
@@ -3780,6 +3950,12 @@ export interface DocumentRule {
     readonly field?: DocumentPath;
     readonly schema: Readonly<Record<string, unknown>>;
 }
+
+### dist/document/keys.d.ts#KEY_DOCUMENT_LINES
+export declare const KEY_DOCUMENT_LINES: Readonly<Partial<Record<CapabilityId, CapabilityLine>>>;
+
+### dist/document/keys.d.ts#keyDocuments
+export declare function keyDocuments(keys: StoreKeySpace, now?: () => number): StoreDocuments;
 
 ### dist/document/mapped.d.ts#MappedDocuments
 export interface MappedDocuments extends Pick<Documents, "get" | "delete" | "list" | "query"> {
@@ -4299,6 +4475,58 @@ export declare function eventLogDraft({ name, title, types }: {
     readonly types: readonly EventTypeSource[];
 }): ContainerDraft;
 
+### dist/faults/index.d.ts#FaultEffect
+export type FaultEffect = "read" | "nothing" | "unknown" | {
+    readonly done: string;
+};
+
+### dist/faults/index.d.ts#STORE_REASONS
+export declare const STORE_REASONS: {
+    readonly ok: "The store answers, and the host has the rights that it needs.";
+    readonly "file-missing": "The file of the store is not there. Put the file back, or make the store again.";
+    readonly "not-a-file": "The address of the store is a folder or a link, and not a file. Give the address of a file.";
+    readonly "not-a-database": "The file is there, but it is not a database of this kind. Put a correct file in its place.";
+    readonly "no-access": "The host cannot read the store. Give the host access to it.";
+    readonly "read-only": "The host can read the store, but it cannot write it. Give the host access to write, or use the store to read only.";
+    readonly busy: "Another program locks the store now. Try again in a moment.";
+    readonly broken: "The file of the store is broken. Put a good copy in its place.";
+    readonly full: "The disk of the store is full. Make room on it.";
+    readonly "secret-missing": "The secret that the store names is not there. Save the secret again, or choose another one.";
+    readonly "no-adapter": "The host has no adapter for a store of this kind, so it did not open a connection.";
+    readonly "no-answer": "The program of the store does not answer now. Try again in some minutes. If it still does not answer, start it.";
+    readonly other: "The host cannot open the store, and the cause is not known. The log of the host has the fault.";
+};
+
+### dist/faults/index.d.ts#StoreFaultText
+export interface StoreFaultText {
+    readonly message: string;
+    readonly retryable: boolean;
+}
+
+### dist/faults/index.d.ts#StoreReason
+export type StoreReason = keyof typeof STORE_REASONS;
+
+### dist/faults/index.d.ts#StoreUnavailable
+export declare class StoreUnavailable extends Error {
+    readonly name = "StoreUnavailable";
+    readonly code = "UNAVAILABLE";
+    readonly reason: StoreReason;
+    readonly retryable: boolean;
+    constructor(reason: StoreReason, effect: FaultEffect, options?: ErrorOptions);
+}
+
+### dist/faults/index.d.ts#isPassing
+export declare const isPassing: (reason: StoreReason) => boolean;
+
+### dist/faults/index.d.ts#isStoreReason
+export declare const isStoreReason: (value: unknown) => value is StoreReason;
+
+### dist/faults/index.d.ts#storeFaultText
+export declare function storeFaultText(reason: StoreReason, effect: FaultEffect): StoreFaultText;
+
+### dist/faults/index.d.ts#storeReasonOf
+export declare function storeReasonOf(error: unknown, kind?: string): StoreReason;
+
 ### dist/file-cell/cell.d.ts#CellFileRecord
 export interface CellFileRecord {
     readonly cell: FileCell;
@@ -4415,6 +4643,102 @@ export interface LocalFilesOptions {
 
 ### dist/folder/local.d.ts#localFiles
 export declare function localFiles(bucket: Pick<Bucket, "stream">, { names, folder }: LocalFilesOptions): Promise<readonly string[]>;
+
+### dist/frames/answers.d.ts#CappedAnswer
+export type CappedAnswer<A> = A | {
+    readonly ok: false;
+    readonly stopped: "rows";
+    readonly problems: readonly [{
+        readonly path: "";
+        readonly problem: string;
+    }];
+};
+
+### dist/frames/answers.d.ts#FileBytes
+export type FileBytes = {
+    readonly ok: true;
+    readonly bytes: Uint8Array<ArrayBuffer>;
+} | {
+    readonly ok: false;
+    readonly problem: string;
+};
+
+### dist/frames/answers.d.ts#Page
+export interface Page<T> {
+    readonly items: readonly T[];
+    readonly next?: string;
+}
+
+### dist/frames/answers.d.ts#cappedQuery
+export declare function cappedQuery<A extends {
+    readonly ok: boolean;
+}>(run: (query: Readonly<Record<string, unknown>>) => Promise<A>, query: Readonly<Record<string, unknown>>, most: number): Promise<CappedAnswer<A>>;
+
+### dist/frames/answers.d.ts#cutPage
+export declare function cutPage<T>(found: readonly T[], limit: number, idOf: (item: T) => string): Page<T>;
+
+### dist/frames/answers.d.ts#failureCode
+export declare function failureCode(answer: unknown): string | undefined;
+
+### dist/frames/answers.d.ts#fileBytes
+export declare function fileBytes(text: string, { size, most }: {
+    readonly size?: number | undefined;
+    readonly most: number;
+}): FileBytes;
+
+### dist/frames/entries.d.ts#EntryFault
+export type EntryFault = "no-value" | "no-data" | "value-of-file" | "file-fields";
+
+### dist/frames/entries.d.ts#EntryValue
+export interface EntryValue {
+    readonly value?: unknown;
+    readonly data?: string | undefined;
+    readonly type?: string | undefined;
+    readonly size?: number | undefined;
+    readonly seconds?: number | null | undefined;
+}
+
+### dist/frames/entries.d.ts#WrittenEntries
+export interface WrittenEntries<T> {
+    readonly done: number;
+    readonly all: number;
+    readonly stopped?: {
+        readonly entry: T;
+        readonly error: unknown;
+    };
+}
+
+### dist/frames/entries.d.ts#changedFields
+export declare function changedFields<F extends {
+    readonly stored: string;
+}>(fields: readonly F[], before: unknown, after: unknown): readonly F[];
+
+### dist/frames/entries.d.ts#entryFault
+export declare function entryFault(shape: Shape, entry: EntryValue, isKnown: boolean): EntryFault | undefined;
+
+### dist/frames/entries.d.ts#writeEach
+export declare function writeEach<T>(entries: readonly T[], write: (entry: T) => Promise<unknown>): Promise<WrittenEntries<T>>;
+
+### dist/frames/entries.d.ts#writtenText
+export declare const writtenText: ({ done, all }: Pick<WrittenEntries<unknown>, "done" | "all">, name: string) => string;
+
+### dist/frames/tables.d.ts#TypeTable
+export interface TypeTable {
+    readonly table: string;
+    readonly title: string;
+    readonly container: string;
+    readonly shape: Shape;
+    readonly fields: readonly {
+        readonly name: string;
+        readonly type: string;
+    }[];
+}
+
+### dist/frames/tables.d.ts#eventValue
+export declare const eventValue: ({ type, time, subject, source, workspace, authid, data }: LogEvent) => Readonly<Record<string, unknown>>;
+
+### dist/frames/tables.d.ts#typeTables
+export declare function typeTables(catalog: Catalog): readonly TypeTable[];
 
 ### dist/graph/form.d.ts#GraphForm
 export interface GraphForm {
@@ -5712,6 +6036,38 @@ export interface PostgresPool {
     connect(): Promise<PostgresClient>;
 }
 
+### dist/query-text/index.d.ts#PlanLine
+export interface PlanLine {
+    readonly step: PlanStepName;
+    readonly words: string;
+    readonly by: "store" | "core";
+    readonly how: string;
+    readonly capability?: CapabilityId;
+    readonly rows?: number;
+}
+
+### dist/query-text/index.d.ts#PlanText
+export interface PlanText {
+    readonly lines: readonly PlanLine[];
+    readonly read?: number;
+    readonly whole: readonly string[];
+}
+
+### dist/query-text/index.d.ts#PlanTextOptions
+export interface PlanTextOptions {
+    readonly rowsOf?: ((table: string) => number | undefined) | undefined;
+    readonly reads?: CapabilityId | undefined;
+}
+
+### dist/query-text/index.d.ts#isOpenQuery
+export declare const isOpenQuery: ({ where, joins }: Omit<Rows, "from">) => boolean;
+
+### dist/query-text/index.d.ts#planText
+export declare function planText(query: QueryDocument, steps: readonly PlanStep[], capabilities: CapabilityList, { rowsOf, reads }?: PlanTextOptions): PlanText;
+
+### dist/query-text/index.d.ts#wholeTables
+export declare function wholeTables(query: QueryDocument): readonly string[];
+
 ### dist/redis/index.d.ts#REDIS_CAPABILITIES
 export declare const REDIS_CAPABILITIES: CapabilityList;
 
@@ -5832,31 +6188,6 @@ export interface SeriesSource {
     pages(series: string, range: SeriesRange): AsyncIterable<readonly SeriesPoint[]>;
 }
 
-### dist/series/index.d.ts#SeriesType
-export interface SeriesType {
-    readonly name: string;
-    readonly labels: readonly string[];
-}
-
-### dist/series/index.d.ts#SinkPoint
-export interface SinkPoint {
-    readonly timeMs: number;
-    readonly service: string;
-    readonly metric: string;
-    readonly attributes: Readonly<Record<string, unknown>>;
-    readonly value: number | null;
-}
-
-### dist/series/index.d.ts#SinkPointsCall
-export type SinkPointsCall = (input: {
-    readonly name: string;
-    readonly since: number;
-    readonly until?: number | undefined;
-    readonly limit: number;
-}) => Promise<{
-    readonly points: readonly SinkPoint[];
-}>;
-
 ### dist/series/index.d.ts#seriesAdapter
 export declare function seriesAdapter({ source, system }: {
     readonly source: SeriesSource;
@@ -5866,13 +6197,38 @@ export declare function seriesAdapter({ source, system }: {
 ### dist/series/index.d.ts#seriesDraft
 export declare function seriesDraft({ name, title, keptSeconds, summarySteps, series }: SeriesDraftInput): ContainerDraft;
 
-### dist/series/index.d.ts#seriesOfPoints
-export declare function seriesOfPoints(points: readonly SinkPoint[]): SeriesType[];
-
 ### dist/series/index.d.ts#sinkSeries
 export declare function sinkSeries(call: SinkPointsCall, { limit }?: {
     readonly limit?: number | undefined;
 }): SeriesSource;
+
+### dist/series/points.d.ts#SeriesType
+export interface SeriesType {
+    readonly name: string;
+    readonly labels: readonly string[];
+}
+
+### dist/series/points.d.ts#SinkPoint
+export interface SinkPoint {
+    readonly timeMs: number;
+    readonly service: string;
+    readonly metric: string;
+    readonly attributes: Readonly<Record<string, unknown>>;
+    readonly value: number | null;
+}
+
+### dist/series/points.d.ts#SinkPointsCall
+export type SinkPointsCall = (input: {
+    readonly name: string;
+    readonly since: number;
+    readonly until?: number | undefined;
+    readonly limit: number;
+}) => Promise<{
+    readonly points: readonly SinkPoint[];
+}>;
+
+### dist/series/points.d.ts#seriesOfPoints
+export declare function seriesOfPoints(points: readonly SinkPoint[]): SeriesType[];
 
 ### dist/source/adapter.d.ts#SourceAdapterOptions
 export interface SourceAdapterOptions extends Pick<StoreAdapter, "system" | "capabilities">, Partial<Pick<StoreAdapter, "write" | "observe" | "close">> {
@@ -6525,6 +6881,114 @@ export declare const provenLevels: (results: readonly LineResult[]) => ProvenLev
 ### dist/testing/table.d.ts#readCapabilityTable
 export declare function readCapabilityTable(text: string): Record<string, Record<string, string>>;
 
+### dist/time/events.d.ts#CutLogOptions
+export interface CutLogOptions {
+    readonly types: readonly string[];
+    readonly sees?: ((event: LogEvent) => boolean) | undefined;
+    readonly mostPages: number;
+    readonly turn?: (() => Promise<unknown>) | undefined;
+}
+
+### dist/time/events.d.ts#NewestPage
+export type NewestPage<E> = {
+    readonly ok: true;
+    readonly items: readonly E[];
+    readonly next?: string;
+} | {
+    readonly ok: false;
+    readonly reason: "gone";
+};
+
+### dist/time/events.d.ts#NewestRequest
+export interface NewestRequest {
+    readonly limit: number;
+    readonly after?: string | undefined;
+}
+
+### dist/time/events.d.ts#cutEventLog
+export declare function cutEventLog(log: EventLogSource, { types, sees, mostPages, turn }: CutLogOptions): EventLogSource;
+
+### dist/time/events.d.ts#eventTypeOf
+export declare function eventTypeOf(entry: unknown): EventTypeSource | undefined;
+
+### dist/time/events.d.ts#newestEvents
+export declare function newestEvents<E extends {
+    readonly id: string;
+}>(readLast: (limit: number, takes: (event: E) => boolean) => Promise<readonly E[]>, { limit, after }: NewestRequest): Promise<NewestPage<E>>;
+
+### dist/time/left.d.ts#SHORTEST_SECONDS
+export declare const SHORTEST_SECONDS = 0.001;
+
+### dist/time/left.d.ts#secondsLeft
+export declare const secondsLeft: (end: number, now: number) => number;
+
+### dist/time/points.d.ts#PointsPage
+export type PointsPage = {
+    readonly ok: true;
+    readonly items: readonly {
+        readonly id: string;
+        readonly point: SinkPoint;
+    }[];
+    readonly next?: string;
+} | {
+    readonly ok: false;
+    readonly reason: "bad-id" | "gone" | "crowded";
+};
+
+### dist/time/points.d.ts#PointsRequest
+export interface PointsRequest {
+    readonly series: string;
+    readonly limit: number;
+    readonly after?: string | undefined;
+}
+
+### dist/time/points.d.ts#pointId
+export declare const pointId: ({ timeMs, service, attributes }: Pick<SinkPoint, "timeMs" | "service" | "attributes">) => string;
+
+### dist/time/points.d.ts#pointValue
+export declare const pointValue: ({ timeMs, value, service, attributes }: SinkPoint) => {
+    readonly time: string;
+    readonly value: number | null;
+    readonly labels: Readonly<Record<string, unknown>>;
+};
+
+### dist/time/points.d.ts#pointsPage
+export declare function pointsPage(call: SinkPointsCall, { series, limit, after }: PointsRequest): Promise<PointsPage>;
+
+### dist/time/points.d.ts#timeOfPointId
+export declare function timeOfPointId(id: string): number | undefined;
+
+### dist/time/window.d.ts#KeptAnswer
+export interface KeptAnswer<T> {
+    readonly read: (read: () => Promise<T>) => Promise<T>;
+}
+
+### dist/time/window.d.ts#WindowOptions
+export interface WindowOptions {
+    readonly since: number;
+    readonly most?: number | undefined;
+}
+
+### dist/time/window.d.ts#WindowReads
+export interface WindowReads {
+    readonly names: (input: {
+        readonly of: "metrics";
+        readonly since: number;
+        readonly limit: number;
+    }) => Promise<{
+        readonly names: readonly {
+            readonly name: string;
+        }[];
+    }>;
+    readonly points: SinkPointsCall;
+}
+
+### dist/time/window.d.ts#keptFor
+export declare function keptFor<T>(ms: number, now?: () => number): KeptAnswer<T>;
+
+### dist/time/window.d.ts#seriesInWindow
+export declare function seriesInWindow({ names, points }: WindowReads, { since, most }: WindowOptions): Promise<readonly SeriesType[]>;
+
 ### dist/types.d.ts#CapabilitiesInput
 export interface CapabilitiesInput {
     readonly store: string;
@@ -6692,6 +7156,8 @@ export type ExplainOutput = {
     readonly columns: readonly QueryColumn[];
     readonly steps: readonly PlanStep[];
     readonly conditions?: readonly PlanCondition[] | undefined;
+    readonly lines: readonly PlanLine[];
+    readonly whole: readonly string[];
 } | {
     readonly ok: false;
     readonly problems: readonly QueryNamesProblem[];
