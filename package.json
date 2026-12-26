@@ -23,7 +23,7 @@
     "check:live-tests": "node --test scripts/live-server-tests.test.ts",
     "check:programs": "node --test scripts/programs.test.ts",
     "check:mutation-lane": "node --test scripts/mutation-lane.test.ts",
-    "check:conventions": "conventions check",
+    "check:conventions": "node --test scripts/break-mark.test.ts && conventions check",
     "release-train:update": "node scripts/release-train-update.ts",
     "release:bootstrap": "node scripts/npm-bootstrap.ts"
   },
@@ -82,6 +82,10 @@
           "@procedures/datastore"
         ],
         "reason": "the two libraries run background loops in the process of a host, so the rule examines them as it examines a server package"
+      },
+      "release-break-mark": {
+        "fixedGroup": true,
+        "reason": "Changesets raises all packages of the group together (fixed in .changeset/config.json), so a MINOR of one package gives each other package a MINOR section with no change"
       },
       "roadmap-parses": {
         "roadmaps": [
