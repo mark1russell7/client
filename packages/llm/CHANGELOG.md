@@ -1,5 +1,13 @@
 # @procedures/llm
 
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/client@0.76.6
+  - @procedures/http@0.76.6
+  - @procedures/json@0.76.6
+
 ## 0.76.5
 
 ### Patch Changes
