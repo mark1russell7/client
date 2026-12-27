@@ -63,6 +63,7 @@ describe("the shell procedures under the root of a host", () => {
       // A calculation on a text: it has no path, so a root changes nothing
       "shell.parse": "confined",
       "shell.estimate": "confined",
+      "shell.words": "confined",
       "shell.which": "refused",
       // It reads one file, and the root holds its path
       "shell.lock.read": "confined",

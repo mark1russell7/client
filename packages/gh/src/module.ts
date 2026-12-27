@@ -298,6 +298,7 @@ const procedures: AnyProcedure[] = [
         .array(
           z.object({
             oid: z.string().describe("The full commit id"),
+            headline: z.string().optional().describe("The first line of the message"),
             parents: z.number().describe("The count of the parents: a merge commit has 2 or more"),
             committedAt: z.string().describe("The committer time, in ISO 8601"),
             author: z

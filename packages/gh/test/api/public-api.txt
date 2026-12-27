@@ -354,6 +354,7 @@ retryRead: dist/retry.d.ts#retryRead
 
 CallAttributes: dist/calls.d.ts#CallAttributes
 CallDescription: dist/calls.d.ts#CallDescription
+CallFault: dist/calls.d.ts#CallFault
 CallResult: dist/calls.d.ts#CallResult
 GITHUB_API_HOST: dist/calls.d.ts#GITHUB_API_HOST
 OutsideCallNames: dist/calls.d.ts#OutsideCallNames
@@ -929,6 +930,13 @@ export interface CallDescription {
     readonly okCodes: readonly number[];
 }
 
+### dist/calls.d.ts#CallFault
+export interface CallFault {
+    readonly type?: string;
+    readonly attributes?: CallAttributes;
+    readonly message?: string;
+}
+
 ### dist/calls.d.ts#CallResult
 export interface CallResult {
     readonly code: number | null;
@@ -948,6 +956,7 @@ export interface OutsideCallNames {
     readonly outcome: string;
     readonly exitCode: string;
     readonly warn?: (text: string, attributes: CallAttributes) => void;
+    readonly judge?: (call: CallDescription, result: CallResult) => CallFault | undefined;
 }
 
 ### dist/calls.d.ts#OutsideCalls
@@ -2530,6 +2539,7 @@ export declare const PULL_COMMITS_MAX = 100;
 ### dist/states.d.ts#PullCommit
 export interface PullCommit {
     readonly oid: string;
+    readonly headline?: string | undefined;
     readonly parents: number;
     readonly committedAt: string;
     readonly author: {
