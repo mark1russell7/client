@@ -49,12 +49,20 @@ export interface FakeKafka extends FakeServer {
 
 const CALLS: Readonly<Record<number, readonly [name: string, version: number]>> = { 0: ["Produce", 3], 1: ["Fetch", 4], 3: ["Metadata", 4], 17: ["SaslHandshake", 1], 18: ["ApiVersions", 0], 19: ["CreateTopics", 4], 32: ["DescribeConfigs", 1], 36: ["SaslAuthenticate", 0] };
 
-/** The CRC-32C of bytes, one bit after the other. */
+/** The CRC-32C of each half byte, one bit after the other. */
+const HALF_BYTES: Uint32Array = Uint32Array.from({ length: 16 }, (_unused, half) => {
+  let crc = half;
+  for (let bit = 0; bit < 4; bit += 1) crc = crc & 1 ? (crc >>> 1) ^ 0x82f63b78 : crc >>> 1;
+  return crc;
+});
+
+/** The CRC-32C of bytes, one half byte after the other. The steps differ from the ones of the adapter, so a fault there does not repeat here. */
 function checksum(bytes: Uint8Array): number {
   let crc = ~0;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) crc = crc & 1 ? (crc >>> 1) ^ 0x82f63b78 : crc >>> 1;
+  for (let at = 0; at < bytes.length; at += 1) {
+    crc ^= bytes[at]!;
+    crc = (crc >>> 4) ^ HALF_BYTES[crc & 0xf]!;
+    crc = (crc >>> 4) ^ HALF_BYTES[crc & 0xf]!;
   }
   return ~crc >>> 0;
 }
