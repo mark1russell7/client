@@ -56,7 +56,7 @@ export interface CommandOptions extends SpawnOptions {
    */
   answerExitCodes?: readonly number[] | undefined;
   /**
-   * More secrets that the caller knows, for example a password that goes to stdin. The span of a failed command has the
+   * More secrets that the caller knows, for example a password in a stream that goes to stdin. The span of a failed command has the
    * first line of its error output, and this helper removes the secrets from it (`failure-words.ts`).
    */
   secrets?: readonly string[] | undefined;

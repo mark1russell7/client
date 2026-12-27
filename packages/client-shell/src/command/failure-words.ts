@@ -4,12 +4,14 @@
  * A program can write its arguments and its environment into an error. The known secrets are these:
  * - The value of each variable, flag and parameter with the name of a secret, for example `GH_TOKEN` or `--password`.
  * - The password of a URL and of a `user:password` in the arguments and the environment.
+ * - The same in a text of the standard input, and an input that is one word, for example the input of `--password-stdin`.
  * - Each text with the form of a token of a known service, and each long text with the form of a token.
  * - The secrets that the caller names.
  *
  * The words also have no name of a home folder. They can hold another part of an argument, for example the name of a branch.
  */
 
+import type { Readable } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 import { truncate } from "@mark1russell7/text/length";
 import { CONTEXT_SHAPES, findSecretShapes, isSecretName, redactHomeFolders, redactSecrets, redactSecretShapes, REFUSE_SHAPES, SECRET_SHAPES, type SecretShape } from "@mark1russell7/text/redact";
@@ -34,7 +36,9 @@ export interface CommandSecrets {
   readonly args?: readonly string[] | undefined;
   /** The variables that the caller gives to the command. The variables of the host are also a source. */
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
-  /** More secrets that the caller knows, for example a password that goes to the standard input */
+  /** The standard input of the command. A stream is no source, because this module does not read it. */
+  readonly input?: string | Buffer | Readable | undefined;
+  /** More secrets that the caller knows, for example a password in a stream that goes to the standard input */
   readonly secrets?: readonly string[] | undefined;
 }
 
@@ -44,9 +48,18 @@ function shapeValues(text: string): string[] {
   return findSecretShapes(read, SHAPES).map(({ start, end }) => read.slice(start, end));
 }
 
-/** This function gives the known secrets of a command: from its arguments, its environment and its caller. */
-export function knownSecrets({ args = [], env = {}, secrets = [] }: CommandSecrets): string[] {
-  const found: string[] = [];
+/** This function gives the secrets of a standard input: its shapes, each quoted value after the name of a secret, and an input that is one word. */
+function inputSecrets(input: CommandSecrets["input"]): string[] {
+  if (typeof input !== "string" && !Buffer.isBuffer(input)) return [];
+  const text = (typeof input === "string" ? input.slice(0, SCAN_MAX) : input.subarray(0, SCAN_MAX).toString("utf8")).trim();
+  // For example `ALTER USER app PASSWORD '...'` of SQL
+  const quoted = [...text.matchAll(/([\w-]{1,64})\s{1,8}(?:'([^'\n]+)'|"([^"\n]+)")/g)].flatMap(([, name, single, double]) => (isSecretName(name!) ? [(single ?? double)!] : []));
+  return [...shapeValues(text), ...quoted, ...(/\s/.test(text) ? [] : [text])];
+}
+
+/** This function gives the known secrets of a command: from its arguments, its environment, its input and its caller. */
+export function knownSecrets({ args = [], env = {}, input, secrets = [] }: CommandSecrets): string[] {
+  const found: string[] = inputSecrets(input);
   // The line has a flag next to its value, for example `-u user:password`
   found.push(...shapeValues(args.join(" ")));
   args.forEach((arg, at) => {

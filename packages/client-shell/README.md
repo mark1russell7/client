@@ -155,7 +155,7 @@ With an SDK of OpenTelemetry, `runCommand` and `streamCommand` make one span for
 - The subcommand comes from a closed list of each known program. For another word or another program, the name is the program alone.
 - The span has `process.executable.name`, `procedure.cli.operation` (the subcommand), `process.pid` and `process.exit.code`.
 - A failure adds `error.type` and the status `ERROR`. The message of the status is the first line of the error output, with the known secrets removed.
-- The known secrets are the values with the name or the form of a secret in the arguments and the environment. The option `secrets` adds more.
+- The known secrets are the values with the name or the form of a secret in the arguments, the environment and a text of the standard input. The option `secrets` adds more.
 - The value of `error.type` is the exit code, the code of a start error, `timeout`, `aborted` or the signal.
 - With the option `answerExitCodes`, the caller names the exit codes that are an answer, for example 1 of `git diff --quiet`. Then the span has no error. `shell.run`, `shell.exec` and `shell.stream` have the same field.
 - The option `isAnswer` of `runCommand` tells the same from the output, for example for a "no" of git.

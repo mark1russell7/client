@@ -41,6 +41,10 @@ describe("the known secrets", () => {
     ["the password after -u", { args: ["-u", `me:${SECRET}`] }, `cannot log in with ${SECRET}`],
     ["a variable of the command", { env: { SERVICE_TOKEN: SECRET, OTHER: undefined } }, `bad credentials ${SECRET}`],
     ["the password of a URL in a variable", { env: { DATABASE: `postgres://me:${SECRET}@db/x` } }, `no login with ${SECRET}`],
+    ["a value of the input", { input: `protocol=https\npassword=${SECRET}\n` }, `cannot log in with ${SECRET}`],
+    ["a quoted value of the input after the name of a secret", { input: `ALTER USER app PASSWORD '${SECRET}'x` }, `syntax error at or near "${SECRET}"`],
+    ["an input in double quotes", { input: Buffer.from(`SET PASSWORD "${SECRET}"`) }, `syntax error at or near ${SECRET}`],
+    ["an input that is one word", { input: `${SECRET}\n` }, `bad password ${SECRET}`],
     ["a secret of the caller", { secrets: [SECRET] }, `read ${SECRET} from stdin`],
     ["a secret in its URL form", { secrets: [`${SECRET}/+`] }, `GET /?q=${encodeURIComponent(`${SECRET}/+`)}`],
     ["a secret with a colour code in it", { secrets: [SECRET] }, `bad s3cr3t\u001b[1m-fixture`],
@@ -48,6 +52,11 @@ describe("the known secrets", () => {
     const words = failureWords(output, sources);
     expect(words).toContain("[secret]");
     expect(words).not.toContain(SECRET);
+  });
+
+  it("do not have the other words of an input", () => {
+    const input = JSON.stringify({ kind: "Deployment", metadata: { name: "web" } }, null, 1);
+    expect(failureWords('error: no matches for kind "Deployment" with name "web"', { input })).toBe('error: no matches for kind "Deployment" with name "web"');
   });
 
   it("have the variables of the host", () => {

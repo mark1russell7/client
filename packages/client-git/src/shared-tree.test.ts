@@ -76,6 +76,7 @@ describe("sharedTreeRefusal", () => {
   it("reads the command after the options of git that take a value", () => {
     expect(gitSubcommand(["-C", "stash", "status"])).toBe("status");
     expect(sharedTreeRefusal(["-c", "rebase.autoStash=true", "status"])).toBeNull();
+    expect(sharedTreeRefusal(["--config-env", "user.name=NAME", "stash"])).toMatch(/^git stash/);
     expect(gitSubcommand(["--literal-pathspecs"])).toBe("");
     expect(gitSubcommand(["-C"])).toBe("");
   });
