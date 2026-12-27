@@ -126,6 +126,7 @@ extraCount: dist/needs.d.ts#extraCount
 extraNeeds: dist/needs.d.ts#extraNeeds
 extraNeedsText: dist/needs.d.ts#extraNeedsText
 hasExtraNeeds: dist/needs.d.ts#hasExtraNeeds
+instructionsProblem: dist/style.d.ts#instructionsProblem
 leastNeeds: dist/needs.d.ts#leastNeeds
 narrowed: dist/needs.d.ts#narrowed
 nextSteps: dist/next-steps.d.ts#nextSteps
@@ -1335,6 +1336,9 @@ export type ThemePart = keyof typeof THEME_CHOICES;
 export type ThemeTokens = {
     readonly [Part in ThemePart]: Readonly<Record<ThemeId<Part>, Readonly<Record<string, string>>>>;
 };
+
+### dist/style.d.ts#instructionsProblem
+export declare function instructionsProblem(text: unknown): string | undefined;
 
 ### dist/style.d.ts#themeTokens
 export declare function themeTokens(theme: AppTheme | undefined, tokens: ThemeTokens): Readonly<Record<string, string>>;

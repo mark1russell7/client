@@ -48,7 +48,7 @@ This is a small manifest:
 ## The style and the instructions
 
 - `theme` has an `accent`, a `font` and `corners`. Each value is an id of `THEME_CHOICES`, for example `{ "accent": "green", "corners": "round" }`. A manifest has no color value and no CSS.
-- `instructions` is a text that an agent reads before it changes the app. It has `MAX_INSTRUCTIONS` (4000) characters at most.
+- `instructions` is a text that an agent reads before it changes the app. It has `MAX_INSTRUCTIONS` (4000) characters at most. `instructionsProblem(text)` gives the same check for a text with no manifest, for example the instructions of one person.
 
 A host gives each id its custom properties. The type `ThemeTokens` needs an entry for each choice, so a new choice with no tokens does not compile.
 
