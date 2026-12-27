@@ -75,22 +75,24 @@ END $tell$`;
 /**
  * This function gives the statement that reads the columns and the objects of some schemas. The first one is the schema of the store.
  * A table is also in the state when its trigger calls the function of the store. So a catalog that does not have the namespace of a
- * table finds the table, and makes no second one with no rows.
+ * table finds the table, and makes no second one with no rows. The statement finds the tables one time, and each part starts from them.
+ * With a test of the schema in each part, the server read the columns of all schemas of the database.
  */
 function stateOf(schemas: readonly string[]): string {
   const own = `n.nspname IN (${schemas.map(literal).join(", ")})`;
-  const ownTable = `(${own} OR c.oid IN (SELECT f.tgrelid FROM pg_catalog.pg_trigger AS f JOIN pg_catalog.pg_proc AS p ON p.oid = f.tgfoid JOIN pg_catalog.pg_namespace AS s ON s.oid = p.pronamespace WHERE s.nspname = ${literal(schemas[0]!)} AND p.proname LIKE 'tell:%'))`;
   const text = (name: string): string => `CAST(${name} AS text)`;
-  const ofTable = (kind: string, name: string, from: string): string => `SELECT '${kind}', ${text("c.relname")}, ${text(name)}, '' FROM ${from} JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE ${ownTable}`;
-  return [
-    `SELECT 'column' AS kind, ${text("c.relname")} AS owner, ${text("a.attname")} AS name, format_type(a.atttypid, a.atttypmod) AS type FROM pg_catalog.pg_attribute AS a JOIN pg_catalog.pg_class AS c ON c.oid = a.attrelid JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE ${ownTable} AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped`,
+  const inSchema = (oid: string): string => `JOIN pg_catalog.pg_namespace AS n ON n.oid = ${oid}`;
+  const tables = "FROM own JOIN pg_catalog.pg_class AS c USING (oid) JOIN pg_catalog.";
+  const ofTable = (kind: string, name: string, from: string): string => `SELECT '${kind}', ${text("c.relname")}, ${text(name)}, '' ${tables}${from}`;
+  return `WITH own AS (SELECT c.oid FROM pg_catalog.pg_class AS c ${inSchema("c.relnamespace")} WHERE ${own} UNION SELECT f.tgrelid FROM pg_catalog.pg_trigger AS f JOIN pg_catalog.pg_proc AS p ON p.oid = f.tgfoid ${inSchema("p.pronamespace")} WHERE n.nspname = ${literal(schemas[0]!)} AND p.proname LIKE 'tell:%') ${[
+    `SELECT 'column' AS kind, ${text("c.relname")} AS owner, ${text("a.attname")} AS name, format_type(a.atttypid, a.atttypmod) AS type ${tables}pg_attribute AS a ON a.attrelid = c.oid WHERE c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped`,
     `SELECT 'schema', '', ${text("n.nspname")}, '' FROM pg_catalog.pg_namespace AS n WHERE ${own}`,
-    `SELECT 'function', '', ${text("p.proname")}, '' FROM pg_catalog.pg_proc AS p JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace WHERE ${own} AND p.proname LIKE 'tell:%'`,
-    ofTable("index", "i.relname", "pg_catalog.pg_index AS x JOIN pg_catalog.pg_class AS i ON i.oid = x.indexrelid JOIN pg_catalog.pg_class AS c ON c.oid = x.indrelid"),
-    `${ofTable("key", "k.conname", "pg_catalog.pg_constraint AS k JOIN pg_catalog.pg_class AS c ON c.oid = k.conrelid")} AND k.contype = 'f'`,
-    `${ofTable("trigger", "t.tgname", "pg_catalog.pg_trigger AS t JOIN pg_catalog.pg_class AS c ON c.oid = t.tgrelid")} AND NOT t.tgisinternal`,
-    `${ofTable("place", "n.nspname", "pg_catalog.pg_class AS c")} AND c.relkind IN ('r', 'p')`,
-  ].join(" UNION ALL ");
+    `SELECT 'function', '', ${text("p.proname")}, '' FROM pg_catalog.pg_proc AS p ${inSchema("p.pronamespace")} WHERE ${own} AND p.proname LIKE 'tell:%'`,
+    ofTable("index", "i.relname", "pg_index AS x ON x.indrelid = c.oid JOIN pg_catalog.pg_class AS i ON i.oid = x.indexrelid"),
+    ofTable("key", "k.conname", "pg_constraint AS k ON k.conrelid = c.oid WHERE k.contype = 'f'"),
+    ofTable("trigger", "t.tgname", "pg_trigger AS t ON t.tgrelid = c.oid WHERE NOT t.tgisinternal"),
+    ofTable("place", "n.nspname", "pg_namespace AS n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p')"),
+  ].join(" UNION ALL ")}`;
 }
 
 /** This function gives a text as a cell of a kind. */
