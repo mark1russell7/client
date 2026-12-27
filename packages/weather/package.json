@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/weather",
-  "version": "0.76.4",
+  "version": "0.76.6",
   "description": "A weather forecast for a point from Open-Meteo, without a key: each day and each hour, metric or imperial.",
   "keywords": [
     "weather",
@@ -67,8 +67,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
-    "@procedures/http": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/http": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

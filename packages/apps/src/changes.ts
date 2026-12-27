@@ -266,8 +266,27 @@ function referencesOf(doc: Mutable, list: RenamedList): { readonly get: () => un
   return out;
 }
 
+/** A copy of a manifest that the changes go into, with the keys of each list that a change has read. */
+type Draft = { readonly doc: Mutable; readonly keys: Map<AppList, (string | undefined)[]> };
+
+/** This function gives a new copy of a manifest for the apply, with no keys yet. */
+const draftOf = (manifest: AppManifest): Draft => ({ doc: copyOf(manifest), keys: new Map() });
+
+/**
+ * This function gives the keys of a list, in the order of its items. The first read of a list makes them.
+ * A change of the list also changes its keys, so a change does not make the key of each item again.
+ */
+function keysOf(draft: Draft, list: AppList): (string | undefined)[] {
+  const known = draft.keys.get(list);
+  if (known !== undefined) return known;
+  const keys = listOf(draft.doc, list).map((item) => keyOf(list, item));
+  draft.keys.set(list, keys);
+  return keys;
+}
+
 /** This function applies one change to the copy, or gives the words of the reason that it does not fit. */
-function applyOne(doc: Mutable, change: AppChange): string | undefined {
+function applyOne(draft: Draft, change: AppChange): string | undefined {
+  const { doc } = draft;
   switch (change.op) {
     case "set": {
       if (!sameValue(singleField(doc, change.field), change.before)) return `the field ${change.field} is not ${JSON.stringify(change.before)} now`;
@@ -286,33 +305,37 @@ function applyOne(doc: Mutable, change: AppChange): string | undefined {
       const items = listOf(doc, change.list);
       const key = keyOf(change.list, change.item);
       if (key === undefined) return `the ${ITEM_WORDS[change.list]} has no key`;
-      if (items.some((item) => keyOf(change.list, item) === key)) return `the ${ITEM_WORDS[change.list]} "${key}" exists already`;
-      const before = change.after === null ? -1 : items.findIndex((item) => keyOf(change.list, item) === change.after);
+      const keys = keysOf(draft, change.list);
+      if (keys.includes(key)) return `the ${ITEM_WORDS[change.list]} "${key}" exists already`;
+      const before = change.after === null ? -1 : keys.indexOf(change.after);
       if (change.after !== null && before < 0) return `the ${ITEM_WORDS[change.list]} "${change.after}" is not there to come before it`;
       items.splice(before + 1, 0, copyJson(change.item));
+      keys.splice(before + 1, 0, key);
       keepList(doc, change.list, items);
       return undefined;
     }
     case "remove": {
       const items = listOf(doc, change.list);
       const key = keyOf(change.list, change.item);
-      const index = items.findIndex((item) => keyOf(change.list, item) === key);
-      if (key === undefined || index < 0) return `the ${ITEM_WORDS[change.list]} "${key ?? "?"}" is not there`;
+      const keys = keysOf(draft, change.list);
+      const index = key === undefined ? -1 : keys.indexOf(key);
+      if (index < 0) return `the ${ITEM_WORDS[change.list]} "${key ?? "?"}" is not there`;
       // The inverse adds the item back by its key. With the key two times, the add does not fit.
-      if (items.findIndex((item, at) => at > index && keyOf(change.list, item) === key) >= 0) return `the ${ITEM_WORDS[change.list]} "${key}" comes two times`;
+      if (keys.includes(key, index + 1)) return `the ${ITEM_WORDS[change.list]} "${key}" comes two times`;
       if (!sameValue(items[index], change.item)) return `the ${ITEM_WORDS[change.list]} "${key}" changed`;
-      const before = index === 0 ? null : keyOf(change.list, items[index - 1]);
+      const before = index === 0 ? null : keys[index - 1];
       // The inverse puts the item after the key `after`. An item before it with no key gives no place, and `null` is the start of the list.
       if (before === undefined) return `the item before the ${ITEM_WORDS[change.list]} "${key}" has no key`;
       if (before !== change.after) return `the ${ITEM_WORDS[change.list]} "${key}" moved`;
       items.splice(index, 1);
+      keys.splice(index, 1);
       keepList(doc, change.list, items);
       return undefined;
     }
     case "edit": {
       const items = listOf(doc, change.list);
       if (keyOf(change.list, change.before) !== change.key || keyOf(change.list, change.after) !== change.key) return `an edit keeps the key "${change.key}". A rename changes it`;
-      const index = items.findIndex((item) => keyOf(change.list, item) === change.key);
+      const index = keysOf(draft, change.list).indexOf(change.key);
       if (index < 0) return `the ${ITEM_WORDS[change.list]} "${change.key}" is not there`;
       if (!sameValue(items[index], change.before)) return `the ${ITEM_WORDS[change.list]} "${change.key}" changed`;
       items[index] = copyJson(change.after);
@@ -320,17 +343,20 @@ function applyOne(doc: Mutable, change: AppChange): string | undefined {
     }
     case "rename": {
       const items = listOf(doc, change.list) as Item[];
-      const same = items.filter((one) => one["name"] === change.from);
-      const item = same[0];
+      const keys = keysOf(draft, change.list);
+      const index = keys.indexOf(change.from);
+      const item = items[index];
       if (item === undefined) return `the ${ITEM_WORDS[change.list]} "${change.from}" is not there`;
-      if (same.length > 1) return `the ${ITEM_WORDS[change.list]} "${change.from}" comes two times`;
+      if (keys.includes(change.from, index + 1)) return `the ${ITEM_WORDS[change.list]} "${change.from}" comes two times`;
       if (change.from === change.to) return `the new name is the old name`;
-      if (items.some((one) => one["name"] === change.to)) return `the ${ITEM_WORDS[change.list]} "${change.to}" exists already`;
+      if (keys.includes(change.to)) return `the ${ITEM_WORDS[change.list]} "${change.to}" exists already`;
       const references = referencesOf(doc, change.list);
       // A reference to the new name points at nothing now. After the rename it is not possible to tell it from a renamed one.
       if (references.some((reference) => reference.get() === change.to)) return `the manifest points at "${change.to}" already`;
       item["name"] = change.to;
       for (const reference of references) if (reference.get() === change.from) reference.set(change.to);
+      // A reference can be the key of an item of a different list, for example the role of a grant. The next change makes the keys again.
+      draft.keys.clear();
       return undefined;
     }
   }
@@ -365,15 +391,15 @@ function applyAll(manifest: AppManifest, changes: readonly AppChange[]): Result<
   const large = sizeOfChanges(changes);
   if (large !== undefined) return tooLarge(large);
   if (jsonText(manifest) === undefined) return err([{ pointer: "", message: NOT_JSON }]);
-  const doc = copyOf(manifest);
+  const draft = draftOf(manifest);
   for (const [index, value] of changes.entries()) {
     const read = readAppChange(value);
     if (read.tag === "err") return err([{ pointer: `/changes/${index}${pointerText(read.error.path)}`, message: `The change ${index + 1} is not a change of an app: ${decodeErrorText(read.error)}.` }]);
     const change = read.value;
-    const problem = applyOne(doc, change);
+    const problem = applyOne(draft, change);
     if (problem !== undefined) return err([{ pointer: `/changes/${index}`, message: `The change ${index + 1} does not fit: ${problem}.` }]);
   }
-  return ok(doc as unknown as AppManifest);
+  return ok(draft.doc as unknown as AppManifest);
 }
 
 /**
@@ -386,18 +412,18 @@ export function appChangesFit(manifest: AppManifest, lists: readonly (readonly A
   const all = [...new Set(lists.flat())];
   if (jsonText(manifest) === undefined || sizeOfChanges(all) !== undefined) return lists.map((list) => applyAppChanges(manifest, list).tag === "ok");
   const read = new Map(all.map((change) => [change, readAppChange(change)] as const));
-  let doc = copyOf(manifest);
+  let draft = draftOf(manifest);
   return lists.map((list) => {
     if (list.length > APP_CHANGE_LIMIT) return false;
     const done: AppChange[] = [];
     const fits = list.every((one) => {
       const change = read.get(one)!;
-      if (change.tag === "err" || applyOne(doc, change.value) !== undefined) return false;
+      if (change.tag === "err" || applyOne(draft, change.value) !== undefined) return false;
       done.push(change.value);
       return true;
     });
     // The inverse of a change that fits also fits. A new copy is the safe answer if it does not.
-    if (!inverseOf(done).every((change) => applyOne(doc, change) === undefined)) doc = copyOf(manifest);
+    if (!inverseOf(done).every((change) => applyOne(draft, change) === undefined)) draft = draftOf(manifest);
     return fits;
   });
 }

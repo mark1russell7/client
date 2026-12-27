@@ -128,6 +128,7 @@ describe("the git procedures under the root of a host", () => {
     expect(rules["git.merge.probe"]).toEqual({ cwd: "cwd", names: ["cache"] });
     expect(rules["git.worktree.add"]).toEqual({ cwd: "cwd", names: ["path"] });
     expect(rules["git.worktree.remove"]).toEqual({ cwd: "cwd", names: ["path"] });
+    expect(rules["git.worktree.unlink"]).toEqual({ cwd: "cwd", names: ["path"] });
   });
 
   it("run in a working folder in the root, with the root as the default", async () => {

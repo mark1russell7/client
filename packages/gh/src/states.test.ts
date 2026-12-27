@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  isRepoRef,
   commitComparePath,
   commitPlaceOf,
   commitPlaceOfRefusal,
@@ -15,6 +16,13 @@ import {
   pullStatesQuery,
   STATES_BATCH,
 } from "./states.js";
+
+describe("isRepoRef", () => {
+  it("accepts owner/name and refuses each other text", () => {
+    expect(["octo/hello", "o-1/n.m_2"].map(isRepoRef)).toEqual([true, true]);
+    expect(["octo", "octo/", "/hello", "octo/hello/x", "octo/he llo", ""].map(isRepoRef)).toEqual([false, false, false, false, false, false]);
+  });
+});
 
 describe("pullStatesQuery", () => {
   it("gives one alias for each repository and each pull request", () => {

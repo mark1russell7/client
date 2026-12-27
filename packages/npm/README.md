@@ -8,7 +8,7 @@ npm install @procedures/npm
 
 The npm registry as procedures. The package reads the fields and the dist-tags of a package, and gives the user name of the login. It also lists the files of a tarball, and deprecates versions.
 
-Each procedure starts the npm CLI through `shell.run` of `@procedures/shell`. It gives an argument list to npm, and no shell reads it. The options come first, then `--`, then the values. After `--`, the CLI reads no option, so a value that starts with `-` stays a value.
+Each procedure but `npm.lag` starts the npm CLI through `shell.run` of `@procedures/shell`. It gives an argument list to npm, and no shell reads it. The options come first, then `--`, then the values. After `--`, the CLI reads no option, so a value that starts with `-` stays a value.
 
 ## The procedures
 
@@ -21,8 +21,9 @@ Each procedure starts the npm CLI through `shell.run` of `@procedures/shell`. It
 | `npm.whoami` | `registry` | `username` | reads fs and network |
 | `npm.pack` | `dryRun` (default `true`), `destination` | `data`: the JSON of `npm pack --json` | writes fs and process |
 | `npm.deprecate` | `package`, `message`, `confirm`, `otp`, `registry` | the result of npm | writes network, not destructive, idempotent |
+| `npm.lag` | `repo`, `lock`, `facts` | the counts of one repository, and `behind`: each dependency that is behind | none |
 
-- Each input also takes `cwd` and `timeout`.
+- Each input also takes `cwd` and `timeout`, but not that of `npm.lag`. That procedure is a calculation on its input.
 - The result of npm has `exitCode`, `stdout`, `stderr`, `success` and `duration`. A failed command does not throw: `success` is `false`.
 - The npm CLI reads its configuration on the disk (`.npmrc`), so the reads of the registry also read `fs`.
 
@@ -109,9 +110,11 @@ The entry `@procedures/npm/lag` tells how far the dependencies of repositories a
 | `repoLag(repo, lags)` | The counts of one repository. |
 | `packageLags(rows, isOwn)` | The same lag by package, with the repositories that have an old version of it. |
 | `lagSummary(rows, updates, now, options)` | The numbers over all repositories and the age of the open update pull requests. |
+| `updateKind(title)` | The kind of an update pull request of the shared Renovate preset, for example `npm-patch`. |
 
 - A dependency with no facts of npm has the gap `unknown`. It does not count in the share of the current dependencies.
-- `lagSummary` counts the updates by kind with `kindOf(title)` of the caller, because each update bot has its own titles.
+- `lagSummary` counts the updates by kind with `kindOf(title)` of the caller, because each update bot has its own titles. `updateKind` is such a function. `AUTOMERGE_KINDS` has the kinds that the shared preset merges with no person.
+- `npm.lag` is the call form of `repoLag(repo, depLags(lockDeps(lock), facts))`. Its input is JSON: the lockfile as data, and the facts of each package.
 
 ```typescript
 import { depLags, lockDeps, repoLag } from "@procedures/npm/lag";

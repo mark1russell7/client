@@ -16,13 +16,20 @@
  * - `datastore.catalog.toText` writes a catalog as a text in GraphQL, SQL or JSON Schema. `datastore.catalog.fromText` gives the
  *   typed changes from a catalog to such a text. They are the functions of the entry `@procedures/datastore/definition-text`,
  *   and they are pure.
+ * - `datastore.catalog.part` gives the part of a catalog that a reader sees. `datastore.document.toNames` gives a stored document
+ *   with the names of today, and `datastore.document.toStored` gives the stored names again. They are the functions of the entry
+ *   `@procedures/datastore/define`, and they are pure.
+ * - `datastore.catalog.tables` gives the tables that a query reads from the containers of the other shapes. It is the function
+ *   `typeTables` of the entry `@procedures/datastore/frames`, and it is pure.
+ * - `datastore.fault.list` gives the reasons for which a store does not answer, in words for a person. They are the words of the
+ *   entry `@procedures/datastore/faults`, and it is pure.
  * - `datastore.capabilities` gives the capability list of one store of the host. It reads no row.
  * - `datastore.file.list` and `datastore.file.read` give the files of a cell and their bytes, under the rights of the row.
  * - `datastore.data.get`, `list`, `stream`, `write`, `writeMany`, `patch`, `delete` and `transact` operate on the records of
  *   a container of any shape. They open only the containers that the host gives with its option `dataOf`.
  * - `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` change the spelling of a saved query, over the
  *   catalog of a store. The logic is the functions `bindQuery`, `nameQuery` and `expandQuery` of `@mark1russell7/coeval/query`.
- * - `datastore.explain` gives the plan of a query for a store of the host: the program that does each step. It reads no row.
+ * - `datastore.explain` gives the plan of a query for a store of the host: the program that does each step, and its words. It reads no row.
  * - `datastore.search` gives the best rows of an index of a store of the host: by words, or by the nearest vectors.
  * - `datastore.store.change` changes the definitions of an open store with typed changes.
  * - `datastore.feature.list` gives the features of an SQL store as records. `datastore.native.read` and `datastore.native.write` give a
@@ -46,7 +53,7 @@
  * Each host gives its stores to `createDatastoreModule`. The default module has no store.
  */
 
-import { bindQuery, expandQuery, nameQuery, type QueryCatalog } from "@mark1russell7/coeval/query";
+import { bindQuery, expandQuery, nameQuery, type QueryCatalog, type QueryDocument } from "@mark1russell7/coeval/query";
 import { createProcedure, defineModule, pathToKey, registerModules, PROCEDURE_REGISTRY, PURE_EFFECTS, type AnyProcedure, type Effects, type ProcedureContext, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
 import { base64Size } from "@procedures/media";
 import { catalogOfRows, changeText, readCatalog } from "./catalog/algebra.js";
@@ -56,6 +63,8 @@ import { applyChanges, applyEach, undoOne } from "./catalog/changes.js";
 import { checkCatalog } from "./catalog/check.js";
 import type { ChangeProblem } from "./catalog/step.js";
 import { bucketProcedures, type UploadHost } from "./blob/procedures.js";
+import { defineProcedures } from "./define/procedures.js";
+import { faultProcedures } from "./faults/procedures.js";
 import { textProcedures } from "./definition-text/procedures.js";
 import { mappingProcedures } from "./document/mapping-procedures.js";
 import { documentProcedures, openProcedures, type OpenStoreHost } from "./document/procedures.js";
@@ -75,6 +84,7 @@ import { graphqlSchemaOf, type GraphqlSchema } from "./graphql/schema.js";
 import { importChanges } from "./source/import.js";
 import { DATASTORE_ATTRIBUTES, observed, planAttributes, type CallReport } from "./telemetry.js";
 import type { Datastore } from "./contract/datastore.js";
+import { planText } from "./query-text/index.js";
 import {
   CapabilitiesInputSchema,
   CapabilitiesOutputSchema,
@@ -578,7 +588,9 @@ async function explainStore({ storeOf }: DatastoreHostOptions, { store: id, quer
   if (store?.catalog === undefined) return { ok: false, code: "NOT_FOUND" };
   try {
     const answer = explainQuery(query, store.catalog, store.capabilities, store.takesOf);
-    return answer.ok ? { ...answer, system: store.system } : answer;
+    if (!answer.ok) return answer;
+    const { lines, whole } = planText(query as unknown as QueryDocument, answer.steps, store.capabilities);
+    return { ...answer, system: store.system, lines, whole };
   } catch (error) {
     if (!(error instanceof DatastoreRefusal) || error.capability === undefined) throw error;
     return { ok: false, code: "NO_CAPABILITY", capability: error.capability, message: error.message };
@@ -657,7 +669,7 @@ const searchProcedure = (options: DatastoreHostOptions): AnyProcedure =>
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
   const make = openProcedures(options.openStoreOf);
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromRowsProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogFromGraphqlProcedure, ...textProcedures, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), searchProcedure(options), ...documentProcedures(make), ...mappingProcedures, ...graphProcedures(make), ...keyProcedures(make), ...bucketProcedures(make, options.uploadsOf), ...graphqlProcedures(options.graphqlOf), ...ownerProcedures(options), ...nativeProcedures(make, options.callerOf)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromRowsProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogFromGraphqlProcedure, ...textProcedures, ...defineProcedures, ...faultProcedures, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), searchProcedure(options), ...documentProcedures(make), ...mappingProcedures, ...graphProcedures(make), ...keyProcedures(make), ...bucketProcedures(make, options.uploadsOf), ...graphqlProcedures(options.graphqlOf), ...ownerProcedures(options), ...nativeProcedures(make, options.callerOf)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

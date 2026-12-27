@@ -9,7 +9,7 @@
  * - It takes the links in a `node_modules` folder at each depth, and a `node_modules` folder that is itself a link.
  * - A link to a place in the same tree stays, and so does a link that git holds.
  *
- * This entry point registers no procedures.
+ * The procedure `git.worktree.unlink` calls `unlinkOutside`. This entry point registers no procedures.
  */
 
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";

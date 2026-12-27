@@ -154,6 +154,8 @@ describe("the parts of the rule", () => {
     expect(folderOnHost("/home/someone", "~/work/")).toBe("/home/someone/work");
     expect(folderOnHost("/home/someone", "~")).toBe("/home/someone");
     expect(folderOnHost("/home/someone", "/srv/x")).toBe("/srv/x");
+    // A pattern of a replacement text in the home folder stays as it is
+    expect(folderOnHost("/home/a$&b", "~/work")).toBe("/home/a$&b/work");
     expect(folderOnHost("/home/someone", "/")).toBe("/");
     for (const folder of [undefined, "", "work", "~other/x", "/a/../b", "/a b", "/a;b", "/a$(b)"]) expect(folderOnHost("/home/someone", folder), String(folder)).toBeUndefined();
   });
