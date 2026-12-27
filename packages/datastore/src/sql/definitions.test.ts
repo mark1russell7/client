@@ -11,6 +11,7 @@ import type { Catalog } from "../catalog/records.js";
 import type { DatastoreRow } from "../contract/index.js";
 import { MARIADB_DIALECT, MYSQL_DIALECT } from "../mysql/index.js";
 import { postgresDialect } from "../postgres/index.js";
+import { SQLITE_DIALECT } from "../sqlite/dialect.js";
 import { CONTRACT_CATALOG, PEOPLE } from "../testing/fixtures.js";
 import { undoSteps } from "./definitions.js";
 import { definitionPlan, ID_COLUMN, kindOf, readState, REST_COLUMN, runNow, sqlSchema, type SqlAnswer, type SqlDialect, type SqlState, type SqlStatement } from "./index.js";
@@ -86,6 +87,60 @@ describe("the plan of the definitions", () => {
       "ALTER TABLE `s-tasks` DROP CONSTRAINT `fk`",
     ]);
     await adapter.close();
+  });
+
+  it.each([MYSQL_DIALECT, MARIADB_DIALECT])("makes each index and each key of a new table with the table in $system, and a key to a later table after it", (dialect) => {
+    const schema = sqlSchema(dialect, CONTRACT_CATALOG);
+    const empty: SqlState = { tables: new Map(), objects: new Map(), known: new Map() };
+    const texts = definitionPlan(dialect, schema, empty).steps.map(({ text }) => text);
+    const tables = [...schema.tables.values()];
+    const later = texts.filter((text) => !text.startsWith("CREATE TABLE"));
+    // The store commits each statement, so the count of the statements is the time of an open.
+    expect(texts).toHaveLength(tables.length + later.length);
+    expect(later.length).toBeLessThan(4);
+    const made: string[] = [];
+    for (const table of tables) {
+      const [create, alter] = [texts.find((text) => text.startsWith(`CREATE TABLE \`${table.stored}\` `))!, later.find((text) => text.startsWith(`ALTER TABLE \`${table.stored}\` ADD `))];
+      made.push(table.stored);
+      for (const { part, target } of [...table.indexes, ...table.keys]) {
+        const isReady = target === undefined || made.includes(target);
+        expect([create.includes(`, ${part}`), alter?.includes(`ADD ${part}`) ?? false], part).toEqual([isReady, !isReady]);
+      }
+    }
+    // Each table is there before the first statement that points to a later one.
+    expect(texts.slice(0, tables.length).every((text) => text.startsWith("CREATE TABLE"))).toBe(true);
+  });
+
+  it("gives an index with no text for the table a statement of its own", () => {
+    const schema = sqlSchema(MYSQL_DIALECT, CONTRACT_CATALOG);
+    const table = [...schema.tables.values()].find(({ indexes }) => indexes.length > 0)!;
+    const [first, ...others] = table.indexes;
+    const tables = new Map([[table.stored, { ...table, indexes: [{ name: first!.name, sql: first!.sql }, ...others] }]]);
+    const texts = definitionPlan(MYSQL_DIALECT, { ...schema, tables }, { tables: new Map(), objects: new Map(), known: new Map() }).steps.map(({ text }) => text);
+    expect(texts[0]).not.toContain(first!.name);
+    expect(texts.slice(1)).toContain(first!.sql);
+  });
+
+  it("still keeps the text of each new table in a dialect that copies a table", () => {
+    const planOf = (dialect: SqlDialect): string[] => definitionPlan(dialect, sqlSchema(dialect, CONTRACT_CATALOG), { tables: new Map(), objects: new Map(), known: new Map() }).steps.map(({ text }) => text);
+    expect(planOf({ ...SQLITE_DIALECT, wholeTables: true })).toEqual(planOf(SQLITE_DIALECT));
+  });
+
+  it("puts a key to an old table and to its own table in the new table, and changes the old table on its own", () => {
+    const before = sqlSchema(MYSQL_DIALECT, { ...CONTRACT_CATALOG, tables: CONTRACT_CATALOG.tables.filter(({ stored }) => stored === "s-people"), links: [] });
+    const all = sqlSchema(MYSQL_DIALECT, CONTRACT_CATALOG);
+    const people = before.tables.get("s-people")!;
+    const { types } = MYSQL_DIALECT;
+    const state: SqlState = {
+      tables: new Map([["s-people", new Map([[ID_COLUMN, types.id.name!], [REST_COLUMN, types.json.name!], ...all.tables.get("s-people")!.columns.map((column) => [column.stored, types[kindOf(column.type)].name!] as const)])]]),
+      objects: new Map([["s-people", new Set(people.indexes.map(({ name }) => name))]]),
+      known: new Map(),
+    };
+    const texts = definitionPlan(MYSQL_DIALECT, all, state).steps.map(({ text }) => text);
+    const pointing = [...all.tables.values()].filter(({ stored, keys }) => stored !== "s-people" && keys.some(({ target }) => target === "s-people"));
+    expect(pointing.length).toBeGreaterThan(0);
+    for (const { stored } of pointing) expect(texts.find((text) => text.startsWith(`CREATE TABLE \`${stored}\``))).toContain("REFERENCES `s-people`");
+    expect(texts.join("\n")).not.toContain("CREATE TABLE `s-people`");
   });
 
   it("refuses a stored name that the store cuts, and a stored name of the adapter", async () => {

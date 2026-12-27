@@ -53,6 +53,8 @@ describe("the adapter", () => {
     expect(adapter.capabilities).toBe(capabilities);
     const tables = queries.filter((sql) => sql.startsWith("CREATE TABLE"));
     expect(tables.length).toBeGreaterThan(CONTRACT_CATALOG.tables.length);
+    // The server commits each definition, so an open has few more of them than tables. A statement for each index and each key made 52.
+    expect(queries.filter((sql) => /^(?:CREATE|ALTER)/.test(sql)).length - tables.length).toBeLessThan(4);
     for (const sql of tables) expect(sql).toContain(`COLLATE ${collation}`);
     // The definitions are behind the lock of the database, and there is no transaction around them.
     expect(queries[1]).toMatch(/^SELECT GET_LOCK/);

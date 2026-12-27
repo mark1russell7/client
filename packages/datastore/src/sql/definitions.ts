@@ -8,13 +8,15 @@
  * - The name of an index, a key or a trigger changes with its text. Thus the plan compares the names only.
  * - A table whose namespace changes moves to the schema of the new one before each other step. Its indexes, keys and triggers go with it.
  * - The plan makes each new object before it drops an old one. A failure then leaves the old objects in place.
+ * - In a dialect with `wholeTables`, the text of a new table has its indexes and each key whose table is there. The other keys of a new table
+ *   are one statement, because a store with no rollback commits each statement.
  */
 
 import { firstName, kindOf, quotedName, tableName, type SqlDialect, type SqlKind, type SqlObject } from "./dialect.js";
 import { featurePlan, readFeatureState, undoUnits } from "./features/plan.js";
 import type { FeatureUnit } from "./features/units.js";
 import { define, read, write, type SqlProgram, type SqlRecord, type SqlStatement } from "./program.js";
-import { cellColumns, type SqlSchema, type SqlTable } from "./tables.js";
+import { cellColumns, type SqlIndex, type SqlSchema, type SqlTable } from "./tables.js";
 
 /** The table of the adapter that keeps the SQL text of each table that it made. Only a dialect with the way `copy` has it. */
 export const META_TABLE = "_datastore_tables";
@@ -185,16 +187,37 @@ interface PlacedPlan extends DefinitionPlan {
   readonly moves: readonly SqlStatement[];
 }
 
+/**
+ * This function gives the text of a new table with its indexes and its keys. `ready` tells if a table is there before this one. A key to a
+ * later table goes into `later`.
+ */
+function wholeTable(dialect: SqlDialect, table: SqlTable, ready: (stored: string) => boolean): { readonly plan: TablePlan; readonly have: ReadonlySet<string>; readonly later: readonly SqlStatement[] } {
+  const isReady = ({ target }: SqlIndex): boolean => target === undefined || target === table.stored || ready(target);
+  const parts = [...table.indexes, ...table.keys].filter(({ part }) => part !== undefined);
+  const later = parts.filter((part) => !isReady(part)).map(({ part }) => `ADD ${part}`);
+  return {
+    plan: { steps: [define(table.createAs(table.stored, parts.filter(isReady).map(({ part }) => part!)))] },
+    have: new Set(parts.map(({ name }) => name)),
+    later: later.length === 0 ? [] : [define(`ALTER TABLE ${tableName(dialect, table.stored)} ${later.join(", ")}`)],
+  };
+}
+
 /** This function gives the two parts of the statements that make a store follow the tables of a catalog. */
 function placedPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState): PlacedPlan {
+  const made = new Set(state.tables.keys());
   const plans = [...tables.values()].map((table) => {
+    if (dialect.wholeTables === true && dialect.retype !== "copy" && !made.has(table.stored)) {
+      const { plan, have, later } = wholeTable(dialect, table, (stored) => made.has(stored));
+      made.add(table.stored);
+      return { table, plan, first: [], have, later, last: [] };
+    }
     const plan = dialect.retype === "copy" ? copyPlan(dialect, table, state) : alterPlan(dialect, table, state);
     const wanted = new Set([...table.indexes, ...table.keys, ...table.triggers].map(({ name }) => name));
     const have = [...(state.objects.get(table.stored) ?? [])].sort((a, b) => dropPlace(a) - dropPlace(b));
     const drops = (names: readonly string[]): SqlStatement[] => names.map((name) => dropObject(dialect, table.stored, name));
     // A copy drops the old table with its indexes. A new type can change the text of an index, so each one goes first.
-    if (plan.renews === true) return { table, plan, first: plan.copies === true ? [] : drops(have), have: new Set<string>(), last: [] };
-    return { table, plan, first: [], have: new Set(have), last: drops(have.filter((name) => !wanted.has(name))) };
+    if (plan.renews === true) return { table, plan, first: plan.copies === true ? [] : drops(have), have: new Set<string>(), later: [], last: [] };
+    return { table, plan, first: [], have: new Set(have), later: [], last: drops(have.filter((name) => !wanted.has(name))) };
   });
   return {
     copies: plans.some(({ plan }) => plan.copies === true),
@@ -204,7 +227,7 @@ function placedPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState)
       ...plans.flatMap(({ first, plan }) => [...first, ...plan.steps]),
       ...plans.flatMap(({ table, have }) => missing(table.indexes, have)),
       // Each table is there now, so a key can point to it.
-      ...plans.flatMap(({ table, have }) => missing([...table.keys, ...table.triggers], have)),
+      ...plans.flatMap(({ table, have, later }) => [...later, ...missing([...table.keys, ...table.triggers], have)]),
       ...plans.flatMap(({ last }) => last),
     ],
   };

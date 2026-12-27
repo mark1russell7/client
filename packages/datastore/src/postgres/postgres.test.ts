@@ -107,7 +107,7 @@ describe("the adapter", () => {
     const all = texts();
     expect(all[0]).toBe("BEGIN");
     expect(queries[1]).toEqual({ text: "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", values: [channelOf("gar\"den")] });
-    expect(all[2]).toMatch(/^SELECT 'column' AS kind/);
+    expect(all[2]).toMatch(/^WITH own AS \(.*\) SELECT 'column' AS kind/);
     expect(all[3]).toBe('CREATE SCHEMA "gar""den"');
     expect(all[4]).toMatch(/^CREATE FUNCTION "gar""den"."tell:/);
     expect(all.at(-1)).toBe("COMMIT");

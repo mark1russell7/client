@@ -54,6 +54,10 @@ export interface SqlColumn {
 export interface SqlIndex {
   readonly name: string;
   readonly sql: string;
+  /** The text of an index or a foreign key in `CREATE TABLE`. Without it, a new table gets the object from `sql`. */
+  readonly part?: string;
+  /** The stored name of the table that a foreign key points to. */
+  readonly target?: string;
 }
 
 /** One table of a store for a table of a catalog. */
@@ -71,8 +75,8 @@ export interface SqlTable {
   readonly clauses: readonly string[];
   /** The text of `CREATE TABLE`, with the stored name. */
   readonly create: string;
-  /** This function gives the text of `CREATE TABLE` with a different name, for a rebuild. */
-  readonly createAs: (name: string) => string;
+  /** This function gives the text of `CREATE TABLE` with a different name, for a rebuild. The texts of `parts` come after the columns. */
+  readonly createAs: (name: string, parts?: readonly string[]) => string;
 }
 
 /** The tables of a store, and the foreign keys that point to each table. */
@@ -123,20 +127,22 @@ function tableOf(dialect: SqlDialect, view: TableView, catalog: Catalog, tables:
     return { stored: column.stored, type: column.type, definition: reference === undefined ? definition : `${definition} ${pointsTo(reference)}` };
   });
   const clauses = clausesOfTable(dialect, catalog, view.record.id);
-  const createAs = (name: string): string =>
+  const createAs = (name: string, parts: readonly string[] = []): string =>
     `CREATE TABLE ${tableName(dialect, name)} (${[
       `${quoted(ID_COLUMN)} ${dialect.idDefinition}`,
       ...(place.definition === undefined ? [] : [`${quoted(place.column)} ${place.definition}`]),
       `${quoted(REST_COLUMN)} ${types.json.definition}`,
       ...columns.map(({ stored: column, definition }) => `${quoted(column)} ${definition}`),
       ...clauses,
+      ...parts,
     ].join(", ")})${dialect.tableOptions}`;
   // A name with a hash of its text is short, and it changes when the object changes. The text has the first schema, so a move changes no name.
   const nameOf = (prefix: string, readable: string, text: string): string => `${prefix}:${dialect.nameBytes === undefined ? readable : canonicalHash(text).slice(0, 24)}`;
   const index = (prefix: "ix" | "ux", list: readonly string[], parts: readonly string[]): SqlIndex => {
     const on = `(${parts.join(", ")})`;
     const name = nameOf(prefix, `${stored}:${list.join(":")}`, `ON ${first}${on}`);
-    return { name, sql: `CREATE ${prefix === "ux" ? "UNIQUE " : ""}INDEX ${quoted(name)} ON ${full}${on}` };
+    const words = `${prefix === "ux" ? "UNIQUE " : ""}INDEX ${quoted(name)}`;
+    return { name, sql: `CREATE ${words} ON ${full}${on}`, part: `${words} ${on}` };
   };
   return {
     stored,
@@ -152,7 +158,8 @@ function tableOf(dialect: SqlDialect, view: TableView, catalog: Catalog, tables:
         : references.map((reference) => {
             const text = `FOREIGN KEY (${quoted(reference.column)})`;
             const name = nameOf("fk", "", `${first} ${text} ${pointsTo(reference, firstName)}`);
-            return { name, sql: `ALTER TABLE ${full} ADD CONSTRAINT ${quoted(name)} ${text} ${pointsTo(reference)}` };
+            const part = `CONSTRAINT ${quoted(name)} ${text} ${pointsTo(reference)}`;
+            return { name, sql: `ALTER TABLE ${full} ADD ${part}`, part, target: reference.target };
           }),
     triggers: dialect.triggers(full, stored).map(({ name, sql }) => ({ name, sql })),
     clauses,
