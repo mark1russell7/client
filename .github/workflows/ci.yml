@@ -5,7 +5,10 @@ name: CI
 on:
   push:
     branches: [main]
+  # A draft starts only the fast checks: one Node version, the repository checks and the plans. The other jobs start when
+  # the pull request is ready for review, and again on each push to a ready pull request.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   # A person starts a run on a branch with no pull request: gh workflow run ci.yml --ref <branch>
   workflow_dispatch:
 
@@ -36,7 +39,8 @@ jobs:
       # dist/. The types and the writing rules do not change with the Node version, so the job
       # checks (Node 26) runs typecheck and lint:ste once, not on each Node version.
       scripts: build test
-      node-versions: '["22", "24", "26"]'
+      # A draft gets its answer from one version. Each version runs before a merge
+      node-versions: ${{ github.event.pull_request.draft && '["26"]' || '["22", "24", "26"]' }}
       timeout-minutes: 25
       # `lib new` runs cue-config, which needs the CUE binary (the scaffold test of mark). The
       # shared action setup-cue installs it from a cache, or from the release with retries.
@@ -237,6 +241,10 @@ jobs:
       - name: Test the plan of the timed gates
         if: ${{ !cancelled() }}
         run: node --test scripts/gate-plan.test.ts
+      # The server jobs, the Windows job and the mutation dry runs that a pull request starts, and the verdict of CI OK
+      - name: Test the plan of the jobs
+        if: ${{ !cancelled() }}
+        run: node --test scripts/job-plan.test.ts
       # The import boundaries of invariant I9 (CLI-83), with dependency-cruiser: a transport does not
       # import the server, an import of another package goes through an entry of its exports map, and
       # no package imports an app. The shared rules are in the package @mark1russell7/boundaries, and
@@ -297,6 +305,7 @@ jobs:
   # test files (scripts/lib/coverage-shards.ts). A failed test fails the job of its shard.
   coverage:
     name: Coverage (shard ${{ matrix.shard }} of 3)
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -365,7 +374,7 @@ jobs:
   coverage-floors:
     name: Coverage (the floors only go up)
     needs: coverage
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -409,84 +418,70 @@ jobs:
     # MongoDocumentStorage against a real MongoDB (roadmap CLI-24): the CollectionStorage contract,
     # the partitions, the documents and the change log, on both topologies. On a replica set, each
     # write is a transaction; on a single server, the watermark and the release fence keep the log
-    # exact. The other jobs run only its pure tests.
-    name: MongoDB (the storage contract, ${{ matrix.topology }})
+    # exact. The other jobs run only its pure tests. The two topologies share one runner, because the install and the
+    # build take as long as the tests of one of them.
+    # The plan starts this job and the next two for a change of an input (scripts/job-plan.ts). A push to main starts them.
+    name: MongoDB (the storage contract, both topologies)
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && contains(needs.plan.outputs.jobs, 'mongo'))) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        topology: [single-server, replica-set]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/start-mongo
         with:
-          topology: ${{ matrix.topology }}
+          topology: single-server
+          name: mongo-single
+      - uses: ./.github/actions/start-mongo
+        with:
+          topology: replica-set
           test-commands: "1"
+          name: mongo-replica
+          port: "27018"
       - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
       - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
-      - run: pnpm --filter "@procedures/mongo..." build
-      - name: The storage tests on MongoDB 7 (${{ matrix.topology }})
+      - run: pnpm --filter "@procedures/mongo..." --filter "@procedures/datastore^..." build
+      - name: The storage tests on MongoDB 7 (single-server)
         env:
           MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
-          MONGO_TEST_TOPOLOGY: ${{ matrix.topology }}
-          # The failpoint tests (for example a transaction over its lifetime limit) need the test commands of the replica set
-          MONGO_TEST_FAILPOINTS: ${{ matrix.topology == 'replica-set' && '1' || '' }}
-        # A failpoint is global to the server, so the files that set one run after the others, one at a time.
+          MONGO_TEST_TOPOLOGY: single-server
         run: pnpm --filter @procedures/mongo exec node --import tsx test/storage-tests.ts src/storage
       # The adapter of a document store on MongoDocumentStorage: the contract tests of @procedures/datastore. The capability
       # list follows the topology, so each topology proves its own list.
-      - name: The contract tests of the datastore adapter on MongoDB 7 (${{ matrix.topology }})
+      - name: The contract tests of the datastore adapter on MongoDB 7 (single-server)
         if: ${{ !cancelled() }}
         env:
           MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
-          MONGO_TEST_TOPOLOGY: ${{ matrix.topology }}
-        run: |
-          pnpm --filter "@procedures/datastore^..." build
-          pnpm --filter @procedures/datastore exec vitest run src/mongo src/import src/contract/faults
-
-  graph:
-    # The graph adapter of @procedures/datastore against a real graph server: the contract tests, and a path of five steps
-    # against the SQLite adapter. Neo4j Community Edition (GPL 3.0) is a separate program here. No package ships a part of it.
-    name: A graph server (the contract tests of the datastore)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      neo4j:
-        image: neo4j:5.26-community
+          MONGO_TEST_TOPOLOGY: single-server
+        run: pnpm --filter @procedures/datastore exec vitest run src/mongo src/import src/contract/faults
+      - name: The storage tests on MongoDB 7 (replica-set)
+        if: ${{ !cancelled() }}
         env:
-          NEO4J_AUTH: none
-        ports:
-          - 7474:7474
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-          cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
-      - run: pnpm --filter "@procedures/datastore^..." build
-      - name: Wait for the server
-        run: curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors http://localhost:7474 > /dev/null
-      - name: The contract tests on Neo4j
+          MONGO_TEST_URL: mongodb://localhost:27018/?directConnection=true
+          MONGO_TEST_TOPOLOGY: replica-set
+          # The failpoint tests (for example a transaction over its lifetime limit) need the test commands of the replica set
+          MONGO_TEST_FAILPOINTS: "1"
+        # A failpoint is global to the server, so the files that set one run after the others, one at a time.
+        run: pnpm --filter @procedures/mongo exec node --import tsx test/storage-tests.ts src/storage
+      - name: The contract tests of the datastore adapter on MongoDB 7 (replica-set)
+        if: ${{ !cancelled() }}
         env:
-          GRAPH_TEST_URL: http://localhost:7474
-        run: pnpm --filter @procedures/datastore exec vitest run src/graph
+          MONGO_TEST_URL: mongodb://localhost:27018/?directConnection=true
+          MONGO_TEST_TOPOLOGY: replica-set
+        run: pnpm --filter @procedures/datastore exec vitest run src/mongo src/import src/contract/faults
 
   sql:
     # The Postgres and MySQL adapters of @procedures/datastore against real servers: an old and a new version of each
     # product. Each server is a service of one job, because the install and the build take longer than the tests.
     name: SQL servers (the contract tests of the datastore)
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && contains(needs.plan.outputs.jobs, 'sql'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -577,34 +572,23 @@ jobs:
           MYSQL_TEST_PRODUCT: MariaDB
         run: pnpm --filter @procedures/datastore exec vitest run src/mysql
 
-  duckdb:
-    # The DuckDB adapter of @procedures/datastore against a real DuckDB: the contract tests, and a Parquet file of a file store that
-    # answers a query with no import. The package has native files, so no manifest of this repository names it.
-    name: DuckDB (the contract tests of the datastore)
+  stores:
+    # The other adapters of @procedures/datastore against real servers. One job has all of them, because its install and its
+    # build take longer than the tests of one server. Each step runs also after a failure of an earlier step.
+    #
+    # - Redis and Valkey: the contract tests, the scripts of the adapter and the texts of a person. The server in memory of
+    #   the other jobs does not read a script.
+    # - etcd: the contract tests, and a network with faults between. The image has no shell, so a step waits for the servers
+    #   in place of a health command.
+    # - DuckDB: the contract tests, and a Parquet file of a file store that answers a query with no import. The package has
+    #   native files, so no manifest of this repository names it.
+    # - Neo4j: the contract tests, and a path of five steps against the SQLite adapter. Neo4j Community Edition (GPL 3.0) is
+    #   a separate program here. No package ships a part of it.
+    name: Redis, etcd, DuckDB and a graph server (the contract tests of the datastore)
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && contains(needs.plan.outputs.jobs, 'stores'))) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
-      - run: pnpm --filter "@procedures/datastore^..." build
-      - name: Install DuckDB in a folder of the runner
-        run: npm install --prefix "$RUNNER_TEMP/duckdb" --ignore-scripts --no-audit --no-fund --save-exact @duckdb/node-api@2.0.1-r.2
-      - name: The contract tests on DuckDB
-        run: DUCKDB_TEST_FOLDER="$RUNNER_TEMP/duckdb" pnpm --filter @procedures/datastore exec vitest run src/duckdb
-
-  redis:
-    # The Redis adapter of @procedures/datastore against real servers: the contract tests, the scripts of the adapter and the
-    # texts of a person. The server in memory of the other jobs does not read a script.
-    name: Redis and Valkey (the contract tests of the datastore)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       redis:
         image: redis:7
@@ -616,6 +600,26 @@ jobs:
         ports:
           - 6380:6379
         options: --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 60
+      etcd-old:
+        image: quay.io/coreos/etcd:v3.4.37
+        env:
+          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
+        ports:
+          - 2334:2379
+      etcd-new:
+        image: quay.io/coreos/etcd:v3.5.21
+        env:
+          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
+        ports:
+          - 2335:2379
+      neo4j:
+        image: neo4j:5.26-community
+        env:
+          NEO4J_AUTH: none
+        ports:
+          - 7474:7474
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -636,44 +640,13 @@ jobs:
         env:
           REDIS_TEST_URL: redis://127.0.0.1:6380
         run: pnpm --filter @procedures/datastore exec vitest run src/redis src/key/faults.server.test.ts
-
-  etcd:
-    # The etcd adapter of @procedures/datastore against real servers: the contract tests, and a network with faults between.
-    # The image has no shell, so a step waits for the servers in place of a health command.
-    name: etcd (the contract tests of the datastore)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      etcd-old:
-        image: quay.io/coreos/etcd:v3.4.37
-        env:
-          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
-          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
-        ports:
-          - 2334:2379
-      etcd-new:
-        image: quay.io/coreos/etcd:v3.5.21
-        env:
-          ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
-          ETCD_ADVERTISE_CLIENT_URLS: http://127.0.0.1:2379
-        ports:
-          - 2335:2379
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
-      - run: pnpm --filter "@procedures/datastore^..." build
       - name: Wait for the servers
+        if: ${{ !cancelled() }}
         run: |
           curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:2334/health > /dev/null
           curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:2335/health > /dev/null
       - name: The contract tests and the faults on etcd 3.4
+        if: ${{ !cancelled() }}
         env:
           ETCD_TEST_URL: http://127.0.0.1:2334
         run: pnpm --filter @procedures/datastore exec vitest run src/etcd src/key/faults.server.test.ts
@@ -682,31 +655,47 @@ jobs:
         env:
           ETCD_TEST_URL: http://127.0.0.1:2335
         run: pnpm --filter @procedures/datastore exec vitest run src/etcd src/key/faults.server.test.ts
+      - name: Install DuckDB in a folder of the runner
+        if: ${{ !cancelled() }}
+        run: npm install --prefix "$RUNNER_TEMP/duckdb" --ignore-scripts --no-audit --no-fund --save-exact @duckdb/node-api@2.0.1-r.2
+      - name: The contract tests on DuckDB
+        if: ${{ !cancelled() }}
+        run: DUCKDB_TEST_FOLDER="$RUNNER_TEMP/duckdb" pnpm --filter @procedures/datastore exec vitest run src/duckdb
+      # The graph tests run on Node 26, and the tests before them on Node 24
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Wait for the graph server
+        if: ${{ !cancelled() }}
+        run: curl --silent --fail --retry 60 --retry-delay 1 --retry-all-errors http://localhost:7474 > /dev/null
+      - name: The contract tests on Neo4j
+        if: ${{ !cancelled() }}
+        env:
+          GRAPH_TEST_URL: http://localhost:7474
+        run: pnpm --filter @procedures/datastore exec vitest run src/graph
 
-  # The three questions that a pull request answers before the work: the speed gate of the store, the gate
-  # row of the partitions, and the mutation lane. They are one job, because each more job waits for a runner of its own.
+  # The questions that a pull request answers before the work: the speed gate of the store, the gate row of the
+  # partitions, the jobs with real servers, Windows, and the mutation lane. They are one job, because each more job waits
+  # for a runner of its own.
   plan:
-    name: Plan (a change of the store or of the mutation lane)
+    name: Plan (the jobs that the change needs)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: read
     outputs:
-      store: ${{ steps.store.outputs.changed }}
-      partition: ${{ steps.partition.outputs.changed }}
+      # A draft starts no speed gate
+      store: ${{ github.event.pull_request.draft && 'false' || steps.store.outputs.changed }}
+      partition: ${{ github.event.pull_request.draft && 'false' || steps.partition.outputs.changed }}
       cases: ${{ steps.partition.outputs.cases }}
-      mutation: ${{ steps.mutation.outputs.match }}
+      # "plan" and the jobs whose inputs changed, and the runs of the dry run of the mutation lane (scripts/job-plan.ts)
+      jobs: ${{ steps.jobs.outputs.jobs }}
+      lane: ${{ steps.jobs.outputs.lane }}
+      mutation: ${{ steps.jobs.outputs.mutation }}
     steps:
-      - id: mutation
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            mutation.json
-            mutation-disables.json
-            pnpm-lock.yaml
-            .github/workflows/nightly.yml
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -725,6 +714,18 @@ jobs:
           # The cases of PARTITION_GATE_CASES. The verdict reads that list, so a case with no job here reads "no read".
           echo 'cases=["200-p2","200-p4"]' >> "$GITHUB_OUTPUT"
           if ! git diff --quiet HEAD^1 HEAD -- packages/client-mongo/bench/partition-limits.json; then echo "limits=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      # Only the root package: the script reads the lock file, the manifests and the workflow
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        with:
+          args: --frozen-lockfile --filter mark1russell7-monorepo
+      - name: Find the jobs whose inputs change
+        id: jobs
+        run: node scripts/job-plan.ts
       # The tests of the verdict come first, because a fault in them makes the 34 minutes of the jobs worth nothing
       - uses: ./.github/actions/store-gate-tools
         if: steps.store.outputs.changed == 'true' || steps.partition.outputs.changed == 'true' || steps.partition.outputs.limits == 'true'
@@ -1031,6 +1032,7 @@ jobs:
   # status page tells that the build did not read GitHub, and the tests pass too.
   site:
     name: Site
+    if: ${{ !github.event.pull_request.draft }}
     # The check deploys nothing. On a public repository, each read of the build works with read access.
     permissions:
       contents: read
@@ -1043,6 +1045,8 @@ jobs:
   # ubuntu only, so before this job no check started the Windows branches of these packages.
   windows:
     name: Windows (shell, fs and powershell, node 26)
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && contains(needs.plan.outputs.jobs, 'windows'))) }}
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -1070,8 +1074,8 @@ jobs:
 
   # The plan of the mutation lane (mutation.json, the job lane of the nightly) on each pull request:
   # the disables, the relative paths of the tests and the parts. A new source file in no part of
-  # its package thus fails the pull request that adds it. A pull request that changes the lane also
-  # starts the tests of each selection under Stryker with no mutant (a dry run), with the build of
+  # its package thus fails the pull request that adds it. A ready pull request that changes a run of the lane also
+  # starts the tests of that run under Stryker with no mutant (a dry run), with the build of
   # the nightly. The scores and the gates run only in the nightly, because a full run is long.
   # The if of this job reads no output: an if that reads the output mutation skips the plan, and then
   # a new source file in no part merges green (template CI.md). A push to main starts only the plan.
@@ -1083,18 +1087,22 @@ jobs:
       contents: read
     uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
     with:
+      # The runs whose entry, packages or caller changed. Each run of the lane starts in the nightly
+      selections: ${{ needs.plan.outputs.lane }}
       dry-run: ${{ github.event_name == 'pull_request' && needs.plan.outputs.mutation == 'true' }}
-      plan-only: ${{ github.event_name != 'pull_request' || needs.plan.outputs.mutation != 'true' }}
+      plan-only: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft || needs.plan.outputs.mutation != 'true' }}
       build: pnpm --filter "{$DIR}..." build
 
   # The one check that the ruleset of main names (template CI.md, "The check of the ruleset").
   # It needs each job of the merge gate, starts also after a failure, and fails when one of them
   # did not pass. Only a job that ALLOW_SKIP names can be skipped (plan skips on a push).
   # Add each new job of the gate to `needs`, and to ALLOW_SKIP when its own `if` can skip it.
+  # A job that the plan starts, or that a push starts, cannot be skipped: PLANNED names it.
+  # On a draft, the check has a different name. Thus a draft has no "CI OK" that a merge can take for a pass of each job.
   ci-ok:
-    name: CI OK
+    name: ${{ github.event.pull_request.draft && 'The fast checks of a draft' || 'CI OK' }}
     if: ${{ !cancelled() }}
-    needs: [ci, checks, coverage, coverage-floors, mongo, graph, sql, duckdb, redis, etcd, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, mongo-partition, mongo-partition-look, mongo-partition-more, mongo-partition-verdict, mongo-partition-ok, site, windows, mutation]
+    needs: [ci, checks, coverage, coverage-floors, mongo, sql, stores, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, mongo-partition, mongo-partition-look, mongo-partition-more, mongo-partition-verdict, mongo-partition-ok, site, windows, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
@@ -1103,7 +1111,11 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           # The jobs that their own if may skip, separated by spaces. Each other job must pass.
-          ALLOW_SKIP: "plan mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok mongo-partition mongo-partition-look mongo-partition-more mongo-partition-verdict mongo-partition-ok"
+          ALLOW_SKIP: "plan mongo sql stores windows mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok mongo-partition mongo-partition-look mongo-partition-more mongo-partition-verdict mongo-partition-ok"
+          # The jobs that a draft leaves for the run of the ready pull request
+          DRAFT_SKIP: ${{ github.event.pull_request.draft && 'coverage coverage-floors site' || '' }}
+          # The jobs of ALLOW_SKIP that this run starts: from the plan, and each of them on a push. A draft starts none
+          PLANNED: ${{ github.event.pull_request.draft && 'plan' || github.event_name == 'pull_request' && needs.plan.outputs.jobs || 'mongo sql stores windows' }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key) \(.value.result)"' > results
           cat results
@@ -1112,7 +1124,9 @@ jobs:
           while read -r job result; do
             case "$result" in
               success) ;;
-              skipped) case " $ALLOW_SKIP " in *" $job "*) ;; *) echo "::error::$job was skipped, and ALLOW_SKIP does not name it"; bad=1 ;; esac ;;
+              skipped)
+                case " $PLANNED " in *" $job "*) echo "::error::$job was skipped, but this run needs it"; bad=1 ;; esac
+                case " $ALLOW_SKIP $DRAFT_SKIP " in *" $job "*) ;; *) echo "::error::$job was skipped, and ALLOW_SKIP does not name it"; bad=1 ;; esac ;;
               *) echo "::error::$job: $result"; bad=1 ;;
             esac
           done < results
