@@ -135,7 +135,7 @@ function run(latest: boolean, steps: readonly Step[]): { readonly left: number; 
     } else if (action === "remove" || action === "tidy") {
       // A process reads the topic and then writes, so its view is never older than one call.
       if (!old || now - one.readAt >= MARK_STAY_MS / 2) read(one);
-      if (action === "tidy") write(one.index.tidy(key, name));
+      if (action === "tidy") write([...new Set([key, ...one.index.due(cut % 3)])].flatMap((each) => one.index.tidy(each, name)));
       else {
         const last = one.index.last(key);
         if (last !== undefined) write(one.index.removal(key, last.position, name));
@@ -176,6 +176,39 @@ describe.each([true, false])("the state of a topic with latest %s", (latest) => 
     const { left, written } = run(latest, [...Array.from({ length: 200 }, () => change).flat(), { ...base, do: "tidy" }, { ...base, do: "forget" }]);
     expect(written).toBeGreaterThan(400);
     expect(left).toBeLessThan(8);
+  });
+});
+
+describe("the marks of many removed keys", () => {
+  it("go after ten minutes, the oldest first, and the mark of the head stays", () => {
+    let now = 0;
+    let names = 0;
+    let end = 0;
+    const index = createKafkaIndex({ latest: false, now: () => now });
+    const write = (entries: readonly KafkaEntry[]): void => index.apply(entries.map((entry) => ({ ...entry, offset: (end += 1) - 1 })));
+    const name = (): string => String((names += 1)).padStart(NAME_LETTERS, "0");
+    const change = (key: string): void => {
+      write([{ key: `${name()}${key}`, headers: { expected: "0" }, value: "" }]);
+      write(index.removal(key, end, name));
+      now += 1;
+    };
+    for (const key of ["a", "b", "c", "d"]) change(key);
+    expect(index.due(10)).toEqual([]);
+    now = MARK_STAY_MS;
+    expect(index.due(10)).toEqual(["a"]);
+    now += 10;
+    expect(index.due(2)).toEqual(["b", "c"]);
+    const last = index.due(10);
+    expect(last).toEqual(["d"]);
+    // No later mark is there, so this one is the proof of the head.
+    expect(index.tidy("d", name)).toEqual([]);
+    expect(index.due(10)).toEqual([]);
+    write(["a", "b", "c"].flatMap((key) => index.tidy(key, name)));
+    change("e");
+    now += MARK_STAY_MS;
+    // Each key comes again until its mark is gone.
+    expect(index.due(10)).toEqual(["d", "e"]);
+    expect(index.tidy("d", name)).toHaveLength(1);
   });
 });
 

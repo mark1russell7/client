@@ -1,5 +1,5 @@
 // The adapter of Kafka on the server of the tests: races, removals, the compaction, and each answer that is an error.
-import { connect, createServer, type AddressInfo } from "node:net";
+import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startServer } from "../../test/fake-brokers.js";
@@ -28,6 +28,26 @@ async function open(port: number, timeoutMs = 2_000): Promise<Broker> {
 
 /** This function opens the events of a log on its own connection, as another process does. */
 const events = async (server: FakeKafka, timeoutMs?: number): Promise<BrokerTopic> => (await open(server.port, timeoutMs)).topic("events", { latest: false });
+
+/** This function starts a second address of a server. It gives the bytes of `target`, so a test can count its connections and cut them. */
+async function startDoor(): Promise<{ readonly port: number; target: number; used: number; cut(): void; close(): Promise<void> }> {
+  const sockets = new Set<Socket>();
+  const cut = (): void => sockets.forEach((socket) => void socket.destroy());
+  const listener = createServer((socket) => {
+    door.used += 1;
+    const other = connect(door.target, "127.0.0.1");
+    socket.pipe(other).pipe(socket);
+    for (const one of [socket, other]) {
+      sockets.add(one);
+      one.on("error", () => undefined).on("close", () => (socket.destroy(), other.destroy()));
+    }
+  });
+  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
+  const close = (): Promise<void> => new Promise((resolve) => (listener.close(() => resolve()), cut()));
+  stops.push(close);
+  const door = { port: (listener.address() as AddressInfo).port, target: 0, used: 0, cut, close };
+  return door;
+}
 
 const row = (position: number, key: string, body: string): BrokerRecord => ({ position, key, body });
 
@@ -254,24 +274,79 @@ describe("the log on Kafka", () => {
   });
 
   it("goes to the server that leads the partition, and stays off the other one", async () => {
-    let target = 0;
-    let used = 0;
-    // The second server gives the bytes of the first one, so the test counts only the connections.
-    const second = createServer((socket) => {
-      used += 1;
-      const other = connect(target, "127.0.0.1");
-      socket.pipe(other).pipe(socket);
-      for (const one of [socket, other]) one.on("error", () => (socket.destroy(), other.destroy()));
-    });
-    await new Promise<void>((resolve) => second.listen(0, "127.0.0.1", resolve));
-    stops.push(() => new Promise((resolve) => second.close(resolve)));
-    const server = await start({ leader: { host: "127.0.0.1", port: (second.address() as AddressInfo).port } });
-    target = server.port;
+    const second = await startDoor();
+    const server = await start({ leader: { host: "127.0.0.1", port: second.port } });
+    second.target = server.port;
 
     const topic = await events(server);
     expect(await topic.publish("a", "one", 0)).toEqual({ kind: "published", position: 1 });
     expect(await topic.read(0, 10)).toEqual([row(1, "a", "one")]);
-    expect(used).toBe(1);
+    expect(second.used).toBe(1);
+  });
+
+  it("asks another server of the cluster when the server of the address is gone", async () => {
+    const [address, leader] = [await startDoor(), await startDoor()];
+    const server = await start({ leader: { host: "127.0.0.1", port: leader.port } });
+    address.target = leader.target = server.port;
+    const broker = await open(address.port);
+    const topic = await broker.topic("events", { latest: false });
+    await topic.publish("a", "one", 0);
+
+    await address.close();
+    leader.cut();
+    // The cut ends the connection to the leader, so the process must ask for the leader again.
+    await expect.poll(() => codeOf(topic.publish("b", "two", 0))).toBe("no error");
+    await expect(broker.ring()).resolves.toBeUndefined();
+    expect(await topic.read(0, 10)).toEqual([row(1, "a", "one"), row(2, "b", "two")]);
+    await broker.close();
+    expect(await codeOf(broker.ring())).toBe("DISCONNECTED");
+  });
+
+  it("removes the marks of old removals at a later removal, so the topic does not grow for all time", async () => {
+    const server = await start();
+    const topic = await events(server);
+    const real = performance.now.bind(performance);
+    let later = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => real() + later);
+    for (let round = 0; round < 6; round += 1) {
+      for (let n = 0; n < 20; n += 1) {
+        const answer = await topic.publish(`${String(round)}-${String(n)}`, "body", 0);
+        if (answer.kind === "published") await topic.remove([{ key: `${String(round)}-${String(n)}`, position: answer.position }]);
+      }
+      later += 700_000;
+    }
+    // Only the last 20 removals, and a few records around them, are younger than ten minutes.
+    await expect.poll(() => (server.compact({ tombstones: true }), server.records("probe-events").length)).toBeLessThan(30);
+    const fresh = await events(server);
+    expect(await fresh.read(0, 10)).toEqual([]);
+    expect(await fresh.head()).toBe(await topic.head());
+  });
+
+  it("reads the topic again when it is shorter than before, and the ring goes on", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    stops.push(async () => {
+      unregister();
+      await capture.shutdown();
+    });
+    const server = await start();
+    const broker = await open(server.port);
+    const topic = await broker.topic("events", { latest: false });
+    for (const [index, key] of ["a", "b", "c"].entries()) expect(await topic.publish(key, key, 0)).toEqual({ kind: "published", position: index + 1 });
+    let rings = 0;
+    await broker.onRing(() => (rings += 1));
+
+    server.truncate("probe-events", 1);
+    expect(await topic.last("c")).toBeUndefined();
+    expect(await topic.read(0, 10)).toEqual([row(1, "a", "a")]);
+    expect((await capture.logRecords()).filter((record) => record.attributes["messaging.operation.name"] === "read").map((record) => [record.severityText, record.attributes["error.type"]])).toEqual([["WARN", "BrokerError"]]);
+    await expect.poll(() => rings, { timeout: 5_000 }).toBeGreaterThan(0);
+    const before = rings;
+    expect(await topic.publish("d", "d", 0)).toEqual({ kind: "published", position: 2 });
+    await expect.poll(() => rings, { timeout: 5_000 }).toBeGreaterThan(before);
+    // An empty topic is not shorter than its first record.
+    server.truncate("probe-events", 0);
+    expect(await topic.head()).toBe(0);
   });
 
   it.each([

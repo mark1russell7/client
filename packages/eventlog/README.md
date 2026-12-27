@@ -395,6 +395,9 @@ Each call of a broker is a span, for example `publish events`, and a point of th
 - A removal writes a tombstone. A read gives the event no more from that moment. The compaction takes the body off the disk approximately one day later, at a later append. In a log with no new append, the body stays on the disk.
 - A log is four topics with one partition. The adapter makes them with their settings, and it refuses a topic with other settings.
 - A process reads the topics one time when it opens the log, and it keeps a small entry for each record in its memory. It keeps no body of an event. Thus the open of a large log is slow.
+- The mark of a removed event stays for ten minutes or more. The next removals of the same process then remove it, so a process that lives for less than ten minutes removes no mark.
+- The address has one server, and the open needs that server. After that, each server of the cluster can answer.
+- When the topic is shorter than at the last read, the adapter writes a log record of severity WARN and reads the topic again. A topic that a person made again, and that is longer than before, shows no such difference.
 
 ### A new broker
 

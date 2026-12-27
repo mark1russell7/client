@@ -9,6 +9,8 @@
  *   Kafka does not compact the file that it writes to, and only an append starts a new file.
  * - A process reads each topic one time when it opens it. It keeps one small entry for each record in its memory, and no
  *   body of an event. Thus the open of a large log takes a long time.
+ * - The mark of a removed event stays for ten minutes or more. A later removal of the same process then removes it too.
+ * - The address has one server, and the open of the broker needs it. After that, each server of the cluster can answer.
  * - Kafka has no message that it does not keep. A ring is a wait for the next record, on a second connection.
  * - Each copy in sync has the record in its memory before the answer, and the disk has it later. Thus the durability is `file`.
  *
@@ -40,6 +42,7 @@ const DESCRIBE_CONFIGS: Api = [32, 1];
 const SASL_AUTHENTICATE: Api = [36, 0];
 
 /** The codes of Kafka that this module knows. */
+const OUT_OF_RANGE = 1;
 const NO_TOPIC = 3;
 const TOO_LATE = 7;
 const TOPIC_EXISTS = 36;
@@ -73,6 +76,9 @@ const PAUSE_MS: number = 50;
 
 /** The wait of the ring after each failure. Without a ring, a follow reads at its own times, so a long wait loses no event. */
 const RING_BACKOFF = doublingBackoff(PAUSE_MS, 5_000);
+
+/** The host and the port of a server. */
+type Place = readonly [host: string, port: number];
 
 /** The protocol of one connection. */
 interface KafkaSession extends WireSession {
@@ -159,16 +165,37 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
     return wire;
   };
 
+  const nameOf = ([host, at]: Place): string => `${host}:${String(at)}`;
+  const home: Place = [address.host, port];
+  const serverWire = (place: Place): Wire<KafkaSession> => (nameOf(place) === nameOf(home) ? first : wireOf(nameOf(place), ...place));
+  /** The servers of the cluster that this process knows. The one that answered last is first. */
+  let known: ReadonlyMap<string, Place> = new Map([[nameOf(home), home]]);
+  /** This function does work that each server can do. It asks the next server after an error, and gives the first error when all fail. */
+  const anyServer = async <T>(work: (session: KafkaSession, place: Place) => Promise<T>): Promise<T> => {
+    const errors: unknown[] = [];
+    for (const place of known.values()) {
+      try {
+        const answer = await serverWire(place).use((session) => work(session, place));
+        known = new Map([[nameOf(place), place], ...known]);
+        return answer;
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    throw errors[0];
+  };
+
   /** This function gives the server that leads the partition of a topic, and the server that makes topics. With the code 0, the leader is there. */
-  const metadata = (topic: string): Promise<{ readonly code: number; readonly leader: readonly [string, number] | undefined; readonly controller: readonly [string, number]; readonly partitions: number }> =>
-    first.use((session) =>
+  const metadata = (topic: string): Promise<{ readonly code: number; readonly leader: Place | undefined; readonly controller: Place; readonly partitions: number }> =>
+    anyServer((session, asked) =>
       session.request(METADATA, Buffer.concat([list([text(topic)]), int8(0)]), (reader) => {
         reader.int32();
-        const servers = new Map(reader.list(() => [reader.int32(), [String(reader.text()), reader.int32()], reader.text()] as const).map(([id, place]) => [id, place as readonly [string, number]] as const));
+        const servers = new Map(reader.list(() => [reader.int32(), [String(reader.text()), reader.int32()], reader.text()] as const).map(([id, place]) => [id, place as Place] as const));
         reader.text();
         const controller = reader.int32();
-        // A cluster of one server can be behind a tunnel, where its own address is not good. The first address is.
-        const place = (id: number | undefined): readonly [string, number] | undefined => (servers.size === 1 ? [address.host, port] : servers.get(id ?? -1));
+        // A cluster of one server can be behind a tunnel, where its own address is not good. The address that gave this answer is.
+        const place = (id: number | undefined): Place | undefined => (servers.size === 1 ? asked : servers.get(id ?? -1));
+        if (servers.size > 1) known = new Map([...known, ...[...servers.values()].map((one) => [nameOf(one), one] as const)]);
         const topics = reader.list(() => {
           const code = reader.int16();
           reader.text();
@@ -185,13 +212,12 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
           const problem = [code, ...partitions.map((one) => one.problem), leader === undefined ? NO_LEADER : 0].find((one) => one !== 0);
           return { code: problem ?? 0, leader, partitions: partitions.length };
         });
-        return { ...only(topics), controller: place(controller) ?? [address.host, port] };
+        return { ...only(topics), controller: place(controller) ?? asked };
       }),
     );
-  const serverWire = ([host, at]: readonly [string, number]): Wire<KafkaSession> => (host === address.host && at === port ? first : wireOf(`${host}:${String(at)}`, host, at));
 
   /** This function makes the topic when the cluster does not have it, waits for its leader, and gives the leader. */
-  const leaderOf = async (topic: string): Promise<readonly [string, number]> => {
+  const leaderOf = async (topic: string): Promise<Place> => {
     const end = performance.now() + timeoutMs;
     for (;;) {
       const { code, leader, controller, partitions } = await metadata(topic);
@@ -221,7 +247,7 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
     const names = Object.keys(SETTINGS);
     const body = Buffer.concat([list([Buffer.concat([int8(2), text(topic), list(names.map(text))])]), int8(0)]);
     // A throw in the reader closes the connection for each other call, so the check of the code comes after it.
-    const [code, found] = await first.use((session) =>
+    const [code, found] = await anyServer((session) =>
       session.request(DESCRIBE_CONFIGS, body, (reader) => {
         reader.int32();
         return only(reader.list(() => {
@@ -244,8 +270,11 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
     if (wrong !== undefined) throw new BrokerError("REFUSED", `The Kafka topic has another value of ${wrong} than ${SETTINGS[wrong]!}.`);
   };
 
-  /** This function reads the topic from an offset. It gives the end of the topic too. */
-  const fetch = (wire: Wire<KafkaSession>, topic: string, offset: number, { bytes, waitMs }: { readonly bytes: number; readonly waitMs: number }): Promise<{ readonly end: number; readonly records: readonly KafkaRecord[]; readonly next: number | undefined }> =>
+  /**
+   * This function reads the topic from an offset. It gives the end of the topic too. A topic that is shorter than the offset
+   * lost records, or a person made it again. The answer is then `lost`.
+   */
+  const fetch = (wire: Wire<KafkaSession>, topic: string, offset: number, { bytes, waitMs }: { readonly bytes: number; readonly waitMs: number }): Promise<{ readonly end: number; readonly records: readonly KafkaRecord[]; readonly next: number | undefined; readonly lost: boolean }> =>
     wire.use((session) =>
       session.request(FETCH, Buffer.concat([int32(-1), int32(waitMs), int32(1), int32(READ_BYTES), int8(0), list([Buffer.concat([text(topic), list([Buffer.concat([int32(0), int64(offset), int32(bytes)])])])])]), (reader) => {
         reader.int32();
@@ -263,8 +292,9 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
         });
         return only(partitions.flat());
       }).then(({ code, end, data }) => {
-        check(code, "a read");
-        return { end, ...decodeBatches(data) };
+        const lost = code === OUT_OF_RANGE && offset > 0;
+        if (!lost) check(code, "a read");
+        return { end, lost, ...decodeBatches(data) };
       }),
     );
 
@@ -275,9 +305,9 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
   };
 
   /** The server that leads each topic. After an error, the next call asks for the leader again. */
-  const leaders = new Map<string, Promise<readonly [string, number]>>();
+  const leaders = new Map<string, Promise<Place>>();
   /** This function does work on the server that leads a topic. */
-  const onLeader = async <T>(topic: string, work: (server: readonly [string, number]) => Promise<T>): Promise<T> => {
+  const onLeader = async <T>(topic: string, work: (server: Place) => Promise<T>): Promise<T> => {
     const known = leaders.get(topic) ?? leaderOf(topic);
     leaders.set(topic, known);
     try {
@@ -303,15 +333,22 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
 
     const read = (from: number, bytes: number): ReturnType<typeof fetch> => onLeader(topic, (server) => fetch(serverWire(server), topic, from, { bytes, waitMs: 0 }));
 
+    /** This function makes the next read start at the first record of the topic. */
+    const restart = (): void => {
+      index.clear();
+      [next, offset, partial] = [0, 0, []];
+    };
     /** This function takes all records up to the end of the topic. A cut keeps the records that it has. */
     const follow = async (): Promise<void> => {
-      if (isStale()) {
-        index.clear();
-        [next, offset, partial] = [0, 0, []];
-      }
+      if (isStale()) restart();
       const started = clocks();
       for (let end = Number.POSITIVE_INFINITY; offset < end; ) {
         const page = await read(offset, READ_BYTES);
+        if (page.lost) {
+          logBrokerFailure({ system: "kafka", topic: name, operation: "read" }, new BrokerError("PROTOCOL", "The Kafka topic is shorter than at the last read."));
+          restart();
+          continue;
+        }
         end = page.end;
         if (offset >= end) break;
         const from = offset;
@@ -356,9 +393,9 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
       );
     };
     const newName = (): string => randomBytes((NAME_LETTERS * 3) / 4).toString("base64url");
-    /** This function removes the records that a key does not need. A failure is a log record, and it leaves them for the next time. */
-    const tidy = (key: string): void => {
-      const entries = index.tidy(key, newName);
+    /** This function removes the records that the keys do not need. A failure is a log record, and it leaves them for the next time. */
+    const tidy = (keys: Iterable<string>): void => {
+      const entries = [...keys].flatMap((key) => index.tidy(key, newName));
       if (entries.length > 0) void observeBroker({ system: "kafka", topic: name, operation: "tidy" }, () => produce(entries)).catch(() => undefined);
     };
 
@@ -393,7 +430,7 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
         } finally {
           counts = index.verdict(record);
         }
-        if (latest || !counts) tidy(key);
+        if (latest || !counts) tidy([key]);
         return counts ? { kind: "published", position } : { kind: "held", record: await last(key) };
       },
       async read(after, limit) {
@@ -414,7 +451,8 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
           const entries = part.flatMap(({ key, position }) => index.removal(key, position, newName));
           if (entries.length === 0) continue;
           await reach(await produce(entries));
-          for (const key of new Set(part.map((one) => one.key))) tidy(key);
+          // A removal takes more old marks than it writes new ones, so the count of the marks does not grow for all time.
+          tidy(new Set([...part.map((one) => one.key), ...index.due(2 * MOST_REMOVED)]));
         }
       },
       async head() {
@@ -431,9 +469,10 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
     let failures = 0;
     for (let offset = start; !stop.signal.aborted; ) {
       try {
-        const { end } = await onLeader(topic, ([host, at]) => fetch(wireOf("ring", host, at), topic, offset, { bytes: 1, waitMs: Math.min(1_000, Math.floor(timeoutMs / 2)) }));
-        if (end > offset) ring();
-        offset = Math.max(offset, end);
+        const { end, lost } = await onLeader(topic, ([host, at]) => fetch(wireOf("ring", host, at), topic, offset, { bytes: 1, waitMs: Math.min(1_000, Math.floor(timeoutMs / 2)) }));
+        if (lost || end > offset) ring();
+        // The next read of a topic that is shorter than before gives its end.
+        offset = lost ? 0 : Math.max(offset, end);
         failures = 0;
       } catch (error) {
         if (stop.signal.aborted) return;
@@ -465,7 +504,7 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
       return opened;
     },
     // The record of the append rings the other processes, so only a closed connection is an error here.
-    ring: () => first.use(() => Promise.resolve()),
+    ring: () => anyServer(() => Promise.resolve()),
     async onRing(listener) {
       listeners.add(listener);
       listening ??= (async () => {

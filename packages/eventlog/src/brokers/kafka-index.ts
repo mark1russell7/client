@@ -72,6 +72,11 @@ export interface KafkaIndex {
   removal(key: string, position: number, name: () => string): readonly KafkaEntry[];
   /** This function gives the records that remove what the key does not need. */
   tidy(key: string, name: () => string): readonly KafkaEntry[];
+  /**
+   * This function gives the keys whose marks became old, so that `tidy` can remove them. The oldest marks come first. A mark
+   * that is still there after ten more minutes comes again.
+   */
+  due(limit: number): readonly string[];
   /** This function waits for the verdict of a put of this process. Call `verdict` one time after it. */
   watch(record: string): void;
   /** This function tells if the put of a `watch` counted, and ends the watch. */
@@ -94,6 +99,8 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
   const live = new Set<number>();
   /** The put of the name of a record. A put with a mark has the name of its mark, and each other put has its own name. */
   const names = new Map<string, Link>();
+  /** Each put with a mark, and the time when `due` last looked at it. The oldest time is first. */
+  const marked = new Map<Link, number>();
   const watched = new Map<string, boolean>();
   let head = 0;
 
@@ -147,6 +154,7 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
     if (link !== undefined) {
       chain.links.splice(indexAt(chain.links, link.position), 1);
       chain.there.delete(link);
+      marked.delete(link);
       live.delete(link.position);
     }
     if (chain.links.length === 0 && chain.waste.size === 0) chains.delete(key);
@@ -157,6 +165,7 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
       chains.clear();
       live.clear();
       names.clear();
+      marked.clear();
       head = 0;
     },
     apply(records) {
@@ -195,6 +204,7 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
           if (link.mark === undefined) {
             link.mark = record;
             link.markedAt = now();
+            marked.set(link, link.markedAt);
             names.set(record, link);
             names.delete(link.record);
             chainOf(key).there.delete(link);
@@ -231,6 +241,17 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
         ...(latest ? there.slice(0, -1).flatMap((link) => this.removal(key, link.position, name)) : []),
         ...links.slice(0, kept < 0 ? links.length : kept).map((link) => tombstone(link.mark!)),
       ];
+    },
+    due(limit) {
+      const keys = new Set<string>();
+      for (const [link, at] of marked) {
+        if (keys.size >= limit || now() - at < MARK_STAY_MS) break;
+        keys.add(logKey(link.mark!));
+        // The put goes to the end of the map, so a mark that must stay does not stop the next ones.
+        marked.delete(link);
+        marked.set(link, now());
+      }
+      return [...keys];
     },
     watch: (record) => void watched.set(record, false),
     verdict(record) {

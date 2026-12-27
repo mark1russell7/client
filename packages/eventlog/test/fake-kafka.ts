@@ -41,6 +41,8 @@ export interface FakeKafka extends FakeServer {
    * batch stays, because Kafka does not compact the file that it writes to.
    */
   compact(options?: { readonly tombstones?: boolean }): void;
+  /** This function makes a topic shorter, as a new leader that did not have the last records. */
+  truncate(topic: string, end: number): void;
   /** This function gives the records of a topic. */
   records(topic: string): readonly FakeRecord[];
 }
@@ -278,15 +280,16 @@ export async function startFakeKafka(options: FakeKafkaOptions = {}): Promise<Fa
       const code = codeOf(topicName);
       const topic = topics.get(topicName)!;
       const answer = (): void => {
-        const end = topic.end - (options.hidden?.() ?? 0);
+        const short = offset > topic.end;
+        const end = short ? -1 : topic.end - (options.hidden?.() ?? 0);
         clearTimeout(timer);
         waiting.delete(answer);
-        reply(num(4, 0), many([Buffer.concat([str(topicName), many([Buffer.concat([num(4, 0), num(2, code!), num(8, end), num(8, end), num(4, -1), (() => {
+        reply(num(4, 0), many([Buffer.concat([str(topicName), many([Buffer.concat([num(4, 0), num(2, short ? 1 : code!), num(8, end), num(8, end), num(4, -1), (() => {
           const data = batchesFrom(topic.records.filter((record) => record.offset < end), offset, bytes);
           return Buffer.concat([num(4, data.length), data]);
         })()])])])]));
       };
-      const timer = code === undefined || wait === 0 || topic.end > offset ? undefined : setTimeout(answer, wait);
+      const timer = code === undefined || wait === 0 || topic.end !== offset ? undefined : setTimeout(answer, wait);
       if (code === undefined) return undefined;
       if (timer === undefined) return answer();
       waiting.add(answer);
@@ -299,6 +302,11 @@ export async function startFakeKafka(options: FakeKafkaOptions = {}): Promise<Fa
   return {
     ...server,
     records: (topic) => topics.get(topic)!.records,
+    truncate(name, end) {
+      const topic = topics.get(name)!;
+      topic.records = topic.records.filter((record) => record.offset < end);
+      topic.end = end;
+    },
     compact({ tombstones = false } = {}) {
       for (const topic of topics.values()) {
         const last = new Map(topic.records.map((record) => [record.key, record.offset]));
