@@ -1,5 +1,5 @@
 ---
-"@procedures/shell": patch
+"@procedures/shell": minor
 "@procedures/git": patch
 ---
 
