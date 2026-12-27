@@ -48,8 +48,10 @@ interface Link extends KafkaPut {
 
 /** The records of one key of the log. */
 interface Chain {
-  /** The puts that count, in the order of their positions. */
+  /** The puts that count, in the order of their positions. A key with many changes has the puts of the last minutes. */
   readonly links: Link[];
+  /** The puts with no mark. A topic with `latest` removes an old put at the next one, so the count is small. */
+  readonly there: Set<Link>;
   /** The records that have no use: a void put, or a second mark of one put. */
   readonly waste: Set<string>;
 }
@@ -90,13 +92,15 @@ function tombstone(record: string): KafkaEntry {
 export function createKafkaIndex({ latest, now }: { readonly latest: boolean; readonly now: () => number }): KafkaIndex {
   const chains = new Map<string, Chain>();
   const live = new Set<number>();
+  /** The put of the name of a record. A put with a mark has the name of its mark, and each other put has its own name. */
+  const names = new Map<string, Link>();
   const watched = new Map<string, boolean>();
   let head = 0;
 
   const chainOf = (key: string): Chain => {
     const found = chains.get(key);
     if (found !== undefined) return found;
-    const made: Chain = { links: [], waste: new Set() };
+    const made: Chain = { links: [], there: new Set(), waste: new Set() };
     chains.set(key, made);
     return made;
   };
@@ -104,14 +108,31 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
     const link = chains.get(key)?.links.at(-1);
     return link?.mark === undefined ? link : undefined;
   };
-  const linkAt = (key: string, position: number): Link | undefined => chains.get(key)?.links.find((link) => link.position === position);
+  /** This function gives the index of the first link at a position or after it. */
+  const indexAt = (links: readonly Link[], position: number): number => {
+    let [low, high] = [0, links.length];
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (links[middle]!.position < position) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  const linkAt = (key: string, position: number): Link | undefined => {
+    const links = chains.get(key)?.links ?? [];
+    const link = links[indexAt(links, position)];
+    return link?.position === position ? link : undefined;
+  };
 
   /** This function adds a put that counts. The put of a late mark can be older than the puts that the chain has. */
   const add = (key: string, link: Link): void => {
-    const { links } = chainOf(key);
-    if (latest) for (const one of links) live.delete(one.position);
-    links.push(link);
-    links.sort((a, b) => a.position - b.position);
+    const { links, there } = chainOf(key);
+    const index = indexAt(links, link.position);
+    // Only the last put of a key is live in such a topic.
+    if (latest && index > 0) live.delete(links[index - 1]!.position);
+    links.splice(index, 0, link);
+    there.add(link);
+    if (link.record !== "") names.set(link.record, link);
     head = Math.max(head, link.position);
   };
 
@@ -121,8 +142,13 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
     if (chain === undefined) return;
     chain.waste.delete(record);
     // A tombstone of a put with no mark comes only after a long stop of this process, when the mark is gone too.
-    const index = chain.links.findIndex((link) => link.mark === record || (link.mark === undefined && link.record === record));
-    if (index >= 0) live.delete(chain.links.splice(index, 1)[0]!.position);
+    const link = names.get(record);
+    names.delete(record);
+    if (link !== undefined) {
+      chain.links.splice(indexAt(chain.links, link.position), 1);
+      chain.there.delete(link);
+      live.delete(link.position);
+    }
     if (chain.links.length === 0 && chain.waste.size === 0) chains.delete(key);
   };
 
@@ -130,6 +156,7 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
     clear() {
       chains.clear();
       live.clear();
+      names.clear();
       head = 0;
     },
     apply(records) {
@@ -168,6 +195,9 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
           if (link.mark === undefined) {
             link.mark = record;
             link.markedAt = now();
+            names.set(record, link);
+            names.delete(link.record);
+            chainOf(key).there.delete(link);
             live.delete(target);
           } else chainOf(key).waste.add(record);
         });
@@ -192,7 +222,7 @@ export function createKafkaIndex({ latest, now }: { readonly latest: boolean; re
       const chain = chains.get(key);
       if (chain === undefined) return [];
       const { links, waste } = chain;
-      const there = links.filter((link) => link.mark === undefined);
+      const there = [...chain.there].sort((a, b) => a.position - b.position);
       const needed = new Set([head, ...there.map((link) => link.expected)]);
       const kept = links.findIndex((link) => link.mark === undefined || needed.has(link.position) || now() - link.markedAt < MARK_STAY_MS);
       return [

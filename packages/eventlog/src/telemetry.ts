@@ -157,7 +157,7 @@ export const BROKER_DURATION = "messaging.client.operation.duration";
 export const BROKER_ATTRIBUTES = {
   /** The name of the system, for example `nats`. */
   system: "messaging.system",
-  /** The call: `publish`, `last`, `read`, `remove`, `head` or `ring`. On Kafka, `tidy` removes old records. */
+  /** The call: `publish`, `last`, `read`, `remove`, `head` or `ring`. On Kafka, `tidy` removes old records, and `listen` waits for the next one. */
   operation: "messaging.operation.name",
   /** The topic of the log: `events`, `consumers`, `letters` or `state`. */
   topic: "messaging.destination.name",
@@ -166,13 +166,37 @@ export const BROKER_ATTRIBUTES = {
 /** The histogram of the calls of a broker of each meter provider. */
 const brokerHistograms = new WeakMap<MeterProvider, Histogram>();
 
+/** One call of a broker, for its signals. */
+export interface BrokerCall {
+  readonly system: string;
+  readonly topic: string;
+  readonly operation: string;
+}
+
+/** This function gives the attributes of a call of a broker. */
+function brokerAttributes({ system, topic, operation }: BrokerCall): Readonly<Record<string, string>> {
+  return { [BROKER_ATTRIBUTES.system]: system, [BROKER_ATTRIBUTES.operation]: operation, [BROKER_ATTRIBUTES.topic]: topic };
+}
+
+/** This function writes the log record of a failed call of a broker, with severity WARN. */
+export function logBrokerFailure(call: BrokerCall, error: unknown): void {
+  logs.getLogger(EVENTLOG_SCOPE).emit({
+    eventName: OPERATION_FAILURE_EVENT,
+    severityNumber: SeverityNumber.WARN,
+    severityText: "WARN",
+    body: "A call of the broker of the event log failed.",
+    attributes: { ...brokerAttributes(call), [EVENTLOG_ATTRIBUTES.errorType]: errorType(error) },
+    context: context.active(),
+  });
+}
+
 /**
  * This function does one call of a broker in the span `<operation> <topic>`, and records its duration. A failed call is a
  * log record of severity WARN, because the caller can call again. No signal holds a key, a body or an address.
  */
-export function observeBroker<T>(call: { readonly system: string; readonly topic: string; readonly operation: string }, run: () => Promise<T>): Promise<T> {
+export function observeBroker<T>(call: BrokerCall, run: () => Promise<T>): Promise<T> {
   const started = performance.now();
-  const attributes = { [BROKER_ATTRIBUTES.system]: call.system, [BROKER_ATTRIBUTES.operation]: call.operation, [BROKER_ATTRIBUTES.topic]: call.topic };
+  const attributes = brokerAttributes(call);
   const kind = call.operation === "publish" ? SpanKind.PRODUCER : SpanKind.CLIENT;
   return trace.getTracer(EVENTLOG_SCOPE).startActiveSpan(`${call.operation} ${call.topic}`, { kind, attributes }, async (span) => {
     let failure: { readonly [EVENTLOG_ATTRIBUTES.errorType]?: string } = {};
@@ -181,14 +205,7 @@ export function observeBroker<T>(call: { readonly system: string; readonly topic
     } catch (error) {
       failure = { [EVENTLOG_ATTRIBUTES.errorType]: errorType(error) };
       span.setAttributes(failure).setStatus({ code: SpanStatusCode.ERROR });
-      logs.getLogger(EVENTLOG_SCOPE).emit({
-        eventName: OPERATION_FAILURE_EVENT,
-        severityNumber: SeverityNumber.WARN,
-        severityText: "WARN",
-        body: "A call of the broker of the event log failed.",
-        attributes: { ...attributes, ...failure },
-        context: context.active(),
-      });
+      logBrokerFailure(call, error);
       throw error;
     } finally {
       const provider = metrics.getMeterProvider();

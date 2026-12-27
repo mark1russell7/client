@@ -1,6 +1,6 @@
 /**
  * A Kafka server for the tests: the calls that the adapter uses, on one server with topics in memory. It reads and writes
- * the bytes with its own code, and not with the code of the adapter. The real server runs in CI, in `event-brokers.yml`.
+ * the bytes with its own code, and not with the code of the adapter. No workflow starts a real server yet.
  */
 
 import type { Socket } from "node:net";

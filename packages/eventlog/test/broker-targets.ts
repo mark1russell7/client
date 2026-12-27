@@ -1,7 +1,7 @@
 /**
  * The brokers that the tests run on: a server of the tests for each protocol, and the real server when the environment
  * has its port. `EVENTLOG_NATS_PORT` is a NATS server with `-js`, and `EVENTLOG_REDIS_PORT` is a Redis server with
- * `appendonly yes` and `appendfsync always`. `EVENTLOG_KAFKA_PORT` is one Kafka server. CI starts the servers in `event-brokers.yml`.
+ * `appendonly yes` and `appendfsync always`. `EVENTLOG_KAFKA_PORT` is one Kafka server. CI starts the first two in `event-brokers.yml`.
  */
 
 import { randomUUID } from "node:crypto";

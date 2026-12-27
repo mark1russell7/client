@@ -178,3 +178,19 @@ describe.each([true, false])("the state of a topic with latest %s", (latest) => 
     expect(left).toBeLessThan(8);
   });
 });
+
+describe("a key with many changes in ten minutes", () => {
+  it("does not make each next change slower", () => {
+    const index = createKafkaIndex({ latest: true, now: () => 0 });
+    let names = 0;
+    let end = 0;
+    const write = (entries: readonly KafkaEntry[]): void => index.apply(entries.map((entry) => ({ ...entry, offset: (end += 1) - 1 })));
+    const name = (): string => String((names += 1)).padStart(NAME_LETTERS, "0");
+    for (let n = 0; n < 40_000; n += 1) {
+      write([{ key: `${name()}k`, headers: { expected: String(index.last("k")?.position ?? 0) }, value: String(n) }]);
+      write(index.tidy("k", name));
+    }
+    expect(index.last("k")?.body).toBe("39999");
+    // No mark is old enough to go, so the key still has each of its changes. The usual time is much less than one second.
+  }, 10_000);
+});

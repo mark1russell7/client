@@ -392,9 +392,9 @@ Each call of a broker is a span, for example `publish events`, and a point of th
 **Kafka** has no conditional publish and no removal of one record, so the adapter makes the two:
 
 - Each process writes its record with the position that it expects, and then reads the topic. The first record that fits counts, and each process gives the same verdict.
-- A removal writes a tombstone. A read gives the event no more from that moment. The compaction takes the body off the disk approximately one day later.
+- A removal writes a tombstone. A read gives the event no more from that moment. The compaction takes the body off the disk approximately one day later, at a later append. In a log with no new append, the body stays on the disk.
 - A log is four topics with one partition. The adapter makes them with their settings, and it refuses a topic with other settings.
-- A process reads the topics one time when it opens the log, and it keeps a small entry for each key in its memory. Thus the open of a large log is slow.
+- A process reads the topics one time when it opens the log, and it keeps a small entry for each record in its memory. It keeps no body of an event. Thus the open of a large log is slow.
 
 ### A new broker
 
@@ -506,7 +506,7 @@ CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the pla
 - `bench/matrix.ts` is the speed gate of each cell: the cost of an event does not grow with the count of events that wait.
 - `src/broker-log.test.ts` compares each broker with the log on SQLite for random lists of calls. It also cuts the connections of a producer and a consumer.
 - `bench/backends.ts` measures the rate of appends, the CPU time of an event, and the delay from an append to a live follow, for each backend.
-- The workflow `event-brokers.yml` starts these tests and this bench on real servers of NATS and Redis. `EVENTLOG_KAFKA_PORT` adds a Kafka server.
+- The workflow `event-brokers.yml` starts these tests and this bench on real servers of NATS and Redis. The tests and the bench also use a Kafka server when `EVENTLOG_KAFKA_PORT` has its port. The workflow does not start one yet.
 
 ## The limits of this version
 

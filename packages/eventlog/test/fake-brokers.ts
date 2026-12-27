@@ -1,6 +1,6 @@
 /**
  * Two servers for the tests: the parts of NATS JetStream and of Redis Streams that the adapters use, on the broker in
- * memory. They hold the adapters to the format of the protocols. The server of Kafka is in `fake-kafka.ts`. The real servers run in CI, in `event-brokers.yml`.
+ * memory. They hold the adapters to the format of the protocols. The server of Kafka is in `fake-kafka.ts`. The real servers of NATS and Redis run in CI, in `event-brokers.yml`.
  */
 
 import { createServer, type AddressInfo, type Socket } from "node:net";

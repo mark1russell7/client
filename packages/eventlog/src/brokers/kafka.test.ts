@@ -156,14 +156,14 @@ describe("the log on Kafka", () => {
     expect(await codeOf((await events(server)).head())).toBe("PROTOCOL");
   });
 
-  it("reads the topic again after a stop that is longer than the stay of a tombstone", async () => {
+  it.each([["the process", performance], ["the computer", Date]] as const)("reads the topic again after a stop of %s that is longer than the stay of a tombstone", async (_, clock) => {
     const server = await start();
     const [topic, asleep] = [await events(server), await events(server)];
     await topic.publish("a", "one", 0);
     await topic.publish("b", "two", 0);
     expect(await asleep.read(0, 10)).toHaveLength(2);
-    const real = performance.now.bind(performance);
-    vi.spyOn(performance, "now").mockImplementation(() => real() + 691_200_000);
+    const real = clock.now.bind(clock);
+    vi.spyOn(clock, "now").mockImplementation(() => real() + 691_200_000);
     await topic.remove([{ key: "a", position: 1 }]);
     await topic.publish("c", "three", 0);
     server.compact({ tombstones: true });
@@ -352,5 +352,39 @@ describe("the log on Kafka", () => {
     const before = rings;
     await expect.poll(() => codeOf(writer.publish("b", "two", 0))).toBe("no error");
     await expect.poll(() => rings).toBeGreaterThan(before);
+  });
+
+  it("writes a log record for each failure of the ring, and waits longer before each next try", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    stops.push(async () => {
+      unregister();
+      await capture.shutdown();
+    });
+    const failures = async (): Promise<number> => (await capture.logRecords()).filter((record) => record.attributes["messaging.operation.name"] === "listen" && record.severityText === "WARN").length;
+    let refused = false;
+    /** The time of each refused read at the server. */
+    const times: number[] = [];
+    const server = await start({ answer: (call) => (refused && call.startsWith("Fetch") ? (times.push(performance.now()), "29") : undefined) });
+    // The limit of 400 ms makes a read of the ring wait at the server for 200 ms.
+    const listener = await open(server.port, 400);
+    let rings = 0;
+    await listener.onRing(() => (rings += 1));
+    const writer = await events(server);
+    refused = true;
+    await expect.poll(failures, { timeout: 5_000 }).toBeGreaterThanOrEqual(4);
+    // A timer can end a little early.
+    for (const [index, least] of [50, 100, 200].entries()) expect(times[index + 1]! - times[index]!).toBeGreaterThan(200 + least - 5);
+    refused = false;
+    await writer.publish("a", "one", 0);
+    await expect.poll(() => rings, { timeout: 5_000 }).toBeGreaterThan(0);
+    // A close in the wait after a failure ends the ring, and it is not a failure.
+    const before = await failures();
+    refused = true;
+    await expect.poll(failures, { timeout: 5_000, interval: 5 }).toBeGreaterThan(before);
+    await listener.close();
+    const all = await failures();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await failures()).toBe(all);
   });
 });

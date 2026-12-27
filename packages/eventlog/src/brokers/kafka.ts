@@ -5,9 +5,10 @@
  * - Kafka has no conditional publish. Each process writes its record with the position that it expects, and then reads the
  *   topic up to that record. The order of the partition decides, so each process gives the same verdict (`kafka-index.ts`).
  * - Kafka removes no record at a position. A removal writes a tombstone, and the compaction then removes the body. A read
- *   gives the record no more from the tombstone. The body leaves the disk approximately one day later.
- * - A process reads each topic one time when it opens it, and it keeps one small entry for each key in its memory. Thus
- *   the open of a large log takes a long time.
+ *   gives the record no more from the tombstone. The body leaves the disk approximately one day later, at a later append.
+ *   Kafka does not compact the file that it writes to, and only an append starts a new file.
+ * - A process reads each topic one time when it opens it. It keeps one small entry for each record in its memory, and no
+ *   body of an event. Thus the open of a large log takes a long time.
  * - Kafka has no message that it does not keep. A ring is a wait for the next record, on a second connection.
  * - Each copy in sync has the record in its memory before the answer, and the disk has it later. Thus the durability is `file`.
  *
@@ -17,9 +18,10 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
 import { chunk } from "@mark1russell7/collections";
+import { backoffDelay, doublingBackoff } from "@mark1russell7/service/backoff";
 import { type Broker, type BrokerRecord, type BrokerTopic, type BrokerTopicName } from "../broker.js";
 import { decodeBatches, encodeBatch, int16, int32, int64, int8, kafkaReader, list, sized, text, type KafkaBytes, type KafkaEntry, type KafkaReader, type KafkaRecord } from "./kafka-format.js";
-import { observeBroker } from "../telemetry.js";
+import { logBrokerFailure, observeBroker } from "../telemetry.js";
 import { createKafkaIndex, logKey, NAME_LETTERS } from "./kafka-index.js";
 import { BrokerError, DEFAULT_TIMEOUT_MS, logName, openWire, type BrokerAddress, type Wire, type WireSession } from "./wire.js";
 
@@ -68,6 +70,9 @@ const MOST_REMOVED: number = 500;
 
 /** The pause before a call again. */
 const PAUSE_MS: number = 50;
+
+/** The wait of the ring after each failure. Without a ring, a follow reads at its own times, so a long wait loses no event. */
+const RING_BACKOFF = doublingBackoff(PAUSE_MS, 5_000);
 
 /** The protocol of one connection. */
 interface KafkaSession extends WireSession {
@@ -291,24 +296,29 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
     let next = 0;
     let partial: KafkaRecord[] = [];
     let offset = 0;
-    let readAt = performance.now();
+    const clocks = (): readonly [number, number] => [performance.now(), Date.now()];
+    let readAt = clocks();
+    /** The first clock stops while the computer sleeps, and a person can set the second one. A long time on one of them is a long time. */
+    const isStale = (): boolean => clocks().some((time, clock) => time - readAt[clock]! > STALE_MS);
 
     const read = (from: number, bytes: number): ReturnType<typeof fetch> => onLeader(topic, (server) => fetch(serverWire(server), topic, from, { bytes, waitMs: 0 }));
 
     /** This function takes all records up to the end of the topic. A cut keeps the records that it has. */
     const follow = async (): Promise<void> => {
-      if (performance.now() - readAt > STALE_MS) {
+      if (isStale()) {
         index.clear();
         [next, offset, partial] = [0, 0, []];
       }
-      const started = performance.now();
+      const started = clocks();
       for (let end = Number.POSITIVE_INFINITY; offset < end; ) {
         const page = await read(offset, READ_BYTES);
         end = page.end;
         if (offset >= end) break;
         const from = offset;
         offset = nextOf(page);
-        partial.push(...page.records.filter((record) => record.offset >= from));
+        // A topic of events can be larger than the memory, and its index has no use for a body. An absent value is a tombstone.
+        const records = page.records.filter((record) => record.offset >= from);
+        partial.push(...(latest ? records : records.map((record) => ({ ...record, value: record.value === undefined ? undefined : "" }))));
       }
       index.apply(partial);
       [next, partial, readAt] = [offset, [], started];
@@ -418,15 +428,20 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
   /** This function rings at each new record of the events. After a cut it connects again. */
   const listen = async (start: number, ring: () => void): Promise<void> => {
     const topic = `${log}-events`;
+    let failures = 0;
     for (let offset = start; !stop.signal.aborted; ) {
       try {
         const { end } = await onLeader(topic, ([host, at]) => fetch(wireOf("ring", host, at), topic, offset, { bytes: 1, waitMs: Math.min(1_000, Math.floor(timeoutMs / 2)) }));
         if (end > offset) ring();
         offset = Math.max(offset, end);
-      } catch {
+        failures = 0;
+      } catch (error) {
+        if (stop.signal.aborted) return;
+        logBrokerFailure({ system: "kafka", topic: "events", operation: "listen" }, error);
         others.get("ring")?.close();
         others.delete("ring");
-        await pause(PAUSE_MS, undefined, { signal: stop.signal, ref: false }).catch(() => undefined);
+        failures += 1;
+        await pause(backoffDelay(RING_BACKOFF, failures), undefined, { signal: stop.signal, ref: false }).catch(() => undefined);
       }
     }
   };
