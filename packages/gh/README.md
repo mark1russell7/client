@@ -98,7 +98,7 @@ These entries register no procedures. A tool uses them when it starts `gh` itsel
 | `@procedures/gh/test-log` | `testFilesOfLog` gives the test files of a log with their times. `testFileOfLine` reads one line. |
 | `@procedures/gh/read-fault` | `commandFault` and `answerFault` tell the kind of a fault: a time limit, a rate limit, a 5xx status, a 4xx status, no link or a cut answer. The field `away` tells that GitHub or the link is away. |
 | `@procedures/gh/retry` | `retryRead` does a read again after a time limit, a 5xx status, no link or a cut answer. `isReadCall` tells if a call of `gh` only reads. |
-| `@procedures/gh/calls` | `outsideCalls` gives each call a client span, a point of a histogram and a WARN record for a failure. `describeGh` names a call of `gh` with no number and no commit. |
+| `@procedures/gh/calls` | `outsideCalls` gives each call a client span, a point of a histogram and a WARN record for a failure. Its option `judge` gives a failed call the error type, the attributes and the message of the caller. `describeGh` names a call of `gh` with no number and no commit. |
 
 - An answer that does not read is not "no run waits". The procedure throws, and `releaseHold(null)` gives a reason to hold.
 

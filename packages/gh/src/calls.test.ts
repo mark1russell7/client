@@ -156,6 +156,33 @@ describe("the telemetry of a call", () => {
     expect(await capture.logRecords()).toEqual([]);
   });
 
+  it("takes the words of the caller for a failed call: its type, more attributes and the message of the status", async () => {
+    const seen: string[] = [];
+    const own = outsideCalls({
+      ...NAMES,
+      judge: (call, result) => {
+        seen.push(`${call.name} ${result.code}`);
+        return result.stderr.includes("HTTP 502") ? { type: "unavailable", attributes: { "example.expected": "away" }, message: "GitHub is away" } : undefined;
+      },
+    });
+    await own.tracedCall(read, async () => answer(1, "gh: Bad Gateway (HTTP 502)"));
+    own.tracedCallSync(read, () => answer(4));
+    own.tracedCallSync(read, () => answer(0));
+    const [away, plain, good] = await capture.spans();
+    // The status of the answer stays, next to the type of the caller.
+    expect(away?.attributes).toMatchObject({ "error.type": "unavailable", "http.response.status_code": 502, "example.expected": "away", "example.outcome": "error" });
+    expect(away?.status).toEqual({ code: SpanStatusCode.ERROR, message: "GitHub is away" });
+    expect(plain?.attributes).toMatchObject({ "error.type": "exit_4" });
+    expect(plain?.status).toEqual({ code: SpanStatusCode.ERROR, message: "exit_4" });
+    expect(good?.attributes).toEqual({ ...read.attributes, "example.exit_code": 0, "example.outcome": "ok" });
+    // The record has the type and the attributes of the span. A good call has no judge.
+    expect((await capture.logRecords()).map((record) => [record.body, record.attributes["error.type"], record.attributes["example.expected"]])).toEqual([
+      ["the example gate: GET /repos/{owner}/{repo}/pulls/{number} failed (unavailable)", "unavailable", "away"],
+      ["the example gate: GET /repos/{owner}/{repo}/pulls/{number} failed (exit_4)", "exit_4", undefined],
+    ]);
+    expect(seen).toEqual([`${read.name} 1`, `${read.name} 4`]);
+  });
+
   it("uses the meter provider of the moment of the call", async () => {
     await tracedCall(read, async () => answer(0));
     metrics.disable();

@@ -7,6 +7,7 @@
  *   A command that is no API call, for example `gh pr list`, has the name of the command and `process.executable.name`.
  * - A call that fails gives its span the status error with `error.type`, and a WARN record with the same attributes. The cause is the
  *   HTTP status of the message of `gh` (`HTTP 502`), a time-out, a program that did not start, or the exit code.
+ *   The option `judge` gives a failed call the type, the attributes and the message of the caller.
  * - The histogram of the recorder has the time of each call by its span name and its outcome. Its count gives the rate and the errors.
  * - With no SDK, the API of OpenTelemetry does nothing, and the call runs the same.
  *
@@ -87,6 +88,16 @@ export function errorTypeOf(result: CallResult): { readonly type: string; readon
   return { type: `exit_${result.code}` };
 }
 
+/** The words of the caller for one failed call. Each field that is absent keeps the word of this module. */
+export interface CallFault {
+  /** The `error.type` of the span and of the record, in place of the type of `errorTypeOf`. The HTTP status stays in its own attribute. */
+  readonly type?: string;
+  /** More attributes for the span and for the record. */
+  readonly attributes?: CallAttributes;
+  /** The message of the error status of the span, in place of the type. */
+  readonly message?: string;
+}
+
 /** The names of one recorder: its scope, the start of each WARN record, its histogram and its attributes. */
 export interface OutsideCallNames {
   /** The scope name of the tracer, the meter and the default logger. */
@@ -102,6 +113,8 @@ export interface OutsideCallNames {
   readonly exitCode: string;
   /** This function writes the WARN record of a failed call. The default is a log record of the scope `service`. */
   readonly warn?: (text: string, attributes: CallAttributes) => void;
+  /** This function gives the words of the caller for a call that failed by its exit code. With undefined, the words of this module stay. */
+  readonly judge?: (call: CallDescription, result: CallResult) => CallFault | undefined;
 }
 
 /** The recorder of the outside calls of one step. */
@@ -139,10 +152,13 @@ export function outsideCalls(names: OutsideCallNames): OutsideCalls {
       if (result.code === null || !call.okCodes.includes(result.code)) {
         failed = true;
         const cause = errorTypeOf(result);
-        span.setAttribute("error.type", cause.type);
+        const fault = names.judge?.(call, result);
+        const type = fault?.type ?? cause.type;
+        const more = { ...fault?.attributes, "error.type": type };
+        span.setAttributes(more);
         if (cause.status !== undefined) span.setAttribute("http.response.status_code", cause.status);
-        span.setStatus({ code: SpanStatusCode.ERROR, message: cause.type });
-        warn(`${names.label}: ${call.name} failed (${cause.type})`, { ...call.attributes, "error.type": cause.type });
+        span.setStatus({ code: SpanStatusCode.ERROR, message: fault?.message ?? type });
+        warn(`${names.label}: ${call.name} failed (${type})`, { ...call.attributes, ...more });
       }
     }
     const outcome = failed ? "error" : "ok";
