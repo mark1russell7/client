@@ -113,7 +113,10 @@ export interface OutsideCallNames {
   readonly exitCode: string;
   /** This function writes the WARN record of a failed call. The default is a log record of the scope `service`. */
   readonly warn?: (text: string, attributes: CallAttributes) => void;
-  /** This function gives the words of the caller for a call that failed by its exit code. With undefined, the words of this module stay. */
+  /**
+   * This function gives the words of the caller for a call that failed: by its exit code, or with no exit, where the `code` of the result is `null`.
+   * With undefined, the words of this module stay. When it throws, they stay too, and the span gets its error as an exception event.
+   */
   readonly judge?: (call: CallDescription, result: CallResult) => CallFault | undefined;
 }
 
@@ -138,6 +141,16 @@ export function outsideCalls(names: OutsideCallNames): OutsideCalls {
     return made.duration;
   }
 
+  /** This function asks the judge of the caller. An error of the judge is an event of the span, because the result of the call goes to the caller. */
+  function judged(span: Span, call: CallDescription, result: CallResult): CallFault | undefined {
+    try {
+      return names.judge?.(call, result);
+    } catch (error) {
+      span.recordException(error instanceof Error ? error : String(error));
+      return undefined;
+    }
+  }
+
   /** This function ends a call span with the result of the call, its record and its metric. */
   function endCall(span: Span, call: CallDescription, from: number, result: CallResult | undefined, thrown?: unknown): void {
     let failed = false;
@@ -152,7 +165,7 @@ export function outsideCalls(names: OutsideCallNames): OutsideCalls {
       if (result.code === null || !call.okCodes.includes(result.code)) {
         failed = true;
         const cause = errorTypeOf(result);
-        const fault = names.judge?.(call, result);
+        const fault = judged(span, call, result);
         const type = fault?.type ?? cause.type;
         const more = { ...fault?.attributes, "error.type": type };
         span.setAttributes(more);

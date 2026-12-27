@@ -183,6 +183,24 @@ describe("the telemetry of a call", () => {
     expect(seen).toEqual([`${read.name} 1`, `${read.name} 4`]);
   });
 
+  it("asks the judge for a call with no exit, and keeps the result when the judge throws", async () => {
+    const own = outsideCalls({
+      ...NAMES,
+      judge: (_call, result) => {
+        if (result.code !== null) throw new TypeError("no match");
+        return { type: "timeout" };
+      },
+    });
+    const refused = answer(1, "gh: Not Found (HTTP 404)");
+    expect(await own.tracedCall(read, async () => refused)).toBe(refused);
+    expect(own.tracedCallSync(read, () => refused)).toBe(refused);
+    own.tracedCallSync(read, () => answer(null));
+    const spans = await capture.spans();
+    expect(spans.map((span) => span.attributes["error.type"])).toEqual(["404", "404", "timeout"]);
+    expect(spans.map((span) => span.events.map((event) => event.attributes?.["exception.type"]))).toEqual([["TypeError"], ["TypeError"], []]);
+    expect((await capture.logRecords()).map((record) => record.attributes["error.type"])).toEqual(["404", "404", "timeout"]);
+  });
+
   it("uses the meter provider of the moment of the call", async () => {
     await tracedCall(read, async () => answer(0));
     metrics.disable();
