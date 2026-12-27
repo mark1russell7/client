@@ -1,5 +1,13 @@
 # @procedures/people
 
+## 0.77.0
+
+### Patch Changes
+
+- Updated dependencies [06c78a4]
+  - @procedures/access@0.77.0
+  - @procedures/client@0.77.0
+
 ## 0.76.6
 
 ### Patch Changes

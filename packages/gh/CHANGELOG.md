@@ -1,5 +1,20 @@
 # @procedures/gh
 
+## 0.77.0
+
+### Patch Changes
+
+- 753989e: The `flush` of `fileEtagStore` prunes the folder only after a write. A process that only reads answers does not read the state of each file at its end. In a folder of 8,000 answers, that read was most of the time of a short command.
+- 06c78a4: `outsideCalls` of `@procedures/gh/calls` gets the option `judge`. It gives a failed call the error type, more attributes and the status message of the caller. With no `judge`, each span and each record is the same as before.
+- 06c78a4: Each commit of `readPullCommits` and `gh.pr.commits` gets `headline`, the first line of its message. The field is absent when the answer of GitHub has none.
+- Updated dependencies [ffefde2]
+- Updated dependencies [06c78a4]
+  - @procedures/shell@0.77.0
+  - @procedures/client@0.77.0
+  - @procedures/fs@0.77.0
+  - @procedures/http@0.77.0
+  - @procedures/json@0.77.0
+
 ## 0.76.6
 
 ### Patch Changes

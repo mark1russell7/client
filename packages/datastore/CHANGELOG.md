@@ -1,5 +1,20 @@
 # @procedures/datastore
 
+## 0.77.0
+
+### Patch Changes
+
+- 4672d55: The Postgres adapter finds the tables of its store one time when it reads the definitions. Before, each part of that read looked through the catalogs of the whole database, so an open and a change of the catalog became slower with each other schema of the database.
+- 4672d55: The MySQL and MariaDB adapters make a new table with its indexes and its foreign keys in one statement. Before, each index and each key was a statement of its own, and these servers commit each definition. A new store of 18 tables now needs 20 definitions and not 52, so the first open is faster. A dialect record can ask for the same with the new field `wholeTables`. The tables, the names and the keys are the same as before.
+- Updated dependencies [d6b7ed1]
+- Updated dependencies [a1333fb]
+  - @procedures/eventlog@0.77.0
+  - @procedures/client@0.77.0
+  - @procedures/collections@0.77.0
+  - @procedures/fs@0.77.0
+  - @procedures/mongo@0.77.0
+  - @procedures/media@0.77.0
+
 ## 0.76.6
 
 ### Patch Changes
