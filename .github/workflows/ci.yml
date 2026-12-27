@@ -1089,7 +1089,7 @@ jobs:
     with:
       # The runs whose entry, packages or caller changed. Each run of the lane starts in the nightly
       selections: ${{ needs.plan.outputs.lane }}
-      dry-run: ${{ github.event_name == 'pull_request' && needs.plan.outputs.mutation == 'true' }}
+      dry-run: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.plan.outputs.mutation == 'true' }}
       plan-only: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft || needs.plan.outputs.mutation != 'true' }}
       build: pnpm --filter "{$DIR}..." build
 

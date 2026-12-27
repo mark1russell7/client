@@ -5,7 +5,8 @@
 //
 //   1. The packages that the job names after `--filter`, and each workspace package that they use, at each depth.
 //   2. The npm packages of these packages, from the lock file, at each depth.
-//   3. The text of the job in the workflow, and the local actions and the scripts that the job names.
+//   3. The text of the job in the workflow, the settings of the workflow for each job, and the local actions and the scripts
+//      that the job names.
 //   4. Each file that this script does not know. A new file at the root thus starts each job.
 //
 // The dry run of the mutation lane has a run for each part of a package. A run starts when its entry of mutation.json, its npm
@@ -51,7 +52,9 @@ const NO_EFFECT = [
 ];
 
 /** The files that decide the plan: a change of one of them starts each job. */
-const PLAN_FILES: ReadonlySet<string> = new Set(["scripts/job-plan.ts"]);
+const PLAN_FILES: ReadonlySet<string> = new Set(["scripts/job-plan.ts", "scripts/lib/workspace.ts"]);
+/** The jobs of `ci.yml` that decide the plan: a change of the text of one of them starts each job. */
+const PLAN_JOBS = ["plan", "ci-ok"];
 
 /** One workspace package: its folder in `packages/` and its manifest. */
 export interface PlanPackage {
@@ -76,6 +79,20 @@ export interface JobPlan {
 export function jobText(workflow: string, id: string): string {
   const text = new RegExp(`^  ${id}:\\n(?:(?: {3}.*)?\\n)*`, "m").exec(`${workflow}\n`)?.[0] ?? "";
   return text.split("\n").filter((line) => line.trim() !== "" && !/^\s*#/.test(line)).join("\n");
+}
+
+/** This function gives the settings of a workflow for each of its jobs: the text before the jobs, without its name and its events. */
+function settingsText(workflow: string): string {
+  const lines = (workflow.split(/^jobs:$/m)[0] ?? "").split("\n").filter((line) => line.trim() !== "" && !/^\s*#/.test(line));
+  let kept = true;
+  return lines.filter((line) => (/^\S/.test(line) ? (kept = !/^(?:name|on):/.test(line)) : kept)).join("\n");
+}
+
+/** This function tells that a change of `ci.yml` alters the settings of each job, or a job that decides the plan. */
+function planChanged({ paths, before, after }: Change): boolean {
+  if (!paths.includes(WORKFLOW)) return false;
+  const [old, now] = [before(WORKFLOW) ?? "", after(WORKFLOW) ?? ""];
+  return settingsText(old) !== settingsText(now) || PLAN_JOBS.some((id) => jobText(old, id) !== jobText(now, id));
 }
 
 /** This function gives the names of the packages after each `--filter` of a job. */
@@ -136,7 +153,9 @@ function lockChange({ paths, before, after }: Change): { readonly folders: Reado
 }
 
 /** This function gives the first changed file that can change each job, or undefined. */
-function globalReason({ paths, before, after }: Change): string | undefined {
+function globalReason(change: Change): string | undefined {
+  const { paths, before, after } = change;
+  if (planChanged(change)) return `the plan or the settings of the jobs in ${WORKFLOW}`;
   return paths.find((path) => {
     if (PLAN_FILES.has(path)) return true;
     if (PACKAGE.test(path) || path === LOCKFILE || NO_EFFECT.some((pattern) => pattern.test(path))) return false;

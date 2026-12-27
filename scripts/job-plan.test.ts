@@ -80,7 +80,7 @@ describe("the jobs that a change starts", () => {
   });
 
   it("starts each job for a root file that the plan does not know, and for the plan itself", () => {
-    for (const path of ["new-tool.config.ts", "patches/a@1.0.0.patch", ".npmrc", "scripts/job-plan.ts"]) assert.deepEqual(started(plan([path])), all, path);
+    for (const path of ["new-tool.config.ts", "patches/a@1.0.0.patch", ".npmrc", "scripts/job-plan.ts", "scripts/lib/workspace.ts"]) assert.deepEqual(started(plan([path])), all, path);
   });
 
   it("starts each job for the root manifest, but not for a script, a rule of the checks or a version of a tool", () => {
@@ -105,6 +105,14 @@ describe("the jobs that a change starts", () => {
     assert.deepEqual(started(plan([WORKFLOW], image)), ["sql"]);
     assert.deepEqual(started(plan([WORKFLOW], { [WORKFLOW]: swap(ci, /\n {2}sql:\n/, "\n  sql:\n    # an older comment\n") })), []);
     assert.deepEqual(started(plan([WORKFLOW], { [WORKFLOW]: swap(ci, "node --test scripts/gate-plan.test.ts", "node --test scripts/old.test.ts") })), []);
+  });
+
+  it("starts each job for a setting of the workflow, for the job of the plan and for the summary job", () => {
+    const settings = [swap(ci, "    shell: bash", "    shell: sh"), swap(ci, "permissions:\n  contents: read", "permissions:\n  contents: write")];
+    const decides = [swap(ci, "run: node scripts/job-plan.ts", "run: node scripts/old-plan.ts"), swap(ci, "ALLOW_SKIP: \"plan ", "ALLOW_SKIP: \"old plan ")];
+    for (const before of [...settings, ...decides]) assert.deepEqual(started(plan([WORKFLOW], { [WORKFLOW]: before })), all);
+    // The events and the name change no result of a job
+    assert.deepEqual(started(plan([WORKFLOW], { [WORKFLOW]: swap(ci, ", ready_for_review]", "]") })), []);
   });
 
   it("starts a job for a new version of an npm package that its packages use, and for no other version", () => {
@@ -210,6 +218,16 @@ describe("ci.yml", () => {
       rmSync(folder, { recursive: true, force: true });
     }
   }
+
+  it("needs each job of the plan on a push, and no job of the plan on a draft", () => {
+    const planned = /PLANNED: \$\{\{ github\.event\.pull_request\.draft && 'plan' \|\| github\.event_name == 'pull_request' && needs\.plan\.outputs\.jobs \|\| '([^']+)' \}\}/.exec(job("ci-ok"))![1]!;
+    assert.deepEqual(planned.split(" "), all);
+    for (const id of all) assert.ok(env("ALLOW_SKIP").includes(id), id);
+  });
+
+  it("starts the dry run of the mutation lane for a ready pull request only", () => {
+    assert.match(job("mutation"), /\n {6}dry-run: \$\{\{ github\.event_name == 'pull_request' && !github\.event\.pull_request\.draft && needs\.plan\.outputs\.mutation == 'true' \}\}\n/);
+  });
 
   it("passes a job that the plan left out, and fails one that the plan started and that did not run", { skip: process.platform === "win32" }, () => {
     const passed = { ci: "success", plan: "success", mongo: "skipped", windows: "success" };
