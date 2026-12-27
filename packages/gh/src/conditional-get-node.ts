@@ -20,7 +20,7 @@ export interface FileEtagStoreOptions {
   readonly maxEntries?: number | undefined;
   /** This size is the most bytes that a prune keeps. The default is 128 MiB. */
   readonly maxBytes?: number | undefined;
-  /** This count is the writes between two prunes. The default is 200. `flush` also prunes. */
+  /** This count is the writes between two prunes. The default is 200. `flush` also prunes after a write. */
   readonly pruneEvery?: number | undefined;
 }
 
@@ -38,6 +38,9 @@ export function parseEtagFile(text: string): EtagEntry | undefined {
 /**
  * This function makes an ETag store in a folder. Each file holds one answer. A prune removes the oldest files first.
  * A file that another process removes or holds open stays for the next prune.
+ *
+ * A prune reads the state of each file, and only a write makes the folder larger. Thus a `flush` with no write since the last
+ * prune of this store does nothing. A short process that only reads ends without that cost.
  */
 export function fileEtagStore(options: FileEtagStoreOptions): EtagStore {
   const dir = options.dir;
@@ -48,9 +51,11 @@ export function fileEtagStore(options: FileEtagStoreOptions): EtagStore {
     if (!Number.isSafeInteger(value) || value < 1) throw new RangeError(`The ${name} of a file ETag store is not a whole number of 1 or more.`);
   }
   const file = (key: string): string => join(dir, etagFileName(key));
+  /** The writes since the last prune of this store. */
   let writes = 0;
 
   const prune = async (): Promise<void> => {
+    writes = 0;
     let names: string[];
     try {
       names = await readdir(dir);
@@ -92,13 +97,15 @@ export function fileEtagStore(options: FileEtagStoreOptions): EtagStore {
       await mkdir(dir, { recursive: true });
       await writeFileAtomic(file(key), `${entry.etag}\n${entry.text}`);
       writes += 1;
-      if (writes % pruneEvery === 0) await prune();
+      if (writes >= pruneEvery) await prune();
     },
     async touch(key) {
       const at = new Date();
       await utimes(file(key), at, at);
     },
-    flush: prune,
+    async flush() {
+      if (writes > 0) await prune();
+    },
   };
 }
 
