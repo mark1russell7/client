@@ -56,7 +56,7 @@ export function maskHeredocs(cmd: string): string {
 /**
  * This function masks the quoted text of a command. Single-quoted text becomes spaces. Double-quoted text keeps its $( ) and
  * backtick parts, because bash runs them, and loses the rest. A backslash escapes the next character outside single quotes.
- * A comment becomes spaces.
+ * A comment becomes spaces. The result has the length of the command, so an index of one is an index of the other (`commandWords`).
  */
 export function maskQuotes(cmd: string): string {
   let out = "";
@@ -87,13 +87,55 @@ export function maskQuotes(cmd: string): string {
     if (c === "'") { mode = "single"; out += " "; continue; }
     if (c === '"') { mode = "double"; out += " "; continue; }
     if (c === "#" && (i === 0 || /\s/.test(cmd[i - 1]!))) {
-      while (i + 1 < cmd.length && cmd[i + 1] !== "\n") i++;
       out += " ";
+      while (i + 1 < cmd.length && cmd[i + 1] !== "\n") { i++; out += " "; }
       continue;
     }
     out += c;
   }
   return out;
+}
+
+/**
+ * This function gives the words of a command call from the index `start`, the end of the name of its program.
+ * `raw` is the text of `maskHeredocs`, and `masked` is the text of `maskQuotes` for it. A guard finds the program in `masked`.
+ * - The words end at an operator, a line end, a comment, a `)` or a backtick. An operator in quotes is text.
+ * - The quotes of a word go away, also in the middle of a word. A quote with no end takes the rest of the text.
+ * - A backslash stays, and the next character starts no quote and ends no word. A backslash before a line end joins the two lines.
+ * - A substitution with no quotes among the words ends them, because its end is a `)` or a backtick.
+ */
+export function commandWords(raw: string, masked: string, start: number): string[] {
+  const words: string[] = [];
+  let word: string | undefined;
+  let quote: { readonly mark: string; readonly mask: string | undefined } | undefined;
+  for (let i = start; i < raw.length; i++) {
+    const c = raw[i]!;
+    if (c === "\\" && quote?.mark !== "'" && i + 1 < raw.length) {
+      i++;
+      if (raw[i] !== "\n") word = (word ?? "") + c + raw[i]!;
+    } else if (quote !== undefined) {
+      // A quote inside a substitution has another mask than the quote around the substitution.
+      if (c === quote.mark && masked[i] === quote.mask) quote = undefined;
+      else word += c;
+    } else if (c === '"' || c === "'") {
+      quote = { mark: c, mask: masked[i] };
+      word ??= "";
+    } else if (isWordsEnd(raw, i) || (c === "#" && word === undefined)) {
+      break;
+    } else if (/\s/.test(c)) {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else word = (word ?? "") + c;
+  }
+  return word === undefined ? words : [...words, word];
+}
+
+/** This function tells if the character ends the words of a call. The `&` and the `|` of a redirection (`2>&1`, `&>f`, `>|f`) do not. */
+function isWordsEnd(raw: string, i: number): boolean {
+  const c = raw[i]!;
+  if (c === "&" && raw[i + 1] === ">") return false;
+  if ((c === "&" || c === "|") && /[<>]/.test(raw[i - 1] ?? "")) return false;
+  return ";&|\n)`".includes(c);
 }
 
 /** This function gives the program name of a word: its base name, in lower case, with no .exe. A leading backslash is no alias. */

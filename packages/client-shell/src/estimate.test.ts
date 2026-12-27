@@ -1,5 +1,13 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { BASH_BUILTINS, estimateStarts, maskHeredocs, maskQuotes } from "./estimate.js";
+import { BASH_BUILTINS, commandWords, estimateStarts, maskHeredocs, maskQuotes } from "./estimate.js";
+
+/** The words of the first call of `program` in a command. The caller finds the call in the masked text. */
+const wordsOf = (cmd: string, program: string): string[] => {
+  const raw = maskHeredocs(cmd);
+  const masked = maskQuotes(raw);
+  return commandWords(raw, masked, masked.indexOf(program) + program.length);
+};
 
 describe("estimateStarts", () => {
   it.each([
@@ -74,7 +82,54 @@ describe("estimateStarts", () => {
     expect(maskQuotes('"a\\"|b" c')).toBe("        c");
     expect(maskQuotes('"$(a \\" b)"')).toBe(' $(a \\" b) ');
     // A comment starts at the start of a word only.
-    expect(maskQuotes("a # b | c\nd#e")).toBe("a  \nd#e");
+    expect(maskQuotes("a # b | c\nd#e")).toBe("a        \nd#e");
+  });
+
+  it("keeps the length of the command, so an index of the masked text is an index of the command", () => {
+    const text = fc.array(fc.constantFrom("a", " ", "\n", "'", '"', "\\", "#", "$(", ")", "`", "|", "&&"), { maxLength: 40 }).map((parts) => parts.join(""));
+    fc.assert(
+      fc.property(text, (cmd) => {
+        const masked = maskQuotes(cmd);
+        expect(masked).toHaveLength(cmd.length);
+        // The mask changes a character to a space only.
+        for (let i = 0; i < cmd.length; i++) expect([" ", cmd[i]]).toContain(masked[i]);
+      }),
+      { seed: 1227, numRuns: 500 },
+    );
+  });
+
+  it.each([
+    // The words end at an operator, at the end of a line and at the end of a substitution.
+    ["git log -3 | head", ["log", "-3"]],
+    ["git log; ls", ["log"]],
+    ["git log && ls", ["log"]],
+    ["git log\nls -a", ["log"]],
+    ["echo $(git log -3) x", ["log", "-3"]],
+    ["echo `git log` x", ["log"]],
+    ["git", []],
+    // An operator in quotes is text, and the quotes go away, also in the middle of a word.
+    ["git commit -m 'a; b | c' -q", ["commit", "-m", "a; b | c", "-q"]],
+    ['git commit --message="a b"', ["commit", "--message=a b"]],
+    ['git commit -m "it\'s" \'say "x"\'', ["commit", "-m", "it's", 'say "x"']],
+    ["git commit -m ''", ["commit", "-m", ""]],
+    // A backslash stays, and the next character starts no quote and ends no word.
+    ['git add a\\ b C:\\x \\"c "d \\" e"', ["add", "a\\ b", "C:\\x", '\\"c', 'd \\" e']],
+    // The call after a comment and the one after a here-document have their own words.
+    ["# git a | b\ngit log # c", ["log"]],
+    ["cat <<'E'\ngit a\nE\ngit log", ["log"]],
+    // A comment ends the words. A "#" in a word or in quotes does not.
+    ["git log a#b '#c' # d", ["log", "a#b", "#c"]],
+    // A backslash before a line end joins the two lines, also inside a word.
+    ["git log \\\n -3 ab\\\ncd\nls", ["log", "-3", "abcd"]],
+    // A redirection is no operator.
+    ["git log 2>&1 &>f >|g -3 & ls", ["log", "2>&1", "&>f", ">|g", "-3"]],
+    // The quotes of a substitution inside double quotes are text of the word. A call inside such a substitution has its own quotes.
+    ['git commit -m "x $(a "b c") y" -q', ["commit", "-m", 'x $(a "b c") y', "-q"]],
+    ['echo "$(git log "a b" \'c;d\') y"', ["log", "a b", "c;d"]],
+    // A quote with no end takes the rest.
+    ["git log 'a b", ["log", "a b"]],
+  ])("gives the words of the call in %j", (cmd, want) => {
+    expect(wordsOf(cmd, "git")).toEqual(want);
   });
 
   it("starts no program for a command of a builtin alone", () => {

@@ -101,6 +101,17 @@ import { estimateStarts } from "@procedures/shell/estimate";
 estimateStarts("git log | head -3"); // { starts: 4, programs: 2, forks: 0 }
 ```
 
+The same entry has the parts of a guard that reads the calls of one program. `maskHeredocs` and `maskQuotes` hide the text that is no command. The mask keeps the length of the command, so an index of the masked text is an index of the command. `commandWords(raw, masked, start)` gives the words of the call from the end of its program name.
+
+```typescript
+import { commandWords, maskHeredocs, maskQuotes } from "@procedures/shell/estimate";
+
+const raw = maskHeredocs("echo 'git' && git commit -m 'a | b'");
+const masked = maskQuotes(raw);
+const call = /\bgit\b/.exec(masked)!;
+commandWords(raw, masked, call.index + call[0].length); // ["commit", "-m", "a | b"]
+```
+
 #### The processes that a job left
 
 A test runner starts its browser in its own process group. When the job stops with an error, the browser goes on with no owner. `@procedures/shell/leftovers` ends such processes on Linux.

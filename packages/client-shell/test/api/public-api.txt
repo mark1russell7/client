@@ -274,6 +274,7 @@ fakeShell: dist/testing.d.ts#fakeShell
 
 BASH_BUILTINS: dist/estimate.d.ts#BASH_BUILTINS
 StartEstimate: dist/estimate.d.ts#StartEstimate
+commandWords: dist/estimate.d.ts#commandWords
 estimateStarts: dist/estimate.d.ts#estimateStarts
 maskHeredocs: dist/estimate.d.ts#maskHeredocs
 maskQuotes: dist/estimate.d.ts#maskQuotes
@@ -841,6 +842,9 @@ export interface StartEstimate {
     readonly programs: number;
     readonly forks: number;
 }
+
+### dist/estimate.d.ts#commandWords
+export declare function commandWords(raw: string, masked: string, start: number): string[];
 
 ### dist/estimate.d.ts#estimateStarts
 export declare function estimateStarts(cmd: unknown): StartEstimate;
