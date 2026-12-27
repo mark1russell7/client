@@ -353,7 +353,7 @@ The entry `@procedures/gh/states` reads the states of many pull requests or file
 - `pullStatesQuery(pulls)` gives the text of a query and the key of each alias. One query reads many repositories.
 - `pullStatesOf(answer, keys)` gives `merged`, `open`, `closed` or `missing` for each pull request. With no data in the answer, each state is `null`.
 - `pullFieldsQuery(pulls, fields)` asks for the fields that you name, with the same aliases. `isPullRef(pull)` tells if GitHub can have such a pull request.
-- `pullCommitsQuery(pulls, last)` and `pullCommitsOf(answer, keys)` read the newest commits of each pull request: the id, the count of parents, the committer time and the author.
+- `pullCommitsQuery(pulls, last)` and `pullCommitsOf(answer, keys)` read the newest commits of each pull request. Each one has its id, first line, count of parents, committer time and author.
 - `readPullCommits(pulls, send, last)` does the two steps in batches. `send` is your transport: it sends one query and gives the parsed answer.
 - `newestCommit(commits, { merges: false })` gives the commit with the latest committer time that is not a merge commit.
 - `fileStatesQuery(files)` and `fileStatesOf(answer, keys)` tell if the default branch has each path.
