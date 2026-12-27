@@ -146,7 +146,7 @@ describe("the telemetry of git.nameStatus", () => {
     const calls = spans.filter((span) => span.instrumentationScope.name === "@procedures/client" && span.name === "git.nameStatus" && span.kind === SpanKind.CLIENT);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.attributes["rpc.method"]).toBe("git.nameStatus");
-    const commands = spans.filter((span) => span.instrumentationScope.name === "@procedures/shell" && span.name === "git");
+    const commands = spans.filter((span) => span.instrumentationScope.name === "@procedures/shell" && /^git( |$)/.test(span.name));
     expect(commands.length).toBeGreaterThanOrEqual(1);
     for (const command of commands) {
       expect(command.attributes["process.exit.code"]).toBe(0);
@@ -163,7 +163,7 @@ describe("the telemetry of git.nameStatus", () => {
     const before = (await capture.spans()).length;
     const out = await gitTry(["merge-base", "--is-ancestor", "HEAD", "HEAD~1"], { cwd: repo });
     expect(out.exitCode).toBe(1);
-    const fresh = (await capture.spans()).slice(before).filter((span) => span.instrumentationScope.name === "@procedures/shell" && span.name === "git");
+    const fresh = (await capture.spans()).slice(before).filter((span) => span.instrumentationScope.name === "@procedures/shell" && /^git( |$)/.test(span.name));
     expect(fresh).toHaveLength(1);
     expect(fresh[0]?.attributes["process.exit.code"]).toBe(1);
   });

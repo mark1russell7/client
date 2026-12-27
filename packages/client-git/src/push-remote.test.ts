@@ -80,7 +80,7 @@ describe("the repository of a push", () => {
     try {
       expect(await pushRepo(repo, { remote: "nobody" })).toBeUndefined();
       expect(await pushRepo(base)).toBeUndefined();
-      const spans = (await capture.spans()).filter(({ name }) => name === "git");
+      const spans = (await capture.spans()).filter(({ name }) => /^git( |$)/.test(name));
       expect(spans.length).toBeGreaterThanOrEqual(3);
       expect(spans.map(({ status }) => status.code)).toEqual(spans.map(() => 0));
       expect(await capture.logRecords()).toEqual([]);

@@ -112,8 +112,8 @@ const WORKER_FILE = import.meta.url.endsWith(".ts") ? "./network-worker.ts" : ".
  * because a worker does not have the SDK or the active span of this thread.
  */
 export function runNetworkGitSync(call: NetworkGitCall, limitMs: number = GIT_NETWORK_MS): NetworkGitOutcome {
-  const span = startCommandSpan("git");
   const command = commandOf(call, limitMs);
+  const span = startCommandSpan("git", command);
   const done = new SharedArrayBuffer(4);
   const { port1, port2 } = new MessageChannel();
   const data: NetworkGitWorkerData = { command: { ...command, env: { ...span.env, ...command.env } }, done };
@@ -126,7 +126,8 @@ export function runNetworkGitSync(call: NetworkGitCall, limitMs: number = GIT_NE
       return { started: true, ok: false, out: `${limitText(call.args, limitMs)}, and its worker gave no result` };
     }
     const result = message.message;
-    // The worker gives the text of a start error, for example `spawn git ENOENT`, and the span takes only its code
+    // The worker gives the text of a start error, for example `spawn git ENOENT`. The error type of the span is its code
+    span.stderr(result.error ?? result.stderr);
     const startError = result.error === undefined ? undefined : { code: /\bE[A-Z]{2,}\b/.exec(result.error)?.[0] };
     span.end({ code: result.signal === undefined ? result.exitCode : null, signal: result.signal, timedOut: result.timedOut, startError });
     return outcomeOf(call.args, result, limitMs);

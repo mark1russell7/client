@@ -131,6 +131,14 @@ describe("the telemetry of a command, with an SDK", () => {
     expect(span!.attributes[CLI_TOOL_ATTRIBUTES.operation]).toBeUndefined();
   });
 
+  it("gives the nested shell.run call the exit codes that are an answer of the command, and no field without one", async () => {
+    const { tool, ctx, shell } = setup();
+    await tool.run(["check"], {}, ctx);
+    await tool.run(["build"], {}, ctx);
+    expect(shell.calls.map((call) => call["answerExitCodes"])).toEqual([[1], undefined]);
+    expect(shell.calls[1]).not.toHaveProperty("answerExitCodes");
+  });
+
   it("runs the nested shell.run call in the span of the command", async () => {
     let active: string | undefined;
     const client = {

@@ -26,7 +26,7 @@ afterAll(async () => {
 
 const NO = { kind: "no" };
 /** This function gives the status of the span of each git, in order. */
-const statuses = async () => (await capture.spans()).filter((span) => span.name === "git").map((span) => span.status.code);
+const statuses = async () => (await capture.spans()).filter((span) => /^git( |$)/.test(span.name)).map((span) => span.status.code);
 
 describe("askGit", () => {
   it("gives the output of git for a yes", async () => {
