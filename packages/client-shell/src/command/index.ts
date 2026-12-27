@@ -30,6 +30,7 @@ export { killTree } from "./tree-kill.js";
 export type { SpawnOptions } from "./spawn.js";
 export { spawnProgram, spawnProgramSync, type ProgramSpawnOptions } from "./spawn.js";
 export { DEFAULT_MAX_OUTPUT_BYTES } from "./output.js";
+export type { CommandSecrets } from "./failure-words.js";
 export { SHELL_TRACER_NAME, COMMAND_SPAN_ATTRIBUTES, TRACE_ENV, startCommandSpan, type CommandEnd, type CommandSpan } from "./trace.js";
 export {
   execProgram,

@@ -175,7 +175,7 @@ describe("the telemetry of a commit from data", () => {
 
   it("has one span for each git command, with no path and no content in a span", async () => {
     const { tree } = await write({ base: "HEAD", entries: [{ path: "private-name.txt", content: "private content" }] });
-    const commands = async () => (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/shell" && span.name === "git");
+    const commands = async () => (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/shell" && /^git( |$)/.test(span.name));
     // rev-parse, read-tree, hash-object, update-index, cat-file, write-tree
     expect(await commands()).toHaveLength(6);
     const old = hashOf(MAIN);

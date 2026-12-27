@@ -56,8 +56,8 @@ describe.skipIf(process.platform === "win32")("the cue program", () => {
 
     const spans = (await capture.spans()).filter((span) => span.instrumentationScope.name === SHELL_TRACER_NAME);
     expect(spans.map((span) => [span.name, span.attributes[COMMAND_SPAN_ATTRIBUTES.exitCode], span.attributes[COMMAND_SPAN_ATTRIBUTES.errorType]])).toEqual([
-      ["cue", 0, undefined],
-      ["cue", 3, "3"],
+      ["cue version", 0, undefined],
+      ["cue vet", 3, "3"],
     ]);
     expect(JSON.stringify(spans.map((span) => [span.attributes, span.status, span.events]))).not.toContain("project");
   });

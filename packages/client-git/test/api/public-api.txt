@@ -1082,7 +1082,7 @@ export interface GitSyncResult {
 }
 
 ### dist/sync.d.ts#GitSyncRunner
-export type GitSyncRunner = (root: string, args: readonly string[], input?: string) => GitSyncResult;
+export type GitSyncRunner = (root: string, args: readonly string[], input?: string, isAnswer?: (exitCode: number) => boolean) => GitSyncResult;
 
 ### dist/sync.d.ts#runGitSync
 export declare const runGitSync: GitSyncRunner;

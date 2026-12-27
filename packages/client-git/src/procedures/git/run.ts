@@ -76,7 +76,7 @@ export interface GitTryResult {
  * `success` and `exitCode`. For example, `git merge-base --is-ancestor a b` gives 1 for "no", and that is no fault.
  *
  * The rules of a root and of a capability apply as for `git()`: a refused command still throws, because it is a rule and no
- * result of git. A command of a call runs in a span of `runCommand` (name `git`, attribute `process.exit.code`).
+ * result of git. A command of a call runs in a span of `runCommand` (name `git <subcommand>`, attribute `process.exit.code`).
  *
  * @example
  * ```ts

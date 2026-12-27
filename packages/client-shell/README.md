@@ -151,11 +151,15 @@ job.once("close", async () => {
 
 With an SDK of OpenTelemetry, `runCommand` and `streamCommand` make one span for each program.
 
-- The name of the span is the program name, for example `git`. Its parent is the active span, for example the span of a procedure call.
-- The span has `process.executable.name`, `process.pid` and `process.exit.code`. A failure adds `error.type` and the status `ERROR`.
+- The name of the span is the program and its subcommand, for example `git status`. Its parent is the active span, for example the span of a procedure call.
+- The subcommand comes from a closed list of each known program. For another word or another program, the name is the program alone.
+- The span has `process.executable.name`, `procedure.cli.operation` (the subcommand), `process.pid` and `process.exit.code`.
+- A failure adds `error.type` and the status `ERROR`. The message of the status is the first line of the error output, with the known secrets removed.
+- The known secrets are the values with the name or the form of a secret in the arguments, the environment and a text of the standard input. The option `secrets` adds more.
 - The value of `error.type` is the exit code, the code of a start error, `timeout`, `aborted` or the signal.
-- With the option `isAnswer` of `runCommand`, an exit code can be an answer, for example a "no" of git. Then the span has no error.
-- The span never holds an argument, the environment, the working folder or the output. An argument can hold a secret.
+- With the option `answerExitCodes`, the caller names the exit codes that are an answer, for example 1 of `git diff --quiet`. Then the span has no error. `shell.run`, `shell.exec` and `shell.stream` have the same field.
+- The option `isAnswer` of `runCommand` tells the same from the output, for example for a "no" of git.
+- The span never holds the list of the arguments, the environment, the working folder or the standard output. An argument can hold a secret.
 - The child gets `TRACEPARENT` and `TRACESTATE` of the span. Thus a program that reads them continues the trace.
 - A variable of the option `env` wins over them.
 - With no SDK, the helpers make no span. The child gets the context of the active span, when it has one.
@@ -338,6 +342,7 @@ interface ShellRunInput {
   timeout?: number;             // Timeout in ms
   encoding?: string;            // Output encoding (default: "utf8")
   stdin?: string;               // Input to pipe to stdin
+  answerExitCodes?: number[];   // Exit codes that are an answer: the telemetry has no error
 }
 
 interface ShellRunOutput {
@@ -374,6 +379,7 @@ interface ShellExecInput {
   shell?: boolean | string;     // Shell to use (default: true)
   maxBuffer?: number;           // Max stdout/stderr buffer
   stdin?: string;               // Input to pipe to stdin
+  answerExitCodes?: number[];   // Exit codes that are an answer: the telemetry has no error
 }
 
 interface ShellExecOutput {
@@ -569,12 +575,12 @@ const pnpm = defineCliTool({
 - The span has `process.executable.name` (the tool), `process.command` (the file name of the program), `process.exit.code` and `procedure.cli.operation`.
 - The nested `shell.run` call runs in the span. Thus the span of the program, from `runCommand`, is its child.
 - A failure adds `error.type` and the status `ERROR`. The value is the exit code, or the code or class of the error.
-- An exit code that `answerExitCode` accepts is not a failure.
+- An exit code that `answerExitCode` accepts is not a failure. The nested `shell.run` call gets these codes, from 1 to 255, in `answerExitCodes`.
 - A command under the lease of a job (`jobLeaseInterceptor` of `@procedures/client`) also has `procedure.cli.leased`.
 - The histogram `procedure.cli.duration` (`CLI_TOOL_DURATION`) gives the duration in seconds. Its points have the tool, the operation, `error.type` and the attributes of the option `attributes`.
 - The count of the points gives the rate. The points with `error.type` give the errors.
 - A failure also gives a log record with the event name `procedure.cli.failure`, the severity `ERROR` and the trace context of the span.
-- The span, the point and the record do not hold an argument, the environment, the working folder, the output or the text of an error.
+- The span, the point and the record do not hold an argument, the environment, the working folder, the output or the text of an error. The first line of the error is in the span of the program.
 - With no SDK, the tool makes no telemetry.
 
 The tests of a wrapper use `fakeShell(results)` of `@procedures/shell/testing`:

@@ -37,7 +37,7 @@ export interface GitFault {
   readonly command: string;
   /** The end of git: `timeout`, `aborted`, `no start`, `too long` or the exit code, for example `exit code 129`. */
   readonly end: string;
-  /** The first line of the errors of git. It can hold a path or a name, so no span and no record has it. */
+  /** The first line of the errors of git. It can hold a path or a name, so no record has it. The span of git has it with the known secrets removed. */
   readonly words: string;
 }
 

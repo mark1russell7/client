@@ -1095,7 +1095,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 
 - A function with the name `…Sync` blocks its thread. Do not use it in a server.
 - A network command gets the credential helper of the GitHub CLI. Thus no sign-in window can stop it.
-- With an SDK of OpenTelemetry, each git command is a span. `workOntoHead` is a span with the counts of the merged files and the conflicts.
+- With an SDK of OpenTelemetry, each git command is a span, for example `git merge-file`. `workOntoHead` is a span with the counts of the merged files and the conflicts.
 
 ## Complete Procedure List
 

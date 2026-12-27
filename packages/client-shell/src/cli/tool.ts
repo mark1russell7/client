@@ -46,7 +46,12 @@ export interface CliShellInput {
   timeout?: number;
   env?: Record<string, string>;
   stdin?: string;
+  /** The exit codes that are an answer of the command. The span of the program then has no error. */
+  answerExitCodes?: number[];
 }
+
+/** The exit codes that the runner asks `answerExitCode` about before the start. A larger code of Windows is a failure in the span of the program. */
+const ASKED_EXIT_CODES: readonly number[] = Array.from({ length: 255 }, (_, at) => at + 1);
 
 /** A failed command of a CLI tool: its exit code and its standard error. */
 export class CliToolError extends Error {
@@ -148,7 +153,8 @@ export function defineCliTool(options: CliToolOptions): CliTool {
     let result: { exitCode: number; stdout: string; stderr: string };
     try {
       const direct = shellInput(args, run);
-      const input: CliShellInput = { ...direct, ...leasedCommand(lease, direct.command, direct.args) };
+      const answers = ASKED_EXIT_CODES.filter((code) => options.answerExitCode?.(code, args) === true);
+      const input: CliShellInput = { ...direct, ...leasedCommand(lease, direct.command, direct.args), ...(answers.length === 0 ? {} : { answerExitCodes: answers }) };
       telemetry.launched(input.command);
       result = await context.with(telemetry.context, () => ctx.client.call<CliShellInput, { exitCode: number; stdout: string; stderr: string }>(["shell", "run"], input));
     } catch (error) {
