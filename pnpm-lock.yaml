@@ -199,9 +199,15 @@ importers:
       '@babel/parser':
         specifier: ^8.0.7
         version: 8.1.9
+      '@changesets/assemble-release-plan':
+        specifier: ^7.1.0
+        version: 7.1.0
       '@changesets/cli':
         specifier: ^3.0.3
         version: 3.2.0
+      '@changesets/parse':
+        specifier: ^1.1.0
+        version: 1.1.0
       '@mark1russell7/api-report':
         specifier: ^0.5.0
         version: 0.5.40
