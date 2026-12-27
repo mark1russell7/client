@@ -1,9 +1,10 @@
 // The style and the instructions of an app: the form of the two fields, their changes, and the tokens of a host.
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { STOCK } from "../test/apps.js";
 import { appChangeText, applyAppChanges, diffApps, inverseOf, readAppDoc } from "./changes.js";
 import { checkApp } from "./check.js";
-import { MAX_INSTRUCTIONS, THEME_CHOICES, THEME_PARTS, themeTokens, type ThemeTokens } from "./style.js";
+import { instructionsProblem, MAX_INSTRUCTIONS, THEME_CHOICES, THEME_PARTS, themeTokens, type ThemeTokens } from "./style.js";
 import type { AppManifest } from "./types.js";
 
 const STYLED: AppManifest = { ...STOCK, theme: { accent: "green", corners: "round" }, instructions: "Give each table a column with the shelf." };
@@ -27,6 +28,26 @@ describe("the form of the style and the instructions", () => {
       [{ instructions: "x".repeat(MAX_INSTRUCTIONS + 1) }, "/instructions"],
     ];
     for (const [parts, pointer] of bad) expect(checkApp({ ...STOCK, ...parts }).problems, pointer).toMatchObject([{ code: "schema", pointer }]);
+  });
+});
+
+describe("the check of instructions with no manifest", () => {
+  it("gives the fault in words, and nothing for a good text", () => {
+    expect(instructionsProblem("Give each table a title.")).toBeUndefined();
+    for (const bad of ["", " \n\t", undefined, null, 7]) expect(instructionsProblem(bad)).toBe("The instructions are a text that is not empty.");
+    expect(instructionsProblem("x".repeat(MAX_INSTRUCTIONS))).toBeUndefined();
+    expect(instructionsProblem("x".repeat(MAX_INSTRUCTIONS + 1))).toBe("The instructions have 4001 characters, and the limit is 4000.");
+  });
+
+  it("has the answer of the manifest for each text, also for a text with characters of two units", () => {
+    const unit = fc.constantFrom("x", " ", "\n", "\u{1F600}", "\u00A0", "\uFEFF");
+    const text = fc.tuple(unit, fc.constantFrom(0, 1, MAX_INSTRUCTIONS / 2 + 1, MAX_INSTRUCTIONS, MAX_INSTRUCTIONS + 1), unit).map(([a, count, b]) => a.repeat(count) + b);
+    fc.assert(
+      fc.property(text, (instructions) => {
+        expect(instructionsProblem(instructions) === undefined).toBe(checkApp({ ...STOCK, instructions }).problems.length === 0);
+      }),
+      { seed: 1227, numRuns: 200 },
+    );
   });
 });
 

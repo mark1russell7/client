@@ -48,7 +48,7 @@ This is a small manifest:
 ## The style and the instructions
 
 - `theme` has an `accent`, a `font` and `corners`. Each value is an id of `THEME_CHOICES`, for example `{ "accent": "green", "corners": "round" }`. A manifest has no color value and no CSS.
-- `instructions` is a text that an agent reads before it changes the app. It has `MAX_INSTRUCTIONS` (4000) characters at most.
+- `instructions` is a text that an agent reads before it changes the app. It has `MAX_INSTRUCTIONS` (4000) characters at most. `instructionsProblem(text)` gives the same check for a text with no manifest, for example the instructions of one person. The procedure `apps.checkInstructions` is its call form.
 
 A host gives each id its custom properties. The type `ThemeTokens` needs an entry for each choice, so a new choice with no tokens does not compile.
 
@@ -320,6 +320,7 @@ The generated manifests have texts with lone surrogates. These texts are valid J
 | `apps.checkNeeds` | `{ needs, saved? }` | `{ ok, least, extra, message? }` |
 | `apps.diff` | `{ before, after }` | `{ ok, changes, problems }`: the pointer of a problem starts with `/before` or `/after` |
 | `apps.applyChanges` | `{ manifest, changes }` | `{ ok, manifest, problems }`: the manifest is `null` when a change does not fit, or when the result is too large. One call takes 1000 changes at most. |
+| `apps.checkInstructions` | `{ text }` | `{ ok, problem }`: the problem of a text of instructions with no manifest, in words, or `null` |
 | `apps.nextSteps` | `{ manifest, workflows? }` | `{ ok, steps, problems }`: two or three steps, each with the words of its button and the ask for an agent |
 
 No procedure of this table writes. `apps.families` reads the registry of the host, and the others read nothing.
@@ -428,7 +429,7 @@ Each call of the store of the engine is a child span `apps.store`, with the name
 
 The counter `apps.check.problems` counts the problems of each code. The counter `apps.artifact.gaps` counts the gaps of each code. The counter `apps.needs.extra` counts the extra needs of each kind.
 
-For `apps.diff`, `apps.applyChanges` and `apps.nextSteps`, the problem code is `manifest` for each problem of a manifest, so one refused manifest can add more than 1. The code is `change` for the problem of the changes.
+For `apps.diff`, `apps.applyChanges` and `apps.nextSteps`, the problem code is `manifest` for each problem of a manifest, so one refused manifest can add more than 1. The code is `change` for the problem of the changes. It is `instructions` for the problem of a text of `apps.checkInstructions`.
 
 No span, point or log record of these procedures holds a value of the manifest or of `artifact.json`. No signal has the id of a workspace or of a caller.
 

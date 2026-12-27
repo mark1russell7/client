@@ -42,6 +42,17 @@ export type AppTheme = { readonly [Part in ThemePart]?: ThemeId<Part> };
 /** The most characters of the instructions of an app. */
 export const MAX_INSTRUCTIONS = 4000;
 
+/**
+ * This function gives the problem of a text of instructions in words, or `undefined` for a good text. It has the rule of the manifest.
+ * A host uses it for instructions with no manifest, for example the text of one person. `checkApp` examines the text of a manifest.
+ */
+export function instructionsProblem(text: unknown): string | undefined {
+  if (typeof text !== "string" || text.trim() === "") return "The instructions are a text that is not empty.";
+  // The limit of the manifest counts characters, and a character can have two units.
+  const size = [...text].length;
+  return size > MAX_INSTRUCTIONS ? `The instructions have ${size} characters, and the limit is ${MAX_INSTRUCTIONS}.` : undefined;
+}
+
 /** The tokens of a host: the custom properties of each choice of each part, by their names. */
 export type ThemeTokens = { readonly [Part in ThemePart]: Readonly<Record<ThemeId<Part>, Readonly<Record<string, string>>>> };
 

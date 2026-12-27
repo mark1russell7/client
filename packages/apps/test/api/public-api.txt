@@ -57,6 +57,8 @@ AppUpgrade: dist/types.d.ts#AppUpgrade
 AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
 AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
+AppsCheckInstructionsInput: dist/module.d.ts#AppsCheckInstructionsInput
+AppsCheckInstructionsOutput: dist/module.d.ts#AppsCheckInstructionsOutput
 AppsCheckNeedsInput: dist/module.d.ts#AppsCheckNeedsInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
 AppsDiffInput: dist/module.d.ts#AppsDiffInput
@@ -109,6 +111,7 @@ appOfArtifact: dist/artifact.d.ts#appOfArtifact
 appOfContext: dist/app-context.d.ts#appOfContext
 appsApplyChanges: dist/module.d.ts#appsApplyChanges
 appsCheck: dist/module.d.ts#appsCheck
+appsCheckInstructions: dist/module.d.ts#appsCheckInstructions
 appsCheckNeeds: dist/module.d.ts#appsCheckNeeds
 appsDescribe: dist/module.d.ts#appsDescribe
 appsDiff: dist/module.d.ts#appsDiff
@@ -126,6 +129,7 @@ extraCount: dist/needs.d.ts#extraCount
 extraNeeds: dist/needs.d.ts#extraNeeds
 extraNeedsText: dist/needs.d.ts#extraNeedsText
 hasExtraNeeds: dist/needs.d.ts#hasExtraNeeds
+instructionsProblem: dist/style.d.ts#instructionsProblem
 leastNeeds: dist/needs.d.ts#leastNeeds
 narrowed: dist/needs.d.ts#narrowed
 nextSteps: dist/next-steps.d.ts#nextSteps
@@ -268,6 +272,8 @@ withoutDropped: dist/engine/links.d.ts#withoutDropped
 AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
 AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
+AppsCheckInstructionsInput: dist/module.d.ts#AppsCheckInstructionsInput
+AppsCheckInstructionsOutput: dist/module.d.ts#AppsCheckInstructionsOutput
 AppsCheckNeedsInput: dist/module.d.ts#AppsCheckNeedsInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
 AppsDiffInput: dist/module.d.ts#AppsDiffInput
@@ -280,6 +286,7 @@ AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
 AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
 appsApplyChanges: dist/module.d.ts#appsApplyChanges
 appsCheck: dist/module.d.ts#appsCheck
+appsCheckInstructions: dist/module.d.ts#appsCheckInstructions
 appsCheckNeeds: dist/module.d.ts#appsCheckNeeds
 appsDescribe: dist/module.d.ts#appsDescribe
 appsDiff: dist/module.d.ts#appsDiff
@@ -309,6 +316,8 @@ narrowed: dist/needs.d.ts#narrowed
 AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
 AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
 AppsCheckInput: dist/module.d.ts#AppsCheckInput
+AppsCheckInstructionsInput: dist/module.d.ts#AppsCheckInstructionsInput
+AppsCheckInstructionsOutput: dist/module.d.ts#AppsCheckInstructionsOutput
 AppsCheckNeedsInput: dist/module.d.ts#AppsCheckNeedsInput
 AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
 AppsDiffInput: dist/module.d.ts#AppsDiffInput
@@ -321,6 +330,7 @@ AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
 AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
 appsApplyChanges: dist/module.d.ts#appsApplyChanges
 appsCheck: dist/module.d.ts#appsCheck
+appsCheckInstructions: dist/module.d.ts#appsCheckInstructions
 appsCheckNeeds: dist/module.d.ts#appsCheckNeeds
 appsDescribe: dist/module.d.ts#appsDescribe
 appsDiff: dist/module.d.ts#appsDiff
@@ -1060,6 +1070,17 @@ export interface AppsCheckInput {
     readonly open?: readonly string[] | undefined;
 }
 
+### dist/module.d.ts#AppsCheckInstructionsInput
+export interface AppsCheckInstructionsInput {
+    readonly text: string;
+}
+
+### dist/module.d.ts#AppsCheckInstructionsOutput
+export interface AppsCheckInstructionsOutput {
+    readonly ok: boolean;
+    readonly problem: string | null;
+}
+
 ### dist/module.d.ts#AppsCheckNeedsInput
 export interface AppsCheckNeedsInput {
     readonly needs: AppNeeds;
@@ -1130,6 +1151,9 @@ export declare function appsApplyChanges(input: AppsApplyChangesInput): Promise<
 
 ### dist/module.d.ts#appsCheck
 export declare function appsCheck(input: AppsCheckInput): Promise<AppCheck>;
+
+### dist/module.d.ts#appsCheckInstructions
+export declare function appsCheckInstructions(input: AppsCheckInstructionsInput): Promise<AppsCheckInstructionsOutput>;
 
 ### dist/module.d.ts#appsCheckNeeds
 export declare function appsCheckNeeds(input: AppsCheckNeedsInput): Promise<NeedsCheck>;
@@ -1335,6 +1359,9 @@ export type ThemePart = keyof typeof THEME_CHOICES;
 export type ThemeTokens = {
     readonly [Part in ThemePart]: Readonly<Record<ThemeId<Part>, Readonly<Record<string, string>>>>;
 };
+
+### dist/style.d.ts#instructionsProblem
+export declare function instructionsProblem(text: unknown): string | undefined;
 
 ### dist/style.d.ts#themeTokens
 export declare function themeTokens(theme: AppTheme | undefined, tokens: ThemeTokens): Readonly<Record<string, string>>;

@@ -9,6 +9,7 @@
  * - `apps.checkNeeds` gives the needs of a proposal of an agent that the saved app does not have, and the least needs.
  * - `apps.diff` gives the typed changes from one manifest to another (the entry `/changes`).
  * - `apps.applyChanges` applies typed changes to a manifest, or gives the problem of the first change that does not fit.
+ * - `apps.checkInstructions` checks a text of instructions that has no manifest.
  * - `apps.nextSteps` gives two or three changes that a person can ask an agent for, with no call of a model.
  *
  * Each procedure writes nothing. `apps.families` reads the registry of the call, and the others read nothing. Each call has a span, a duration and a count of problems, gaps or extra needs.
@@ -36,6 +37,7 @@ import { proceduresOfRights, rightsOfCall, servedFamilies, type ServedFamily } f
 import { APP_CHANGE_LIMIT, APP_LIST_LIMIT, sizeProblem } from "./size.js";
 import { checkNeeds, extraCount, type NeedsCheck } from "./needs.js";
 import { MAX_NEXT_STEPS, nextSteps, type NextStep } from "./next-steps.js";
+import { instructionsProblem } from "./style.js";
 import { countExtraNeeds, countGaps, countProblems, observed } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest, AppNeeds, AppSource } from "./types.js";
 
@@ -213,6 +215,29 @@ const AppsNextStepsOutputSchema = z.object({
     .describe("The next steps, the gaps of the app first"),
   problems: z.array(changeProblem).describe("The problems of the manifest. The pointer starts with /manifest"),
 });
+
+const AppsCheckInstructionsInputSchema = z.object({
+  text: z.string().describe("The text of the instructions"),
+});
+
+const AppsCheckInstructionsOutputSchema = z.object({
+  ok: z.boolean().describe("True when a manifest can have this text as its instructions"),
+  problem: z.string().nullable().describe("The problem of the text in words, or null for a good text"),
+});
+
+/** The input of `apps.checkInstructions`. */
+export interface AppsCheckInstructionsInput {
+  /** The text of the instructions. */
+  readonly text: string;
+}
+
+/** The output of `apps.checkInstructions`. */
+export interface AppsCheckInstructionsOutput {
+  /** This value is true when a manifest can have this text as its instructions. */
+  readonly ok: boolean;
+  /** The problem of the text in words, or `null` for a good text. */
+  readonly problem: string | null;
+}
 
 /** The input of `apps.nextSteps`. */
 export interface AppsNextStepsInput {
@@ -443,6 +468,16 @@ export function appsApplyChanges(input: AppsApplyChangesInput): Promise<AppsAppl
   });
 }
 
+/** The handler of `apps.checkInstructions`. A bad text gives its problem, not an error. */
+export function appsCheckInstructions(input: AppsCheckInstructionsInput): Promise<AppsCheckInstructionsOutput> {
+  return observed("apps.checkInstructions", (note) => {
+    const problem = instructionsProblem(input.text) ?? null;
+    note({ "apps.ok": problem === null, "apps.problem.count": problem === null ? 0 : 1 });
+    countProblems("apps.checkInstructions", problem === null ? [] : ["instructions"]);
+    return { ok: problem === null, problem };
+  });
+}
+
 /** The handler of `apps.nextSteps`. A manifest that `readAppDoc` refuses gives its problems, not an error. */
 export function appsNextSteps(input: AppsNextStepsInput): Promise<AppsNextStepsOutput> {
   return observed("apps.nextSteps", (note) => {
@@ -579,6 +614,21 @@ const appsApplyChangesProcedure = createProcedure()
   .handler(async (input: AppsApplyChangesInput) => (await appsApplyChanges(input)) as unknown as z.infer<typeof AppsApplyChangesOutputSchema>)
   .build();
 
+const appsCheckInstructionsProcedure = createProcedure()
+  .path(["apps", "checkInstructions"])
+  .input(AppsCheckInstructionsInputSchema)
+  .output(AppsCheckInstructionsOutputSchema)
+  .meta({
+    description: "Check a text of instructions that has no manifest, with the rule of the field instructions of app/1",
+    tags: ["apps", "check"],
+    args: ["text"],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: AppsCheckInstructionsInput) => appsCheckInstructions(input))
+  .build();
+
 const appsNextStepsProcedure = createProcedure()
   .path(["apps", "nextSteps"])
   .input(AppsNextStepsInputSchema)
@@ -604,6 +654,7 @@ export const appsModule: ProcedureModule = defineModule("@procedures/apps", [
   appsDiffProcedure,
   appsApplyChangesProcedure,
   appsNextStepsProcedure,
+  appsCheckInstructionsProcedure,
 ]);
 
 export default appsModule;

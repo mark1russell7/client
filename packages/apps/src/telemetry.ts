@@ -27,6 +27,7 @@ export const APPS_DURATION_METRIC = "apps.call.duration";
  * The counter of the problems that the checks find, with the code of each problem as an attribute.
  * `apps.diff`, `apps.applyChanges` and `apps.nextSteps` count each problem of a manifest with the code `manifest`, so one refused manifest can add more than 1.
  * The problem of the changes of `apps.applyChanges` has the code `change`. One call adds 1 at most, because the first problem stops the apply.
+ * The problem of the text of `apps.checkInstructions` has the code `instructions`.
  */
 export const APPS_PROBLEMS_METRIC = "apps.check.problems";
 
