@@ -157,7 +157,7 @@ export const BROKER_DURATION = "messaging.client.operation.duration";
 export const BROKER_ATTRIBUTES = {
   /** The name of the system, for example `nats`. */
   system: "messaging.system",
-  /** The call: `publish`, `last`, `read`, `remove`, `head` or `ring`. */
+  /** The call: `publish`, `last`, `read`, `remove`, `head` or `ring`. On Kafka, `tidy` removes old records. */
   operation: "messaging.operation.name",
   /** The topic of the log: `events`, `consumers`, `letters` or `state`. */
   topic: "messaging.destination.name",
