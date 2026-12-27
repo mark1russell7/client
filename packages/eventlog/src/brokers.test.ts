@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { followEvents, type EventBackend, type EventTypeEntry } from "./index.js";
-import { NATS_PORT, REDIS_PORT, openEventBackend, type OpenEventBackend } from "./brokers.js";
+import { KAFKA_PORT, NATS_PORT, REDIS_PORT, openEventBackend, type OpenEventBackend } from "./brokers.js";
 import { startFakeNats, startFakeRedis } from "../test/fake-brokers.js";
+import { startFakeKafka } from "../test/fake-kafka.js";
 import { SITE, START, doc } from "../test/logs.js";
 import { ENTRY } from "../test/samples.js";
 
@@ -42,6 +43,14 @@ const ADDRESSES: readonly (readonly [string, () => Promise<string>])[] = [
       const server = await startFakeRedis({ settings: { appendonly: "yes", appendfsync: "always" } });
       stops.push(server.close);
       return `redis://127.0.0.1:${String(server.port)}/probe`;
+    },
+  ],
+  [
+    "kafka",
+    async () => {
+      const server = await startFakeKafka({ password: "p@ss" });
+      stops.push(server.close);
+      return `kafka://site:p%40ss@127.0.0.1:${String(server.port)}/probe`;
     },
   ],
 ];
@@ -96,8 +105,8 @@ describe("a bad address", () => {
   });
 
   it("uses the port of the protocol and the host of an IPv6 address", async () => {
-    expect([NATS_PORT, REDIS_PORT]).toEqual([4222, 6379]);
+    expect([NATS_PORT, REDIS_PORT, KAFKA_PORT]).toEqual([4222, 6379, 9092]);
     // Nothing listens on these ports of the tests, or a server of a different protocol answers.
-    for (const address of ["nats://[::1]:9/probe", "redis://[::1]:9/probe"]) await expect(openEventBackend({ address, catalog: CATALOG, now, timeoutMs: 200 })).rejects.toMatchObject({ code: "DISCONNECTED" });
+    for (const address of ["nats://[::1]:9/probe", "redis://[::1]:9/probe", "kafka://[::1]:9/probe"]) await expect(openEventBackend({ address, catalog: CATALOG, now, timeoutMs: 200 })).rejects.toMatchObject({ code: "DISCONNECTED" });
   });
 });
