@@ -278,6 +278,7 @@ commandWords: dist/estimate.d.ts#commandWords
 estimateStarts: dist/estimate.d.ts#estimateStarts
 maskHeredocs: dist/estimate.d.ts#maskHeredocs
 maskQuotes: dist/estimate.d.ts#maskQuotes
+programCalls: dist/estimate.d.ts#programCalls
 
 ## ./leftovers (dist/leftovers.d.ts): names
 
@@ -854,6 +855,9 @@ export declare function maskHeredocs(cmd: string): string;
 
 ### dist/estimate.d.ts#maskQuotes
 export declare function maskQuotes(cmd: string): string;
+
+### dist/estimate.d.ts#programCalls
+export declare function programCalls(cmd: string, program: string): string[][];
 
 ### dist/leftovers.d.ts#ProcessReads
 export interface ProcessReads {

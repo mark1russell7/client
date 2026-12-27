@@ -99,27 +99,27 @@ export function maskQuotes(cmd: string): string {
 /**
  * This function gives the words of a command call from the index `start`, the end of the name of its program.
  * `raw` is the text of `maskHeredocs`, and `masked` is the text of `maskQuotes` for it. A guard finds the program in `masked`.
- * - The words end at an operator, a line end, a comment, a `)` or a backtick. An operator in quotes is text.
- * - The quotes of a word go away, also in the middle of a word. A quote with no end takes the rest of the text.
+ * - The words end at an operator, a line end, a comment, or the end of the substitution that holds the call. An operator in quotes is text.
+ * - The quotes of a word go away, also in the middle of a word. A quote or a substitution with no end takes the rest of the text.
+ * - A substitution among the words is text of its word, with its spaces, quotes and operators: `$(a b)`, `<(a | b)` or backticks.
  * - A backslash stays, and the next character starts no quote and ends no word. A backslash before a line end joins the two lines.
- * - A substitution with no quotes among the words ends them, because its end is a `)` or a backtick.
  */
 export function commandWords(raw: string, masked: string, start: number): string[] {
+  // With an odd count of backticks before the call, the call is inside them, and the next one ends its words.
+  const inTicks = (masked.slice(0, start).replace(/\\[\s\S]/g, "").match(/`/g) ?? []).length % 2 === 1;
   const words: string[] = [];
   let word: string | undefined;
-  let quote: { readonly mark: string; readonly mask: string | undefined } | undefined;
   for (let i = start; i < raw.length; i++) {
     const c = raw[i]!;
-    if (c === "\\" && quote?.mark !== "'" && i + 1 < raw.length) {
+    if (c === "\\" && i + 1 < raw.length) {
+      const pair = joinLines(raw.slice(i, i + 2));
+      if (pair !== "") word = (word ?? "") + pair;
       i++;
-      if (raw[i] !== "\n") word = (word ?? "") + c + raw[i]!;
-    } else if (quote !== undefined) {
-      // A quote inside a substitution has another mask than the quote around the substitution.
-      if (c === quote.mark && masked[i] === quote.mask) quote = undefined;
-      else word += c;
-    } else if (c === '"' || c === "'") {
-      quote = { mark: c, mask: masked[i] };
-      word ??= "";
+    } else if (c === "'" || c === '"' || c === "(" || (c === "`" && !inTicks)) {
+      const end = groupEnd(raw, i);
+      const text = c === "'" || c === '"' ? raw.slice(i + 1, end) : raw.slice(i, end + 1);
+      word = (word ?? "") + (c === "'" ? text : joinLines(text));
+      i = end;
     } else if (isWordsEnd(raw, i) || (c === "#" && word === undefined)) {
       break;
     } else if (/\s/.test(c)) {
@@ -130,12 +130,68 @@ export function commandWords(raw: string, masked: string, start: number): string
   return word === undefined ? words : [...words, word];
 }
 
+/** This function removes each backslash that is before a line end, with the line end. Each other escaped character stays. */
+function joinLines(text: string): string {
+  return text.replace(/\\[\s\S]/g, (pair) => (pair === "\\\n" ? "" : pair));
+}
+
+/** This function gives the index of the end of the quote, the bracket or the backtick at `from`. With no end, it gives the length of the text. */
+function groupEnd(raw: string, from: number): number {
+  const ends: string[] = [];
+  for (let i = from; i < raw.length; i++) {
+    const c = raw[i]!;
+    const top = ends.at(-1);
+    if (c === "\\" && top !== "'") i++;
+    else if (c === top) {
+      ends.pop();
+      if (ends.length === 0) return i;
+    } else if (top === "'") continue;
+    else if (c === "(" && (top !== '"' || raw[i - 1] === "$")) ends.push(")");
+    else if (c === '"' || c === "`" || (c === "'" && top !== '"')) ends.push(c);
+  }
+  return raw.length;
+}
+
 /** This function tells if the character ends the words of a call. The `&` and the `|` of a redirection (`2>&1`, `&>f`, `>|f`) do not. */
 function isWordsEnd(raw: string, i: number): boolean {
   const c = raw[i]!;
   if (c === "&" && raw[i + 1] === ">") return false;
   if ((c === "&" || c === "|") && /[<>]/.test(raw[i - 1] ?? "")) return false;
   return ";&|\n)`".includes(c);
+}
+
+/**
+ * This function gives the words of each call of a program in a bash command, in the order of the text. It starts no program.
+ * The name of the program is a base name. A path before it, a lead word, an assignment and `.exe` do not hide a call.
+ * - A name that is an argument, is in quotes or is in a here-document is no call. So `"git" log` is no call of `git`.
+ * - The name after the end of a substitution reads as a call, because `x=$(a) git log` is one. A guard then sees too many calls, not too few.
+ */
+export function programCalls(cmd: string, program: string): string[][] {
+  const raw = maskHeredocs(cmd);
+  const masked = maskQuotes(raw);
+  const name = nameOf(program);
+  const calls: string[][] = [];
+  // Two joined lines are one command. The length stays.
+  for (const part of masked.replace(/\\[\s\S]/g, (pair) => (pair === "\\\n" ? "  " : pair)).matchAll(/[^;&|\n()`]+/g)) {
+    const words = [...part[0].matchAll(/\S+/g)];
+    const word = words[programIndex(words.map((match) => match[0]))];
+    if (word !== undefined && nameOf(word[0]) === name) calls.push(commandWords(raw, masked, part.index + word.index + word[0].length));
+  }
+  return calls;
+}
+
+/** This function gives the index of the program in the words of a simple command, after the assignments, the lead words and the redirections. */
+function programIndex(words: readonly string[]): number {
+  let k = 0;
+  while (k < words.length) {
+    const w = words[k]!;
+    if (/^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=/.test(w) || LEAD_WORDS.has(w)) k++;
+    // The word `function` goes with the name of the function. The body comes after it.
+    else if (w === "function" || /^\d*[<>]+$/.test(w)) k += 2;
+    else if (/^\d*[<>]/.test(w)) k++;
+    else break;
+  }
+  return k;
 }
 
 /** This function gives the program name of a word: its base name, in lower case, with no .exe. A leading backslash is no alias. */
@@ -167,17 +223,7 @@ export function estimateStarts(cmd: unknown): StartEstimate {
     const stages = list.split("|");
     for (const stage of stages) {
       const words = stage.trim().split(/\s+/).filter((w) => w !== "");
-      let k = 0;
-      // Skip assignments, lead words and redirections with their targets.
-      while (k < words.length) {
-        const w = words[k]!;
-        if (/^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=/.test(w) || LEAD_WORDS.has(w)) k++;
-        // The word `function` goes with the name of the function. The body comes after it.
-        else if (w === "function" || /^\d*[<>]+$/.test(w)) k += 2;
-        else if (/^\d*[<>]/.test(w)) k++;
-        else break;
-      }
-      const first = words[k];
+      const first = words[programIndex(words)];
       if (first === undefined || first === "}" || first.startsWith(")")) continue;
       if (BASH_BUILTINS.has(nameOf(first)) || functions.has(first)) {
         if (stages.length > 1) pipeForks++;

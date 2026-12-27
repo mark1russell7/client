@@ -183,6 +183,30 @@ export const ShellEstimateOutputSchema: z.ZodType<ShellEstimateOutput> = z.loose
 });
 
 // =============================================================================
+// shell.words Types - Read the words of each call of a program in a command text
+// =============================================================================
+
+export const ShellWordsInputSchema: z.ZodObject<{
+  command: z.ZodString;
+  program: z.ZodString;
+}> = z.object({
+  command: z.string().describe("The text of a bash command. It does not run."),
+  program: z.string().min(1).describe("The base name of the program, for example git"),
+});
+
+export type ShellWordsInput = z.infer<typeof ShellWordsInputSchema>;
+
+/** The result of shell.words. */
+export interface ShellWordsOutput {
+  /** The words of each call after the name of the program, in the order of the text. */
+  readonly calls: string[][];
+}
+
+export const ShellWordsOutputSchema: z.ZodType<ShellWordsOutput> = z.looseObject({
+  calls: z.array(z.array(z.string())).describe("The words of each call after the name of the program, in the order of the text"),
+});
+
+// =============================================================================
 // shell.lock.read Types - Read the owner and the state of a lock file
 // =============================================================================
 

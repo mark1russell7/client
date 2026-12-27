@@ -10,6 +10,7 @@
  * - shell.stream - Run command with args and stream each output line
  * - shell.parse - Read a command line into argument lists, with no shell
  * - shell.estimate - Estimate the process starts of a command text
+ * - shell.words - Read the words of each call of a program in a command text
  * - shell.lock.read - Read the owner and the state of a lock file
  *
  * The command helpers (`runCommand`, `streamCommand`, `processes`) are also available without

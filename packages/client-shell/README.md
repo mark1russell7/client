@@ -24,6 +24,7 @@ npm install @procedures/shell
   - [shell.which](#shellwhich)
   - [shell.parse](#shellparse)
   - [shell.estimate](#shellestimate)
+  - [shell.words](#shellwords)
   - [shell.lock.read](#shelllockread)
 - [Lock files](#lock-files)
 - [Use Cases](#use-cases)
@@ -44,6 +45,7 @@ npm install @procedures/shell
 - **shell.stream** - Run a command with arguments, and give each output line while it runs
 - **shell.parse** - Read a command line into argument lists, with no shell
 - **shell.estimate** - Estimate the process starts of a command text
+- **shell.words** - Read the words of each call of a program in a command text
 - **shell.lock.read** - Read the owner and the state of a lock file
 
 This package is the **foundation** for all CLI wrapper packages.
@@ -110,6 +112,14 @@ const raw = maskHeredocs("echo 'git' && git commit -m 'a | b'");
 const masked = maskQuotes(raw);
 const call = /\bgit\b/.exec(masked)!;
 commandWords(raw, masked, call.index + call[0].length); // ["commit", "-m", "a | b"]
+```
+
+`programCalls(text, program)` does these steps for each call of one program. A substitution among the words is text of its word.
+
+```typescript
+import { programCalls } from "@procedures/shell/estimate";
+
+programCalls("git push $(echo origin) --force; git log", "git"); // [["push", "$(echo origin)", "--force"], ["log"]]
 ```
 
 #### The processes that a job left
@@ -310,6 +320,7 @@ console.log(result.stdout);
 | `shell.which` | Find full path to a command |
 | `shell.parse` | Read a command line into argument lists |
 | `shell.estimate` | Estimate the process starts of a command text |
+| `shell.words` | Read the words of each call of a program in a command text |
 | `shell.lock.read` | Read the owner and the state of a lock file |
 
 ---
@@ -457,6 +468,19 @@ await client.exec(["shell", "estimate"], { command: "git log | head -3" });
 ```
 
 A builtin alone starts no process. A loop counts its body one time, and the children of a program do not count. The function `estimateStarts` of `@procedures/shell/estimate` gives the same result without a client.
+
+---
+
+### shell.words
+
+Read the words of each call of one program in the text of a bash command. No program starts.
+
+```typescript
+await client.exec(["shell", "words"], { command: "git log -3 | head", program: "git" });
+// { calls: [["log", "-3"]] }
+```
+
+A name that is an argument or is in quotes is no call. The function `programCalls` of `@procedures/shell/estimate` gives the same calls without a client.
 
 ---
 

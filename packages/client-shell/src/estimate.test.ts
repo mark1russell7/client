@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { BASH_BUILTINS, commandWords, estimateStarts, maskHeredocs, maskQuotes } from "./estimate.js";
+import { BASH_BUILTINS, commandWords, estimateStarts, maskHeredocs, maskQuotes, programCalls } from "./estimate.js";
 
 /** The words of the first call of `program` in a command. The caller finds the call in the masked text. */
 const wordsOf = (cmd: string, program: string): string[] => {
@@ -126,10 +126,42 @@ describe("estimateStarts", () => {
     // The quotes of a substitution inside double quotes are text of the word. A call inside such a substitution has its own quotes.
     ['git commit -m "x $(a "b c") y" -q', ["commit", "-m", 'x $(a "b c") y', "-q"]],
     ['echo "$(git log "a b" \'c;d\') y"', ["log", "a b", "c;d"]],
-    // A quote with no end takes the rest.
+    // A substitution among the words is text of its word, so the words after it stay.
+    ["git push $(echo origin) --force; ls", ["push", "$(echo origin)", "--force"]],
+    ["git log -$((1+2)) --oneline", ["log", "-$((1+2))", "--oneline"]],
+    ["git diff <(a | b) >(c; d) --stat", ["diff", "<(a | b)", ">(c; d)", "--stat"]],
+    ["git push `echo a | b` --force", ["push", "`echo a | b`", "--force"]],
+    ["git push x$(a $(b) \")\" ')' `c )` \\))y -f", ["push", "x$(a $(b) \")\" ')' `c )` \\))y", "-f"]],
+    ['git push "$(a ")" (b) \')\') (" -f', ["push", "$(a \")\" (b) ')') (", "-f"]],
+    // A call inside a substitution can have one too.
+    ['echo "$(git log $(a) -3) y"', ["log", "$(a)", "-3"]],
+    ['echo "`git log $(a) -3` y"', ["log", "$(a)", "-3"]],
+    ["echo \\` `a`; git log `b c` -3", ["log", "`b c`", "-3"]],
+    // Single quotes keep a backslash before a line end.
+    ["git log 'a\\\nb' \"c\\\nd\"", ["log", "a\\\nb", "cd"]],
+    // A quote or a substitution with no end takes the rest.
     ["git log 'a b", ["log", "a b"]],
+    ["git log $(a b", ["log", "$(a b"]],
   ])("gives the words of the call in %j", (cmd, want) => {
     expect(wordsOf(cmd, "git")).toEqual(want);
+  });
+
+  it.each([
+    ["git log -3 | head; git push $(echo origin) --force", [["log", "-3"], ["push", "$(echo origin)", "--force"]]],
+    // A path, .exe, an assignment, a lead word and a redirection do not hide a call.
+    ["X=1 /usr/bin/git a; if ! GIT.EXE b; then 2>f git c; fi; > f git d", [["a"], ["b"], ["c"], ["d"]]],
+    // A call inside a substitution or a subshell is a call.
+    ['echo "$(git a) `git b`"; (git c)', [["a"], ["b"], ["c"]]],
+    ["x=$(a) git log", [["log"]]],
+    // Two joined lines are one command.
+    ["ls \\\n git a", []],
+    ["git a \\\n git b", [["a", "git", "b"]]],
+    // An argument, a longer name, a quoted text and a here-document are no call.
+    ["echo git a; gitk b; echo 'x; git c' # ; git d", []],
+    ["cat <<E\ngit a\nE", []],
+    ["", []],
+  ])("gives each call of git in %j", (cmd, want) => {
+    expect(programCalls(cmd, "git")).toEqual(want);
   });
 
   it("starts no program for a command of a builtin alone", () => {
