@@ -41,6 +41,7 @@ Each query procedure declares the effects `reads: ["network"]`, `writes: []` and
 | `sink.traceShapeRatchet` | `GET /api/trace-shape/ratchet` | The ratchet of each measure of the shape of the traces of each service, over the daily checks of the sink. It also gives the losses. |
 | `sink.profiles` | `GET /api/profiles` | The profiles that start in a window, the newest first. Each profile has its service, its type of values, its counts and the sum of its samples. |
 | `sink.flame` | `GET /api/flame` | The flame graph of the profiles of a window: their samples, merged by the path of functions from the root. |
+| `sink.flameSpans` | `GET /api/flame/spans` | The spans of one function of the flame graph: the spans of its samples, or the spans that ran at the time of its profiles. |
 | `sink.chartEvents` | `GET /api/chart-events` | The events of the time charts of a window, the newest first: the event records of the logs and the notes of persons, with the count of each kind. |
 | `sink.alerts` | `GET /api/alerts` | The alert rules of the sink with the state of each instance, the silences, the contact points and the policy tree. |
 | `sink.serviceGraph` | `GET /api/service-graph` | The services of a window, and the calls between two services. Each edge has its calls, rate, errors, p50 and p95. |
@@ -109,7 +110,15 @@ The rows of `sink.services` also have `lastMs` and `newestMs` when the sink give
 
 The procedure `sink.flame` also takes `type` and `unit`: the type and the unit of the values, each of 1 to 100 characters. The defaults of the sink are `cpu` and `nanoseconds`, the values of the CPU profiles of otel-ts. The answer has `sampleType`, `sampleUnit`, the count of the `profiles` of the window, and the `root` node `(all)`. Each node has its function `name`, its `file`, its `self` and `total` values, and its `children`, the largest total first. A sink older than otel-sink 0.4.12 has no profiles, and its answer is a `404`.
 
-`sink.profiles` and `sink.flame` are not MCP tools of `@procedures/bundle-mcp`.
+The procedure `sink.flameSpans` takes the input of `sink.flame`, and the `name` of a function. `file` is its file. `trace` and `span` keep only the samples of one trace or of one span. The answer has these fields:
+
+- `precision`: `exact` when a sample of the function has the id of its span. Each span of the list ran the function, and `total` has its value.
+- `precision` is `window` when no sample has a span id. The spans of the same service ran at the time of the profiles. `overlapMs` is the shared time, and `total` is null.
+- `linked`: the part of the values with a span id, from 0 to 1. `profiles` is the count of the profiles with the function. `read` is the count that the list reads.
+
+A sink older than otel-sink 0.6.0 gives `SINK_TOO_OLD`.
+
+`sink.profiles`, `sink.flame` and `sink.flameSpans` are not MCP tools of `@procedures/bundle-mcp`.
 
 The procedures `sink.stats`, `sink.metrics`, `sink.slo`, `sink.alerts`, `sink.links`, `sink.traceShapeRatchet`, `sink.coverageFloors` and `sink.retiredServices` take no window.
 
@@ -283,7 +292,11 @@ const registry = createRegistry(createSinkModule({ fetch: createHostFetch({ allo
 
 Each request to the sink is one client span `{method} {url.template}`, for example `POST /api/annotations`. The span is a child of the span of the procedure. It has the attributes `http.request.method`, `url.template`, `server.address`, `server.port` and `http.response.status_code`. A status from `400` or a failed request sets `error.type` and the status `ERROR`.
 
-Each request also gives one value of the histogram `http.client.request.duration`, in seconds, with the same attributes. The span and the metric hold no value of the input and no query string.
+Each request also gives one value of the histogram `http.client.request.duration`, in seconds, with the same attributes.
+
+A failed request gives one log record of severity `WARN` with the body `A request to the sink failed`. It has the attributes of the span and the trace link of the span. A good request gives no record. The record goes to the logger provider that the program registers.
+
+The span, the metric and the log record hold no value of the input and no query string.
 
 The request carries the trace context of the span. It also carries the context keys that `@mark1russell7/otel-ts` sends only to an internal service. Thus the spans of the sink join the trace of the caller.
 

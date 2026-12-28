@@ -4,11 +4,13 @@
  *
  * Each request to the sink is one client span `{method} {url.template}` with the names of the HTTP semantic
  * conventions, and one value of the histogram `http.client.request.duration`. The request carries the trace context
- * of the span, so the spans of the sink join the trace of the caller.
+ * of the span, so the spans of the sink join the trace of the caller. A failed request also gives one log record of
+ * severity WARN, with the trace link of the span.
  */
 
 import { context, metrics, propagation, SpanKind, SpanStatusCode, trace, type Histogram, type MeterProvider } from "@opentelemetry/api";
 import { withInternalCall } from "@mark1russell7/otel-ts/context";
+import { diagnostics } from "@mark1russell7/otel-ts/log";
 import { createHostFetch, httpRequest, httpSettings, isHostNotAllowed } from "@procedures/http";
 import { readSinkAnswer, SINK_ROUTES, sinkRequest, type SinkAnswers, type SinkQuery, type SinkRoute, type SinkWindow } from "./api.js";
 import { DEFAULT_SINK_URL, type SinkWindowInput } from "./types.js";
@@ -91,11 +93,14 @@ export interface SinkExchange {
   readonly headers: Readonly<Record<string, string>>;
 }
 
-/** The name of the tracer and of the meter of this package */
+/** The name of the tracer, the meter and the logger of this package */
 export const SINK_INSTRUMENTATION = "@procedures/sink";
 
 /** The name of the histogram of the duration of each request to the sink, from the HTTP semantic conventions */
 export const SINK_REQUEST_DURATION = "http.client.request.duration";
+
+/** The body of the log record of a failed request to the sink */
+export const SINK_REQUEST_FAILED = "A request to the sink failed";
 
 /** The histogram of each meter provider. A provider of a test or of a new SDK gets its own histogram. */
 const histograms = new WeakMap<MeterProvider, Histogram>();
@@ -125,9 +130,9 @@ function hostOf(url: URL): string {
 
 /**
  * This function sends one request to the sink in a client span, and gives the status and the body text. `fetch` sends
- * the request: a query gives its `SinkFetch`, and a note write gives a function that adds the method and the body. The span and
- * the metric hold the method, the template of the path, the host, the port and the status. They hold no value of the
- * input and no query string. The request carries the trace context and the baggage of the internal calls.
+ * the request: a query gives its `SinkFetch`, and a note write gives a function that adds the method and the body. The span,
+ * the metric and the log record hold the method, the template of the path, the host, the port and the status. They hold no
+ * value of the input and no query string. The request carries the trace context and the baggage of the internal calls.
  *
  * A failure of the request throws an error with the base URL and the reason. A refusal of the host policy keeps its
  * code and its reason.
@@ -176,15 +181,18 @@ export async function sendToSink(
       span.recordException(error instanceof Error ? error : String(error));
       throw error;
     } finally {
-      if (errorType !== undefined) {
-        span.setAttribute("error.type", errorType);
-        span.setStatus({ code: SpanStatusCode.ERROR });
-      }
-      durationHistogram().record((performance.now() - started) / 1000, {
+      const outcome = {
         ...attributes,
         ...(status === undefined ? {} : { "http.response.status_code": status }),
         ...(errorType === undefined ? {} : { "error.type": errorType }),
-      });
+      };
+      if (errorType !== undefined) {
+        span.setAttribute("error.type", errorType);
+        span.setStatus({ code: SpanStatusCode.ERROR });
+        // Each record asks for a new logger, so it goes to the logger provider that the program has at this time.
+        diagnostics(SINK_INSTRUMENTATION).warn(SINK_REQUEST_FAILED, outcome);
+      }
+      durationHistogram().record((performance.now() - started) / 1000, outcome);
       span.end();
     }
   });
