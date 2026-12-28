@@ -1,0 +1,234 @@
+diff --git a/.github/actions/partition-gate-job/action.yml b/.github/actions/partition-gate-job/action.yml
+index 3f6dcf058..050483984 100644
+--- a/.github/actions/partition-gate-job/action.yml
++++ b/.github/actions/partition-gate-job/action.yml
+@@ -1,12 +1,12 @@
+ name: One job of the partition gate row
+-description: This action starts one job of the suite tenant-partition for one case on MongoDB 7 and uploads the records of the job.
++description: This action compares the store of the head with the store of its base commit in one job on MongoDB 7, and uploads the record of the job.
+ 
+ inputs:
+   job:
+     description: The number of the job. A second look has the number 2.
+     required: true
+   case:
+-    description: The case of the job, from bench/partition-limits.ts.
++    description: The case of the job, from PARTITION_GATE_CASES in bench/partition-pairs.ts.
+     required: true
+   artifact:
+     description: The name of the artifact that takes the records.
+@@ -14,6 +14,9 @@ inputs:
+   writes-in-flight:
+     description: The bound of the writes in flight of each writer. An empty value is the default of the store.
+     default: ""
++  base:
++    description: The commit of the store before the change, for example HEAD^1. With an empty value, the job compares the store of this tree with itself.
++    default: ""
+ 
+ runs:
+   using: composite
+@@ -22,7 +25,16 @@ runs:
+     - uses: ./.github/actions/store-gate-tools
+     - shell: bash
+       run: pnpm --filter "@procedures/mongo^..." run build
+-    # The rounds and the cap are the values of the runs of the frozen limits: a job with other values has another spread
++    # The base arm imports the store from the folder base. Its packages are the packages of the head.
++    - name: Write the store before the change
++      if: inputs.base != ''
++      shell: bash
++      env:
++        BASE: ${{ inputs.base }}
++      run: |
++        mkdir packages/client-mongo/base
++        git archive "$BASE" packages/client-mongo/src | tar -x --strip-components=2 -C packages/client-mongo/base
++    # The option --rounds is the count of the rounds of one step. The job takes 12 rounds, and at most 24 rounds on a slow disk.
+     - name: Start the job
+       shell: bash
+       working-directory: packages/client-mongo
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 506ef23a7..6d1d509b3 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -733,7 +733,7 @@ jobs:
+         run: pnpm --filter @procedures/mongo exec vitest run bench/gate-verdict.test.ts
+       - name: Test the verdict of the partitions
+         if: steps.partition.outputs.changed == 'true' || steps.partition.outputs.limits == 'true'
+-        run: pnpm --filter @procedures/mongo exec vitest run bench/partition-limits.test.ts bench/partition-pairs.test.ts
++        run: pnpm --filter @procedures/mongo exec vitest run bench/partition-
+       # A tighter limit and a new model are free. A looser limit needs a new reason in the file.
+       - name: Check the file of limits against its base
+         if: steps.partition.outputs.limits == 'true'
+@@ -891,10 +891,11 @@ jobs:
+           gate: speed
+ 
+   # The gate row of the partition store (roadmap CLI-96). A pull request that changes the source of the
+-  # storage starts one job of 3 rounds for each case at 200 writes a second, with 2 and 4 processes. Each
+-  # job reads against the frozen limit of its CPU model in bench/partition-limits.json, and the rung keeps
+-  # its absolute reading. A case with no read on a model with a limit gets one more job. "No read" is red
+-  # with its own text: it is not a block and not a pass.
++  # storage starts one job for each case at 200 writes a second, with 2 and 4 processes. Each job starts the
++  # store of the head and the store of its base commit in turn, for 12 rounds with a steady disk, and at most
++  # 24 rounds. The limit of the ratio is in bench/partition-limits.json. A case with no read gets one more
++  # runner. After that, "no read" is a warning and not red, because the store does not make a slow disk. The
++  # nightly partition-baseline.yml is red when 7 days gave no read.
+   mongo-partition:
+     name: MongoDB (the partition gate row, ${{ matrix.case }})
+     needs: plan
+@@ -910,15 +911,17 @@ jobs:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++          fetch-depth: 2
+       - uses: ./.github/actions/partition-gate-job
+         with:
++          base: HEAD^1
+           job: "1"
+           case: ${{ matrix.case }}
+           artifact: partition-gate-job-${{ matrix.case }}
+ 
+   # The two ends of the bounds of the writes in flight that the gate row holds, PARTITION_BOUNDS in
+   # bench/partition-limits.ts. The middle, the default bound of 8, is in the jobs before. These jobs have no
+-  # limit of the p99: they read the aborts and the share of the plan against the control of the same job.
++  # limit of the p99: they read the aborts and the share of the plan against the base in the same job.
+   mongo-partition-bounds:
+     name: MongoDB (the partition gate row, ${{ matrix.bound }} writes in flight)
+     needs: [plan, mongo-partition]
+@@ -934,8 +937,10 @@ jobs:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++          fetch-depth: 2
+       - uses: ./.github/actions/partition-gate-job
+         with:
++          base: HEAD^1
+           job: ${{ matrix.bound }}
+           case: 200-p2
+           artifact: partition-gate-bound-${{ matrix.bound }}
+@@ -964,8 +969,7 @@ jobs:
+         id: look
+         working-directory: packages/client-mongo
+         run: |
+-          node --import tsx bench/tenant-partition-report.ts --jobs bench-out --out look-report.json
+-          node --import tsx bench/partition-gate.ts --jobs bench-out --report look-report.json --out look-gate.json --rerun "$GITHUB_OUTPUT" || true
++          node --import tsx bench/partition-gate.ts --jobs bench-out --out look-gate.json --rerun "$GITHUB_OUTPUT" || true
+ 
+   mongo-partition-more:
+     name: MongoDB (the second look of the partition gate row, ${{ matrix.case }})
+@@ -982,8 +986,10 @@ jobs:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++          fetch-depth: 2
+       - uses: ./.github/actions/partition-gate-job
+         with:
++          base: HEAD^1
+           job: "2"
+           case: ${{ matrix.case }}
+           artifact: partition-gate-more-${{ matrix.case }}
+@@ -1019,10 +1025,9 @@ jobs:
+         working-directory: packages/client-mongo
+         run: |
+           status=0
+-          node --import tsx bench/tenant-partition-report.ts --jobs bench-out --out partition-report.json
+-          node --import tsx bench/partition-gate.ts --jobs bench-out --report partition-report.json --bounds bench-bounds --out partition-gate.json || status=$?
+-          { echo '```json'; cat partition-gate.json || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+-          if [ "$status" = 2 ]; then echo "::error title=The partition gate row has no read::$(jq -r .text partition-gate.json)"; fi
++          node --import tsx bench/partition-gate.ts --jobs bench-out --bounds bench-bounds --out partition-gate.json || status=$?
++          { jq -r .text partition-gate.json || true; echo; echo '```json'; cat partition-gate.json || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
++          if [ "$status" = 2 ]; then echo "::error title=The partition gate row has a fault::$(jq -r .text partition-gate.json)"; fi
+           if [ "$status" = 1 ]; then echo "::error title=The partition gate row blocks this change::$(jq -r .text partition-gate.json)"; fi
+           exit "$status"
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+@@ -1032,7 +1037,6 @@ jobs:
+           path: |
+             packages/client-mongo/bench-out/
+             packages/client-mongo/bench-bounds/
+-            packages/client-mongo/partition-report.json
+             packages/client-mongo/partition-gate.json
+           if-no-files-found: warn
+ 
+diff --git a/.github/workflows/partition-baseline.yml b/.github/workflows/partition-baseline.yml
+index e99e4c097..220213afd 100644
+--- a/.github/workflows/partition-baseline.yml
++++ b/.github/workflows/partition-baseline.yml
+@@ -1,11 +1,10 @@
+ name: Partition baseline
+ 
+-# One job of the partition gate row for each case on main, each night. The records grow the baseline of
+-# packages/client-mongo/bench/partition-limits.json: a CPU model gets a limit from 5 jobs. This workflow
+-# changes no limit. The job candidates reads the records of the last 60 runs on main and shows the limit of
+-# each CPU model that has 5 jobs. A person starts bench/partition-candidates.ts with --freeze and commits the file.
+-# A runner has one of about six CPU models by chance, so one job a night needs months for the first limits. A person
+-# can start a run with more jobs for each case: about 40 give each frequent CPU model its 5 jobs.
++# One job of the partition gate row for each case on main, each night. The job compares the store of main with itself,
++# so its records are the noise of the gate. This workflow changes no limit. The job candidates reads the records of the
++# last 60 runs on main and shows the limits that this noise gives. A person starts bench/partition-candidates.ts with
++# --freeze and commits the file. The gate gives a warning when a runner has no steady disk, and it is not red. So this
++# workflow is red when a case has no read in 7 days.
+ on:
+   schedule:
+     - cron: "2 3 * * *"
+@@ -53,7 +52,7 @@ jobs:
+       max-parallel: 3
+       matrix:
+         number: ${{ fromJSON(needs.plan.outputs.numbers) }}
+-        # The cases of PARTITION_GATE_CASES in bench/partition-limits.ts
++        # The cases of PARTITION_GATE_CASES in bench/partition-pairs.ts
+         case: ["200-p2", "200-p4"]
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+@@ -89,14 +88,27 @@ jobs:
+           for run in "$GITHUB_RUN_ID" $(gh run list -R "$GITHUB_REPOSITORY" --workflow partition-baseline.yml --branch main --status completed --limit 60 --json databaseId --jq '.[].databaseId'); do
+             gh run download "$run" -R "$GITHUB_REPOSITORY" --pattern 'partition-baseline-2*' --dir "$RUNNER_TEMP/baseline/$run" || echo "The run $run has no record."
+           done
++      # A job that stopped leaves an artifact with no job, and the scripts refuse such a folder. So this step names it and leaves it out.
+       - name: Show the candidates
+         shell: bash
+         working-directory: packages/client-mongo
+         run: |
+           jobs=()
+-          for folder in "$RUNNER_TEMP"/baseline/*/*/; do jobs+=(--jobs "$folder"); done
+-          node --import tsx bench/partition-candidates.ts "${jobs[@]}" --out "$RUNNER_TEMP/candidates.json" | tee -a "$GITHUB_STEP_SUMMARY"
++          for folder in "$RUNNER_TEMP"/baseline/*/*/; do
++            if compgen -G "$folder"'job-*.json' > /dev/null; then jobs+=(--jobs "$folder"); else echo "The folder $folder has no job."; fi
++          done
++          printf '%s\n' "${jobs[@]}" > "$RUNNER_TEMP/jobs.txt"
++          node --import tsx bench/partition-candidates.ts --records bench/partition-records.json "${jobs[@]}" --out "$RUNNER_TEMP/candidates.json" | tee -a "$GITHUB_STEP_SUMMARY"
++      # Only the nightly has a run each day. A run by hand on a branch says nothing about the last 7 days.
++      - name: Fail when 7 days gave no read
++        if: ${{ !cancelled() && github.event_name == 'schedule' }}
++        shell: bash
++        working-directory: packages/client-mongo
++        run: |
++          mapfile -t jobs < "$RUNNER_TEMP/jobs.txt"
++          node --import tsx bench/partition-awake.ts "${jobs[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        if: ${{ !cancelled() }}
+         with:
+           name: partition-candidates
+           path: ${{ runner.temp }}/candidates.json
+diff --git a/.github/workflows/stream-cost.yml b/.github/workflows/stream-cost.yml
+index 0326d2e81..d2754e1d2 100644
+--- a/.github/workflows/stream-cost.yml
++++ b/.github/workflows/stream-cost.yml
+@@ -285,19 +285,12 @@ jobs:
+           status=0
+           node --import tsx "bench/$SUITE-report.ts" --jobs bench-out --out "$SUITE-report.json" --run "$RUN" $ENFORCE ${DELAY:+--delay "$DELAY"} || status=$?
+           { echo "Prediction: $PREDICTION"; echo '```json'; cat "$SUITE-report.json" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+-          # The candidate limits of the partition gate row for each CPU model (CLI-96). Only a commit changes the frozen file.
+-          if [ "$SUITE" = tenant-partition ]; then
+-            node --import tsx bench/partition-candidates.ts --jobs bench-out --out partition-candidates.json || status=$?
+-            { echo '```json'; cat partition-candidates.json || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+-          fi
+           echo "status=$status" >> "$GITHUB_OUTPUT"
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+         if: ${{ !cancelled() }}
+         with:
+           name: ${{ inputs.suite }}-cost-report
+-          path: |
+-            packages/client-mongo/${{ inputs.suite }}-report.json
+-            packages/client-mongo/partition-candidates.json
++          path: packages/client-mongo/${{ inputs.suite }}-report.json
+           if-no-files-found: warn
+       - name: The verdict
+         env:

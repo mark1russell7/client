@@ -1,4 +1,4 @@
 ---
 ---
 
-The gate row of the partition store of `@procedures/mongo` compares the arm with its control. The rule holds for 2 to 16 writes in flight, and the jobs in CI read the default of 8 until the workflow patch is applied. This change has only bench code and documentation.
+The gate row of the partition store of `@procedures/mongo` compares the store of the head with the store of its base commit, in pairs in the same job. A slow disk of the runner gives a warning and not an error, and the nightly run fails when 7 days gave no read. This change has only bench code and documentation. The jobs in CI use the new rule when the workflow patch in `notes/partition-gate.workflow.patch` is applied.

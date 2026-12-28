@@ -18,9 +18,17 @@ if (values.jobs === undefined || values.out === undefined) throw new RangeError(
 
 const limitsPath = values.limits ?? fileURLToPath(new URL("partition-limits.json", import.meta.url));
 const limits = existsSync(limitsPath) ? (JSON.parse(readFileSync(limitsPath, "utf8")) as PartitionLimitsFile) : null;
-const { jobs } = loadPartitionJobs([values.jobs]);
-const bounds = values.bounds === undefined ? null : loadPartitionJobs([values.bounds]).jobs;
-const gate = partitionGate({ limits, jobs, bounds, sameSource: values["same-source"] });
+/** This function reads the jobs and gives the gate. A folder with no job is a fault of the gate, and not a block of the store. */
+const read = (jobs: string): ReturnType<typeof partitionGate> => {
+  try {
+    const bounds = values.bounds === undefined ? null : loadPartitionJobs([values.bounds]).jobs;
+    return partitionGate({ limits, jobs: loadPartitionJobs([jobs]).jobs, bounds, sameSource: values["same-source"] });
+  } catch (error) {
+    const fault = error instanceof Error ? error.message : String(error);
+    return { outcome: "no read", exitCode: 2, cases: [], faults: [fault], warnings: [], rerun: [], text: `The partition gate row has a fault: ${fault}` };
+  }
+};
+const gate = read(values.jobs);
 
 writeFileSync(values.out, `${JSON.stringify(gate, null, 2)}\n`);
 console.log(gate.text);

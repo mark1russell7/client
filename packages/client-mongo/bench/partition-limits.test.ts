@@ -130,6 +130,13 @@ describe("the programs of the gate", () => {
     expect([absent.status, absent.stdout.includes("The file bench/partition-limits.json is not there")]).toEqual([2, true]);
   });
 
+  it("gives the exit code of a fault, and not of a block, for a folder with no job", () => {
+    writeFileSync(join(folder, "limits.json"), JSON.stringify(limits));
+    const gate = start("partition-gate.ts", ["--jobs", write("empty", []), "--out", join(folder, "gate.json"), "--limits", join(folder, "limits.json")]);
+    expect([gate.status, gate.stdout.includes("has no job of the gate row")]).toEqual([2, true]);
+    expect(JSON.parse(readFileSync(join(folder, "gate.json"), "utf8"))).toMatchObject({ outcome: "no read", exitCode: 2 });
+  });
+
   it("checks a file of limits against the file before it", () => {
     const save = (name: string, file: PartitionLimitsFile): string => (writeFileSync(join(folder, name), JSON.stringify(file)), join(folder, name));
     const before = save("before.json", limits);
