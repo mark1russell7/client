@@ -7,7 +7,7 @@ import { HEALTH, HOST_PROCEDURES } from "../../test/code-samples.js";
 import { STOCK } from "../../test/apps.js";
 import { memoryAppStore, MODEL, testHost, type TestHost } from "../../test/engine.js";
 import type { AppManifest } from "../types.js";
-import { AppScopeRefusal, createAppEngine, narrowedClient, procedureOfFactory, runAppProcedure, type AppCodeHost, type AppProcedureFactory } from "./index.js";
+import { AppCodeError, AppScopeRefusal, createAppEngine, narrowedClient, procedureOfFactory, runAppProcedure, type AppCodeHost, type AppProcedureFactory } from "./index.js";
 
 /** The app with a write: `health.reset` removes a workflow. */
 const APP: AppManifest = {
@@ -134,13 +134,39 @@ describe("the calls of the code of an app", () => {
     await expect(host.call("call", { ...read, input: {} })).rejects.toThrow("the handler failed");
   });
 
-  it("gives an error of the module of the app, and an error for a factory with no procedure", async () => {
+  it("refuses bad code with the words for its author, and gives a failure of the host as an error with no words", async () => {
     const lost = hostOf(() => Promise.reject(new Error("no such file")), { load: true });
-    await expect(lost.call("call", read)).rejects.toMatchObject({ code: "STORE_FAILED" });
+    await expect(lost.call("call", read)).rejects.toMatchObject({ code: "STORE_FAILED", message: expect.not.stringContaining("no such file") });
+    const bad = hostOf(() => Promise.reject(new AppCodeError("The module parts/health.ts imports node:fs.")), { load: true });
+    expect(await bad.call("call", read)).toEqual({ ok: false, code: "INVALID", problems: [{ pointer: "/operation", message: "The module parts/health.ts imports node:fs." }] });
     for (const made of [undefined, {}]) {
       const empty = hostOf(() => (() => made) as unknown as AppProcedureFactory, { load: true });
-      await expect(empty.call("call", read)).rejects.toThrow("gives no procedure");
+      expect(await empty.call("call", read)).toMatchObject({ ok: false, code: "INVALID", problems: [{ pointer: "/operation", message: expect.stringContaining("gives no procedure") }] });
     }
+  });
+
+  it("stops a handler that passes its time budget: the signal aborts, and its client sends no more calls", async () => {
+    for (const [operation, input, retryable] of [["call", read, true], ["callWrite", reset, false]] as const) {
+      let go = (): void => undefined;
+      let later: Promise<unknown> | undefined;
+      let signal: AbortSignal | undefined;
+      const host = hostOf(
+        async (_input: unknown, ctx: ProcedureContext) => {
+          signal = ctx.signal;
+          await new Promise<void>((resolve) => (go = resolve));
+          later = ctx.client.call(["workflows", "list"], {});
+          return later;
+        },
+        { more: { codeBudgetMs: 20 } },
+      );
+      await expect(host.call(operation, { ...input, input: {} })).rejects.toMatchObject({ code: "CODE_TIMEOUT", retryable });
+      expect(signal?.aborted).toBe(true);
+      go();
+      await vi.waitFor(() => expect(later).toBeDefined());
+      await expect(later).rejects.toMatchObject({ code: "CODE_TIMEOUT" });
+      expect(host.seen).toEqual([]);
+    }
+    for (const codeBudgetMs of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) expect(() => hostOf(() => 1, { more: { codeBudgetMs } })).toThrow("codeBudgetMs");
   });
 
   it("sets the path of the procedure, so an app does not take the path of a different one", async () => {

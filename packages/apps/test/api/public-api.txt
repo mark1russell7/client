@@ -201,8 +201,10 @@ type AppBookmark: dist/engine/store.d.ts#AppBookmark
 AppCallContext: dist/engine/scope.d.ts#AppCallContext
 AppCallOperation: dist/engine/engine.d.ts#AppCallOperation
 AppCard: dist/engine/publish.d.ts#AppCard
+AppCodeError: dist/engine/errors.d.ts#AppCodeError
 AppCodeHost: dist/engine/scope.d.ts#AppCodeHost
 AppCodePlace: dist/engine/scope.d.ts#AppCodePlace
+AppCodeTimeout: dist/engine/errors.d.ts#AppCodeTimeout
 AppEngine: dist/engine/engine.d.ts#AppEngine
 AppFactsPlace: dist/engine/engine.d.ts#AppFactsPlace
 AppFile: dist/engine/carry.d.ts#AppFile
@@ -276,6 +278,7 @@ AppsSaveAnswer: dist/engine/engine.d.ts#AppsSaveAnswer
 AppsSaveInput: dist/engine/engine.d.ts#AppsSaveInput
 AppsUnpublishAnswer: dist/engine/engine.d.ts#AppsUnpublishAnswer
 AppsUnpublishInput: dist/engine/engine.d.ts#AppsUnpublishInput
+CODE_BUDGET_MS: dist/engine/engine.d.ts#CODE_BUDGET_MS
 CardInput: dist/engine/publish.d.ts#CardInput
 MAX_APP_TEXT: dist/engine/carry.d.ts#MAX_APP_TEXT
 MAX_BOOKMARK: dist/engine/engine.d.ts#MAX_BOOKMARK
@@ -807,6 +810,7 @@ export interface AppsHostOptions {
     readonly code?: AppCodeHost | undefined;
     readonly removedDays?: number | undefined;
     readonly storeBudgetMs?: number | undefined;
+    readonly codeBudgetMs?: number | undefined;
     readonly storeClock?: BudgetClock | undefined;
     readonly clock?: (() => number) | undefined;
 }
@@ -956,6 +960,9 @@ export interface AppsUnpublishInput extends AppPlace {
     readonly version: number;
 }
 
+### dist/engine/engine.d.ts#CODE_BUDGET_MS
+export declare const CODE_BUDGET_MS = 30000;
+
 ### dist/engine/engine.d.ts#MAX_BOOKMARK
 export declare const MAX_BOOKMARK = 80;
 
@@ -979,6 +986,21 @@ export interface RemovedApp {
 
 ### dist/engine/engine.d.ts#createAppEngine
 export declare function createAppEngine(options: AppsHostOptions): AppEngine;
+
+### dist/engine/errors.d.ts#AppCodeError
+export declare class AppCodeError extends Error {
+    readonly name = "AppCodeError";
+    readonly code = "BAD_CODE";
+    readonly retryable = false;
+}
+
+### dist/engine/errors.d.ts#AppCodeTimeout
+export declare class AppCodeTimeout extends Error {
+    readonly name = "AppCodeTimeout";
+    readonly code = "CODE_TIMEOUT";
+    readonly retryable: boolean;
+    constructor(writes: boolean);
+}
 
 ### dist/engine/errors.d.ts#AppStoreCallError
 export declare class AppStoreCallError extends Error {
@@ -1328,7 +1350,7 @@ export interface AppSdk {
 }
 
 ### dist/engine/scope.d.ts#narrowedClient
-export declare function narrowedClient(client: ProcedureContext["client"], scope: AppScope, refused?: (refusal: AppScopeRefusal) => void): ProcedureContext["client"];
+export declare function narrowedClient(client: ProcedureContext["client"], scope: AppScope, refused?: (refusal: AppScopeRefusal) => void, signal?: ProcedureContext["signal"]): ProcedureContext["client"];
 
 ### dist/engine/scope.d.ts#procedureOfFactory
 export declare function procedureOfFactory(factory: AppProcedureFactory): AnyProcedure;

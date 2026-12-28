@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { READING_LIST, STOCK } from "../../test/apps.js";
 import type { AppManifest } from "../types.js";
-import { partsOfApp, placeProblems, viewShapesOf, type AppLinkPart, type AppWorkspaceFacts } from "./parts.js";
+import { APP_PART_KINDS, NO_PARTS, partsOfApp, placeProblems, viewShapesOf, type AppLinkPart, type AppWorkspaceFacts } from "./parts.js";
 
 /** An app with each kind of part: two workflows, a page, a need of another app and an upgrade of its table. */
 const FULL: AppManifest = {
@@ -23,6 +23,11 @@ const facts = (tables: readonly string[], link: AppWorkspaceFacts["link"] = href
 });
 
 describe("the parts of an app", () => {
+  it("has the same kinds in the list, in the parts of an app and in the parts of an app that nobody can read", () => {
+    expect(Object.keys(partsOfApp(FULL, facts([])))).toEqual(APP_PART_KINDS);
+    expect(Object.entries(NO_PARTS)).toEqual(APP_PART_KINDS.map((kind) => [kind, []]));
+  });
+
   it("gives each part with its address, its words and its pointers", () => {
     expect(partsOfApp(FULL, facts(["books"]))).toEqual({
       tables: [{ name: "books", href: "/table/books", pointers: ["/shapes/0", "/lifecycle/upgrades/0"] }],

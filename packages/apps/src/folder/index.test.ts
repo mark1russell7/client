@@ -3,10 +3,24 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HOST_PROCEDURES } from "../../test/code-samples.js";
 import type { AppOwnProcedure } from "../types.js";
 import { folderAppCode, runtimeImportsOf } from "./index.js";
+
+/** This function runs after each read of a file, so a test can change the file before the module runs. */
+const afterRead = vi.hoisted(() => vi.fn());
+vi.mock("node:fs/promises", async (original) => {
+  const real = await original<typeof import("node:fs/promises")>();
+  return {
+    ...real,
+    readFile: async (...input: Parameters<typeof real.readFile>) => {
+      const text = await real.readFile(...input);
+      afterRead();
+      return text;
+    },
+  };
+});
 
 const root = mkdtempSync(join(tmpdir(), "apps-folder-"));
 const parts = join(root, "health", "parts");
@@ -70,9 +84,27 @@ describe("folderAppCode", () => {
   });
 
   it("refuses a file that is not there, and an export that is not a function", async () => {
-    await expect(code.load(place, part)).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(code.load(place, part)).rejects.toMatchObject({ code: "BAD_CODE", retryable: false, message: "The app has no file parts/health.ts." });
     write("export const health = 3;\n");
     await expect(code.load(place, part)).rejects.toThrow("The module parts/health.ts has no function health.");
     await expect(code.load(place, { ...part, export: "other" })).rejects.toThrow("has no function other");
+    write("export const health = (: number) => 1;\n");
+    await expect(code.load(place, part)).rejects.toMatchObject({ code: "BAD_CODE", message: "The module parts/health.ts does not load (SyntaxError)." });
+    write("throw new RangeError(process.cwd());\n");
+    await expect(code.load(place, part)).rejects.toMatchObject({ code: "BAD_CODE", message: "The module parts/health.ts does not load (RangeError)." });
+  });
+
+  it("gives a failure of the host as it is, and not as a fault of the app", async () => {
+    const lost = folderAppCode({ open: HOST_PROCEDURES, folderOf: () => join(root, "no-folder") });
+    await expect(lost.load(place, part)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("runs the text that it checked, also when the file changes after the read", async () => {
+    write('export const health = () => "checked";\n');
+    afterRead.mockImplementationOnce(() => write('import "node:fs";\nexport const health = () => "not checked";\n'));
+    const factory = await code.load(place, part);
+    expect(factory({} as never)).toBe("checked");
+    expect(afterRead).toHaveBeenCalled();
+    await expect(code.load(place, part)).rejects.toThrow("imports node:fs");
   });
 });

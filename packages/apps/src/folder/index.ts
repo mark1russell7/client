@@ -6,17 +6,20 @@
  *
  * - A module stays in its folder. The test is on the real paths, because a link in the folder can point out of it.
  * - A module imports only types. The SDK gives it the rest, so the client of the scope is the one documented way to the platform.
- * - A changed file loads again: the hash of its bytes is in the address of the import. Node.js keeps each loaded version.
+ * - The text that the check reads is the text that runs. The import has the text in its address and does not read the file again.
+ *   Thus a changed file loads again, and Node.js keeps each loaded version.
+ * - A fault of the module is an `AppCodeError`, so the caller sees what the author must repair. No message has a path of the host.
  *
- * The module of an app is a `.ts` file, so the host needs the type stripping of Node.js (22.18 or later).
+ * The module of an app is a `.ts` file. The host needs `stripTypeScriptTypes` of Node.js (22.13 or later). An older Node.js
+ * does not load this entry. Node.js can print one warning that the function is experimental.
  */
 
-import { createHash } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
+import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { parse } from "es-module-lexer";
 import { isInside } from "@mark1russell7/files";
+import { AppCodeError } from "../engine/errors.js";
 import type { AppCodeHost, AppCodePlace, AppProcedureFactory } from "../engine/scope.js";
 
 /** The settings of `folderAppCode`. */
@@ -36,6 +39,32 @@ export function runtimeImportsOf(source: string): string[] {
   });
 }
 
+/** This function tells if a path has no file. */
+const isAbsent = (error: unknown): boolean => ["ENOENT", "ENOTDIR", "EISDIR"].includes(String((error as { readonly code?: unknown } | null)?.code));
+
+/** This function gives the text of a module of an app. A link in the folder can point out of it, so the test is on the real paths. */
+async function sourceOf(folder: string, module: string): Promise<string> {
+  try {
+    const file = await realpath(join(folder, module));
+    if (!isInside(folder, file)) throw new AppCodeError(`The module ${module} is not in the folder of the app.`);
+    return await readFile(file, "utf8");
+  } catch (error) {
+    throw isAbsent(error) ? new AppCodeError(`The app has no file ${module}.`, { cause: error }) : error;
+  }
+}
+
+/** This function runs a module from its text and gives its exports. */
+async function exportsOf(module: string, source: string): Promise<Readonly<Record<string, unknown>>> {
+  let imports: readonly string[];
+  try {
+    imports = runtimeImportsOf(source);
+    if (imports.length === 0) return (await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source, { sourceUrl: module })).toString("base64")}`)) as Readonly<Record<string, unknown>>;
+  } catch (error) {
+    throw new AppCodeError(`The module ${module} does not load (${error instanceof Error ? error.name : typeof error}).`, { cause: error });
+  }
+  throw new AppCodeError(`The module ${module} imports ${imports.join(", ")}. A handler module imports only types: the SDK gives it the rest.`);
+}
+
 /**
  * This function gives the host of the code of the folder apps.
  *
@@ -46,17 +75,9 @@ export function runtimeImportsOf(source: string): string[] {
 export function folderAppCode({ open, folderOf }: FolderAppCodeOptions): AppCodeHost {
   return {
     open,
-    load: async (place, part) => {
-      const folder = await realpath(await folderOf(place));
-      const file = await realpath(join(folder, part.module));
-      if (!isInside(folder, file)) throw new Error(`The module ${part.module} is not in the folder of the app.`);
-      const source = await readFile(file, "utf8");
-      const imports = runtimeImportsOf(source);
-      if (imports.length > 0) throw new Error(`The module ${part.module} imports ${imports.join(", ")}. A handler module imports only types: the SDK gives it the rest.`);
-      const hash = createHash("sha256").update(source).digest("hex");
-      const module = (await import(/* @vite-ignore */ `${pathToFileURL(file).href}?v=${hash}`)) as Readonly<Record<string, unknown>>;
-      const factory = module[part.export];
-      if (typeof factory !== "function") throw new Error(`The module ${part.module} has no function ${part.export}.`);
+    load: async (place, { module, export: name }) => {
+      const factory = (await exportsOf(module, await sourceOf(await realpath(await folderOf(place)), module)))[name];
+      if (typeof factory !== "function") throw new AppCodeError(`The module ${module} has no function ${name}.`);
       return factory as AppProcedureFactory;
     },
   };

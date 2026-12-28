@@ -1,5 +1,5 @@
 /**
- * The errors of the store of the apps. The module imports nothing, so the telemetry reads the codes with no import cycle.
+ * The errors of the store of the apps and of the code of an app. The module imports nothing, so the telemetry reads the codes with no import cycle.
  */
 
 /**
@@ -13,6 +13,32 @@ export class AppStoreError extends Error {
   override readonly name = "AppStoreError";
   /** The code of the error. */
   readonly code = "BAD_STORE";
+}
+
+/**
+ * The error of the code of an app that a host cannot run, for example a module that imports code. The function `load` of a
+ * host throws it for a fault that the author of the app must repair. The engine then refuses the call with the message, so
+ * the message holds no path of the host.
+ */
+export class AppCodeError extends Error {
+  override readonly name = "AppCodeError";
+  /** The code of the error. */
+  readonly code = "BAD_CODE";
+  /** The same call fails again until the author repairs the code. */
+  readonly retryable = false;
+}
+
+/** The error of an own procedure of an app that gave no answer in its time budget. The message holds no name of the app. */
+export class AppCodeTimeout extends Error {
+  override readonly name = "AppCodeTimeout";
+  /** The code of the error. */
+  readonly code = "CODE_TIMEOUT";
+  /** True for an operation that writes nothing. An operation that writes can have done a part of its writes. */
+  readonly retryable: boolean;
+  constructor(writes: boolean) {
+    super(`The code of the app gave no answer in its time budget${writes ? ". It is not known which writes it did: read the records again" : ""}`);
+    this.retryable = !writes;
+  }
 }
 
 /** The words of a failed call of the store, for each code. */

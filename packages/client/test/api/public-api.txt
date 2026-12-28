@@ -4585,7 +4585,7 @@ export declare function createProcedureTelemetry<Outcome extends string = string
 export declare function errorTypeOf(error: unknown): string;
 
 ### dist/observed/index.d.ts#withinBudget
-export declare function withinBudget<T>(run: () => T | Promise<T>, budgetMs: number, late: () => Error, clock?: BudgetClock): Promise<T>;
+export declare function withinBudget<T>(run: (signal: AbortSignal) => T | Promise<T>, budgetMs: number, late: () => Error, clock?: BudgetClock, outer?: AbortSignal): Promise<T>;
 
 ### dist/procedures/caller.d.ts#Caller
 export interface Caller {

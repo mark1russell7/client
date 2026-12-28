@@ -15,7 +15,7 @@ import { pointerText } from "@mark1russell7/optional/schema";
 import { subjectOf as accessSubjectOf, type AccessSubject } from "@procedures/access";
 import { canIn, workspaceById, type WorkspaceModel, type WorkspaceSubject } from "@procedures/access/workspaces";
 import { InvocationError, pathToKey, type Principal } from "@procedures/client";
-import type { BudgetClock } from "@procedures/client/observed";
+import { withinBudget, type BudgetClock } from "@procedures/client/observed";
 import { APP_CHANGES, appChangeText, applyAppChanges, diffApps, emptyApp, readAppChange, readAppDoc, type AppChange } from "../changes.js";
 import { asApp } from "../app-context.js";
 import { checkApp } from "../check.js";
@@ -30,9 +30,9 @@ import { anchored, withoutDropped } from "./links.js";
 import { placeProblems, type AppWorkspaceFacts } from "./parts.js";
 import { previewOfApp, type AppPreview, type AppPreviewAt } from "./preview.js";
 import { cardOf, needKeys, newNeeds, unnamedNeeds, type AppCard, type NeedKey } from "./publish.js";
-import { AppStoreError } from "./errors.js";
+import { AppCodeError, AppCodeTimeout, AppStoreCallError, AppStoreError } from "./errors.js";
 import { roleViewOf } from "./role-view.js";
-import { APP_CODE_PATH, AppScopeRefusal, procedureOfFactory, runAppProcedure, type AppCallContext, type AppCodeHost } from "./scope.js";
+import { APP_CODE_PATH, AppScopeRefusal, procedureOfFactory, runAppProcedure, type AppCallContext, type AppCodeHost, type AppScope } from "./scope.js";
 import { guardedStore, storeBudget, storedApp, storedApps, storedHistory, storedProposals, storeGuard, type AppBookmark, type AppRecord, type AppStore } from "./store.js";
 
 /** The most open proposals of one app. */
@@ -43,6 +43,9 @@ export const REMOVED_DAYS = 60;
 
 /** The most characters of the bookmark of a version. */
 export const MAX_BOOKMARK = 80;
+
+/** The time budget of an own procedure of an app in milliseconds, when the host gives no number. */
+export const CODE_BUDGET_MS = 30_000;
 
 /** The times that the engine does a write again after a lost race. */
 const WRITE_TRIES = 3;
@@ -72,7 +75,12 @@ export interface AppsHostOptions {
   readonly removedDays?: number | undefined;
   /** The time budget of each call of the store and of the host, in milliseconds. The default is 5000. */
   readonly storeBudgetMs?: number | undefined;
-  /** The timer of the time budget. The default is the timer of the platform. */
+  /**
+   * The time budget of an own procedure of an app, in milliseconds. The default is 30000. After it the caller gets an
+   * `AppCodeTimeout`, the signal of the handler aborts, and the client of the handler sends no more calls.
+   */
+  readonly codeBudgetMs?: number | undefined;
+  /** The timer of the time budgets. The default is the timer of the platform. */
   readonly storeClock?: BudgetClock | undefined;
   /** The time in milliseconds. The default is `Date.now`. */
   readonly clock?: (() => number) | undefined;
@@ -589,11 +597,12 @@ const byName = (a: { readonly name: string }, b: { readonly name: string }): num
  * await engine.save({ workspace: "garden", manifest }, principal);
  * ```
  *
- * @throws RangeError when the time budget or the days of a removed app are not positive finite numbers. A name in `code.open` that no family has gives the same error.
+ * @throws RangeError when a time budget or the days of a removed app are not positive finite numbers. A name in `code.open` that no family has gives the same error.
  */
 export function createAppEngine(options: AppsHostOptions): AppEngine {
-  const { workspaces, folders, check, facts, code, clock = Date.now, removedDays = REMOVED_DAYS } = options;
+  const { workspaces, folders, check, facts, code, codeBudgetMs = CODE_BUDGET_MS, clock = Date.now, removedDays = REMOVED_DAYS } = options;
   if (!Number.isFinite(removedDays) || removedDays <= 0) throw new RangeError(`The days removedDays must be a positive finite number, found ${String(removedDays)}`);
+  if (!Number.isFinite(codeBudgetMs) || codeBudgetMs <= 0) throw new RangeError(`The time budget codeBudgetMs must be a positive finite number, found ${String(codeBudgetMs)}`);
   // A name in `open` that no family has is a fault of the host, so it shows at the start and not at the first call
   if (code !== undefined) rightsOfHost({ open: code.open });
   const guard = storeGuard(storeBudget(options.storeBudgetMs), options.storeClock);
@@ -1007,11 +1016,16 @@ export function createAppEngine(options: AppsHostOptions): AppEngine {
       const rights = manifest.needs.rights ?? [];
       return asApp(name, () =>
         observedCode(writes, async (): Promise<AppsCallAnswer | AppRefusal> => {
-          const factory = await guard("code", () => code.load({ workspace, name }, part));
+          const scope: AppScope = { workspace, rights: writes ? rights : readRights(rights), calls: part.calls, open: code.open };
           try {
-            const output = await runAppProcedure(procedureOfFactory(factory), input, { workspace, rights: writes ? rights : readRights(rights), calls: part.calls, open: code.open }, { ...context, ...(principal === undefined ? {} : { principal }) });
+            const factory = await guard("code", () => code.load({ workspace, name }, part));
+            const run = (signal: AppCallContext["signal"]): Promise<unknown> => runAppProcedure(procedureOfFactory(factory), input, scope, { ...context, ...(signal === undefined ? {} : { signal }), ...(principal === undefined ? {} : { principal }) });
+            const output = await withinBudget(run, codeBudgetMs, () => new AppCodeTimeout(writes), options.storeClock, context.signal);
             return { ok: true, output };
           } catch (error) {
+            // The author of the app must see what is wrong with the code. The guard of the load has that error as the cause
+            const fault = error instanceof AppStoreCallError ? error.cause : error;
+            if (fault instanceof AppCodeError) return refuse("INVALID", "/operation", fault.message);
             if (error instanceof AppScopeRefusal) return refuse("FORBIDDEN", "/operation", error.message);
             // A call that the code makes can give the same error, so the path tells whose input is bad
             if (error instanceof InvocationError && error.code === "VALIDATION_ERROR" && pathToKey(error.path) === pathToKey(APP_CODE_PATH)) return refuse("INVALID", "/input", error.message);

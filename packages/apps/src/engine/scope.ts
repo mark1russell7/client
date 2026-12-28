@@ -17,6 +17,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { createEventBus, createProcedure, invokeProcedure, outputValue, pathToKey, ProcedureRegistry, zodAdapter, type AnyProcedure, type NestedCallOptions, type ProcedureContext, type ProcedurePath } from "@procedures/client";
 import { refusalOfCall } from "../families.js";
 import type { AppOwnProcedure } from "../types.js";
+import { AppCodeError } from "./errors.js";
 
 /** The SDK that the factory of a handler gets. */
 export interface AppSdk {
@@ -46,7 +47,10 @@ export interface AppCodePlace {
 export interface AppCodeHost {
   /** The names of the procedures of the platform that the host opens to the code of an app. The input of each one names its workspace. */
   readonly open: ReadonlySet<string>;
-  /** This function gives the factory of an own procedure of an app. It throws when the module does not load. */
+  /**
+   * This function gives the factory of an own procedure of an app. An `AppCodeError` tells the caller what is wrong with the code.
+   * Each other error is a failure of the host, and the caller does not get its words.
+   */
   readonly load: (place: AppCodePlace, part: AppOwnProcedure) => AppProcedureFactory | Promise<AppProcedureFactory>;
 }
 
@@ -97,8 +101,9 @@ function admit({ workspace, rights, calls, open }: AppScope, path: ProcedurePath
  * @param client - The client of the caller.
  * @param scope - The scope of the call.
  * @param refused - A function that gets each refusal, also a refusal that the handler catches.
+ * @param signal - The signal of the call. After its abort the client sends no call, so a handler that goes on writes nothing more.
  */
-export function narrowedClient(client: ProcedureContext["client"], scope: AppScope, refused: (refusal: AppScopeRefusal) => void = () => undefined): ProcedureContext["client"] {
+export function narrowedClient(client: ProcedureContext["client"], scope: AppScope, refused: (refusal: AppScopeRefusal) => void = () => undefined, signal?: ProcedureContext["signal"]): ProcedureContext["client"] {
   return {
     call: async <TInput, TOutput>(path: ProcedurePath, input: TInput, options?: NestedCallOptions): Promise<TOutput> => {
       const admitted = admit(scope, path, input);
@@ -106,15 +111,16 @@ export function narrowedClient(client: ProcedureContext["client"], scope: AppSco
         refused(admitted);
         throw admitted;
       }
+      signal?.throwIfAborted();
       return client.call<unknown, TOutput>(path, admitted, options);
     },
   };
 }
 
-/** This function gives the procedure of a factory at `APP_CODE_PATH`. A factory that gives no procedure is an error of the app. */
+/** This function gives the procedure of a factory at `APP_CODE_PATH`. A factory that gives no procedure is an `AppCodeError`. */
 export function procedureOfFactory(factory: AppProcedureFactory): AnyProcedure {
   const procedure = factory({ procedure: () => createProcedure().path([...APP_CODE_PATH]), z, zodAdapter }) as AnyProcedure | undefined;
-  if (typeof procedure?.handler !== "function") throw new TypeError("The factory of the app gives no procedure with a handler.");
+  if (typeof procedure?.handler !== "function") throw new AppCodeError("The factory of the app gives no procedure with a handler.");
   return procedure;
 }
 
@@ -123,7 +129,7 @@ export async function runAppProcedure(procedure: AnyProcedure, input: unknown, s
   let refusal: AppScopeRefusal | undefined;
   try {
     const output = await invokeProcedure(procedure, input, {
-      client: narrowedClient(client, scope, (one) => (refusal ??= one)),
+      client: narrowedClient(client, scope, (one) => (refusal ??= one), signal),
       // The handler gets an empty registry and a bus of its own, not those of the host
       registry: new ProcedureRegistry(),
       bus: createEventBus(),

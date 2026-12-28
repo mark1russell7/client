@@ -373,7 +373,8 @@ createRegistry(createAppsModule({ store, workspaces: () => loadWorkspaces() }));
 | `facts` | The facts of a workspace for the preview: its tables, its workflows and the addresses of the parts. The default is a workspace with no table. |
 | `code` | The host of the code of the folder apps. With none, `apps.call` and `apps.callWrite` refuse each call. |
 | `removedDays` | The days that a removed app stays. The default is 60. |
-| `storeBudgetMs`, `storeClock` | The time budget of each call of the store and of the host, and its timer. The default is 5000 milliseconds. |
+| `storeBudgetMs`, `storeClock` | The time budget of each call of the store and of the host, and the timer of the budgets. The default is 5000 milliseconds. |
+| `codeBudgetMs` | The time budget of a procedure of an app. The default is 30000 milliseconds. |
 | `clock` | The time in milliseconds. |
 
 ### The rules
@@ -410,7 +411,7 @@ A refusal is an answer, not an error. It has `ok: false`, a code and problems wi
 
 ### The code of a folder app
 
-A folder app can have [procedures of its own](#the-code-parts). `apps.call` and `apps.callWrite` run them when the host gives `code`. The entry `@procedures/apps/folder` makes this setting from the files of a host, on Node.js 22.18 or later:
+A folder app can have [procedures of its own](#the-code-parts). `apps.call` and `apps.callWrite` run them when the host gives `code`. The entry `@procedures/apps/folder` makes this setting from the files of a host, on Node.js 22.13 or later:
 
 ```ts
 import { join } from "node:path";
@@ -423,7 +424,9 @@ createAppsModule({ store, workspaces, folders, code });
 - The export of the module is a factory. It gets `{ procedure, z, zodAdapter }`, and gives a procedure with an input, an output and a handler.
 - `ctx.client` of the handler sends a call only when the needs have its right, the manifest names it, and `open` has it.
 - A call stays in the workspace of the app, and it goes through the client of the caller. One refused call refuses the whole call.
-- A module imports only types, and it stays in its folder. A changed file loads again.
+- A module imports only types, and it stays in its folder. The text that passes this check is the text that runs. A changed file loads again.
+- Code that the host cannot run gives the refusal `INVALID`, with the words that its author needs. A failure of the host itself gives `STORE_FAILED` with no such words.
+- A procedure of an app has a time budget of 30 seconds (`codeBudgetMs`). After it the caller gets the error `CODE_TIMEOUT`, and the client of the code sends no more calls.
 - Under a capability, `@procedures/client` refuses a handler that declares no effects in its `meta`.
 
 The handler runs in the process of the host. The scope is not a sandbox, so a person must review the files of a folder app.
