@@ -16,6 +16,10 @@
  * - A negative number is a value, not a flag. `--` ends the flags.
  * - The positional fields take the arguments in order. A last array field takes the rest.
  *   An argument that no field takes is an error.
+ * - With `defaultCommand`, a command line that names no command starts that command. All its words
+ *   are then flags and arguments of the command. In a program with only that command, no word names
+ *   a command.
+ * - `meta.aliases` gives more names to a flag. `meta.separators` splits one flag value into items.
  * - With `readFile`, a value `@<file>` is the text of the file. A value `@@<text>` is the text `@<text>`.
  * - Each problem is a record (`ParseProblem`): a code, the flag, the field and the text. The
  *   `errors` list holds the texts of the same records, in the same order.
@@ -23,8 +27,10 @@
 
 import { errorMessage } from "@mark1russell7/text";
 import {
+  convertList,
   convertValue,
   fieldsOf,
+  listedProblem,
   mergeValue,
   toCamel,
   toKebab,
@@ -68,6 +74,17 @@ export interface ParseOptions {
    * `@` stays text.
    */
   readFile?: ((path: string) => string) | undefined;
+  /**
+   * The path of the command that starts when the command line names no command. In a program with
+   * only this command, no word names a command: each word is an argument.
+   */
+  defaultCommand?: readonly string[] | undefined;
+  /**
+   * True gives a problem `BAD_VALUE` for a text that is not in the list of its enum, or that is
+   * not its literal. The default is false: the schema of the command finds it. Use it for a program
+   * that reads the parse without a schema.
+   */
+  checkValues?: boolean | undefined;
 }
 
 /**
@@ -77,7 +94,8 @@ export interface ParseOptions {
  * - `UNKNOWN_FLAG`: a flag after the command path that neither the command nor the globals declare.
  * - `NEEDS_VALUE`: a flag that takes a value has no value.
  * - `TAKES_NO_VALUE`: a flag `--no-<name>` has a value.
- * - `BAD_VALUE`: the text of a value does not convert to the type of its field or flag.
+ * - `BAD_VALUE`: the text of a value does not convert to the type of its field or flag. With
+ *   `checkValues`, also a text that is not in the list of its enum.
  * - `FILE_NOT_READ`: the file of a value `@<file>` cannot be read.
  * - `GIVEN_TWICE`: a field has a value from an argument and from a flag.
  * - `EXTRA_ARGUMENTS`: arguments that no positional field takes.
@@ -117,6 +135,8 @@ function problemOf(code: ParseProblemCode, message: string, flag?: string, field
 export interface ParsedCommandLine<T extends CommandLike = CommandLike> {
   /** The command path */
   path: string[];
+  /** True when the command line names no command, and the path is the `defaultCommand` */
+  defaulted: boolean;
   /** The procedure at the path, if there is one */
   procedure: T | undefined;
   /** The procedure input, converted by the field types (not validated yet) */
@@ -162,6 +182,8 @@ export function findChildren<T extends CommandLike>(procedures: readonly T[], pa
 interface FlagSpec {
   field: string;
   type: FieldType;
+  /** The text between the items of an array field in one flag value */
+  separator?: string | undefined;
 }
 
 interface ProcedureFlags {
@@ -176,7 +198,8 @@ interface ProcedureFlags {
 
 /**
  * The flags a procedure declares: each field of its input schema (camelCase and kebab-case
- * names) and the short letters of its metadata.
+ * names), and the short letters, the more names and the separators of its metadata. A name of a
+ * field is always the flag of that field: an alias does not replace it.
  */
 export function procedureFlags(procedure: CommandLike | undefined): ProcedureFlags {
   const meta = (procedure?.metadata ?? {}) as CLIMeta;
@@ -186,7 +209,9 @@ export function procedureFlags(procedure: CommandLike | undefined): ProcedureFla
   const short = new Map<string, FlagSpec>();
 
   const addLong = (field: string): void => {
-    const spec = { field, type: fields.get(field) ?? ANY };
+    const type = fields.get(field) ?? ANY;
+    const separator = type.kind === "array" ? meta.separators?.[field] : undefined;
+    const spec: FlagSpec = separator ? { field, type, separator } : { field, type };
     long.set(field, spec);
     long.set(toKebab(field), spec);
   };
@@ -197,7 +222,15 @@ export function procedureFlags(procedure: CommandLike | undefined): ProcedureFla
     if (!long.has(field)) {
       addLong(field);
     }
-    short.set(letter, { field, type: fields.get(field) ?? ANY });
+    short.set(letter, long.get(field)!);
+  }
+  for (const [field, names] of Object.entries(meta.aliases ?? {})) {
+    if (!long.has(field)) {
+      addLong(field);
+    }
+    for (const name of names) {
+      if (!long.has(name)) long.set(name, long.get(field)!);
+    }
   }
 
   return { long, short, fields, typed: schemaFields.length > 0, meta };
@@ -345,9 +378,48 @@ function readPath(tokens: readonly string[], procedures: readonly CommandLike[])
   return named > 0 ? path.slice(0, named) : path;
 }
 
+/** The start of a command line: the globals before the command, the path and the other tokens. */
+interface CommandStart {
+  globals: Globals;
+  problems: ParseProblem[];
+  path: string[];
+  tokens: readonly string[];
+  defaulted: boolean;
+}
+
+/**
+ * This function finds the command of a command line. With `defaultCommand`, the first word
+ * after the global flags must be a command or a group of the program. Otherwise the default command
+ * gets all the tokens, so its flags win over the global flags.
+ */
+function readStart(argv: readonly string[], procedures: readonly CommandLike[], options: ParseOptions): CommandStart {
+  const { name, defaultCommand } = options;
+  const { globals, rest, problems } = parseLeadingGlobals(argv, options);
+  if (defaultCommand !== undefined) {
+    if (!findProcedure(procedures, defaultCommand)) {
+      throw new Error(`The default command ${defaultCommand.join(" ")} is not a command of ${name}`);
+    }
+    const word = rest[0];
+    // The words after "--" are arguments, so none of them names a command
+    const named =
+      procedures.length > 1 &&
+      word !== undefined &&
+      argv[argv.length - rest.length - 1] !== "--" &&
+      !problems.some((problem) => problem.code === "UNKNOWN_GLOBAL") &&
+      procedures.some((procedure) => procedure.path[0] === word);
+    if (!named) {
+      return { globals: {}, problems: [], path: [...defaultCommand], tokens: argv, defaulted: true };
+    }
+  }
+  const path = readPath(rest, procedures);
+  return { globals, problems, path, tokens: rest.slice(path.length), defaulted: false };
+}
+
 /**
  * This function splits a whole command line: the global flags, the command path, and the
  * procedure input.
+ *
+ * @throws Error when no command has the path of `defaultCommand`
  */
 export function parseCommandLine<T extends CommandLike>(
   argv: readonly string[],
@@ -355,10 +427,9 @@ export function parseCommandLine<T extends CommandLike>(
   options: ParseOptions
 ): ParsedCommandLine<T> {
   const { name: program, globals: globalFlags, readFile } = options;
-  const leading = parseLeadingGlobals(argv, options);
-  const globals = leading.globals;
-  const problems: ParseProblem[] = [...leading.problems];
-  const path = readPath(leading.rest, procedures);
+  const { globals, problems, path, tokens, defaulted } = readStart(argv, procedures, options);
+  // A person typed no command word for the default command, so no message names it
+  const command = defaulted ? program : `${program} ${path.join(" ")}`;
   const procedure = findProcedure(procedures, path);
   const flags = procedureFlags(procedure);
   const input: Record<string, unknown> = {};
@@ -382,27 +453,29 @@ export function parseCommandLine<T extends CommandLike>(
     }
   };
 
-  /** The conversion of a value, after `expandAtFile()`. A problem goes to `problems`. */
+  /** The conversion of a value, after `expandAtFile()`. A problem goes to `problems`. A separator splits a list. */
   const convert = (
     raw: string,
     type: FieldType,
     label: string,
-    field: string | undefined
+    field: string | undefined,
+    separator?: string
   ): { ok: true; value: unknown } | { ok: false } => {
     const text = type.kind === "boolean" ? raw : expandAtFile(raw, label, field);
     if (text === undefined) {
       return { ok: false };
     }
-    const converted = convertValue(text, type, label);
-    if (!converted.ok) {
-      problems.push(problemOf("BAD_VALUE", converted.error, flagOf(label), field));
+    const converted = separator ? convertList(text, type, separator, label) : convertValue(text, type, label);
+    const problem = !converted.ok ? converted.error : options.checkValues ? listedProblem(converted.value, type, label) : undefined;
+    if (problem !== undefined) {
+      problems.push(problemOf("BAD_VALUE", problem, flagOf(label), field));
       return { ok: false };
     }
     return converted;
   };
 
   const setField = (spec: FlagSpec, raw: string, label: string): void => {
-    const converted = convert(raw, spec.type, label, spec.field);
+    const converted = convert(raw, spec.type, label, spec.field, spec.separator);
     if (!converted.ok) {
       return;
     }
@@ -441,15 +514,14 @@ export function parseCommandLine<T extends CommandLike>(
       setField({ field: toCamel(name), type: ANY }, value ?? "true", label);
       return;
     }
-    const where = path.length > 0 ? ` for ${program} ${path.join(" ")}` : "";
+    const where = path.length > 0 ? ` for ${command}` : "";
     problems.push(problemOf("UNKNOWN_FLAG", `Unknown option${where}: ${label}`, label));
   };
 
-  const reader = new TokenReader(leading.rest);
-  reader.index = path.length;
+  const reader = new TokenReader(tokens);
   let onlyPositionals = false;
 
-  for (; reader.index < leading.rest.length; reader.index++) {
+  for (; reader.index < tokens.length; reader.index++) {
     const token = reader.current!;
 
     if (onlyPositionals || !isFlag(token)) {
@@ -568,10 +640,10 @@ export function parseCommandLine<T extends CommandLike>(
     problems.push(
       problemOf(
         "EXTRA_ARGUMENTS",
-        `Unexpected argument${extraArguments.length > 1 ? "s" : ""} for ${program} ${path.join(" ")}: ${extraArguments.join(" ")}`
+        `Unexpected argument${extraArguments.length > 1 ? "s" : ""} for ${command}: ${extraArguments.join(" ")}`
       )
     );
   }
 
-  return { path, procedure, input, globals, extraArguments, errors: problems.map((problem) => problem.message), problems };
+  return { path, defaulted, procedure, input, globals, extraArguments, errors: problems.map((problem) => problem.message), problems };
 }
