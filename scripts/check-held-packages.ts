@@ -1,7 +1,7 @@
 // The check of the held packages (.changeset/held-packages.json): the packages that no release
 // publishes now. scripts/lib/held-packages.ts tells why a package is held.
 //
-//   node scripts/check-held-packages.ts          the list, the manifests and the fixed group agree,
+//   node scripts/check-held-packages.ts          the list, the manifests and the ignored packages agree,
 //                                                and no published package needs a held one
 //   node scripts/check-held-packages.ts --npm    also: npm has each public package
 //

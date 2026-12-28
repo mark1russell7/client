@@ -1,9 +1,9 @@
-// The held packages: the packages of the fixed group that no release publishes now.
+// The held packages: the packages that no release publishes now.
 //
 // npm trusts the release workflow only for a package that it has, so the first publish of a package
 // is a step of the owner. A public package that npm does not have fails the job "publish" of each
 // release. Such a package is held: it is `private`, and .changeset/held-packages.json names it with
-// a reason. A held package stays in the fixed group, so it keeps the version of the group.
+// a reason. Changesets still gives it a version for each of its changes, as for a public package.
 //
 // npm cannot install a published package that needs a held one. So such a package is held too.
 // packages/documentation/RELEASE.md tells how a package comes back.
@@ -31,8 +31,8 @@ export type HeldPackages = Readonly<Record<string, HeldPackage>>;
 /** The data that the check reads. */
 export interface HeldInput {
   readonly manifests: readonly Manifest[];
-  /** The names of the fixed group of `.changeset/config.json`. */
-  readonly fixed: readonly string[];
+  /** The packages that Changesets gives no version (`ignore` of `.changeset/config.json`): the apps. */
+  readonly ignore: readonly string[];
   readonly held: HeldPackages;
 }
 
@@ -44,11 +44,11 @@ function neededBy(manifest: Manifest): string[] {
   return [...new Set(INSTALLED.flatMap((field) => Object.keys(manifest[field] ?? {})))].sort();
 }
 
-/** This function gives the problems of the list against the manifests and the fixed group. It asks no registry. */
-export function heldProblems({ manifests, fixed, held }: HeldInput): string[] {
+/** This function gives the problems of the list against the manifests and the ignored packages. It asks no registry. */
+export function heldProblems({ manifests, ignore, held }: HeldInput): string[] {
   const problems: string[] = [];
   const byName = new Map(manifests.map((manifest) => [manifest.name as string, manifest]));
-  const group = new Set(fixed);
+  const ignored = new Set(ignore);
   const isHeld = (name: string): boolean => Object.hasOwn(held, name);
 
   for (const [name, { reason, since }] of Object.entries(held)) {
@@ -60,13 +60,13 @@ export function heldProblems({ manifests, fixed, held }: HeldInput): string[] {
     if (reason !== "first-publish" && reason !== "needs-held") problems.push(`${name} is held with the unknown reason ${JSON.stringify(reason)}`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) problems.push(`${name} is held, but "since" is not a day (YYYY-MM-DD)`);
     if (manifest.private !== true) problems.push(`${name} is held, but its package.json has no "private": true`);
-    if (!group.has(name)) problems.push(`${name} is held, but it is not in the fixed group, so it gets no version of the group`);
+    if (ignored.has(name)) problems.push(`${name} is held, but Changesets ignores it (.changeset/config.json), so it gets no version`);
     if (reason === "needs-held" && !neededBy(manifest).some(isHeld)) problems.push(`${name} is held with the reason needs-held, but it needs no held package: take it off the list`);
   }
 
   for (const [name, manifest] of byName) {
     if (manifest.private === true) {
-      if (group.has(name) && !isHeld(name)) problems.push(`${name} is private and in the fixed group, but the list does not name it`);
+      if (!ignored.has(name) && !isHeld(name)) problems.push(`${name} is private, but the list does not name it, and Changesets does not ignore it (.changeset/config.json)`);
       continue;
     }
     for (const needed of neededBy(manifest)) {
@@ -131,10 +131,10 @@ export function groupPackages(): PublicPackage[] {
   return orderedPackages((manifest) => manifest.private !== true || Object.hasOwn(held, manifest.name as string));
 }
 
-/** This function reads the manifests, the fixed group and the list of this repository. */
+/** This function reads the manifests, the ignored packages and the list of this repository. */
 export function readHeldInput(): HeldInput {
-  const config = JSON.parse(readFileSync(join(root, ".changeset", "config.json"), "utf8")) as { fixed?: readonly (readonly string[])[] };
-  return { manifests: workspacePackages().map(({ manifest }) => manifest), fixed: config.fixed?.[0] ?? [], held: readHeldPackages() };
+  const config = JSON.parse(readFileSync(join(root, ".changeset", "config.json"), "utf8")) as { ignore?: readonly string[] };
+  return { manifests: workspacePackages().map(({ manifest }) => manifest), ignore: config.ignore ?? [], held: readHeldPackages() };
 }
 
 /** The result of the check of this repository. */
