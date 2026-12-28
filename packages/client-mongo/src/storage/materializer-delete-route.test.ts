@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MongoClient, type Db, type Document } from "mongodb";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { ms } from "@procedures/client";
+import { DEFAULT_STORED_FORM, SEPARATOR } from "./document-storage.js";
 import { identityPartition, ViewMaterializer, type ViewMaterializerOptions, type ViewStorageSource } from "./materializer.js";
 import { BROADCAST_PARTITIONS } from "./view-telemetry.js";
 
@@ -19,8 +20,8 @@ type Warning = { message: string; fields: Record<string, unknown> };
 const SOURCE = "items";
 const partitionAt = (index: number): string => `t${index}`;
 const allOf = (partitions: number): string[] => Array.from({ length: partitions }, (_, index) => partitionAt(index));
-/** The stored id of a document in the default form: the partition, U+001F and the id. */
-const storedId = (partition: string, id: string): string => `${partition}\u001f${id}`;
+/** The stored id of a document in the default form. */
+const storedId = (partition: string, id: string): string => DEFAULT_STORED_FORM.storedId(partition, id) as string;
 
 const viewOf = (partition: string): Document => ({ _id: `v-${partition}`, _part: partition, collections: [SOURCE], pipeline: [{ $group: { _id: "$kind", total: { $sum: "$n" } } }], targetCollection: "sums" });
 
@@ -28,7 +29,7 @@ const viewOf = (partition: string): Document => ({ _id: `v-${partition}`, _part:
 const fieldRule: ViewStorageSource = { form: { partitionOf: (doc) => (typeof doc["_part"] === "string" ? doc["_part"] : undefined) }, viewPartitionOf: identityPartition };
 
 /** A materializer on a fake database, with one view for each partition. `passes` has the partition of each pass. */
-async function fakeViews(partitions: number, options: { images?: boolean; storageSources?: ViewMaterializerOptions["storageSources"] } = {}) {
+async function fakeViews(partitions: number, options: { images?: boolean; checked?: Promise<void>; storageSources?: ViewMaterializerOptions["storageSources"] } = {}) {
   const passes: string[] = [];
   const warnings: Warning[] = [];
   const streams = new Map<string, FakeStream>();
@@ -52,7 +53,7 @@ async function fakeViews(partitions: number, options: { images?: boolean; storag
   const db = {
     databaseName: "fake",
     collection,
-    listCollections: () => ({ toArray: async () => [{ name: SOURCE, options: options.images ? { changeStreamPreAndPostImages: { enabled: true } } : {} }] }),
+    listCollections: () => ({ toArray: async () => (await options.checked, [{ name: SOURCE, options: options.images ? { changeStreamPreAndPostImages: { enabled: true } } : {} }]) }),
   } as unknown as Db;
   const materializer = new ViewMaterializer({
     db: () => db,
@@ -60,10 +61,14 @@ async function fakeViews(partitions: number, options: { images?: boolean; storag
     logger: { log: (level, message, fields) => void (level === "warn" && warnings.push({ message, fields: fields ?? {} })) },
     ...(options.storageSources ? { storageSources: options.storageSources } : {}),
   });
-  await materializer.start();
+  const started = materializer.start();
+  // With a start check that waits, the test gives its changes before the start ends
+  if (options.checked) await expect.poll(() => materializer["started"]).toBe(true);
+  else await started;
   passes.length = 0;
   return {
     warnings,
+    started,
     /** This function gives the changes to the stream of the source, and waits for the passes. It gives the partition of each pass, sorted. */
     async after(...changes: Document[]): Promise<string[]> {
       for (const change of changes) streams.get(SOURCE)!.emit("change", change);
@@ -112,14 +117,14 @@ describe("the passes of a delete, for each way to its partition", () => {
     const key = { _id: storedId("t1", "x") };
     const moved = { ...key, _part: "t2" };
     // This form reads the id only, so the storage partition stays t1 and the views read the document in t2
-    const idForm: ViewStorageSource["form"] = { partitionOf: (doc) => String(doc["_id"]).split("\u001f")[0] };
+    const idForm: ViewStorageSource["form"] = { partitionOf: (doc) => String(doc["_id"]).split(SEPARATOR)[0] };
     const views = await fakeViews(4, { storageSources: { [SOURCE]: { form: idForm, viewPartitionOf: identityPartition } } });
     expect(await views.after({ operationType: "replace", documentKey: key, fullDocument: { ...key, _part: "t1" } })).toEqual(["t1"]);
     expect(await views.after({ operationType: "update", documentKey: key, fullDocument: moved, updateDescription: { updatedFields: { _part: "t2" } } })).toEqual(["t1", "t2"]);
     await views.end();
 
     // The form reads the partition of a document from its field, and of a key from its id: the two differ after a move
-    const form: ViewStorageSource["form"] = { partitionOf: (doc) => (typeof doc["_part"] === "string" ? doc["_part"] : String(doc["_id"]).split("\u001f")[0]) };
+    const form: ViewStorageSource["form"] = { partitionOf: (doc) => (typeof doc["_part"] === "string" ? doc["_part"] : String(doc["_id"]).split(SEPARATOR)[0]) };
     const moves = await fakeViews(4, { storageSources: { [SOURCE]: { form, viewPartitionOf: identityPartition } } });
     expect(await moves.after({ operationType: "replace", documentKey: key, fullDocument: { ...key, _part: "t2" } })).toEqual(allOf(4));
     await moves.end();
@@ -151,6 +156,19 @@ describe("the record of a delete that reaches each partition", () => {
   it("writes no second line for a source with neither, because the start names it", async () => {
     const views = await fakeViews(3);
     await views.after(deleted("t1"));
+    expect(views.warnings.map((line) => line.message)).toEqual(["A delete in this source runs a pass in each partition: turn on pre-images, or give storageSources"]);
+    await views.end();
+  });
+
+  it("lets the start check write its line when a delete comes during that check", async () => {
+    let end = (): void => undefined;
+    const checked = new Promise<void>((resolve) => (end = resolve));
+    const views = await fakeViews(3, { checked });
+    expect(await views.after(deleted("t1"))).toEqual(allOf(3));
+    expect(views.warnings).toEqual([]);
+    end();
+    await views.started;
+    await views.after(deleted("t2"));
     expect(views.warnings.map((line) => line.message)).toEqual(["A delete in this source runs a pass in each partition: turn on pre-images, or give storageSources"]);
     await views.end();
   });

@@ -12,8 +12,10 @@ export const DEFAULT_POOL_SIZE = 100;
  * So the suite `read-bound` of `stream-cost.yml` gates the objective at a delay of 20 ms.
  * There, 8 reads at one time gave 1.01 to 1.44 round trips (run 42105731536). 16 reads gave up to 1.86, and 4 reads gave a burst twice as long.
  *
- * At a short round trip, the work of the server sets the p95 of each client of the server. The limit still helps
- * each client, and not only its own pool. The p95 of a query with no limit, over its p95 with 8 reads (the medians of the cases):
+ * At a short round trip, the work of the server sets the p95 of each client of the server. At 5 ms, the
+ * limit helps another client too, and not only its own pool: each of 6 jobs agrees in each case. At 0.5 ms and 1.6 ms each job
+ * agrees also, but 3 jobs are too few for a verdict. The p95 of a query with no limit, over its p95 with 8 reads
+ * (the medians of the cases):
  *
  * | Round trip | Same pool | Another client | Burst time | Run |
  * | --- | --- | --- | --- | --- |

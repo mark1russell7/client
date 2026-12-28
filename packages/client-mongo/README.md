@@ -881,7 +881,7 @@ const totals = await db.collection("orderTotals").find(viewFilter(view)).toArray
 - A delete has no document in its change event. It reaches only the views of its partition when its pre-image tells the partition (a collection with `changeStreamPreAndPostImages`). Without a pre-image, a delete, a replace and an update of the partition field reach the views of each partition.
 - In a source of `storageSources` (a collection of a `MongoDocumentStorage`), `partitionOf` of its stored form reads the storage partition of such a change from its document (for a delete, only `documentKey`). The function of that source gives the partition of the views (`identityPartition` when the two are the same). A source is that function (the default form), or `{ form: storage.form, viewPartitionOf }` for another form. Else the change reaches the views of each partition.
 - With pre-images, an update that moves a document to another partition also reaches the views of its old partition.
-- A delete that tells no partition costs one pass for each partition of its source. The burst timer joins a burst of deletes into one pass for each partition. The table gives the passes of the deletes in one partition, and the test `materializer-delete-route.test.ts` holds these counts.
+- A delete that tells no partition costs one pass for each partition of its source. The burst timer joins a burst of deletes into one pass for each partition. The table gives the count of the passes of the deletes in one partition, not their time. The test `materializer-delete-route.test.ts` holds these counts. The suite `delete` of `stream-cost.yml` measures the time.
 
   | The source has | At 1 partition | At 100 partitions | At 1,000 partitions |
   | --- | --- | --- | --- |

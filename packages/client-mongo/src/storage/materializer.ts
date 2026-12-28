@@ -445,8 +445,8 @@ interface SourceWatch {
   partitions: Map<string, Set<RunningView>>;
   /** The promise that resolves when the first stream is open on the server. After an end, the pass of the next stream catches up. */
   opened: Promise<void>;
-  /** True after the check of the way that a delete of this source finds its partition (roadmap CLI-98). */
-  routeChecked: boolean;
+  /** The state of the check of the way that a delete of this source finds its partition (roadmap CLI-98). */
+  routeCheck: "waits" | "runs" | "ended";
   /** True after a warning that a delete of this source runs a pass in each partition. */
   broadcastNamed: boolean;
 }
@@ -999,14 +999,15 @@ export class ViewMaterializer {
    * This method records a change that reaches each partition of its source, and warns once about the
    * first such delete of a source that the start check did not name. Two causes need it, because the
    * start check cannot see them: a rule that reads no partition from the key of a delete, and a
-   * delete with no image in a source that has pre-images.
+   * delete with no image in a source that has pre-images. During that check, a delete writes no line:
+   * the line of the check tells more, and a later delete writes a line when the check wrote none.
    */
   private noteBroadcast(operation: string, watch: SourceWatch): void {
     const { source } = watch;
     const partitions = watch.partitions.size;
     if (partitions < 2) return;
     recordBroadcast(source, operation, partitions);
-    if (operation !== "delete" || watch.broadcastNamed || !this.started) return;
+    if (operation !== "delete" || watch.broadcastNamed || watch.routeCheck === "runs" || !this.started) return;
     watch.broadcastNamed = true;
     const rule = this.storageSources.has(source);
     this.log(
@@ -1031,7 +1032,7 @@ export class ViewMaterializer {
     for (const source of new Set(running.view.collections)) {
       let watch = this.sources.get(source);
       if (!watch) {
-        watch = { source, stream: undefined, partitions: new Map(), opened: Promise.resolve(), routeChecked: false, broadcastNamed: false };
+        watch = { source, stream: undefined, partitions: new Map(), opened: Promise.resolve(), routeCheck: "waits", broadcastNamed: false };
         this.sources.set(source, watch);
         watch.opened = this.openSource(watch);
       }
@@ -1053,17 +1054,20 @@ export class ViewMaterializer {
    */
   private async warnOfBroadcast(watch: SourceWatch): Promise<void> {
     const { source } = watch;
-    if (watch.routeChecked || watch.partitions.size < 2) return;
-    watch.routeChecked = true;
+    if (watch.routeCheck !== "waits" || watch.partitions.size < 2) return;
+    watch.routeCheck = "ended";
     if (this.storageSources.has(source) || !this.db) return;
+    watch.routeCheck = "runs";
     try {
       const [info] = await this.db.listCollections({ name: source }).toArray();
       const images = (info as { options?: { changeStreamPreAndPostImages?: { enabled?: boolean } } } | undefined)?.options?.changeStreamPreAndPostImages;
       if (images?.enabled === true) return;
     } catch {
       return;
+    } finally {
+      watch.routeCheck = "ended";
     }
-    if (this.stopped || watch.broadcastNamed) return;
+    if (this.stopped) return;
     watch.broadcastNamed = true;
     const partitions = watch.partitions.size;
     this.log(
