@@ -20,7 +20,7 @@ import type { CLIMeta, CommandLike } from "./fields.js";
 const RUNS = Number(process.env["FC_RUNS"] ?? 300);
 
 /** The parameters of each property: a seed from the name of the test, and the number of runs. */
-const params = <T>(name: string): fc.Parameters<T> => ({ seed: seedOf(`cli-kit argv: ${name}`), numRuns: RUNS });
+const params = <T>(name: string, numRuns = RUNS): fc.Parameters<T> => ({ seed: seedOf(`cli-kit argv: ${name}`), numRuns });
 
 function procedure(path: string[], schema: z.ZodTypeAny, meta: CLIMeta): AnyProcedure {
   return createProcedure()
@@ -131,7 +131,7 @@ describe("the parse of the command line of an input gives the input", () => {
         }),
       ],
       fc.record({ value: input, opts: options }),
-      { parameters: { ...params<Case>(`relations ${part}`), numRuns: Math.ceil(RUNS / 3) } },
+      { parameters: params(`relations ${part}`, Math.ceil(RUNS / 3)) },
     );
   });
 
