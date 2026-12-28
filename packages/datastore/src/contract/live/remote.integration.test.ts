@@ -80,14 +80,13 @@ describe.skipIf(browser === undefined)("the saved copy of a live query in a real
     for (const id of ["a", "b", "c"]) set(id, 1);
     const { targetId } = (await connection.send("Target.createTarget", { url: origin })) as { targetId: string };
     const { sessionId } = (await connection.send("Target.attachToTarget", { targetId, flatten: true })) as { sessionId: string };
-    const value = async (expression: string): Promise<unknown> => ((await connection.send("Runtime.evaluate", { expression, returnByValue: true }, sessionId)) as { result: { value?: unknown } }).result.value;
+    const value = async (expression: string): Promise<unknown> => ((await connection.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId)) as { result: { value?: unknown } }).result.value;
     const shows = (text: string) => expect.poll(() => value("document.querySelector('#rows')?.textContent"), { timeout: 20_000 }).toBe(text);
     await shows("a=1 b=1 c=1");
     set("a", 2);
     await shows("a=2 b=1 c=1");
-    // The page saves its position after the rows. The next poll of the page shows that the position is there.
-    await expect.poll(() => reads.at(-1)!.input.since, { timeout: 20_000 }).toBe(4);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // The page saves its position after the rows. The reload reads it from IndexedDB, so the test waits for it there.
+    await expect.poll(() => value("globalThis.savedPosition()"), { timeout: 20_000 }).toBe("4");
 
     online = false;
     // The cut ends the long poll of the old page too

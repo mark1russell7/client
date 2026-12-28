@@ -47,11 +47,12 @@ describe("the compiled program operates as the interpreter", { timeout: PROPERTY
     );
   });
 
-  it("gives the same result and calls for long runs (the unknown names replaced, no failing procedure)", async () => {
+  // Five tests of 100 runs: one test of 500 runs took 2 to 10 s in CI, and one time it passed the limit of 30 s
+  it.each([1, 2, 3, 4, 5])("gives the same result and calls for long runs, part %i (the unknown names replaced, no failing procedure)", async (part) => {
     const harness = makeHarness();
     await fc.assert(
       fc.asyncProperty(programArbitrary(LONG_RUNS), (program) => agree(harness, repairNames(program, harness.facts()))),
-      { seed: seedOf("compiler: long runs"), numRuns: 500 },
+      { seed: seedOf(`compiler: long runs ${part}`), numRuns: 100 },
     );
   });
 
