@@ -10,6 +10,7 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { createNetdiagModule } from "./module.js";
+import { handWrittenProcedures } from "./procedures.js";
 import { call, fakeTools, GRANTS, listen as start, SERVER, type Step } from "../test/network.js";
 
 /** An address of the documentation range: the grants of the tests do not have it. */
@@ -27,7 +28,51 @@ async function close(): Promise<void> {
 }
 afterEach(close);
 
+describe("the effects of the procedures", () => {
+  // A host reads the effects to permit a call. A visit that tells no network effect passes a rule that forbids the network.
+  it("tells that a visit uses the network and starts programs, and that the standard catalog has no effect", () => {
+    expect(Object.fromEntries(handWrittenProcedures.map(({ path, metadata }) => [path.join("."), metadata?.effects]))).toEqual({
+      "netdiag.visitTarget": { reads: ["network", "process"], writes: ["process"], destructive: false, idempotent: false },
+      "netdiag.tools.availability": { reads: ["process"], writes: ["process"], destructive: false, idempotent: true },
+      "netdiag.standard": { reads: [], writes: [], idempotent: true },
+    });
+  });
+});
+
 describe("netdiag.visitTarget", () => {
+  it("gives the subject, the time and the source of each fact", async () => {
+    const { host } = fakeTools();
+    const port = await listen();
+    const { steps } = await call<{ steps: Step[] }>({ tools: host }, ["visitTarget"], { target: { host: SERVER, port }, grants: GRANTS, scheme: "http", pingCount: 0, wifi: false });
+    expect(steps.find((step) => step.fact?.kind === "http.response")?.fact).toMatchObject({
+      subject: { host: SERVER, kind: "ipv4", port },
+      time: { start: expect.any(Number), end: expect.any(Number) },
+      source: { probe: "http.request", version: expect.any(String) },
+    });
+  });
+
+  it("reads the Wi-Fi link of this computer when the input does not tell it", async () => {
+    const { host, commands } = fakeTools();
+    const port = await listen();
+    const visit = { target: { host: SERVER, port }, grants: GRANTS, scheme: "http", pingCount: 0 };
+    await call({ tools: host }, ["visitTarget"], { ...visit, wifi: false });
+    expect(commands).toEqual([]);
+    await call({ tools: host }, ["visitTarget"], visit);
+    expect(commands.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["more than 8 references", { references: Array.from({ length: 9 }, () => ({ host: SERVER })) }],
+    ["a gateway of more than 64 characters", { gateway: "1".repeat(65) }],
+    ["a path of more than 2000 characters", { path: `/${"a".repeat(2_000)}` }],
+    ["a time limit of more than one minute for a DNS query", { dnsTimeoutMs: 60_001 }],
+    ["a time limit of 0 for a DNS query", { dnsTimeoutMs: 0 }],
+  ])("refuses %s before the first probe", async (_name, more) => {
+    const { host, commands } = fakeTools();
+    await expect(call({ tools: host }, ["visitTarget"], { target: { host: SERVER }, grants: GRANTS, ...more })).rejects.toThrow();
+    expect(commands).toEqual([]);
+  });
+
   it("gives the facts of a server that answers", async () => {
     const { host } = fakeTools();
     const port = await listen();

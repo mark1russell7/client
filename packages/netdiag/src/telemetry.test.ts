@@ -217,6 +217,7 @@ describe("a stop by the caller", () => {
     await call({ tools: host, probes: { [key]: { ...probe, [part]: slow } } as never }, ["visitTarget"], visitOf({ target: { host: SERVER, port: server.port, history } }), stop.signal).catch(() => undefined);
     const own = [...(await probeSpans()), ...(await sendSpans())].filter((span) => span.attributes["netdiag.probe.id"] === probe.id);
     expect(own.map((span) => [span.attributes["error.type"], span.status.code])).toEqual(own.map(() => [undefined, SpanStatusCode.UNSET]));
+    expect(own.find((span) => span.name.startsWith("probe "))?.attributes["netdiag.probe.status"]).toBe("aborted");
     // The visit gives its steps after a stop, and the call has the outcome of the stop
     const points = await capture.metricPoints();
     expect(points.filter(({ name }) => name === NETDIAG_DURATION).map(({ attributes }) => attributes)).toEqual([{ "rpc.method": "netdiag.visitTarget", [NETDIAG_OUTCOME]: "aborted" }]);
