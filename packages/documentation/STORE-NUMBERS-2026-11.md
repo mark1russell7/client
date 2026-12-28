@@ -290,7 +290,7 @@ The release plan of form A is the stopped move. No plan of this page has a rolli
 
 The gate row holds two things for form A at 2 to 16 writes in flight:
 
-1. No transaction of the arm `partition` aborts.
+1. No transaction of the arm `partition` aborts while each driver keeps its schedule.
 2. The arm `partition` completes the same share of its plan as the control of the same job. The limit is the noise floor of the control, which is 3 standard deviations over its children.
 
 The control writes the same load over 100 collections. The two arms share the runner, so this read gives an outcome on each CPU model. The rule is in `bench/partition-pairs.ts`. The frozen limits of the p99 in `bench/partition-limits.ts` stay beside it.
@@ -331,7 +331,7 @@ The next runs read `200-p2` at 2 and 16 writes in flight, and both cases at the 
 - **Share of the plan:** the arm `partition` is at most 0.005 below the control. A difference of more than the noise floor proves this wrong, and the gate then blocks.
 - **Noise floor:** at most 0.02 on a runner where the control passes. A floor over 0.05 gives no read, so the pair then decides nothing on that runner.
 
-The patch `notes/partition-gate-bounds.patch` adds the jobs of the two bounds to the gate row. It also adds a nightly run that grows the records of the limits.
+The jobs of the gate row in CI use the default bound of 8 only. The patch `notes/partition-gate-bounds.patch` adds the jobs at 2 and 16, and until then CI does not read these two bounds. The patch also adds a nightly workflow that grows the records of the limits and shows the candidates.
 
 ## The rolling move of a live collection, not proposed
 

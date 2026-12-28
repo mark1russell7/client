@@ -37,6 +37,10 @@ describe("partitionPairs", () => {
     expect(read.note).toContain("1 transactions of the arm partition aborted, and the limit is 0");
   });
 
+  it("gives no read for an abort beside a late driver, because the burst of that driver can cause it", () => {
+    expect(only([...partition(0.998, { transactionsAborted: 1, driverHeld: false }), ...control()])).toMatchObject({ outcome: "no read", aborts: 3 });
+  });
+
   it("blocks an abort also when the control gives no noise floor", () => {
     expect(only(partition(0.998, { transactionsAborted: 2 })).outcome).toBe("block");
   });
@@ -83,7 +87,7 @@ describe("partitionPairs", () => {
 
   it("has the default bound of the store", () => {
     const source = readFileSync(new URL("../src/storage/document-storage.ts", import.meta.url), "utf8");
-    expect(/DEFAULT_WRITES_IN_FLIGHT = (\d+)/.exec(source)?.[1]).toBe(String(DEFAULT_BOUND));
+    expect(/DEFAULT_WRITES_IN_FLIGHT(?:: number)? = (\d+)/.exec(source)?.[1]).toBe(String(DEFAULT_BOUND));
     expect(boundOf({})).toBe(DEFAULT_BOUND);
   });
 });

@@ -9,7 +9,10 @@
 import { median, noiseFloor } from "@mark1russell7/rigor-statistics";
 import { KEEP_UP_SHARE, WINDOW_MS, parseTenantCase, type TenantCount } from "./tenant-cases.js";
 
-/** The default of the option `writesInFlight` of the store. A test reads the source of the store and holds this copy. */
+/**
+ * The default of the option `writesInFlight` of the store. This is a copy, because the source of the store needs the built
+ * packages, and the verdict of the gate row starts with no build. A test reads that source and holds the copy.
+ */
 export const DEFAULT_BOUND = 8;
 
 /** The least and the most bound of the writes in flight that the two rules hold for. */
@@ -83,11 +86,13 @@ function pairOf(file: string, name: string, bound: number, rows: readonly PairRo
     note: `${name} at ${bound} writes in flight: ${words}`,
   });
   if (!(bound >= PAIR_BOUNDS.least && bound <= PAIR_BOUNDS.most)) return read("no read", `the rules hold for ${PAIR_BOUNDS.least} to ${PAIR_BOUNDS.most} writes in flight only`);
-  // An abort is a fault of the store on each runner, so it blocks before the other reads
+  // A late driver sends its writes in a burst, and then two processes can conflict on the counter of one partition
+  if (rows.some((row) => !row.driverHeld)) return read("no read", "a driver did not keep its schedule");
+  // An abort with a driver on its schedule is a fault of the store, so it blocks before the reads of the control. This rule
+  // is tighter than the abort limit of a rung, because no child of the runs of the gate row had an abort.
   if (aborts > 0) return read("block", `${aborts} transactions of the arm partition aborted, and the limit is 0`);
   if (!Number.isFinite(aborts)) return read("no read", "a child has no count of its aborted transactions");
   if (partition.length !== rounds) return read("no read", `${partition.length} children of the arm partition, not ${rounds}`);
-  if (rows.some((row) => !row.driverHeld)) return read("no read", "a driver did not keep its schedule");
   if (partitionShare === null || controlShare === null || floor === null) return read("no read", `${control.length} children of the control, and the noise floor needs ${PAIR_CONTROLS}`);
   if (floor > PAIR_NOISE_LIMIT) return read("no read", `the noise floor of the control is ${floor.toFixed(4)}, over ${PAIR_NOISE_LIMIT}`);
   const shares = `the share of the plan is ${partitionShare.toFixed(4)} against ${controlShare.toFixed(4)} for the control, with a noise floor of ${floor.toFixed(4)}`;
