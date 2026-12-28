@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-registerStatisticsProcedures: dist/module.d.ts#registerStatisticsProcedures
-statisticsManifest: dist/manifest.d.ts#manifest
-statisticsModule: dist/module.d.ts#statisticsModule
+registerStatisticsProcedures: .#registerStatisticsProcedures
+statisticsManifest: .:statisticsManifest#manifest
+statisticsModule: .#statisticsModule
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#statisticsModule
-registerStatisticsProcedures: dist/module.d.ts#registerStatisticsProcedures
-statisticsManifest: dist/manifest.d.ts#manifest
-statisticsModule: dist/module.d.ts#statisticsModule
+default: .#statisticsModule
+registerStatisticsProcedures: .#registerStatisticsProcedures
+statisticsManifest: .:statisticsManifest#manifest
+statisticsModule: .#statisticsModule
 
 ## ./register (dist/register.d.ts): names
 
-registerStatisticsProcedures: dist/module.d.ts#registerStatisticsProcedures
-statisticsManifest: dist/manifest.d.ts#manifest
-statisticsModule: dist/module.d.ts#statisticsModule
+registerStatisticsProcedures: .#registerStatisticsProcedures
+statisticsManifest: .:statisticsManifest#manifest
+statisticsModule: .#statisticsModule
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#registerStatisticsProcedures
+### .#registerStatisticsProcedures
 export declare function registerStatisticsProcedures(registry?: ProcedureRegistry): void;
 
-### dist/module.d.ts#statisticsModule
+### .#statisticsModule
 export declare const statisticsModule: ProcedureModule;
+
+### .:statisticsManifest#manifest
+export declare const manifest: ExportsManifest;

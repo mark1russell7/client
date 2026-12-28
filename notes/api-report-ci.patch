@@ -1,0 +1,14 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 506ef23a7..2f741340f 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -35,7 +35,8 @@ jobs:
+       # Build first: each package builds dist/ with `tsc -b`, and dependents read the types from
+       # dist/. The types and the writing rules do not change with the Node version, so the job
+       # checks (Node 26) runs typecheck and lint:ste once, not on each Node version.
+-      scripts: build test
++      # check:api also starts the check of the version bump of an API change in a pull request
++      scripts: build check:api test
+       node-versions: '["22", "24", "26"]'
+       timeout-minutes: 25
+       # `lib new` runs cue-config, which needs the CUE binary (the scaffold test of mark). The

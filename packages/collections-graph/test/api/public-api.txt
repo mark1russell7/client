@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-collectionsGraphManifest: dist/manifest.d.ts#manifest
-collectionsGraphModule: dist/module.d.ts#collectionsGraphModule
-registerCollectionsGraphProcedures: dist/module.d.ts#registerCollectionsGraphProcedures
+collectionsGraphManifest: .:collectionsGraphManifest#manifest
+collectionsGraphModule: .#collectionsGraphModule
+registerCollectionsGraphProcedures: .#registerCollectionsGraphProcedures
 
 ## ./module (dist/module.d.ts): names
 
-collectionsGraphManifest: dist/manifest.d.ts#manifest
-collectionsGraphModule: dist/module.d.ts#collectionsGraphModule
-default: dist/module.d.ts#collectionsGraphModule
-registerCollectionsGraphProcedures: dist/module.d.ts#registerCollectionsGraphProcedures
+collectionsGraphManifest: .:collectionsGraphManifest#manifest
+collectionsGraphModule: .#collectionsGraphModule
+default: .#collectionsGraphModule
+registerCollectionsGraphProcedures: .#registerCollectionsGraphProcedures
 
 ## ./register (dist/register.d.ts): names
 
-collectionsGraphManifest: dist/manifest.d.ts#manifest
-collectionsGraphModule: dist/module.d.ts#collectionsGraphModule
-registerCollectionsGraphProcedures: dist/module.d.ts#registerCollectionsGraphProcedures
+collectionsGraphManifest: .:collectionsGraphManifest#manifest
+collectionsGraphModule: .#collectionsGraphModule
+registerCollectionsGraphProcedures: .#registerCollectionsGraphProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#collectionsGraphModule
+### .#collectionsGraphModule
 export declare const collectionsGraphModule: ProcedureModule;
 
-### dist/module.d.ts#registerCollectionsGraphProcedures
+### .#registerCollectionsGraphProcedures
 export declare function registerCollectionsGraphProcedures(registry?: ProcedureRegistry): void;
+
+### .:collectionsGraphManifest#manifest
+export declare const manifest: ExportsManifest;

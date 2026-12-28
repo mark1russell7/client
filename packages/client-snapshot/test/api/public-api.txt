@@ -6,75 +6,54 @@
 
 ## . (dist/index.d.ts): names
 
-type RepositoryInfo: dist/types.d.ts#RepositoryInfo
-type SnapshotCreateInput: dist/types.d.ts#SnapshotCreateInput
-SnapshotCreateInputSchema: dist/types.d.ts#SnapshotCreateInputSchema
-type SnapshotCreateOutput: dist/types.d.ts#SnapshotCreateOutput
-type SnapshotDeleteInput: dist/types.d.ts#SnapshotDeleteInput
-SnapshotDeleteInputSchema: dist/types.d.ts#SnapshotDeleteInputSchema
-type SnapshotDeleteOutput: dist/types.d.ts#SnapshotDeleteOutput
-type SnapshotDiffInput: dist/types.d.ts#SnapshotDiffInput
-SnapshotDiffInputSchema: dist/types.d.ts#SnapshotDiffInputSchema
-type SnapshotDiffOutput: dist/types.d.ts#SnapshotDiffOutput
-type SnapshotDiffRepository: dist/types.d.ts#SnapshotDiffRepository
-type SnapshotListEntry: dist/types.d.ts#SnapshotListEntry
-type SnapshotListInput: dist/types.d.ts#SnapshotListInput
-SnapshotListInputSchema: dist/types.d.ts#SnapshotListInputSchema
-type SnapshotListOutput: dist/types.d.ts#SnapshotListOutput
-type SnapshotMetadata: dist/types.d.ts#SnapshotMetadata
-type SnapshotPreset: dist/types.d.ts#SnapshotPreset
-SnapshotPresetSchema: dist/types.d.ts#SnapshotPresetSchema
-type SnapshotRestoreInput: dist/types.d.ts#SnapshotRestoreInput
-SnapshotRestoreInputSchema: dist/types.d.ts#SnapshotRestoreInputSchema
-type SnapshotRestoreOutput: dist/types.d.ts#SnapshotRestoreOutput
-registerSnapshotProcedures: dist/module.d.ts#registerSnapshotProcedures
-snapshotCreate: dist/procedures/snapshot/create.d.ts#snapshotCreate
-snapshotDelete: dist/procedures/snapshot/delete.d.ts#snapshotDelete
-snapshotDiff: dist/procedures/snapshot/diff.d.ts#snapshotDiff
-snapshotList: dist/procedures/snapshot/list.d.ts#snapshotList
-snapshotModule: dist/module.d.ts#snapshotModule
-snapshotRestore: dist/procedures/snapshot/restore.d.ts#snapshotRestore
+type RepositoryInfo: .#RepositoryInfo
+type SnapshotCreateInput: .#SnapshotCreateInput
+SnapshotCreateInputSchema: .#SnapshotCreateInputSchema
+type SnapshotCreateOutput: .#SnapshotCreateOutput
+type SnapshotDeleteInput: .#SnapshotDeleteInput
+SnapshotDeleteInputSchema: .#SnapshotDeleteInputSchema
+type SnapshotDeleteOutput: .#SnapshotDeleteOutput
+type SnapshotDiffInput: .#SnapshotDiffInput
+SnapshotDiffInputSchema: .#SnapshotDiffInputSchema
+type SnapshotDiffOutput: .#SnapshotDiffOutput
+type SnapshotDiffRepository: .#SnapshotDiffRepository
+type SnapshotListEntry: .#SnapshotListEntry
+type SnapshotListInput: .#SnapshotListInput
+SnapshotListInputSchema: .#SnapshotListInputSchema
+type SnapshotListOutput: .#SnapshotListOutput
+type SnapshotMetadata: .#SnapshotMetadata
+type SnapshotPreset: .#SnapshotPreset
+SnapshotPresetSchema: .#SnapshotPresetSchema
+type SnapshotRestoreInput: .#SnapshotRestoreInput
+SnapshotRestoreInputSchema: .#SnapshotRestoreInputSchema
+type SnapshotRestoreOutput: .#SnapshotRestoreOutput
+registerSnapshotProcedures: .#registerSnapshotProcedures
+snapshotCreate: .#snapshotCreate
+snapshotDelete: .#snapshotDelete
+snapshotDiff: .#snapshotDiff
+snapshotList: .#snapshotList
+snapshotModule: .#snapshotModule
+snapshotRestore: .#snapshotRestore
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#snapshotModule
-registerSnapshotProcedures: dist/module.d.ts#registerSnapshotProcedures
-snapshotModule: dist/module.d.ts#snapshotModule
+default: .#snapshotModule
+registerSnapshotProcedures: .#registerSnapshotProcedures
+snapshotModule: .#snapshotModule
 
 ## ./register (dist/register.d.ts): names
 
-registerSnapshotProcedures: dist/module.d.ts#registerSnapshotProcedures
-snapshotModule: dist/module.d.ts#snapshotModule
+registerSnapshotProcedures: .#registerSnapshotProcedures
+snapshotModule: .#snapshotModule
 
 ## ./register.js (dist/register.d.ts): names
 
-registerSnapshotProcedures: dist/module.d.ts#registerSnapshotProcedures
-snapshotModule: dist/module.d.ts#snapshotModule
+registerSnapshotProcedures: .#registerSnapshotProcedures
+snapshotModule: .#snapshotModule
 
 ## Declarations
 
-### dist/module.d.ts#registerSnapshotProcedures
-export declare const registerSnapshotProcedures: PackageDefinition["register"];
-
-### dist/module.d.ts#snapshotModule
-export declare const snapshotModule: ProcedureModule;
-
-### dist/procedures/snapshot/create.d.ts#snapshotCreate
-export declare function snapshotCreate(input: SnapshotCreateInput, ctx: ProcedureContext): Promise<SnapshotCreateOutput>;
-
-### dist/procedures/snapshot/delete.d.ts#snapshotDelete
-export declare function snapshotDelete(input: SnapshotDeleteInput, ctx: ProcedureContext): Promise<SnapshotDeleteOutput>;
-
-### dist/procedures/snapshot/diff.d.ts#snapshotDiff
-export declare function snapshotDiff(input: SnapshotDiffInput, ctx: ProcedureContext): Promise<SnapshotDiffOutput>;
-
-### dist/procedures/snapshot/list.d.ts#snapshotList
-export declare function snapshotList(input: SnapshotListInput, ctx: ProcedureContext): Promise<SnapshotListOutput>;
-
-### dist/procedures/snapshot/restore.d.ts#snapshotRestore
-export declare function snapshotRestore(input: SnapshotRestoreInput, ctx: ProcedureContext): Promise<SnapshotRestoreOutput>;
-
-### dist/types.d.ts#RepositoryInfo
+### .#RepositoryInfo
 export interface RepositoryInfo {
     path: string;
     name: string;
@@ -87,10 +66,10 @@ export interface RepositoryInfo {
     behind: number;
 }
 
-### dist/types.d.ts#SnapshotCreateInput
+### .#SnapshotCreateInput
 export type SnapshotCreateInput = z.infer<typeof SnapshotCreateInputSchema>;
 
-### dist/types.d.ts#SnapshotCreateInputSchema
+### .#SnapshotCreateInputSchema
 export declare const SnapshotCreateInputSchema: z.ZodObject<{
     name: z.ZodString;
     preset: z.ZodDefault<z.ZodEnum<{
@@ -103,7 +82,7 @@ export declare const SnapshotCreateInputSchema: z.ZodObject<{
     description: z.ZodOptional<z.ZodString>;
 }>;
 
-### dist/types.d.ts#SnapshotCreateOutput
+### .#SnapshotCreateOutput
 export interface SnapshotCreateOutput {
     id: string;
     location: string;
@@ -111,32 +90,32 @@ export interface SnapshotCreateOutput {
     uploadDuration: number;
 }
 
-### dist/types.d.ts#SnapshotDeleteInput
+### .#SnapshotDeleteInput
 export type SnapshotDeleteInput = z.infer<typeof SnapshotDeleteInputSchema>;
 
-### dist/types.d.ts#SnapshotDeleteInputSchema
+### .#SnapshotDeleteInputSchema
 export declare const SnapshotDeleteInputSchema: z.ZodObject<{
     id: z.ZodString;
     bucket: z.ZodString;
 }>;
 
-### dist/types.d.ts#SnapshotDeleteOutput
+### .#SnapshotDeleteOutput
 export interface SnapshotDeleteOutput {
     deleted: boolean;
     id: string;
 }
 
-### dist/types.d.ts#SnapshotDiffInput
+### .#SnapshotDiffInput
 export type SnapshotDiffInput = z.infer<typeof SnapshotDiffInputSchema>;
 
-### dist/types.d.ts#SnapshotDiffInputSchema
+### .#SnapshotDiffInputSchema
 export declare const SnapshotDiffInputSchema: z.ZodObject<{
     id: z.ZodString;
     bucket: z.ZodString;
     paths: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }>;
 
-### dist/types.d.ts#SnapshotDiffOutput
+### .#SnapshotDiffOutput
 export interface SnapshotDiffOutput {
     snapshotMetadata: SnapshotMetadata;
     repositories: SnapshotDiffRepository[];
@@ -147,7 +126,7 @@ export interface SnapshotDiffOutput {
     };
 }
 
-### dist/types.d.ts#SnapshotDiffRepository
+### .#SnapshotDiffRepository
 export interface SnapshotDiffRepository {
     path: string;
     branchDiff?: {
@@ -162,7 +141,7 @@ export interface SnapshotDiffRepository {
     newStashes: number;
 }
 
-### dist/types.d.ts#SnapshotListEntry
+### .#SnapshotListEntry
 export interface SnapshotListEntry {
     id: string;
     name: string;
@@ -172,23 +151,23 @@ export interface SnapshotListEntry {
     os: string;
 }
 
-### dist/types.d.ts#SnapshotListInput
+### .#SnapshotListInput
 export type SnapshotListInput = z.infer<typeof SnapshotListInputSchema>;
 
-### dist/types.d.ts#SnapshotListInputSchema
+### .#SnapshotListInputSchema
 export declare const SnapshotListInputSchema: z.ZodObject<{
     bucket: z.ZodString;
     prefix: z.ZodOptional<z.ZodString>;
     maxResults: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
 }>;
 
-### dist/types.d.ts#SnapshotListOutput
+### .#SnapshotListOutput
 export interface SnapshotListOutput {
     snapshots: SnapshotListEntry[];
     count: number;
 }
 
-### dist/types.d.ts#SnapshotMetadata
+### .#SnapshotMetadata
 export interface SnapshotMetadata {
     id: string;
     name: string;
@@ -207,20 +186,20 @@ export interface SnapshotMetadata {
     description?: string | undefined;
 }
 
-### dist/types.d.ts#SnapshotPreset
+### .#SnapshotPreset
 export type SnapshotPreset = "light" | "medium" | "heavy";
 
-### dist/types.d.ts#SnapshotPresetSchema
+### .#SnapshotPresetSchema
 export declare const SnapshotPresetSchema: z.ZodEnum<{
     light: "light";
     medium: "medium";
     heavy: "heavy";
 }>;
 
-### dist/types.d.ts#SnapshotRestoreInput
+### .#SnapshotRestoreInput
 export type SnapshotRestoreInput = z.infer<typeof SnapshotRestoreInputSchema>;
 
-### dist/types.d.ts#SnapshotRestoreInputSchema
+### .#SnapshotRestoreInputSchema
 export declare const SnapshotRestoreInputSchema: z.ZodObject<{
     id: z.ZodString;
     bucket: z.ZodString;
@@ -228,7 +207,7 @@ export declare const SnapshotRestoreInputSchema: z.ZodObject<{
     overwrite: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
 }>;
 
-### dist/types.d.ts#SnapshotRestoreOutput
+### .#SnapshotRestoreOutput
 export interface SnapshotRestoreOutput {
     success: boolean;
     metadata: SnapshotMetadata;
@@ -236,3 +215,24 @@ export interface SnapshotRestoreOutput {
     downloadDuration: number;
     extractDuration: number;
 }
+
+### .#registerSnapshotProcedures
+export declare const registerSnapshotProcedures: PackageDefinition["register"];
+
+### .#snapshotCreate
+export declare function snapshotCreate(input: SnapshotCreateInput, ctx: ProcedureContext): Promise<SnapshotCreateOutput>;
+
+### .#snapshotDelete
+export declare function snapshotDelete(input: SnapshotDeleteInput, ctx: ProcedureContext): Promise<SnapshotDeleteOutput>;
+
+### .#snapshotDiff
+export declare function snapshotDiff(input: SnapshotDiffInput, ctx: ProcedureContext): Promise<SnapshotDiffOutput>;
+
+### .#snapshotList
+export declare function snapshotList(input: SnapshotListInput, ctx: ProcedureContext): Promise<SnapshotListOutput>;
+
+### .#snapshotModule
+export declare const snapshotModule: ProcedureModule;
+
+### .#snapshotRestore
+export declare function snapshotRestore(input: SnapshotRestoreInput, ctx: ProcedureContext): Promise<SnapshotRestoreOutput>;

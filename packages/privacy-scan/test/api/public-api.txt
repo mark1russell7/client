@@ -6,75 +6,60 @@
 
 ## . (dist/index.d.ts): names
 
-COORDINATE_PATTERN: dist/scan.d.ts#COORDINATE_PATTERN
-EMAIL_PATTERN: dist/scan.d.ts#EMAIL_PATTERN
-FINDING_KINDS: dist/scan.d.ts#FINDING_KINDS
-FileFinding: dist/scan.d.ts#FileFinding
-FileScan: dist/scan.d.ts#FileScan
-Finding: dist/scan.d.ts#Finding
-FindingKind: dist/scan.d.ts#FindingKind
-PHONE_PATTERN: dist/scan.d.ts#PHONE_PATTERN
-ScanOptions: dist/scan.d.ts#ScanOptions
-maskMatch: dist/scan.d.ts#maskMatch
-privacyScanFilesProcedure: dist/procedures.d.ts#privacyScanFilesProcedure
-privacyScanModule: dist/module.d.ts#privacyScanModule
-privacyScanProcedures: dist/procedures.d.ts#privacyScanProcedures
-privacyScanTextProcedure: dist/procedures.d.ts#privacyScanTextProcedure
-readTermList: dist/scan.d.ts#readTermList
-registerPrivacyScanProcedures: dist/module.d.ts#registerPrivacyScanProcedures
-scanFiles: dist/scan.d.ts#scanFiles
-scanText: dist/scan.d.ts#scanText
+COORDINATE_PATTERN: .#COORDINATE_PATTERN
+EMAIL_PATTERN: .#EMAIL_PATTERN
+FINDING_KINDS: .#FINDING_KINDS
+FileFinding: .#FileFinding
+FileScan: .#FileScan
+Finding: .#Finding
+FindingKind: .#FindingKind
+PHONE_PATTERN: .#PHONE_PATTERN
+ScanOptions: .#ScanOptions
+maskMatch: .#maskMatch
+privacyScanFilesProcedure: .#privacyScanFilesProcedure
+privacyScanModule: .#privacyScanModule
+privacyScanProcedures: .#privacyScanProcedures
+privacyScanTextProcedure: .#privacyScanTextProcedure
+readTermList: .#readTermList
+registerPrivacyScanProcedures: .#registerPrivacyScanProcedures
+scanFiles: .#scanFiles
+scanText: .#scanText
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#privacyScanModule
-privacyScanModule: dist/module.d.ts#privacyScanModule
-registerPrivacyScanProcedures: dist/module.d.ts#registerPrivacyScanProcedures
+default: .#privacyScanModule
+privacyScanModule: .#privacyScanModule
+registerPrivacyScanProcedures: .#registerPrivacyScanProcedures
 
 ## ./register (dist/register.d.ts): names
 
-privacyScanModule: dist/module.d.ts#privacyScanModule
-registerPrivacyScanProcedures: dist/module.d.ts#registerPrivacyScanProcedures
+privacyScanModule: .#privacyScanModule
+registerPrivacyScanProcedures: .#registerPrivacyScanProcedures
 
 ## Declarations
 
-### dist/module.d.ts#privacyScanModule
-export declare const privacyScanModule: ProcedureModule;
-
-### dist/module.d.ts#registerPrivacyScanProcedures
-export declare const registerPrivacyScanProcedures: PackageDefinition["register"];
-
-### dist/procedures.d.ts#privacyScanFilesProcedure
-export declare const privacyScanFilesProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#privacyScanProcedures
-export declare const privacyScanProcedures: AnyProcedure[];
-
-### dist/procedures.d.ts#privacyScanTextProcedure
-export declare const privacyScanTextProcedure: AnyProcedure;
-
-### dist/scan.d.ts#COORDINATE_PATTERN
+### .#COORDINATE_PATTERN
 export declare const COORDINATE_PATTERN: RegExp;
 
-### dist/scan.d.ts#EMAIL_PATTERN
+### .#EMAIL_PATTERN
 export declare const EMAIL_PATTERN: RegExp;
 
-### dist/scan.d.ts#FINDING_KINDS
+### .#FINDING_KINDS
 export declare const FINDING_KINDS: readonly FindingKind[];
 
-### dist/scan.d.ts#FileFinding
+### .#FileFinding
 export interface FileFinding extends Finding {
     readonly file: string;
 }
 
-### dist/scan.d.ts#FileScan
+### .#FileScan
 export interface FileScan {
     readonly findings: FileFinding[];
     readonly files: number;
     readonly skipped: string[];
 }
 
-### dist/scan.d.ts#Finding
+### .#Finding
 export interface Finding {
     readonly kind: FindingKind;
     readonly line: number;
@@ -82,13 +67,13 @@ export interface Finding {
     readonly match: string;
 }
 
-### dist/scan.d.ts#FindingKind
+### .#FindingKind
 export type FindingKind = "term" | "email" | "phone" | "coordinate";
 
-### dist/scan.d.ts#PHONE_PATTERN
+### .#PHONE_PATTERN
 export declare const PHONE_PATTERN: RegExp;
 
-### dist/scan.d.ts#ScanOptions
+### .#ScanOptions
 export interface ScanOptions {
     readonly terms?: readonly string[] | undefined;
     readonly allow?: readonly string[] | undefined;
@@ -96,16 +81,31 @@ export interface ScanOptions {
     readonly mask?: boolean | undefined;
 }
 
-### dist/scan.d.ts#maskMatch
+### .#maskMatch
 export declare function maskMatch(text: string): string;
 
-### dist/scan.d.ts#readTermList
+### .#privacyScanFilesProcedure
+export declare const privacyScanFilesProcedure: AnyProcedure;
+
+### .#privacyScanModule
+export declare const privacyScanModule: ProcedureModule;
+
+### .#privacyScanProcedures
+export declare const privacyScanProcedures: AnyProcedure[];
+
+### .#privacyScanTextProcedure
+export declare const privacyScanTextProcedure: AnyProcedure;
+
+### .#readTermList
 export declare function readTermList(file: string, options?: {
     readonly optional?: boolean | undefined;
 }): Promise<string[]>;
 
-### dist/scan.d.ts#scanFiles
+### .#registerPrivacyScanProcedures
+export declare const registerPrivacyScanProcedures: PackageDefinition["register"];
+
+### .#scanFiles
 export declare function scanFiles(paths: readonly string[], options?: ScanOptions): Promise<FileScan>;
 
-### dist/scan.d.ts#scanText
+### .#scanText
 export declare function scanText(text: string, options?: ScanOptions): Finding[];

@@ -6,750 +6,692 @@
 
 ## . (dist/index.d.ts): names
 
-AccountRepositoriesList: dist/lists.d.ts#AccountRepositoriesList
-AccountRepositoriesOptions: dist/lists.d.ts#AccountRepositoriesOptions
-AccountRepository: dist/lists.d.ts#AccountRepository
-AppPermissionAccess: dist/app-token.d.ts#AppPermissionAccess
-BEHIND_MERGE_DEFAULTS: dist/behind-merge.d.ts#BEHIND_MERGE_DEFAULTS
-BILLING_PERMISSIONS: dist/billing.d.ts#BILLING_PERMISSIONS
-BackstopAction: dist/behind-merge.d.ts#BackstopAction
-BehindMergeCode: dist/behind-merge.d.ts#BehindMergeCode
-BehindMergeFacts: dist/behind-merge.d.ts#BehindMergeFacts
-BehindMergeGet: dist/behind-merge.d.ts#BehindMergeGet
-BehindMergeIo: dist/behind-merge.d.ts#BehindMergeIo
-BehindMergePolicy: dist/behind-merge.d.ts#BehindMergePolicy
-BehindMergeTarget: dist/behind-merge.d.ts#BehindMergeTarget
-BehindMergeVerdict: dist/behind-merge.d.ts#BehindMergeVerdict
-BillingAccount: dist/billing.d.ts#BillingAccount
-BillingAmounts: dist/billing.d.ts#BillingAmounts
-BillingBudget: dist/billing.d.ts#BillingBudget
-BillingEndpoint: dist/billing.d.ts#BillingEndpoint
-BillingPermission: dist/billing.d.ts#BillingPermission
-BillingUsageItem: dist/billing.d.ts#BillingUsageItem
-BillingUsagePeriod: dist/billing.d.ts#BillingUsagePeriod
-COMPARE_FILES_MAX: dist/behind-merge.d.ts#COMPARE_FILES_MAX
-ChildEnv: dist/time-zone.d.ts#ChildEnv
-CommitAddress: dist/late-reads.d.ts#CommitAddress
-CommitCi: dist/behind-merge.d.ts#CommitCi
-CommitPlace: dist/states.d.ts#CommitPlace
-CommitPull: dist/late-reads.d.ts#CommitPull
-CommitPullsRead: dist/late-reads.d.ts#CommitPullsRead
-FileRef: dist/states.d.ts#FileRef
-FindPullRefsOptions: dist/pull-ref.d.ts#FindPullRefsOptions
-GH_ESCAPES: dist/log-read.d.ts#GH_ESCAPES
-GITHUB_API_URL: dist/rest.d.ts#GITHUB_API_URL
-GITHUB_API_VERSION: dist/rest.d.ts#GITHUB_API_VERSION
-GITHUB_POINTS: dist/rest.d.ts#GITHUB_POINTS
-GITHUB_POINTS_PER_MINUTE: dist/rest.d.ts#GITHUB_POINTS_PER_MINUTE
-GhApiFieldValue: dist/types.d.ts#GhApiFieldValue
-GhApiInput: dist/types.d.ts#GhApiInput
-GhApiMethod: dist/types.d.ts#GhApiMethod
-GhApiOutput: dist/types.d.ts#GhApiOutput
-GhCallParseInput: dist/types.d.ts#GhCallParseInput
-GhCallParseOutput: dist/types.d.ts#GhCallParseOutput
-GhCommitPullsInput: dist/types.d.ts#GhCommitPullsInput
-GhCommitPullsOutput: dist/types.d.ts#GhCommitPullsOutput
-GhCommonInput: dist/types.d.ts#GhCommonInput
-GhCreatedOutput: dist/types.d.ts#GhCreatedOutput
-GhFaultKindInput: dist/types.d.ts#GhFaultKindInput
-GhFaultKindOutput: dist/types.d.ts#GhFaultKindOutput
-GhGroupRun: dist/types.d.ts#GhGroupRun
-GhIssueCommentInput: dist/types.d.ts#GhIssueCommentInput
-GhIssueCommentOutput: dist/types.d.ts#GhIssueCommentOutput
-GhIssueCreateInput: dist/types.d.ts#GhIssueCreateInput
-GhIssueCreateOutput: dist/types.d.ts#GhIssueCreateOutput
-GhIssueListInput: dist/types.d.ts#GhIssueListInput
-GhIssueListOutput: dist/types.d.ts#GhIssueListOutput
-GhIssueViewInput: dist/types.d.ts#GhIssueViewInput
-GhIssueViewOutput: dist/types.d.ts#GhIssueViewOutput
-GhItemOutput: dist/types.d.ts#GhItemOutput
-GhLateReadInput: dist/types.d.ts#GhLateReadInput
-GhListOutput: dist/types.d.ts#GhListOutput
-GhLogAnswer: dist/log-read.d.ts#GhLogAnswer
-GhPrChecksInput: dist/types.d.ts#GhPrChecksInput
-GhPrChecksOutput: dist/types.d.ts#GhPrChecksOutput
-GhPrCommitsInput: dist/types.d.ts#GhPrCommitsInput
-GhPrCommitsOutput: dist/types.d.ts#GhPrCommitsOutput
-GhPrCreateInput: dist/types.d.ts#GhPrCreateInput
-GhPrCreateOutput: dist/types.d.ts#GhPrCreateOutput
-GhPrHotSpotsInput: dist/types.d.ts#GhPrHotSpotsInput
-GhPrHotSpotsOutput: dist/types.d.ts#GhPrHotSpotsOutput
-GhPrListInput: dist/types.d.ts#GhPrListInput
-GhPrListOutput: dist/types.d.ts#GhPrListOutput
-GhPrMergeableInput: dist/types.d.ts#GhPrMergeableInput
-GhPrMergeableOutput: dist/types.d.ts#GhPrMergeableOutput
-GhPrRefInput: dist/types.d.ts#GhPrRefInput
-GhPrRefOutput: dist/types.d.ts#GhPrRefOutput
-GhPrRestackInput: dist/types.d.ts#GhPrRestackInput
-GhPrRestackOutput: dist/types.d.ts#GhPrRestackOutput
-GhPrStackItem: dist/types.d.ts#GhPrStackItem
-GhPrStacksInput: dist/types.d.ts#GhPrStacksInput
-GhPrStacksOutput: dist/types.d.ts#GhPrStacksOutput
-GhPrVerdictInput: dist/types.d.ts#GhPrVerdictInput
-GhPrVerdictOutput: dist/types.d.ts#GhPrVerdictOutput
-GhPrViewInput: dist/types.d.ts#GhPrViewInput
-GhPrViewOutput: dist/types.d.ts#GhPrViewOutput
-GhReleaseListInput: dist/types.d.ts#GhReleaseListInput
-GhReleaseListOutput: dist/types.d.ts#GhReleaseListOutput
-GhReleaseViewInput: dist/types.d.ts#GhReleaseViewInput
-GhReleaseViewOutput: dist/types.d.ts#GhReleaseViewOutput
-GhRunChangeInput: dist/types.d.ts#GhRunChangeInput
-GhRunChangeOutput: dist/types.d.ts#GhRunChangeOutput
-GhRunDownloadInput: dist/types.d.ts#GhRunDownloadInput
-GhRunDownloadOutput: dist/types.d.ts#GhRunDownloadOutput
-GhRunHeadMinutesInput: dist/types.d.ts#GhRunHeadMinutesInput
-GhRunHeadMinutesOutput: dist/types.d.ts#GhRunHeadMinutesOutput
-GhRunListInput: dist/types.d.ts#GhRunListInput
-GhRunListOutput: dist/types.d.ts#GhRunListOutput
-GhRunLogInput: dist/types.d.ts#GhRunLogInput
-GhRunLogLine: dist/types.d.ts#GhRunLogLine
-GhRunLogOutput: dist/types.d.ts#GhRunLogOutput
-GhRunLogStep: dist/types.d.ts#GhRunLogStep
-GhRunMergedInput: dist/types.d.ts#GhRunMergedInput
-GhRunMergedOutput: dist/types.d.ts#GhRunMergedOutput
-GhRunRerunInput: dist/types.d.ts#GhRunRerunInput
-GhRunRerunOutput: dist/types.d.ts#GhRunRerunOutput
-GhRunSkipsInput: dist/types.d.ts#GhRunSkipsInput
-GhRunSkipsOutput: dist/types.d.ts#GhRunSkipsOutput
-GhRunTestFile: dist/types.d.ts#GhRunTestFile
-GhRunTestJob: dist/types.d.ts#GhRunTestJob
-GhRunTestsInput: dist/types.d.ts#GhRunTestsInput
-GhRunTestsOutput: dist/types.d.ts#GhRunTestsOutput
-GhRunViewInput: dist/types.d.ts#GhRunViewInput
-GhRunViewOutput: dist/types.d.ts#GhRunViewOutput
-GhRunWaitingInput: dist/types.d.ts#GhRunWaitingInput
-GhRunWaitingOutput: dist/types.d.ts#GhRunWaitingOutput
-GhWorkflowFaultsInput: dist/types.d.ts#GhWorkflowFaultsInput
-GhWorkflowFaultsOutput: dist/types.d.ts#GhWorkflowFaultsOutput
-GhWorkflowGroupInput: dist/types.d.ts#GhWorkflowGroupInput
-GhWorkflowGroupOutput: dist/types.d.ts#GhWorkflowGroupOutput
-GhWorkflowRule: dist/types.d.ts#GhWorkflowRule
-GhWorkflowRunInput: dist/types.d.ts#GhWorkflowRunInput
-GhWorkflowRunOutput: dist/types.d.ts#GhWorkflowRunOutput
-GhWorkflowScheduleInput: dist/types.d.ts#GhWorkflowScheduleInput
-GhWorkflowScheduleOutput: dist/types.d.ts#GhWorkflowScheduleOutput
-INSTALLATION_TOKEN_MAX_REPOSITORIES: dist/app-token.d.ts#INSTALLATION_TOKEN_MAX_REPOSITORIES
-InstallationToken: dist/app-token.d.ts#InstallationToken
-InstallationTokenInput: dist/app-token.d.ts#InstallationTokenInput
-JobLogGroup: dist/job-log.d.ts#JobLogGroup
-JobLogLine: dist/job-log.d.ts#JobLogLine
-JobLogStep: dist/job-log.d.ts#JobLogStep
-LATE_READ_DEFAULTS: dist/late-reads.d.ts#LATE_READ_DEFAULTS
-LONGEST_RATE_WAIT_MS: dist/rest.d.ts#LONGEST_RATE_WAIT_MS
-LateGet: dist/late-reads.d.ts#LateGet
-LateReadIo: dist/late-reads.d.ts#LateReadIo
-LateReadPolicy: dist/late-reads.d.ts#LateReadPolicy
-LoggedTestFile: dist/test-log.d.ts#LoggedTestFile
-MergeableRead: dist/late-reads.d.ts#MergeableRead
-MergeableState: dist/late-reads.d.ts#MergeableState
-PULL_COMMITS_MAX: dist/states.d.ts#PULL_COMMITS_MAX
-PULL_REF_FORMS: dist/pull-ref.d.ts#PULL_REF_FORMS
-PullAddress: dist/late-reads.d.ts#PullAddress
-PullCommit: dist/states.d.ts#PullCommit
-PullCommits: dist/states.d.ts#PullCommits
-PullRef: dist/states.d.ts#PullRef
-PullRefForm: dist/pull-ref.d.ts#PullRefForm
-PullState: dist/states.d.ts#PullState
-PullTextRef: dist/pull-ref.d.ts#PullTextRef
-RATE_WAIT_MS: dist/rest.d.ts#RATE_WAIT_MS
-REST_MOST_PAGES: dist/lists.d.ts#REST_MOST_PAGES
-REST_PAGE_SIZE: dist/lists.d.ts#REST_PAGE_SIZE
-RETRY_ATTRIBUTES: dist/retry.d.ts#RETRY_ATTRIBUTES
-RETRY_DEFAULTS: dist/retry.d.ts#RETRY_DEFAULTS
-RETRY_METRICS: dist/retry.d.ts#RETRY_METRICS
-RETRY_SCOPE: dist/retry.d.ts#RETRY_SCOPE
-RepositoryOwner: dist/lists.d.ts#RepositoryOwner
-RestAnswer: dist/rest.d.ts#RestAnswer
-RestClient: dist/rest.d.ts#RestClient
-RestClientOptions: dist/rest.d.ts#RestClientOptions
-RestClientState: dist/rest.d.ts#RestClientState
-RestExchange: dist/rest.d.ts#RestExchange
-RestMethod: dist/rest.d.ts#RestMethod
-RestPagesOptions: dist/lists.d.ts#RestPagesOptions
-RestRateError: dist/rest.d.ts#RestRateError
-RestReply: dist/rest.d.ts#RestReply
-RestRequest: dist/rest.d.ts#RestRequest
-RestTransport: dist/rest.d.ts#RestTransport
-RetryPolicy: dist/retry.d.ts#RetryPolicy
-RetryReadOptions: dist/retry.d.ts#RetryReadOptions
-STATES_BATCH: dist/states.d.ts#STATES_BATCH
-StatesQuery: dist/states.d.ts#StatesQuery
-TestLogOptions: dist/test-log.d.ts#TestLogOptions
-accountRepositoriesList: dist/lists.d.ts#accountRepositoriesList
-backstopAction: dist/behind-merge.d.ts#backstopAction
-baseAgeHours: dist/behind-merge.d.ts#baseAgeHours
-behindMerge: dist/behind-merge.d.ts#behindMerge
-behindMergeNoRead: dist/behind-merge.d.ts#behindMergeNoRead
-behindMergeTargetOf: dist/behind-merge.d.ts#behindMergeTargetOf
-billingUsageRequest: dist/billing.d.ts#billingUsageRequest
-blockedFiles: dist/behind-merge.d.ts#blockedFiles
-canPass: dist/retry.d.ts#canPass
-commitComparePath: dist/states.d.ts#commitComparePath
-commitPlaceOf: dist/states.d.ts#commitPlaceOf
-commitPlaceOfRefusal: dist/states.d.ts#commitPlaceOfRefusal
-comparePath: dist/behind-merge.d.ts#comparePath
-createInstallationToken: dist/app-token.d.ts#createInstallationToken
-createRestClient: dist/rest.d.ts#createRestClient
-extractBillingUsage: dist/billing.d.ts#extractBillingUsage
-extractInstallationId: dist/app-token.d.ts#extractInstallationId
-extractInstallationToken: dist/app-token.d.ts#extractInstallationToken
-extractOrganizationBudgets: dist/billing.d.ts#extractOrganizationBudgets
-extractViewerLogin: dist/lists.d.ts#extractViewerLogin
-faultOfError: dist/retry.d.ts#faultOfError
-fileKey: dist/states.d.ts#fileKey
-fileStatesOf: dist/states.d.ts#fileStatesOf
-fileStatesQuery: dist/states.d.ts#fileStatesQuery
-findPullRefs: dist/pull-ref.d.ts#findPullRefs
-firstOutput: dist/job-log.d.ts#firstOutput
-formatPullRef: dist/pull-ref.d.ts#formatPullRef
-ghChildEnv: dist/time-zone.d.ts#ghChildEnv
-ghLogAnswer: dist/log-read.d.ts#ghLogAnswer
-ghLogReader: dist/log-read.d.ts#ghLogReader
-ghLogText: dist/log-read.d.ts#ghLogText
-ghModule: dist/module.d.ts#ghModule
-ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
-httpTransport: dist/rest.d.ts#httpTransport
-inBatches: dist/states.d.ts#inBatches
-installationTokenGood: dist/app-token.d.ts#installationTokenGood
-installationTokenRequest: dist/app-token.d.ts#installationTokenRequest
-isPullRef: dist/states.d.ts#isPullRef
-isRateRefusal: dist/rest.d.ts#isRateRefusal
-isReadCall: dist/retry.d.ts#isReadCall
-isRepoRef: dist/states.d.ts#isRepoRef
-jobLogGroups: dist/job-log.d.ts#jobLogGroups
-jobLogLines: dist/job-log.d.ts#jobLogLines
-jobLogSteps: dist/job-log.d.ts#jobLogSteps
-lateRead: dist/late-reads.d.ts#lateRead
-logLineText: dist/job-log.d.ts#logLineText
-netAmountByProduct: dist/billing.d.ts#netAmountByProduct
-newestCommit: dist/states.d.ts#newestCommit
-organizationBudgetsRequest: dist/billing.d.ts#organizationBudgetsRequest
-outputLines: dist/job-log.d.ts#outputLines
-parsePullRef: dist/pull-ref.d.ts#parsePullRef
-pullCommitsOf: dist/states.d.ts#pullCommitsOf
-pullCommitsQuery: dist/states.d.ts#pullCommitsQuery
-pullFieldsQuery: dist/states.d.ts#pullFieldsQuery
-pullKey: dist/states.d.ts#pullKey
-pullStatesOf: dist/states.d.ts#pullStatesOf
-pullStatesQuery: dist/states.d.ts#pullStatesQuery
-rateWaitMs: dist/rest.d.ts#rateWaitMs
-readAccountRepositories: dist/lists.d.ts#readAccountRepositories
-readBehindMerge: dist/behind-merge.d.ts#readBehindMerge
-readBillingUsage: dist/billing.d.ts#readBillingUsage
-readCommitPulls: dist/late-reads.d.ts#readCommitPulls
-readMergeable: dist/late-reads.d.ts#readMergeable
-readOrganizationBudgets: dist/billing.d.ts#readOrganizationBudgets
-readPullCommits: dist/states.d.ts#readPullCommits
-readRestPages: dist/lists.d.ts#readRestPages
-readViewerLogin: dist/lists.d.ts#readViewerLogin
-registerGhProcedures: dist/module.d.ts#registerGhProcedures
-repositoryInstallationRequest: dist/app-token.d.ts#repositoryInstallationRequest
-restBehindMergeGet: dist/behind-merge.d.ts#restBehindMergeGet
-retryRead: dist/retry.d.ts#retryRead
-stampOf: dist/job-log.d.ts#stampOf
-testFileOfLine: dist/test-log.d.ts#testFileOfLine
-testFilesOfLog: dist/test-log.d.ts#testFilesOfLog
-usageAmounts: dist/billing.d.ts#usageAmounts
-usageAmountsBy: dist/billing.d.ts#usageAmountsBy
-usageDay: dist/billing.d.ts#usageDay
-viewerRequest: dist/lists.d.ts#viewerRequest
+AccountRepositoriesList: .#AccountRepositoriesList
+AccountRepositoriesOptions: .#AccountRepositoriesOptions
+AccountRepository: .#AccountRepository
+AppPermissionAccess: .#AppPermissionAccess
+BEHIND_MERGE_DEFAULTS: .#BEHIND_MERGE_DEFAULTS
+BILLING_PERMISSIONS: .#BILLING_PERMISSIONS
+BackstopAction: .#BackstopAction
+BehindMergeCode: .#BehindMergeCode
+BehindMergeFacts: .#BehindMergeFacts
+BehindMergeGet: .#BehindMergeGet
+BehindMergeIo: .#BehindMergeIo
+BehindMergePolicy: .#BehindMergePolicy
+BehindMergeTarget: .#BehindMergeTarget
+BehindMergeVerdict: .#BehindMergeVerdict
+BillingAccount: .#BillingAccount
+BillingAmounts: .#BillingAmounts
+BillingBudget: .#BillingBudget
+BillingEndpoint: .#BillingEndpoint
+BillingPermission: .#BillingPermission
+BillingUsageItem: .#BillingUsageItem
+BillingUsagePeriod: .#BillingUsagePeriod
+COMPARE_FILES_MAX: .#COMPARE_FILES_MAX
+ChildEnv: .#ChildEnv
+CommitAddress: .#CommitAddress
+CommitCi: .#CommitCi
+CommitPlace: .#CommitPlace
+CommitPull: .#CommitPull
+CommitPullsRead: .#CommitPullsRead
+FileRef: .#FileRef
+FindPullRefsOptions: .#FindPullRefsOptions
+GH_ESCAPES: .#GH_ESCAPES
+GITHUB_API_URL: .#GITHUB_API_URL
+GITHUB_API_VERSION: .#GITHUB_API_VERSION
+GITHUB_POINTS: .#GITHUB_POINTS
+GITHUB_POINTS_PER_MINUTE: .#GITHUB_POINTS_PER_MINUTE
+GhApiFieldValue: .#GhApiFieldValue
+GhApiInput: .#GhApiInput
+GhApiMethod: .#GhApiMethod
+GhApiOutput: .#GhApiOutput
+GhCallParseInput: .#GhCallParseInput
+GhCallParseOutput: .#GhCallParseOutput
+GhCommitPullsInput: .#GhCommitPullsInput
+GhCommitPullsOutput: .#GhCommitPullsOutput
+GhCommonInput: .#GhCommonInput
+GhCreatedOutput: .#GhCreatedOutput
+GhFaultKindInput: .#GhFaultKindInput
+GhFaultKindOutput: .#GhFaultKindOutput
+GhGroupRun: .#GhGroupRun
+GhIssueCommentInput: .#GhIssueCommentInput
+GhIssueCommentOutput: .#GhIssueCommentOutput
+GhIssueCreateInput: .#GhIssueCreateInput
+GhIssueCreateOutput: .#GhIssueCreateOutput
+GhIssueListInput: .#GhIssueListInput
+GhIssueListOutput: .#GhIssueListOutput
+GhIssueViewInput: .#GhIssueViewInput
+GhIssueViewOutput: .#GhIssueViewOutput
+GhItemOutput: .#GhItemOutput
+GhLateReadInput: .#GhLateReadInput
+GhListOutput: .#GhListOutput
+GhLogAnswer: .#GhLogAnswer
+GhPrChecksInput: .#GhPrChecksInput
+GhPrChecksOutput: .#GhPrChecksOutput
+GhPrCommitsInput: .#GhPrCommitsInput
+GhPrCommitsOutput: .#GhPrCommitsOutput
+GhPrCreateInput: .#GhPrCreateInput
+GhPrCreateOutput: .#GhPrCreateOutput
+GhPrHotSpotsInput: .#GhPrHotSpotsInput
+GhPrHotSpotsOutput: .#GhPrHotSpotsOutput
+GhPrListInput: .#GhPrListInput
+GhPrListOutput: .#GhPrListOutput
+GhPrMergeableInput: .#GhPrMergeableInput
+GhPrMergeableOutput: .#GhPrMergeableOutput
+GhPrRefInput: .#GhPrRefInput
+GhPrRefOutput: .#GhPrRefOutput
+GhPrRestackInput: .#GhPrRestackInput
+GhPrRestackOutput: .#GhPrRestackOutput
+GhPrStackItem: .#GhPrStackItem
+GhPrStacksInput: .#GhPrStacksInput
+GhPrStacksOutput: .#GhPrStacksOutput
+GhPrVerdictInput: .#GhPrVerdictInput
+GhPrVerdictOutput: .#GhPrVerdictOutput
+GhPrViewInput: .#GhPrViewInput
+GhPrViewOutput: .#GhPrViewOutput
+GhReleaseListInput: .#GhReleaseListInput
+GhReleaseListOutput: .#GhReleaseListOutput
+GhReleaseViewInput: .#GhReleaseViewInput
+GhReleaseViewOutput: .#GhReleaseViewOutput
+GhRunChangeInput: .#GhRunChangeInput
+GhRunChangeOutput: .#GhRunChangeOutput
+GhRunDownloadInput: .#GhRunDownloadInput
+GhRunDownloadOutput: .#GhRunDownloadOutput
+GhRunHeadMinutesInput: .#GhRunHeadMinutesInput
+GhRunHeadMinutesOutput: .#GhRunHeadMinutesOutput
+GhRunListInput: .#GhRunListInput
+GhRunListOutput: .#GhRunListOutput
+GhRunLogInput: .#GhRunLogInput
+GhRunLogLine: .#GhRunLogLine
+GhRunLogOutput: .#GhRunLogOutput
+GhRunLogStep: .#GhRunLogStep
+GhRunMergedInput: .#GhRunMergedInput
+GhRunMergedOutput: .#GhRunMergedOutput
+GhRunRerunInput: .#GhRunRerunInput
+GhRunRerunOutput: .#GhRunRerunOutput
+GhRunSkipsInput: .#GhRunSkipsInput
+GhRunSkipsOutput: .#GhRunSkipsOutput
+GhRunTestFile: .#GhRunTestFile
+GhRunTestJob: .#GhRunTestJob
+GhRunTestsInput: .#GhRunTestsInput
+GhRunTestsOutput: .#GhRunTestsOutput
+GhRunViewInput: .#GhRunViewInput
+GhRunViewOutput: .#GhRunViewOutput
+GhRunWaitingInput: .#GhRunWaitingInput
+GhRunWaitingOutput: .#GhRunWaitingOutput
+GhWorkflowFaultsInput: .#GhWorkflowFaultsInput
+GhWorkflowFaultsOutput: .#GhWorkflowFaultsOutput
+GhWorkflowGroupInput: .#GhWorkflowGroupInput
+GhWorkflowGroupOutput: .#GhWorkflowGroupOutput
+GhWorkflowRule: .#GhWorkflowRule
+GhWorkflowRunInput: .#GhWorkflowRunInput
+GhWorkflowRunOutput: .#GhWorkflowRunOutput
+GhWorkflowScheduleInput: .#GhWorkflowScheduleInput
+GhWorkflowScheduleOutput: .#GhWorkflowScheduleOutput
+INSTALLATION_TOKEN_MAX_REPOSITORIES: .#INSTALLATION_TOKEN_MAX_REPOSITORIES
+InstallationToken: .#InstallationToken
+InstallationTokenInput: .#InstallationTokenInput
+JobLogGroup: .#JobLogGroup
+JobLogLine: .#JobLogLine
+JobLogStep: .#JobLogStep
+LATE_READ_DEFAULTS: .#LATE_READ_DEFAULTS
+LONGEST_RATE_WAIT_MS: .#LONGEST_RATE_WAIT_MS
+LateGet: .#LateGet
+LateReadIo: .#LateReadIo
+LateReadPolicy: .#LateReadPolicy
+LoggedTestFile: .#LoggedTestFile
+MergeableRead: .#MergeableRead
+MergeableState: .#MergeableState
+PULL_COMMITS_MAX: .#PULL_COMMITS_MAX
+PULL_REF_FORMS: .#PULL_REF_FORMS
+PullAddress: .#PullAddress
+PullCommit: .#PullCommit
+PullCommits: .#PullCommits
+PullRef: .#PullRef
+PullRefForm: .#PullRefForm
+PullState: .#PullState
+PullTextRef: .#PullTextRef
+RATE_WAIT_MS: .#RATE_WAIT_MS
+REST_MOST_PAGES: .#REST_MOST_PAGES
+REST_PAGE_SIZE: .#REST_PAGE_SIZE
+RETRY_ATTRIBUTES: .#RETRY_ATTRIBUTES
+RETRY_DEFAULTS: .#RETRY_DEFAULTS
+RETRY_METRICS: .#RETRY_METRICS
+RETRY_SCOPE: .#RETRY_SCOPE
+RepositoryOwner: .#RepositoryOwner
+RestAnswer: .#RestAnswer
+RestClient: .#RestClient
+RestClientOptions: .#RestClientOptions
+RestClientState: .#RestClientState
+RestExchange: .#RestExchange
+RestMethod: .#RestMethod
+RestPagesOptions: .#RestPagesOptions
+RestRateError: .#RestRateError
+RestReply: .#RestReply
+RestRequest: .#RestRequest
+RestTransport: .#RestTransport
+RetryPolicy: .#RetryPolicy
+RetryReadOptions: .#RetryReadOptions
+STATES_BATCH: .#STATES_BATCH
+StatesQuery: .#StatesQuery
+TestLogOptions: .#TestLogOptions
+accountRepositoriesList: .#accountRepositoriesList
+backstopAction: .#backstopAction
+baseAgeHours: .#baseAgeHours
+behindMerge: .#behindMerge
+behindMergeNoRead: .#behindMergeNoRead
+behindMergeTargetOf: .#behindMergeTargetOf
+billingUsageRequest: .#billingUsageRequest
+blockedFiles: .#blockedFiles
+canPass: .#canPass
+commitComparePath: .#commitComparePath
+commitPlaceOf: .#commitPlaceOf
+commitPlaceOfRefusal: .#commitPlaceOfRefusal
+comparePath: .#comparePath
+createInstallationToken: .#createInstallationToken
+createRestClient: .#createRestClient
+extractBillingUsage: .#extractBillingUsage
+extractInstallationId: .#extractInstallationId
+extractInstallationToken: .#extractInstallationToken
+extractOrganizationBudgets: .#extractOrganizationBudgets
+extractViewerLogin: .#extractViewerLogin
+faultOfError: .#faultOfError
+fileKey: .#fileKey
+fileStatesOf: .#fileStatesOf
+fileStatesQuery: .#fileStatesQuery
+findPullRefs: .#findPullRefs
+firstOutput: .#firstOutput
+formatPullRef: .#formatPullRef
+ghChildEnv: .#ghChildEnv
+ghLogAnswer: .#ghLogAnswer
+ghLogReader: .#ghLogReader
+ghLogText: .#ghLogText
+ghModule: .#ghModule
+ghTimeZoneEnv: .#ghTimeZoneEnv
+httpTransport: .#httpTransport
+inBatches: .#inBatches
+installationTokenGood: .#installationTokenGood
+installationTokenRequest: .#installationTokenRequest
+isPullRef: .#isPullRef
+isRateRefusal: .#isRateRefusal
+isReadCall: .#isReadCall
+isRepoRef: .#isRepoRef
+jobLogGroups: .#jobLogGroups
+jobLogLines: .#jobLogLines
+jobLogSteps: .#jobLogSteps
+lateRead: .#lateRead
+logLineText: .#logLineText
+netAmountByProduct: .#netAmountByProduct
+newestCommit: .#newestCommit
+organizationBudgetsRequest: .#organizationBudgetsRequest
+outputLines: .#outputLines
+parsePullRef: .#parsePullRef
+pullCommitsOf: .#pullCommitsOf
+pullCommitsQuery: .#pullCommitsQuery
+pullFieldsQuery: .#pullFieldsQuery
+pullKey: .#pullKey
+pullStatesOf: .#pullStatesOf
+pullStatesQuery: .#pullStatesQuery
+rateWaitMs: .#rateWaitMs
+readAccountRepositories: .#readAccountRepositories
+readBehindMerge: .#readBehindMerge
+readBillingUsage: .#readBillingUsage
+readCommitPulls: .#readCommitPulls
+readMergeable: .#readMergeable
+readOrganizationBudgets: .#readOrganizationBudgets
+readPullCommits: .#readPullCommits
+readRestPages: .#readRestPages
+readViewerLogin: .#readViewerLogin
+registerGhProcedures: .#registerGhProcedures
+repositoryInstallationRequest: .#repositoryInstallationRequest
+restBehindMergeGet: .#restBehindMergeGet
+retryRead: .#retryRead
+stampOf: .#stampOf
+testFileOfLine: .#testFileOfLine
+testFilesOfLog: .#testFilesOfLog
+usageAmounts: .#usageAmounts
+usageAmountsBy: .#usageAmountsBy
+usageDay: .#usageDay
+viewerRequest: .#viewerRequest
 
 ## ./time-zone (dist/time-zone.d.ts): names
 
-ChildEnv: dist/time-zone.d.ts#ChildEnv
-ghChildEnv: dist/time-zone.d.ts#ghChildEnv
-ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
+ChildEnv: .#ChildEnv
+ghChildEnv: .#ghChildEnv
+ghTimeZoneEnv: .#ghTimeZoneEnv
 
 ## ./states (dist/states.d.ts): names
 
-CommitPlace: dist/states.d.ts#CommitPlace
-FileRef: dist/states.d.ts#FileRef
-PULL_COMMITS_MAX: dist/states.d.ts#PULL_COMMITS_MAX
-PullCommit: dist/states.d.ts#PullCommit
-PullCommits: dist/states.d.ts#PullCommits
-PullRef: dist/states.d.ts#PullRef
-PullState: dist/states.d.ts#PullState
-STATES_BATCH: dist/states.d.ts#STATES_BATCH
-StatesQuery: dist/states.d.ts#StatesQuery
-commitComparePath: dist/states.d.ts#commitComparePath
-commitPlaceOf: dist/states.d.ts#commitPlaceOf
-commitPlaceOfRefusal: dist/states.d.ts#commitPlaceOfRefusal
-fileKey: dist/states.d.ts#fileKey
-fileStatesOf: dist/states.d.ts#fileStatesOf
-fileStatesQuery: dist/states.d.ts#fileStatesQuery
-inBatches: dist/states.d.ts#inBatches
-isPullRef: dist/states.d.ts#isPullRef
-isRepoRef: dist/states.d.ts#isRepoRef
-newestCommit: dist/states.d.ts#newestCommit
-pullCommitsOf: dist/states.d.ts#pullCommitsOf
-pullCommitsQuery: dist/states.d.ts#pullCommitsQuery
-pullFieldsQuery: dist/states.d.ts#pullFieldsQuery
-pullKey: dist/states.d.ts#pullKey
-pullStatesOf: dist/states.d.ts#pullStatesOf
-pullStatesQuery: dist/states.d.ts#pullStatesQuery
-readPullCommits: dist/states.d.ts#readPullCommits
+CommitPlace: .#CommitPlace
+FileRef: .#FileRef
+PULL_COMMITS_MAX: .#PULL_COMMITS_MAX
+PullCommit: .#PullCommit
+PullCommits: .#PullCommits
+PullRef: .#PullRef
+PullState: .#PullState
+STATES_BATCH: .#STATES_BATCH
+StatesQuery: .#StatesQuery
+commitComparePath: .#commitComparePath
+commitPlaceOf: .#commitPlaceOf
+commitPlaceOfRefusal: .#commitPlaceOfRefusal
+fileKey: .#fileKey
+fileStatesOf: .#fileStatesOf
+fileStatesQuery: .#fileStatesQuery
+inBatches: .#inBatches
+isPullRef: .#isPullRef
+isRepoRef: .#isRepoRef
+newestCommit: .#newestCommit
+pullCommitsOf: .#pullCommitsOf
+pullCommitsQuery: .#pullCommitsQuery
+pullFieldsQuery: .#pullFieldsQuery
+pullKey: .#pullKey
+pullStatesOf: .#pullStatesOf
+pullStatesQuery: .#pullStatesQuery
+readPullCommits: .#readPullCommits
 
 ## ./job-log (dist/job-log.d.ts): names
 
-JobLogGroup: dist/job-log.d.ts#JobLogGroup
-JobLogLine: dist/job-log.d.ts#JobLogLine
-JobLogStep: dist/job-log.d.ts#JobLogStep
-firstOutput: dist/job-log.d.ts#firstOutput
-jobLogGroups: dist/job-log.d.ts#jobLogGroups
-jobLogLines: dist/job-log.d.ts#jobLogLines
-jobLogSteps: dist/job-log.d.ts#jobLogSteps
-logLineText: dist/job-log.d.ts#logLineText
-outputLines: dist/job-log.d.ts#outputLines
-stampOf: dist/job-log.d.ts#stampOf
+JobLogGroup: .#JobLogGroup
+JobLogLine: .#JobLogLine
+JobLogStep: .#JobLogStep
+firstOutput: .#firstOutput
+jobLogGroups: .#jobLogGroups
+jobLogLines: .#jobLogLines
+jobLogSteps: .#jobLogSteps
+logLineText: .#logLineText
+outputLines: .#outputLines
+stampOf: .#stampOf
 
 ## ./log-read (dist/log-read.d.ts): names
 
-GH_ESCAPES: dist/log-read.d.ts#GH_ESCAPES
-GhLogAnswer: dist/log-read.d.ts#GhLogAnswer
-ghLogAnswer: dist/log-read.d.ts#ghLogAnswer
-ghLogReader: dist/log-read.d.ts#ghLogReader
-ghLogText: dist/log-read.d.ts#ghLogText
+GH_ESCAPES: .#GH_ESCAPES
+GhLogAnswer: .#GhLogAnswer
+ghLogAnswer: .#ghLogAnswer
+ghLogReader: .#ghLogReader
+ghLogText: .#ghLogText
 
 ## ./test-log (dist/test-log.d.ts): names
 
-LoggedTestFile: dist/test-log.d.ts#LoggedTestFile
-TestLogOptions: dist/test-log.d.ts#TestLogOptions
-testFileOfLine: dist/test-log.d.ts#testFileOfLine
-testFilesOfLog: dist/test-log.d.ts#testFilesOfLog
+LoggedTestFile: .#LoggedTestFile
+TestLogOptions: .#TestLogOptions
+testFileOfLine: .#testFileOfLine
+testFilesOfLog: .#testFilesOfLog
 
 ## ./pull-ref (dist/pull-ref.d.ts): names
 
-FindPullRefsOptions: dist/pull-ref.d.ts#FindPullRefsOptions
-PULL_REF_FORMS: dist/pull-ref.d.ts#PULL_REF_FORMS
-PullRefForm: dist/pull-ref.d.ts#PullRefForm
-PullTextRef: dist/pull-ref.d.ts#PullTextRef
-findPullRefs: dist/pull-ref.d.ts#findPullRefs
-formatPullRef: dist/pull-ref.d.ts#formatPullRef
-parsePullRef: dist/pull-ref.d.ts#parsePullRef
+FindPullRefsOptions: .#FindPullRefsOptions
+PULL_REF_FORMS: .#PULL_REF_FORMS
+PullRefForm: .#PullRefForm
+PullTextRef: .#PullTextRef
+findPullRefs: .#findPullRefs
+formatPullRef: .#formatPullRef
+parsePullRef: .#parsePullRef
 
 ## ./read-fault (dist/read-fault.d.ts): names
 
-READ_FAULT_KINDS: dist/read-fault.d.ts#READ_FAULT_KINDS
-ReadFault: dist/read-fault.d.ts#ReadFault
-ReadFaultError: dist/read-fault.d.ts#ReadFaultError
-ReadFaultKind: dist/read-fault.d.ts#ReadFaultKind
-ReadResult: dist/read-fault.d.ts#ReadResult
-answerFault: dist/read-fault.d.ts#answerFault
-commandFault: dist/read-fault.d.ts#commandFault
+READ_FAULT_KINDS: ./read-fault#READ_FAULT_KINDS
+ReadFault: ./read-fault#ReadFault
+ReadFaultError: ./read-fault#ReadFaultError
+ReadFaultKind: ./read-fault#ReadFaultKind
+ReadResult: ./read-fault#ReadResult
+answerFault: ./read-fault#answerFault
+commandFault: ./read-fault#commandFault
 
 ## ./retry (dist/retry.d.ts): names
 
-RETRY_ATTRIBUTES: dist/retry.d.ts#RETRY_ATTRIBUTES
-RETRY_DEFAULTS: dist/retry.d.ts#RETRY_DEFAULTS
-RETRY_METRICS: dist/retry.d.ts#RETRY_METRICS
-RETRY_SCOPE: dist/retry.d.ts#RETRY_SCOPE
-RetryPolicy: dist/retry.d.ts#RetryPolicy
-RetryReadOptions: dist/retry.d.ts#RetryReadOptions
-canPass: dist/retry.d.ts#canPass
-faultOfError: dist/retry.d.ts#faultOfError
-isReadCall: dist/retry.d.ts#isReadCall
-retryRead: dist/retry.d.ts#retryRead
+RETRY_ATTRIBUTES: .#RETRY_ATTRIBUTES
+RETRY_DEFAULTS: .#RETRY_DEFAULTS
+RETRY_METRICS: .#RETRY_METRICS
+RETRY_SCOPE: .#RETRY_SCOPE
+RetryPolicy: .#RetryPolicy
+RetryReadOptions: .#RetryReadOptions
+canPass: .#canPass
+faultOfError: .#faultOfError
+isReadCall: .#isReadCall
+retryRead: .#retryRead
 
 ## ./calls (dist/calls.d.ts): names
 
-CallAttributes: dist/calls.d.ts#CallAttributes
-CallDescription: dist/calls.d.ts#CallDescription
-CallFault: dist/calls.d.ts#CallFault
-CallResult: dist/calls.d.ts#CallResult
-GITHUB_API_HOST: dist/calls.d.ts#GITHUB_API_HOST
-OutsideCallNames: dist/calls.d.ts#OutsideCallNames
-OutsideCalls: dist/calls.d.ts#OutsideCalls
-describeGh: dist/calls.d.ts#describeGh
-errorTypeOf: dist/calls.d.ts#errorTypeOf
-outsideCalls: dist/calls.d.ts#outsideCalls
-urlTemplate: dist/calls.d.ts#urlTemplate
+CallAttributes: ./calls#CallAttributes
+CallDescription: ./calls#CallDescription
+CallFault: ./calls#CallFault
+CallResult: ./calls#CallResult
+GITHUB_API_HOST: ./calls#GITHUB_API_HOST
+OutsideCallNames: ./calls#OutsideCallNames
+OutsideCalls: ./calls#OutsideCalls
+describeGh: ./calls#describeGh
+errorTypeOf: ./calls#errorTypeOf
+outsideCalls: ./calls#outsideCalls
+urlTemplate: ./calls#urlTemplate
 
 ## ./release-runs (dist/release-runs.d.ts): names
 
-NO_WORKFLOW: dist/release-runs.d.ts#NO_WORKFLOW
-RELEASE_JQ: dist/release-runs.d.ts#RELEASE_JQ
-RELEASE_WAITING: dist/release-runs.d.ts#RELEASE_WAITING
-RELEASE_WF: dist/release-runs.d.ts#RELEASE_WF
-RUN_LINE: dist/release-runs.d.ts#RUN_LINE
-ReleaseRead: dist/release-runs.d.ts#ReleaseRead
-firstWaitingRun: dist/release-runs.d.ts#firstWaitingRun
-releaseHold: dist/release-runs.d.ts#releaseHold
-releaseReadOf: dist/release-runs.d.ts#releaseReadOf
-releaseRunArgs: dist/release-runs.d.ts#releaseRunArgs
-waitingReleases: dist/release-runs.d.ts#waitingReleases
+NO_WORKFLOW: ./release-runs#NO_WORKFLOW
+RELEASE_JQ: ./release-runs#RELEASE_JQ
+RELEASE_WAITING: ./release-runs#RELEASE_WAITING
+RELEASE_WF: ./release-runs#RELEASE_WF
+RUN_LINE: ./release-runs#RUN_LINE
+ReleaseRead: ./release-runs#ReleaseRead
+firstWaitingRun: ./release-runs#firstWaitingRun
+releaseHold: ./release-runs#releaseHold
+releaseReadOf: ./release-runs#releaseReadOf
+releaseRunArgs: ./release-runs#releaseRunArgs
+waitingReleases: ./release-runs#waitingReleases
 
 ## ./conditional-get (dist/conditional-get.d.ts): names
 
-COUNT_EVERY_MS: dist/conditional-get.d.ts#COUNT_EVERY_MS
-CallCountRecord: dist/conditional-get.d.ts#CallCountRecord
-CallCountSink: dist/conditional-get.d.ts#CallCountSink
-ConditionalGetClient: dist/conditional-get.d.ts#ConditionalGetClient
-ConditionalGetInput: dist/conditional-get.d.ts#ConditionalGetInput
-ConditionalGetOptions: dist/conditional-get.d.ts#ConditionalGetOptions
-ConditionalGetRequest: dist/conditional-get.d.ts#ConditionalGetRequest
-ConditionalGetStats: dist/conditional-get.d.ts#ConditionalGetStats
-ConditionalReply: dist/conditional-get.d.ts#ConditionalReply
-EtagEntry: dist/conditional-get.d.ts#EtagEntry
-EtagStore: dist/conditional-get.d.ts#EtagStore
-FetchGet: dist/conditional-get.d.ts#FetchGet
-FetchGetInit: dist/conditional-get.d.ts#FetchGetInit
-FetchGetResponse: dist/conditional-get.d.ts#FetchGetResponse
-FloorHold: dist/conditional-get.d.ts#FloorHold
-GET_TIMEOUT_MS: dist/conditional-get.d.ts#GET_TIMEOUT_MS
-GetOptions: dist/conditional-get.d.ts#GetOptions
-HeaderReader: dist/conditional-get.d.ts#HeaderReader
-REST_FLOOR: dist/conditional-get.d.ts#REST_FLOOR
-RateBudget: dist/conditional-get.d.ts#RateBudget
-RateLimitResources: dist/conditional-get.d.ts#RateLimitResources
-RestFloorError: dist/conditional-get.d.ts#RestFloorError
-RestGetError: dist/conditional-get.d.ts#RestGetError
-TEXT_MAX: dist/conditional-get.d.ts#TEXT_MAX
-callsByCaller: dist/conditional-get.d.ts#callsByCaller
-conditionalGetRequest: dist/conditional-get.d.ts#conditionalGetRequest
-createConditionalGet: dist/conditional-get.d.ts#createConditionalGet
-floorHolds: dist/conditional-get.d.ts#floorHolds
-floorText: dist/conditional-get.d.ts#floorText
-memoryEtagStore: dist/conditional-get.d.ts#memoryEtagStore
-parseCallCounts: dist/conditional-get.d.ts#parseCallCounts
-rateBudgetOf: dist/conditional-get.d.ts#rateBudgetOf
-rateLimitResources: dist/conditional-get.d.ts#rateLimitResources
-readConditionalReply: dist/conditional-get.d.ts#readConditionalReply
+COUNT_EVERY_MS: ./conditional-get#COUNT_EVERY_MS
+CallCountRecord: ./conditional-get#CallCountRecord
+CallCountSink: ./conditional-get#CallCountSink
+ConditionalGetClient: ./conditional-get#ConditionalGetClient
+ConditionalGetInput: ./conditional-get#ConditionalGetInput
+ConditionalGetOptions: ./conditional-get#ConditionalGetOptions
+ConditionalGetRequest: ./conditional-get#ConditionalGetRequest
+ConditionalGetStats: ./conditional-get#ConditionalGetStats
+ConditionalReply: ./conditional-get#ConditionalReply
+EtagEntry: ./conditional-get#EtagEntry
+EtagStore: ./conditional-get#EtagStore
+FetchGet: ./conditional-get#FetchGet
+FetchGetInit: ./conditional-get#FetchGetInit
+FetchGetResponse: ./conditional-get#FetchGetResponse
+FloorHold: ./conditional-get#FloorHold
+GET_TIMEOUT_MS: ./conditional-get#GET_TIMEOUT_MS
+GetOptions: ./conditional-get#GetOptions
+HeaderReader: ./conditional-get#HeaderReader
+REST_FLOOR: ./conditional-get#REST_FLOOR
+RateBudget: ./conditional-get#RateBudget
+RateLimitResources: ./conditional-get#RateLimitResources
+RestFloorError: ./conditional-get#RestFloorError
+RestGetError: ./conditional-get#RestGetError
+TEXT_MAX: ./conditional-get#TEXT_MAX
+callsByCaller: ./conditional-get#callsByCaller
+conditionalGetRequest: ./conditional-get#conditionalGetRequest
+createConditionalGet: ./conditional-get#createConditionalGet
+floorHolds: ./conditional-get#floorHolds
+floorText: ./conditional-get#floorText
+memoryEtagStore: ./conditional-get#memoryEtagStore
+parseCallCounts: ./conditional-get#parseCallCounts
+rateBudgetOf: ./conditional-get#rateBudgetOf
+rateLimitResources: ./conditional-get#rateLimitResources
+readConditionalReply: ./conditional-get#readConditionalReply
 
 ## ./conditional-get/node (dist/conditional-get-node.d.ts): names
 
-FileCountSinkOptions: dist/conditional-get-node.d.ts#FileCountSinkOptions
-FileEtagStoreOptions: dist/conditional-get-node.d.ts#FileEtagStoreOptions
-etagFileName: dist/conditional-get-node.d.ts#etagFileName
-fileCountSink: dist/conditional-get-node.d.ts#fileCountSink
-fileEtagStore: dist/conditional-get-node.d.ts#fileEtagStore
-parseEtagFile: dist/conditional-get-node.d.ts#parseEtagFile
-readCallCountFile: dist/conditional-get-node.d.ts#readCallCountFile
+FileCountSinkOptions: ./conditional-get/node#FileCountSinkOptions
+FileEtagStoreOptions: ./conditional-get/node#FileEtagStoreOptions
+etagFileName: ./conditional-get/node#etagFileName
+fileCountSink: ./conditional-get/node#fileCountSink
+fileEtagStore: ./conditional-get/node#fileEtagStore
+parseEtagFile: ./conditional-get/node#parseEtagFile
+readCallCountFile: ./conditional-get/node#readCallCountFile
 
 ## ./graphql-meter (dist/graphql-meter.d.ts): names
 
-GRAPHQL_FLOOR: dist/graphql-meter.d.ts#GRAPHQL_FLOOR
-GraphqlFloorError: dist/graphql-meter.d.ts#GraphqlFloorError
-GraphqlMeter: dist/graphql-meter.d.ts#GraphqlMeter
-GraphqlMeterOptions: dist/graphql-meter.d.ts#GraphqlMeterOptions
-GraphqlMeterStats: dist/graphql-meter.d.ts#GraphqlMeterStats
-createGraphqlMeter: dist/graphql-meter.d.ts#createGraphqlMeter
+GRAPHQL_FLOOR: ./graphql-meter#GRAPHQL_FLOOR
+GraphqlFloorError: ./graphql-meter#GraphqlFloorError
+GraphqlMeter: ./graphql-meter#GraphqlMeter
+GraphqlMeterOptions: ./graphql-meter#GraphqlMeterOptions
+GraphqlMeterStats: ./graphql-meter#GraphqlMeterStats
+createGraphqlMeter: ./graphql-meter#createGraphqlMeter
 
 ## ./checks (dist/checks.d.ts): names
 
-CheckVerdict: dist/checks.d.ts#CheckVerdict
-CheckVerdictWord: dist/checks.d.ts#CheckVerdictWord
-ROLLUP_SELECTION: dist/checks.d.ts#ROLLUP_SELECTION
-RollupCheck: dist/checks.d.ts#RollupCheck
-RollupContext: dist/checks.d.ts#RollupContext
-StateRollup: dist/checks.d.ts#StateRollup
-checkName: dist/checks.d.ts#checkName
-checkVerdict: dist/checks.d.ts#checkVerdict
-effectiveRollupState: dist/checks.d.ts#effectiveRollupState
-latestChecks: dist/checks.d.ts#latestChecks
-newestResults: dist/checks.d.ts#newestResults
-newestState: dist/checks.d.ts#newestState
-rollupState: dist/checks.d.ts#rollupState
+CheckVerdict: ./checks#CheckVerdict
+CheckVerdictWord: ./checks#CheckVerdictWord
+ROLLUP_SELECTION: ./checks#ROLLUP_SELECTION
+RollupCheck: ./checks#RollupCheck
+RollupContext: ./checks#RollupContext
+StateRollup: ./checks#StateRollup
+checkName: ./checks#checkName
+checkVerdict: ./checks#checkVerdict
+effectiveRollupState: ./checks#effectiveRollupState
+latestChecks: ./checks#latestChecks
+newestResults: ./checks#newestResults
+newestState: ./checks#newestState
+rollupState: ./checks#rollupState
 
 ## ./stack (dist/stack.d.ts): names
 
-ChildStep: dist/stack.d.ts#ChildStep
-PARENT_FIELDS: dist/stack.d.ts#PARENT_FIELDS
-ParentPr: dist/stack.d.ts#ParentPr
-STACK_FIELDS: dist/stack.d.ts#STACK_FIELDS
-STACK_READ_LIMIT: dist/stack.d.ts#STACK_READ_LIMIT
-StackNode: dist/stack.d.ts#StackNode
-StackRow: dist/stack.d.ts#StackRow
-childBody: dist/stack.d.ts#childBody
-childCreateArgs: dist/stack.d.ts#childCreateArgs
-childrenOf: dist/stack.d.ts#childrenOf
-commandText: dist/stack.d.ts#commandText
-moveBaseArgs: dist/stack.d.ts#moveBaseArgs
-openPrListArgs: dist/stack.d.ts#openPrListArgs
-parentLine: dist/stack.d.ts#parentLine
-parentOf: dist/stack.d.ts#parentOf
-parentViewArgs: dist/stack.d.ts#parentViewArgs
-parseOpenPrs: dist/stack.d.ts#parseOpenPrs
-parseParent: dist/stack.d.ts#parseParent
-retargetPlan: dist/stack.d.ts#retargetPlan
-stackDepth: dist/stack.d.ts#stackDepth
-stackLines: dist/stack.d.ts#stackLines
-stackTrees: dist/stack.d.ts#stackTrees
+ChildStep: ./stack#ChildStep
+PARENT_FIELDS: ./stack#PARENT_FIELDS
+ParentPr: ./stack#ParentPr
+STACK_FIELDS: ./stack#STACK_FIELDS
+STACK_READ_LIMIT: ./stack#STACK_READ_LIMIT
+StackNode: ./stack#StackNode
+StackRow: ./stack#StackRow
+childBody: ./stack#childBody
+childCreateArgs: ./stack#childCreateArgs
+childrenOf: ./stack#childrenOf
+commandText: ./stack#commandText
+moveBaseArgs: ./stack#moveBaseArgs
+openPrListArgs: ./stack#openPrListArgs
+parentLine: ./stack#parentLine
+parentOf: ./stack#parentOf
+parentViewArgs: ./stack#parentViewArgs
+parseOpenPrs: ./stack#parseOpenPrs
+parseParent: ./stack#parseParent
+retargetPlan: ./stack#retargetPlan
+stackDepth: ./stack#stackDepth
+stackLines: ./stack#stackLines
+stackTrees: ./stack#stackTrees
 
 ## ./api-words (dist/api-words.d.ts): names
 
-GhApiArgs: dist/api-words.d.ts#GhApiArgs
-GhApiField: dist/api-words.d.ts#GhApiField
-ghApiArgs: dist/api-words.d.ts#ghApiArgs
-ghApiMethod: dist/api-words.d.ts#ghApiMethod
+GhApiArgs: ./api-words#GhApiArgs
+GhApiField: ./api-words#GhApiField
+ghApiArgs: ./api-words#ghApiArgs
+ghApiMethod: ./api-words#ghApiMethod
 
 ## ./green-skips (dist/green-skips.d.ts): names
 
-GreenSkip: dist/green-skips.d.ts#GreenSkip
-SkipCount: dist/green-skips.d.ts#SkipCount
-SkipJob: dist/green-skips.d.ts#SkipJob
-SkipRow: dist/green-skips.d.ts#SkipRow
-SkipRun: dist/green-skips.d.ts#SkipRun
-WorkflowCase: dist/green-skips.d.ts#WorkflowCase
-WorkflowFacts: dist/green-skips.d.ts#WorkflowFacts
-countGreenSkips: dist/green-skips.d.ts#countGreenSkips
-greenSkipOf: dist/green-skips.d.ts#greenSkipOf
-isGateJob: dist/green-skips.d.ts#isGateJob
-longestSkipStreak: dist/green-skips.d.ts#longestSkipStreak
-skipSummaryText: dist/green-skips.d.ts#skipSummaryText
-workflowFacts: dist/green-skips.d.ts#workflowFacts
+GreenSkip: ./green-skips#GreenSkip
+SkipCount: ./green-skips#SkipCount
+SkipJob: ./green-skips#SkipJob
+SkipRow: ./green-skips#SkipRow
+SkipRun: ./green-skips#SkipRun
+WorkflowCase: ./green-skips#WorkflowCase
+WorkflowFacts: ./green-skips#WorkflowFacts
+countGreenSkips: ./green-skips#countGreenSkips
+greenSkipOf: ./green-skips#greenSkipOf
+isGateJob: ./green-skips#isGateJob
+longestSkipStreak: ./green-skips#longestSkipStreak
+skipSummaryText: ./green-skips#skipSummaryText
+workflowFacts: ./green-skips#workflowFacts
 
 ## ./hot-spots (dist/hot-spots.d.ts): names
 
-HOT_SPOT_DAYS: dist/hot-spots.d.ts#HOT_SPOT_DAYS
-HOT_SPOT_LIMIT: dist/hot-spots.d.ts#HOT_SPOT_LIMIT
-HotSpotRow: dist/hot-spots.d.ts#HotSpotRow
-PR_LOG_FORMAT: dist/hot-spots.d.ts#PR_LOG_FORMAT
-PrCommit: dist/hot-spots.d.ts#PrCommit
-PrConflict: dist/hot-spots.d.ts#PrConflict
-RankOptions: dist/hot-spots.d.ts#RankOptions
-conflictFilesOf: dist/hot-spots.d.ts#conflictFilesOf
-hotSpotWarnings: dist/hot-spots.d.ts#hotSpotWarnings
-prCommitsOf: dist/hot-spots.d.ts#prCommitsOf
-rankHotSpots: dist/hot-spots.d.ts#rankHotSpots
+HOT_SPOT_DAYS: ./hot-spots#HOT_SPOT_DAYS
+HOT_SPOT_LIMIT: ./hot-spots#HOT_SPOT_LIMIT
+HotSpotRow: ./hot-spots#HotSpotRow
+PR_LOG_FORMAT: ./hot-spots#PR_LOG_FORMAT
+PrCommit: ./hot-spots#PrCommit
+PrConflict: ./hot-spots#PrConflict
+RankOptions: ./hot-spots#RankOptions
+conflictFilesOf: ./hot-spots#conflictFilesOf
+hotSpotWarnings: ./hot-spots#hotSpotWarnings
+prCommitsOf: ./hot-spots#prCommitsOf
+rankHotSpots: ./hot-spots#rankHotSpots
 
 ## ./rate-hold (dist/rate-hold.d.ts): names
 
-HOLD_BUDGET_MS: dist/rate-hold.d.ts#HOLD_BUDGET_MS
-RateHoldOptions: dist/rate-hold.d.ts#RateHoldOptions
-rateHold: dist/rate-hold.d.ts#rateHold
-refusedForRate: dist/rate-hold.d.ts#refusedForRate
+HOLD_BUDGET_MS: ./rate-hold#HOLD_BUDGET_MS
+RateHoldOptions: ./rate-hold#RateHoldOptions
+rateHold: ./rate-hold#rateHold
+refusedForRate: ./rate-hold#refusedForRate
 
 ## ./run-reads (dist/run-reads.d.ts): names
 
-RunGet: dist/run-reads.d.ts#RunGet
-RunRead: dist/run-reads.d.ts#RunRead
-readRuns: dist/run-reads.d.ts#readRuns
-runRead: dist/run-reads.d.ts#runRead
+RunGet: ./run-reads#RunGet
+RunRead: ./run-reads#RunRead
+readRuns: ./run-reads#readRuns
+runRead: ./run-reads#runRead
 
 ## ./dispatch-group (dist/dispatch-group.d.ts): names
 
-ACTIVE_RUN_STATUSES: dist/dispatch-group.d.ts#ACTIVE_RUN_STATUSES
-BranchRun: dist/dispatch-group.d.ts#BranchRun
-DISPATCH_EVENT: dist/dispatch-group.d.ts#DISPATCH_EVENT
-DispatchGroups: dist/dispatch-group.d.ts#DispatchGroups
-DispatchSide: dist/dispatch-group.d.ts#DispatchSide
-DropSide: dist/dispatch-group.d.ts#DropSide
-GroupConcurrency: dist/dispatch-group.d.ts#GroupConcurrency
-GroupExpression: dist/dispatch-group.d.ts#GroupExpression
-GroupExpressionReader: dist/dispatch-group.d.ts#GroupExpressionReader
-GroupRun: dist/dispatch-group.d.ts#GroupRun
-GroupVerdict: dist/dispatch-group.d.ts#GroupVerdict
-GroupWorkflow: dist/dispatch-group.d.ts#GroupWorkflow
-WorkflowGroups: dist/dispatch-group.d.ts#WorkflowGroups
-dispatchGroups: dist/dispatch-group.d.ts#dispatchGroups
-droppedRuns: dist/dispatch-group.d.ts#droppedRuns
-pendingInputsRisk: dist/dispatch-group.d.ts#pendingInputsRisk
-replacedRuns: dist/dispatch-group.d.ts#replacedRuns
-workflowGroups: dist/dispatch-group.d.ts#workflowGroups
+ACTIVE_RUN_STATUSES: ./dispatch-group#ACTIVE_RUN_STATUSES
+BranchRun: ./dispatch-group#BranchRun
+DISPATCH_EVENT: ./dispatch-group#DISPATCH_EVENT
+DispatchGroups: ./dispatch-group#DispatchGroups
+DispatchSide: ./dispatch-group#DispatchSide
+DropSide: ./dispatch-group#DropSide
+GroupConcurrency: ./dispatch-group#GroupConcurrency
+GroupExpression: ./dispatch-group#GroupExpression
+GroupExpressionReader: ./dispatch-group#GroupExpressionReader
+GroupRun: ./dispatch-group#GroupRun
+GroupVerdict: ./dispatch-group#GroupVerdict
+GroupWorkflow: ./dispatch-group#GroupWorkflow
+WorkflowGroups: ./dispatch-group#WorkflowGroups
+dispatchGroups: ./dispatch-group#dispatchGroups
+droppedRuns: ./dispatch-group#droppedRuns
+pendingInputsRisk: ./dispatch-group#pendingInputsRisk
+replacedRuns: ./dispatch-group#replacedRuns
+workflowGroups: ./dispatch-group#workflowGroups
 
 ## ./workflow-rules (dist/workflow-rules.d.ts): names
 
-LOCK_FILE: dist/workflow-rules.d.ts#LOCK_FILE
-PaidRunOptions: dist/workflow-rules.d.ts#PaidRunOptions
-WorkflowYaml: dist/workflow-rules.d.ts#WorkflowYaml
-filterMatches: dist/workflow-rules.d.ts#filterMatches
-lockFilterFaults: dist/workflow-rules.d.ts#lockFilterFaults
-paidRunFaults: dist/workflow-rules.d.ts#paidRunFaults
-pathFilterFaults: dist/workflow-rules.d.ts#pathFilterFaults
-startsOnNoPullRequest: dist/workflow-rules.d.ts#startsOnNoPullRequest
+LOCK_FILE: ./workflow-rules#LOCK_FILE
+PaidRunOptions: ./workflow-rules#PaidRunOptions
+WorkflowYaml: ./workflow-rules#WorkflowYaml
+filterMatches: ./workflow-rules#filterMatches
+lockFilterFaults: ./workflow-rules#lockFilterFaults
+paidRunFaults: ./workflow-rules#paidRunFaults
+pathFilterFaults: ./workflow-rules#pathFilterFaults
+startsOnNoPullRequest: ./workflow-rules#startsOnNoPullRequest
 
 ## ./run-change (dist/run-change.d.ts): names
 
-BodyRead: dist/run-change.d.ts#BodyRead
-LiveBodyReads: dist/run-change.d.ts#LiveBodyReads
-RUN_CHANGE_TELEMETRY: dist/run-change.d.ts#RUN_CHANGE_TELEMETRY
-RunChange: dist/run-change.d.ts#RunChange
-RunChangeReads: dist/run-change.d.ts#RunChangeReads
-RunPullRequest: dist/run-change.d.ts#RunPullRequest
-StepEnv: dist/run-change.d.ts#StepEnv
-changeOfRun: dist/run-change.d.ts#changeOfRun
-githubGet: dist/run-change.d.ts#githubGet
-liveBodyOf: dist/run-change.d.ts#liveBodyOf
-readEvent: dist/run-change.d.ts#readEvent
-runChangeReads: dist/run-change.d.ts#runChangeReads
-runPullOf: dist/run-change.d.ts#runPullOf
+BodyRead: ./run-change#BodyRead
+LiveBodyReads: ./run-change#LiveBodyReads
+RUN_CHANGE_TELEMETRY: ./run-change#RUN_CHANGE_TELEMETRY
+RunChange: ./run-change#RunChange
+RunChangeReads: ./run-change#RunChangeReads
+RunPullRequest: ./run-change#RunPullRequest
+StepEnv: ./run-change#StepEnv
+changeOfRun: ./run-change#changeOfRun
+githubGet: ./run-change#githubGet
+liveBodyOf: ./run-change#liveBodyOf
+readEvent: ./run-change#readEvent
+runChangeReads: ./run-change#runChangeReads
+runPullOf: ./run-change#runPullOf
 
 ## ./head-minutes (dist/head-minutes.d.ts): names
 
-FateCount: dist/head-minutes.d.ts#FateCount
-GraphQl: dist/head-minutes.d.ts#GraphQl
-HeadMinutes: dist/head-minutes.d.ts#HeadMinutes
-HeadRun: dist/head-minutes.d.ts#HeadRun
-JobSpan: dist/head-minutes.d.ts#JobSpan
-PullHeads: dist/head-minutes.d.ts#PullHeads
-RunFate: dist/head-minutes.d.ts#RunFate
-fateOf: dist/head-minutes.d.ts#fateOf
-headMinutes: dist/head-minutes.d.ts#headMinutes
-jobMinutes: dist/head-minutes.d.ts#jobMinutes
-jobsQuery: dist/head-minutes.d.ts#jobsQuery
-pullsQuery: dist/head-minutes.d.ts#pullsQuery
-readHeads: dist/head-minutes.d.ts#readHeads
+FateCount: ./head-minutes#FateCount
+GraphQl: ./head-minutes#GraphQl
+HeadMinutes: ./head-minutes#HeadMinutes
+HeadRun: ./head-minutes#HeadRun
+JobSpan: ./head-minutes#JobSpan
+PullHeads: ./head-minutes#PullHeads
+RunFate: ./head-minutes#RunFate
+fateOf: ./head-minutes#fateOf
+headMinutes: ./head-minutes#headMinutes
+jobMinutes: ./head-minutes#jobMinutes
+jobsQuery: ./head-minutes#jobsQuery
+pullsQuery: ./head-minutes#pullsQuery
+readHeads: ./head-minutes#readHeads
 
 ## ./scheduled-runs (dist/scheduled-runs.d.ts): names
 
-DropRecord: dist/scheduled-runs.d.ts#DropRecord
-GreenRun: dist/scheduled-runs.d.ts#GreenRun
-MISSING_PERIODS: dist/scheduled-runs.d.ts#MISSING_PERIODS
-PUSH_FRESH_MS: dist/scheduled-runs.d.ts#PUSH_FRESH_MS
-Period: dist/scheduled-runs.d.ts#Period
-RECONCILE_WINDOW_MS: dist/scheduled-runs.d.ts#RECONCILE_WINDOW_MS
-RED_CONCLUSIONS: dist/scheduled-runs.d.ts#RED_CONCLUSIONS
-RED_STREAK_MIN: dist/scheduled-runs.d.ts#RED_STREAK_MIN
-SCHEDULE_GRACE_MS: dist/scheduled-runs.d.ts#SCHEDULE_GRACE_MS
-ScheduleProblem: dist/scheduled-runs.d.ts#ScheduleProblem
-ScheduledRun: dist/scheduled-runs.d.ts#ScheduledRun
-cronLines: dist/scheduled-runs.d.ts#cronLines
-cronPeriodMs: dist/scheduled-runs.d.ts#cronPeriodMs
-cronTimes: dist/scheduled-runs.d.ts#cronTimes
-dropRecord: dist/scheduled-runs.d.ts#dropRecord
-fillOf: dist/scheduled-runs.d.ts#fillOf
-gitHubCron: dist/scheduled-runs.d.ts#gitHubCron
-hasDispatchTrigger: dist/scheduled-runs.d.ts#hasDispatchTrigger
-nextCronTime: dist/scheduled-runs.d.ts#nextCronTime
-nightlyTickTimes: dist/scheduled-runs.d.ts#nightlyTickTimes
-periodGrace: dist/scheduled-runs.d.ts#periodGrace
-reconcileDue: dist/scheduled-runs.d.ts#reconcileDue
-redStreak: dist/scheduled-runs.d.ts#redStreak
-schedulePeriods: dist/scheduled-runs.d.ts#schedulePeriods
-scheduleProblem: dist/scheduled-runs.d.ts#scheduleProblem
-workflowName: dist/scheduled-runs.d.ts#workflowName
+DropRecord: ./scheduled-runs#DropRecord
+GreenRun: ./scheduled-runs#GreenRun
+MISSING_PERIODS: ./scheduled-runs#MISSING_PERIODS
+PUSH_FRESH_MS: ./scheduled-runs#PUSH_FRESH_MS
+Period: ./scheduled-runs#Period
+RECONCILE_WINDOW_MS: ./scheduled-runs#RECONCILE_WINDOW_MS
+RED_CONCLUSIONS: ./scheduled-runs#RED_CONCLUSIONS
+RED_STREAK_MIN: ./scheduled-runs#RED_STREAK_MIN
+SCHEDULE_GRACE_MS: ./scheduled-runs#SCHEDULE_GRACE_MS
+ScheduleProblem: ./scheduled-runs#ScheduleProblem
+ScheduledRun: ./scheduled-runs#ScheduledRun
+cronLines: ./scheduled-runs#cronLines
+cronPeriodMs: ./scheduled-runs#cronPeriodMs
+cronTimes: ./scheduled-runs#cronTimes
+dropRecord: ./scheduled-runs#dropRecord
+fillOf: ./scheduled-runs#fillOf
+gitHubCron: ./scheduled-runs#gitHubCron
+hasDispatchTrigger: ./scheduled-runs#hasDispatchTrigger
+nextCronTime: ./scheduled-runs#nextCronTime
+nightlyTickTimes: ./scheduled-runs#nightlyTickTimes
+periodGrace: ./scheduled-runs#periodGrace
+reconcileDue: ./scheduled-runs#reconcileDue
+redStreak: ./scheduled-runs#redStreak
+schedulePeriods: ./scheduled-runs#schedulePeriods
+scheduleProblem: ./scheduled-runs#scheduleProblem
+workflowName: ./scheduled-runs#workflowName
 
 ## ./cron-history (dist/cron-history.d.ts): names
 
-CRON_SETTLE_MS: dist/cron-history.d.ts#CRON_SETTLE_MS
-CronSlot: dist/cron-history.d.ts#CronSlot
-CronVersion: dist/cron-history.d.ts#CronVersion
-FileCommit: dist/cron-history.d.ts#FileCommit
-FileVersions: dist/cron-history.d.ts#FileVersions
-VersionsAnswer: dist/cron-history.d.ts#VersionsAnswer
-VersionsMeter: dist/cron-history.d.ts#VersionsMeter
-cronSlots: dist/cron-history.d.ts#cronSlots
-cronVersions: dist/cron-history.d.ts#cronVersions
-versionsFromAnswer: dist/cron-history.d.ts#versionsFromAnswer
-versionsOf: dist/cron-history.d.ts#versionsOf
-versionsQuery: dist/cron-history.d.ts#versionsQuery
+CRON_SETTLE_MS: ./cron-history#CRON_SETTLE_MS
+CronSlot: ./cron-history#CronSlot
+CronVersion: ./cron-history#CronVersion
+FileCommit: ./cron-history#FileCommit
+FileVersions: ./cron-history#FileVersions
+VersionsAnswer: ./cron-history#VersionsAnswer
+VersionsMeter: ./cron-history#VersionsMeter
+cronSlots: ./cron-history#cronSlots
+cronVersions: ./cron-history#cronVersions
+versionsFromAnswer: ./cron-history#versionsFromAnswer
+versionsOf: ./cron-history#versionsOf
+versionsQuery: ./cron-history#versionsQuery
 
 ## ./app-token/node (dist/app-token-node.d.ts): names
 
-APP_JWT_MAX_SECONDS: dist/app-token-node.d.ts#APP_JWT_MAX_SECONDS
-AppJwtClaims: dist/app-token-node.d.ts#AppJwtClaims
-AppJwtInput: dist/app-token-node.d.ts#AppJwtInput
-appJwtClaims: dist/app-token-node.d.ts#appJwtClaims
-signAppJwt: dist/app-token-node.d.ts#signAppJwt
+APP_JWT_MAX_SECONDS: ./app-token/node#APP_JWT_MAX_SECONDS
+AppJwtClaims: ./app-token/node#AppJwtClaims
+AppJwtInput: ./app-token/node#AppJwtInput
+appJwtClaims: ./app-token/node#appJwtClaims
+signAppJwt: ./app-token/node#signAppJwt
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#ghModule
-ghModule: dist/module.d.ts#ghModule
-registerGhProcedures: dist/module.d.ts#registerGhProcedures
+default: .#ghModule
+ghModule: .#ghModule
+registerGhProcedures: .#registerGhProcedures
 
 ## ./register (dist/register.d.ts): names
 
-ghModule: dist/module.d.ts#ghModule
-registerGhProcedures: dist/module.d.ts#registerGhProcedures
+ghModule: .#ghModule
+registerGhProcedures: .#registerGhProcedures
 
 ## Declarations
 
-### dist/api-words.d.ts#GhApiArgs
-export interface GhApiArgs {
-    readonly endpoint: string | undefined;
-    readonly method: string | undefined;
-    readonly fields: readonly GhApiField[];
-    readonly input: string | undefined;
+### .#AccountRepositoriesList
+export interface AccountRepositoriesList {
+    readonly path: string;
+    readonly query: Readonly<Record<string, string>>;
 }
 
-### dist/api-words.d.ts#GhApiField
-export interface GhApiField {
-    readonly flag: string;
+### .#AccountRepositoriesOptions
+export interface AccountRepositoriesOptions {
+    readonly visibility?: "all" | "public" | "private" | undefined;
+    readonly mostPages?: number | undefined;
+}
+
+### .#AccountRepository
+export interface AccountRepository {
     readonly name: string;
-    readonly value: string;
-    readonly word: number;
+    readonly fullName: string;
+    readonly private: boolean;
+    readonly archived: boolean;
+    readonly disabled: boolean;
 }
 
-### dist/api-words.d.ts#ghApiArgs
-export declare function ghApiArgs(args: readonly string[]): GhApiArgs;
-
-### dist/api-words.d.ts#ghApiMethod
-export declare function ghApiMethod(call: GhApiArgs): string;
-
-### dist/app-token-node.d.ts#APP_JWT_MAX_SECONDS
-export declare const APP_JWT_MAX_SECONDS = 600;
-
-### dist/app-token-node.d.ts#AppJwtClaims
-export interface AppJwtClaims {
-    readonly iat: number;
-    readonly exp: number;
-    readonly iss: string;
-}
-
-### dist/app-token-node.d.ts#AppJwtInput
-export interface AppJwtInput {
-    readonly issuer: string;
-    readonly privateKeyPem: string;
-    readonly nowMs: number;
-    readonly lifetimeSeconds?: number | undefined;
-}
-
-### dist/app-token-node.d.ts#appJwtClaims
-export declare function appJwtClaims(input: Omit<AppJwtInput, "privateKeyPem">): AppJwtClaims;
-
-### dist/app-token-node.d.ts#signAppJwt
-export declare function signAppJwt(input: AppJwtInput): string;
-
-### dist/app-token.d.ts#AppPermissionAccess
+### .#AppPermissionAccess
 export type AppPermissionAccess = "read" | "write";
 
-### dist/app-token.d.ts#INSTALLATION_TOKEN_MAX_REPOSITORIES
-export declare const INSTALLATION_TOKEN_MAX_REPOSITORIES = 500;
-
-### dist/app-token.d.ts#InstallationToken
-export interface InstallationToken {
-    readonly token: string;
-    readonly expiresAt: number;
-    readonly permissions: Readonly<Record<string, AppPermissionAccess>>;
-    readonly repositories: readonly string[];
-}
-
-### dist/app-token.d.ts#InstallationTokenInput
-export interface InstallationTokenInput {
-    readonly installationId: number;
-    readonly repositories: readonly string[];
-    readonly permissions: Readonly<Record<string, AppPermissionAccess>>;
-}
-
-### dist/app-token.d.ts#createInstallationToken
-export declare function createInstallationToken(client: RestClient, input: InstallationTokenInput, signal: AbortSignal): Promise<InstallationToken | undefined>;
-
-### dist/app-token.d.ts#extractInstallationId
-export declare function extractInstallationId(answer: RestAnswer): number | undefined;
-
-### dist/app-token.d.ts#extractInstallationToken
-export declare function extractInstallationToken(answer: RestAnswer): InstallationToken | undefined;
-
-### dist/app-token.d.ts#installationTokenGood
-export declare function installationTokenGood(token: Pick<InstallationToken, "expiresAt">, nowMs: number, marginMs?: number): boolean;
-
-### dist/app-token.d.ts#installationTokenRequest
-export declare function installationTokenRequest(input: InstallationTokenInput): RestRequest;
-
-### dist/app-token.d.ts#repositoryInstallationRequest
-export declare function repositoryInstallationRequest(owner: string, repository: string): RestRequest;
-
-### dist/behind-merge.d.ts#BEHIND_MERGE_DEFAULTS
+### .#BEHIND_MERGE_DEFAULTS
 export declare const BEHIND_MERGE_DEFAULTS: BehindMergePolicy;
 
-### dist/behind-merge.d.ts#BackstopAction
+### .#BILLING_PERMISSIONS
+export declare const BILLING_PERMISSIONS: Readonly<Record<BillingEndpoint, BillingPermission>>;
+
+### .#BackstopAction
 export type BackstopAction = "revert" | "clear-green" | "clear-main-red" | "clear-window" | "wait";
 
-### dist/behind-merge.d.ts#BehindMergeCode
+### .#BehindMergeCode
 export type BehindMergeCode = "behind-merge" | "base-age-no-read" | "too-old" | "main-files-no-read" | "main-files-cut" | "blocked-file" | "mergeable-unknown" | "not-mergeable" | "test-merge-no-read" | "test-merge-stale";
 
-### dist/behind-merge.d.ts#BehindMergeFacts
+### .#BehindMergeFacts
 export interface BehindMergeFacts {
     readonly behind: number;
     readonly baseAgeHours: number | null;
@@ -759,19 +701,19 @@ export interface BehindMergeFacts {
     readonly testMergeCurrent?: boolean | null | undefined;
 }
 
-### dist/behind-merge.d.ts#BehindMergeGet
+### .#BehindMergeGet
 export type BehindMergeGet = (path: string) => Promise<{
     readonly ok: boolean;
     readonly data: unknown;
 }>;
 
-### dist/behind-merge.d.ts#BehindMergeIo
+### .#BehindMergeIo
 export interface BehindMergeIo {
     readonly get: BehindMergeGet;
     readonly clock: Clock;
 }
 
-### dist/behind-merge.d.ts#BehindMergePolicy
+### .#BehindMergePolicy
 export interface BehindMergePolicy {
     readonly maxBaseAgeHours: number;
     readonly blockedNames: readonly string[];
@@ -781,7 +723,7 @@ export interface BehindMergePolicy {
     readonly backstopDays: number;
 }
 
-### dist/behind-merge.d.ts#BehindMergeTarget
+### .#BehindMergeTarget
 export interface BehindMergeTarget {
     readonly repoPath: string;
     readonly number: number;
@@ -792,7 +734,7 @@ export interface BehindMergeTarget {
     readonly filesMax: number;
 }
 
-### dist/behind-merge.d.ts#BehindMergeVerdict
+### .#BehindMergeVerdict
 export interface BehindMergeVerdict {
     readonly merge: boolean;
     readonly code: BehindMergeCode;
@@ -800,49 +742,13 @@ export interface BehindMergeVerdict {
     readonly files?: readonly string[];
 }
 
-### dist/behind-merge.d.ts#COMPARE_FILES_MAX
-export declare const COMPARE_FILES_MAX = 300;
-
-### dist/behind-merge.d.ts#CommitCi
-export type CommitCi = "none" | "running" | "failed" | "green" | "unread";
-
-### dist/behind-merge.d.ts#backstopAction
-export declare function backstopAction(policy: BehindMergePolicy, merge: CommitCi, parent: CommitCi, ageDays: number): BackstopAction;
-
-### dist/behind-merge.d.ts#baseAgeHours
-export declare function baseAgeHours(mergeBaseAt: string | null | undefined, nowMs: number): number | null;
-
-### dist/behind-merge.d.ts#behindMerge
-export declare function behindMerge(policy: BehindMergePolicy, f: BehindMergeFacts): BehindMergeVerdict | null;
-
-### dist/behind-merge.d.ts#behindMergeNoRead
-export declare function behindMergeNoRead(policy: BehindMergePolicy, t: Pick<BehindMergeTarget, "behind" | "baseAgeHours" | "mergeBase" | "mainHead">): BehindMergeVerdict | null;
-
-### dist/behind-merge.d.ts#behindMergeTargetOf
-export declare function behindMergeTargetOf(repoPath: string, number: number, body: unknown, nowMs: number, filesMax?: number): BehindMergeTarget | undefined;
-
-### dist/behind-merge.d.ts#blockedFiles
-export declare function blockedFiles(policy: BehindMergePolicy, files: readonly string[]): string[];
-
-### dist/behind-merge.d.ts#comparePath
-export declare function comparePath(repoPath: string, base: string, head: string): string;
-
-### dist/behind-merge.d.ts#readBehindMerge
-export declare function readBehindMerge(policy: BehindMergePolicy, io: BehindMergeIo, t: BehindMergeTarget): Promise<BehindMergeVerdict>;
-
-### dist/behind-merge.d.ts#restBehindMergeGet
-export declare function restBehindMergeGet(client: RestClient, signal: AbortSignal): BehindMergeGet;
-
-### dist/billing.d.ts#BILLING_PERMISSIONS
-export declare const BILLING_PERMISSIONS: Readonly<Record<BillingEndpoint, BillingPermission>>;
-
-### dist/billing.d.ts#BillingAccount
+### .#BillingAccount
 export interface BillingAccount {
     readonly kind: "user" | "organization";
     readonly login: string;
 }
 
-### dist/billing.d.ts#BillingAmounts
+### .#BillingAmounts
 export interface BillingAmounts {
     readonly items: number;
     readonly gross: number | undefined;
@@ -850,7 +756,7 @@ export interface BillingAmounts {
     readonly net: number;
 }
 
-### dist/billing.d.ts#BillingBudget
+### .#BillingBudget
 export interface BillingBudget {
     readonly scope: string;
     readonly entity: string;
@@ -859,10 +765,10 @@ export interface BillingBudget {
     readonly stops: boolean;
 }
 
-### dist/billing.d.ts#BillingEndpoint
+### .#BillingEndpoint
 export type BillingEndpoint = "userUsage" | "organizationUsage" | "organizationBudgets";
 
-### dist/billing.d.ts#BillingPermission
+### .#BillingPermission
 export interface BillingPermission {
     readonly endpoint: string;
     readonly owner: "user" | "organization";
@@ -870,7 +776,7 @@ export interface BillingPermission {
     readonly access: "read" | "write";
 }
 
-### dist/billing.d.ts#BillingUsageItem
+### .#BillingUsageItem
 export interface BillingUsageItem {
     readonly product: string;
     readonly sku: string | undefined;
@@ -883,903 +789,32 @@ export interface BillingUsageItem {
     readonly organization?: string | undefined;
 }
 
-### dist/billing.d.ts#BillingUsagePeriod
+### .#BillingUsagePeriod
 export interface BillingUsagePeriod {
     readonly year: number;
     readonly month?: number | undefined;
     readonly day?: number | undefined;
 }
 
-### dist/billing.d.ts#billingUsageRequest
-export declare function billingUsageRequest(account: BillingAccount, period: BillingUsagePeriod): RestRequest;
+### .#COMPARE_FILES_MAX
+export declare const COMPARE_FILES_MAX = 300;
 
-### dist/billing.d.ts#extractBillingUsage
-export declare function extractBillingUsage(answer: RestAnswer): readonly BillingUsageItem[] | undefined;
+### .#ChildEnv
+export type ChildEnv = Record<string, string | undefined>;
 
-### dist/billing.d.ts#extractOrganizationBudgets
-export declare function extractOrganizationBudgets(answer: RestAnswer): readonly BillingBudget[] | undefined;
-
-### dist/billing.d.ts#netAmountByProduct
-export declare function netAmountByProduct(items: readonly BillingUsageItem[]): ReadonlyMap<string, number>;
-
-### dist/billing.d.ts#organizationBudgetsRequest
-export declare function organizationBudgetsRequest(organization: string): RestRequest;
-
-### dist/billing.d.ts#readBillingUsage
-export declare function readBillingUsage(client: RestClient, account: BillingAccount, period: BillingUsagePeriod, signal: AbortSignal): Promise<readonly BillingUsageItem[] | undefined>;
-
-### dist/billing.d.ts#readOrganizationBudgets
-export declare function readOrganizationBudgets(client: RestClient, organization: string, signal: AbortSignal): Promise<readonly BillingBudget[] | undefined>;
-
-### dist/billing.d.ts#usageAmounts
-export declare function usageAmounts(items: readonly BillingUsageItem[]): BillingAmounts;
-
-### dist/billing.d.ts#usageAmountsBy
-export declare function usageAmountsBy(items: readonly BillingUsageItem[], key: (item: BillingUsageItem) => string | undefined): ReadonlyMap<string, BillingAmounts>;
-
-### dist/billing.d.ts#usageDay
-export declare function usageDay(item: Pick<BillingUsageItem, "date">): string | undefined;
-
-### dist/calls.d.ts#CallAttributes
-export type CallAttributes = Readonly<Record<string, string | number | boolean>>;
-
-### dist/calls.d.ts#CallDescription
-export interface CallDescription {
-    readonly name: string;
-    readonly attributes: CallAttributes;
-    readonly okCodes: readonly number[];
-}
-
-### dist/calls.d.ts#CallFault
-export interface CallFault {
-    readonly type?: string;
-    readonly attributes?: CallAttributes;
-    readonly message?: string;
-}
-
-### dist/calls.d.ts#CallResult
-export interface CallResult {
-    readonly code: number | null;
-    readonly stderr: string;
-}
-
-### dist/calls.d.ts#GITHUB_API_HOST
-export declare const GITHUB_API_HOST = "api.github.com";
-
-### dist/calls.d.ts#OutsideCallNames
-export interface OutsideCallNames {
-    readonly service: string;
-    readonly label: string;
-    readonly metric: string;
-    readonly description: string;
-    readonly call: string;
-    readonly outcome: string;
-    readonly exitCode: string;
-    readonly warn?: (text: string, attributes: CallAttributes) => void;
-    readonly judge?: (call: CallDescription, result: CallResult) => CallFault | undefined;
-}
-
-### dist/calls.d.ts#OutsideCalls
-export interface OutsideCalls {
-    tracedCall<T extends CallResult>(call: CallDescription, run: () => Promise<T>): Promise<T>;
-    tracedCallSync<T extends CallResult>(call: CallDescription, run: () => T): T;
-}
-
-### dist/calls.d.ts#describeGh
-export declare function describeGh(args: readonly string[]): CallDescription;
-
-### dist/calls.d.ts#errorTypeOf
-export declare function errorTypeOf(result: CallResult): {
-    readonly type: string;
-    readonly status?: number;
-};
-
-### dist/calls.d.ts#outsideCalls
-export declare function outsideCalls(names: OutsideCallNames): OutsideCalls;
-
-### dist/calls.d.ts#urlTemplate
-export declare function urlTemplate(path: string): string;
-
-### dist/checks.d.ts#CheckVerdict
-export interface CheckVerdict {
-    readonly verdict: CheckVerdictWord;
-    readonly failed: readonly string[];
-    readonly pending: readonly string[];
-    readonly unread: number;
-    readonly superseded: number;
-    readonly cancelledCopies: number;
-}
-
-### dist/checks.d.ts#CheckVerdictWord
-export type CheckVerdictWord = "passed" | "failed" | "pending" | "no-read" | "none";
-
-### dist/checks.d.ts#ROLLUP_SELECTION
-export declare const ROLLUP_SELECTION: string;
-
-### dist/checks.d.ts#RollupCheck
-export interface RollupCheck {
-    readonly __typename?: string;
-    readonly workflowName?: string;
-    readonly detailsUrl?: string;
-    readonly startedAt?: string;
-    readonly [field: string]: unknown;
-}
-
-### dist/checks.d.ts#RollupContext
-export interface RollupContext {
-    name?: string;
-    conclusion?: string | null;
-    startedAt?: string | null;
-    context?: string;
-    state?: string;
-    createdAt?: string | null;
-}
-
-### dist/checks.d.ts#StateRollup
-export interface StateRollup {
-    state: string;
-    contexts: {
-        totalCount?: number;
-        nodes: RollupContext[];
-    };
-}
-
-### dist/checks.d.ts#checkName
-export declare function checkName(c: RollupCheck): string;
-
-### dist/checks.d.ts#checkVerdict
-export declare function checkVerdict(rollup: unknown): CheckVerdict;
-
-### dist/checks.d.ts#effectiveRollupState
-export declare function effectiveRollupState(roll: StateRollup | null | undefined): string | null;
-
-### dist/checks.d.ts#latestChecks
-export declare function latestChecks<C extends RollupCheck>(checks: readonly C[]): C[];
-
-### dist/checks.d.ts#newestResults
-export declare function newestResults<C extends RollupCheck>(checks: readonly C[]): C[];
-
-### dist/checks.d.ts#newestState
-export declare function newestState(contexts: readonly RollupContext[]): {
-    state: string;
-    failed: string[];
-};
-
-### dist/checks.d.ts#rollupState
-export declare function rollupState(roll: StateRollup | null | undefined): {
-    state: string;
-    failed: string[];
-};
-
-### dist/conditional-get-node.d.ts#FileCountSinkOptions
-export interface FileCountSinkOptions {
-    readonly maxBytes?: number | undefined;
-}
-
-### dist/conditional-get-node.d.ts#FileEtagStoreOptions
-export interface FileEtagStoreOptions {
-    readonly dir: string;
-    readonly maxEntries?: number | undefined;
-    readonly maxBytes?: number | undefined;
-    readonly pruneEvery?: number | undefined;
-}
-
-### dist/conditional-get-node.d.ts#etagFileName
-export declare function etagFileName(key: string): string;
-
-### dist/conditional-get-node.d.ts#fileCountSink
-export declare function fileCountSink(file: string, options?: FileCountSinkOptions): CallCountSink;
-
-### dist/conditional-get-node.d.ts#fileEtagStore
-export declare function fileEtagStore(options: FileEtagStoreOptions): EtagStore;
-
-### dist/conditional-get-node.d.ts#parseEtagFile
-export declare function parseEtagFile(text: string): EtagEntry | undefined;
-
-### dist/conditional-get-node.d.ts#readCallCountFile
-export declare function readCallCountFile(file: string): Promise<CallCountRecord[]>;
-
-### dist/conditional-get.d.ts#COUNT_EVERY_MS
-export declare const COUNT_EVERY_MS: number;
-
-### dist/conditional-get.d.ts#CallCountRecord
-export interface CallCountRecord {
-    readonly from: string;
-    readonly at: string;
-    readonly by: string;
-    readonly calls: number;
-    readonly notModified: number;
-}
-
-### dist/conditional-get.d.ts#CallCountSink
-export type CallCountSink = (record: CallCountRecord) => void | Promise<void>;
-
-### dist/conditional-get.d.ts#ConditionalGetClient
-export interface ConditionalGetClient {
-    get(path: string, options?: GetOptions): Promise<unknown>;
-    text(path: string, options?: GetOptions & {
-        readonly maxChars?: number | undefined;
-    }): Promise<string>;
-    budget(signal?: AbortSignal): Promise<RateLimitResources>;
-    guard(what: string, cost?: number, signal?: AbortSignal): Promise<RateBudget>;
-    stats(): ConditionalGetStats;
-    flush(): Promise<CallCountRecord | null>;
-}
-
-### dist/conditional-get.d.ts#ConditionalGetInput
-export interface ConditionalGetInput {
-    readonly path: string;
-    readonly query?: Readonly<Record<string, string>> | undefined;
-    readonly token: string;
-    readonly etag?: string | undefined;
-    readonly baseUrl?: string | undefined;
-    readonly apiVersion?: string | undefined;
-    readonly userAgent?: string | undefined;
-}
-
-### dist/conditional-get.d.ts#ConditionalGetOptions
-export interface ConditionalGetOptions {
-    readonly by: string;
-    readonly token: string | (() => string | Promise<string>);
-    readonly fetch?: FetchGet | undefined;
-    readonly store?: EtagStore | undefined;
-    readonly floor?: number | undefined;
-    readonly onHold?: ((hold: FloorHold) => void) | undefined;
-    readonly onBudget?: ((budget: RateBudget, atMs: number) => void) | undefined;
-    readonly sink?: CallCountSink | undefined;
-    readonly countEveryMs?: number | undefined;
-    readonly timeoutMs?: number | undefined;
-    readonly baseUrl?: string | undefined;
-    readonly apiVersion?: string | undefined;
-    readonly userAgent?: string | undefined;
-    readonly now?: (() => number) | undefined;
-}
-
-### dist/conditional-get.d.ts#ConditionalGetRequest
-export interface ConditionalGetRequest {
-    readonly url: string;
-    readonly headers: Readonly<Record<string, string>>;
-}
-
-### dist/conditional-get.d.ts#ConditionalGetStats
-export interface ConditionalGetStats {
-    readonly calls: number;
-    readonly notModified: number;
-    readonly holds: number;
-    readonly budget: RateBudget | null;
-}
-
-### dist/conditional-get.d.ts#ConditionalReply
-export interface ConditionalReply {
-    readonly status: number;
-    readonly notModified: boolean;
-    readonly text: string;
-    readonly etag: string | null;
-    readonly budget: RateBudget | null;
-}
-
-### dist/conditional-get.d.ts#EtagEntry
-export interface EtagEntry {
-    readonly etag: string;
-    readonly text: string;
-}
-
-### dist/conditional-get.d.ts#EtagStore
-export interface EtagStore {
-    get(key: string): EtagEntry | undefined | Promise<EtagEntry | undefined>;
-    set(key: string, entry: EtagEntry): void | Promise<void>;
-    touch?(key: string): void | Promise<void>;
-    flush?(): void | Promise<void>;
-}
-
-### dist/conditional-get.d.ts#FetchGet
-export type FetchGet = (url: string, init: FetchGetInit) => Promise<FetchGetResponse>;
-
-### dist/conditional-get.d.ts#FetchGetInit
-export interface FetchGetInit {
-    readonly method: "GET";
-    readonly headers: Record<string, string>;
-    readonly signal: AbortSignal;
-}
-
-### dist/conditional-get.d.ts#FetchGetResponse
-export interface FetchGetResponse {
-    readonly status: number;
-    readonly headers: HeaderReader;
-    text(): Promise<string>;
-}
-
-### dist/conditional-get.d.ts#FloorHold
-export interface FloorHold {
-    readonly at: string;
-    readonly by: string;
-    readonly what: string;
-    readonly remaining: number;
-    readonly limit: number;
-    readonly reset: string;
-    readonly floor: number;
-    readonly cost: number;
-}
-
-### dist/conditional-get.d.ts#GET_TIMEOUT_MS
-export declare const GET_TIMEOUT_MS: number;
-
-### dist/conditional-get.d.ts#GetOptions
-export interface GetOptions {
-    readonly query?: Readonly<Record<string, string>> | undefined;
-    readonly signal?: AbortSignal | undefined;
-}
-
-### dist/conditional-get.d.ts#HeaderReader
-export interface HeaderReader {
-    get(name: string): string | null;
-}
-
-### dist/conditional-get.d.ts#REST_FLOOR
-export declare const REST_FLOOR: number;
-
-### dist/conditional-get.d.ts#RateBudget
-export interface RateBudget {
-    readonly resource: string;
-    readonly remaining: number;
-    readonly limit: number;
-    readonly used: number | null;
-    readonly reset: number;
-}
-
-### dist/conditional-get.d.ts#RateLimitResources
-export type RateLimitResources = Readonly<Record<string, RateBudget>>;
-
-### dist/conditional-get.d.ts#RestFloorError
-export declare class RestFloorError extends Error {
-    readonly name = "RestFloorError";
-    readonly hold: FloorHold;
-    constructor(hold: FloorHold);
-}
-
-### dist/conditional-get.d.ts#RestGetError
-export declare class RestGetError extends Error {
-    readonly name = "RestGetError";
-    readonly status: number;
-    constructor(message: string, status: number);
-}
-
-### dist/conditional-get.d.ts#TEXT_MAX
-export declare const TEXT_MAX: number;
-
-### dist/conditional-get.d.ts#callsByCaller
-export declare function callsByCaller(records: readonly CallCountRecord[], from?: string, to?: string): Record<string, number>;
-
-### dist/conditional-get.d.ts#conditionalGetRequest
-export declare function conditionalGetRequest(input: ConditionalGetInput): ConditionalGetRequest;
-
-### dist/conditional-get.d.ts#createConditionalGet
-export declare function createConditionalGet(options: ConditionalGetOptions): ConditionalGetClient;
-
-### dist/conditional-get.d.ts#floorHolds
-export declare function floorHolds(budget: RateBudget | null, floor: number, nowMs: number, cost?: number): boolean;
-
-### dist/conditional-get.d.ts#floorText
-export declare function floorText(hold: FloorHold): string;
-
-### dist/conditional-get.d.ts#memoryEtagStore
-export declare function memoryEtagStore(maxEntries?: number): EtagStore;
-
-### dist/conditional-get.d.ts#parseCallCounts
-export declare function parseCallCounts(text: string): CallCountRecord[];
-
-### dist/conditional-get.d.ts#rateBudgetOf
-export declare function rateBudgetOf(headers: HeaderReader): RateBudget | null;
-
-### dist/conditional-get.d.ts#rateLimitResources
-export declare function rateLimitResources(body: unknown): RateLimitResources;
-
-### dist/conditional-get.d.ts#readConditionalReply
-export declare function readConditionalReply(status: number, headers: HeaderReader, text: string, stored?: EtagEntry): ConditionalReply;
-
-### dist/cron-history.d.ts#CRON_SETTLE_MS
-export declare const CRON_SETTLE_MS: number;
-
-### dist/cron-history.d.ts#CronSlot
-export interface CronSlot {
-    readonly at: number;
-    readonly settle: boolean;
-}
-
-### dist/cron-history.d.ts#CronVersion
-export interface CronVersion {
-    readonly sha: string;
-    readonly at: string;
-    readonly lines: readonly string[];
-}
-
-### dist/cron-history.d.ts#FileCommit
-export interface FileCommit {
-    readonly sha: string;
-    readonly at: number;
-    readonly text: string | null;
-}
-
-### dist/cron-history.d.ts#FileVersions
-export type FileVersions = {
-    readonly branch: string;
-    readonly versions: CronVersion[];
-} | {
-    readonly error: string;
-};
-
-### dist/cron-history.d.ts#VersionsAnswer
-export interface VersionsAnswer {
-    readonly data?: {
-        readonly rateLimit?: {
-            readonly cost?: number;
-            readonly remaining?: number;
-        } | null;
-        readonly [alias: string]: unknown;
-    } | null;
-    readonly errors?: readonly {
-        readonly path?: readonly (string | number)[];
-        readonly type?: string;
-    }[] | null;
-}
-
-### dist/cron-history.d.ts#VersionsMeter
-export interface VersionsMeter {
-    queries: number;
-    cost: number;
-    remaining: number | null;
-}
-
-### dist/cron-history.d.ts#cronSlots
-export declare function cronSlots(versions: readonly CronVersion[], t0: number, t1: number, opts?: {
-    readonly settleMs?: number;
-}): CronSlot[];
-
-### dist/cron-history.d.ts#cronVersions
-export declare function cronVersions(gql: (query: string) => Promise<VersionsAnswer | null | undefined>, keys: readonly string[], t0: number, t1: number, opts?: {
-    readonly batch?: number;
-}): Promise<{
-    versions: Record<string, FileVersions>;
-    meter: VersionsMeter;
-}>;
-
-### dist/cron-history.d.ts#versionsFromAnswer
-export declare function versionsFromAnswer(keys: readonly string[], answer: VersionsAnswer | null | undefined): Record<string, FileVersions>;
-
-### dist/cron-history.d.ts#versionsOf
-export declare function versionsOf(commits: readonly FileCommit[]): CronVersion[];
-
-### dist/cron-history.d.ts#versionsQuery
-export declare function versionsQuery(keys: readonly string[], t0: number, t1: number): string;
-
-### dist/dispatch-group.d.ts#ACTIVE_RUN_STATUSES
-export declare const ACTIVE_RUN_STATUSES: ReadonlySet<string>;
-
-### dist/dispatch-group.d.ts#BranchRun
-export interface BranchRun extends GroupRun {
-    readonly workflow: number;
-    readonly headRepo: string;
-}
-
-### dist/dispatch-group.d.ts#DISPATCH_EVENT
-export declare const DISPATCH_EVENT = "workflow_dispatch";
-
-### dist/dispatch-group.d.ts#DispatchGroups
-export interface DispatchGroups {
-    readonly sharesGroup: (group: string, side: DispatchSide, run: GroupRun) => boolean | undefined;
-    readonly cancelsInProgress: (concurrency: GroupConcurrency) => boolean | undefined;
-    readonly dispatchVerdict: (concurrency: GroupConcurrency | null, side: DispatchSide, runs: readonly GroupRun[]) => GroupVerdict;
-    readonly groupNeedsCommit: (concurrency: GroupConcurrency | null) => boolean;
-}
-
-### dist/dispatch-group.d.ts#DispatchSide
-export interface DispatchSide {
-    readonly ref: string;
-    readonly sha: string | null;
-}
-
-### dist/dispatch-group.d.ts#DropSide
-export interface DropSide {
-    readonly repo: string;
-    readonly workflow: number;
-    readonly ref: string;
-    readonly head: string;
-    readonly keep?: readonly string[] | undefined;
-}
-
-### dist/dispatch-group.d.ts#GroupConcurrency
-export interface GroupConcurrency {
-    readonly group: string;
-    readonly cancelInProgress: boolean | string;
-}
-
-### dist/dispatch-group.d.ts#GroupExpression
-export interface GroupExpression {
-    readonly parts: ReadonlySet<string>;
-    readonly truthy: boolean | undefined;
-    readonly text?: string | undefined;
-}
-
-### dist/dispatch-group.d.ts#GroupExpressionReader
-export type GroupExpressionReader = (body: string, event: string) => GroupExpression | undefined;
-
-### dist/dispatch-group.d.ts#GroupRun
-export interface GroupRun {
-    readonly id: number;
-    readonly url: string;
-    readonly status: string;
-    readonly event: string;
-    readonly branch: string;
-    readonly sha: string;
-}
-
-### dist/dispatch-group.d.ts#GroupVerdict
-export type GroupVerdict =
-{
-    readonly kind: "free";
-    readonly reason: string;
-}
- | {
-    readonly kind: "waits";
-    readonly behind: readonly GroupRun[];
-    readonly group: string;
-}
- | {
-    readonly kind: "cancels";
-    readonly runs: readonly GroupRun[];
-    readonly behind: readonly GroupRun[];
-    readonly group: string;
-    readonly reason: string;
-}
- | {
-    readonly kind: "unknown";
-    readonly runs: readonly GroupRun[];
-    readonly group: string;
-    readonly reason: string;
-};
-
-### dist/dispatch-group.d.ts#GroupWorkflow
-export interface GroupWorkflow {
-    readonly concurrency: GroupConcurrency | null;
-    readonly jobs: readonly {
-        readonly id: string;
-        readonly concurrency: GroupConcurrency | null;
-    }[];
-}
-
-### dist/dispatch-group.d.ts#WorkflowGroups
-export interface WorkflowGroups {
-    readonly concurrency: GroupConcurrency | null;
-    readonly jobGroups: readonly string[];
-}
-
-### dist/dispatch-group.d.ts#dispatchGroups
-export declare function dispatchGroups(evaluate: GroupExpressionReader): DispatchGroups;
-
-### dist/dispatch-group.d.ts#droppedRuns
-export declare function droppedRuns(runs: readonly BranchRun[], side: DropSide): readonly BranchRun[];
-
-### dist/dispatch-group.d.ts#pendingInputsRisk
-export declare function pendingInputsRisk(verdict: GroupVerdict | null, inputs: readonly string[], pending?: boolean): GroupRun | null;
-
-### dist/dispatch-group.d.ts#replacedRuns
-export declare function replacedRuns(verdict: GroupVerdict | null): readonly GroupRun[];
-
-### dist/dispatch-group.d.ts#workflowGroups
-export declare function workflowGroups(workflow: GroupWorkflow): WorkflowGroups;
-
-### dist/graphql-meter.d.ts#GRAPHQL_FLOOR
-export declare const GRAPHQL_FLOOR: number;
-
-### dist/graphql-meter.d.ts#GraphqlFloorError
-export declare class GraphqlFloorError extends Error {
-    readonly name = "GraphqlFloorError";
-    readonly hold: FloorHold;
-    constructor(hold: FloorHold);
-}
-
-### dist/graphql-meter.d.ts#GraphqlMeter
-export interface GraphqlMeter {
-    readonly transport: RestTransport;
-    stats(): GraphqlMeterStats;
-    flush(): Promise<CallCountRecord | null>;
-}
-
-### dist/graphql-meter.d.ts#GraphqlMeterOptions
-export interface GraphqlMeterOptions {
-    readonly by: string;
-    readonly floor?: number | undefined;
-    readonly sink?: CallCountSink | undefined;
-    readonly countEveryMs?: number | undefined;
-    readonly onHold?: ((hold: FloorHold) => void) | undefined;
-    readonly transport?: RestTransport | undefined;
-    readonly now?: (() => number) | undefined;
-}
-
-### dist/graphql-meter.d.ts#GraphqlMeterStats
-export interface GraphqlMeterStats {
-    readonly calls: number;
-    readonly holds: number;
-    readonly budget: RateBudget | null;
-}
-
-### dist/graphql-meter.d.ts#createGraphqlMeter
-export declare function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter;
-
-### dist/green-skips.d.ts#GreenSkip
-export interface GreenSkip {
-    readonly skipped: readonly string[];
-    readonly noneRan: boolean;
-}
-
-### dist/green-skips.d.ts#SkipCount
-export interface SkipCount {
-    readonly rows: readonly SkipRow[];
-    readonly workflows: number;
-    readonly gates: number;
-    readonly cannotSkip: number;
-    readonly repos: readonly string[];
-    readonly skippedRuns: number;
-    readonly noneRanRuns: number;
-    readonly bySharedWorkflow: Readonly<Record<string, number>>;
-    readonly silent: number;
-    readonly windowGates: readonly string[];
-}
-
-### dist/green-skips.d.ts#SkipJob
-export interface SkipJob {
-    readonly name: string;
-    readonly conclusion: string | null;
-}
-
-### dist/green-skips.d.ts#SkipRow
-export interface SkipRow {
-    readonly repo: string;
-    readonly path: string;
-    readonly greenRuns: number;
-    readonly jobsRead: number;
-    readonly greenSkips: number;
-    readonly streak: number;
-    readonly noneRan: number;
-    readonly jobs: readonly string[];
-    readonly firstAt: string;
-    readonly lastAt: string;
-    readonly shared: readonly string[];
-    readonly writesSummary: boolean;
-}
-
-### dist/green-skips.d.ts#SkipRun
-export interface SkipRun {
-    readonly id: number;
-    readonly conclusion: string | null;
-    readonly createdAt: string;
-    readonly event: string;
-}
-
-### dist/green-skips.d.ts#WorkflowCase
-export interface WorkflowCase {
-    readonly repo: string;
-    readonly path: string;
-    readonly facts: WorkflowFacts;
-    readonly greenRuns: number;
-    readonly jobsRead: number;
-    readonly skips: readonly {
-        readonly run: SkipRun;
-        readonly skip: GreenSkip;
-    }[];
-    readonly streak?: number;
-}
-
-### dist/green-skips.d.ts#WorkflowFacts
-export interface WorkflowFacts {
-    readonly gate: boolean;
-    readonly canSkip: boolean;
-    readonly writesSummary: boolean;
-    readonly shared: readonly string[];
-    readonly windowGate: boolean;
-}
-
-### dist/green-skips.d.ts#countGreenSkips
-export declare function countGreenSkips(cases: readonly WorkflowCase[]): SkipCount;
-
-### dist/green-skips.d.ts#greenSkipOf
-export declare function greenSkipOf(run: Pick<SkipRun, "conclusion">, jobs: readonly SkipJob[]): GreenSkip | null;
-
-### dist/green-skips.d.ts#isGateJob
-export declare function isGateJob(name: string): boolean;
-
-### dist/green-skips.d.ts#longestSkipStreak
-export declare function longestSkipStreak(flags: readonly {
-    readonly createdAt: string;
-    readonly skipped: boolean;
-}[]): number;
-
-### dist/green-skips.d.ts#skipSummaryText
-export declare function skipSummaryText(skipped: readonly {
-    readonly job: string;
-    readonly reason?: string | undefined;
-}[]): string;
-
-### dist/green-skips.d.ts#workflowFacts
-export declare function workflowFacts(text: string): WorkflowFacts;
-
-### dist/head-minutes.d.ts#FateCount
-export interface FateCount {
-    readonly runs: number;
-    readonly minutes: number;
-    readonly weekMinutes: number;
-}
-
-### dist/head-minutes.d.ts#GraphQl
-export type GraphQl = (query: string) => Promise<Readonly<Record<string, unknown>>>;
-
-### dist/head-minutes.d.ts#HeadMinutes
-export interface HeadMinutes {
-    readonly fates: Readonly<Record<RunFate, FateCount>>;
-    readonly neverDraft: FateCount;
-    readonly pulls: number;
-    readonly drafted: number;
-    readonly lostHeads: number;
-}
-
-### dist/head-minutes.d.ts#HeadRun
-export interface HeadRun {
-    readonly id: string;
-    readonly pull: number;
-    readonly head: string;
-    readonly conclusion: string | null;
-    readonly createdAt: string;
-    readonly jobs: readonly JobSpan[];
-}
-
-### dist/head-minutes.d.ts#JobSpan
-export interface JobSpan {
-    readonly name: string;
-    readonly conclusion: string | null;
-    readonly startedAt: string | null;
-    readonly completedAt: string | null;
-}
-
-### dist/head-minutes.d.ts#PullHeads
-export interface PullHeads {
-    readonly number: number;
-    readonly lastHead: string;
-    readonly drafted: boolean;
-    readonly lostHeads: number;
-}
-
-### dist/head-minutes.d.ts#RunFate
-export type RunFate = "cancelled" | "replaced" | "last" | "failed";
-
-### dist/head-minutes.d.ts#fateOf
-export declare function fateOf(run: HeadRun, lastHead: string): RunFate;
-
-### dist/head-minutes.d.ts#headMinutes
-export declare function headMinutes(pulls: readonly PullHeads[], runs: readonly HeadRun[], from: number, to: number): HeadMinutes;
-
-### dist/head-minutes.d.ts#jobMinutes
-export declare function jobMinutes(job: JobSpan): number;
-
-### dist/head-minutes.d.ts#jobsQuery
-export declare function jobsQuery(ids: readonly string[]): string;
-
-### dist/head-minutes.d.ts#pullsQuery
-export declare function pullsQuery(repo: string, from: string, to: string, after?: string): string;
-
-### dist/head-minutes.d.ts#readHeads
-export declare function readHeads(ask: GraphQl, repo: string, workflow: string, from: string, to: string): Promise<{
-    pulls: PullHeads[];
-    runs: HeadRun[];
-}>;
-
-### dist/hot-spots.d.ts#HOT_SPOT_DAYS
-export declare const HOT_SPOT_DAYS = 7;
-
-### dist/hot-spots.d.ts#HOT_SPOT_LIMIT
-export declare const HOT_SPOT_LIMIT = 15;
-
-### dist/hot-spots.d.ts#HotSpotRow
-export interface HotSpotRow {
-    readonly file: string;
-    readonly prs: number;
-    readonly conflicts: number;
-    readonly conflictPrs: readonly number[];
-    readonly over: boolean;
-    readonly known?: string;
-}
-
-### dist/hot-spots.d.ts#PR_LOG_FORMAT
-export declare const PR_LOG_FORMAT = "%x1e%cI%x1f%s";
-
-### dist/hot-spots.d.ts#PrCommit
-export interface PrCommit {
-    readonly pr: number;
-    readonly at: string;
-    readonly files: readonly string[];
-}
-
-### dist/hot-spots.d.ts#PrConflict
-export interface PrConflict {
-    readonly pr: number;
-    readonly files: readonly string[];
-}
-
-### dist/hot-spots.d.ts#RankOptions
-export interface RankOptions {
-    readonly top?: number | undefined;
-    readonly limit?: number | undefined;
-    readonly known?: Readonly<Record<string, string>> | undefined;
-    readonly skip?: ((file: string) => boolean) | undefined;
-}
-
-### dist/hot-spots.d.ts#conflictFilesOf
-export declare function conflictFilesOf(output: string): string[];
-
-### dist/hot-spots.d.ts#hotSpotWarnings
-export declare function hotSpotWarnings(rows: readonly HotSpotRow[], limit?: number): string[];
-
-### dist/hot-spots.d.ts#prCommitsOf
-export declare function prCommitsOf(log: string, skip?: (file: string) => boolean): PrCommit[];
-
-### dist/hot-spots.d.ts#rankHotSpots
-export declare function rankHotSpots(commits: readonly PrCommit[], conflicts: readonly PrConflict[], options?: RankOptions): HotSpotRow[];
-
-### dist/job-log.d.ts#JobLogGroup
-export interface JobLogGroup {
-    readonly title: string;
-    readonly from: number;
-    readonly to: number | null;
-    readonly echo: boolean;
-}
-
-### dist/job-log.d.ts#JobLogLine
-export interface JobLogLine {
-    readonly index: number;
-    readonly at: string | null;
-    readonly text: string;
-}
-
-### dist/job-log.d.ts#JobLogStep
-export interface JobLogStep {
-    readonly title: string;
-    readonly from: number;
-    readonly to: number;
-    readonly startedAt: string | null;
-    readonly endedAt: string | null;
-    readonly seconds: number | null;
-}
-
-### dist/job-log.d.ts#firstOutput
-export declare function firstOutput(lines: readonly JobLogLine[], pattern: RegExp): {
-    readonly line: JobLogLine;
-    readonly match: RegExpExecArray;
-} | null;
-
-### dist/job-log.d.ts#jobLogGroups
-export declare function jobLogGroups(lines: readonly JobLogLine[]): JobLogGroup[];
-
-### dist/job-log.d.ts#jobLogLines
-export declare function jobLogLines(log: string): JobLogLine[];
-
-### dist/job-log.d.ts#jobLogSteps
-export declare function jobLogSteps(lines: readonly JobLogLine[]): JobLogStep[];
-
-### dist/job-log.d.ts#logLineText
-export declare function logLineText(line: string): string;
-
-### dist/job-log.d.ts#outputLines
-export declare function outputLines(lines: readonly JobLogLine[]): JobLogLine[];
-
-### dist/job-log.d.ts#stampOf
-export declare function stampOf(line: string): string | null;
-
-### dist/late-reads.d.ts#CommitAddress
+### .#CommitAddress
 export interface CommitAddress {
     readonly repoPath: string;
     readonly sha: string;
 }
 
-### dist/late-reads.d.ts#CommitPull
+### .#CommitCi
+export type CommitCi = "none" | "running" | "failed" | "green" | "unread";
+
+### .#CommitPlace
+export type CommitPlace = "on-main" | "off-main" | "missing" | null;
+
+### .#CommitPull
 export interface CommitPull {
     readonly number: number;
     readonly state: string | null;
@@ -1788,875 +823,47 @@ export interface CommitPull {
     readonly url: string | null;
 }
 
-### dist/late-reads.d.ts#CommitPullsRead
+### .#CommitPullsRead
 export interface CommitPullsRead {
     readonly state: "found" | "unknown";
     readonly pulls: readonly CommitPull[];
     readonly reads: number;
 }
 
-### dist/late-reads.d.ts#LATE_READ_DEFAULTS
-export declare const LATE_READ_DEFAULTS: LateReadPolicy;
-
-### dist/late-reads.d.ts#LateGet
-export type LateGet = (path: string) => Promise<{
-    readonly ok: boolean;
-    readonly data: unknown;
-}>;
-
-### dist/late-reads.d.ts#LateReadIo
-export interface LateReadIo {
-    readonly get: LateGet;
-    readonly clock: Clock;
-    readonly signal?: AbortSignal | undefined;
-}
-
-### dist/late-reads.d.ts#LateReadPolicy
-export interface LateReadPolicy {
-    readonly reads: number;
-    readonly backoff: Backoff;
-}
-
-### dist/late-reads.d.ts#MergeableRead
-export interface MergeableRead {
-    readonly state: MergeableState;
-    readonly head: string | null;
-    readonly testMerge: string | null;
-    readonly reads: number;
-}
-
-### dist/late-reads.d.ts#MergeableState
-export type MergeableState = "mergeable" | "conflict" | "closed" | "unknown";
-
-### dist/late-reads.d.ts#PullAddress
-export interface PullAddress {
-    readonly repoPath: string;
-    readonly number: number;
-}
-
-### dist/late-reads.d.ts#lateRead
-export declare function lateRead<T>(policy: LateReadPolicy, io: Omit<LateReadIo, "get">, read: () => Promise<T | undefined>): Promise<{
-    readonly value: T | undefined;
-    readonly reads: number;
-}>;
-
-### dist/late-reads.d.ts#readCommitPulls
-export declare function readCommitPulls(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<CommitPullsRead>;
-
-### dist/late-reads.d.ts#readMergeable
-export declare function readMergeable(policy: LateReadPolicy, io: LateReadIo, pull: PullAddress): Promise<MergeableRead>;
-
-### dist/lists.d.ts#AccountRepositoriesList
-export interface AccountRepositoriesList {
-    readonly path: string;
-    readonly query: Readonly<Record<string, string>>;
-}
-
-### dist/lists.d.ts#AccountRepositoriesOptions
-export interface AccountRepositoriesOptions {
-    readonly visibility?: "all" | "public" | "private" | undefined;
-    readonly mostPages?: number | undefined;
-}
-
-### dist/lists.d.ts#AccountRepository
-export interface AccountRepository {
-    readonly name: string;
-    readonly fullName: string;
-    readonly private: boolean;
-    readonly archived: boolean;
-    readonly disabled: boolean;
-}
-
-### dist/lists.d.ts#REST_MOST_PAGES
-export declare const REST_MOST_PAGES: number;
-
-### dist/lists.d.ts#REST_PAGE_SIZE
-export declare const REST_PAGE_SIZE: number;
-
-### dist/lists.d.ts#RepositoryOwner
-export type RepositoryOwner = {
-    readonly kind: "viewer";
-} | {
-    readonly kind: "organization";
-    readonly login: string;
-} | {
-    readonly kind: "user";
-    readonly login: string;
-};
-
-### dist/lists.d.ts#RestPagesOptions
-export interface RestPagesOptions {
-    readonly query?: Readonly<Record<string, string>> | undefined;
-    readonly key?: string | undefined;
-    readonly mostPages?: number | undefined;
-}
-
-### dist/lists.d.ts#accountRepositoriesList
-export declare function accountRepositoriesList(owner: RepositoryOwner, visibility?: "all" | "public" | "private"): AccountRepositoriesList;
-
-### dist/lists.d.ts#extractViewerLogin
-export declare function extractViewerLogin(answer: RestAnswer): string | undefined;
-
-### dist/lists.d.ts#readAccountRepositories
-export declare function readAccountRepositories(client: RestClient, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined>;
-
-### dist/lists.d.ts#readRestPages
-export declare function readRestPages(client: RestClient, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined>;
-
-### dist/lists.d.ts#readViewerLogin
-export declare function readViewerLogin(client: RestClient, signal: AbortSignal): Promise<string | undefined>;
-
-### dist/lists.d.ts#viewerRequest
-export declare function viewerRequest(): RestRequest;
-
-### dist/log-read.d.ts#GH_ESCAPES
-export declare const GH_ESCAPES = "--allow-escape-sequences";
-
-### dist/log-read.d.ts#GhLogAnswer
-export interface GhLogAnswer {
-    readonly code: number | null;
-    readonly stdout: string;
-    readonly stderr?: string | undefined;
-}
-
-### dist/log-read.d.ts#ghLogAnswer
-export declare function ghLogAnswer<A extends GhLogAnswer>(start: (args: readonly string[]) => Promise<A>, args: readonly string[]): Promise<A>;
-
-### dist/log-read.d.ts#ghLogReader
-export declare function ghLogReader(start: (args: readonly string[]) => Promise<string>): (args: readonly string[]) => Promise<string>;
-
-### dist/log-read.d.ts#ghLogText
-export declare function ghLogText(start: (args: readonly string[]) => string): (args: readonly string[]) => string;
-
-### dist/module.d.ts#ghModule
-export declare const ghModule: ProcedureModule;
-
-### dist/module.d.ts#registerGhProcedures
-export declare const registerGhProcedures: PackageDefinition["register"];
-
-### dist/pull-ref.d.ts#FindPullRefsOptions
-export interface FindPullRefsOptions {
-    readonly repo?: string | undefined;
-    readonly owner?: string | undefined;
-}
-
-### dist/pull-ref.d.ts#PULL_REF_FORMS
-export declare const PULL_REF_FORMS: readonly PullRefForm[];
-
-### dist/pull-ref.d.ts#PullRefForm
-export type PullRefForm = "number" | "hash" | "short" | "url";
-
-### dist/pull-ref.d.ts#PullTextRef
-export interface PullTextRef {
-    readonly repo?: string;
-    readonly number: number;
-}
-
-### dist/pull-ref.d.ts#findPullRefs
-export declare function findPullRefs(text: string, options?: FindPullRefsOptions): PullRef[];
-
-### dist/pull-ref.d.ts#formatPullRef
-export declare function formatPullRef(ref: PullTextRef, form: PullRefForm): string;
-
-### dist/pull-ref.d.ts#parsePullRef
-export declare function parsePullRef(text: string): PullTextRef | undefined;
-
-### dist/rate-hold.d.ts#HOLD_BUDGET_MS
-export declare const HOLD_BUDGET_MS: number;
-
-### dist/rate-hold.d.ts#RateHoldOptions
-export interface RateHoldOptions {
-    readonly budgetMs?: number;
-    readonly now?: () => number;
-    readonly pause?: (ms: number) => Promise<unknown>;
-    readonly say?: (line: string) => void;
-}
-
-### dist/rate-hold.d.ts#rateHold
-export declare function rateHold({ budgetMs, now, pause, say }?: RateHoldOptions): (read: () => Promise<RestReply>) => Promise<RestReply>;
-
-### dist/rate-hold.d.ts#refusedForRate
-export declare function refusedForRate(reply: RestReply): boolean;
-
-### dist/read-fault.d.ts#READ_FAULT_KINDS
-export declare const READ_FAULT_KINDS: readonly ["timeout", "rate-limit", "server-error", "client-error", "no-link", "cut-answer", "failed"];
-
-### dist/read-fault.d.ts#ReadFault
-export interface ReadFault {
-    readonly kind: ReadFaultKind;
-    readonly text: string;
-    readonly away?: boolean;
-}
-
-### dist/read-fault.d.ts#ReadFaultError
-export declare class ReadFaultError extends Error {
-    readonly fault: ReadFault;
-    readonly name = "ReadFaultError";
-    constructor(fault: ReadFault, message?: string);
-    static of(message: string, result: Pick<ReadResult, "code" | "stderr">): ReadFaultError;
-}
-
-### dist/read-fault.d.ts#ReadFaultKind
-export type ReadFaultKind = (typeof READ_FAULT_KINDS)[number];
-
-### dist/read-fault.d.ts#ReadResult
-export interface ReadResult {
-    readonly code: number | null;
-    readonly stdout: string;
-    readonly stderr: string;
-}
-
-### dist/read-fault.d.ts#answerFault
-export declare function answerFault(error: unknown): ReadFault;
-
-### dist/read-fault.d.ts#commandFault
-export declare function commandFault(r: ReadResult): ReadFault | null;
-
-### dist/release-runs.d.ts#NO_WORKFLOW
-export declare const NO_WORKFLOW: RegExp;
-
-### dist/release-runs.d.ts#RELEASE_JQ
-export declare const RELEASE_JQ = ".[] | \"\\(.databaseId) \\(.status)\"";
-
-### dist/release-runs.d.ts#RELEASE_WAITING
-export declare const RELEASE_WAITING: ReadonlySet<string>;
-
-### dist/release-runs.d.ts#RELEASE_WF
-export declare const RELEASE_WF = "release.yml";
-
-### dist/release-runs.d.ts#RUN_LINE
-export declare const RUN_LINE: RegExp;
-
-### dist/release-runs.d.ts#ReleaseRead
-export type ReleaseRead =
-{
-    readonly kind: "none";
-}
- | {
-    readonly kind: "runs";
-    readonly waiting: readonly string[];
-}
- | {
-    readonly kind: "no-read";
-    readonly line: string;
-};
-
-### dist/release-runs.d.ts#firstWaitingRun
-export declare function firstWaitingRun(read: ReleaseRead): string | undefined;
-
-### dist/release-runs.d.ts#releaseHold
-export declare function releaseHold(waiting: readonly string[] | null): string;
-
-### dist/release-runs.d.ts#releaseReadOf
-export declare function releaseReadOf(r: ReadResult): ReleaseRead;
-
-### dist/release-runs.d.ts#releaseRunArgs
-export declare function releaseRunArgs(repo: string, workflow?: string): string[];
-
-### dist/release-runs.d.ts#waitingReleases
-export declare function waitingReleases(out: string): string[] | null;
-
-### dist/rest.d.ts#GITHUB_API_URL
-export declare const GITHUB_API_URL: string;
-
-### dist/rest.d.ts#GITHUB_API_VERSION
-export declare const GITHUB_API_VERSION: string;
-
-### dist/rest.d.ts#GITHUB_POINTS
-export declare const GITHUB_POINTS: {
-    readonly read: number;
-    readonly write: number;
-};
-
-### dist/rest.d.ts#GITHUB_POINTS_PER_MINUTE
-export declare const GITHUB_POINTS_PER_MINUTE: number;
-
-### dist/rest.d.ts#LONGEST_RATE_WAIT_MS
-export declare const LONGEST_RATE_WAIT_MS: number;
-
-### dist/rest.d.ts#RATE_WAIT_MS
-export declare const RATE_WAIT_MS: {
-    readonly first: number;
-    readonly last: number;
-};
-
-### dist/rest.d.ts#RestAnswer
-export interface RestAnswer {
-    readonly status: number;
-    readonly body: unknown;
-    readonly cached: boolean;
-}
-
-### dist/rest.d.ts#RestClient
-export interface RestClient {
-    request(request: RestRequest, signal: AbortSignal): Promise<RestAnswer>;
-    state(): RestClientState;
-}
-
-### dist/rest.d.ts#RestClientOptions
-export interface RestClientOptions {
-    readonly token: string | (() => string | Promise<string>);
-    readonly baseUrl?: string | undefined;
-    readonly apiVersion?: string | undefined;
-    readonly userAgent?: string | undefined;
-    readonly pointsPerMinute?: number | undefined;
-    readonly cacheEntries?: number | undefined;
-    readonly maxWaitMs?: number | undefined;
-    readonly transport?: RestTransport | undefined;
-    readonly clock?: Clock | undefined;
-}
-
-### dist/rest.d.ts#RestClientState
-export interface RestClientState {
-    readonly sent: number;
-    readonly notModified: number;
-    readonly rateRefusals: number;
-    readonly cacheEntries: number;
-    readonly remaining: number | null;
-    readonly blockedForMs: number;
-}
-
-### dist/rest.d.ts#RestExchange
-export interface RestExchange {
-    readonly method: RestMethod;
-    readonly url: string;
-    readonly headers: Readonly<Record<string, string>>;
-    readonly body: unknown;
-}
-
-### dist/rest.d.ts#RestMethod
-export type RestMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-
-### dist/rest.d.ts#RestRateError
-export declare class RestRateError extends Error {
-    readonly name = "RestRateError";
-    readonly retryAfterMs: number;
-    constructor(message: string, retryAfterMs: number);
-}
-
-### dist/rest.d.ts#RestReply
-export interface RestReply {
-    readonly status: number;
-    readonly headers: Readonly<Record<string, string | readonly string[]>>;
-    readonly body: unknown;
-}
-
-### dist/rest.d.ts#RestRequest
-export interface RestRequest {
-    readonly method: RestMethod;
-    readonly path: string;
-    readonly query?: Readonly<Record<string, string>> | undefined;
-    readonly body?: unknown;
-}
-
-### dist/rest.d.ts#RestTransport
-export type RestTransport = (exchange: RestExchange, signal: AbortSignal) => Promise<RestReply>;
-
-### dist/rest.d.ts#createRestClient
-export declare function createRestClient(options: RestClientOptions): RestClient;
-
-### dist/rest.d.ts#httpTransport
-export declare const httpTransport: RestTransport;
-
-### dist/rest.d.ts#isRateRefusal
-export declare function isRateRefusal(reply: RestReply): boolean;
-
-### dist/rest.d.ts#rateWaitMs
-export declare function rateWaitMs(reply: RestReply, strikes: number): number;
-
-### dist/retry.d.ts#RETRY_ATTRIBUTES
-export declare const RETRY_ATTRIBUTES: {
-    readonly call: "gh.call";
-    readonly outcome: "gh.outcome";
-    readonly tries: "gh.tries";
-    readonly errorType: "error.type";
-};
-
-### dist/retry.d.ts#RETRY_DEFAULTS
-export declare const RETRY_DEFAULTS: RetryPolicy;
-
-### dist/retry.d.ts#RETRY_METRICS
-export declare const RETRY_METRICS: {
-    readonly tries: "gh.read.tries";
-    readonly duration: "gh.read.duration";
-};
-
-### dist/retry.d.ts#RETRY_SCOPE
-export declare const RETRY_SCOPE = "@procedures/gh";
-
-### dist/retry.d.ts#RetryPolicy
-export interface RetryPolicy {
-    readonly tries: number;
-    readonly backoff: Backoff;
-}
-
-### dist/retry.d.ts#RetryReadOptions
-export interface RetryReadOptions {
-    readonly policy?: RetryPolicy | undefined;
-    readonly repeatable?: boolean | undefined;
-    readonly faultOf?: ((error: unknown) => ReadFault | null) | undefined;
-    readonly clock?: Clock | undefined;
-    readonly random?: (() => number) | undefined;
-    readonly signal?: AbortSignal | undefined;
-}
-
-### dist/retry.d.ts#canPass
-export declare function canPass(fault: ReadFault): boolean;
-
-### dist/retry.d.ts#faultOfError
-export declare function faultOfError(error: unknown): ReadFault | null;
-
-### dist/retry.d.ts#isReadCall
-export declare function isReadCall(args: readonly string[]): boolean;
-
-### dist/retry.d.ts#retryRead
-export declare function retryRead<T>(args: readonly string[], read: (attempt: number) => Promise<T>, options?: RetryReadOptions): Promise<T>;
-
-### dist/run-change.d.ts#BodyRead
-export interface BodyRead {
-    readonly body: string;
-    readonly source: "live" | "event";
-    readonly note: string;
-}
-
-### dist/run-change.d.ts#LiveBodyReads
-export interface LiveBodyReads {
-    readonly env: StepEnv;
-    readonly get: (path: string) => Promise<unknown>;
-}
-
-### dist/run-change.d.ts#RUN_CHANGE_TELEMETRY
-export declare const RUN_CHANGE_TELEMETRY: {
-    readonly counter: "gh.run.change.decisions";
-    readonly read: "gh.run.change.read";
-    readonly outcome: "gh.run.change.outcome";
-    readonly pull: "gh.pull_request.number";
-};
-
-### dist/run-change.d.ts#RunChange
-export interface RunChange extends RunPullRequest {
-    readonly from: string;
-    readonly dispatched: boolean;
-}
-
-### dist/run-change.d.ts#RunChangeReads
-export interface RunChangeReads {
-    readonly env: StepEnv;
-    readonly readFile: (path: string) => string;
-    readonly git: (args: readonly string[]) => string;
-}
-
-### dist/run-change.d.ts#RunPullRequest
-export interface RunPullRequest {
-    readonly number: number;
-    readonly body: string;
-}
-
-### dist/run-change.d.ts#StepEnv
-export type StepEnv = Readonly<Record<string, string | undefined>>;
-
-### dist/run-change.d.ts#changeOfRun
-export declare function changeOfRun(reads?: RunChangeReads): RunChange | null;
-
-### dist/run-change.d.ts#githubGet
-export declare function githubGet(env?: StepEnv): LiveBodyReads["get"];
-
-### dist/run-change.d.ts#liveBodyOf
-export declare function liveBodyOf(change: RunPullRequest, reads?: LiveBodyReads): Promise<BodyRead>;
-
-### dist/run-change.d.ts#readEvent
-export declare function readEvent(text: string): RunPullRequest | null;
-
-### dist/run-change.d.ts#runChangeReads
-export declare function runChangeReads(cwd?: string): RunChangeReads;
-
-### dist/run-change.d.ts#runPullOf
-export declare function runPullOf(value: unknown): RunPullRequest | null;
-
-### dist/run-reads.d.ts#RunGet
-export type RunGet = (path: string) => Promise<unknown>;
-
-### dist/run-reads.d.ts#RunRead
-export interface RunRead {
-    readonly path: string;
-    readonly repo: string;
-    readonly fields: readonly string[];
-    readonly list: boolean;
-}
-
-### dist/run-reads.d.ts#readRuns
-export declare function readRuns(read: RunRead, get: RunGet): Promise<unknown>;
-
-### dist/run-reads.d.ts#runRead
-export declare function runRead(args: readonly string[]): RunRead | null;
-
-### dist/scheduled-runs.d.ts#DropRecord
-export interface DropRecord {
-    readonly slots: number;
-    readonly scheduled: number;
-    readonly started: number;
-    readonly both: number;
-    readonly dropped: number;
-    readonly filled: number;
-    readonly unserved: number;
-    readonly rate: number | null;
-    readonly newestDrop: string | null;
-}
-
-### dist/scheduled-runs.d.ts#GreenRun
-export interface GreenRun {
-    readonly created_at: string;
-    readonly event?: string;
-}
-
-### dist/scheduled-runs.d.ts#MISSING_PERIODS
-export declare const MISSING_PERIODS: number;
-
-### dist/scheduled-runs.d.ts#PUSH_FRESH_MS
-export declare const PUSH_FRESH_MS: number;
-
-### dist/scheduled-runs.d.ts#Period
-export interface Period {
-    readonly slot: number;
-    readonly next: number;
-    readonly scheduled: boolean;
-    readonly started: boolean;
-    readonly filled: string | null;
-}
-
-### dist/scheduled-runs.d.ts#RECONCILE_WINDOW_MS
-export declare const RECONCILE_WINDOW_MS: number;
-
-### dist/scheduled-runs.d.ts#RED_CONCLUSIONS
-export declare const RED_CONCLUSIONS: readonly string[];
-
-### dist/scheduled-runs.d.ts#RED_STREAK_MIN
-export declare const RED_STREAK_MIN: number;
-
-### dist/scheduled-runs.d.ts#SCHEDULE_GRACE_MS
-export declare const SCHEDULE_GRACE_MS: number;
-
-### dist/scheduled-runs.d.ts#ScheduleProblem
-export interface ScheduleProblem {
-    readonly kind: "red" | "red-streak" | "missing" | "schedule-off";
-    readonly key: string;
-    readonly url: string;
-    readonly text: string;
-    readonly since?: string;
-    readonly newest?: number;
-}
-
-### dist/scheduled-runs.d.ts#ScheduledRun
-export interface ScheduledRun {
-    readonly id: number;
-    readonly status: string;
-    readonly conclusion: string | null;
-    readonly created_at: string;
-    readonly html_url: string;
-    readonly event?: string;
-}
-
-### dist/scheduled-runs.d.ts#cronLines
-export declare function cronLines(yaml: string): string[];
-
-### dist/scheduled-runs.d.ts#cronPeriodMs
-export declare function cronPeriodMs(lines: readonly string[], from?: number): number | null;
-
-### dist/scheduled-runs.d.ts#cronTimes
-export declare function cronTimes(lines: readonly string[], from: number, to: number): number[];
-
-### dist/scheduled-runs.d.ts#dropRecord
-export declare function dropRecord(periods: readonly Period[]): DropRecord;
-
-### dist/scheduled-runs.d.ts#fillOf
-export declare function fillOf(p: {
-    readonly slot: number;
-    readonly next: number;
-}, greens: readonly GreenRun[], now: number): GreenRun | null;
-
-### dist/scheduled-runs.d.ts#gitHubCron
-export declare function gitHubCron(line: string): Cron | null;
-
-### dist/scheduled-runs.d.ts#hasDispatchTrigger
-export declare function hasDispatchTrigger(yaml: string): boolean;
-
-### dist/scheduled-runs.d.ts#nextCronTime
-export declare function nextCronTime(lines: readonly string[], after: number): number | null;
-
-### dist/scheduled-runs.d.ts#nightlyTickTimes
-export declare function nightlyTickTimes(yaml: string): string[];
-
-### dist/scheduled-runs.d.ts#periodGrace
-export declare function periodGrace(slot: number, next: number): number;
-
-### dist/scheduled-runs.d.ts#reconcileDue
-export declare function reconcileDue(periods: readonly Period[], now: number, tried?: ReadonlySet<number>): number | null;
-
-### dist/scheduled-runs.d.ts#redStreak
-export declare function redStreak(runs: readonly ScheduledRun[]): ScheduledRun[];
-
-### dist/scheduled-runs.d.ts#schedulePeriods
-export declare function schedulePeriods(w: {
-    readonly crons: readonly string[];
-    readonly scheduled: readonly number[];
-    readonly started: readonly number[];
-    readonly filled?: ReadonlyMap<number, string>;
-    readonly from: number;
-    readonly now: number;
-}): Period[];
-
-### dist/scheduled-runs.d.ts#scheduleProblem
-export declare function scheduleProblem(w: {
-    readonly repo: string;
-    readonly name: string;
-    readonly crons: readonly string[];
-    readonly runs: readonly ScheduledRun[];
-    readonly scheduledSince?: number | undefined;
-    readonly workflowUrl: string;
-    readonly now: number;
-    readonly file?: string | undefined;
-    readonly green?: GreenRun | null | undefined;
-    readonly state?: string | undefined;
-}): ScheduleProblem | null;
-
-### dist/scheduled-runs.d.ts#workflowName
-export declare function workflowName(yaml: string, file: string): string;
-
-### dist/stack.d.ts#ChildStep
-export interface ChildStep {
-    readonly number: number;
-    readonly branch: string;
-    readonly move: readonly string[];
-    readonly rebase: readonly string[] | null;
-    readonly push: readonly string[] | null;
-}
-
-### dist/stack.d.ts#PARENT_FIELDS
-export declare const PARENT_FIELDS: string;
-
-### dist/stack.d.ts#ParentPr
-export interface ParentPr {
-    readonly number: number;
-    readonly state: string;
-    readonly headRefName: string;
-    readonly baseRefName: string;
-    readonly headRefOid: string;
-}
-
-### dist/stack.d.ts#STACK_FIELDS
-export declare const STACK_FIELDS: string;
-
-### dist/stack.d.ts#STACK_READ_LIMIT
-export declare const STACK_READ_LIMIT = 1000;
-
-### dist/stack.d.ts#StackNode
-export interface StackNode {
-    readonly row: StackRow;
-    readonly children: readonly StackNode[];
-}
-
-### dist/stack.d.ts#StackRow
-export interface StackRow {
-    readonly number: number;
-    readonly headRefName: string;
-    readonly baseRefName: string;
-    readonly title: string;
-    readonly isDraft: boolean;
-    readonly isCrossRepository: boolean;
-}
-
-### dist/stack.d.ts#childBody
-export declare function childBody(parent: Pick<StackRow, "number" | "headRefName">, body: string): string;
-
-### dist/stack.d.ts#childCreateArgs
-export declare function childCreateArgs(input: {
-    readonly repo: string | undefined;
-    readonly parent: string;
-    readonly child: string;
-    readonly title: string;
-    readonly body: string;
-}): string[];
-
-### dist/stack.d.ts#childrenOf
-export declare function childrenOf(rows: readonly StackRow[], parent: StackRow): StackRow[];
-
-### dist/stack.d.ts#commandText
-export declare function commandText(program: string, args: readonly string[]): string;
-
-### dist/stack.d.ts#moveBaseArgs
-export declare function moveBaseArgs(repo: string | undefined, number: number, base: string): string[];
-
-### dist/stack.d.ts#openPrListArgs
-export declare function openPrListArgs(repo: string | undefined): string[];
-
-### dist/stack.d.ts#parentLine
-export declare function parentLine(parent: Pick<StackRow, "number" | "headRefName">): string;
-
-### dist/stack.d.ts#parentOf
-export declare function parentOf(rows: readonly StackRow[], branch: string): StackRow | undefined;
-
-### dist/stack.d.ts#parentViewArgs
-export declare function parentViewArgs(repo: string | undefined, parent: string): string[];
-
-### dist/stack.d.ts#parseOpenPrs
-export declare function parseOpenPrs(stdout: string): {
-    readonly rows: readonly StackRow[];
-} | {
-    readonly problem: string;
-};
-
-### dist/stack.d.ts#parseParent
-export declare function parseParent(stdout: string): {
-    readonly parent: ParentPr;
-} | {
-    readonly problem: string;
-};
-
-### dist/stack.d.ts#retargetPlan
-export declare function retargetPlan(rows: readonly StackRow[], parent: ParentPr, repo?: string): ChildStep[];
-
-### dist/stack.d.ts#stackDepth
-export declare function stackDepth(rows: readonly StackRow[], branch: string): number;
-
-### dist/stack.d.ts#stackLines
-export declare function stackLines(trees: readonly StackNode[], repo?: string): string[];
-
-### dist/stack.d.ts#stackTrees
-export declare function stackTrees(rows: readonly StackRow[]): StackNode[];
-
-### dist/states.d.ts#CommitPlace
-export type CommitPlace = "on-main" | "off-main" | "missing" | null;
-
-### dist/states.d.ts#FileRef
+### .#FileRef
 export interface FileRef {
     readonly repo: string;
     readonly path: string;
 }
 
-### dist/states.d.ts#PULL_COMMITS_MAX
-export declare const PULL_COMMITS_MAX = 100;
-
-### dist/states.d.ts#PullCommit
-export interface PullCommit {
-    readonly oid: string;
-    readonly headline?: string | undefined;
-    readonly parents: number;
-    readonly committedAt: string;
-    readonly author: {
-        readonly name: string | null;
-        readonly login: string | null;
-    };
+### .#FindPullRefsOptions
+export interface FindPullRefsOptions {
+    readonly repo?: string | undefined;
+    readonly owner?: string | undefined;
 }
 
-### dist/states.d.ts#PullCommits
-export interface PullCommits {
-    readonly total: number;
-    readonly commits: readonly PullCommit[];
-}
+### .#GH_ESCAPES
+export declare const GH_ESCAPES = "--allow-escape-sequences";
 
-### dist/states.d.ts#PullRef
-export interface PullRef {
-    readonly repo: string;
-    readonly number: number;
-}
+### .#GITHUB_API_URL
+export declare const GITHUB_API_URL: string;
 
-### dist/states.d.ts#PullState
-export type PullState = "merged" | "open" | "closed" | "missing" | null;
+### .#GITHUB_API_VERSION
+export declare const GITHUB_API_VERSION: string;
 
-### dist/states.d.ts#STATES_BATCH
-export declare const STATES_BATCH = 50;
+### .#GITHUB_POINTS
+export declare const GITHUB_POINTS: {
+    readonly read: number;
+    readonly write: number;
+};
 
-### dist/states.d.ts#StatesQuery
-export interface StatesQuery {
-    readonly query: string;
-    readonly keys: ReadonlyMap<string, string>;
-}
+### .#GITHUB_POINTS_PER_MINUTE
+export declare const GITHUB_POINTS_PER_MINUTE: number;
 
-### dist/states.d.ts#commitComparePath
-export declare function commitComparePath(repo: string, sha: string): string;
-
-### dist/states.d.ts#commitPlaceOf
-export declare function commitPlaceOf(status: unknown): CommitPlace;
-
-### dist/states.d.ts#commitPlaceOfRefusal
-export declare function commitPlaceOfRefusal(httpStatus: number): CommitPlace;
-
-### dist/states.d.ts#fileKey
-export declare function fileKey(file: FileRef): string;
-
-### dist/states.d.ts#fileStatesOf
-export declare function fileStatesOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, boolean | null>;
-
-### dist/states.d.ts#fileStatesQuery
-export declare function fileStatesQuery(files: readonly FileRef[]): StatesQuery;
-
-### dist/states.d.ts#inBatches
-export declare function inBatches<T>(list: readonly T[], size?: number): T[][];
-
-### dist/states.d.ts#isPullRef
-export declare function isPullRef(pull: PullRef): boolean;
-
-### dist/states.d.ts#isRepoRef
-export declare function isRepoRef(repo: string): boolean;
-
-### dist/states.d.ts#newestCommit
-export declare function newestCommit(commits: readonly PullCommit[], options?: {
-    readonly merges?: boolean;
-}): PullCommit | undefined;
-
-### dist/states.d.ts#pullCommitsOf
-export declare function pullCommitsOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullCommits | "missing" | null>;
-
-### dist/states.d.ts#pullCommitsQuery
-export declare function pullCommitsQuery(pulls: readonly PullRef[], last?: number): StatesQuery;
-
-### dist/states.d.ts#pullFieldsQuery
-export declare function pullFieldsQuery(pulls: readonly PullRef[], fields: string): StatesQuery;
-
-### dist/states.d.ts#pullKey
-export declare function pullKey(pull: PullRef): string;
-
-### dist/states.d.ts#pullStatesOf
-export declare function pullStatesOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullState>;
-
-### dist/states.d.ts#pullStatesQuery
-export declare function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery;
-
-### dist/states.d.ts#readPullCommits
-export declare function readPullCommits(pulls: readonly PullRef[], send: (query: string) => Promise<unknown>, last?: number): Promise<Map<string, PullCommits | "missing" | null>>;
-
-### dist/test-log.d.ts#LoggedTestFile
-export interface LoggedTestFile {
-    readonly file: string;
-    readonly seconds: number;
-    readonly tests: number | null;
-    readonly failed: boolean;
-}
-
-### dist/test-log.d.ts#TestLogOptions
-export interface TestLogOptions {
-    readonly patterns?: readonly RegExp[] | undefined;
-}
-
-### dist/test-log.d.ts#testFileOfLine
-export declare function testFileOfLine(line: string, { patterns }?: TestLogOptions): LoggedTestFile | null;
-
-### dist/test-log.d.ts#testFilesOfLog
-export declare function testFilesOfLog(lines: Iterable<string>, options?: TestLogOptions): LoggedTestFile[];
-
-### dist/time-zone.d.ts#ChildEnv
-export type ChildEnv = Record<string, string | undefined>;
-
-### dist/time-zone.d.ts#ghChildEnv
-export declare function ghChildEnv(env?: Readonly<ChildEnv>, platform?: string): ChildEnv;
-
-### dist/time-zone.d.ts#ghTimeZoneEnv
-export declare function ghTimeZoneEnv(env?: Readonly<ChildEnv>, platform?: string): Record<string, string>;
-
-### dist/types.d.ts#GhApiFieldValue
+### .#GhApiFieldValue
 export type GhApiFieldValue = string | number | boolean | null;
 
-### dist/types.d.ts#GhApiInput
+### .#GhApiInput
 export interface GhApiInput extends GhCommonInput {
     endpoint: string;
     method?: GhApiMethod | undefined;
@@ -2666,20 +873,20 @@ export interface GhApiInput extends GhCommonInput {
     tries?: number | undefined;
 }
 
-### dist/types.d.ts#GhApiMethod
+### .#GhApiMethod
 export type GhApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-### dist/types.d.ts#GhApiOutput
+### .#GhApiOutput
 export interface GhApiOutput {
     data: unknown;
 }
 
-### dist/types.d.ts#GhCallParseInput
+### .#GhCallParseInput
 export interface GhCallParseInput {
     words: string[];
 }
 
-### dist/types.d.ts#GhCallParseOutput
+### .#GhCallParseOutput
 export interface GhCallParseOutput {
     endpoint?: string | undefined;
     method: string;
@@ -2692,12 +899,12 @@ export interface GhCallParseOutput {
     input?: string | undefined;
 }
 
-### dist/types.d.ts#GhCommitPullsInput
+### .#GhCommitPullsInput
 export interface GhCommitPullsInput extends GhLateReadInput {
     sha: string;
 }
 
-### dist/types.d.ts#GhCommitPullsOutput
+### .#GhCommitPullsOutput
 export interface GhCommitPullsOutput {
     sha: string;
     state: CommitPullsRead["state"];
@@ -2705,26 +912,26 @@ export interface GhCommitPullsOutput {
     reads: number;
 }
 
-### dist/types.d.ts#GhCommonInput
+### .#GhCommonInput
 export interface GhCommonInput {
     repo?: string | undefined;
     cwd?: string | undefined;
     timeoutMs?: number | undefined;
 }
 
-### dist/types.d.ts#GhCreatedOutput
+### .#GhCreatedOutput
 export interface GhCreatedOutput {
     url: string;
 }
 
-### dist/types.d.ts#GhFaultKindInput
+### .#GhFaultKindInput
 export interface GhFaultKindInput {
     code: number | null;
     stdout?: string | undefined;
     stderr?: string | undefined;
 }
 
-### dist/types.d.ts#GhFaultKindOutput
+### .#GhFaultKindOutput
 export interface GhFaultKindOutput {
     fault?: {
         kind: ReadFaultKind;
@@ -2733,7 +940,7 @@ export interface GhFaultKindOutput {
     };
 }
 
-### dist/types.d.ts#GhGroupRun
+### .#GhGroupRun
 export interface GhGroupRun {
     run: number;
     url: string;
@@ -2743,26 +950,26 @@ export interface GhGroupRun {
     sha: string;
 }
 
-### dist/types.d.ts#GhIssueCommentInput
+### .#GhIssueCommentInput
 export interface GhIssueCommentInput extends GhCommonInput {
     issue: string;
     body: string;
 }
 
-### dist/types.d.ts#GhIssueCommentOutput
+### .#GhIssueCommentOutput
 export type GhIssueCommentOutput = GhCreatedOutput;
 
-### dist/types.d.ts#GhIssueCreateInput
+### .#GhIssueCreateInput
 export interface GhIssueCreateInput extends GhCommonInput {
     title: string;
     body: string;
     labels?: string[] | undefined;
 }
 
-### dist/types.d.ts#GhIssueCreateOutput
+### .#GhIssueCreateOutput
 export type GhIssueCreateOutput = GhCreatedOutput;
 
-### dist/types.d.ts#GhIssueListInput
+### .#GhIssueListInput
 export interface GhIssueListInput extends GhCommonInput {
     state?: "open" | "closed" | "all" | undefined;
     label?: string | undefined;
@@ -2771,55 +978,62 @@ export interface GhIssueListInput extends GhCommonInput {
     limit?: number | undefined;
 }
 
-### dist/types.d.ts#GhIssueListOutput
+### .#GhIssueListOutput
 export type GhIssueListOutput = GhListOutput;
 
-### dist/types.d.ts#GhIssueViewInput
+### .#GhIssueViewInput
 export interface GhIssueViewInput extends GhCommonInput {
     issue: string;
 }
 
-### dist/types.d.ts#GhIssueViewOutput
+### .#GhIssueViewOutput
 export type GhIssueViewOutput = GhItemOutput;
 
-### dist/types.d.ts#GhItemOutput
+### .#GhItemOutput
 export interface GhItemOutput {
     item: Record<string, unknown>;
 }
 
-### dist/types.d.ts#GhLateReadInput
+### .#GhLateReadInput
 export interface GhLateReadInput extends GhCommonInput {
     reads?: number | undefined;
     waitMs?: number | undefined;
 }
 
-### dist/types.d.ts#GhListOutput
+### .#GhListOutput
 export interface GhListOutput {
     items: Array<Record<string, unknown>>;
 }
 
-### dist/types.d.ts#GhPrChecksInput
+### .#GhLogAnswer
+export interface GhLogAnswer {
+    readonly code: number | null;
+    readonly stdout: string;
+    readonly stderr?: string | undefined;
+}
+
+### .#GhPrChecksInput
 export interface GhPrChecksInput extends GhCommonInput {
     pr: string;
 }
 
-### dist/types.d.ts#GhPrChecksOutput
+### .#GhPrChecksOutput
 export type GhPrChecksOutput = GhListOutput;
 
-### dist/types.d.ts#GhPrCommitsInput
+### .#GhPrCommitsInput
 export interface GhPrCommitsInput extends GhCommonInput {
     repo: string;
     pr: number;
     last?: number | undefined;
 }
 
-### dist/types.d.ts#GhPrCommitsOutput
+### .#GhPrCommitsOutput
 export interface GhPrCommitsOutput {
     total: number;
     commits: PullCommit[];
 }
 
-### dist/types.d.ts#GhPrCreateInput
+### .#GhPrCreateInput
 export interface GhPrCreateInput extends GhCommonInput {
     title: string;
     body: string;
@@ -2828,10 +1042,10 @@ export interface GhPrCreateInput extends GhCommonInput {
     draft?: boolean | undefined;
 }
 
-### dist/types.d.ts#GhPrCreateOutput
+### .#GhPrCreateOutput
 export type GhPrCreateOutput = GhCreatedOutput;
 
-### dist/types.d.ts#GhPrHotSpotsInput
+### .#GhPrHotSpotsInput
 export interface GhPrHotSpotsInput extends GhCommonInput {
     since?: string | undefined;
     base?: string | undefined;
@@ -2839,7 +1053,7 @@ export interface GhPrHotSpotsInput extends GhCommonInput {
     limit?: number | undefined;
 }
 
-### dist/types.d.ts#GhPrHotSpotsOutput
+### .#GhPrHotSpotsOutput
 export interface GhPrHotSpotsOutput {
     since: string;
     pulls: number;
@@ -2851,7 +1065,7 @@ export interface GhPrHotSpotsOutput {
     cut: number[];
 }
 
-### dist/types.d.ts#GhPrListInput
+### .#GhPrListInput
 export interface GhPrListInput extends GhCommonInput {
     state?: "open" | "closed" | "merged" | "all" | undefined;
     author?: string | undefined;
@@ -2861,36 +1075,36 @@ export interface GhPrListInput extends GhCommonInput {
     limit?: number | undefined;
 }
 
-### dist/types.d.ts#GhPrListOutput
+### .#GhPrListOutput
 export type GhPrListOutput = GhListOutput;
 
-### dist/types.d.ts#GhPrMergeableInput
+### .#GhPrMergeableInput
 export interface GhPrMergeableInput extends GhLateReadInput {
     pr: number;
 }
 
-### dist/types.d.ts#GhPrMergeableOutput
+### .#GhPrMergeableOutput
 export interface GhPrMergeableOutput extends MergeableRead {
     pr: number;
 }
 
-### dist/types.d.ts#GhPrRefInput
+### .#GhPrRefInput
 export interface GhPrRefInput {
     text: string;
 }
 
-### dist/types.d.ts#GhPrRefOutput
+### .#GhPrRefOutput
 export interface GhPrRefOutput {
     ref?: PullTextRef | undefined;
     forms?: Partial<Record<PullRefForm, string>> | undefined;
 }
 
-### dist/types.d.ts#GhPrRestackInput
+### .#GhPrRestackInput
 export interface GhPrRestackInput extends GhCommonInput {
     pr: string;
 }
 
-### dist/types.d.ts#GhPrRestackOutput
+### .#GhPrRestackOutput
 export interface GhPrRestackOutput {
     parent: {
         pr: number;
@@ -2908,7 +1122,7 @@ export interface GhPrRestackOutput {
     }>;
 }
 
-### dist/types.d.ts#GhPrStackItem
+### .#GhPrStackItem
 export interface GhPrStackItem {
     pr: number;
     branch: string;
@@ -2919,21 +1133,21 @@ export interface GhPrStackItem {
     parent?: number | undefined;
 }
 
-### dist/types.d.ts#GhPrStacksInput
+### .#GhPrStacksInput
 export type GhPrStacksInput = GhCommonInput;
 
-### dist/types.d.ts#GhPrStacksOutput
+### .#GhPrStacksOutput
 export interface GhPrStacksOutput {
     items: GhPrStackItem[];
     deepest: number;
 }
 
-### dist/types.d.ts#GhPrVerdictInput
+### .#GhPrVerdictInput
 export interface GhPrVerdictInput extends GhCommonInput {
     pr: string;
 }
 
-### dist/types.d.ts#GhPrVerdictOutput
+### .#GhPrVerdictOutput
 export interface GhPrVerdictOutput {
     pr: number;
     head: string;
@@ -2945,37 +1159,37 @@ export interface GhPrVerdictOutput {
     cancelledCopies: number;
 }
 
-### dist/types.d.ts#GhPrViewInput
+### .#GhPrViewInput
 export interface GhPrViewInput extends GhCommonInput {
     pr: string;
 }
 
-### dist/types.d.ts#GhPrViewOutput
+### .#GhPrViewOutput
 export type GhPrViewOutput = GhItemOutput;
 
-### dist/types.d.ts#GhReleaseListInput
+### .#GhReleaseListInput
 export interface GhReleaseListInput extends GhCommonInput {
     limit?: number | undefined;
 }
 
-### dist/types.d.ts#GhReleaseListOutput
+### .#GhReleaseListOutput
 export type GhReleaseListOutput = GhListOutput;
 
-### dist/types.d.ts#GhReleaseViewInput
+### .#GhReleaseViewInput
 export interface GhReleaseViewInput extends GhCommonInput {
     tag?: string | undefined;
 }
 
-### dist/types.d.ts#GhReleaseViewOutput
+### .#GhReleaseViewOutput
 export type GhReleaseViewOutput = GhItemOutput;
 
-### dist/types.d.ts#GhRunChangeInput
+### .#GhRunChangeInput
 export interface GhRunChangeInput {
     cwd?: string | undefined;
     live?: boolean | undefined;
 }
 
-### dist/types.d.ts#GhRunChangeOutput
+### .#GhRunChangeOutput
 export interface GhRunChangeOutput {
     change?: {
         number: number;
@@ -2987,7 +1201,7 @@ export interface GhRunChangeOutput {
     note?: string | undefined;
 }
 
-### dist/types.d.ts#GhRunDownloadInput
+### .#GhRunDownloadInput
 export interface GhRunDownloadInput extends GhCommonInput {
     run: number;
     names?: string[] | undefined;
@@ -2995,13 +1209,13 @@ export interface GhRunDownloadInput extends GhCommonInput {
     dir?: string | undefined;
 }
 
-### dist/types.d.ts#GhRunDownloadOutput
+### .#GhRunDownloadOutput
 export interface GhRunDownloadOutput {
     run: number;
     dir: string;
 }
 
-### dist/types.d.ts#GhRunHeadMinutesInput
+### .#GhRunHeadMinutesInput
 export interface GhRunHeadMinutesInput extends GhCommonInput {
     repo: string;
     workflow: string;
@@ -3009,7 +1223,7 @@ export interface GhRunHeadMinutesInput extends GhCommonInput {
     to: string;
 }
 
-### dist/types.d.ts#GhRunHeadMinutesOutput
+### .#GhRunHeadMinutesOutput
 export interface GhRunHeadMinutesOutput {
     fates: Record<RunFate, FateCount>;
     neverDraft: FateCount;
@@ -3018,7 +1232,7 @@ export interface GhRunHeadMinutesOutput {
     lostHeads: number;
 }
 
-### dist/types.d.ts#GhRunListInput
+### .#GhRunListInput
 export interface GhRunListInput extends GhCommonInput {
     workflow?: string | undefined;
     branch?: string | undefined;
@@ -3026,24 +1240,24 @@ export interface GhRunListInput extends GhCommonInput {
     limit?: number | undefined;
 }
 
-### dist/types.d.ts#GhRunListOutput
+### .#GhRunListOutput
 export type GhRunListOutput = GhListOutput;
 
-### dist/types.d.ts#GhRunLogInput
+### .#GhRunLogInput
 export interface GhRunLogInput extends GhCommonInput {
     job: number;
     contains?: string | undefined;
     limit?: number | undefined;
 }
 
-### dist/types.d.ts#GhRunLogLine
+### .#GhRunLogLine
 export interface GhRunLogLine {
     at: string | null;
     text: string;
     step: number;
 }
 
-### dist/types.d.ts#GhRunLogOutput
+### .#GhRunLogOutput
 export interface GhRunLogOutput {
     job: number;
     steps: GhRunLogStep[];
@@ -3051,18 +1265,18 @@ export interface GhRunLogOutput {
     total: number;
 }
 
-### dist/types.d.ts#GhRunLogStep
+### .#GhRunLogStep
 export interface GhRunLogStep {
     title: string;
     seconds: number | null;
 }
 
-### dist/types.d.ts#GhRunMergedInput
+### .#GhRunMergedInput
 export interface GhRunMergedInput extends GhCommonInput {
     pr: number;
 }
 
-### dist/types.d.ts#GhRunMergedOutput
+### .#GhRunMergedOutput
 export interface GhRunMergedOutput {
     pr: number;
     runs: Array<{
@@ -3076,25 +1290,25 @@ export interface GhRunMergedOutput {
     unread: number;
 }
 
-### dist/types.d.ts#GhRunRerunInput
+### .#GhRunRerunInput
 export interface GhRunRerunInput extends GhCommonInput {
     run: number;
     failedOnly?: boolean | undefined;
 }
 
-### dist/types.d.ts#GhRunRerunOutput
+### .#GhRunRerunOutput
 export interface GhRunRerunOutput {
     run: number;
 }
 
-### dist/types.d.ts#GhRunSkipsInput
+### .#GhRunSkipsInput
 export interface GhRunSkipsInput extends GhCommonInput {
     workflow: string;
     branch?: string | undefined;
     limit?: number | undefined;
 }
 
-### dist/types.d.ts#GhRunSkipsOutput
+### .#GhRunSkipsOutput
 export interface GhRunSkipsOutput {
     runs: number;
     skips: Array<{
@@ -3107,12 +1321,12 @@ export interface GhRunSkipsOutput {
     streak: number;
 }
 
-### dist/types.d.ts#GhRunTestFile
+### .#GhRunTestFile
 export interface GhRunTestFile extends LoggedTestFile {
     readonly job: number;
 }
 
-### dist/types.d.ts#GhRunTestJob
+### .#GhRunTestJob
 export interface GhRunTestJob {
     job: number;
     name: string;
@@ -3122,34 +1336,34 @@ export interface GhRunTestJob {
     seconds: number;
 }
 
-### dist/types.d.ts#GhRunTestsInput
+### .#GhRunTestsInput
 export interface GhRunTestsInput extends GhCommonInput {
     run: number;
     name?: string | undefined;
 }
 
-### dist/types.d.ts#GhRunTestsOutput
+### .#GhRunTestsOutput
 export interface GhRunTestsOutput {
     run: number;
     jobs: GhRunTestJob[];
     files: GhRunTestFile[];
 }
 
-### dist/types.d.ts#GhRunViewInput
+### .#GhRunViewInput
 export interface GhRunViewInput extends GhCommonInput {
     run: number;
 }
 
-### dist/types.d.ts#GhRunViewOutput
+### .#GhRunViewOutput
 export type GhRunViewOutput = GhItemOutput;
 
-### dist/types.d.ts#GhRunWaitingInput
+### .#GhRunWaitingInput
 export interface GhRunWaitingInput extends GhCommonInput {
     repo: string;
     workflow?: string | undefined;
 }
 
-### dist/types.d.ts#GhRunWaitingOutput
+### .#GhRunWaitingOutput
 export interface GhRunWaitingOutput {
     workflow: string;
     exists: boolean;
@@ -3160,7 +1374,7 @@ export interface GhRunWaitingOutput {
     hold?: string;
 }
 
-### dist/types.d.ts#GhWorkflowFaultsInput
+### .#GhWorkflowFaultsInput
 export interface GhWorkflowFaultsInput {
     text: string;
     rules?: GhWorkflowRule[] | undefined;
@@ -3170,7 +1384,7 @@ export interface GhWorkflowFaultsInput {
     mutationRunners?: string | undefined;
 }
 
-### dist/types.d.ts#GhWorkflowFaultsOutput
+### .#GhWorkflowFaultsOutput
 export interface GhWorkflowFaultsOutput {
     faults: Array<{
         rule: GhWorkflowRule;
@@ -3178,14 +1392,14 @@ export interface GhWorkflowFaultsOutput {
     }>;
 }
 
-### dist/types.d.ts#GhWorkflowGroupInput
+### .#GhWorkflowGroupInput
 export interface GhWorkflowGroupInput extends GhCommonInput {
     workflow: string;
     ref?: string | undefined;
     inputs?: string[] | undefined;
 }
 
-### dist/types.d.ts#GhWorkflowGroupOutput
+### .#GhWorkflowGroupOutput
 export interface GhWorkflowGroupOutput {
     ref: string;
     group?: string | undefined;
@@ -3199,17 +1413,17 @@ export interface GhWorkflowGroupOutput {
     complete: boolean;
 }
 
-### dist/types.d.ts#GhWorkflowRule
+### .#GhWorkflowRule
 export type GhWorkflowRule = "path" | "lock" | "paid";
 
-### dist/types.d.ts#GhWorkflowRunInput
+### .#GhWorkflowRunInput
 export interface GhWorkflowRunInput extends GhCommonInput {
     workflow: string;
     ref?: string | undefined;
     inputs?: Record<string, string> | undefined;
 }
 
-### dist/types.d.ts#GhWorkflowRunOutput
+### .#GhWorkflowRunOutput
 export interface GhWorkflowRunOutput {
     workflow: string;
     ref?: string | undefined;
@@ -3217,13 +1431,13 @@ export interface GhWorkflowRunOutput {
     run?: number | undefined;
 }
 
-### dist/types.d.ts#GhWorkflowScheduleInput
+### .#GhWorkflowScheduleInput
 export interface GhWorkflowScheduleInput extends GhCommonInput {
     workflow: string;
     days?: number | undefined;
 }
 
-### dist/types.d.ts#GhWorkflowScheduleOutput
+### .#GhWorkflowScheduleOutput
 export interface GhWorkflowScheduleOutput {
     name: string;
     path: string;
@@ -3249,29 +1463,1815 @@ export interface GhWorkflowScheduleOutput {
     } | undefined;
 }
 
-### dist/workflow-rules.d.ts#LOCK_FILE
+### .#INSTALLATION_TOKEN_MAX_REPOSITORIES
+export declare const INSTALLATION_TOKEN_MAX_REPOSITORIES = 500;
+
+### .#InstallationToken
+export interface InstallationToken {
+    readonly token: string;
+    readonly expiresAt: number;
+    readonly permissions: Readonly<Record<string, AppPermissionAccess>>;
+    readonly repositories: readonly string[];
+}
+
+### .#InstallationTokenInput
+export interface InstallationTokenInput {
+    readonly installationId: number;
+    readonly repositories: readonly string[];
+    readonly permissions: Readonly<Record<string, AppPermissionAccess>>;
+}
+
+### .#JobLogGroup
+export interface JobLogGroup {
+    readonly title: string;
+    readonly from: number;
+    readonly to: number | null;
+    readonly echo: boolean;
+}
+
+### .#JobLogLine
+export interface JobLogLine {
+    readonly index: number;
+    readonly at: string | null;
+    readonly text: string;
+}
+
+### .#JobLogStep
+export interface JobLogStep {
+    readonly title: string;
+    readonly from: number;
+    readonly to: number;
+    readonly startedAt: string | null;
+    readonly endedAt: string | null;
+    readonly seconds: number | null;
+}
+
+### .#LATE_READ_DEFAULTS
+export declare const LATE_READ_DEFAULTS: LateReadPolicy;
+
+### .#LONGEST_RATE_WAIT_MS
+export declare const LONGEST_RATE_WAIT_MS: number;
+
+### .#LateGet
+export type LateGet = (path: string) => Promise<{
+    readonly ok: boolean;
+    readonly data: unknown;
+}>;
+
+### .#LateReadIo
+export interface LateReadIo {
+    readonly get: LateGet;
+    readonly clock: Clock;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### .#LateReadPolicy
+export interface LateReadPolicy {
+    readonly reads: number;
+    readonly backoff: Backoff;
+}
+
+### .#LoggedTestFile
+export interface LoggedTestFile {
+    readonly file: string;
+    readonly seconds: number;
+    readonly tests: number | null;
+    readonly failed: boolean;
+}
+
+### .#MergeableRead
+export interface MergeableRead {
+    readonly state: MergeableState;
+    readonly head: string | null;
+    readonly testMerge: string | null;
+    readonly reads: number;
+}
+
+### .#MergeableState
+export type MergeableState = "mergeable" | "conflict" | "closed" | "unknown";
+
+### .#PULL_COMMITS_MAX
+export declare const PULL_COMMITS_MAX = 100;
+
+### .#PULL_REF_FORMS
+export declare const PULL_REF_FORMS: readonly PullRefForm[];
+
+### .#PullAddress
+export interface PullAddress {
+    readonly repoPath: string;
+    readonly number: number;
+}
+
+### .#PullCommit
+export interface PullCommit {
+    readonly oid: string;
+    readonly headline?: string | undefined;
+    readonly parents: number;
+    readonly committedAt: string;
+    readonly author: {
+        readonly name: string | null;
+        readonly login: string | null;
+    };
+}
+
+### .#PullCommits
+export interface PullCommits {
+    readonly total: number;
+    readonly commits: readonly PullCommit[];
+}
+
+### .#PullRef
+export interface PullRef {
+    readonly repo: string;
+    readonly number: number;
+}
+
+### .#PullRefForm
+export type PullRefForm = "number" | "hash" | "short" | "url";
+
+### .#PullState
+export type PullState = "merged" | "open" | "closed" | "missing" | null;
+
+### .#PullTextRef
+export interface PullTextRef {
+    readonly repo?: string;
+    readonly number: number;
+}
+
+### .#RATE_WAIT_MS
+export declare const RATE_WAIT_MS: {
+    readonly first: number;
+    readonly last: number;
+};
+
+### .#REST_MOST_PAGES
+export declare const REST_MOST_PAGES: number;
+
+### .#REST_PAGE_SIZE
+export declare const REST_PAGE_SIZE: number;
+
+### .#RETRY_ATTRIBUTES
+export declare const RETRY_ATTRIBUTES: {
+    readonly call: "gh.call";
+    readonly outcome: "gh.outcome";
+    readonly tries: "gh.tries";
+    readonly errorType: "error.type";
+};
+
+### .#RETRY_DEFAULTS
+export declare const RETRY_DEFAULTS: RetryPolicy;
+
+### .#RETRY_METRICS
+export declare const RETRY_METRICS: {
+    readonly tries: "gh.read.tries";
+    readonly duration: "gh.read.duration";
+};
+
+### .#RETRY_SCOPE
+export declare const RETRY_SCOPE = "@procedures/gh";
+
+### .#RepositoryOwner
+export type RepositoryOwner = {
+    readonly kind: "viewer";
+} | {
+    readonly kind: "organization";
+    readonly login: string;
+} | {
+    readonly kind: "user";
+    readonly login: string;
+};
+
+### .#RestAnswer
+export interface RestAnswer {
+    readonly status: number;
+    readonly body: unknown;
+    readonly cached: boolean;
+}
+
+### .#RestClient
+export interface RestClient {
+    request(request: RestRequest, signal: AbortSignal): Promise<RestAnswer>;
+    state(): RestClientState;
+}
+
+### .#RestClientOptions
+export interface RestClientOptions {
+    readonly token: string | (() => string | Promise<string>);
+    readonly baseUrl?: string | undefined;
+    readonly apiVersion?: string | undefined;
+    readonly userAgent?: string | undefined;
+    readonly pointsPerMinute?: number | undefined;
+    readonly cacheEntries?: number | undefined;
+    readonly maxWaitMs?: number | undefined;
+    readonly transport?: RestTransport | undefined;
+    readonly clock?: Clock | undefined;
+}
+
+### .#RestClientState
+export interface RestClientState {
+    readonly sent: number;
+    readonly notModified: number;
+    readonly rateRefusals: number;
+    readonly cacheEntries: number;
+    readonly remaining: number | null;
+    readonly blockedForMs: number;
+}
+
+### .#RestExchange
+export interface RestExchange {
+    readonly method: RestMethod;
+    readonly url: string;
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body: unknown;
+}
+
+### .#RestMethod
+export type RestMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+### .#RestPagesOptions
+export interface RestPagesOptions {
+    readonly query?: Readonly<Record<string, string>> | undefined;
+    readonly key?: string | undefined;
+    readonly mostPages?: number | undefined;
+}
+
+### .#RestRateError
+export declare class RestRateError extends Error {
+    readonly name = "RestRateError";
+    readonly retryAfterMs: number;
+    constructor(message: string, retryAfterMs: number);
+}
+
+### .#RestReply
+export interface RestReply {
+    readonly status: number;
+    readonly headers: Readonly<Record<string, string | readonly string[]>>;
+    readonly body: unknown;
+}
+
+### .#RestRequest
+export interface RestRequest {
+    readonly method: RestMethod;
+    readonly path: string;
+    readonly query?: Readonly<Record<string, string>> | undefined;
+    readonly body?: unknown;
+}
+
+### .#RestTransport
+export type RestTransport = (exchange: RestExchange, signal: AbortSignal) => Promise<RestReply>;
+
+### .#RetryPolicy
+export interface RetryPolicy {
+    readonly tries: number;
+    readonly backoff: Backoff;
+}
+
+### .#RetryReadOptions
+export interface RetryReadOptions {
+    readonly policy?: RetryPolicy | undefined;
+    readonly repeatable?: boolean | undefined;
+    readonly faultOf?: ((error: unknown) => ReadFault | null) | undefined;
+    readonly clock?: Clock | undefined;
+    readonly random?: (() => number) | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### .#STATES_BATCH
+export declare const STATES_BATCH = 50;
+
+### .#StatesQuery
+export interface StatesQuery {
+    readonly query: string;
+    readonly keys: ReadonlyMap<string, string>;
+}
+
+### .#TestLogOptions
+export interface TestLogOptions {
+    readonly patterns?: readonly RegExp[] | undefined;
+}
+
+### .#accountRepositoriesList
+export declare function accountRepositoriesList(owner: RepositoryOwner, visibility?: "all" | "public" | "private"): AccountRepositoriesList;
+
+### .#backstopAction
+export declare function backstopAction(policy: BehindMergePolicy, merge: CommitCi, parent: CommitCi, ageDays: number): BackstopAction;
+
+### .#baseAgeHours
+export declare function baseAgeHours(mergeBaseAt: string | null | undefined, nowMs: number): number | null;
+
+### .#behindMerge
+export declare function behindMerge(policy: BehindMergePolicy, f: BehindMergeFacts): BehindMergeVerdict | null;
+
+### .#behindMergeNoRead
+export declare function behindMergeNoRead(policy: BehindMergePolicy, t: Pick<BehindMergeTarget, "behind" | "baseAgeHours" | "mergeBase" | "mainHead">): BehindMergeVerdict | null;
+
+### .#behindMergeTargetOf
+export declare function behindMergeTargetOf(repoPath: string, number: number, body: unknown, nowMs: number, filesMax?: number): BehindMergeTarget | undefined;
+
+### .#billingUsageRequest
+export declare function billingUsageRequest(account: BillingAccount, period: BillingUsagePeriod): RestRequest;
+
+### .#blockedFiles
+export declare function blockedFiles(policy: BehindMergePolicy, files: readonly string[]): string[];
+
+### .#canPass
+export declare function canPass(fault: ReadFault): boolean;
+
+### .#commitComparePath
+export declare function commitComparePath(repo: string, sha: string): string;
+
+### .#commitPlaceOf
+export declare function commitPlaceOf(status: unknown): CommitPlace;
+
+### .#commitPlaceOfRefusal
+export declare function commitPlaceOfRefusal(httpStatus: number): CommitPlace;
+
+### .#comparePath
+export declare function comparePath(repoPath: string, base: string, head: string): string;
+
+### .#createInstallationToken
+export declare function createInstallationToken(client: RestClient, input: InstallationTokenInput, signal: AbortSignal): Promise<InstallationToken | undefined>;
+
+### .#createRestClient
+export declare function createRestClient(options: RestClientOptions): RestClient;
+
+### .#extractBillingUsage
+export declare function extractBillingUsage(answer: RestAnswer): readonly BillingUsageItem[] | undefined;
+
+### .#extractInstallationId
+export declare function extractInstallationId(answer: RestAnswer): number | undefined;
+
+### .#extractInstallationToken
+export declare function extractInstallationToken(answer: RestAnswer): InstallationToken | undefined;
+
+### .#extractOrganizationBudgets
+export declare function extractOrganizationBudgets(answer: RestAnswer): readonly BillingBudget[] | undefined;
+
+### .#extractViewerLogin
+export declare function extractViewerLogin(answer: RestAnswer): string | undefined;
+
+### .#faultOfError
+export declare function faultOfError(error: unknown): ReadFault | null;
+
+### .#fileKey
+export declare function fileKey(file: FileRef): string;
+
+### .#fileStatesOf
+export declare function fileStatesOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, boolean | null>;
+
+### .#fileStatesQuery
+export declare function fileStatesQuery(files: readonly FileRef[]): StatesQuery;
+
+### .#findPullRefs
+export declare function findPullRefs(text: string, options?: FindPullRefsOptions): PullRef[];
+
+### .#firstOutput
+export declare function firstOutput(lines: readonly JobLogLine[], pattern: RegExp): {
+    readonly line: JobLogLine;
+    readonly match: RegExpExecArray;
+} | null;
+
+### .#formatPullRef
+export declare function formatPullRef(ref: PullTextRef, form: PullRefForm): string;
+
+### .#ghChildEnv
+export declare function ghChildEnv(env?: Readonly<ChildEnv>, platform?: string): ChildEnv;
+
+### .#ghLogAnswer
+export declare function ghLogAnswer<A extends GhLogAnswer>(start: (args: readonly string[]) => Promise<A>, args: readonly string[]): Promise<A>;
+
+### .#ghLogReader
+export declare function ghLogReader(start: (args: readonly string[]) => Promise<string>): (args: readonly string[]) => Promise<string>;
+
+### .#ghLogText
+export declare function ghLogText(start: (args: readonly string[]) => string): (args: readonly string[]) => string;
+
+### .#ghModule
+export declare const ghModule: ProcedureModule;
+
+### .#ghTimeZoneEnv
+export declare function ghTimeZoneEnv(env?: Readonly<ChildEnv>, platform?: string): Record<string, string>;
+
+### .#httpTransport
+export declare const httpTransport: RestTransport;
+
+### .#inBatches
+export declare function inBatches<T>(list: readonly T[], size?: number): T[][];
+
+### .#installationTokenGood
+export declare function installationTokenGood(token: Pick<InstallationToken, "expiresAt">, nowMs: number, marginMs?: number): boolean;
+
+### .#installationTokenRequest
+export declare function installationTokenRequest(input: InstallationTokenInput): RestRequest;
+
+### .#isPullRef
+export declare function isPullRef(pull: PullRef): boolean;
+
+### .#isRateRefusal
+export declare function isRateRefusal(reply: RestReply): boolean;
+
+### .#isReadCall
+export declare function isReadCall(args: readonly string[]): boolean;
+
+### .#isRepoRef
+export declare function isRepoRef(repo: string): boolean;
+
+### .#jobLogGroups
+export declare function jobLogGroups(lines: readonly JobLogLine[]): JobLogGroup[];
+
+### .#jobLogLines
+export declare function jobLogLines(log: string): JobLogLine[];
+
+### .#jobLogSteps
+export declare function jobLogSteps(lines: readonly JobLogLine[]): JobLogStep[];
+
+### .#lateRead
+export declare function lateRead<T>(policy: LateReadPolicy, io: Omit<LateReadIo, "get">, read: () => Promise<T | undefined>): Promise<{
+    readonly value: T | undefined;
+    readonly reads: number;
+}>;
+
+### .#logLineText
+export declare function logLineText(line: string): string;
+
+### .#netAmountByProduct
+export declare function netAmountByProduct(items: readonly BillingUsageItem[]): ReadonlyMap<string, number>;
+
+### .#newestCommit
+export declare function newestCommit(commits: readonly PullCommit[], options?: {
+    readonly merges?: boolean;
+}): PullCommit | undefined;
+
+### .#organizationBudgetsRequest
+export declare function organizationBudgetsRequest(organization: string): RestRequest;
+
+### .#outputLines
+export declare function outputLines(lines: readonly JobLogLine[]): JobLogLine[];
+
+### .#parsePullRef
+export declare function parsePullRef(text: string): PullTextRef | undefined;
+
+### .#pullCommitsOf
+export declare function pullCommitsOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullCommits | "missing" | null>;
+
+### .#pullCommitsQuery
+export declare function pullCommitsQuery(pulls: readonly PullRef[], last?: number): StatesQuery;
+
+### .#pullFieldsQuery
+export declare function pullFieldsQuery(pulls: readonly PullRef[], fields: string): StatesQuery;
+
+### .#pullKey
+export declare function pullKey(pull: PullRef): string;
+
+### .#pullStatesOf
+export declare function pullStatesOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullState>;
+
+### .#pullStatesQuery
+export declare function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery;
+
+### .#rateWaitMs
+export declare function rateWaitMs(reply: RestReply, strikes: number): number;
+
+### .#readAccountRepositories
+export declare function readAccountRepositories(client: RestClient, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined>;
+
+### .#readBehindMerge
+export declare function readBehindMerge(policy: BehindMergePolicy, io: BehindMergeIo, t: BehindMergeTarget): Promise<BehindMergeVerdict>;
+
+### .#readBillingUsage
+export declare function readBillingUsage(client: RestClient, account: BillingAccount, period: BillingUsagePeriod, signal: AbortSignal): Promise<readonly BillingUsageItem[] | undefined>;
+
+### .#readCommitPulls
+export declare function readCommitPulls(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<CommitPullsRead>;
+
+### .#readMergeable
+export declare function readMergeable(policy: LateReadPolicy, io: LateReadIo, pull: PullAddress): Promise<MergeableRead>;
+
+### .#readOrganizationBudgets
+export declare function readOrganizationBudgets(client: RestClient, organization: string, signal: AbortSignal): Promise<readonly BillingBudget[] | undefined>;
+
+### .#readPullCommits
+export declare function readPullCommits(pulls: readonly PullRef[], send: (query: string) => Promise<unknown>, last?: number): Promise<Map<string, PullCommits | "missing" | null>>;
+
+### .#readRestPages
+export declare function readRestPages(client: RestClient, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined>;
+
+### .#readViewerLogin
+export declare function readViewerLogin(client: RestClient, signal: AbortSignal): Promise<string | undefined>;
+
+### .#registerGhProcedures
+export declare const registerGhProcedures: PackageDefinition["register"];
+
+### .#repositoryInstallationRequest
+export declare function repositoryInstallationRequest(owner: string, repository: string): RestRequest;
+
+### .#restBehindMergeGet
+export declare function restBehindMergeGet(client: RestClient, signal: AbortSignal): BehindMergeGet;
+
+### .#retryRead
+export declare function retryRead<T>(args: readonly string[], read: (attempt: number) => Promise<T>, options?: RetryReadOptions): Promise<T>;
+
+### .#stampOf
+export declare function stampOf(line: string): string | null;
+
+### .#testFileOfLine
+export declare function testFileOfLine(line: string, { patterns }?: TestLogOptions): LoggedTestFile | null;
+
+### .#testFilesOfLog
+export declare function testFilesOfLog(lines: Iterable<string>, options?: TestLogOptions): LoggedTestFile[];
+
+### .#usageAmounts
+export declare function usageAmounts(items: readonly BillingUsageItem[]): BillingAmounts;
+
+### .#usageAmountsBy
+export declare function usageAmountsBy(items: readonly BillingUsageItem[], key: (item: BillingUsageItem) => string | undefined): ReadonlyMap<string, BillingAmounts>;
+
+### .#usageDay
+export declare function usageDay(item: Pick<BillingUsageItem, "date">): string | undefined;
+
+### .#viewerRequest
+export declare function viewerRequest(): RestRequest;
+
+### ./api-words#GhApiArgs
+export interface GhApiArgs {
+    readonly endpoint: string | undefined;
+    readonly method: string | undefined;
+    readonly fields: readonly GhApiField[];
+    readonly input: string | undefined;
+}
+
+### ./api-words#GhApiField
+export interface GhApiField {
+    readonly flag: string;
+    readonly name: string;
+    readonly value: string;
+    readonly word: number;
+}
+
+### ./api-words#ghApiArgs
+export declare function ghApiArgs(args: readonly string[]): GhApiArgs;
+
+### ./api-words#ghApiMethod
+export declare function ghApiMethod(call: GhApiArgs): string;
+
+### ./app-token/node#APP_JWT_MAX_SECONDS
+export declare const APP_JWT_MAX_SECONDS = 600;
+
+### ./app-token/node#AppJwtClaims
+export interface AppJwtClaims {
+    readonly iat: number;
+    readonly exp: number;
+    readonly iss: string;
+}
+
+### ./app-token/node#AppJwtInput
+export interface AppJwtInput {
+    readonly issuer: string;
+    readonly privateKeyPem: string;
+    readonly nowMs: number;
+    readonly lifetimeSeconds?: number | undefined;
+}
+
+### ./app-token/node#appJwtClaims
+export declare function appJwtClaims(input: Omit<AppJwtInput, "privateKeyPem">): AppJwtClaims;
+
+### ./app-token/node#signAppJwt
+export declare function signAppJwt(input: AppJwtInput): string;
+
+### ./calls#CallAttributes
+export type CallAttributes = Readonly<Record<string, string | number | boolean>>;
+
+### ./calls#CallDescription
+export interface CallDescription {
+    readonly name: string;
+    readonly attributes: CallAttributes;
+    readonly okCodes: readonly number[];
+}
+
+### ./calls#CallFault
+export interface CallFault {
+    readonly type?: string;
+    readonly attributes?: CallAttributes;
+    readonly message?: string;
+}
+
+### ./calls#CallResult
+export interface CallResult {
+    readonly code: number | null;
+    readonly stderr: string;
+}
+
+### ./calls#GITHUB_API_HOST
+export declare const GITHUB_API_HOST = "api.github.com";
+
+### ./calls#OutsideCallNames
+export interface OutsideCallNames {
+    readonly service: string;
+    readonly label: string;
+    readonly metric: string;
+    readonly description: string;
+    readonly call: string;
+    readonly outcome: string;
+    readonly exitCode: string;
+    readonly warn?: (text: string, attributes: CallAttributes) => void;
+    readonly judge?: (call: CallDescription, result: CallResult) => CallFault | undefined;
+}
+
+### ./calls#OutsideCalls
+export interface OutsideCalls {
+    tracedCall<T extends CallResult>(call: CallDescription, run: () => Promise<T>): Promise<T>;
+    tracedCallSync<T extends CallResult>(call: CallDescription, run: () => T): T;
+}
+
+### ./calls#describeGh
+export declare function describeGh(args: readonly string[]): CallDescription;
+
+### ./calls#errorTypeOf
+export declare function errorTypeOf(result: CallResult): {
+    readonly type: string;
+    readonly status?: number;
+};
+
+### ./calls#outsideCalls
+export declare function outsideCalls(names: OutsideCallNames): OutsideCalls;
+
+### ./calls#urlTemplate
+export declare function urlTemplate(path: string): string;
+
+### ./checks#CheckVerdict
+export interface CheckVerdict {
+    readonly verdict: CheckVerdictWord;
+    readonly failed: readonly string[];
+    readonly pending: readonly string[];
+    readonly unread: number;
+    readonly superseded: number;
+    readonly cancelledCopies: number;
+}
+
+### ./checks#CheckVerdictWord
+export type CheckVerdictWord = "passed" | "failed" | "pending" | "no-read" | "none";
+
+### ./checks#ROLLUP_SELECTION
+export declare const ROLLUP_SELECTION: string;
+
+### ./checks#RollupCheck
+export interface RollupCheck {
+    readonly __typename?: string;
+    readonly workflowName?: string;
+    readonly detailsUrl?: string;
+    readonly startedAt?: string;
+    readonly [field: string]: unknown;
+}
+
+### ./checks#RollupContext
+export interface RollupContext {
+    name?: string;
+    conclusion?: string | null;
+    startedAt?: string | null;
+    context?: string;
+    state?: string;
+    createdAt?: string | null;
+}
+
+### ./checks#StateRollup
+export interface StateRollup {
+    state: string;
+    contexts: {
+        totalCount?: number;
+        nodes: RollupContext[];
+    };
+}
+
+### ./checks#checkName
+export declare function checkName(c: RollupCheck): string;
+
+### ./checks#checkVerdict
+export declare function checkVerdict(rollup: unknown): CheckVerdict;
+
+### ./checks#effectiveRollupState
+export declare function effectiveRollupState(roll: StateRollup | null | undefined): string | null;
+
+### ./checks#latestChecks
+export declare function latestChecks<C extends RollupCheck>(checks: readonly C[]): C[];
+
+### ./checks#newestResults
+export declare function newestResults<C extends RollupCheck>(checks: readonly C[]): C[];
+
+### ./checks#newestState
+export declare function newestState(contexts: readonly RollupContext[]): {
+    state: string;
+    failed: string[];
+};
+
+### ./checks#rollupState
+export declare function rollupState(roll: StateRollup | null | undefined): {
+    state: string;
+    failed: string[];
+};
+
+### ./conditional-get#COUNT_EVERY_MS
+export declare const COUNT_EVERY_MS: number;
+
+### ./conditional-get#CallCountRecord
+export interface CallCountRecord {
+    readonly from: string;
+    readonly at: string;
+    readonly by: string;
+    readonly calls: number;
+    readonly notModified: number;
+}
+
+### ./conditional-get#CallCountSink
+export type CallCountSink = (record: CallCountRecord) => void | Promise<void>;
+
+### ./conditional-get#ConditionalGetClient
+export interface ConditionalGetClient {
+    get(path: string, options?: GetOptions): Promise<unknown>;
+    text(path: string, options?: GetOptions & {
+        readonly maxChars?: number | undefined;
+    }): Promise<string>;
+    budget(signal?: AbortSignal): Promise<RateLimitResources>;
+    guard(what: string, cost?: number, signal?: AbortSignal): Promise<RateBudget>;
+    stats(): ConditionalGetStats;
+    flush(): Promise<CallCountRecord | null>;
+}
+
+### ./conditional-get#ConditionalGetInput
+export interface ConditionalGetInput {
+    readonly path: string;
+    readonly query?: Readonly<Record<string, string>> | undefined;
+    readonly token: string;
+    readonly etag?: string | undefined;
+    readonly baseUrl?: string | undefined;
+    readonly apiVersion?: string | undefined;
+    readonly userAgent?: string | undefined;
+}
+
+### ./conditional-get#ConditionalGetOptions
+export interface ConditionalGetOptions {
+    readonly by: string;
+    readonly token: string | (() => string | Promise<string>);
+    readonly fetch?: FetchGet | undefined;
+    readonly store?: EtagStore | undefined;
+    readonly floor?: number | undefined;
+    readonly onHold?: ((hold: FloorHold) => void) | undefined;
+    readonly onBudget?: ((budget: RateBudget, atMs: number) => void) | undefined;
+    readonly sink?: CallCountSink | undefined;
+    readonly countEveryMs?: number | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly baseUrl?: string | undefined;
+    readonly apiVersion?: string | undefined;
+    readonly userAgent?: string | undefined;
+    readonly now?: (() => number) | undefined;
+}
+
+### ./conditional-get#ConditionalGetRequest
+export interface ConditionalGetRequest {
+    readonly url: string;
+    readonly headers: Readonly<Record<string, string>>;
+}
+
+### ./conditional-get#ConditionalGetStats
+export interface ConditionalGetStats {
+    readonly calls: number;
+    readonly notModified: number;
+    readonly holds: number;
+    readonly budget: RateBudget | null;
+}
+
+### ./conditional-get#ConditionalReply
+export interface ConditionalReply {
+    readonly status: number;
+    readonly notModified: boolean;
+    readonly text: string;
+    readonly etag: string | null;
+    readonly budget: RateBudget | null;
+}
+
+### ./conditional-get#EtagEntry
+export interface EtagEntry {
+    readonly etag: string;
+    readonly text: string;
+}
+
+### ./conditional-get#EtagStore
+export interface EtagStore {
+    get(key: string): EtagEntry | undefined | Promise<EtagEntry | undefined>;
+    set(key: string, entry: EtagEntry): void | Promise<void>;
+    touch?(key: string): void | Promise<void>;
+    flush?(): void | Promise<void>;
+}
+
+### ./conditional-get#FetchGet
+export type FetchGet = (url: string, init: FetchGetInit) => Promise<FetchGetResponse>;
+
+### ./conditional-get#FetchGetInit
+export interface FetchGetInit {
+    readonly method: "GET";
+    readonly headers: Record<string, string>;
+    readonly signal: AbortSignal;
+}
+
+### ./conditional-get#FetchGetResponse
+export interface FetchGetResponse {
+    readonly status: number;
+    readonly headers: HeaderReader;
+    text(): Promise<string>;
+}
+
+### ./conditional-get#FloorHold
+export interface FloorHold {
+    readonly at: string;
+    readonly by: string;
+    readonly what: string;
+    readonly remaining: number;
+    readonly limit: number;
+    readonly reset: string;
+    readonly floor: number;
+    readonly cost: number;
+}
+
+### ./conditional-get#GET_TIMEOUT_MS
+export declare const GET_TIMEOUT_MS: number;
+
+### ./conditional-get#GetOptions
+export interface GetOptions {
+    readonly query?: Readonly<Record<string, string>> | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### ./conditional-get#HeaderReader
+export interface HeaderReader {
+    get(name: string): string | null;
+}
+
+### ./conditional-get#REST_FLOOR
+export declare const REST_FLOOR: number;
+
+### ./conditional-get#RateBudget
+export interface RateBudget {
+    readonly resource: string;
+    readonly remaining: number;
+    readonly limit: number;
+    readonly used: number | null;
+    readonly reset: number;
+}
+
+### ./conditional-get#RateLimitResources
+export type RateLimitResources = Readonly<Record<string, RateBudget>>;
+
+### ./conditional-get#RestFloorError
+export declare class RestFloorError extends Error {
+    readonly name = "RestFloorError";
+    readonly hold: FloorHold;
+    constructor(hold: FloorHold);
+}
+
+### ./conditional-get#RestGetError
+export declare class RestGetError extends Error {
+    readonly name = "RestGetError";
+    readonly status: number;
+    constructor(message: string, status: number);
+}
+
+### ./conditional-get#TEXT_MAX
+export declare const TEXT_MAX: number;
+
+### ./conditional-get#callsByCaller
+export declare function callsByCaller(records: readonly CallCountRecord[], from?: string, to?: string): Record<string, number>;
+
+### ./conditional-get#conditionalGetRequest
+export declare function conditionalGetRequest(input: ConditionalGetInput): ConditionalGetRequest;
+
+### ./conditional-get#createConditionalGet
+export declare function createConditionalGet(options: ConditionalGetOptions): ConditionalGetClient;
+
+### ./conditional-get#floorHolds
+export declare function floorHolds(budget: RateBudget | null, floor: number, nowMs: number, cost?: number): boolean;
+
+### ./conditional-get#floorText
+export declare function floorText(hold: FloorHold): string;
+
+### ./conditional-get#memoryEtagStore
+export declare function memoryEtagStore(maxEntries?: number): EtagStore;
+
+### ./conditional-get#parseCallCounts
+export declare function parseCallCounts(text: string): CallCountRecord[];
+
+### ./conditional-get#rateBudgetOf
+export declare function rateBudgetOf(headers: HeaderReader): RateBudget | null;
+
+### ./conditional-get#rateLimitResources
+export declare function rateLimitResources(body: unknown): RateLimitResources;
+
+### ./conditional-get#readConditionalReply
+export declare function readConditionalReply(status: number, headers: HeaderReader, text: string, stored?: EtagEntry): ConditionalReply;
+
+### ./conditional-get/node#FileCountSinkOptions
+export interface FileCountSinkOptions {
+    readonly maxBytes?: number | undefined;
+}
+
+### ./conditional-get/node#FileEtagStoreOptions
+export interface FileEtagStoreOptions {
+    readonly dir: string;
+    readonly maxEntries?: number | undefined;
+    readonly maxBytes?: number | undefined;
+    readonly pruneEvery?: number | undefined;
+}
+
+### ./conditional-get/node#etagFileName
+export declare function etagFileName(key: string): string;
+
+### ./conditional-get/node#fileCountSink
+export declare function fileCountSink(file: string, options?: FileCountSinkOptions): CallCountSink;
+
+### ./conditional-get/node#fileEtagStore
+export declare function fileEtagStore(options: FileEtagStoreOptions): EtagStore;
+
+### ./conditional-get/node#parseEtagFile
+export declare function parseEtagFile(text: string): EtagEntry | undefined;
+
+### ./conditional-get/node#readCallCountFile
+export declare function readCallCountFile(file: string): Promise<CallCountRecord[]>;
+
+### ./cron-history#CRON_SETTLE_MS
+export declare const CRON_SETTLE_MS: number;
+
+### ./cron-history#CronSlot
+export interface CronSlot {
+    readonly at: number;
+    readonly settle: boolean;
+}
+
+### ./cron-history#CronVersion
+export interface CronVersion {
+    readonly sha: string;
+    readonly at: string;
+    readonly lines: readonly string[];
+}
+
+### ./cron-history#FileCommit
+export interface FileCommit {
+    readonly sha: string;
+    readonly at: number;
+    readonly text: string | null;
+}
+
+### ./cron-history#FileVersions
+export type FileVersions = {
+    readonly branch: string;
+    readonly versions: CronVersion[];
+} | {
+    readonly error: string;
+};
+
+### ./cron-history#VersionsAnswer
+export interface VersionsAnswer {
+    readonly data?: {
+        readonly rateLimit?: {
+            readonly cost?: number;
+            readonly remaining?: number;
+        } | null;
+        readonly [alias: string]: unknown;
+    } | null;
+    readonly errors?: readonly {
+        readonly path?: readonly (string | number)[];
+        readonly type?: string;
+    }[] | null;
+}
+
+### ./cron-history#VersionsMeter
+export interface VersionsMeter {
+    queries: number;
+    cost: number;
+    remaining: number | null;
+}
+
+### ./cron-history#cronSlots
+export declare function cronSlots(versions: readonly CronVersion[], t0: number, t1: number, opts?: {
+    readonly settleMs?: number;
+}): CronSlot[];
+
+### ./cron-history#cronVersions
+export declare function cronVersions(gql: (query: string) => Promise<VersionsAnswer | null | undefined>, keys: readonly string[], t0: number, t1: number, opts?: {
+    readonly batch?: number;
+}): Promise<{
+    versions: Record<string, FileVersions>;
+    meter: VersionsMeter;
+}>;
+
+### ./cron-history#versionsFromAnswer
+export declare function versionsFromAnswer(keys: readonly string[], answer: VersionsAnswer | null | undefined): Record<string, FileVersions>;
+
+### ./cron-history#versionsOf
+export declare function versionsOf(commits: readonly FileCommit[]): CronVersion[];
+
+### ./cron-history#versionsQuery
+export declare function versionsQuery(keys: readonly string[], t0: number, t1: number): string;
+
+### ./dispatch-group#ACTIVE_RUN_STATUSES
+export declare const ACTIVE_RUN_STATUSES: ReadonlySet<string>;
+
+### ./dispatch-group#BranchRun
+export interface BranchRun extends GroupRun {
+    readonly workflow: number;
+    readonly headRepo: string;
+}
+
+### ./dispatch-group#DISPATCH_EVENT
+export declare const DISPATCH_EVENT = "workflow_dispatch";
+
+### ./dispatch-group#DispatchGroups
+export interface DispatchGroups {
+    readonly sharesGroup: (group: string, side: DispatchSide, run: GroupRun) => boolean | undefined;
+    readonly cancelsInProgress: (concurrency: GroupConcurrency) => boolean | undefined;
+    readonly dispatchVerdict: (concurrency: GroupConcurrency | null, side: DispatchSide, runs: readonly GroupRun[]) => GroupVerdict;
+    readonly groupNeedsCommit: (concurrency: GroupConcurrency | null) => boolean;
+}
+
+### ./dispatch-group#DispatchSide
+export interface DispatchSide {
+    readonly ref: string;
+    readonly sha: string | null;
+}
+
+### ./dispatch-group#DropSide
+export interface DropSide {
+    readonly repo: string;
+    readonly workflow: number;
+    readonly ref: string;
+    readonly head: string;
+    readonly keep?: readonly string[] | undefined;
+}
+
+### ./dispatch-group#GroupConcurrency
+export interface GroupConcurrency {
+    readonly group: string;
+    readonly cancelInProgress: boolean | string;
+}
+
+### ./dispatch-group#GroupExpression
+export interface GroupExpression {
+    readonly parts: ReadonlySet<string>;
+    readonly truthy: boolean | undefined;
+    readonly text?: string | undefined;
+}
+
+### ./dispatch-group#GroupExpressionReader
+export type GroupExpressionReader = (body: string, event: string) => GroupExpression | undefined;
+
+### ./dispatch-group#GroupRun
+export interface GroupRun {
+    readonly id: number;
+    readonly url: string;
+    readonly status: string;
+    readonly event: string;
+    readonly branch: string;
+    readonly sha: string;
+}
+
+### ./dispatch-group#GroupVerdict
+export type GroupVerdict =
+{
+    readonly kind: "free";
+    readonly reason: string;
+}
+ | {
+    readonly kind: "waits";
+    readonly behind: readonly GroupRun[];
+    readonly group: string;
+}
+ | {
+    readonly kind: "cancels";
+    readonly runs: readonly GroupRun[];
+    readonly behind: readonly GroupRun[];
+    readonly group: string;
+    readonly reason: string;
+}
+ | {
+    readonly kind: "unknown";
+    readonly runs: readonly GroupRun[];
+    readonly group: string;
+    readonly reason: string;
+};
+
+### ./dispatch-group#GroupWorkflow
+export interface GroupWorkflow {
+    readonly concurrency: GroupConcurrency | null;
+    readonly jobs: readonly {
+        readonly id: string;
+        readonly concurrency: GroupConcurrency | null;
+    }[];
+}
+
+### ./dispatch-group#WorkflowGroups
+export interface WorkflowGroups {
+    readonly concurrency: GroupConcurrency | null;
+    readonly jobGroups: readonly string[];
+}
+
+### ./dispatch-group#dispatchGroups
+export declare function dispatchGroups(evaluate: GroupExpressionReader): DispatchGroups;
+
+### ./dispatch-group#droppedRuns
+export declare function droppedRuns(runs: readonly BranchRun[], side: DropSide): readonly BranchRun[];
+
+### ./dispatch-group#pendingInputsRisk
+export declare function pendingInputsRisk(verdict: GroupVerdict | null, inputs: readonly string[], pending?: boolean): GroupRun | null;
+
+### ./dispatch-group#replacedRuns
+export declare function replacedRuns(verdict: GroupVerdict | null): readonly GroupRun[];
+
+### ./dispatch-group#workflowGroups
+export declare function workflowGroups(workflow: GroupWorkflow): WorkflowGroups;
+
+### ./graphql-meter#GRAPHQL_FLOOR
+export declare const GRAPHQL_FLOOR: number;
+
+### ./graphql-meter#GraphqlFloorError
+export declare class GraphqlFloorError extends Error {
+    readonly name = "GraphqlFloorError";
+    readonly hold: FloorHold;
+    constructor(hold: FloorHold);
+}
+
+### ./graphql-meter#GraphqlMeter
+export interface GraphqlMeter {
+    readonly transport: RestTransport;
+    stats(): GraphqlMeterStats;
+    flush(): Promise<CallCountRecord | null>;
+}
+
+### ./graphql-meter#GraphqlMeterOptions
+export interface GraphqlMeterOptions {
+    readonly by: string;
+    readonly floor?: number | undefined;
+    readonly sink?: CallCountSink | undefined;
+    readonly countEveryMs?: number | undefined;
+    readonly onHold?: ((hold: FloorHold) => void) | undefined;
+    readonly transport?: RestTransport | undefined;
+    readonly now?: (() => number) | undefined;
+}
+
+### ./graphql-meter#GraphqlMeterStats
+export interface GraphqlMeterStats {
+    readonly calls: number;
+    readonly holds: number;
+    readonly budget: RateBudget | null;
+}
+
+### ./graphql-meter#createGraphqlMeter
+export declare function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter;
+
+### ./green-skips#GreenSkip
+export interface GreenSkip {
+    readonly skipped: readonly string[];
+    readonly noneRan: boolean;
+}
+
+### ./green-skips#SkipCount
+export interface SkipCount {
+    readonly rows: readonly SkipRow[];
+    readonly workflows: number;
+    readonly gates: number;
+    readonly cannotSkip: number;
+    readonly repos: readonly string[];
+    readonly skippedRuns: number;
+    readonly noneRanRuns: number;
+    readonly bySharedWorkflow: Readonly<Record<string, number>>;
+    readonly silent: number;
+    readonly windowGates: readonly string[];
+}
+
+### ./green-skips#SkipJob
+export interface SkipJob {
+    readonly name: string;
+    readonly conclusion: string | null;
+}
+
+### ./green-skips#SkipRow
+export interface SkipRow {
+    readonly repo: string;
+    readonly path: string;
+    readonly greenRuns: number;
+    readonly jobsRead: number;
+    readonly greenSkips: number;
+    readonly streak: number;
+    readonly noneRan: number;
+    readonly jobs: readonly string[];
+    readonly firstAt: string;
+    readonly lastAt: string;
+    readonly shared: readonly string[];
+    readonly writesSummary: boolean;
+}
+
+### ./green-skips#SkipRun
+export interface SkipRun {
+    readonly id: number;
+    readonly conclusion: string | null;
+    readonly createdAt: string;
+    readonly event: string;
+}
+
+### ./green-skips#WorkflowCase
+export interface WorkflowCase {
+    readonly repo: string;
+    readonly path: string;
+    readonly facts: WorkflowFacts;
+    readonly greenRuns: number;
+    readonly jobsRead: number;
+    readonly skips: readonly {
+        readonly run: SkipRun;
+        readonly skip: GreenSkip;
+    }[];
+    readonly streak?: number;
+}
+
+### ./green-skips#WorkflowFacts
+export interface WorkflowFacts {
+    readonly gate: boolean;
+    readonly canSkip: boolean;
+    readonly writesSummary: boolean;
+    readonly shared: readonly string[];
+    readonly windowGate: boolean;
+}
+
+### ./green-skips#countGreenSkips
+export declare function countGreenSkips(cases: readonly WorkflowCase[]): SkipCount;
+
+### ./green-skips#greenSkipOf
+export declare function greenSkipOf(run: Pick<SkipRun, "conclusion">, jobs: readonly SkipJob[]): GreenSkip | null;
+
+### ./green-skips#isGateJob
+export declare function isGateJob(name: string): boolean;
+
+### ./green-skips#longestSkipStreak
+export declare function longestSkipStreak(flags: readonly {
+    readonly createdAt: string;
+    readonly skipped: boolean;
+}[]): number;
+
+### ./green-skips#skipSummaryText
+export declare function skipSummaryText(skipped: readonly {
+    readonly job: string;
+    readonly reason?: string | undefined;
+}[]): string;
+
+### ./green-skips#workflowFacts
+export declare function workflowFacts(text: string): WorkflowFacts;
+
+### ./head-minutes#FateCount
+export interface FateCount {
+    readonly runs: number;
+    readonly minutes: number;
+    readonly weekMinutes: number;
+}
+
+### ./head-minutes#GraphQl
+export type GraphQl = (query: string) => Promise<Readonly<Record<string, unknown>>>;
+
+### ./head-minutes#HeadMinutes
+export interface HeadMinutes {
+    readonly fates: Readonly<Record<RunFate, FateCount>>;
+    readonly neverDraft: FateCount;
+    readonly pulls: number;
+    readonly drafted: number;
+    readonly lostHeads: number;
+}
+
+### ./head-minutes#HeadRun
+export interface HeadRun {
+    readonly id: string;
+    readonly pull: number;
+    readonly head: string;
+    readonly conclusion: string | null;
+    readonly createdAt: string;
+    readonly jobs: readonly JobSpan[];
+}
+
+### ./head-minutes#JobSpan
+export interface JobSpan {
+    readonly name: string;
+    readonly conclusion: string | null;
+    readonly startedAt: string | null;
+    readonly completedAt: string | null;
+}
+
+### ./head-minutes#PullHeads
+export interface PullHeads {
+    readonly number: number;
+    readonly lastHead: string;
+    readonly drafted: boolean;
+    readonly lostHeads: number;
+}
+
+### ./head-minutes#RunFate
+export type RunFate = "cancelled" | "replaced" | "last" | "failed";
+
+### ./head-minutes#fateOf
+export declare function fateOf(run: HeadRun, lastHead: string): RunFate;
+
+### ./head-minutes#headMinutes
+export declare function headMinutes(pulls: readonly PullHeads[], runs: readonly HeadRun[], from: number, to: number): HeadMinutes;
+
+### ./head-minutes#jobMinutes
+export declare function jobMinutes(job: JobSpan): number;
+
+### ./head-minutes#jobsQuery
+export declare function jobsQuery(ids: readonly string[]): string;
+
+### ./head-minutes#pullsQuery
+export declare function pullsQuery(repo: string, from: string, to: string, after?: string): string;
+
+### ./head-minutes#readHeads
+export declare function readHeads(ask: GraphQl, repo: string, workflow: string, from: string, to: string): Promise<{
+    pulls: PullHeads[];
+    runs: HeadRun[];
+}>;
+
+### ./hot-spots#HOT_SPOT_DAYS
+export declare const HOT_SPOT_DAYS = 7;
+
+### ./hot-spots#HOT_SPOT_LIMIT
+export declare const HOT_SPOT_LIMIT = 15;
+
+### ./hot-spots#HotSpotRow
+export interface HotSpotRow {
+    readonly file: string;
+    readonly prs: number;
+    readonly conflicts: number;
+    readonly conflictPrs: readonly number[];
+    readonly over: boolean;
+    readonly known?: string;
+}
+
+### ./hot-spots#PR_LOG_FORMAT
+export declare const PR_LOG_FORMAT = "%x1e%cI%x1f%s";
+
+### ./hot-spots#PrCommit
+export interface PrCommit {
+    readonly pr: number;
+    readonly at: string;
+    readonly files: readonly string[];
+}
+
+### ./hot-spots#PrConflict
+export interface PrConflict {
+    readonly pr: number;
+    readonly files: readonly string[];
+}
+
+### ./hot-spots#RankOptions
+export interface RankOptions {
+    readonly top?: number | undefined;
+    readonly limit?: number | undefined;
+    readonly known?: Readonly<Record<string, string>> | undefined;
+    readonly skip?: ((file: string) => boolean) | undefined;
+}
+
+### ./hot-spots#conflictFilesOf
+export declare function conflictFilesOf(output: string): string[];
+
+### ./hot-spots#hotSpotWarnings
+export declare function hotSpotWarnings(rows: readonly HotSpotRow[], limit?: number): string[];
+
+### ./hot-spots#prCommitsOf
+export declare function prCommitsOf(log: string, skip?: (file: string) => boolean): PrCommit[];
+
+### ./hot-spots#rankHotSpots
+export declare function rankHotSpots(commits: readonly PrCommit[], conflicts: readonly PrConflict[], options?: RankOptions): HotSpotRow[];
+
+### ./rate-hold#HOLD_BUDGET_MS
+export declare const HOLD_BUDGET_MS: number;
+
+### ./rate-hold#RateHoldOptions
+export interface RateHoldOptions {
+    readonly budgetMs?: number;
+    readonly now?: () => number;
+    readonly pause?: (ms: number) => Promise<unknown>;
+    readonly say?: (line: string) => void;
+}
+
+### ./rate-hold#rateHold
+export declare function rateHold({ budgetMs, now, pause, say }?: RateHoldOptions): (read: () => Promise<RestReply>) => Promise<RestReply>;
+
+### ./rate-hold#refusedForRate
+export declare function refusedForRate(reply: RestReply): boolean;
+
+### ./read-fault#READ_FAULT_KINDS
+export declare const READ_FAULT_KINDS: readonly ["timeout", "rate-limit", "server-error", "client-error", "no-link", "cut-answer", "failed"];
+
+### ./read-fault#ReadFault
+export interface ReadFault {
+    readonly kind: ReadFaultKind;
+    readonly text: string;
+    readonly away?: boolean;
+}
+
+### ./read-fault#ReadFaultError
+export declare class ReadFaultError extends Error {
+    readonly fault: ReadFault;
+    readonly name = "ReadFaultError";
+    constructor(fault: ReadFault, message?: string);
+    static of(message: string, result: Pick<ReadResult, "code" | "stderr">): ReadFaultError;
+}
+
+### ./read-fault#ReadFaultKind
+export type ReadFaultKind = (typeof READ_FAULT_KINDS)[number];
+
+### ./read-fault#ReadResult
+export interface ReadResult {
+    readonly code: number | null;
+    readonly stdout: string;
+    readonly stderr: string;
+}
+
+### ./read-fault#answerFault
+export declare function answerFault(error: unknown): ReadFault;
+
+### ./read-fault#commandFault
+export declare function commandFault(r: ReadResult): ReadFault | null;
+
+### ./release-runs#NO_WORKFLOW
+export declare const NO_WORKFLOW: RegExp;
+
+### ./release-runs#RELEASE_JQ
+export declare const RELEASE_JQ = ".[] | \"\\(.databaseId) \\(.status)\"";
+
+### ./release-runs#RELEASE_WAITING
+export declare const RELEASE_WAITING: ReadonlySet<string>;
+
+### ./release-runs#RELEASE_WF
+export declare const RELEASE_WF = "release.yml";
+
+### ./release-runs#RUN_LINE
+export declare const RUN_LINE: RegExp;
+
+### ./release-runs#ReleaseRead
+export type ReleaseRead =
+{
+    readonly kind: "none";
+}
+ | {
+    readonly kind: "runs";
+    readonly waiting: readonly string[];
+}
+ | {
+    readonly kind: "no-read";
+    readonly line: string;
+};
+
+### ./release-runs#firstWaitingRun
+export declare function firstWaitingRun(read: ReleaseRead): string | undefined;
+
+### ./release-runs#releaseHold
+export declare function releaseHold(waiting: readonly string[] | null): string;
+
+### ./release-runs#releaseReadOf
+export declare function releaseReadOf(r: ReadResult): ReleaseRead;
+
+### ./release-runs#releaseRunArgs
+export declare function releaseRunArgs(repo: string, workflow?: string): string[];
+
+### ./release-runs#waitingReleases
+export declare function waitingReleases(out: string): string[] | null;
+
+### ./run-change#BodyRead
+export interface BodyRead {
+    readonly body: string;
+    readonly source: "live" | "event";
+    readonly note: string;
+}
+
+### ./run-change#LiveBodyReads
+export interface LiveBodyReads {
+    readonly env: StepEnv;
+    readonly get: (path: string) => Promise<unknown>;
+}
+
+### ./run-change#RUN_CHANGE_TELEMETRY
+export declare const RUN_CHANGE_TELEMETRY: {
+    readonly counter: "gh.run.change.decisions";
+    readonly read: "gh.run.change.read";
+    readonly outcome: "gh.run.change.outcome";
+    readonly pull: "gh.pull_request.number";
+};
+
+### ./run-change#RunChange
+export interface RunChange extends RunPullRequest {
+    readonly from: string;
+    readonly dispatched: boolean;
+}
+
+### ./run-change#RunChangeReads
+export interface RunChangeReads {
+    readonly env: StepEnv;
+    readonly readFile: (path: string) => string;
+    readonly git: (args: readonly string[]) => string;
+}
+
+### ./run-change#RunPullRequest
+export interface RunPullRequest {
+    readonly number: number;
+    readonly body: string;
+}
+
+### ./run-change#StepEnv
+export type StepEnv = Readonly<Record<string, string | undefined>>;
+
+### ./run-change#changeOfRun
+export declare function changeOfRun(reads?: RunChangeReads): RunChange | null;
+
+### ./run-change#githubGet
+export declare function githubGet(env?: StepEnv): LiveBodyReads["get"];
+
+### ./run-change#liveBodyOf
+export declare function liveBodyOf(change: RunPullRequest, reads?: LiveBodyReads): Promise<BodyRead>;
+
+### ./run-change#readEvent
+export declare function readEvent(text: string): RunPullRequest | null;
+
+### ./run-change#runChangeReads
+export declare function runChangeReads(cwd?: string): RunChangeReads;
+
+### ./run-change#runPullOf
+export declare function runPullOf(value: unknown): RunPullRequest | null;
+
+### ./run-reads#RunGet
+export type RunGet = (path: string) => Promise<unknown>;
+
+### ./run-reads#RunRead
+export interface RunRead {
+    readonly path: string;
+    readonly repo: string;
+    readonly fields: readonly string[];
+    readonly list: boolean;
+}
+
+### ./run-reads#readRuns
+export declare function readRuns(read: RunRead, get: RunGet): Promise<unknown>;
+
+### ./run-reads#runRead
+export declare function runRead(args: readonly string[]): RunRead | null;
+
+### ./scheduled-runs#DropRecord
+export interface DropRecord {
+    readonly slots: number;
+    readonly scheduled: number;
+    readonly started: number;
+    readonly both: number;
+    readonly dropped: number;
+    readonly filled: number;
+    readonly unserved: number;
+    readonly rate: number | null;
+    readonly newestDrop: string | null;
+}
+
+### ./scheduled-runs#GreenRun
+export interface GreenRun {
+    readonly created_at: string;
+    readonly event?: string;
+}
+
+### ./scheduled-runs#MISSING_PERIODS
+export declare const MISSING_PERIODS: number;
+
+### ./scheduled-runs#PUSH_FRESH_MS
+export declare const PUSH_FRESH_MS: number;
+
+### ./scheduled-runs#Period
+export interface Period {
+    readonly slot: number;
+    readonly next: number;
+    readonly scheduled: boolean;
+    readonly started: boolean;
+    readonly filled: string | null;
+}
+
+### ./scheduled-runs#RECONCILE_WINDOW_MS
+export declare const RECONCILE_WINDOW_MS: number;
+
+### ./scheduled-runs#RED_CONCLUSIONS
+export declare const RED_CONCLUSIONS: readonly string[];
+
+### ./scheduled-runs#RED_STREAK_MIN
+export declare const RED_STREAK_MIN: number;
+
+### ./scheduled-runs#SCHEDULE_GRACE_MS
+export declare const SCHEDULE_GRACE_MS: number;
+
+### ./scheduled-runs#ScheduleProblem
+export interface ScheduleProblem {
+    readonly kind: "red" | "red-streak" | "missing" | "schedule-off";
+    readonly key: string;
+    readonly url: string;
+    readonly text: string;
+    readonly since?: string;
+    readonly newest?: number;
+}
+
+### ./scheduled-runs#ScheduledRun
+export interface ScheduledRun {
+    readonly id: number;
+    readonly status: string;
+    readonly conclusion: string | null;
+    readonly created_at: string;
+    readonly html_url: string;
+    readonly event?: string;
+}
+
+### ./scheduled-runs#cronLines
+export declare function cronLines(yaml: string): string[];
+
+### ./scheduled-runs#cronPeriodMs
+export declare function cronPeriodMs(lines: readonly string[], from?: number): number | null;
+
+### ./scheduled-runs#cronTimes
+export declare function cronTimes(lines: readonly string[], from: number, to: number): number[];
+
+### ./scheduled-runs#dropRecord
+export declare function dropRecord(periods: readonly Period[]): DropRecord;
+
+### ./scheduled-runs#fillOf
+export declare function fillOf(p: {
+    readonly slot: number;
+    readonly next: number;
+}, greens: readonly GreenRun[], now: number): GreenRun | null;
+
+### ./scheduled-runs#gitHubCron
+export declare function gitHubCron(line: string): Cron | null;
+
+### ./scheduled-runs#hasDispatchTrigger
+export declare function hasDispatchTrigger(yaml: string): boolean;
+
+### ./scheduled-runs#nextCronTime
+export declare function nextCronTime(lines: readonly string[], after: number): number | null;
+
+### ./scheduled-runs#nightlyTickTimes
+export declare function nightlyTickTimes(yaml: string): string[];
+
+### ./scheduled-runs#periodGrace
+export declare function periodGrace(slot: number, next: number): number;
+
+### ./scheduled-runs#reconcileDue
+export declare function reconcileDue(periods: readonly Period[], now: number, tried?: ReadonlySet<number>): number | null;
+
+### ./scheduled-runs#redStreak
+export declare function redStreak(runs: readonly ScheduledRun[]): ScheduledRun[];
+
+### ./scheduled-runs#schedulePeriods
+export declare function schedulePeriods(w: {
+    readonly crons: readonly string[];
+    readonly scheduled: readonly number[];
+    readonly started: readonly number[];
+    readonly filled?: ReadonlyMap<number, string>;
+    readonly from: number;
+    readonly now: number;
+}): Period[];
+
+### ./scheduled-runs#scheduleProblem
+export declare function scheduleProblem(w: {
+    readonly repo: string;
+    readonly name: string;
+    readonly crons: readonly string[];
+    readonly runs: readonly ScheduledRun[];
+    readonly scheduledSince?: number | undefined;
+    readonly workflowUrl: string;
+    readonly now: number;
+    readonly file?: string | undefined;
+    readonly green?: GreenRun | null | undefined;
+    readonly state?: string | undefined;
+}): ScheduleProblem | null;
+
+### ./scheduled-runs#workflowName
+export declare function workflowName(yaml: string, file: string): string;
+
+### ./stack#ChildStep
+export interface ChildStep {
+    readonly number: number;
+    readonly branch: string;
+    readonly move: readonly string[];
+    readonly rebase: readonly string[] | null;
+    readonly push: readonly string[] | null;
+}
+
+### ./stack#PARENT_FIELDS
+export declare const PARENT_FIELDS: string;
+
+### ./stack#ParentPr
+export interface ParentPr {
+    readonly number: number;
+    readonly state: string;
+    readonly headRefName: string;
+    readonly baseRefName: string;
+    readonly headRefOid: string;
+}
+
+### ./stack#STACK_FIELDS
+export declare const STACK_FIELDS: string;
+
+### ./stack#STACK_READ_LIMIT
+export declare const STACK_READ_LIMIT = 1000;
+
+### ./stack#StackNode
+export interface StackNode {
+    readonly row: StackRow;
+    readonly children: readonly StackNode[];
+}
+
+### ./stack#StackRow
+export interface StackRow {
+    readonly number: number;
+    readonly headRefName: string;
+    readonly baseRefName: string;
+    readonly title: string;
+    readonly isDraft: boolean;
+    readonly isCrossRepository: boolean;
+}
+
+### ./stack#childBody
+export declare function childBody(parent: Pick<StackRow, "number" | "headRefName">, body: string): string;
+
+### ./stack#childCreateArgs
+export declare function childCreateArgs(input: {
+    readonly repo: string | undefined;
+    readonly parent: string;
+    readonly child: string;
+    readonly title: string;
+    readonly body: string;
+}): string[];
+
+### ./stack#childrenOf
+export declare function childrenOf(rows: readonly StackRow[], parent: StackRow): StackRow[];
+
+### ./stack#commandText
+export declare function commandText(program: string, args: readonly string[]): string;
+
+### ./stack#moveBaseArgs
+export declare function moveBaseArgs(repo: string | undefined, number: number, base: string): string[];
+
+### ./stack#openPrListArgs
+export declare function openPrListArgs(repo: string | undefined): string[];
+
+### ./stack#parentLine
+export declare function parentLine(parent: Pick<StackRow, "number" | "headRefName">): string;
+
+### ./stack#parentOf
+export declare function parentOf(rows: readonly StackRow[], branch: string): StackRow | undefined;
+
+### ./stack#parentViewArgs
+export declare function parentViewArgs(repo: string | undefined, parent: string): string[];
+
+### ./stack#parseOpenPrs
+export declare function parseOpenPrs(stdout: string): {
+    readonly rows: readonly StackRow[];
+} | {
+    readonly problem: string;
+};
+
+### ./stack#parseParent
+export declare function parseParent(stdout: string): {
+    readonly parent: ParentPr;
+} | {
+    readonly problem: string;
+};
+
+### ./stack#retargetPlan
+export declare function retargetPlan(rows: readonly StackRow[], parent: ParentPr, repo?: string): ChildStep[];
+
+### ./stack#stackDepth
+export declare function stackDepth(rows: readonly StackRow[], branch: string): number;
+
+### ./stack#stackLines
+export declare function stackLines(trees: readonly StackNode[], repo?: string): string[];
+
+### ./stack#stackTrees
+export declare function stackTrees(rows: readonly StackRow[]): StackNode[];
+
+### ./workflow-rules#LOCK_FILE
 export declare const LOCK_FILE = "pnpm-lock.yaml";
 
-### dist/workflow-rules.d.ts#PaidRunOptions
+### ./workflow-rules#PaidRunOptions
 export interface PaidRunOptions {
     readonly offInputs?: readonly string[] | undefined;
     readonly mutationRunners?: string | undefined;
 }
 
-### dist/workflow-rules.d.ts#WorkflowYaml
+### ./workflow-rules#WorkflowYaml
 export type WorkflowYaml = (text: string) => unknown;
 
-### dist/workflow-rules.d.ts#filterMatches
+### ./workflow-rules#filterMatches
 export declare function filterMatches(patterns: readonly string[], file: string): boolean;
 
-### dist/workflow-rules.d.ts#lockFilterFaults
+### ./workflow-rules#lockFilterFaults
 export declare function lockFilterFaults(text: string, parse: WorkflowYaml, lock?: string): string[];
 
-### dist/workflow-rules.d.ts#paidRunFaults
+### ./workflow-rules#paidRunFaults
 export declare function paidRunFaults(text: string, parse: WorkflowYaml, options?: PaidRunOptions): string[];
 
-### dist/workflow-rules.d.ts#pathFilterFaults
+### ./workflow-rules#pathFilterFaults
 export declare function pathFilterFaults(text: string, paths: readonly string[], parse: WorkflowYaml): string[];
 
-### dist/workflow-rules.d.ts#startsOnNoPullRequest
+### ./workflow-rules#startsOnNoPullRequest
 export declare function startsOnNoPullRequest(condition: string): boolean;

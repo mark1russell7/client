@@ -6,105 +6,311 @@
 
 ## . (dist/index.d.ts): names
 
-DISCONNECTED_WAIT: dist/negotiation.d.ts#DISCONNECTED_WAIT
-DescriptionDecision: dist/negotiation.d.ts#DescriptionDecision
-IceCandidate: dist/signal.d.ts#IceCandidate
-MAX_CANDIDATE_CHARS: dist/signal.d.ts#MAX_CANDIDATE_CHARS
-MAX_LABEL_CHARS: dist/signal.d.ts#MAX_LABEL_CHARS
-MAX_SDP_CHARS: dist/signal.d.ts#MAX_SDP_CHARS
-NEW_NEGOTIATION: dist/negotiation.d.ts#NEW_NEGOTIATION
-NO_RESTART: dist/negotiation.d.ts#NO_RESTART
-NegotiationState: dist/negotiation.d.ts#NegotiationState
-PEER_ID_PATTERN: dist/signal.d.ts#PEER_ID_PATTERN
-POLITE_RESTART_WAIT: dist/negotiation.d.ts#POLITE_RESTART_WAIT
-PeerId: dist/signal.d.ts#PeerId
-RESTART_WAITS: dist/negotiation.d.ts#RESTART_WAITS
-RestartDecision: dist/negotiation.d.ts#RestartDecision
-RestartState: dist/negotiation.d.ts#RestartState
-RestartStep: dist/negotiation.d.ts#RestartStep
-RoomAction: dist/room.d.ts#RoomAction
-RoomEvent: dist/signal.d.ts#RoomEvent
-RoomMember: dist/signal.d.ts#RoomMember
-RoomStep: dist/room.d.ts#RoomStep
-RoomView: dist/room.d.ts#RoomView
-SessionDescription: dist/signal.d.ts#SessionDescription
-SignalBody: dist/signal.d.ts#SignalBody
-SignalingState: dist/negotiation.d.ts#SignalingState
-applyEvent: dist/room.d.ts#applyEvent
-applyEvents: dist/room.d.ts#applyEvents
-decodeBody: dist/signal.d.ts#decodeBody
-decodeCandidate: dist/signal.d.ts#decodeCandidate
-decodeDescription: dist/signal.d.ts#decodeDescription
-decodeEvent: dist/signal.d.ts#decodeEvent
-decodeMember: dist/signal.d.ts#decodeMember
-isPeerId: dist/signal.d.ts#isPeerId
-isPolite: dist/negotiation.d.ts#isPolite
-joinView: dist/room.d.ts#joinView
-offerEnded: dist/negotiation.d.ts#offerEnded
-offerStarted: dist/negotiation.d.ts#offerStarted
-onCandidateError: dist/negotiation.d.ts#onCandidateError
-onConnectionState: dist/negotiation.d.ts#onConnectionState
-onDescription: dist/negotiation.d.ts#onDescription
-onRemoteOffer: dist/negotiation.d.ts#onRemoteOffer
-remoteAnswerSet: dist/negotiation.d.ts#remoteAnswerSet
-restartDue: dist/negotiation.d.ts#restartDue
-rtcModule: dist/module.d.ts#rtcModule
+DISCONNECTED_WAIT: .#DISCONNECTED_WAIT
+DescriptionDecision: .#DescriptionDecision
+IceCandidate: .#IceCandidate
+MAX_CANDIDATE_CHARS: .#MAX_CANDIDATE_CHARS
+MAX_LABEL_CHARS: .#MAX_LABEL_CHARS
+MAX_SDP_CHARS: .#MAX_SDP_CHARS
+NEW_NEGOTIATION: .#NEW_NEGOTIATION
+NO_RESTART: .#NO_RESTART
+NegotiationState: .#NegotiationState
+PEER_ID_PATTERN: .#PEER_ID_PATTERN
+POLITE_RESTART_WAIT: .#POLITE_RESTART_WAIT
+PeerId: .#PeerId
+RESTART_WAITS: .#RESTART_WAITS
+RestartDecision: .#RestartDecision
+RestartState: .#RestartState
+RestartStep: .#RestartStep
+RoomAction: .#RoomAction
+RoomEvent: .#RoomEvent
+RoomMember: .#RoomMember
+RoomStep: .#RoomStep
+RoomView: .#RoomView
+SessionDescription: .#SessionDescription
+SignalBody: .#SignalBody
+SignalingState: .#SignalingState
+applyEvent: .#applyEvent
+applyEvents: .#applyEvents
+decodeBody: .#decodeBody
+decodeCandidate: .#decodeCandidate
+decodeDescription: .#decodeDescription
+decodeEvent: .#decodeEvent
+decodeMember: .#decodeMember
+isPeerId: .#isPeerId
+isPolite: .#isPolite
+joinView: .#joinView
+offerEnded: .#offerEnded
+offerStarted: .#offerStarted
+onCandidateError: .#onCandidateError
+onConnectionState: .#onConnectionState
+onDescription: .#onDescription
+onRemoteOffer: .#onRemoteOffer
+remoteAnswerSet: .#remoteAnswerSet
+restartDue: .#restartDue
+rtcModule: .#rtcModule
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#rtcModule
-rtcModule: dist/module.d.ts#rtcModule
+default: .#rtcModule
+rtcModule: .#rtcModule
 
 ## ./relay (dist/relay.d.ts): names
 
-JoinAnswer: dist/relay-mailbox.d.ts#JoinAnswer
-ROOM_PATTERN: dist/relay-procedures.d.ts#ROOM_PATTERN
-RTC_EFFECT: dist/relay-procedures.d.ts#RTC_EFFECT
-RelayOptions: dist/relay-mailbox.d.ts#RelayOptions
-RelayRefusal: dist/relay-mailbox.d.ts#RelayRefusal
-RelayRefusalCode: dist/relay-mailbox.d.ts#RelayRefusalCode
-RoomPerson: dist/relay-procedures.d.ts#RoomPerson
-RoomRule: dist/relay-procedures.d.ts#RoomRule
-RtcRelay: dist/relay-mailbox.d.ts#RtcRelay
-WaitAnswer: dist/relay-mailbox.d.ts#WaitAnswer
-createRtcModule: dist/relay-procedures.d.ts#createRtcModule
-randomPeerId: dist/relay-mailbox.d.ts#randomPeerId
-rtcRelayProcedures: dist/relay-procedures.d.ts#rtcRelayProcedures
+JoinAnswer: ./relay#JoinAnswer
+ROOM_PATTERN: ./relay#ROOM_PATTERN
+RTC_EFFECT: ./relay#RTC_EFFECT
+RelayOptions: ./relay#RelayOptions
+RelayRefusal: ./relay#RelayRefusal
+RelayRefusalCode: ./relay#RelayRefusalCode
+RoomPerson: ./relay#RoomPerson
+RoomRule: ./relay#RoomRule
+RtcRelay: ./relay#RtcRelay
+WaitAnswer: ./relay#WaitAnswer
+createRtcModule: ./relay#createRtcModule
+randomPeerId: ./relay#randomPeerId
+rtcRelayProcedures: ./relay#rtcRelayProcedures
 
 ## ./browser (dist/browser.d.ts): names
 
-Call: dist/browser.d.ts#Call
-CallMember: dist/browser.d.ts#CallMember
-CallOptions: dist/browser.d.ts#CallOptions
-CallState: dist/browser.d.ts#CallState
-CallStatus: dist/browser.d.ts#CallStatus
-ConnectionLike: dist/browser.d.ts#ConnectionLike
-OFFER_WAIT: dist/browser.d.ts#OFFER_WAIT
-REJOIN_WAITS: dist/browser.d.ts#REJOIN_WAITS
-RelayCalls: dist/browser.d.ts#RelayCalls
-SIGNAL_WAITS: dist/browser.d.ts#SIGNAL_WAITS
-StreamLike: dist/browser.d.ts#StreamLike
-TrackLike: dist/browser.d.ts#TrackLike
-WAIT_FAILURES_BEFORE_REJOIN: dist/browser.d.ts#WAIT_FAILURES_BEFORE_REJOIN
-startCall: dist/browser.d.ts#startCall
+Call: ./browser#Call
+CallMember: ./browser#CallMember
+CallOptions: ./browser#CallOptions
+CallState: ./browser#CallState
+CallStatus: ./browser#CallStatus
+ConnectionLike: ./browser#ConnectionLike
+OFFER_WAIT: ./browser#OFFER_WAIT
+REJOIN_WAITS: ./browser#REJOIN_WAITS
+RelayCalls: ./browser#RelayCalls
+SIGNAL_WAITS: ./browser#SIGNAL_WAITS
+StreamLike: ./browser#StreamLike
+TrackLike: ./browser#TrackLike
+WAIT_FAILURES_BEFORE_REJOIN: ./browser#WAIT_FAILURES_BEFORE_REJOIN
+startCall: ./browser#startCall
 
 ## Declarations
 
-### dist/browser.d.ts#Call
+### .#DISCONNECTED_WAIT
+export declare const DISCONNECTED_WAIT = 1000;
+
+### .#DescriptionDecision
+export type DescriptionDecision = {
+    readonly action: "ignore";
+} | {
+    readonly action: "accept";
+    readonly answer: boolean;
+};
+
+### .#IceCandidate
+export interface IceCandidate {
+    readonly candidate: string;
+    readonly sdpMid: string | null;
+    readonly sdpMLineIndex: number | null;
+    readonly usernameFragment: string | null;
+}
+
+### .#MAX_CANDIDATE_CHARS
+export declare const MAX_CANDIDATE_CHARS = 2048;
+
+### .#MAX_LABEL_CHARS
+export declare const MAX_LABEL_CHARS = 128;
+
+### .#MAX_SDP_CHARS
+export declare const MAX_SDP_CHARS = 65536;
+
+### .#NEW_NEGOTIATION
+export declare const NEW_NEGOTIATION: NegotiationState;
+
+### .#NO_RESTART
+export declare const NO_RESTART: RestartState;
+
+### .#NegotiationState
+export interface NegotiationState {
+    readonly makingOffer: boolean;
+    readonly ignoreOffer: boolean;
+    readonly settingRemoteAnswer: boolean;
+}
+
+### .#PEER_ID_PATTERN
+export declare const PEER_ID_PATTERN: RegExp;
+
+### .#POLITE_RESTART_WAIT
+export declare const POLITE_RESTART_WAIT = 2000;
+
+### .#PeerId
+export type PeerId = string;
+
+### .#RESTART_WAITS
+export declare const RESTART_WAITS: readonly number[];
+
+### .#RestartDecision
+export type RestartDecision = {
+    readonly action: "none";
+} | {
+    readonly action: "clear";
+} | {
+    readonly action: "wait" | "restart";
+    readonly ms: number;
+};
+
+### .#RestartState
+export interface RestartState {
+    readonly lost: boolean;
+    readonly restarts: number;
+}
+
+### .#RestartStep
+export interface RestartStep {
+    readonly state: RestartState;
+    readonly decision: RestartDecision;
+}
+
+### .#RoomAction
+export type RoomAction = {
+    readonly kind: "connect";
+    readonly member: RoomMember;
+} | {
+    readonly kind: "disconnect";
+    readonly peer: PeerId;
+} | {
+    readonly kind: "deliver";
+    readonly from: PeerId;
+    readonly body: SignalBody;
+};
+
+### .#RoomEvent
+export type RoomEvent = {
+    readonly seq: number;
+    readonly kind: "signal";
+    readonly from: PeerId;
+    readonly body: SignalBody;
+} | {
+    readonly seq: number;
+    readonly kind: "joined";
+    readonly member: RoomMember;
+} | {
+    readonly seq: number;
+    readonly kind: "left";
+    readonly peer: PeerId;
+};
+
+### .#RoomMember
+export interface RoomMember {
+    readonly peer: PeerId;
+    readonly person: string;
+    readonly label: string;
+}
+
+### .#RoomStep
+export interface RoomStep {
+    readonly view: RoomView;
+    readonly actions: readonly RoomAction[];
+}
+
+### .#RoomView
+export interface RoomView {
+    readonly me: PeerId;
+    readonly members: ReadonlyMap<PeerId, RoomMember>;
+    readonly seq: number;
+}
+
+### .#SessionDescription
+export interface SessionDescription {
+    readonly type: "offer" | "answer";
+    readonly sdp: string;
+}
+
+### .#SignalBody
+export type SignalBody = {
+    readonly kind: "hello";
+} | {
+    readonly kind: "description";
+    readonly description: SessionDescription;
+} | {
+    readonly kind: "candidate";
+    readonly candidate: IceCandidate | null;
+} | {
+    readonly kind: "bye";
+};
+
+### .#SignalingState
+export type SignalingState = "stable" | "have-local-offer" | "have-remote-offer" | "have-local-pranswer" | "have-remote-pranswer" | "closed";
+
+### .#applyEvent
+export declare function applyEvent(view: RoomView, event: RoomEvent): RoomStep;
+
+### .#applyEvents
+export declare function applyEvents(view: RoomView, events: readonly RoomEvent[]): RoomStep;
+
+### .#decodeBody
+export declare function decodeBody(value: unknown): Result<SignalBody, string>;
+
+### .#decodeCandidate
+export declare function decodeCandidate(value: unknown): Result<IceCandidate, string>;
+
+### .#decodeDescription
+export declare function decodeDescription(value: unknown): Result<SessionDescription, string>;
+
+### .#decodeEvent
+export declare function decodeEvent(value: unknown): Result<RoomEvent, string>;
+
+### .#decodeMember
+export declare function decodeMember(value: unknown): Result<RoomMember, string>;
+
+### .#isPeerId
+export declare function isPeerId(value: unknown): value is PeerId;
+
+### .#isPolite
+export declare function isPolite(me: PeerId, other: PeerId): boolean;
+
+### .#joinView
+export declare function joinView(me: PeerId, members: readonly RoomMember[], seq?: number): RoomStep;
+
+### .#offerEnded
+export declare function offerEnded(state: NegotiationState): NegotiationState;
+
+### .#offerStarted
+export declare function offerStarted(state: NegotiationState): NegotiationState;
+
+### .#onCandidateError
+export declare function onCandidateError(state: NegotiationState): "swallow" | "raise";
+
+### .#onConnectionState
+export declare function onConnectionState(state: RestartState, polite: boolean, connection: string): RestartStep;
+
+### .#onDescription
+export declare function onDescription(state: NegotiationState, polite: boolean, signaling: SignalingState, description: Pick<SessionDescription, "type">): {
+    readonly state: NegotiationState;
+    readonly decision: DescriptionDecision;
+};
+
+### .#onRemoteOffer
+export declare function onRemoteOffer(state: RestartState, polite: boolean): RestartStep;
+
+### .#remoteAnswerSet
+export declare function remoteAnswerSet(state: NegotiationState): NegotiationState;
+
+### .#restartDue
+export declare function restartDue(state: RestartState, polite: boolean): RestartStep;
+
+### .#rtcModule
+export declare const rtcModule: ProcedureModule;
+
+### ./browser#Call
 export interface Call {
     readonly state: () => CallState;
     setMuted(muted: boolean): void;
     leave(): Promise<void>;
 }
 
-### dist/browser.d.ts#CallMember
+### ./browser#CallMember
 export interface CallMember {
     readonly member: RoomMember;
     readonly connection: string;
     readonly streams: readonly StreamLike[];
 }
 
-### dist/browser.d.ts#CallOptions
+### ./browser#CallOptions
 export interface CallOptions {
     readonly room: string;
     readonly consent: boolean;
@@ -118,7 +324,7 @@ export interface CallOptions {
     readonly onState?: ((state: CallState) => void) | undefined;
 }
 
-### dist/browser.d.ts#CallState
+### ./browser#CallState
 export interface CallState {
     readonly status: CallStatus;
     readonly me: PeerId | undefined;
@@ -127,10 +333,10 @@ export interface CallState {
     readonly error: string | undefined;
 }
 
-### dist/browser.d.ts#CallStatus
+### ./browser#CallStatus
 export type CallStatus = "joining" | "in-call" | "reconnecting" | "closed";
 
-### dist/browser.d.ts#ConnectionLike
+### ./browser#ConnectionLike
 export interface ConnectionLike {
     readonly signalingState: string;
     readonly connectionState: string;
@@ -156,13 +362,13 @@ export interface ConnectionLike {
     onconnectionstatechange: (() => void) | null;
 }
 
-### dist/browser.d.ts#OFFER_WAIT
+### ./browser#OFFER_WAIT
 export declare const OFFER_WAIT = 2000;
 
-### dist/browser.d.ts#REJOIN_WAITS
+### ./browser#REJOIN_WAITS
 export declare const REJOIN_WAITS: readonly number[];
 
-### dist/browser.d.ts#RelayCalls
+### ./browser#RelayCalls
 export interface RelayCalls {
     join(room: string, consent: boolean): Promise<JoinAnswer>;
     signal(peer: PeerId, to: PeerId, body: SignalBody): Promise<unknown>;
@@ -170,123 +376,41 @@ export interface RelayCalls {
     leave(peer: PeerId): Promise<unknown>;
 }
 
-### dist/browser.d.ts#SIGNAL_WAITS
+### ./browser#SIGNAL_WAITS
 export declare const SIGNAL_WAITS: readonly number[];
 
-### dist/browser.d.ts#StreamLike
+### ./browser#StreamLike
 export interface StreamLike {
     getTracks(): readonly TrackLike[];
 }
 
-### dist/browser.d.ts#TrackLike
+### ./browser#TrackLike
 export interface TrackLike {
     readonly kind: string;
     enabled: boolean;
     stop(): void;
 }
 
-### dist/browser.d.ts#WAIT_FAILURES_BEFORE_REJOIN
+### ./browser#WAIT_FAILURES_BEFORE_REJOIN
 export declare const WAIT_FAILURES_BEFORE_REJOIN = 3;
 
-### dist/browser.d.ts#startCall
+### ./browser#startCall
 export declare function startCall(options: CallOptions): Call;
 
-### dist/module.d.ts#rtcModule
-export declare const rtcModule: ProcedureModule;
-
-### dist/negotiation.d.ts#DISCONNECTED_WAIT
-export declare const DISCONNECTED_WAIT = 1000;
-
-### dist/negotiation.d.ts#DescriptionDecision
-export type DescriptionDecision = {
-    readonly action: "ignore";
-} | {
-    readonly action: "accept";
-    readonly answer: boolean;
-};
-
-### dist/negotiation.d.ts#NEW_NEGOTIATION
-export declare const NEW_NEGOTIATION: NegotiationState;
-
-### dist/negotiation.d.ts#NO_RESTART
-export declare const NO_RESTART: RestartState;
-
-### dist/negotiation.d.ts#NegotiationState
-export interface NegotiationState {
-    readonly makingOffer: boolean;
-    readonly ignoreOffer: boolean;
-    readonly settingRemoteAnswer: boolean;
-}
-
-### dist/negotiation.d.ts#POLITE_RESTART_WAIT
-export declare const POLITE_RESTART_WAIT = 2000;
-
-### dist/negotiation.d.ts#RESTART_WAITS
-export declare const RESTART_WAITS: readonly number[];
-
-### dist/negotiation.d.ts#RestartDecision
-export type RestartDecision = {
-    readonly action: "none";
-} | {
-    readonly action: "clear";
-} | {
-    readonly action: "wait" | "restart";
-    readonly ms: number;
-};
-
-### dist/negotiation.d.ts#RestartState
-export interface RestartState {
-    readonly lost: boolean;
-    readonly restarts: number;
-}
-
-### dist/negotiation.d.ts#RestartStep
-export interface RestartStep {
-    readonly state: RestartState;
-    readonly decision: RestartDecision;
-}
-
-### dist/negotiation.d.ts#SignalingState
-export type SignalingState = "stable" | "have-local-offer" | "have-remote-offer" | "have-local-pranswer" | "have-remote-pranswer" | "closed";
-
-### dist/negotiation.d.ts#isPolite
-export declare function isPolite(me: PeerId, other: PeerId): boolean;
-
-### dist/negotiation.d.ts#offerEnded
-export declare function offerEnded(state: NegotiationState): NegotiationState;
-
-### dist/negotiation.d.ts#offerStarted
-export declare function offerStarted(state: NegotiationState): NegotiationState;
-
-### dist/negotiation.d.ts#onCandidateError
-export declare function onCandidateError(state: NegotiationState): "swallow" | "raise";
-
-### dist/negotiation.d.ts#onConnectionState
-export declare function onConnectionState(state: RestartState, polite: boolean, connection: string): RestartStep;
-
-### dist/negotiation.d.ts#onDescription
-export declare function onDescription(state: NegotiationState, polite: boolean, signaling: SignalingState, description: Pick<SessionDescription, "type">): {
-    readonly state: NegotiationState;
-    readonly decision: DescriptionDecision;
-};
-
-### dist/negotiation.d.ts#onRemoteOffer
-export declare function onRemoteOffer(state: RestartState, polite: boolean): RestartStep;
-
-### dist/negotiation.d.ts#remoteAnswerSet
-export declare function remoteAnswerSet(state: NegotiationState): NegotiationState;
-
-### dist/negotiation.d.ts#restartDue
-export declare function restartDue(state: RestartState, polite: boolean): RestartStep;
-
-### dist/relay-mailbox.d.ts#JoinAnswer
+### ./relay#JoinAnswer
 export interface JoinAnswer {
     readonly peer: PeerId;
     readonly room: string;
     readonly members: readonly RoomMember[];
 }
 
-### dist/relay-mailbox.d.ts#RelayOptions
+### ./relay#ROOM_PATTERN
+export declare const ROOM_PATTERN: RegExp;
+
+### ./relay#RTC_EFFECT
+export declare const RTC_EFFECT = "rtc-relay";
+
+### ./relay#RelayOptions
 export interface RelayOptions {
     readonly clock?: Clock | undefined;
     readonly waitMs?: number | undefined;
@@ -297,17 +421,29 @@ export interface RelayOptions {
     readonly newId?: (() => PeerId) | undefined;
 }
 
-### dist/relay-mailbox.d.ts#RelayRefusal
+### ./relay#RelayRefusal
 export declare class RelayRefusal extends Error {
     readonly name = "RelayRefusal";
     readonly code: RelayRefusalCode;
     constructor(code: RelayRefusalCode, message: string);
 }
 
-### dist/relay-mailbox.d.ts#RelayRefusalCode
+### ./relay#RelayRefusalCode
 export type RelayRefusalCode = "NOT_FOUND" | "FORBIDDEN" | "RATE_LIMITED";
 
-### dist/relay-mailbox.d.ts#RtcRelay
+### ./relay#RoomPerson
+export interface RoomPerson {
+    readonly person: string;
+    readonly label: string;
+}
+
+### ./relay#RoomRule
+export interface RoomRule {
+    person(ctx: ProcedureContext | undefined): RoomPerson | undefined;
+    allows(room: string, person: RoomPerson, ctx: ProcedureContext | undefined, consent: boolean): boolean;
+}
+
+### ./relay#RtcRelay
 export declare class RtcRelay {
     constructor(options?: RelayOptions);
     members(room: string): RoomMember[];
@@ -319,152 +455,16 @@ export declare class RtcRelay {
     close(): void;
 }
 
-### dist/relay-mailbox.d.ts#WaitAnswer
+### ./relay#WaitAnswer
 export interface WaitAnswer {
     readonly events: readonly RoomEvent[];
 }
 
-### dist/relay-mailbox.d.ts#randomPeerId
-export declare function randomPeerId(): PeerId;
-
-### dist/relay-procedures.d.ts#ROOM_PATTERN
-export declare const ROOM_PATTERN: RegExp;
-
-### dist/relay-procedures.d.ts#RTC_EFFECT
-export declare const RTC_EFFECT = "rtc-relay";
-
-### dist/relay-procedures.d.ts#RoomPerson
-export interface RoomPerson {
-    readonly person: string;
-    readonly label: string;
-}
-
-### dist/relay-procedures.d.ts#RoomRule
-export interface RoomRule {
-    person(ctx: ProcedureContext | undefined): RoomPerson | undefined;
-    allows(room: string, person: RoomPerson, ctx: ProcedureContext | undefined, consent: boolean): boolean;
-}
-
-### dist/relay-procedures.d.ts#createRtcModule
+### ./relay#createRtcModule
 export declare function createRtcModule(relay: RtcRelay, rule: RoomRule): ProcedureModule;
 
-### dist/relay-procedures.d.ts#rtcRelayProcedures
+### ./relay#randomPeerId
+export declare function randomPeerId(): PeerId;
+
+### ./relay#rtcRelayProcedures
 export declare function rtcRelayProcedures(relay: RtcRelay, rule: RoomRule): AnyProcedure[];
-
-### dist/room.d.ts#RoomAction
-export type RoomAction = {
-    readonly kind: "connect";
-    readonly member: RoomMember;
-} | {
-    readonly kind: "disconnect";
-    readonly peer: PeerId;
-} | {
-    readonly kind: "deliver";
-    readonly from: PeerId;
-    readonly body: SignalBody;
-};
-
-### dist/room.d.ts#RoomStep
-export interface RoomStep {
-    readonly view: RoomView;
-    readonly actions: readonly RoomAction[];
-}
-
-### dist/room.d.ts#RoomView
-export interface RoomView {
-    readonly me: PeerId;
-    readonly members: ReadonlyMap<PeerId, RoomMember>;
-    readonly seq: number;
-}
-
-### dist/room.d.ts#applyEvent
-export declare function applyEvent(view: RoomView, event: RoomEvent): RoomStep;
-
-### dist/room.d.ts#applyEvents
-export declare function applyEvents(view: RoomView, events: readonly RoomEvent[]): RoomStep;
-
-### dist/room.d.ts#joinView
-export declare function joinView(me: PeerId, members: readonly RoomMember[], seq?: number): RoomStep;
-
-### dist/signal.d.ts#IceCandidate
-export interface IceCandidate {
-    readonly candidate: string;
-    readonly sdpMid: string | null;
-    readonly sdpMLineIndex: number | null;
-    readonly usernameFragment: string | null;
-}
-
-### dist/signal.d.ts#MAX_CANDIDATE_CHARS
-export declare const MAX_CANDIDATE_CHARS = 2048;
-
-### dist/signal.d.ts#MAX_LABEL_CHARS
-export declare const MAX_LABEL_CHARS = 128;
-
-### dist/signal.d.ts#MAX_SDP_CHARS
-export declare const MAX_SDP_CHARS = 65536;
-
-### dist/signal.d.ts#PEER_ID_PATTERN
-export declare const PEER_ID_PATTERN: RegExp;
-
-### dist/signal.d.ts#PeerId
-export type PeerId = string;
-
-### dist/signal.d.ts#RoomEvent
-export type RoomEvent = {
-    readonly seq: number;
-    readonly kind: "signal";
-    readonly from: PeerId;
-    readonly body: SignalBody;
-} | {
-    readonly seq: number;
-    readonly kind: "joined";
-    readonly member: RoomMember;
-} | {
-    readonly seq: number;
-    readonly kind: "left";
-    readonly peer: PeerId;
-};
-
-### dist/signal.d.ts#RoomMember
-export interface RoomMember {
-    readonly peer: PeerId;
-    readonly person: string;
-    readonly label: string;
-}
-
-### dist/signal.d.ts#SessionDescription
-export interface SessionDescription {
-    readonly type: "offer" | "answer";
-    readonly sdp: string;
-}
-
-### dist/signal.d.ts#SignalBody
-export type SignalBody = {
-    readonly kind: "hello";
-} | {
-    readonly kind: "description";
-    readonly description: SessionDescription;
-} | {
-    readonly kind: "candidate";
-    readonly candidate: IceCandidate | null;
-} | {
-    readonly kind: "bye";
-};
-
-### dist/signal.d.ts#decodeBody
-export declare function decodeBody(value: unknown): Result<SignalBody, string>;
-
-### dist/signal.d.ts#decodeCandidate
-export declare function decodeCandidate(value: unknown): Result<IceCandidate, string>;
-
-### dist/signal.d.ts#decodeDescription
-export declare function decodeDescription(value: unknown): Result<SessionDescription, string>;
-
-### dist/signal.d.ts#decodeEvent
-export declare function decodeEvent(value: unknown): Result<RoomEvent, string>;
-
-### dist/signal.d.ts#decodeMember
-export declare function decodeMember(value: unknown): Result<RoomMember, string>;
-
-### dist/signal.d.ts#isPeerId
-export declare function isPeerId(value: unknown): value is PeerId;

@@ -6,364 +6,364 @@
 
 ## . (dist/index.d.ts): names
 
-AddressArea: dist/address.d.ts#AddressArea
-AddressInterpolation: dist/address.d.ts#AddressInterpolation
-AddressMatch: dist/address.d.ts#AddressMatch
-AddressMiss: dist/address.d.ts#AddressMiss
-AddressPoint: dist/address.d.ts#AddressPoint
-ArcgisFeature: dist/features.d.ts#ArcgisFeature
-ArcgisPage: dist/features.d.ts#ArcgisPage
-ArcgisQuery: dist/features.d.ts#ArcgisQuery
-type ArchivedAlert: dist/hazards.d.ts#ArchivedAlert
-type ArchivedAlertInfo: dist/hazards.d.ts#ArchivedAlertInfo
-CENSUS_BENCHMARK: dist/census.d.ts#CENSUS_BENCHMARK
-CENSUS_BENCHMARK_2020: dist/census.d.ts#CENSUS_BENCHMARK_2020
-CENSUS_GEOCODER_ATTRIBUTION: dist/census.d.ts#CENSUS_GEOCODER_ATTRIBUTION
-CENSUS_GEOCODER_HOST: dist/census.d.ts#CENSUS_GEOCODER_HOST
-CENSUS_GEOCODER_URL: dist/census.d.ts#CENSUS_GEOCODER_URL
-COUNTY_ESTIMATE_VINTAGES: dist/population.d.ts#COUNTY_ESTIMATE_VINTAGES
-CT_CROSSWALK_URL: dist/population.d.ts#CT_CROSSWALK_URL
-CensusAddress: dist/census.d.ts#CensusAddress
-CensusMatch: dist/census.d.ts#CensusMatch
-CountyChange: dist/population.d.ts#CountyChange
-CountyPeople: dist/population.d.ts#CountyPeople
-DEFAULT_ATTEMPTS: dist/polite.d.ts#DEFAULT_ATTEMPTS
-DEFAULT_GEOHASH_PRECISION: dist/geohash.d.ts#DEFAULT_GEOHASH_PRECISION
-EARTH_RADIUS_KM: dist/distance.d.ts#EARTH_RADIUS_KM
-ELEVATION_ATTRIBUTION: dist/image.d.ts#ELEVATION_ATTRIBUTION
-ELEVATION_URL: dist/image.d.ts#ELEVATION_URL
-type Earthquake: dist/hazards.d.ts#Earthquake
-FIRST_ZCTA_GAZETTEER_YEAR: dist/zcta.d.ts#FIRST_ZCTA_GAZETTEER_YEAR
-FetchJson: dist/geo.d.ts#FetchJson
-FitZoomOptions: dist/mercator.d.ts#FitZoomOptions
-GEOHASH_ALPHABET: dist/geohash.d.ts#GEOHASH_ALPHABET
-GeoAddressPointInput: dist/types.d.ts#GeoAddressPointInput
-GeoAddressPointInputSchema: dist/types.d.ts#GeoAddressPointInputSchema
-GeoAddressPointOutput: dist/types.d.ts#GeoAddressPointOutput
-GeoAddressPointOutputSchema: dist/types.d.ts#GeoAddressPointOutputSchema
-GeoArcgisFeaturesInput: dist/types.d.ts#GeoArcgisFeaturesInput
-GeoArcgisFeaturesInputSchema: dist/types.d.ts#GeoArcgisFeaturesInputSchema
-GeoArcgisFeaturesOutput: dist/types.d.ts#GeoArcgisFeaturesOutput
-GeoArcgisFeaturesOutputSchema: dist/types.d.ts#GeoArcgisFeaturesOutputSchema
-GeoArchivedAlertsInput: dist/types.d.ts#GeoArchivedAlertsInput
-GeoArchivedAlertsInputSchema: dist/types.d.ts#GeoArchivedAlertsInputSchema
-GeoArchivedAlertsOutput: dist/types.d.ts#GeoArchivedAlertsOutput
-GeoArchivedAlertsOutputSchema: dist/types.d.ts#GeoArchivedAlertsOutputSchema
-GeoBox: dist/types.d.ts#GeoBox
-GeoDistanceInput: dist/types.d.ts#GeoDistanceInput
-GeoDistanceInputSchema: dist/types.d.ts#GeoDistanceInputSchema
-GeoDistanceOutput: dist/types.d.ts#GeoDistanceOutput
-GeoDistanceOutputSchema: dist/types.d.ts#GeoDistanceOutputSchema
-GeoEarthquakesInput: dist/types.d.ts#GeoEarthquakesInput
-GeoEarthquakesInputSchema: dist/types.d.ts#GeoEarthquakesInputSchema
-GeoEarthquakesOutput: dist/types.d.ts#GeoEarthquakesOutput
-GeoEarthquakesOutputSchema: dist/types.d.ts#GeoEarthquakesOutputSchema
-GeoErrorRecord: dist/types.d.ts#GeoErrorRecord
-GeoFeatureCollectionOutput: dist/types.d.ts#GeoFeatureCollectionOutput
-GeoFeatureOutput: dist/types.d.ts#GeoFeatureOutput
-GeoFetch: dist/polite.d.ts#GeoFetch
-GeoFetchHeaders: dist/polite.d.ts#GeoFetchHeaders
-GeoFetchResponse: dist/polite.d.ts#GeoFetchResponse
-GeoGeohashInput: dist/types.d.ts#GeoGeohashInput
-GeoGeohashInputSchema: dist/types.d.ts#GeoGeohashInputSchema
-GeoGeohashOutput: dist/types.d.ts#GeoGeohashOutput
-GeoGeohashOutputSchema: dist/types.d.ts#GeoGeohashOutputSchema
-GeoLineReferenceInput: dist/types.d.ts#GeoLineReferenceInput
-GeoLineReferenceInputSchema: dist/types.d.ts#GeoLineReferenceInputSchema
-GeoLineReferenceOutput: dist/types.d.ts#GeoLineReferenceOutput
-GeoLineReferenceOutputSchema: dist/types.d.ts#GeoLineReferenceOutputSchema
-GeoOgcFeaturesInput: dist/types.d.ts#GeoOgcFeaturesInput
-GeoOgcFeaturesInputSchema: dist/types.d.ts#GeoOgcFeaturesInputSchema
-GeoOgcFeaturesOutput: dist/types.d.ts#GeoOgcFeaturesOutput
-GeoOgcFeaturesOutputSchema: dist/types.d.ts#GeoOgcFeaturesOutputSchema
-GeoOsmFeaturesInput: dist/types.d.ts#GeoOsmFeaturesInput
-GeoOsmFeaturesInputSchema: dist/types.d.ts#GeoOsmFeaturesInputSchema
-GeoOsmFeaturesOutput: dist/types.d.ts#GeoOsmFeaturesOutput
-GeoOsmFeaturesOutputSchema: dist/types.d.ts#GeoOsmFeaturesOutputSchema
-GeoOsrmInput: dist/types.d.ts#GeoOsrmInput
-GeoParseGeoJsonOutputSchema: dist/types.d.ts#GeoParseGeoJsonOutputSchema
-GeoParseInput: dist/types.d.ts#GeoParseInput
-GeoParseInputSchema: dist/types.d.ts#GeoParseInputSchema
-GeoParseLatLonOutputSchema: dist/types.d.ts#GeoParseLatLonOutputSchema
-GeoParseOutput: dist/types.d.ts#GeoParseOutput
-GeoPlaceOutput: dist/types.d.ts#GeoPlaceOutput
-GeoPlacesInput: dist/types.d.ts#GeoPlacesInput
-GeoPlacesInputSchema: dist/types.d.ts#GeoPlacesInputSchema
-GeoPlacesOutput: dist/types.d.ts#GeoPlacesOutput
-GeoPlacesOutputSchema: dist/types.d.ts#GeoPlacesOutputSchema
-GeoProceduresOptions: dist/procedures.d.ts#GeoProceduresOptions
-GeoRequest: dist/polite.d.ts#GeoRequest
-GeoSnapOutput: dist/types.d.ts#GeoSnapOutput
-GeoSoilAtPointInput: dist/types.d.ts#GeoSoilAtPointInput
-GeoSoilAtPointInputSchema: dist/types.d.ts#GeoSoilAtPointInputSchema
-GeoSoilAtPointOutput: dist/types.d.ts#GeoSoilAtPointOutput
-GeoSoilAtPointOutputSchema: dist/types.d.ts#GeoSoilAtPointOutputSchema
-GeoSolarAtPointInput: dist/types.d.ts#GeoSolarAtPointInput
-GeoSolarAtPointInputSchema: dist/types.d.ts#GeoSolarAtPointInputSchema
-GeoSolarAtPointOutput: dist/types.d.ts#GeoSolarAtPointOutput
-GeoSolarAtPointOutputSchema: dist/types.d.ts#GeoSolarAtPointOutputSchema
-GeoTableInput: dist/types.d.ts#GeoTableInput
-GeoTableInputSchema: dist/types.d.ts#GeoTableInputSchema
-GeoTableOutput: dist/types.d.ts#GeoTableOutput
-GeoTableOutputSchema: dist/types.d.ts#GeoTableOutputSchema
-GeoTripInput: dist/types.d.ts#GeoTripInput
-GeoTripInputSchema: dist/types.d.ts#GeoTripInputSchema
-GeoTripOutput: dist/types.d.ts#GeoTripOutput
-GeoTripOutputSchema: dist/types.d.ts#GeoTripOutputSchema
-GeoWeatherAlertsInput: dist/types.d.ts#GeoWeatherAlertsInput
-GeoWeatherAlertsInputSchema: dist/types.d.ts#GeoWeatherAlertsInputSchema
-GeoWeatherAlertsOutput: dist/types.d.ts#GeoWeatherAlertsOutput
-GeoWeatherAlertsOutputSchema: dist/types.d.ts#GeoWeatherAlertsOutputSchema
-GeocodeResult: dist/geo.d.ts#GeocodeResult
-GeohashCell: dist/geohash.d.ts#GeohashCell
-HazardFeedError: dist/hazards.d.ts#HazardFeedError
-IPAWS_ARCHIVE_OPERATION: dist/hazards.d.ts#IPAWS_ARCHIVE_OPERATION
-IPAWS_ATTRIBUTION: dist/hazards.d.ts#IPAWS_ATTRIBUTION
-ISLAND_AREAS: dist/population.d.ts#ISLAND_AREAS
-ISLAND_COUNT_YEAR: dist/population.d.ts#ISLAND_COUNT_YEAR
-ImageInterpolation: dist/image.d.ts#ImageInterpolation
-ImagePoint: dist/image.d.ts#ImagePoint
-ImageSample: dist/image.d.ts#ImageSample
-ImageSamplesOptions: dist/image.d.ts#ImageSamplesOptions
-IslandArea: dist/population.d.ts#IslandArea
-LocateAddressInput: dist/address.d.ts#LocateAddressInput
-MAX_GEOHASH_PRECISION: dist/geohash.d.ts#MAX_GEOHASH_PRECISION
-MAX_PLACES_RADIUS_KM: dist/places.d.ts#MAX_PLACES_RADIUS_KM
-MAX_URL_LENGTH: dist/features.d.ts#MAX_URL_LENGTH
-MapDataContext: dist/polite.d.ts#MapDataContext
-MapFeature: dist/address.d.ts#MapFeature
-NOMINATIM_URL: dist/geo.d.ts#NOMINATIM_URL
-NWS_ALERTS_OPERATION: dist/hazards.d.ts#NWS_ALERTS_OPERATION
-NWS_ATTRIBUTION: dist/hazards.d.ts#NWS_ATTRIBUTION
-NoUgcPeople: dist/population.d.ts#NoUgcPeople
-NoZonePeople: dist/population.d.ts#NoZonePeople
-NominatimSearchOptions: dist/geo.d.ts#NominatimSearchOptions
-OGC_RESERVED_PARAMS: dist/features.d.ts#OGC_RESERVED_PARAMS
-OSM_AREA_RULES: dist/features.d.ts#OSM_AREA_RULES
-OSM_ATTRIBUTION: dist/features.d.ts#OSM_ATTRIBUTION
-OSRM_ATTRIBUTION: dist/osrm.d.ts#OSRM_ATTRIBUTION
-OSRM_MAX_TABLE_POINTS: dist/osrm.d.ts#OSRM_MAX_TABLE_POINTS
-OSRM_MAX_TRIP_POINTS: dist/osrm.d.ts#OSRM_MAX_TRIP_POINTS
-OSRM_URL: dist/geo.d.ts#OSRM_URL
-OVERPASS_URL: dist/features.d.ts#OVERPASS_URL
-OgcFeature: dist/features.d.ts#OgcFeature
-OgcFilterLang: dist/features.d.ts#OgcFilterLang
-OgcItemsQuery: dist/features.d.ts#OgcItemsQuery
-OgcPage: dist/features.d.ts#OgcPage
-OsmFeature: dist/features.d.ts#OsmFeature
-OsmFeatures: dist/features.d.ts#OsmFeatures
-OsmFeaturesOptions: dist/features.d.ts#OsmFeaturesOptions
-OsmKind: dist/features.d.ts#OsmKind
-OsmSelector: dist/features.d.ts#OsmSelector
-OsrmLeg: dist/osrm.d.ts#OsrmLeg
-OsrmProfile: dist/osrm.d.ts#OsrmProfile
-OsrmRequestOptions: dist/osrm.d.ts#OsrmRequestOptions
-OsrmRouteOptions: dist/geo.d.ts#OsrmRouteOptions
-OsrmSnap: dist/osrm.d.ts#OsrmSnap
-OsrmTable: dist/osrm.d.ts#OsrmTable
-OsrmTrip: dist/osrm.d.ts#OsrmTrip
-OsrmTripEnds: dist/osrm.d.ts#OsrmTripEnds
-PLACE_KIND_KEYS: dist/places.d.ts#PLACE_KIND_KEYS
-POPULATION_SOURCES: dist/population.d.ts#POPULATION_SOURCES
-PVGIS_API_URL: dist/solar.d.ts#PVGIS_API_URL
-PVGIS_ATTRIBUTION: dist/solar.d.ts#PVGIS_ATTRIBUTION
-PVGIS_DATABASES: dist/solar.d.ts#PVGIS_DATABASES
-PVGIS_DEFAULT_DATABASE: dist/solar.d.ts#PVGIS_DEFAULT_DATABASE
-PVGIS_DEFAULT_VERSION: dist/solar.d.ts#PVGIS_DEFAULT_VERSION
-PVGIS_HOST: dist/solar.d.ts#PVGIS_HOST
-PVGIS_VERSIONS: dist/solar.d.ts#PVGIS_VERSIONS
-ParseStreetAddressOptions: dist/address.d.ts#ParseStreetAddressOptions
-Pixel: dist/mercator.d.ts#Pixel
-Place: dist/places.d.ts#Place
-PlaceAddress: dist/places.d.ts#PlaceAddress
-Places: dist/places.d.ts#Places
-Point: dist/geo.d.ts#Point
-PopulationSource: dist/population.d.ts#PopulationSource
-PopulationSourceId: dist/population.d.ts#PopulationSourceId
-PvgisDatabase: dist/solar.d.ts#PvgisDatabase
-PvgisVersion: dist/solar.d.ts#PvgisVersion
-RouteLine: dist/geo.d.ts#RouteLine
-RouteResult: dist/geo.d.ts#RouteResult
-SEPTIC_RULE: dist/soil.d.ts#SEPTIC_RULE
-SOIL_DATA_ACCESS_HOST: dist/soil.d.ts#SOIL_DATA_ACCESS_HOST
-SOIL_DATA_ACCESS_URL: dist/soil.d.ts#SOIL_DATA_ACCESS_URL
-SSURGO_ATTRIBUTION: dist/soil.d.ts#SSURGO_ATTRIBUTION
-STREET_WORDS: dist/address.d.ts#STREET_WORDS
-SkippedElement: dist/features.d.ts#SkippedElement
-SoilComponent: dist/soil.d.ts#SoilComponent
-SoilRatingClass: dist/soil.d.ts#SoilRatingClass
-SolarMonthMean: dist/solar.d.ts#SolarMonthMean
-SolarMonthRow: dist/solar.d.ts#SolarMonthRow
-SolarOptions: dist/solar.d.ts#SolarOptions
-SolarRadiation: dist/solar.d.ts#SolarRadiation
-StreetAddress: dist/address.d.ts#StreetAddress
-StreetWords: dist/address.d.ts#StreetWords
-TILE_SIZE: dist/mercator.d.ts#TILE_SIZE
-TRANSIENT_STATUSES: dist/polite.d.ts#TRANSIENT_STATUSES
-TownPeople: dist/population.d.ts#TownPeople
-TownQuery: dist/address.d.ts#TownQuery
-USGS_ATTRIBUTION: dist/hazards.d.ts#USGS_ATTRIBUTION
-USGS_EARTHQUAKES_OPERATION: dist/hazards.d.ts#USGS_EARTHQUAKES_OPERATION
-UgcPeople: dist/population.d.ts#UgcPeople
-ViewTile: dist/mercator.d.ts#ViewTile
-type WeatherAlert: dist/hazards.d.ts#WeatherAlert
-ZCTA_GAZETTEER_ATTRIBUTION: dist/zcta.d.ts#ZCTA_GAZETTEER_ATTRIBUTION
-ZONE_COUNTY_FILE: dist/population.d.ts#ZONE_COUNTY_FILE
-ZctaCenter: dist/zcta.d.ts#ZctaCenter
-ZoneCounty: dist/population.d.ts#ZoneCounty
-ZoneCountyPart: dist/population.d.ts#ZoneCountyPart
-ZonePeople: dist/population.d.ts#ZonePeople
-answerJson: dist/polite.d.ts#answerJson
-arcgisExchange: dist/features.d.ts#arcgisExchange
-arcgisPage: dist/features.d.ts#arcgisPage
-bboxParts: dist/features.d.ts#bboxParts
-censusAddressExchange: dist/census.d.ts#censusAddressExchange
-censusMatches: dist/census.d.ts#censusMatches
-censusMatchesInZip: dist/census.d.ts#censusMatchesInZip
-countyEstimatesUrl: dist/population.d.ts#countyEstimatesUrl
-createGeoModule: dist/module.d.ts#createGeoModule
-createGeoPace: dist/polite.d.ts#createGeoPace
-createGeoProcedures: dist/procedures.d.ts#createGeoProcedures
-decodeGeohash: dist/geohash.d.ts#decodeGeohash
-drivingRoute: dist/geo.d.ts#drivingRoute
-fetchLikeOf: dist/polite.d.ts#fetchLikeOf
-fitZoom: dist/mercator.d.ts#fitZoom
-geoAddressPointProcedure: dist/procedures.d.ts#geoAddressPointProcedure
-geoAdmin1Manifest: dist/manifests/admin1.d.ts#manifest
-geoArcgisFeaturesProcedure: dist/procedures.d.ts#geoArcgisFeaturesProcedure
-geoArchivedAlertsProcedure: dist/procedures.d.ts#geoArchivedAlertsProcedure
-geoDistanceProcedure: dist/procedures.d.ts#geoDistanceProcedure
-geoEarthquakesProcedure: dist/procedures.d.ts#geoEarthquakesProcedure
-geoFipsManifest: dist/manifests/fips.d.ts#manifest
-geoGeocodeProcedure: dist/procedures.d.ts#geoGeocodeProcedure
-geoGeohashProcedure: dist/procedures.d.ts#geoGeohashProcedure
-geoHomeProcedures: dist/module.d.ts#geoHomeProcedures
-geoLineReferenceProcedure: dist/procedures.d.ts#geoLineReferenceProcedure
-geoManifest: dist/manifest.d.ts#manifest
-geoModule: dist/module.d.ts#geoModule
-geoOgcFeaturesProcedure: dist/procedures.d.ts#geoOgcFeaturesProcedure
-geoOsmFeaturesProcedure: dist/procedures.d.ts#geoOsmFeaturesProcedure
-geoPace: dist/polite.d.ts#geoPace
-geoParseGeoJsonProcedure: dist/procedures.d.ts#geoParseGeoJsonProcedure
-geoParseGeometryProcedure: dist/procedures.d.ts#geoParseGeometryProcedure
-geoParseLatLonProcedure: dist/procedures.d.ts#geoParseLatLonProcedure
-geoPlacesProcedure: dist/procedures.d.ts#geoPlacesProcedure
-geoProcedures: dist/procedures.d.ts#geoProcedures
-geoProjectionManifest: dist/manifests/projection.d.ts#manifest
-geoRouteProcedure: dist/procedures.d.ts#geoRouteProcedure
-geoSend: dist/polite.d.ts#geoSend
-geoShapefileManifest: dist/manifests/shapefile.d.ts#manifest
-geoSoilAtPointProcedure: dist/procedures.d.ts#geoSoilAtPointProcedure
-geoSolarAtPointProcedure: dist/procedures.d.ts#geoSolarAtPointProcedure
-geoTableProcedure: dist/procedures.d.ts#geoTableProcedure
-geoTransport: dist/polite.d.ts#geoTransport
-geoTripProcedure: dist/procedures.d.ts#geoTripProcedure
-geoWeatherAlertsProcedure: dist/procedures.d.ts#geoWeatherAlertsProcedure
-geocode: dist/geo.d.ts#geocode
-geohash: dist/geohash.d.ts#geohash
-getJson: dist/geo.d.ts#getJson
-greatCircleKm: dist/distance.d.ts#greatCircleKm
-houseNumbers: dist/address.d.ts#houseNumbers
-imageSamples: dist/image.d.ts#imageSamples
-imageSamplesExchange: dist/image.d.ts#imageSamplesExchange
-isArcgisImageUrl: dist/image.d.ts#isArcgisImageUrl
-isArcgisLayerUrl: dist/features.d.ts#isArcgisLayerUrl
-isOgcItemsUrl: dist/features.d.ts#isOgcItemsUrl
-isOsmArea: dist/features.d.ts#isOsmArea
-islandAreaCountsUrl: dist/population.d.ts#islandAreaCountsUrl
-joinRings: dist/features.d.ts#joinRings
-locateAddress: dist/address.d.ts#locateAddress
-nominatimFirst: dist/geo.d.ts#nominatimFirst
-nominatimSearchUrl: dist/geo.d.ts#nominatimSearchUrl
-normalizeStreet: dist/address.d.ts#normalizeStreet
-ogcExchange: dist/features.d.ts#ogcExchange
-ogcItemsUrl: dist/features.d.ts#ogcItemsUrl
-ogcPage: dist/features.d.ts#ogcPage
-oldCountyPeople: dist/population.d.ts#oldCountyPeople
-osmFeatures: dist/features.d.ts#osmFeatures
-osmPlaces: dist/places.d.ts#osmPlaces
-osrmAnswer: dist/osrm.d.ts#osrmAnswer
-osrmRouteResult: dist/geo.d.ts#osrmRouteResult
-osrmRouteUrl: dist/geo.d.ts#osrmRouteUrl
-osrmTable: dist/osrm.d.ts#osrmTable
-osrmTableExchange: dist/osrm.d.ts#osrmTableExchange
-osrmTrip: dist/osrm.d.ts#osrmTrip
-osrmTripExchange: dist/osrm.d.ts#osrmTripExchange
-overpassExchange: dist/features.d.ts#overpassExchange
-overpassQuery: dist/features.d.ts#overpassQuery
-parseCountyChange: dist/population.d.ts#parseCountyChange
-parseCountyEstimates: dist/population.d.ts#parseCountyEstimates
-parseIslandAreaCounts: dist/population.d.ts#parseIslandAreaCounts
-parsePuertoRicoEstimates: dist/population.d.ts#parsePuertoRicoEstimates
-parseStreetAddress: dist/address.d.ts#parseStreetAddress
-parseTownEstimates: dist/population.d.ts#parseTownEstimates
-parseZctaGazetteer: dist/zcta.d.ts#parseZctaGazetteer
-parseZoneCounty: dist/population.d.ts#parseZoneCounty
-placesBox: dist/places.d.ts#placesBox
-project: dist/mercator.d.ts#project
-puertoRicoEstimatesUrl: dist/population.d.ts#puertoRicoEstimatesUrl
-pvgisHasDatabase: dist/solar.d.ts#pvgisHasDatabase
-registerGeoProcedures: dist/module.d.ts#registerGeoProcedures
-soilComponents: dist/soil.d.ts#soilComponents
-soilExchange: dist/soil.d.ts#soilExchange
-soilQuery: dist/soil.d.ts#soilQuery
-solarExchange: dist/solar.d.ts#solarExchange
-solarRadiation: dist/solar.d.ts#solarRadiation
-tilesFor: dist/mercator.d.ts#tilesFor
-townBox: dist/address.d.ts#townBox
-townEstimatesUrl: dist/population.d.ts#townEstimatesUrl
-ugcPeople: dist/population.d.ts#ugcPeople
-zctaGazetteerUrl: dist/zcta.d.ts#zctaGazetteerUrl
-zctaIndex: dist/zcta.d.ts#zctaIndex
-zip5: dist/zcta.d.ts#zip5
-zipCenter: dist/zcta.d.ts#zipCenter
-zoneCountyUrl: dist/population.d.ts#zoneCountyUrl
-zonePeople: dist/population.d.ts#zonePeople
+AddressArea: .#AddressArea
+AddressInterpolation: .#AddressInterpolation
+AddressMatch: .#AddressMatch
+AddressMiss: .#AddressMiss
+AddressPoint: .#AddressPoint
+ArcgisFeature: .#ArcgisFeature
+ArcgisPage: .#ArcgisPage
+ArcgisQuery: .#ArcgisQuery
+type ArchivedAlert: .#ArchivedAlert
+type ArchivedAlertInfo: .#ArchivedAlertInfo
+CENSUS_BENCHMARK: .#CENSUS_BENCHMARK
+CENSUS_BENCHMARK_2020: .#CENSUS_BENCHMARK_2020
+CENSUS_GEOCODER_ATTRIBUTION: .#CENSUS_GEOCODER_ATTRIBUTION
+CENSUS_GEOCODER_HOST: .#CENSUS_GEOCODER_HOST
+CENSUS_GEOCODER_URL: .#CENSUS_GEOCODER_URL
+COUNTY_ESTIMATE_VINTAGES: .#COUNTY_ESTIMATE_VINTAGES
+CT_CROSSWALK_URL: .#CT_CROSSWALK_URL
+CensusAddress: .#CensusAddress
+CensusMatch: .#CensusMatch
+CountyChange: .#CountyChange
+CountyPeople: .#CountyPeople
+DEFAULT_ATTEMPTS: .#DEFAULT_ATTEMPTS
+DEFAULT_GEOHASH_PRECISION: .#DEFAULT_GEOHASH_PRECISION
+EARTH_RADIUS_KM: .#EARTH_RADIUS_KM
+ELEVATION_ATTRIBUTION: .#ELEVATION_ATTRIBUTION
+ELEVATION_URL: .#ELEVATION_URL
+type Earthquake: .#Earthquake
+FIRST_ZCTA_GAZETTEER_YEAR: .#FIRST_ZCTA_GAZETTEER_YEAR
+FetchJson: .#FetchJson
+FitZoomOptions: .#FitZoomOptions
+GEOHASH_ALPHABET: .#GEOHASH_ALPHABET
+GeoAddressPointInput: .#GeoAddressPointInput
+GeoAddressPointInputSchema: .#GeoAddressPointInputSchema
+GeoAddressPointOutput: .#GeoAddressPointOutput
+GeoAddressPointOutputSchema: .#GeoAddressPointOutputSchema
+GeoArcgisFeaturesInput: .#GeoArcgisFeaturesInput
+GeoArcgisFeaturesInputSchema: .#GeoArcgisFeaturesInputSchema
+GeoArcgisFeaturesOutput: .#GeoArcgisFeaturesOutput
+GeoArcgisFeaturesOutputSchema: .#GeoArcgisFeaturesOutputSchema
+GeoArchivedAlertsInput: .#GeoArchivedAlertsInput
+GeoArchivedAlertsInputSchema: .#GeoArchivedAlertsInputSchema
+GeoArchivedAlertsOutput: .#GeoArchivedAlertsOutput
+GeoArchivedAlertsOutputSchema: .#GeoArchivedAlertsOutputSchema
+GeoBox: .#GeoBox
+GeoDistanceInput: .#GeoDistanceInput
+GeoDistanceInputSchema: .#GeoDistanceInputSchema
+GeoDistanceOutput: .#GeoDistanceOutput
+GeoDistanceOutputSchema: .#GeoDistanceOutputSchema
+GeoEarthquakesInput: .#GeoEarthquakesInput
+GeoEarthquakesInputSchema: .#GeoEarthquakesInputSchema
+GeoEarthquakesOutput: .#GeoEarthquakesOutput
+GeoEarthquakesOutputSchema: .#GeoEarthquakesOutputSchema
+GeoErrorRecord: .#GeoErrorRecord
+GeoFeatureCollectionOutput: .#GeoFeatureCollectionOutput
+GeoFeatureOutput: .#GeoFeatureOutput
+GeoFetch: .#GeoFetch
+GeoFetchHeaders: .#GeoFetchHeaders
+GeoFetchResponse: .#GeoFetchResponse
+GeoGeohashInput: .#GeoGeohashInput
+GeoGeohashInputSchema: .#GeoGeohashInputSchema
+GeoGeohashOutput: .#GeoGeohashOutput
+GeoGeohashOutputSchema: .#GeoGeohashOutputSchema
+GeoLineReferenceInput: .#GeoLineReferenceInput
+GeoLineReferenceInputSchema: .#GeoLineReferenceInputSchema
+GeoLineReferenceOutput: .#GeoLineReferenceOutput
+GeoLineReferenceOutputSchema: .#GeoLineReferenceOutputSchema
+GeoOgcFeaturesInput: .#GeoOgcFeaturesInput
+GeoOgcFeaturesInputSchema: .#GeoOgcFeaturesInputSchema
+GeoOgcFeaturesOutput: .#GeoOgcFeaturesOutput
+GeoOgcFeaturesOutputSchema: .#GeoOgcFeaturesOutputSchema
+GeoOsmFeaturesInput: .#GeoOsmFeaturesInput
+GeoOsmFeaturesInputSchema: .#GeoOsmFeaturesInputSchema
+GeoOsmFeaturesOutput: .#GeoOsmFeaturesOutput
+GeoOsmFeaturesOutputSchema: .#GeoOsmFeaturesOutputSchema
+GeoOsrmInput: .#GeoOsrmInput
+GeoParseGeoJsonOutputSchema: .#GeoParseGeoJsonOutputSchema
+GeoParseInput: .#GeoParseInput
+GeoParseInputSchema: .#GeoParseInputSchema
+GeoParseLatLonOutputSchema: .#GeoParseLatLonOutputSchema
+GeoParseOutput: .#GeoParseOutput
+GeoPlaceOutput: .#GeoPlaceOutput
+GeoPlacesInput: .#GeoPlacesInput
+GeoPlacesInputSchema: .#GeoPlacesInputSchema
+GeoPlacesOutput: .#GeoPlacesOutput
+GeoPlacesOutputSchema: .#GeoPlacesOutputSchema
+GeoProceduresOptions: .#GeoProceduresOptions
+GeoRequest: .#GeoRequest
+GeoSnapOutput: .#GeoSnapOutput
+GeoSoilAtPointInput: .#GeoSoilAtPointInput
+GeoSoilAtPointInputSchema: .#GeoSoilAtPointInputSchema
+GeoSoilAtPointOutput: .#GeoSoilAtPointOutput
+GeoSoilAtPointOutputSchema: .#GeoSoilAtPointOutputSchema
+GeoSolarAtPointInput: .#GeoSolarAtPointInput
+GeoSolarAtPointInputSchema: .#GeoSolarAtPointInputSchema
+GeoSolarAtPointOutput: .#GeoSolarAtPointOutput
+GeoSolarAtPointOutputSchema: .#GeoSolarAtPointOutputSchema
+GeoTableInput: .#GeoTableInput
+GeoTableInputSchema: .#GeoTableInputSchema
+GeoTableOutput: .#GeoTableOutput
+GeoTableOutputSchema: .#GeoTableOutputSchema
+GeoTripInput: .#GeoTripInput
+GeoTripInputSchema: .#GeoTripInputSchema
+GeoTripOutput: .#GeoTripOutput
+GeoTripOutputSchema: .#GeoTripOutputSchema
+GeoWeatherAlertsInput: .#GeoWeatherAlertsInput
+GeoWeatherAlertsInputSchema: .#GeoWeatherAlertsInputSchema
+GeoWeatherAlertsOutput: .#GeoWeatherAlertsOutput
+GeoWeatherAlertsOutputSchema: .#GeoWeatherAlertsOutputSchema
+GeocodeResult: .#GeocodeResult
+GeohashCell: .#GeohashCell
+HazardFeedError: .#HazardFeedError
+IPAWS_ARCHIVE_OPERATION: .#IPAWS_ARCHIVE_OPERATION
+IPAWS_ATTRIBUTION: .#IPAWS_ATTRIBUTION
+ISLAND_AREAS: .#ISLAND_AREAS
+ISLAND_COUNT_YEAR: .#ISLAND_COUNT_YEAR
+ImageInterpolation: .#ImageInterpolation
+ImagePoint: .#ImagePoint
+ImageSample: .#ImageSample
+ImageSamplesOptions: .#ImageSamplesOptions
+IslandArea: .#IslandArea
+LocateAddressInput: .#LocateAddressInput
+MAX_GEOHASH_PRECISION: .#MAX_GEOHASH_PRECISION
+MAX_PLACES_RADIUS_KM: .#MAX_PLACES_RADIUS_KM
+MAX_URL_LENGTH: .#MAX_URL_LENGTH
+MapDataContext: .#MapDataContext
+MapFeature: .#MapFeature
+NOMINATIM_URL: .#NOMINATIM_URL
+NWS_ALERTS_OPERATION: .#NWS_ALERTS_OPERATION
+NWS_ATTRIBUTION: .#NWS_ATTRIBUTION
+NoUgcPeople: .#NoUgcPeople
+NoZonePeople: .#NoZonePeople
+NominatimSearchOptions: .#NominatimSearchOptions
+OGC_RESERVED_PARAMS: .#OGC_RESERVED_PARAMS
+OSM_AREA_RULES: .#OSM_AREA_RULES
+OSM_ATTRIBUTION: .#OSM_ATTRIBUTION
+OSRM_ATTRIBUTION: .#OSRM_ATTRIBUTION
+OSRM_MAX_TABLE_POINTS: .#OSRM_MAX_TABLE_POINTS
+OSRM_MAX_TRIP_POINTS: .#OSRM_MAX_TRIP_POINTS
+OSRM_URL: .#OSRM_URL
+OVERPASS_URL: .#OVERPASS_URL
+OgcFeature: .#OgcFeature
+OgcFilterLang: .#OgcFilterLang
+OgcItemsQuery: .#OgcItemsQuery
+OgcPage: .#OgcPage
+OsmFeature: .#OsmFeature
+OsmFeatures: .#OsmFeatures
+OsmFeaturesOptions: .#OsmFeaturesOptions
+OsmKind: .#OsmKind
+OsmSelector: .#OsmSelector
+OsrmLeg: .#OsrmLeg
+OsrmProfile: .#OsrmProfile
+OsrmRequestOptions: .#OsrmRequestOptions
+OsrmRouteOptions: .#OsrmRouteOptions
+OsrmSnap: .#OsrmSnap
+OsrmTable: .#OsrmTable
+OsrmTrip: .#OsrmTrip
+OsrmTripEnds: .#OsrmTripEnds
+PLACE_KIND_KEYS: .#PLACE_KIND_KEYS
+POPULATION_SOURCES: .#POPULATION_SOURCES
+PVGIS_API_URL: .#PVGIS_API_URL
+PVGIS_ATTRIBUTION: .#PVGIS_ATTRIBUTION
+PVGIS_DATABASES: .#PVGIS_DATABASES
+PVGIS_DEFAULT_DATABASE: .#PVGIS_DEFAULT_DATABASE
+PVGIS_DEFAULT_VERSION: .#PVGIS_DEFAULT_VERSION
+PVGIS_HOST: .#PVGIS_HOST
+PVGIS_VERSIONS: .#PVGIS_VERSIONS
+ParseStreetAddressOptions: .#ParseStreetAddressOptions
+Pixel: .#Pixel
+Place: .#Place
+PlaceAddress: .#PlaceAddress
+Places: .#Places
+Point: .#Point
+PopulationSource: .#PopulationSource
+PopulationSourceId: .#PopulationSourceId
+PvgisDatabase: .#PvgisDatabase
+PvgisVersion: .#PvgisVersion
+RouteLine: .#RouteLine
+RouteResult: .#RouteResult
+SEPTIC_RULE: .#SEPTIC_RULE
+SOIL_DATA_ACCESS_HOST: .#SOIL_DATA_ACCESS_HOST
+SOIL_DATA_ACCESS_URL: .#SOIL_DATA_ACCESS_URL
+SSURGO_ATTRIBUTION: .#SSURGO_ATTRIBUTION
+STREET_WORDS: .#STREET_WORDS
+SkippedElement: .#SkippedElement
+SoilComponent: .#SoilComponent
+SoilRatingClass: .#SoilRatingClass
+SolarMonthMean: .#SolarMonthMean
+SolarMonthRow: .#SolarMonthRow
+SolarOptions: .#SolarOptions
+SolarRadiation: .#SolarRadiation
+StreetAddress: .#StreetAddress
+StreetWords: .#StreetWords
+TILE_SIZE: .#TILE_SIZE
+TRANSIENT_STATUSES: .#TRANSIENT_STATUSES
+TownPeople: .#TownPeople
+TownQuery: .#TownQuery
+USGS_ATTRIBUTION: .#USGS_ATTRIBUTION
+USGS_EARTHQUAKES_OPERATION: .#USGS_EARTHQUAKES_OPERATION
+UgcPeople: .#UgcPeople
+ViewTile: .#ViewTile
+type WeatherAlert: .#WeatherAlert
+ZCTA_GAZETTEER_ATTRIBUTION: .#ZCTA_GAZETTEER_ATTRIBUTION
+ZONE_COUNTY_FILE: .#ZONE_COUNTY_FILE
+ZctaCenter: .#ZctaCenter
+ZoneCounty: .#ZoneCounty
+ZoneCountyPart: .#ZoneCountyPart
+ZonePeople: .#ZonePeople
+answerJson: .#answerJson
+arcgisExchange: .#arcgisExchange
+arcgisPage: .#arcgisPage
+bboxParts: .#bboxParts
+censusAddressExchange: .#censusAddressExchange
+censusMatches: .#censusMatches
+censusMatchesInZip: .#censusMatchesInZip
+countyEstimatesUrl: .#countyEstimatesUrl
+createGeoModule: .#createGeoModule
+createGeoPace: .#createGeoPace
+createGeoProcedures: .#createGeoProcedures
+decodeGeohash: .#decodeGeohash
+drivingRoute: .#drivingRoute
+fetchLikeOf: .#fetchLikeOf
+fitZoom: .#fitZoom
+geoAddressPointProcedure: .#geoAddressPointProcedure
+geoAdmin1Manifest: .:geoAdmin1Manifest#manifest
+geoArcgisFeaturesProcedure: .#geoArcgisFeaturesProcedure
+geoArchivedAlertsProcedure: .#geoArchivedAlertsProcedure
+geoDistanceProcedure: .#geoDistanceProcedure
+geoEarthquakesProcedure: .#geoEarthquakesProcedure
+geoFipsManifest: .:geoFipsManifest#manifest
+geoGeocodeProcedure: .#geoGeocodeProcedure
+geoGeohashProcedure: .#geoGeohashProcedure
+geoHomeProcedures: .#geoHomeProcedures
+geoLineReferenceProcedure: .#geoLineReferenceProcedure
+geoManifest: .:geoManifest#manifest
+geoModule: .#geoModule
+geoOgcFeaturesProcedure: .#geoOgcFeaturesProcedure
+geoOsmFeaturesProcedure: .#geoOsmFeaturesProcedure
+geoPace: .#geoPace
+geoParseGeoJsonProcedure: .#geoParseGeoJsonProcedure
+geoParseGeometryProcedure: .#geoParseGeometryProcedure
+geoParseLatLonProcedure: .#geoParseLatLonProcedure
+geoPlacesProcedure: .#geoPlacesProcedure
+geoProcedures: .#geoProcedures
+geoProjectionManifest: .:geoProjectionManifest#manifest
+geoRouteProcedure: .#geoRouteProcedure
+geoSend: .#geoSend
+geoShapefileManifest: .:geoShapefileManifest#manifest
+geoSoilAtPointProcedure: .#geoSoilAtPointProcedure
+geoSolarAtPointProcedure: .#geoSolarAtPointProcedure
+geoTableProcedure: .#geoTableProcedure
+geoTransport: .#geoTransport
+geoTripProcedure: .#geoTripProcedure
+geoWeatherAlertsProcedure: .#geoWeatherAlertsProcedure
+geocode: .#geocode
+geohash: .#geohash
+getJson: .#getJson
+greatCircleKm: .#greatCircleKm
+houseNumbers: .#houseNumbers
+imageSamples: .#imageSamples
+imageSamplesExchange: .#imageSamplesExchange
+isArcgisImageUrl: .#isArcgisImageUrl
+isArcgisLayerUrl: .#isArcgisLayerUrl
+isOgcItemsUrl: .#isOgcItemsUrl
+isOsmArea: .#isOsmArea
+islandAreaCountsUrl: .#islandAreaCountsUrl
+joinRings: .#joinRings
+locateAddress: .#locateAddress
+nominatimFirst: .#nominatimFirst
+nominatimSearchUrl: .#nominatimSearchUrl
+normalizeStreet: .#normalizeStreet
+ogcExchange: .#ogcExchange
+ogcItemsUrl: .#ogcItemsUrl
+ogcPage: .#ogcPage
+oldCountyPeople: .#oldCountyPeople
+osmFeatures: .#osmFeatures
+osmPlaces: .#osmPlaces
+osrmAnswer: .#osrmAnswer
+osrmRouteResult: .#osrmRouteResult
+osrmRouteUrl: .#osrmRouteUrl
+osrmTable: .#osrmTable
+osrmTableExchange: .#osrmTableExchange
+osrmTrip: .#osrmTrip
+osrmTripExchange: .#osrmTripExchange
+overpassExchange: .#overpassExchange
+overpassQuery: .#overpassQuery
+parseCountyChange: .#parseCountyChange
+parseCountyEstimates: .#parseCountyEstimates
+parseIslandAreaCounts: .#parseIslandAreaCounts
+parsePuertoRicoEstimates: .#parsePuertoRicoEstimates
+parseStreetAddress: .#parseStreetAddress
+parseTownEstimates: .#parseTownEstimates
+parseZctaGazetteer: .#parseZctaGazetteer
+parseZoneCounty: .#parseZoneCounty
+placesBox: .#placesBox
+project: .#project
+puertoRicoEstimatesUrl: .#puertoRicoEstimatesUrl
+pvgisHasDatabase: .#pvgisHasDatabase
+registerGeoProcedures: .#registerGeoProcedures
+soilComponents: .#soilComponents
+soilExchange: .#soilExchange
+soilQuery: .#soilQuery
+solarExchange: .#solarExchange
+solarRadiation: .#solarRadiation
+tilesFor: .#tilesFor
+townBox: .#townBox
+townEstimatesUrl: .#townEstimatesUrl
+ugcPeople: .#ugcPeople
+zctaGazetteerUrl: .#zctaGazetteerUrl
+zctaIndex: .#zctaIndex
+zip5: .#zip5
+zipCenter: .#zipCenter
+zoneCountyUrl: .#zoneCountyUrl
+zonePeople: .#zonePeople
 
 ## ./module (dist/module.d.ts): names
 
-createGeoModule: dist/module.d.ts#createGeoModule
-default: dist/module.d.ts#geoModule
-geoAdmin1Manifest: dist/manifests/admin1.d.ts#manifest
-geoFipsManifest: dist/manifests/fips.d.ts#manifest
-geoHomeProcedures: dist/module.d.ts#geoHomeProcedures
-geoManifest: dist/manifest.d.ts#manifest
-geoModule: dist/module.d.ts#geoModule
-geoProjectionManifest: dist/manifests/projection.d.ts#manifest
-geoShapefileManifest: dist/manifests/shapefile.d.ts#manifest
-registerGeoProcedures: dist/module.d.ts#registerGeoProcedures
+createGeoModule: .#createGeoModule
+default: .#geoModule
+geoAdmin1Manifest: .:geoAdmin1Manifest#manifest
+geoFipsManifest: .:geoFipsManifest#manifest
+geoHomeProcedures: .#geoHomeProcedures
+geoManifest: .:geoManifest#manifest
+geoModule: .#geoModule
+geoProjectionManifest: .:geoProjectionManifest#manifest
+geoShapefileManifest: .:geoShapefileManifest#manifest
+registerGeoProcedures: .#registerGeoProcedures
 
 ## ./register (dist/register.d.ts): names
 
-createGeoModule: dist/module.d.ts#createGeoModule
-geoAdmin1Manifest: dist/manifests/admin1.d.ts#manifest
-geoFipsManifest: dist/manifests/fips.d.ts#manifest
-geoHomeProcedures: dist/module.d.ts#geoHomeProcedures
-geoManifest: dist/manifest.d.ts#manifest
-geoModule: dist/module.d.ts#geoModule
-geoProjectionManifest: dist/manifests/projection.d.ts#manifest
-geoShapefileManifest: dist/manifests/shapefile.d.ts#manifest
-registerGeoProcedures: dist/module.d.ts#registerGeoProcedures
+createGeoModule: .#createGeoModule
+geoAdmin1Manifest: .:geoAdmin1Manifest#manifest
+geoFipsManifest: .:geoFipsManifest#manifest
+geoHomeProcedures: .#geoHomeProcedures
+geoManifest: .:geoManifest#manifest
+geoModule: .#geoModule
+geoProjectionManifest: .:geoProjectionManifest#manifest
+geoShapefileManifest: .:geoShapefileManifest#manifest
+registerGeoProcedures: .#registerGeoProcedures
 
 ## ./tiles (dist/tiles.d.ts): names
 
-CachedTileOptions: dist/tiles.d.ts#CachedTileOptions
-FetchBytes: dist/tiles.d.ts#FetchBytes
-OSM_TILES: dist/tiles.d.ts#OSM_TILES
-Tile: dist/tiles.d.ts#Tile
-cachedTile: dist/tiles.d.ts#cachedTile
-isTile: dist/tiles.d.ts#isTile
-tileUrl: dist/tiles.d.ts#tileUrl
+CachedTileOptions: ./tiles#CachedTileOptions
+FetchBytes: ./tiles#FetchBytes
+OSM_TILES: ./tiles#OSM_TILES
+Tile: ./tiles#Tile
+cachedTile: ./tiles#cachedTile
+isTile: ./tiles#isTile
+tileUrl: ./tiles#tileUrl
 
 ## Declarations
 
-### dist/address.d.ts#AddressArea
+### .#AddressArea
 export interface AddressArea {
     readonly postcode?: string | undefined;
     readonly town?: string | undefined;
 }
 
-### dist/address.d.ts#AddressInterpolation
+### .#AddressInterpolation
 export interface AddressInterpolation {
     readonly kind: "interpolation";
     readonly point: LatLon;
@@ -379,7 +379,7 @@ export interface AddressInterpolation {
     } | undefined;
 }
 
-### dist/address.d.ts#AddressMatch
+### .#AddressMatch
 export interface AddressMatch {
     readonly kind: "match";
     readonly point: LatLon;
@@ -387,118 +387,16 @@ export interface AddressMatch {
     readonly spreadMeters: number;
 }
 
-### dist/address.d.ts#AddressMiss
+### .#AddressMiss
 export interface AddressMiss {
     readonly kind: "none";
     readonly reason: "no-number" | "no-street-line" | "too-few-numbers";
 }
 
-### dist/address.d.ts#AddressPoint
+### .#AddressPoint
 export type AddressPoint = AddressMatch | AddressInterpolation | AddressMiss;
 
-### dist/address.d.ts#LocateAddressInput
-export interface LocateAddressInput {
-    readonly address: StreetAddress;
-    readonly addresses: readonly MapFeature[];
-    readonly streets?: readonly MapFeature[] | undefined;
-    readonly words?: StreetWords | undefined;
-    readonly area?: AddressArea | undefined;
-}
-
-### dist/address.d.ts#MapFeature
-export interface MapFeature {
-    readonly id?: string | number | undefined;
-    readonly geometry?: unknown;
-    readonly properties: Readonly<Record<string, unknown>> | null;
-}
-
-### dist/address.d.ts#ParseStreetAddressOptions
-export interface ParseStreetAddressOptions {
-    readonly order?: "number-first" | "number-last" | undefined;
-    readonly numberWords?: boolean | undefined;
-}
-
-### dist/address.d.ts#STREET_WORDS
-export declare const STREET_WORDS: StreetWords;
-
-### dist/address.d.ts#StreetAddress
-export interface StreetAddress {
-    readonly number: string;
-    readonly street: string;
-}
-
-### dist/address.d.ts#StreetWords
-export type StreetWords = Readonly<Record<string, readonly string[]>>;
-
-### dist/address.d.ts#TownQuery
-export interface TownQuery {
-    readonly name?: string | undefined;
-    readonly postcode?: string | undefined;
-}
-
-### dist/address.d.ts#houseNumbers
-export declare function houseNumbers(value: string): string[];
-
-### dist/address.d.ts#locateAddress
-export declare function locateAddress(input: LocateAddressInput): AddressPoint;
-
-### dist/address.d.ts#normalizeStreet
-export declare function normalizeStreet(name: string, words?: StreetWords): string;
-
-### dist/address.d.ts#parseStreetAddress
-export declare function parseStreetAddress(text: string, options?: ParseStreetAddressOptions): StreetAddress | undefined;
-
-### dist/address.d.ts#townBox
-export declare function townBox(boundaries: readonly MapFeature[], town: TownQuery): BBox | undefined;
-
-### dist/census.d.ts#CENSUS_BENCHMARK
-export declare const CENSUS_BENCHMARK = "Public_AR_Current";
-
-### dist/census.d.ts#CENSUS_BENCHMARK_2020
-export declare const CENSUS_BENCHMARK_2020 = "Public_AR_Census2020";
-
-### dist/census.d.ts#CENSUS_GEOCODER_ATTRIBUTION
-export declare const CENSUS_GEOCODER_ATTRIBUTION = "U.S. Census Bureau, Census Geocoder (TIGER/Line address ranges).";
-
-### dist/census.d.ts#CENSUS_GEOCODER_HOST
-export declare const CENSUS_GEOCODER_HOST = "geocoding.geo.census.gov";
-
-### dist/census.d.ts#CENSUS_GEOCODER_URL
-export declare const CENSUS_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/locations/address";
-
-### dist/census.d.ts#CensusAddress
-export interface CensusAddress {
-    readonly street: string;
-    readonly city?: string | undefined;
-    readonly state?: string | undefined;
-    readonly zip?: string | undefined;
-}
-
-### dist/census.d.ts#CensusMatch
-export interface CensusMatch {
-    readonly lat: number;
-    readonly lon: number;
-    readonly matchedAddress: string;
-    readonly side: "L" | "R" | null;
-    readonly tigerLineId: string | null;
-}
-
-### dist/census.d.ts#censusAddressExchange
-export declare function censusAddressExchange(address: CensusAddress, userAgent: string, benchmark?: string, baseUrl?: string): Exchange;
-
-### dist/census.d.ts#censusMatches
-export declare function censusMatches(answer: unknown): CensusMatch[];
-
-### dist/census.d.ts#censusMatchesInZip
-export declare function censusMatchesInZip(matches: readonly CensusMatch[], zip: string): CensusMatch[];
-
-### dist/distance.d.ts#EARTH_RADIUS_KM
-export declare const EARTH_RADIUS_KM = 6371;
-
-### dist/distance.d.ts#greatCircleKm
-export declare const greatCircleKm: (a: Point, b: Point) => number;
-
-### dist/features.d.ts#ArcgisFeature
+### .#ArcgisFeature
 export type ArcgisFeature = {
     readonly type: "Feature";
     readonly id?: string | number | undefined;
@@ -506,13 +404,13 @@ export type ArcgisFeature = {
     readonly properties: Readonly<Record<string, unknown>> | null;
 };
 
-### dist/features.d.ts#ArcgisPage
+### .#ArcgisPage
 export type ArcgisPage = {
     readonly features: readonly ArcgisFeature[];
     readonly more: boolean;
 };
 
-### dist/features.d.ts#ArcgisQuery
+### .#ArcgisQuery
 export interface ArcgisQuery {
     readonly layerUrl: string;
     readonly bbox: BBox;
@@ -525,242 +423,7 @@ export interface ArcgisQuery {
     readonly userAgent: string;
 }
 
-### dist/features.d.ts#MAX_URL_LENGTH
-export declare const MAX_URL_LENGTH = 8000;
-
-### dist/features.d.ts#OGC_RESERVED_PARAMS
-export declare const OGC_RESERVED_PARAMS: readonly string[];
-
-### dist/features.d.ts#OSM_AREA_RULES
-export declare const OSM_AREA_RULES: Readonly<Record<string, "all" | {
-    readonly only: readonly string[];
-} | {
-    readonly except: readonly string[];
-}>>;
-
-### dist/features.d.ts#OSM_ATTRIBUTION
-export declare const OSM_ATTRIBUTION = "\u00A9 OpenStreetMap contributors, ODbL 1.0";
-
-### dist/features.d.ts#OVERPASS_URL
-export declare const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
-
-### dist/features.d.ts#OgcFeature
-export type OgcFeature = ArcgisFeature;
-
-### dist/features.d.ts#OgcFilterLang
-export type OgcFilterLang = "cql2-text" | "cql2-json";
-
-### dist/features.d.ts#OgcItemsQuery
-export interface OgcItemsQuery {
-    readonly itemsUrl: string;
-    readonly bbox?: BBox | undefined;
-    readonly params?: Readonly<Record<string, string>> | undefined;
-    readonly filter?: string | undefined;
-    readonly filterLang?: OgcFilterLang | undefined;
-    readonly datetime?: string | undefined;
-    readonly properties?: readonly string[] | undefined;
-    readonly limit: number;
-    readonly offset?: number | undefined;
-}
-
-### dist/features.d.ts#OgcPage
-export type OgcPage = {
-    readonly features: readonly OgcFeature[];
-    readonly next: string | null;
-    readonly more: boolean;
-    readonly numberMatched?: number | undefined;
-    readonly numberReturned?: number | undefined;
-};
-
-### dist/features.d.ts#OsmFeature
-export type OsmFeature = {
-    readonly type: "Feature";
-    readonly id: string;
-    readonly geometry: Geometry;
-    readonly properties: Readonly<Record<string, string>>;
-};
-
-### dist/features.d.ts#OsmFeatures
-export type OsmFeatures = {
-    readonly collection: {
-        readonly type: "FeatureCollection";
-        readonly features: readonly OsmFeature[];
-    };
-    readonly skipped: readonly SkippedElement[];
-    readonly dataAt?: string | undefined;
-    readonly attribution: string;
-};
-
-### dist/features.d.ts#OsmFeaturesOptions
-export interface OsmFeaturesOptions {
-    readonly isArea?: ((tags: Readonly<Record<string, string>>) => boolean) | undefined;
-}
-
-### dist/features.d.ts#OsmKind
-export type OsmKind = "node" | "way" | "relation";
-
-### dist/features.d.ts#OsmSelector
-export interface OsmSelector {
-    readonly key: string;
-    readonly values?: readonly string[] | undefined;
-    readonly kinds?: readonly OsmKind[] | undefined;
-}
-
-### dist/features.d.ts#SkippedElement
-export type SkippedElement = {
-    readonly id: string;
-    readonly reason: string;
-};
-
-### dist/features.d.ts#arcgisExchange
-export declare function arcgisExchange(query: ArcgisQuery): Exchange;
-
-### dist/features.d.ts#arcgisPage
-export declare function arcgisPage(answer: unknown): ArcgisPage;
-
-### dist/features.d.ts#bboxParts
-export declare function bboxParts(box: BBox): BBox[];
-
-### dist/features.d.ts#isArcgisLayerUrl
-export declare function isArcgisLayerUrl(url: string): boolean;
-
-### dist/features.d.ts#isOgcItemsUrl
-export declare function isOgcItemsUrl(url: string): boolean;
-
-### dist/features.d.ts#isOsmArea
-export declare function isOsmArea(tags: Readonly<Record<string, string>>): boolean;
-
-### dist/features.d.ts#joinRings
-export declare function joinRings(lines: readonly (readonly Position[])[]): {
-    rings: Position[][];
-    open: number;
-};
-
-### dist/features.d.ts#ogcExchange
-export declare function ogcExchange(url: string, userAgent: string): Exchange;
-
-### dist/features.d.ts#ogcItemsUrl
-export declare function ogcItemsUrl(query: OgcItemsQuery): string;
-
-### dist/features.d.ts#ogcPage
-export declare function ogcPage(answer: unknown, pageUrl?: string): OgcPage;
-
-### dist/features.d.ts#osmFeatures
-export declare function osmFeatures(answer: unknown, options?: OsmFeaturesOptions): OsmFeatures;
-
-### dist/features.d.ts#overpassExchange
-export declare function overpassExchange(query: string, userAgent: string, baseUrl?: string): Exchange;
-
-### dist/features.d.ts#overpassQuery
-export declare function overpassQuery(box: BBox, selectors: readonly OsmSelector[], timeoutSeconds?: number): string;
-
-### dist/geo.d.ts#FetchJson
-export type FetchJson = (url: string, init: {
-    headers: Record<string, string>;
-    signal: AbortSignal;
-}) => Promise<{
-    ok: boolean;
-    status: number;
-    json(): Promise<unknown>;
-}>;
-
-### dist/geo.d.ts#GeocodeResult
-export interface GeocodeResult extends Point {
-    readonly displayName: string;
-}
-
-### dist/geo.d.ts#NOMINATIM_URL
-export declare const NOMINATIM_URL = "https://nominatim.openstreetmap.org";
-
-### dist/geo.d.ts#NominatimSearchOptions
-export interface NominatimSearchOptions {
-    readonly countryCodes?: string | undefined;
-    readonly baseUrl?: string | undefined;
-}
-
-### dist/geo.d.ts#OSRM_URL
-export declare const OSRM_URL = "https://router.project-osrm.org";
-
-### dist/geo.d.ts#OsrmRouteOptions
-export interface OsrmRouteOptions {
-    readonly baseUrl?: string | undefined;
-    readonly line?: RouteLine | undefined;
-}
-
-### dist/geo.d.ts#Point
-export interface Point {
-    readonly lat: number;
-    readonly lon: number;
-}
-
-### dist/geo.d.ts#RouteLine
-export type RouteLine = "full" | "simplified";
-
-### dist/geo.d.ts#RouteResult
-export interface RouteResult {
-    readonly km: number;
-    readonly minutes: number;
-    readonly line?: readonly Point[];
-}
-
-### dist/geo.d.ts#drivingRoute
-export declare function drivingRoute(from: Point, to: Point, options: {
-    baseUrl?: string | undefined;
-    timeoutMs: number;
-    signal?: AbortSignal | undefined;
-    fetch?: FetchJson | undefined;
-    line?: RouteLine | undefined;
-}): Promise<RouteResult>;
-
-### dist/geo.d.ts#geocode
-export declare function geocode(query: string, options: {
-    userAgent: string;
-    countryCodes?: string | undefined;
-    baseUrl?: string | undefined;
-    timeoutMs: number;
-    signal?: AbortSignal | undefined;
-    fetch?: FetchJson | undefined;
-}): Promise<GeocodeResult | undefined>;
-
-### dist/geo.d.ts#getJson
-export declare function getJson(url: string, options: {
-    timeoutMs: number;
-    signal?: AbortSignal | undefined;
-    headers?: Record<string, string>;
-    fetch?: FetchJson | undefined;
-}, service: string): Promise<unknown>;
-
-### dist/geo.d.ts#nominatimFirst
-export declare function nominatimFirst(rows: unknown, query: string): GeocodeResult | undefined;
-
-### dist/geo.d.ts#nominatimSearchUrl
-export declare function nominatimSearchUrl(query: string, options?: NominatimSearchOptions): string;
-
-### dist/geo.d.ts#osrmRouteResult
-export declare function osrmRouteResult(body: unknown, line?: RouteLine): RouteResult;
-
-### dist/geo.d.ts#osrmRouteUrl
-export declare function osrmRouteUrl(from: Point, to: Point, options?: OsrmRouteOptions): string;
-
-### dist/geohash.d.ts#DEFAULT_GEOHASH_PRECISION
-export declare const DEFAULT_GEOHASH_PRECISION: typeof GEO_DEFAULT_GEOHASH_PRECISION;
-
-### dist/geohash.d.ts#GEOHASH_ALPHABET
-export declare const GEOHASH_ALPHABET: typeof GEO_GEOHASH_ALPHABET;
-
-### dist/geohash.d.ts#GeohashCell
-export type GeohashCell = GeoGeohashCell;
-
-### dist/geohash.d.ts#MAX_GEOHASH_PRECISION
-export declare const MAX_GEOHASH_PRECISION: typeof GEO_MAX_GEOHASH_PRECISION;
-
-### dist/geohash.d.ts#decodeGeohash
-export declare const decodeGeohash: (hash: string) => GeohashCell;
-
-### dist/geohash.d.ts#geohash
-export declare const geohash: (point: Point, precision?: number) => string;
-
-### dist/hazards.d.ts#ArchivedAlert
+### .#ArchivedAlert
 export interface ArchivedAlert {
     id: string;
     identifier: string;
@@ -771,7 +434,7 @@ export interface ArchivedAlert {
     infos: ArchivedAlertInfo[];
 }
 
-### dist/hazards.d.ts#ArchivedAlertInfo
+### .#ArchivedAlertInfo
 export interface ArchivedAlertInfo {
     event: string;
     severity: string;
@@ -788,7 +451,81 @@ export interface ArchivedAlertInfo {
     senderName?: string | undefined;
 }
 
-### dist/hazards.d.ts#Earthquake
+### .#CENSUS_BENCHMARK
+export declare const CENSUS_BENCHMARK = "Public_AR_Current";
+
+### .#CENSUS_BENCHMARK_2020
+export declare const CENSUS_BENCHMARK_2020 = "Public_AR_Census2020";
+
+### .#CENSUS_GEOCODER_ATTRIBUTION
+export declare const CENSUS_GEOCODER_ATTRIBUTION = "U.S. Census Bureau, Census Geocoder (TIGER/Line address ranges).";
+
+### .#CENSUS_GEOCODER_HOST
+export declare const CENSUS_GEOCODER_HOST = "geocoding.geo.census.gov";
+
+### .#CENSUS_GEOCODER_URL
+export declare const CENSUS_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/locations/address";
+
+### .#COUNTY_ESTIMATE_VINTAGES
+export declare const COUNTY_ESTIMATE_VINTAGES: {
+    readonly first: 2021;
+    readonly last: 2029;
+};
+
+### .#CT_CROSSWALK_URL
+export declare const CT_CROSSWALK_URL = "https://www2.census.gov/geo/docs/reference/ct_change/ct_cou_to_cousub_crosswalk.txt";
+
+### .#CensusAddress
+export interface CensusAddress {
+    readonly street: string;
+    readonly city?: string | undefined;
+    readonly state?: string | undefined;
+    readonly zip?: string | undefined;
+}
+
+### .#CensusMatch
+export interface CensusMatch {
+    readonly lat: number;
+    readonly lon: number;
+    readonly matchedAddress: string;
+    readonly side: "L" | "R" | null;
+    readonly tigerLineId: string | null;
+}
+
+### .#CountyChange
+export interface CountyChange {
+    readonly old: string;
+    readonly oldName: string;
+    readonly new: string;
+    readonly town: string;
+}
+
+### .#CountyPeople
+export interface CountyPeople {
+    readonly fips: string;
+    readonly name: string;
+    readonly state: string;
+    readonly people: number;
+    readonly year: number;
+    readonly sources: readonly PopulationSourceId[];
+}
+
+### .#DEFAULT_ATTEMPTS
+export declare const DEFAULT_ATTEMPTS = 3;
+
+### .#DEFAULT_GEOHASH_PRECISION
+export declare const DEFAULT_GEOHASH_PRECISION: typeof GEO_DEFAULT_GEOHASH_PRECISION;
+
+### .#EARTH_RADIUS_KM
+export declare const EARTH_RADIUS_KM = 6371;
+
+### .#ELEVATION_ATTRIBUTION
+export declare const ELEVATION_ATTRIBUTION = "U.S. Geological Survey, 3D Elevation Program (3DEP).";
+
+### .#ELEVATION_URL
+export declare const ELEVATION_URL = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer";
+
+### .#Earthquake
 export interface Earthquake {
     id: string;
     magnitude: number | null;
@@ -804,737 +541,30 @@ export interface Earthquake {
     url?: string | undefined;
 }
 
-### dist/hazards.d.ts#HazardFeedError
-export declare class HazardFeedError extends Error {
-    readonly name = "HazardFeedError";
-    readonly kind: ApiFailureKind;
-    readonly status: number;
-    constructor(source: string, kind: ApiFailureKind, status: number, reason: string);
-}
+### .#FIRST_ZCTA_GAZETTEER_YEAR
+export declare const FIRST_ZCTA_GAZETTEER_YEAR = 2012;
 
-### dist/hazards.d.ts#IPAWS_ARCHIVE_OPERATION
-export declare const IPAWS_ARCHIVE_OPERATION: ApiOperation;
+### .#FetchJson
+export type FetchJson = (url: string, init: {
+    headers: Record<string, string>;
+    signal: AbortSignal;
+}) => Promise<{
+    ok: boolean;
+    status: number;
+    json(): Promise<unknown>;
+}>;
 
-### dist/hazards.d.ts#IPAWS_ATTRIBUTION
-export declare const IPAWS_ATTRIBUTION = "FEMA, OpenFEMA dataset IPAWS Archived Alerts (fema.gov)";
-
-### dist/hazards.d.ts#NWS_ALERTS_OPERATION
-export declare const NWS_ALERTS_OPERATION: ApiOperation;
-
-### dist/hazards.d.ts#NWS_ATTRIBUTION
-export declare const NWS_ATTRIBUTION = "National Weather Service (weather.gov)";
-
-### dist/hazards.d.ts#USGS_ATTRIBUTION
-export declare const USGS_ATTRIBUTION = "U.S. Geological Survey (earthquake.usgs.gov)";
-
-### dist/hazards.d.ts#USGS_EARTHQUAKES_OPERATION
-export declare const USGS_EARTHQUAKES_OPERATION: ApiOperation;
-
-### dist/hazards.d.ts#WeatherAlert
-export interface WeatherAlert {
-    id: string;
-    event: string;
-    severity: string;
-    urgency: string;
-    certainty: string;
-    area: string;
-    status?: string | undefined;
-    messageType?: string | undefined;
-    headline?: string | undefined;
-    description?: string | undefined;
-    instruction?: string | undefined;
-    sent?: string | undefined;
-    effective?: string | undefined;
-    onset?: string | undefined;
-    expires?: string | undefined;
-    ends?: string | undefined;
-    sender?: string | undefined;
-}
-
-### dist/image.d.ts#ELEVATION_ATTRIBUTION
-export declare const ELEVATION_ATTRIBUTION = "U.S. Geological Survey, 3D Elevation Program (3DEP).";
-
-### dist/image.d.ts#ELEVATION_URL
-export declare const ELEVATION_URL = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer";
-
-### dist/image.d.ts#ImageInterpolation
-export type ImageInterpolation = "nearest" | "bilinear";
-
-### dist/image.d.ts#ImagePoint
-export interface ImagePoint {
-    readonly lon: number;
-    readonly lat: number;
-}
-
-### dist/image.d.ts#ImageSample
-export interface ImageSample {
-    readonly lon: number;
-    readonly lat: number;
-    readonly value: number | null;
-    readonly resolution: number | null;
-}
-
-### dist/image.d.ts#ImageSamplesOptions
-export interface ImageSamplesOptions {
-    readonly serviceUrl?: string;
-    readonly interpolation?: ImageInterpolation;
-    readonly method?: "GET" | "POST";
-}
-
-### dist/image.d.ts#imageSamples
-export declare function imageSamples(answer: unknown, points: readonly ImagePoint[]): ImageSample[];
-
-### dist/image.d.ts#imageSamplesExchange
-export declare function imageSamplesExchange(points: readonly ImagePoint[], userAgent: string, options?: ImageSamplesOptions): Exchange;
-
-### dist/image.d.ts#isArcgisImageUrl
-export declare function isArcgisImageUrl(url: string): boolean;
-
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/admin1.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/fips.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/projection.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/shapefile.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/mercator.d.ts#FitZoomOptions
+### .#FitZoomOptions
 export interface FitZoomOptions {
     readonly deepest?: number;
     readonly margin?: number;
     readonly single?: number;
 }
 
-### dist/mercator.d.ts#Pixel
-export interface Pixel {
-    readonly x: number;
-    readonly y: number;
-}
+### .#GEOHASH_ALPHABET
+export declare const GEOHASH_ALPHABET: typeof GEO_GEOHASH_ALPHABET;
 
-### dist/mercator.d.ts#TILE_SIZE
-export declare const TILE_SIZE = 256;
-
-### dist/mercator.d.ts#ViewTile
-export interface ViewTile {
-    readonly x: number;
-    readonly y: number;
-    readonly left: number;
-    readonly top: number;
-}
-
-### dist/mercator.d.ts#fitZoom
-export declare const fitZoom: (points: ReadonlyArray<{
-    readonly lat: number;
-    readonly lon: number;
-}>, width: number, height: number, options?: FitZoomOptions) => number;
-
-### dist/mercator.d.ts#project
-export declare const project: (lat: number, lon: number, zoom: number) => Pixel;
-
-### dist/mercator.d.ts#tilesFor
-export declare const tilesFor: (topLeft: Pixel, width: number, height: number, zoom: number) => ViewTile[];
-
-### dist/module.d.ts#createGeoModule
-export declare function createGeoModule(options?: GeoProceduresOptions): ProcedureModule;
-
-### dist/module.d.ts#geoHomeProcedures
-export declare const geoHomeProcedures: readonly AnyProcedure[];
-
-### dist/module.d.ts#geoModule
-export declare const geoModule: ProcedureModule;
-
-### dist/module.d.ts#registerGeoProcedures
-export declare const registerGeoProcedures: PackageDefinition["register"];
-
-### dist/osrm.d.ts#OSRM_ATTRIBUTION
-export declare const OSRM_ATTRIBUTION = "Routes \u00A9 OpenStreetMap contributors (ODbL), OSRM";
-
-### dist/osrm.d.ts#OSRM_MAX_TABLE_POINTS
-export declare const OSRM_MAX_TABLE_POINTS = 100;
-
-### dist/osrm.d.ts#OSRM_MAX_TRIP_POINTS
-export declare const OSRM_MAX_TRIP_POINTS = 100;
-
-### dist/osrm.d.ts#OsrmLeg
-export interface OsrmLeg {
-    readonly from: number;
-    readonly to: number;
-    readonly seconds: number;
-    readonly meters: number;
-}
-
-### dist/osrm.d.ts#OsrmProfile
-export type OsrmProfile = "driving" | "walking" | "cycling";
-
-### dist/osrm.d.ts#OsrmRequestOptions
-export interface OsrmRequestOptions {
-    readonly userAgent: string;
-    readonly baseUrl?: string | undefined;
-    readonly profile?: OsrmProfile | undefined;
-}
-
-### dist/osrm.d.ts#OsrmSnap
-export interface OsrmSnap {
-    readonly point: Point;
-    readonly meters: number;
-    readonly road: string;
-}
-
-### dist/osrm.d.ts#OsrmTable
-export interface OsrmTable {
-    readonly seconds: readonly (readonly (number | null)[])[];
-    readonly meters: readonly (readonly (number | null)[])[];
-    readonly snapped: readonly OsrmSnap[];
-}
-
-### dist/osrm.d.ts#OsrmTrip
-export interface OsrmTrip {
-    readonly order: readonly number[];
-    readonly legs: readonly OsrmLeg[];
-    readonly seconds: number;
-    readonly meters: number;
-    readonly snapped: readonly OsrmSnap[];
-}
-
-### dist/osrm.d.ts#OsrmTripEnds
-export interface OsrmTripEnds {
-    readonly roundtrip?: boolean | undefined;
-    readonly fixedEnd?: boolean | undefined;
-}
-
-### dist/osrm.d.ts#osrmAnswer
-export declare function osrmAnswer(reply: Reply): Record<string, unknown>;
-
-### dist/osrm.d.ts#osrmTable
-export declare function osrmTable(reply: Reply, count: number): OsrmTable;
-
-### dist/osrm.d.ts#osrmTableExchange
-export declare function osrmTableExchange(points: readonly Point[], options: OsrmRequestOptions): Exchange;
-
-### dist/osrm.d.ts#osrmTrip
-export declare function osrmTrip(reply: Reply, count: number, roundtrip: boolean): OsrmTrip;
-
-### dist/osrm.d.ts#osrmTripExchange
-export declare function osrmTripExchange(points: readonly Point[], options: OsrmRequestOptions & OsrmTripEnds): Exchange;
-
-### dist/places.d.ts#MAX_PLACES_RADIUS_KM
-export declare const MAX_PLACES_RADIUS_KM = 50;
-
-### dist/places.d.ts#PLACE_KIND_KEYS
-export declare const PLACE_KIND_KEYS: readonly string[];
-
-### dist/places.d.ts#Place
-export interface Place {
-    readonly id: string;
-    readonly name?: string | undefined;
-    readonly brand?: string | undefined;
-    readonly kind?: string | undefined;
-    readonly point: Point;
-    readonly km: number;
-    readonly address: PlaceAddress;
-    readonly openingHours?: string | undefined;
-    readonly phone?: string | undefined;
-    readonly website?: string | undefined;
-    readonly tags: Readonly<Record<string, string>>;
-}
-
-### dist/places.d.ts#PlaceAddress
-export interface PlaceAddress {
-    readonly housenumber?: string | undefined;
-    readonly street?: string | undefined;
-    readonly city?: string | undefined;
-    readonly state?: string | undefined;
-    readonly postcode?: string | undefined;
-    readonly text: string;
-}
-
-### dist/places.d.ts#Places
-export interface Places {
-    readonly places: readonly Place[];
-    readonly skipped: readonly SkippedElement[];
-    readonly truncated: boolean;
-    readonly dataAt?: string | undefined;
-    readonly attribution: string;
-}
-
-### dist/places.d.ts#osmPlaces
-export declare function osmPlaces(features: OsmFeatures, center: Point, radiusKm: number, limit?: number): Places;
-
-### dist/places.d.ts#placesBox
-export declare function placesBox(center: Point, radiusKm: number): BBox;
-
-### dist/polite.d.ts#DEFAULT_ATTEMPTS
-export declare const DEFAULT_ATTEMPTS = 3;
-
-### dist/polite.d.ts#GeoFetch
-export type GeoFetch = ((url: string, init: {
-    headers: Record<string, string>;
-    signal: AbortSignal;
-    redirect?: "manual";
-    method?: "POST";
-    body?: string;
-}) => Promise<GeoFetchResponse>) & {
-    readonly check?: ((url: string, init?: {
-        readonly method?: "GET" | "POST" | undefined;
-    }) => Promise<void>) | undefined;
-};
-
-### dist/polite.d.ts#GeoFetchHeaders
-export type GeoFetchHeaders = {
-    forEach(callback: (value: string, name: string) => void): void;
-} | Readonly<Record<string, string | readonly string[]>>;
-
-### dist/polite.d.ts#GeoFetchResponse
-export interface GeoFetchResponse {
-    readonly ok: boolean;
-    readonly status: number;
-    readonly statusText?: string | undefined;
-    readonly headers?: GeoFetchHeaders | undefined;
-    json(): Promise<unknown>;
-    text?(): Promise<string>;
-    arrayBuffer?(): Promise<ArrayBuffer>;
-}
-
-### dist/polite.d.ts#GeoRequest
-export interface GeoRequest {
-    readonly source: string;
-    readonly what: string;
-    readonly exchange: Exchange;
-    readonly timeoutMs: number;
-    readonly attempts?: number | undefined;
-    readonly readOnlyPost?: boolean | undefined;
-}
-
-### dist/polite.d.ts#MapDataContext
-export interface MapDataContext {
-    readonly fetch: GeoFetch;
-    readonly pace: Pace;
-    readonly signal?: AbortSignal | undefined;
-}
-
-### dist/polite.d.ts#TRANSIENT_STATUSES
-export declare const TRANSIENT_STATUSES: ReadonlySet<number>;
-
-### dist/polite.d.ts#answerJson
-export declare function answerJson(reply: Reply, source: string): unknown;
-
-### dist/polite.d.ts#createGeoPace
-export declare function createGeoPace(clock?: Clock): Pace;
-
-### dist/polite.d.ts#fetchLikeOf
-export declare function fetchLikeOf(fetch: GeoFetch, readOnlyPost?: boolean): FetchLike;
-
-### dist/polite.d.ts#geoPace
-export declare function geoPace(): Pace;
-
-### dist/polite.d.ts#geoSend
-export declare function geoSend(context: MapDataContext, request: GeoRequest): Promise<Reply>;
-
-### dist/polite.d.ts#geoTransport
-export declare function geoTransport(fetch: GeoFetch, timeoutMs: number, readOnlyPost?: boolean): Transport;
-
-### dist/population.d.ts#COUNTY_ESTIMATE_VINTAGES
-export declare const COUNTY_ESTIMATE_VINTAGES: {
-    readonly first: 2021;
-    readonly last: 2029;
-};
-
-### dist/population.d.ts#CT_CROSSWALK_URL
-export declare const CT_CROSSWALK_URL = "https://www2.census.gov/geo/docs/reference/ct_change/ct_cou_to_cousub_crosswalk.txt";
-
-### dist/population.d.ts#CountyChange
-export interface CountyChange {
-    readonly old: string;
-    readonly oldName: string;
-    readonly new: string;
-    readonly town: string;
-}
-
-### dist/population.d.ts#CountyPeople
-export interface CountyPeople {
-    readonly fips: string;
-    readonly name: string;
-    readonly state: string;
-    readonly people: number;
-    readonly year: number;
-    readonly sources: readonly PopulationSourceId[];
-}
-
-### dist/population.d.ts#ISLAND_AREAS
-export declare const ISLAND_AREAS: readonly IslandArea[];
-
-### dist/population.d.ts#ISLAND_COUNT_YEAR
-export declare const ISLAND_COUNT_YEAR = 2020;
-
-### dist/population.d.ts#IslandArea
-export type IslandArea = "american-samoa" | "guam" | "northern-mariana-islands" | "virgin-islands";
-
-### dist/population.d.ts#NoUgcPeople
-export interface NoUgcPeople {
-    readonly read: false;
-    readonly ugc: string;
-    readonly missing: readonly string[];
-}
-
-### dist/population.d.ts#NoZonePeople
-export interface NoZonePeople {
-    readonly read: false;
-    readonly zone: string;
-    readonly missing: readonly string[];
-}
-
-### dist/population.d.ts#POPULATION_SOURCES
-export declare const POPULATION_SOURCES: Readonly<Record<PopulationSourceId, PopulationSource>>;
-
-### dist/population.d.ts#PopulationSource
-export interface PopulationSource {
-    readonly id: string;
-    readonly title: string;
-    readonly url: string;
-    readonly by: string;
-    readonly license: "us-public-domain";
-    readonly terms: string;
-}
-
-### dist/population.d.ts#PopulationSourceId
-export type PopulationSourceId = "census.pep-county" | "census.pep-town" | "census.pep-pr" | "census.ct-crosswalk" | "census.island-areas-2020" | "nws.zone-county";
-
-### dist/population.d.ts#TownPeople
-export interface TownPeople {
-    readonly county: string;
-    readonly town: string;
-    readonly name: string;
-    readonly state: string;
-    readonly people: number;
-    readonly year: number;
-}
-
-### dist/population.d.ts#UgcPeople
-export interface UgcPeople {
-    readonly read: true;
-    readonly ugc: string;
-    readonly low: number;
-    readonly value: number;
-    readonly high: number;
-    readonly year: number;
-    readonly method: "county" | "equal-split";
-    readonly sources: readonly PopulationSourceId[];
-}
-
-### dist/population.d.ts#ZONE_COUNTY_FILE
-export declare const ZONE_COUNTY_FILE = "bp16ap26";
-
-### dist/population.d.ts#ZoneCounty
-export interface ZoneCounty {
-    readonly zone: string;
-    readonly name: string;
-    readonly office: string;
-    readonly county: string;
-    readonly fips: string;
-    readonly source: "nws.zone-county";
-}
-
-### dist/population.d.ts#ZoneCountyPart
-export interface ZoneCountyPart {
-    readonly fips: string;
-    readonly zones: number;
-    readonly people: number;
-}
-
-### dist/population.d.ts#ZonePeople
-export interface ZonePeople {
-    readonly read: true;
-    readonly zone: string;
-    readonly low: number;
-    readonly value: number;
-    readonly high: number;
-    readonly year: number;
-    readonly counties: readonly ZoneCountyPart[];
-    readonly method: "equal-split";
-    readonly sources: readonly PopulationSourceId[];
-}
-
-### dist/population.d.ts#countyEstimatesUrl
-export declare function countyEstimatesUrl(vintage: number): string;
-
-### dist/population.d.ts#islandAreaCountsUrl
-export declare function islandAreaCountsUrl(area: IslandArea): string;
-
-### dist/population.d.ts#oldCountyPeople
-export declare function oldCountyPeople(crosswalk: readonly CountyChange[], towns: readonly TownPeople[]): CountyPeople[];
-
-### dist/population.d.ts#parseCountyChange
-export declare function parseCountyChange(text: string): CountyChange[];
-
-### dist/population.d.ts#parseCountyEstimates
-export declare function parseCountyEstimates(text: string, year?: number): CountyPeople[];
-
-### dist/population.d.ts#parseIslandAreaCounts
-export declare function parseIslandAreaCounts(text: string, area: IslandArea): CountyPeople[];
-
-### dist/population.d.ts#parsePuertoRicoEstimates
-export declare function parsePuertoRicoEstimates(text: string, year?: number): CountyPeople[];
-
-### dist/population.d.ts#parseTownEstimates
-export declare function parseTownEstimates(text: string, year?: number): TownPeople[];
-
-### dist/population.d.ts#parseZoneCounty
-export declare function parseZoneCounty(text: string): ZoneCounty[];
-
-### dist/population.d.ts#puertoRicoEstimatesUrl
-export declare function puertoRicoEstimatesUrl(vintage: number): string;
-
-### dist/population.d.ts#townEstimatesUrl
-export declare function townEstimatesUrl(vintage: number, state: string): string;
-
-### dist/population.d.ts#ugcPeople
-export declare function ugcPeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, UgcPeople | NoUgcPeople>;
-
-### dist/population.d.ts#zoneCountyUrl
-export declare function zoneCountyUrl(file?: string): string;
-
-### dist/population.d.ts#zonePeople
-export declare function zonePeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, ZonePeople | NoZonePeople>;
-
-### dist/procedures.d.ts#GeoProceduresOptions
-export interface GeoProceduresOptions {
-    readonly fetch?: GeoFetch | undefined;
-    readonly pace?: Pace | undefined;
-}
-
-### dist/procedures.d.ts#createGeoProcedures
-export declare function createGeoProcedures(options?: GeoProceduresOptions): AnyProcedure[];
-
-### dist/procedures.d.ts#geoAddressPointProcedure
-export declare const geoAddressPointProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoArcgisFeaturesProcedure
-export declare const geoArcgisFeaturesProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoArchivedAlertsProcedure
-export declare const geoArchivedAlertsProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoDistanceProcedure
-export declare const geoDistanceProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoEarthquakesProcedure
-export declare const geoEarthquakesProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoGeocodeProcedure
-export declare const geoGeocodeProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoGeohashProcedure
-export declare const geoGeohashProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoLineReferenceProcedure
-export declare const geoLineReferenceProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoOgcFeaturesProcedure
-export declare const geoOgcFeaturesProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoOsmFeaturesProcedure
-export declare const geoOsmFeaturesProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoParseGeoJsonProcedure
-export declare const geoParseGeoJsonProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoParseGeometryProcedure
-export declare const geoParseGeometryProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoParseLatLonProcedure
-export declare const geoParseLatLonProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoPlacesProcedure
-export declare const geoPlacesProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoProcedures
-export declare const geoProcedures: AnyProcedure[];
-
-### dist/procedures.d.ts#geoRouteProcedure
-export declare const geoRouteProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoSoilAtPointProcedure
-export declare const geoSoilAtPointProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoSolarAtPointProcedure
-export declare const geoSolarAtPointProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoTableProcedure
-export declare const geoTableProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoTripProcedure
-export declare const geoTripProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#geoWeatherAlertsProcedure
-export declare const geoWeatherAlertsProcedure: AnyProcedure;
-
-### dist/soil.d.ts#SEPTIC_RULE
-export declare const SEPTIC_RULE = "ENG - Septic Tank Absorption Fields";
-
-### dist/soil.d.ts#SOIL_DATA_ACCESS_HOST
-export declare const SOIL_DATA_ACCESS_HOST = "sdmdataaccess.sc.egov.usda.gov";
-
-### dist/soil.d.ts#SOIL_DATA_ACCESS_URL
-export declare const SOIL_DATA_ACCESS_URL = "https://sdmdataaccess.sc.egov.usda.gov/Tabular/post.rest";
-
-### dist/soil.d.ts#SSURGO_ATTRIBUTION
-export declare const SSURGO_ATTRIBUTION = "Soil Survey Staff, Natural Resources Conservation Service, USDA. Soil Survey Geographic (SSURGO) Database.";
-
-### dist/soil.d.ts#SoilComponent
-export interface SoilComponent {
-    readonly mukey: string;
-    readonly mapUnit: string;
-    readonly component: string;
-    readonly percent: number | null;
-    readonly septic: SoilRatingClass | null;
-    readonly septicValue: number | null;
-    readonly slope: {
-        readonly low: number | null;
-        readonly representative: number | null;
-        readonly high: number | null;
-    };
-    readonly drainage: string | null;
-    readonly hydric: string | null;
-}
-
-### dist/soil.d.ts#SoilRatingClass
-export type SoilRatingClass = "Not limited" | "Somewhat limited" | "Very limited";
-
-### dist/soil.d.ts#soilComponents
-export declare function soilComponents(answer: unknown): SoilComponent[];
-
-### dist/soil.d.ts#soilExchange
-export declare function soilExchange(lon: number, lat: number, userAgent: string, baseUrl?: string): Exchange;
-
-### dist/soil.d.ts#soilQuery
-export declare function soilQuery(lon: number, lat: number): string;
-
-### dist/solar.d.ts#PVGIS_API_URL
-export declare const PVGIS_API_URL = "https://re.jrc.ec.europa.eu/api";
-
-### dist/solar.d.ts#PVGIS_ATTRIBUTION
-export declare const PVGIS_ATTRIBUTION: string;
-
-### dist/solar.d.ts#PVGIS_DATABASES
-export declare const PVGIS_DATABASES: readonly PvgisDatabase[];
-
-### dist/solar.d.ts#PVGIS_DEFAULT_DATABASE
-export declare const PVGIS_DEFAULT_DATABASE: PvgisDatabase;
-
-### dist/solar.d.ts#PVGIS_DEFAULT_VERSION
-export declare const PVGIS_DEFAULT_VERSION: PvgisVersion;
-
-### dist/solar.d.ts#PVGIS_HOST
-export declare const PVGIS_HOST = "re.jrc.ec.europa.eu";
-
-### dist/solar.d.ts#PVGIS_VERSIONS
-export declare const PVGIS_VERSIONS: readonly PvgisVersion[];
-
-### dist/solar.d.ts#PvgisDatabase
-export type PvgisDatabase = "PVGIS-NSRDB" | "PVGIS-ERA5" | "PVGIS-SARAH3";
-
-### dist/solar.d.ts#PvgisVersion
-export type PvgisVersion = "5.2" | "5.3";
-
-### dist/solar.d.ts#SolarMonthMean
-export interface SolarMonthMean {
-    readonly month: number;
-    readonly horizontal: number;
-    readonly optimal: number;
-    readonly plane: number | null;
-}
-
-### dist/solar.d.ts#SolarMonthRow
-export interface SolarMonthRow {
-    readonly year: number;
-    readonly month: number;
-    readonly horizontal: number;
-    readonly optimal: number;
-    readonly plane: number | null;
-}
-
-### dist/solar.d.ts#SolarOptions
-export interface SolarOptions {
-    readonly version?: PvgisVersion | undefined;
-    readonly database?: PvgisDatabase | undefined;
-    readonly angle?: number | undefined;
-}
-
-### dist/solar.d.ts#SolarRadiation
-export interface SolarRadiation {
-    readonly database: string;
-    readonly years: {
-        readonly first: number;
-        readonly last: number;
-    };
-    readonly optimalAngle: number | null;
-    readonly planeAngle: number | null;
-    readonly rows: SolarMonthRow[];
-    readonly means: SolarMonthMean[];
-    readonly yearly: {
-        readonly horizontal: number;
-        readonly optimal: number;
-        readonly plane: number | null;
-    };
-}
-
-### dist/solar.d.ts#pvgisHasDatabase
-export declare function pvgisHasDatabase(version: PvgisVersion, database: PvgisDatabase): boolean;
-
-### dist/solar.d.ts#solarExchange
-export declare function solarExchange(lat: number, lon: number, userAgent: string, options?: SolarOptions, baseUrl?: string): Exchange;
-
-### dist/solar.d.ts#solarRadiation
-export declare function solarRadiation(answer: unknown, plane?: boolean): SolarRadiation;
-
-### dist/tiles.d.ts#CachedTileOptions
-export interface CachedTileOptions {
-    readonly dir: string;
-    readonly userAgent: string;
-    readonly source?: string | undefined;
-    readonly extension?: string | undefined;
-    readonly timeoutMs?: number | undefined;
-    readonly maxBytes?: number | undefined;
-    readonly fetch?: FetchBytes | undefined;
-}
-
-### dist/tiles.d.ts#FetchBytes
-export type FetchBytes = (url: string, init: {
-    headers: Record<string, string>;
-    signal: AbortSignal;
-}) => Promise<{
-    ok: boolean;
-    status: number;
-    arrayBuffer(): Promise<ArrayBuffer>;
-}>;
-
-### dist/tiles.d.ts#OSM_TILES
-export declare const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-
-### dist/tiles.d.ts#Tile
-export interface Tile {
-    readonly z: number;
-    readonly x: number;
-    readonly y: number;
-}
-
-### dist/tiles.d.ts#cachedTile
-export declare function cachedTile(tile: Tile, options: CachedTileOptions): Promise<Uint8Array>;
-
-### dist/tiles.d.ts#isTile
-export declare function isTile(tile: Tile, maxZoom?: number): boolean;
-
-### dist/tiles.d.ts#tileUrl
-export declare function tileUrl(template: string, tile: Tile): string;
-
-### dist/types.d.ts#GeoAddressPointInput
+### .#GeoAddressPointInput
 export interface GeoAddressPointInput {
     street: string;
     city?: string | undefined;
@@ -1544,19 +574,19 @@ export interface GeoAddressPointInput {
     timeoutMs?: number | undefined;
 }
 
-### dist/types.d.ts#GeoAddressPointInputSchema
+### .#GeoAddressPointInputSchema
 export declare const GeoAddressPointInputSchema: z.ZodType<GeoAddressPointInput>;
 
-### dist/types.d.ts#GeoAddressPointOutput
+### .#GeoAddressPointOutput
 export interface GeoAddressPointOutput {
     matches: CensusMatch[];
     attribution: string;
 }
 
-### dist/types.d.ts#GeoAddressPointOutputSchema
+### .#GeoAddressPointOutputSchema
 export declare const GeoAddressPointOutputSchema: z.ZodType<GeoAddressPointOutput>;
 
-### dist/types.d.ts#GeoArcgisFeaturesInput
+### .#GeoArcgisFeaturesInput
 export interface GeoArcgisFeaturesInput {
     layerUrl: string;
     bbox: GeoBox;
@@ -1570,20 +600,20 @@ export interface GeoArcgisFeaturesInput {
     timeoutMs?: number | undefined;
 }
 
-### dist/types.d.ts#GeoArcgisFeaturesInputSchema
+### .#GeoArcgisFeaturesInputSchema
 export declare const GeoArcgisFeaturesInputSchema: z.ZodType<GeoArcgisFeaturesInput>;
 
-### dist/types.d.ts#GeoArcgisFeaturesOutput
+### .#GeoArcgisFeaturesOutput
 export interface GeoArcgisFeaturesOutput {
     collection: GeoFeatureCollectionOutput;
     requests: number;
     truncated: boolean;
 }
 
-### dist/types.d.ts#GeoArcgisFeaturesOutputSchema
+### .#GeoArcgisFeaturesOutputSchema
 export declare const GeoArcgisFeaturesOutputSchema: z.ZodType<GeoArcgisFeaturesOutput>;
 
-### dist/types.d.ts#GeoArchivedAlertsInput
+### .#GeoArchivedAlertsInput
 export interface GeoArchivedAlertsInput {
     lat: number;
     lon: number;
@@ -1595,20 +625,20 @@ export interface GeoArchivedAlertsInput {
     timeoutMs?: number | undefined;
 }
 
-### dist/types.d.ts#GeoArchivedAlertsInputSchema
+### .#GeoArchivedAlertsInputSchema
 export declare const GeoArchivedAlertsInputSchema: z.ZodType<GeoArchivedAlertsInput>;
 
-### dist/types.d.ts#GeoArchivedAlertsOutput
+### .#GeoArchivedAlertsOutput
 export interface GeoArchivedAlertsOutput {
     alerts: ArchivedAlert[];
     limitReached: boolean;
     attribution: string;
 }
 
-### dist/types.d.ts#GeoArchivedAlertsOutputSchema
+### .#GeoArchivedAlertsOutputSchema
 export declare const GeoArchivedAlertsOutputSchema: z.ZodType<GeoArchivedAlertsOutput>;
 
-### dist/types.d.ts#GeoBox
+### .#GeoBox
 export interface GeoBox {
     west: number;
     south: number;
@@ -1616,24 +646,24 @@ export interface GeoBox {
     north: number;
 }
 
-### dist/types.d.ts#GeoDistanceInput
+### .#GeoDistanceInput
 export interface GeoDistanceInput {
     from: Point;
     to: Point;
 }
 
-### dist/types.d.ts#GeoDistanceInputSchema
+### .#GeoDistanceInputSchema
 export declare const GeoDistanceInputSchema: z.ZodType<GeoDistanceInput>;
 
-### dist/types.d.ts#GeoDistanceOutput
+### .#GeoDistanceOutput
 export interface GeoDistanceOutput {
     km: number;
 }
 
-### dist/types.d.ts#GeoDistanceOutputSchema
+### .#GeoDistanceOutputSchema
 export declare const GeoDistanceOutputSchema: z.ZodType<GeoDistanceOutput>;
 
-### dist/types.d.ts#GeoEarthquakesInput
+### .#GeoEarthquakesInput
 export interface GeoEarthquakesInput {
     lat: number;
     lon: number;
@@ -1645,20 +675,20 @@ export interface GeoEarthquakesInput {
     timeoutMs?: number | undefined;
 }
 
-### dist/types.d.ts#GeoEarthquakesInputSchema
+### .#GeoEarthquakesInputSchema
 export declare const GeoEarthquakesInputSchema: z.ZodType<GeoEarthquakesInput>;
 
-### dist/types.d.ts#GeoEarthquakesOutput
+### .#GeoEarthquakesOutput
 export interface GeoEarthquakesOutput {
     earthquakes: Earthquake[];
     limitReached: boolean;
     attribution: string;
 }
 
-### dist/types.d.ts#GeoEarthquakesOutputSchema
+### .#GeoEarthquakesOutputSchema
 export declare const GeoEarthquakesOutputSchema: z.ZodType<GeoEarthquakesOutput>;
 
-### dist/types.d.ts#GeoErrorRecord
+### .#GeoErrorRecord
 export interface GeoErrorRecord {
     name: string;
     code: GeoError["code"];
@@ -1666,13 +696,13 @@ export interface GeoErrorRecord {
     message: string;
 }
 
-### dist/types.d.ts#GeoFeatureCollectionOutput
+### .#GeoFeatureCollectionOutput
 export interface GeoFeatureCollectionOutput {
     type: "FeatureCollection";
     features: readonly GeoFeatureOutput[];
 }
 
-### dist/types.d.ts#GeoFeatureOutput
+### .#GeoFeatureOutput
 export interface GeoFeatureOutput {
     type: "Feature";
     id?: string | number | undefined;
@@ -1680,28 +710,57 @@ export interface GeoFeatureOutput {
     properties: Readonly<Record<string, unknown>> | null;
 }
 
-### dist/types.d.ts#GeoGeohashInput
+### .#GeoFetch
+export type GeoFetch = ((url: string, init: {
+    headers: Record<string, string>;
+    signal: AbortSignal;
+    redirect?: "manual";
+    method?: "POST";
+    body?: string;
+}) => Promise<GeoFetchResponse>) & {
+    readonly check?: ((url: string, init?: {
+        readonly method?: "GET" | "POST" | undefined;
+    }) => Promise<void>) | undefined;
+};
+
+### .#GeoFetchHeaders
+export type GeoFetchHeaders = {
+    forEach(callback: (value: string, name: string) => void): void;
+} | Readonly<Record<string, string | readonly string[]>>;
+
+### .#GeoFetchResponse
+export interface GeoFetchResponse {
+    readonly ok: boolean;
+    readonly status: number;
+    readonly statusText?: string | undefined;
+    readonly headers?: GeoFetchHeaders | undefined;
+    json(): Promise<unknown>;
+    text?(): Promise<string>;
+    arrayBuffer?(): Promise<ArrayBuffer>;
+}
+
+### .#GeoGeohashInput
 export interface GeoGeohashInput {
     point: Point;
     precision: number;
 }
 
-### dist/types.d.ts#GeoGeohashInputSchema
+### .#GeoGeohashInputSchema
 export declare const GeoGeohashInputSchema: z.ZodType<GeoGeohashInput, {
     point: Point;
     precision?: number | undefined;
 }>;
 
-### dist/types.d.ts#GeoGeohashOutput
+### .#GeoGeohashOutput
 export interface GeoGeohashOutput {
     hash: string;
     cell: GeohashCell;
 }
 
-### dist/types.d.ts#GeoGeohashOutputSchema
+### .#GeoGeohashOutputSchema
 export declare const GeoGeohashOutputSchema: z.ZodType<GeoGeohashOutput>;
 
-### dist/types.d.ts#GeoLineReferenceInput
+### .#GeoLineReferenceInput
 export interface GeoLineReferenceInput {
     line: Position[];
     nearestTo: LatLon[];
@@ -1711,24 +770,24 @@ export interface GeoLineReferenceInput {
     }[];
 }
 
-### dist/types.d.ts#GeoLineReferenceInputSchema
+### .#GeoLineReferenceInputSchema
 export declare const GeoLineReferenceInputSchema: z.ZodType<GeoLineReferenceInput, {
     line: number[][];
     nearestTo?: LatLon[] | undefined;
     pointsAt?: GeoLineReferenceInput["pointsAt"] | undefined;
 }>;
 
-### dist/types.d.ts#GeoLineReferenceOutput
+### .#GeoLineReferenceOutput
 export interface GeoLineReferenceOutput {
     lengthMeters: number;
     nearest: NearestOnLine[];
     points: LatLon[];
 }
 
-### dist/types.d.ts#GeoLineReferenceOutputSchema
+### .#GeoLineReferenceOutputSchema
 export declare const GeoLineReferenceOutputSchema: z.ZodType<GeoLineReferenceOutput>;
 
-### dist/types.d.ts#GeoOgcFeaturesInput
+### .#GeoOgcFeaturesInput
 export interface GeoOgcFeaturesInput {
     itemsUrl: string;
     bbox: GeoBox;
@@ -1743,20 +802,20 @@ export interface GeoOgcFeaturesInput {
     timeoutMs?: number | undefined;
 }
 
-### dist/types.d.ts#GeoOgcFeaturesInputSchema
+### .#GeoOgcFeaturesInputSchema
 export declare const GeoOgcFeaturesInputSchema: z.ZodType<GeoOgcFeaturesInput>;
 
-### dist/types.d.ts#GeoOgcFeaturesOutput
+### .#GeoOgcFeaturesOutput
 export interface GeoOgcFeaturesOutput {
     collection: GeoFeatureCollectionOutput;
     requests: number;
     truncated: boolean;
 }
 
-### dist/types.d.ts#GeoOgcFeaturesOutputSchema
+### .#GeoOgcFeaturesOutputSchema
 export declare const GeoOgcFeaturesOutputSchema: z.ZodType<GeoOgcFeaturesOutput>;
 
-### dist/types.d.ts#GeoOsmFeaturesInput
+### .#GeoOsmFeaturesInput
 export interface GeoOsmFeaturesInput {
     bbox: GeoBox;
     selectors: {
@@ -1769,10 +828,10 @@ export interface GeoOsmFeaturesInput {
     timeoutSeconds?: number | undefined;
 }
 
-### dist/types.d.ts#GeoOsmFeaturesInputSchema
+### .#GeoOsmFeaturesInputSchema
 export declare const GeoOsmFeaturesInputSchema: z.ZodType<GeoOsmFeaturesInput>;
 
-### dist/types.d.ts#GeoOsmFeaturesOutput
+### .#GeoOsmFeaturesOutput
 export interface GeoOsmFeaturesOutput {
     collection: GeoFeatureCollectionOutput;
     skipped: readonly {
@@ -1783,10 +842,10 @@ export interface GeoOsmFeaturesOutput {
     attribution: string;
 }
 
-### dist/types.d.ts#GeoOsmFeaturesOutputSchema
+### .#GeoOsmFeaturesOutputSchema
 export declare const GeoOsmFeaturesOutputSchema: z.ZodType<GeoOsmFeaturesOutput>;
 
-### dist/types.d.ts#GeoOsrmInput
+### .#GeoOsrmInput
 export interface GeoOsrmInput {
     points: Point[];
     userAgent: string;
@@ -1795,21 +854,21 @@ export interface GeoOsrmInput {
     timeoutMs?: number | undefined;
 }
 
-### dist/types.d.ts#GeoParseGeoJsonOutputSchema
+### .#GeoParseGeoJsonOutputSchema
 export declare const GeoParseGeoJsonOutputSchema: z.ZodType;
 
-### dist/types.d.ts#GeoParseInput
+### .#GeoParseInput
 export interface GeoParseInput {
     value?: unknown;
 }
 
-### dist/types.d.ts#GeoParseInputSchema
+### .#GeoParseInputSchema
 export declare const GeoParseInputSchema: z.ZodType<GeoParseInput>;
 
-### dist/types.d.ts#GeoParseLatLonOutputSchema
+### .#GeoParseLatLonOutputSchema
 export declare const GeoParseLatLonOutputSchema: z.ZodType;
 
-### dist/types.d.ts#GeoParseOutput
+### .#GeoParseOutput
 export type GeoParseOutput<T> = {
     tag: "ok";
     value: T;
@@ -1818,7 +877,7 @@ export type GeoParseOutput<T> = {
     error: GeoErrorRecord;
 };
 
-### dist/types.d.ts#GeoPlaceOutput
+### .#GeoPlaceOutput
 export interface GeoPlaceOutput {
     id: string;
     name?: string | undefined;
@@ -1840,7 +899,7 @@ export interface GeoPlaceOutput {
     tags: Record<string, string>;
 }
 
-### dist/types.d.ts#GeoPlacesInput
+### .#GeoPlacesInput
 export interface GeoPlacesInput {
     center: Point;
     radiusKm: number;
@@ -1855,10 +914,10 @@ export interface GeoPlacesInput {
     timeoutSeconds?: number | undefined;
 }
 
-### dist/types.d.ts#GeoPlacesInputSchema
+### .#GeoPlacesInputSchema
 export declare const GeoPlacesInputSchema: z.ZodType<GeoPlacesInput>;
 
-### dist/types.d.ts#GeoPlacesOutput
+### .#GeoPlacesOutput
 export interface GeoPlacesOutput {
     places: GeoPlaceOutput[];
     skipped: {
@@ -1870,17 +929,33 @@ export interface GeoPlacesOutput {
     attribution: string;
 }
 
-### dist/types.d.ts#GeoPlacesOutputSchema
+### .#GeoPlacesOutputSchema
 export declare const GeoPlacesOutputSchema: z.ZodType<GeoPlacesOutput>;
 
-### dist/types.d.ts#GeoSnapOutput
+### .#GeoProceduresOptions
+export interface GeoProceduresOptions {
+    readonly fetch?: GeoFetch | undefined;
+    readonly pace?: Pace | undefined;
+}
+
+### .#GeoRequest
+export interface GeoRequest {
+    readonly source: string;
+    readonly what: string;
+    readonly exchange: Exchange;
+    readonly timeoutMs: number;
+    readonly attempts?: number | undefined;
+    readonly readOnlyPost?: boolean | undefined;
+}
+
+### .#GeoSnapOutput
 export interface GeoSnapOutput {
     point: Point;
     meters: number;
     road: string;
 }
 
-### dist/types.d.ts#GeoSoilAtPointInput
+### .#GeoSoilAtPointInput
 export interface GeoSoilAtPointInput {
     lat: number;
     lon: number;
@@ -1888,19 +963,19 @@ export interface GeoSoilAtPointInput {
     timeoutMs?: number | undefined;
 }
 
-### dist/types.d.ts#GeoSoilAtPointInputSchema
+### .#GeoSoilAtPointInputSchema
 export declare const GeoSoilAtPointInputSchema: z.ZodType<GeoSoilAtPointInput>;
 
-### dist/types.d.ts#GeoSoilAtPointOutput
+### .#GeoSoilAtPointOutput
 export interface GeoSoilAtPointOutput {
     components: SoilComponent[];
     attribution: string;
 }
 
-### dist/types.d.ts#GeoSoilAtPointOutputSchema
+### .#GeoSoilAtPointOutputSchema
 export declare const GeoSoilAtPointOutputSchema: z.ZodType<GeoSoilAtPointOutput>;
 
-### dist/types.d.ts#GeoSolarAtPointInput
+### .#GeoSolarAtPointInput
 export interface GeoSolarAtPointInput {
     lat: number;
     lon: number;
@@ -1911,24 +986,24 @@ export interface GeoSolarAtPointInput {
     timeoutMs?: number | undefined;
 }
 
-### dist/types.d.ts#GeoSolarAtPointInputSchema
+### .#GeoSolarAtPointInputSchema
 export declare const GeoSolarAtPointInputSchema: z.ZodType<GeoSolarAtPointInput>;
 
-### dist/types.d.ts#GeoSolarAtPointOutput
+### .#GeoSolarAtPointOutput
 export interface GeoSolarAtPointOutput extends SolarRadiation {
     attribution: string;
 }
 
-### dist/types.d.ts#GeoSolarAtPointOutputSchema
+### .#GeoSolarAtPointOutputSchema
 export declare const GeoSolarAtPointOutputSchema: z.ZodType<GeoSolarAtPointOutput>;
 
-### dist/types.d.ts#GeoTableInput
+### .#GeoTableInput
 export type GeoTableInput = GeoOsrmInput;
 
-### dist/types.d.ts#GeoTableInputSchema
+### .#GeoTableInputSchema
 export declare const GeoTableInputSchema: z.ZodType<GeoTableInput>;
 
-### dist/types.d.ts#GeoTableOutput
+### .#GeoTableOutput
 export interface GeoTableOutput {
     seconds: (number | null)[][];
     meters: (number | null)[][];
@@ -1936,19 +1011,19 @@ export interface GeoTableOutput {
     attribution: string;
 }
 
-### dist/types.d.ts#GeoTableOutputSchema
+### .#GeoTableOutputSchema
 export declare const GeoTableOutputSchema: z.ZodType<GeoTableOutput>;
 
-### dist/types.d.ts#GeoTripInput
+### .#GeoTripInput
 export interface GeoTripInput extends GeoOsrmInput {
     roundtrip?: boolean | undefined;
     fixedEnd?: boolean | undefined;
 }
 
-### dist/types.d.ts#GeoTripInputSchema
+### .#GeoTripInputSchema
 export declare const GeoTripInputSchema: z.ZodType<GeoTripInput>;
 
-### dist/types.d.ts#GeoTripOutput
+### .#GeoTripOutput
 export interface GeoTripOutput {
     order: number[];
     legs: {
@@ -1963,10 +1038,10 @@ export interface GeoTripOutput {
     attribution: string;
 }
 
-### dist/types.d.ts#GeoTripOutputSchema
+### .#GeoTripOutputSchema
 export declare const GeoTripOutputSchema: z.ZodType<GeoTripOutput>;
 
-### dist/types.d.ts#GeoWeatherAlertsInput
+### .#GeoWeatherAlertsInput
 export interface GeoWeatherAlertsInput {
     lat: number;
     lon: number;
@@ -1974,43 +1049,968 @@ export interface GeoWeatherAlertsInput {
     timeoutMs?: number | undefined;
 }
 
-### dist/types.d.ts#GeoWeatherAlertsInputSchema
+### .#GeoWeatherAlertsInputSchema
 export declare const GeoWeatherAlertsInputSchema: z.ZodType<GeoWeatherAlertsInput>;
 
-### dist/types.d.ts#GeoWeatherAlertsOutput
+### .#GeoWeatherAlertsOutput
 export interface GeoWeatherAlertsOutput {
     alerts: WeatherAlert[];
     updated?: string | undefined;
     attribution: string;
 }
 
-### dist/types.d.ts#GeoWeatherAlertsOutputSchema
+### .#GeoWeatherAlertsOutputSchema
 export declare const GeoWeatherAlertsOutputSchema: z.ZodType<GeoWeatherAlertsOutput>;
 
-### dist/zcta.d.ts#FIRST_ZCTA_GAZETTEER_YEAR
-export declare const FIRST_ZCTA_GAZETTEER_YEAR = 2012;
+### .#GeocodeResult
+export interface GeocodeResult extends Point {
+    readonly displayName: string;
+}
 
-### dist/zcta.d.ts#ZCTA_GAZETTEER_ATTRIBUTION
+### .#GeohashCell
+export type GeohashCell = GeoGeohashCell;
+
+### .#HazardFeedError
+export declare class HazardFeedError extends Error {
+    readonly name = "HazardFeedError";
+    readonly kind: ApiFailureKind;
+    readonly status: number;
+    constructor(source: string, kind: ApiFailureKind, status: number, reason: string);
+}
+
+### .#IPAWS_ARCHIVE_OPERATION
+export declare const IPAWS_ARCHIVE_OPERATION: ApiOperation;
+
+### .#IPAWS_ATTRIBUTION
+export declare const IPAWS_ATTRIBUTION = "FEMA, OpenFEMA dataset IPAWS Archived Alerts (fema.gov)";
+
+### .#ISLAND_AREAS
+export declare const ISLAND_AREAS: readonly IslandArea[];
+
+### .#ISLAND_COUNT_YEAR
+export declare const ISLAND_COUNT_YEAR = 2020;
+
+### .#ImageInterpolation
+export type ImageInterpolation = "nearest" | "bilinear";
+
+### .#ImagePoint
+export interface ImagePoint {
+    readonly lon: number;
+    readonly lat: number;
+}
+
+### .#ImageSample
+export interface ImageSample {
+    readonly lon: number;
+    readonly lat: number;
+    readonly value: number | null;
+    readonly resolution: number | null;
+}
+
+### .#ImageSamplesOptions
+export interface ImageSamplesOptions {
+    readonly serviceUrl?: string;
+    readonly interpolation?: ImageInterpolation;
+    readonly method?: "GET" | "POST";
+}
+
+### .#IslandArea
+export type IslandArea = "american-samoa" | "guam" | "northern-mariana-islands" | "virgin-islands";
+
+### .#LocateAddressInput
+export interface LocateAddressInput {
+    readonly address: StreetAddress;
+    readonly addresses: readonly MapFeature[];
+    readonly streets?: readonly MapFeature[] | undefined;
+    readonly words?: StreetWords | undefined;
+    readonly area?: AddressArea | undefined;
+}
+
+### .#MAX_GEOHASH_PRECISION
+export declare const MAX_GEOHASH_PRECISION: typeof GEO_MAX_GEOHASH_PRECISION;
+
+### .#MAX_PLACES_RADIUS_KM
+export declare const MAX_PLACES_RADIUS_KM = 50;
+
+### .#MAX_URL_LENGTH
+export declare const MAX_URL_LENGTH = 8000;
+
+### .#MapDataContext
+export interface MapDataContext {
+    readonly fetch: GeoFetch;
+    readonly pace: Pace;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### .#MapFeature
+export interface MapFeature {
+    readonly id?: string | number | undefined;
+    readonly geometry?: unknown;
+    readonly properties: Readonly<Record<string, unknown>> | null;
+}
+
+### .#NOMINATIM_URL
+export declare const NOMINATIM_URL = "https://nominatim.openstreetmap.org";
+
+### .#NWS_ALERTS_OPERATION
+export declare const NWS_ALERTS_OPERATION: ApiOperation;
+
+### .#NWS_ATTRIBUTION
+export declare const NWS_ATTRIBUTION = "National Weather Service (weather.gov)";
+
+### .#NoUgcPeople
+export interface NoUgcPeople {
+    readonly read: false;
+    readonly ugc: string;
+    readonly missing: readonly string[];
+}
+
+### .#NoZonePeople
+export interface NoZonePeople {
+    readonly read: false;
+    readonly zone: string;
+    readonly missing: readonly string[];
+}
+
+### .#NominatimSearchOptions
+export interface NominatimSearchOptions {
+    readonly countryCodes?: string | undefined;
+    readonly baseUrl?: string | undefined;
+}
+
+### .#OGC_RESERVED_PARAMS
+export declare const OGC_RESERVED_PARAMS: readonly string[];
+
+### .#OSM_AREA_RULES
+export declare const OSM_AREA_RULES: Readonly<Record<string, "all" | {
+    readonly only: readonly string[];
+} | {
+    readonly except: readonly string[];
+}>>;
+
+### .#OSM_ATTRIBUTION
+export declare const OSM_ATTRIBUTION = "\u00A9 OpenStreetMap contributors, ODbL 1.0";
+
+### .#OSRM_ATTRIBUTION
+export declare const OSRM_ATTRIBUTION = "Routes \u00A9 OpenStreetMap contributors (ODbL), OSRM";
+
+### .#OSRM_MAX_TABLE_POINTS
+export declare const OSRM_MAX_TABLE_POINTS = 100;
+
+### .#OSRM_MAX_TRIP_POINTS
+export declare const OSRM_MAX_TRIP_POINTS = 100;
+
+### .#OSRM_URL
+export declare const OSRM_URL = "https://router.project-osrm.org";
+
+### .#OVERPASS_URL
+export declare const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+
+### .#OgcFeature
+export type OgcFeature = ArcgisFeature;
+
+### .#OgcFilterLang
+export type OgcFilterLang = "cql2-text" | "cql2-json";
+
+### .#OgcItemsQuery
+export interface OgcItemsQuery {
+    readonly itemsUrl: string;
+    readonly bbox?: BBox | undefined;
+    readonly params?: Readonly<Record<string, string>> | undefined;
+    readonly filter?: string | undefined;
+    readonly filterLang?: OgcFilterLang | undefined;
+    readonly datetime?: string | undefined;
+    readonly properties?: readonly string[] | undefined;
+    readonly limit: number;
+    readonly offset?: number | undefined;
+}
+
+### .#OgcPage
+export type OgcPage = {
+    readonly features: readonly OgcFeature[];
+    readonly next: string | null;
+    readonly more: boolean;
+    readonly numberMatched?: number | undefined;
+    readonly numberReturned?: number | undefined;
+};
+
+### .#OsmFeature
+export type OsmFeature = {
+    readonly type: "Feature";
+    readonly id: string;
+    readonly geometry: Geometry;
+    readonly properties: Readonly<Record<string, string>>;
+};
+
+### .#OsmFeatures
+export type OsmFeatures = {
+    readonly collection: {
+        readonly type: "FeatureCollection";
+        readonly features: readonly OsmFeature[];
+    };
+    readonly skipped: readonly SkippedElement[];
+    readonly dataAt?: string | undefined;
+    readonly attribution: string;
+};
+
+### .#OsmFeaturesOptions
+export interface OsmFeaturesOptions {
+    readonly isArea?: ((tags: Readonly<Record<string, string>>) => boolean) | undefined;
+}
+
+### .#OsmKind
+export type OsmKind = "node" | "way" | "relation";
+
+### .#OsmSelector
+export interface OsmSelector {
+    readonly key: string;
+    readonly values?: readonly string[] | undefined;
+    readonly kinds?: readonly OsmKind[] | undefined;
+}
+
+### .#OsrmLeg
+export interface OsrmLeg {
+    readonly from: number;
+    readonly to: number;
+    readonly seconds: number;
+    readonly meters: number;
+}
+
+### .#OsrmProfile
+export type OsrmProfile = "driving" | "walking" | "cycling";
+
+### .#OsrmRequestOptions
+export interface OsrmRequestOptions {
+    readonly userAgent: string;
+    readonly baseUrl?: string | undefined;
+    readonly profile?: OsrmProfile | undefined;
+}
+
+### .#OsrmRouteOptions
+export interface OsrmRouteOptions {
+    readonly baseUrl?: string | undefined;
+    readonly line?: RouteLine | undefined;
+}
+
+### .#OsrmSnap
+export interface OsrmSnap {
+    readonly point: Point;
+    readonly meters: number;
+    readonly road: string;
+}
+
+### .#OsrmTable
+export interface OsrmTable {
+    readonly seconds: readonly (readonly (number | null)[])[];
+    readonly meters: readonly (readonly (number | null)[])[];
+    readonly snapped: readonly OsrmSnap[];
+}
+
+### .#OsrmTrip
+export interface OsrmTrip {
+    readonly order: readonly number[];
+    readonly legs: readonly OsrmLeg[];
+    readonly seconds: number;
+    readonly meters: number;
+    readonly snapped: readonly OsrmSnap[];
+}
+
+### .#OsrmTripEnds
+export interface OsrmTripEnds {
+    readonly roundtrip?: boolean | undefined;
+    readonly fixedEnd?: boolean | undefined;
+}
+
+### .#PLACE_KIND_KEYS
+export declare const PLACE_KIND_KEYS: readonly string[];
+
+### .#POPULATION_SOURCES
+export declare const POPULATION_SOURCES: Readonly<Record<PopulationSourceId, PopulationSource>>;
+
+### .#PVGIS_API_URL
+export declare const PVGIS_API_URL = "https://re.jrc.ec.europa.eu/api";
+
+### .#PVGIS_ATTRIBUTION
+export declare const PVGIS_ATTRIBUTION: string;
+
+### .#PVGIS_DATABASES
+export declare const PVGIS_DATABASES: readonly PvgisDatabase[];
+
+### .#PVGIS_DEFAULT_DATABASE
+export declare const PVGIS_DEFAULT_DATABASE: PvgisDatabase;
+
+### .#PVGIS_DEFAULT_VERSION
+export declare const PVGIS_DEFAULT_VERSION: PvgisVersion;
+
+### .#PVGIS_HOST
+export declare const PVGIS_HOST = "re.jrc.ec.europa.eu";
+
+### .#PVGIS_VERSIONS
+export declare const PVGIS_VERSIONS: readonly PvgisVersion[];
+
+### .#ParseStreetAddressOptions
+export interface ParseStreetAddressOptions {
+    readonly order?: "number-first" | "number-last" | undefined;
+    readonly numberWords?: boolean | undefined;
+}
+
+### .#Pixel
+export interface Pixel {
+    readonly x: number;
+    readonly y: number;
+}
+
+### .#Place
+export interface Place {
+    readonly id: string;
+    readonly name?: string | undefined;
+    readonly brand?: string | undefined;
+    readonly kind?: string | undefined;
+    readonly point: Point;
+    readonly km: number;
+    readonly address: PlaceAddress;
+    readonly openingHours?: string | undefined;
+    readonly phone?: string | undefined;
+    readonly website?: string | undefined;
+    readonly tags: Readonly<Record<string, string>>;
+}
+
+### .#PlaceAddress
+export interface PlaceAddress {
+    readonly housenumber?: string | undefined;
+    readonly street?: string | undefined;
+    readonly city?: string | undefined;
+    readonly state?: string | undefined;
+    readonly postcode?: string | undefined;
+    readonly text: string;
+}
+
+### .#Places
+export interface Places {
+    readonly places: readonly Place[];
+    readonly skipped: readonly SkippedElement[];
+    readonly truncated: boolean;
+    readonly dataAt?: string | undefined;
+    readonly attribution: string;
+}
+
+### .#Point
+export interface Point {
+    readonly lat: number;
+    readonly lon: number;
+}
+
+### .#PopulationSource
+export interface PopulationSource {
+    readonly id: string;
+    readonly title: string;
+    readonly url: string;
+    readonly by: string;
+    readonly license: "us-public-domain";
+    readonly terms: string;
+}
+
+### .#PopulationSourceId
+export type PopulationSourceId = "census.pep-county" | "census.pep-town" | "census.pep-pr" | "census.ct-crosswalk" | "census.island-areas-2020" | "nws.zone-county";
+
+### .#PvgisDatabase
+export type PvgisDatabase = "PVGIS-NSRDB" | "PVGIS-ERA5" | "PVGIS-SARAH3";
+
+### .#PvgisVersion
+export type PvgisVersion = "5.2" | "5.3";
+
+### .#RouteLine
+export type RouteLine = "full" | "simplified";
+
+### .#RouteResult
+export interface RouteResult {
+    readonly km: number;
+    readonly minutes: number;
+    readonly line?: readonly Point[];
+}
+
+### .#SEPTIC_RULE
+export declare const SEPTIC_RULE = "ENG - Septic Tank Absorption Fields";
+
+### .#SOIL_DATA_ACCESS_HOST
+export declare const SOIL_DATA_ACCESS_HOST = "sdmdataaccess.sc.egov.usda.gov";
+
+### .#SOIL_DATA_ACCESS_URL
+export declare const SOIL_DATA_ACCESS_URL = "https://sdmdataaccess.sc.egov.usda.gov/Tabular/post.rest";
+
+### .#SSURGO_ATTRIBUTION
+export declare const SSURGO_ATTRIBUTION = "Soil Survey Staff, Natural Resources Conservation Service, USDA. Soil Survey Geographic (SSURGO) Database.";
+
+### .#STREET_WORDS
+export declare const STREET_WORDS: StreetWords;
+
+### .#SkippedElement
+export type SkippedElement = {
+    readonly id: string;
+    readonly reason: string;
+};
+
+### .#SoilComponent
+export interface SoilComponent {
+    readonly mukey: string;
+    readonly mapUnit: string;
+    readonly component: string;
+    readonly percent: number | null;
+    readonly septic: SoilRatingClass | null;
+    readonly septicValue: number | null;
+    readonly slope: {
+        readonly low: number | null;
+        readonly representative: number | null;
+        readonly high: number | null;
+    };
+    readonly drainage: string | null;
+    readonly hydric: string | null;
+}
+
+### .#SoilRatingClass
+export type SoilRatingClass = "Not limited" | "Somewhat limited" | "Very limited";
+
+### .#SolarMonthMean
+export interface SolarMonthMean {
+    readonly month: number;
+    readonly horizontal: number;
+    readonly optimal: number;
+    readonly plane: number | null;
+}
+
+### .#SolarMonthRow
+export interface SolarMonthRow {
+    readonly year: number;
+    readonly month: number;
+    readonly horizontal: number;
+    readonly optimal: number;
+    readonly plane: number | null;
+}
+
+### .#SolarOptions
+export interface SolarOptions {
+    readonly version?: PvgisVersion | undefined;
+    readonly database?: PvgisDatabase | undefined;
+    readonly angle?: number | undefined;
+}
+
+### .#SolarRadiation
+export interface SolarRadiation {
+    readonly database: string;
+    readonly years: {
+        readonly first: number;
+        readonly last: number;
+    };
+    readonly optimalAngle: number | null;
+    readonly planeAngle: number | null;
+    readonly rows: SolarMonthRow[];
+    readonly means: SolarMonthMean[];
+    readonly yearly: {
+        readonly horizontal: number;
+        readonly optimal: number;
+        readonly plane: number | null;
+    };
+}
+
+### .#StreetAddress
+export interface StreetAddress {
+    readonly number: string;
+    readonly street: string;
+}
+
+### .#StreetWords
+export type StreetWords = Readonly<Record<string, readonly string[]>>;
+
+### .#TILE_SIZE
+export declare const TILE_SIZE = 256;
+
+### .#TRANSIENT_STATUSES
+export declare const TRANSIENT_STATUSES: ReadonlySet<number>;
+
+### .#TownPeople
+export interface TownPeople {
+    readonly county: string;
+    readonly town: string;
+    readonly name: string;
+    readonly state: string;
+    readonly people: number;
+    readonly year: number;
+}
+
+### .#TownQuery
+export interface TownQuery {
+    readonly name?: string | undefined;
+    readonly postcode?: string | undefined;
+}
+
+### .#USGS_ATTRIBUTION
+export declare const USGS_ATTRIBUTION = "U.S. Geological Survey (earthquake.usgs.gov)";
+
+### .#USGS_EARTHQUAKES_OPERATION
+export declare const USGS_EARTHQUAKES_OPERATION: ApiOperation;
+
+### .#UgcPeople
+export interface UgcPeople {
+    readonly read: true;
+    readonly ugc: string;
+    readonly low: number;
+    readonly value: number;
+    readonly high: number;
+    readonly year: number;
+    readonly method: "county" | "equal-split";
+    readonly sources: readonly PopulationSourceId[];
+}
+
+### .#ViewTile
+export interface ViewTile {
+    readonly x: number;
+    readonly y: number;
+    readonly left: number;
+    readonly top: number;
+}
+
+### .#WeatherAlert
+export interface WeatherAlert {
+    id: string;
+    event: string;
+    severity: string;
+    urgency: string;
+    certainty: string;
+    area: string;
+    status?: string | undefined;
+    messageType?: string | undefined;
+    headline?: string | undefined;
+    description?: string | undefined;
+    instruction?: string | undefined;
+    sent?: string | undefined;
+    effective?: string | undefined;
+    onset?: string | undefined;
+    expires?: string | undefined;
+    ends?: string | undefined;
+    sender?: string | undefined;
+}
+
+### .#ZCTA_GAZETTEER_ATTRIBUTION
 export declare const ZCTA_GAZETTEER_ATTRIBUTION = "U.S. Census Bureau, Gazetteer Files (public domain).";
 
-### dist/zcta.d.ts#ZctaCenter
+### .#ZONE_COUNTY_FILE
+export declare const ZONE_COUNTY_FILE = "bp16ap26";
+
+### .#ZctaCenter
 export interface ZctaCenter {
     readonly zcta: string;
     readonly point: LatLon;
     readonly landM2: number;
 }
 
-### dist/zcta.d.ts#parseZctaGazetteer
+### .#ZoneCounty
+export interface ZoneCounty {
+    readonly zone: string;
+    readonly name: string;
+    readonly office: string;
+    readonly county: string;
+    readonly fips: string;
+    readonly source: "nws.zone-county";
+}
+
+### .#ZoneCountyPart
+export interface ZoneCountyPart {
+    readonly fips: string;
+    readonly zones: number;
+    readonly people: number;
+}
+
+### .#ZonePeople
+export interface ZonePeople {
+    readonly read: true;
+    readonly zone: string;
+    readonly low: number;
+    readonly value: number;
+    readonly high: number;
+    readonly year: number;
+    readonly counties: readonly ZoneCountyPart[];
+    readonly method: "equal-split";
+    readonly sources: readonly PopulationSourceId[];
+}
+
+### .#answerJson
+export declare function answerJson(reply: Reply, source: string): unknown;
+
+### .#arcgisExchange
+export declare function arcgisExchange(query: ArcgisQuery): Exchange;
+
+### .#arcgisPage
+export declare function arcgisPage(answer: unknown): ArcgisPage;
+
+### .#bboxParts
+export declare function bboxParts(box: BBox): BBox[];
+
+### .#censusAddressExchange
+export declare function censusAddressExchange(address: CensusAddress, userAgent: string, benchmark?: string, baseUrl?: string): Exchange;
+
+### .#censusMatches
+export declare function censusMatches(answer: unknown): CensusMatch[];
+
+### .#censusMatchesInZip
+export declare function censusMatchesInZip(matches: readonly CensusMatch[], zip: string): CensusMatch[];
+
+### .#countyEstimatesUrl
+export declare function countyEstimatesUrl(vintage: number): string;
+
+### .#createGeoModule
+export declare function createGeoModule(options?: GeoProceduresOptions): ProcedureModule;
+
+### .#createGeoPace
+export declare function createGeoPace(clock?: Clock): Pace;
+
+### .#createGeoProcedures
+export declare function createGeoProcedures(options?: GeoProceduresOptions): AnyProcedure[];
+
+### .#decodeGeohash
+export declare const decodeGeohash: (hash: string) => GeohashCell;
+
+### .#drivingRoute
+export declare function drivingRoute(from: Point, to: Point, options: {
+    baseUrl?: string | undefined;
+    timeoutMs: number;
+    signal?: AbortSignal | undefined;
+    fetch?: FetchJson | undefined;
+    line?: RouteLine | undefined;
+}): Promise<RouteResult>;
+
+### .#fetchLikeOf
+export declare function fetchLikeOf(fetch: GeoFetch, readOnlyPost?: boolean): FetchLike;
+
+### .#fitZoom
+export declare const fitZoom: (points: ReadonlyArray<{
+    readonly lat: number;
+    readonly lon: number;
+}>, width: number, height: number, options?: FitZoomOptions) => number;
+
+### .#geoAddressPointProcedure
+export declare const geoAddressPointProcedure: AnyProcedure;
+
+### .#geoArcgisFeaturesProcedure
+export declare const geoArcgisFeaturesProcedure: AnyProcedure;
+
+### .#geoArchivedAlertsProcedure
+export declare const geoArchivedAlertsProcedure: AnyProcedure;
+
+### .#geoDistanceProcedure
+export declare const geoDistanceProcedure: AnyProcedure;
+
+### .#geoEarthquakesProcedure
+export declare const geoEarthquakesProcedure: AnyProcedure;
+
+### .#geoGeocodeProcedure
+export declare const geoGeocodeProcedure: AnyProcedure;
+
+### .#geoGeohashProcedure
+export declare const geoGeohashProcedure: AnyProcedure;
+
+### .#geoHomeProcedures
+export declare const geoHomeProcedures: readonly AnyProcedure[];
+
+### .#geoLineReferenceProcedure
+export declare const geoLineReferenceProcedure: AnyProcedure;
+
+### .#geoModule
+export declare const geoModule: ProcedureModule;
+
+### .#geoOgcFeaturesProcedure
+export declare const geoOgcFeaturesProcedure: AnyProcedure;
+
+### .#geoOsmFeaturesProcedure
+export declare const geoOsmFeaturesProcedure: AnyProcedure;
+
+### .#geoPace
+export declare function geoPace(): Pace;
+
+### .#geoParseGeoJsonProcedure
+export declare const geoParseGeoJsonProcedure: AnyProcedure;
+
+### .#geoParseGeometryProcedure
+export declare const geoParseGeometryProcedure: AnyProcedure;
+
+### .#geoParseLatLonProcedure
+export declare const geoParseLatLonProcedure: AnyProcedure;
+
+### .#geoPlacesProcedure
+export declare const geoPlacesProcedure: AnyProcedure;
+
+### .#geoProcedures
+export declare const geoProcedures: AnyProcedure[];
+
+### .#geoRouteProcedure
+export declare const geoRouteProcedure: AnyProcedure;
+
+### .#geoSend
+export declare function geoSend(context: MapDataContext, request: GeoRequest): Promise<Reply>;
+
+### .#geoSoilAtPointProcedure
+export declare const geoSoilAtPointProcedure: AnyProcedure;
+
+### .#geoSolarAtPointProcedure
+export declare const geoSolarAtPointProcedure: AnyProcedure;
+
+### .#geoTableProcedure
+export declare const geoTableProcedure: AnyProcedure;
+
+### .#geoTransport
+export declare function geoTransport(fetch: GeoFetch, timeoutMs: number, readOnlyPost?: boolean): Transport;
+
+### .#geoTripProcedure
+export declare const geoTripProcedure: AnyProcedure;
+
+### .#geoWeatherAlertsProcedure
+export declare const geoWeatherAlertsProcedure: AnyProcedure;
+
+### .#geocode
+export declare function geocode(query: string, options: {
+    userAgent: string;
+    countryCodes?: string | undefined;
+    baseUrl?: string | undefined;
+    timeoutMs: number;
+    signal?: AbortSignal | undefined;
+    fetch?: FetchJson | undefined;
+}): Promise<GeocodeResult | undefined>;
+
+### .#geohash
+export declare const geohash: (point: Point, precision?: number) => string;
+
+### .#getJson
+export declare function getJson(url: string, options: {
+    timeoutMs: number;
+    signal?: AbortSignal | undefined;
+    headers?: Record<string, string>;
+    fetch?: FetchJson | undefined;
+}, service: string): Promise<unknown>;
+
+### .#greatCircleKm
+export declare const greatCircleKm: (a: Point, b: Point) => number;
+
+### .#houseNumbers
+export declare function houseNumbers(value: string): string[];
+
+### .#imageSamples
+export declare function imageSamples(answer: unknown, points: readonly ImagePoint[]): ImageSample[];
+
+### .#imageSamplesExchange
+export declare function imageSamplesExchange(points: readonly ImagePoint[], userAgent: string, options?: ImageSamplesOptions): Exchange;
+
+### .#isArcgisImageUrl
+export declare function isArcgisImageUrl(url: string): boolean;
+
+### .#isArcgisLayerUrl
+export declare function isArcgisLayerUrl(url: string): boolean;
+
+### .#isOgcItemsUrl
+export declare function isOgcItemsUrl(url: string): boolean;
+
+### .#isOsmArea
+export declare function isOsmArea(tags: Readonly<Record<string, string>>): boolean;
+
+### .#islandAreaCountsUrl
+export declare function islandAreaCountsUrl(area: IslandArea): string;
+
+### .#joinRings
+export declare function joinRings(lines: readonly (readonly Position[])[]): {
+    rings: Position[][];
+    open: number;
+};
+
+### .#locateAddress
+export declare function locateAddress(input: LocateAddressInput): AddressPoint;
+
+### .#nominatimFirst
+export declare function nominatimFirst(rows: unknown, query: string): GeocodeResult | undefined;
+
+### .#nominatimSearchUrl
+export declare function nominatimSearchUrl(query: string, options?: NominatimSearchOptions): string;
+
+### .#normalizeStreet
+export declare function normalizeStreet(name: string, words?: StreetWords): string;
+
+### .#ogcExchange
+export declare function ogcExchange(url: string, userAgent: string): Exchange;
+
+### .#ogcItemsUrl
+export declare function ogcItemsUrl(query: OgcItemsQuery): string;
+
+### .#ogcPage
+export declare function ogcPage(answer: unknown, pageUrl?: string): OgcPage;
+
+### .#oldCountyPeople
+export declare function oldCountyPeople(crosswalk: readonly CountyChange[], towns: readonly TownPeople[]): CountyPeople[];
+
+### .#osmFeatures
+export declare function osmFeatures(answer: unknown, options?: OsmFeaturesOptions): OsmFeatures;
+
+### .#osmPlaces
+export declare function osmPlaces(features: OsmFeatures, center: Point, radiusKm: number, limit?: number): Places;
+
+### .#osrmAnswer
+export declare function osrmAnswer(reply: Reply): Record<string, unknown>;
+
+### .#osrmRouteResult
+export declare function osrmRouteResult(body: unknown, line?: RouteLine): RouteResult;
+
+### .#osrmRouteUrl
+export declare function osrmRouteUrl(from: Point, to: Point, options?: OsrmRouteOptions): string;
+
+### .#osrmTable
+export declare function osrmTable(reply: Reply, count: number): OsrmTable;
+
+### .#osrmTableExchange
+export declare function osrmTableExchange(points: readonly Point[], options: OsrmRequestOptions): Exchange;
+
+### .#osrmTrip
+export declare function osrmTrip(reply: Reply, count: number, roundtrip: boolean): OsrmTrip;
+
+### .#osrmTripExchange
+export declare function osrmTripExchange(points: readonly Point[], options: OsrmRequestOptions & OsrmTripEnds): Exchange;
+
+### .#overpassExchange
+export declare function overpassExchange(query: string, userAgent: string, baseUrl?: string): Exchange;
+
+### .#overpassQuery
+export declare function overpassQuery(box: BBox, selectors: readonly OsmSelector[], timeoutSeconds?: number): string;
+
+### .#parseCountyChange
+export declare function parseCountyChange(text: string): CountyChange[];
+
+### .#parseCountyEstimates
+export declare function parseCountyEstimates(text: string, year?: number): CountyPeople[];
+
+### .#parseIslandAreaCounts
+export declare function parseIslandAreaCounts(text: string, area: IslandArea): CountyPeople[];
+
+### .#parsePuertoRicoEstimates
+export declare function parsePuertoRicoEstimates(text: string, year?: number): CountyPeople[];
+
+### .#parseStreetAddress
+export declare function parseStreetAddress(text: string, options?: ParseStreetAddressOptions): StreetAddress | undefined;
+
+### .#parseTownEstimates
+export declare function parseTownEstimates(text: string, year?: number): TownPeople[];
+
+### .#parseZctaGazetteer
 export declare function parseZctaGazetteer(text: string): ZctaCenter[];
 
-### dist/zcta.d.ts#zctaGazetteerUrl
+### .#parseZoneCounty
+export declare function parseZoneCounty(text: string): ZoneCounty[];
+
+### .#placesBox
+export declare function placesBox(center: Point, radiusKm: number): BBox;
+
+### .#project
+export declare const project: (lat: number, lon: number, zoom: number) => Pixel;
+
+### .#puertoRicoEstimatesUrl
+export declare function puertoRicoEstimatesUrl(vintage: number): string;
+
+### .#pvgisHasDatabase
+export declare function pvgisHasDatabase(version: PvgisVersion, database: PvgisDatabase): boolean;
+
+### .#registerGeoProcedures
+export declare const registerGeoProcedures: PackageDefinition["register"];
+
+### .#soilComponents
+export declare function soilComponents(answer: unknown): SoilComponent[];
+
+### .#soilExchange
+export declare function soilExchange(lon: number, lat: number, userAgent: string, baseUrl?: string): Exchange;
+
+### .#soilQuery
+export declare function soilQuery(lon: number, lat: number): string;
+
+### .#solarExchange
+export declare function solarExchange(lat: number, lon: number, userAgent: string, options?: SolarOptions, baseUrl?: string): Exchange;
+
+### .#solarRadiation
+export declare function solarRadiation(answer: unknown, plane?: boolean): SolarRadiation;
+
+### .#tilesFor
+export declare const tilesFor: (topLeft: Pixel, width: number, height: number, zoom: number) => ViewTile[];
+
+### .#townBox
+export declare function townBox(boundaries: readonly MapFeature[], town: TownQuery): BBox | undefined;
+
+### .#townEstimatesUrl
+export declare function townEstimatesUrl(vintage: number, state: string): string;
+
+### .#ugcPeople
+export declare function ugcPeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, UgcPeople | NoUgcPeople>;
+
+### .#zctaGazetteerUrl
 export declare function zctaGazetteerUrl(year: number): string;
 
-### dist/zcta.d.ts#zctaIndex
+### .#zctaIndex
 export declare function zctaIndex(centers: readonly ZctaCenter[]): ReadonlyMap<string, ZctaCenter>;
 
-### dist/zcta.d.ts#zip5
+### .#zip5
 export declare function zip5(zip: string): string | undefined;
 
-### dist/zcta.d.ts#zipCenter
+### .#zipCenter
 export declare function zipCenter(zip: string, index: ReadonlyMap<string, ZctaCenter>): LatLon | undefined;
+
+### .#zoneCountyUrl
+export declare function zoneCountyUrl(file?: string): string;
+
+### .#zonePeople
+export declare function zonePeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, ZonePeople | NoZonePeople>;
+
+### ./tiles#CachedTileOptions
+export interface CachedTileOptions {
+    readonly dir: string;
+    readonly userAgent: string;
+    readonly source?: string | undefined;
+    readonly extension?: string | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly maxBytes?: number | undefined;
+    readonly fetch?: FetchBytes | undefined;
+}
+
+### ./tiles#FetchBytes
+export type FetchBytes = (url: string, init: {
+    headers: Record<string, string>;
+    signal: AbortSignal;
+}) => Promise<{
+    ok: boolean;
+    status: number;
+    arrayBuffer(): Promise<ArrayBuffer>;
+}>;
+
+### ./tiles#OSM_TILES
+export declare const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+### ./tiles#Tile
+export interface Tile {
+    readonly z: number;
+    readonly x: number;
+    readonly y: number;
+}
+
+### ./tiles#cachedTile
+export declare function cachedTile(tile: Tile, options: CachedTileOptions): Promise<Uint8Array>;
+
+### ./tiles#isTile
+export declare function isTile(tile: Tile, maxZoom?: number): boolean;
+
+### ./tiles#tileUrl
+export declare function tileUrl(template: string, tile: Tile): string;
+
+### .:geoAdmin1Manifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:geoFipsManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:geoManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:geoProjectionManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:geoShapefileManifest#manifest
+export declare const manifest: ExportsManifest;

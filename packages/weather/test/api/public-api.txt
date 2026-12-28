@@ -6,49 +6,40 @@
 
 ## . (dist/index.d.ts): names
 
-FetchForecast: dist/procedures.d.ts#FetchForecast
-Forecast: dist/weather.d.ts#Forecast
-ForecastDay: dist/weather.d.ts#ForecastDay
-ForecastHour: dist/weather.d.ts#ForecastHour
-OPEN_METEO_URL: dist/weather.d.ts#OPEN_METEO_URL
-Units: dist/weather.d.ts#Units
-WeatherCodeGroup: dist/weather.d.ts#WeatherCodeGroup
-WeatherProceduresOptions: dist/procedures.d.ts#WeatherProceduresOptions
-createWeatherModule: dist/module.d.ts#createWeatherModule
-createWeatherProcedures: dist/procedures.d.ts#createWeatherProcedures
-forecastUrl: dist/weather.d.ts#forecastUrl
-readForecast: dist/weather.d.ts#readForecast
-registerWeatherProcedures: dist/module.d.ts#registerWeatherProcedures
-weatherCodeGroup: dist/weather.d.ts#weatherCodeGroup
-weatherForecastProcedure: dist/procedures.d.ts#weatherForecastProcedure
-weatherModule: dist/module.d.ts#weatherModule
-weatherProcedures: dist/procedures.d.ts#weatherProcedures
+FetchForecast: .#FetchForecast
+Forecast: .#Forecast
+ForecastDay: .#ForecastDay
+ForecastHour: .#ForecastHour
+OPEN_METEO_URL: .#OPEN_METEO_URL
+Units: .#Units
+WeatherCodeGroup: .#WeatherCodeGroup
+WeatherProceduresOptions: .#WeatherProceduresOptions
+createWeatherModule: .#createWeatherModule
+createWeatherProcedures: .#createWeatherProcedures
+forecastUrl: .#forecastUrl
+readForecast: .#readForecast
+registerWeatherProcedures: .#registerWeatherProcedures
+weatherCodeGroup: .#weatherCodeGroup
+weatherForecastProcedure: .#weatherForecastProcedure
+weatherModule: .#weatherModule
+weatherProcedures: .#weatherProcedures
 
 ## ./module (dist/module.d.ts): names
 
-createWeatherModule: dist/module.d.ts#createWeatherModule
-default: dist/module.d.ts#weatherModule
-registerWeatherProcedures: dist/module.d.ts#registerWeatherProcedures
-weatherModule: dist/module.d.ts#weatherModule
+createWeatherModule: .#createWeatherModule
+default: .#weatherModule
+registerWeatherProcedures: .#registerWeatherProcedures
+weatherModule: .#weatherModule
 
 ## ./register (dist/register.d.ts): names
 
-createWeatherModule: dist/module.d.ts#createWeatherModule
-registerWeatherProcedures: dist/module.d.ts#registerWeatherProcedures
-weatherModule: dist/module.d.ts#weatherModule
+createWeatherModule: .#createWeatherModule
+registerWeatherProcedures: .#registerWeatherProcedures
+weatherModule: .#weatherModule
 
 ## Declarations
 
-### dist/module.d.ts#createWeatherModule
-export declare function createWeatherModule(options?: WeatherProceduresOptions): ProcedureModule;
-
-### dist/module.d.ts#registerWeatherProcedures
-export declare const registerWeatherProcedures: PackageDefinition["register"];
-
-### dist/module.d.ts#weatherModule
-export declare const weatherModule: ProcedureModule;
-
-### dist/procedures.d.ts#FetchForecast
+### .#FetchForecast
 export type FetchForecast = (url: string, init: {
     headers: Record<string, string>;
     signal: AbortSignal;
@@ -58,21 +49,7 @@ export type FetchForecast = (url: string, init: {
     json(): Promise<unknown>;
 }>;
 
-### dist/procedures.d.ts#WeatherProceduresOptions
-export interface WeatherProceduresOptions {
-    readonly fetch?: FetchForecast | undefined;
-}
-
-### dist/procedures.d.ts#createWeatherProcedures
-export declare function createWeatherProcedures(options?: WeatherProceduresOptions): AnyProcedure[];
-
-### dist/procedures.d.ts#weatherForecastProcedure
-export declare const weatherForecastProcedure: AnyProcedure;
-
-### dist/procedures.d.ts#weatherProcedures
-export declare const weatherProcedures: AnyProcedure[];
-
-### dist/weather.d.ts#Forecast
+### .#Forecast
 export interface Forecast {
     readonly timezone: string;
     readonly units: {
@@ -83,7 +60,7 @@ export interface Forecast {
     readonly hourly?: ForecastHour[] | undefined;
 }
 
-### dist/weather.d.ts#ForecastDay
+### .#ForecastDay
 export interface ForecastDay {
     readonly date: string;
     readonly temperatureMax: number | null;
@@ -93,7 +70,7 @@ export interface ForecastDay {
     readonly weatherCode: number | null;
 }
 
-### dist/weather.d.ts#ForecastHour
+### .#ForecastHour
 export interface ForecastHour {
     readonly time: string;
     readonly temperature: number | null;
@@ -101,16 +78,27 @@ export interface ForecastHour {
     readonly weatherCode: number | null;
 }
 
-### dist/weather.d.ts#OPEN_METEO_URL
+### .#OPEN_METEO_URL
 export declare const OPEN_METEO_URL = "https://api.open-meteo.com";
 
-### dist/weather.d.ts#Units
+### .#Units
 export type Units = "metric" | "imperial";
 
-### dist/weather.d.ts#WeatherCodeGroup
+### .#WeatherCodeGroup
 export type WeatherCodeGroup = "clear" | "mainly-clear" | "partly-cloudy" | "overcast" | "fog" | "drizzle" | "freezing-drizzle" | "rain" | "freezing-rain" | "snow" | "snow-grains" | "rain-showers" | "snow-showers" | "thunderstorm" | "thunderstorm-hail";
 
-### dist/weather.d.ts#forecastUrl
+### .#WeatherProceduresOptions
+export interface WeatherProceduresOptions {
+    readonly fetch?: FetchForecast | undefined;
+}
+
+### .#createWeatherModule
+export declare function createWeatherModule(options?: WeatherProceduresOptions): ProcedureModule;
+
+### .#createWeatherProcedures
+export declare function createWeatherProcedures(options?: WeatherProceduresOptions): AnyProcedure[];
+
+### .#forecastUrl
 export declare function forecastUrl(options: {
     lat: number;
     lon: number;
@@ -120,8 +108,20 @@ export declare function forecastUrl(options: {
     baseUrl?: string | undefined;
 }): string;
 
-### dist/weather.d.ts#readForecast
+### .#readForecast
 export declare function readForecast(body: unknown, hourly: boolean): Forecast;
 
-### dist/weather.d.ts#weatherCodeGroup
+### .#registerWeatherProcedures
+export declare const registerWeatherProcedures: PackageDefinition["register"];
+
+### .#weatherCodeGroup
 export declare function weatherCodeGroup(code: number | null | undefined): WeatherCodeGroup | undefined;
+
+### .#weatherForecastProcedure
+export declare const weatherForecastProcedure: AnyProcedure;
+
+### .#weatherModule
+export declare const weatherModule: ProcedureModule;
+
+### .#weatherProcedures
+export declare const weatherProcedures: AnyProcedure[];

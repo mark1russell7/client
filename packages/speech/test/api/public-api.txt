@@ -6,156 +6,121 @@
 
 ## . (dist/index.d.ts): names
 
-DEFAULT_MODEL: dist/procedures/speech/transcribe.d.ts#DEFAULT_MODEL
-DEFAULT_TIMEOUT_MS: dist/run.d.ts#DEFAULT_TIMEOUT_MS
-type FindModelOptions: dist/programs.d.ts#FindModelOptions
-type FindSpeechEngineOptions: dist/programs.d.ts#FindSpeechEngineOptions
-LANGUAGE_PATTERN: dist/engine.d.ts#LANGUAGE_PATTERN
-MODEL_FOLDER_ENV: dist/programs.d.ts#MODEL_FOLDER_ENV
-MODEL_NAME_PATTERN: dist/programs.d.ts#MODEL_NAME_PATTERN
-ParseWhisperOptions: dist/parse.d.ts#ParseWhisperOptions
-type SpeechEngineFiles: dist/programs.d.ts#SpeechEngineFiles
-type SpeechHostOptions: dist/run.d.ts#SpeechHostOptions
-SpeechModelMissingError: dist/programs.d.ts#SpeechModelMissingError
-type SpeechRunner: dist/run.d.ts#SpeechRunner
-SpeechTranscribeInput: dist/types.d.ts#SpeechTranscribeInput
-SpeechTranscribeInputSchema: dist/types.d.ts#SpeechTranscribeInputSchema
-SpeechTranscribeOutput: dist/types.d.ts#SpeechTranscribeOutput
-SpeechTranscribeOutputSchema: dist/types.d.ts#SpeechTranscribeOutputSchema
-type TranscribeResult: dist/run.d.ts#TranscribeResult
-type TranscribeRun: dist/run.d.ts#TranscribeRun
-type Transcript: dist/transcript.d.ts#Transcript
-type TranscriptSegment: dist/transcript.d.ts#TranscriptSegment
-WHISPER_CLI: dist/programs.d.ts#WHISPER_CLI
-WhisperOutputError: dist/parse.d.ts#WhisperOutputError
-type WhisperRun: dist/engine.d.ts#WhisperRun
-createSpeechModule: dist/module.d.ts#createSpeechModule
-createSpeechProcedures: dist/module.d.ts#createSpeechProcedures
-createSpeechRunner: dist/run.d.ts#createSpeechRunner
-findModel: dist/programs.d.ts#findModel
-findSpeechEngine: dist/programs.d.ts#findSpeechEngine
-isSpecialToken: dist/parse.d.ts#isSpecialToken
-mergeTracks: dist/transcript.d.ts#mergeTracks
-modelCandidates: dist/programs.d.ts#modelCandidates
-modelFileName: dist/programs.d.ts#modelFileName
-parseWhisperJson: dist/parse.d.ts#parseWhisperJson
-registerSpeechProcedures: dist/module.d.ts#registerSpeechProcedures
-requireModel: dist/programs.d.ts#requireModel
-speechModule: dist/module.d.ts#speechModule
-speechProcedures: dist/module.d.ts#speechProcedures
-speechTranscribe: dist/procedures/speech/transcribe.d.ts#speechTranscribe
-transcriptText: dist/transcript.d.ts#transcriptText
-whisperArgs: dist/engine.d.ts#whisperArgs
+DEFAULT_MODEL: .#DEFAULT_MODEL
+DEFAULT_TIMEOUT_MS: .#DEFAULT_TIMEOUT_MS
+type FindModelOptions: .#FindModelOptions
+type FindSpeechEngineOptions: .#FindSpeechEngineOptions
+LANGUAGE_PATTERN: .#LANGUAGE_PATTERN
+MODEL_FOLDER_ENV: .#MODEL_FOLDER_ENV
+MODEL_NAME_PATTERN: .#MODEL_NAME_PATTERN
+ParseWhisperOptions: .#ParseWhisperOptions
+type SpeechEngineFiles: .#SpeechEngineFiles
+type SpeechHostOptions: .#SpeechHostOptions
+SpeechModelMissingError: .#SpeechModelMissingError
+type SpeechRunner: .#SpeechRunner
+SpeechTranscribeInput: .#SpeechTranscribeInput
+SpeechTranscribeInputSchema: .#SpeechTranscribeInputSchema
+SpeechTranscribeOutput: .#SpeechTranscribeOutput
+SpeechTranscribeOutputSchema: .#SpeechTranscribeOutputSchema
+type TranscribeResult: .#TranscribeResult
+type TranscribeRun: .#TranscribeRun
+type Transcript: .#Transcript
+type TranscriptSegment: .#TranscriptSegment
+WHISPER_CLI: .#WHISPER_CLI
+WhisperOutputError: .#WhisperOutputError
+type WhisperRun: .#WhisperRun
+createSpeechModule: .#createSpeechModule
+createSpeechProcedures: .#createSpeechProcedures
+createSpeechRunner: .#createSpeechRunner
+findModel: .#findModel
+findSpeechEngine: .#findSpeechEngine
+isSpecialToken: .#isSpecialToken
+mergeTracks: .#mergeTracks
+modelCandidates: .#modelCandidates
+modelFileName: .#modelFileName
+parseWhisperJson: .#parseWhisperJson
+registerSpeechProcedures: .#registerSpeechProcedures
+requireModel: .#requireModel
+speechModule: .#speechModule
+speechProcedures: .#speechProcedures
+speechTranscribe: .#speechTranscribe
+transcriptText: .#transcriptText
+whisperArgs: .#whisperArgs
 
 ## ./module (dist/module.d.ts): names
 
-createSpeechModule: dist/module.d.ts#createSpeechModule
-createSpeechProcedures: dist/module.d.ts#createSpeechProcedures
-default: dist/module.d.ts#speechModule
-registerSpeechProcedures: dist/module.d.ts#registerSpeechProcedures
-speechModule: dist/module.d.ts#speechModule
-speechProcedures: dist/module.d.ts#speechProcedures
+createSpeechModule: .#createSpeechModule
+createSpeechProcedures: .#createSpeechProcedures
+default: .#speechModule
+registerSpeechProcedures: .#registerSpeechProcedures
+speechModule: .#speechModule
+speechProcedures: .#speechProcedures
 
 ## ./register (dist/register.d.ts): names
 
-createSpeechModule: dist/module.d.ts#createSpeechModule
-createSpeechProcedures: dist/module.d.ts#createSpeechProcedures
-registerSpeechProcedures: dist/module.d.ts#registerSpeechProcedures
-speechModule: dist/module.d.ts#speechModule
-speechProcedures: dist/module.d.ts#speechProcedures
+createSpeechModule: .#createSpeechModule
+createSpeechProcedures: .#createSpeechProcedures
+registerSpeechProcedures: .#registerSpeechProcedures
+speechModule: .#speechModule
+speechProcedures: .#speechProcedures
 
 ## ./parse (dist/parse.d.ts): names
 
-ParseWhisperOptions: dist/parse.d.ts#ParseWhisperOptions
-type Transcript: dist/transcript.d.ts#Transcript
-type TranscriptSegment: dist/transcript.d.ts#TranscriptSegment
-WhisperOutputError: dist/parse.d.ts#WhisperOutputError
-isSpecialToken: dist/parse.d.ts#isSpecialToken
-mergeTracks: dist/transcript.d.ts#mergeTracks
-parseWhisperJson: dist/parse.d.ts#parseWhisperJson
-transcriptText: dist/transcript.d.ts#transcriptText
+ParseWhisperOptions: .#ParseWhisperOptions
+type Transcript: .#Transcript
+type TranscriptSegment: .#TranscriptSegment
+WhisperOutputError: .#WhisperOutputError
+isSpecialToken: .#isSpecialToken
+mergeTracks: .#mergeTracks
+parseWhisperJson: .#parseWhisperJson
+transcriptText: .#transcriptText
 
 ## Declarations
 
-### dist/engine.d.ts#LANGUAGE_PATTERN
-export declare const LANGUAGE_PATTERN: RegExp;
-
-### dist/engine.d.ts#WhisperRun
-export interface WhisperRun {
-    readonly model: string;
-    readonly file: string;
-    readonly output: string;
-    readonly language?: string | undefined;
-    readonly threads?: number | undefined;
-    readonly prompt?: string | undefined;
-}
-
-### dist/engine.d.ts#whisperArgs
-export declare function whisperArgs(run: WhisperRun): string[];
-
-### dist/module.d.ts#createSpeechModule
-export declare function createSpeechModule(options?: SpeechHostOptions): ProcedureModule;
-
-### dist/module.d.ts#createSpeechProcedures
-export declare function createSpeechProcedures(options?: SpeechHostOptions): AnyProcedure[];
-
-### dist/module.d.ts#registerSpeechProcedures
-export declare const registerSpeechProcedures: PackageDefinition["register"];
-
-### dist/module.d.ts#speechModule
-export declare const speechModule: ProcedureModule;
-
-### dist/module.d.ts#speechProcedures
-export declare const speechProcedures: AnyProcedure[];
-
-### dist/parse.d.ts#ParseWhisperOptions
-export interface ParseWhisperOptions {
-    readonly speaker?: string | undefined;
-}
-
-### dist/parse.d.ts#WhisperOutputError
-export declare class WhisperOutputError extends Error {
-    readonly code: "WHISPER_OUTPUT";
-    readonly name: string;
-}
-
-### dist/parse.d.ts#isSpecialToken
-export declare function isSpecialToken(text: string): boolean;
-
-### dist/parse.d.ts#parseWhisperJson
-export declare function parseWhisperJson(text: string, options?: ParseWhisperOptions): Transcript;
-
-### dist/procedures/speech/transcribe.d.ts#DEFAULT_MODEL
+### .#DEFAULT_MODEL
 export declare const DEFAULT_MODEL = "base";
 
-### dist/procedures/speech/transcribe.d.ts#speechTranscribe
-export declare function speechTranscribe(input: SpeechTranscribeInput, ctx: Pick<ProcedureContext, "client">, runner?: SpeechRunner): Promise<SpeechTranscribeOutput>;
+### .#DEFAULT_TIMEOUT_MS
+export declare const DEFAULT_TIMEOUT_MS = 600000;
 
-### dist/programs.d.ts#FindModelOptions
+### .#FindModelOptions
 export interface FindModelOptions extends Pick<FindProgramOptions, "env" | "platform" | "exists"> {
     readonly modelFolders?: readonly string[] | undefined;
     readonly program?: string | undefined;
 }
 
-### dist/programs.d.ts#FindSpeechEngineOptions
+### .#FindSpeechEngineOptions
 export interface FindSpeechEngineOptions extends FindProgramOptions {
     readonly executable?: string | undefined;
     readonly modelFolders?: readonly string[] | undefined;
 }
 
-### dist/programs.d.ts#MODEL_FOLDER_ENV
+### .#LANGUAGE_PATTERN
+export declare const LANGUAGE_PATTERN: RegExp;
+
+### .#MODEL_FOLDER_ENV
 export declare const MODEL_FOLDER_ENV = "WHISPER_MODEL_DIR";
 
-### dist/programs.d.ts#MODEL_NAME_PATTERN
+### .#MODEL_NAME_PATTERN
 export declare const MODEL_NAME_PATTERN: RegExp;
 
-### dist/programs.d.ts#SpeechEngineFiles
+### .#ParseWhisperOptions
+export interface ParseWhisperOptions {
+    readonly speaker?: string | undefined;
+}
+
+### .#SpeechEngineFiles
 export interface SpeechEngineFiles {
     readonly program: string;
     readonly model: string;
 }
 
-### dist/programs.d.ts#SpeechModelMissingError
+### .#SpeechHostOptions
+export interface SpeechHostOptions extends FindSpeechEngineOptions {
+    readonly tempFolder?: string | undefined;
+}
+
+### .#SpeechModelMissingError
 export declare class SpeechModelMissingError extends Error {
     readonly code: "SPEECH_MODEL_MISSING";
     readonly model: string;
@@ -164,43 +129,44 @@ export declare class SpeechModelMissingError extends Error {
     constructor(model: string, searched: readonly string[]);
 }
 
-### dist/programs.d.ts#WHISPER_CLI
-export declare const WHISPER_CLI: ProgramSpec;
-
-### dist/programs.d.ts#findModel
-export declare function findModel(model: string, options?: FindModelOptions): string | undefined;
-
-### dist/programs.d.ts#findSpeechEngine
-export declare function findSpeechEngine(model: string, options?: FindSpeechEngineOptions): SpeechEngineFiles | undefined;
-
-### dist/programs.d.ts#modelCandidates
-export declare function modelCandidates(model: string, options?: FindModelOptions): string[];
-
-### dist/programs.d.ts#modelFileName
-export declare function modelFileName(model: string): string;
-
-### dist/programs.d.ts#requireModel
-export declare function requireModel(model: string, options?: FindModelOptions): string;
-
-### dist/run.d.ts#DEFAULT_TIMEOUT_MS
-export declare const DEFAULT_TIMEOUT_MS = 600000;
-
-### dist/run.d.ts#SpeechHostOptions
-export interface SpeechHostOptions extends FindSpeechEngineOptions {
-    readonly tempFolder?: string | undefined;
-}
-
-### dist/run.d.ts#SpeechRunner
+### .#SpeechRunner
 export interface SpeechRunner {
     transcribe(run: TranscribeRun, ctx: Pick<ProcedureContext, "client">): Promise<TranscribeResult>;
 }
 
-### dist/run.d.ts#TranscribeResult
+### .#SpeechTranscribeInput
+export interface SpeechTranscribeInput {
+    file: string;
+    model?: string | undefined;
+    modelFile?: string | undefined;
+    speaker?: string | undefined;
+    language?: string | undefined;
+    threads?: number | undefined;
+    prompt?: string | undefined;
+    timeout?: number | undefined;
+}
+
+### .#SpeechTranscribeInputSchema
+export declare const SpeechTranscribeInputSchema: z.ZodType<SpeechTranscribeInput>;
+
+### .#SpeechTranscribeOutput
+export interface SpeechTranscribeOutput {
+    engine: "whisper.cpp";
+    model: string;
+    language?: string | undefined;
+    text: string;
+    segments: TranscriptSegment[];
+}
+
+### .#SpeechTranscribeOutputSchema
+export declare const SpeechTranscribeOutputSchema: z.ZodType<SpeechTranscribeOutput>;
+
+### .#TranscribeResult
 export interface TranscribeResult extends Transcript {
     readonly model: string;
 }
 
-### dist/run.d.ts#TranscribeRun
+### .#TranscribeRun
 export interface TranscribeRun {
     readonly file: string;
     readonly model: {
@@ -215,16 +181,13 @@ export interface TranscribeRun {
     readonly timeout: number;
 }
 
-### dist/run.d.ts#createSpeechRunner
-export declare function createSpeechRunner(options?: SpeechHostOptions): SpeechRunner;
-
-### dist/transcript.d.ts#Transcript
+### .#Transcript
 export interface Transcript {
     readonly language?: string | undefined;
     readonly segments: readonly TranscriptSegment[];
 }
 
-### dist/transcript.d.ts#TranscriptSegment
+### .#TranscriptSegment
 export interface TranscriptSegment {
     readonly speaker: string;
     readonly start: number;
@@ -233,35 +196,72 @@ export interface TranscriptSegment {
     readonly confidence: number;
 }
 
-### dist/transcript.d.ts#mergeTracks
+### .#WHISPER_CLI
+export declare const WHISPER_CLI: ProgramSpec;
+
+### .#WhisperOutputError
+export declare class WhisperOutputError extends Error {
+    readonly code: "WHISPER_OUTPUT";
+    readonly name: string;
+}
+
+### .#WhisperRun
+export interface WhisperRun {
+    readonly model: string;
+    readonly file: string;
+    readonly output: string;
+    readonly language?: string | undefined;
+    readonly threads?: number | undefined;
+    readonly prompt?: string | undefined;
+}
+
+### .#createSpeechModule
+export declare function createSpeechModule(options?: SpeechHostOptions): ProcedureModule;
+
+### .#createSpeechProcedures
+export declare function createSpeechProcedures(options?: SpeechHostOptions): AnyProcedure[];
+
+### .#createSpeechRunner
+export declare function createSpeechRunner(options?: SpeechHostOptions): SpeechRunner;
+
+### .#findModel
+export declare function findModel(model: string, options?: FindModelOptions): string | undefined;
+
+### .#findSpeechEngine
+export declare function findSpeechEngine(model: string, options?: FindSpeechEngineOptions): SpeechEngineFiles | undefined;
+
+### .#isSpecialToken
+export declare function isSpecialToken(text: string): boolean;
+
+### .#mergeTracks
 export declare function mergeTracks(tracks: readonly Transcript[]): Transcript;
 
-### dist/transcript.d.ts#transcriptText
+### .#modelCandidates
+export declare function modelCandidates(model: string, options?: FindModelOptions): string[];
+
+### .#modelFileName
+export declare function modelFileName(model: string): string;
+
+### .#parseWhisperJson
+export declare function parseWhisperJson(text: string, options?: ParseWhisperOptions): Transcript;
+
+### .#registerSpeechProcedures
+export declare const registerSpeechProcedures: PackageDefinition["register"];
+
+### .#requireModel
+export declare function requireModel(model: string, options?: FindModelOptions): string;
+
+### .#speechModule
+export declare const speechModule: ProcedureModule;
+
+### .#speechProcedures
+export declare const speechProcedures: AnyProcedure[];
+
+### .#speechTranscribe
+export declare function speechTranscribe(input: SpeechTranscribeInput, ctx: Pick<ProcedureContext, "client">, runner?: SpeechRunner): Promise<SpeechTranscribeOutput>;
+
+### .#transcriptText
 export declare function transcriptText(transcript: Transcript): string;
 
-### dist/types.d.ts#SpeechTranscribeInput
-export interface SpeechTranscribeInput {
-    file: string;
-    model?: string | undefined;
-    modelFile?: string | undefined;
-    speaker?: string | undefined;
-    language?: string | undefined;
-    threads?: number | undefined;
-    prompt?: string | undefined;
-    timeout?: number | undefined;
-}
-
-### dist/types.d.ts#SpeechTranscribeInputSchema
-export declare const SpeechTranscribeInputSchema: z.ZodType<SpeechTranscribeInput>;
-
-### dist/types.d.ts#SpeechTranscribeOutput
-export interface SpeechTranscribeOutput {
-    engine: "whisper.cpp";
-    model: string;
-    language?: string | undefined;
-    text: string;
-    segments: TranscriptSegment[];
-}
-
-### dist/types.d.ts#SpeechTranscribeOutputSchema
-export declare const SpeechTranscribeOutputSchema: z.ZodType<SpeechTranscribeOutput>;
+### .#whisperArgs
+export declare function whisperArgs(run: WhisperRun): string[];

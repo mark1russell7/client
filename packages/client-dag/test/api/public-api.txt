@@ -9,27 +9,27 @@
 type DAGExecutionOptions: @mark1russell7/collections/dag#DAGExecutionOptions (external)
 type DAGNode: @mark1russell7/collections/dag#DAGNode (external)
 type DAGResult: @mark1russell7/collections/dag#DAGResult (external)
-type DagTraverseInput: dist/procedures/types.d.ts#DagTraverseInput
-DagTraverseInputSchema: dist/procedures/types.d.ts#DagTraverseInputSchema
-type DagTraverseOutput: dist/procedures/types.d.ts#DagTraverseOutput
-DagTraverseOutputSchema: dist/procedures/types.d.ts#DagTraverseOutputSchema
+type DagTraverseInput: .#DagTraverseInput
+DagTraverseInputSchema: .#DagTraverseInputSchema
+type DagTraverseOutput: .#DagTraverseOutput
+DagTraverseOutputSchema: .#DagTraverseOutputSchema
 type DependencyDAG: @mark1russell7/collections/dag#DependencyDAG (external)
 type NodeProcessor: @mark1russell7/collections/dag#NodeProcessor (external)
 type NodeResult: @mark1russell7/collections/dag#NodeResult (external)
-type PackageNode: dist/procedures/types.d.ts#PackageNode
-type ScanOutput: dist/procedures/types.d.ts#ScanOutput
-type ScannedPackage: dist/procedures/types.d.ts#ScannedPackage
-type TraverseNodeResult: dist/procedures/types.d.ts#TraverseNodeResult
+type PackageNode: .#PackageNode
+type ScanOutput: .#ScanOutput
+type ScannedPackage: .#ScannedPackage
+type TraverseNodeResult: .#TraverseNodeResult
 type WeightedEdge: @mark1russell7/collections/graph#WeightedEdge (external)
 buildLeveledDAG: @mark1russell7/collections/dag#buildLeveledDAG (external)
 buildNodeMap: @mark1russell7/collections/dag#buildNodeMap (external)
-callsGit: dist/procedures/traverse.d.ts#callsGit
+callsGit: .#callsGit
 createNode: @mark1russell7/collections/dag#createNode (external)
 createProcessor: @mark1russell7/collections/dag#createProcessor (external)
-dagHomeProcedures: dist/module.d.ts#dagHomeProcedures
-dagManifest: dist/manifest.d.ts#manifest
-dagModule: dist/module.d.ts#dagModule
-dagTraverse: dist/procedures/traverse.d.ts#dagTraverse
+dagHomeProcedures: .#dagHomeProcedures
+dagManifest: .:dagManifest#manifest
+dagModule: .#dagModule
+dagTraverse: .#dagTraverse
 executeDAG: @mark1russell7/collections/dag#executeDAG (external)
 executeDAGSequential: @mark1russell7/collections/dag#executeDAGSequential (external)
 filterDAGFromRoot: @mark1russell7/collections/dag#filterDAGFromRoot (external)
@@ -37,10 +37,10 @@ getAncestors: @mark1russell7/collections/dag#getAncestors (external)
 getDescendants: @mark1russell7/collections/dag#getDescendants (external)
 getTopologicalOrder: @mark1russell7/collections/dag#getTopologicalOrder (external)
 hubBreadthFirstOrder: @mark1russell7/collections/graph#hubBreadthFirstOrder (external)
-keyedLock: dist/procedures/traverse.d.ts#keyedLock
-packageNodes: dist/procedures/traverse.d.ts#packageNodes
-registerDagProcedures: dist/module.d.ts#registerDagProcedures
-repositoryRoot: dist/procedures/traverse.d.ts#repositoryRoot
+keyedLock: .#keyedLock
+packageNodes: .#packageNodes
+registerDagProcedures: .#registerDagProcedures
+repositoryRoot: .#repositoryRoot
 visualizeDAG: @mark1russell7/collections/dag#visualizeDAG (external)
 
 ## ./graph (dist/graph/index.d.ts): names
@@ -50,52 +50,25 @@ hubBreadthFirstOrder: @mark1russell7/collections/graph#hubBreadthFirstOrder (ext
 
 ## ./module (dist/module.d.ts): names
 
-dagHomeProcedures: dist/module.d.ts#dagHomeProcedures
-dagManifest: dist/manifest.d.ts#manifest
-dagModule: dist/module.d.ts#dagModule
-default: dist/module.d.ts#dagModule
-registerDagProcedures: dist/module.d.ts#registerDagProcedures
+dagHomeProcedures: .#dagHomeProcedures
+dagManifest: .:dagManifest#manifest
+dagModule: .#dagModule
+default: .#dagModule
+registerDagProcedures: .#registerDagProcedures
 
 ## ./register (dist/register.d.ts): names
 
-dagHomeProcedures: dist/module.d.ts#dagHomeProcedures
-dagManifest: dist/manifest.d.ts#manifest
-dagModule: dist/module.d.ts#dagModule
-registerDagProcedures: dist/module.d.ts#registerDagProcedures
+dagHomeProcedures: .#dagHomeProcedures
+dagManifest: .:dagManifest#manifest
+dagModule: .#dagModule
+registerDagProcedures: .#registerDagProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#dagHomeProcedures
-export declare const dagHomeProcedures: readonly AnyProcedure[];
-
-### dist/module.d.ts#dagModule
-export declare const dagModule: ProcedureModule;
-
-### dist/module.d.ts#registerDagProcedures
-export declare const registerDagProcedures: PackageDefinition["register"];
-
-### dist/procedures/traverse.d.ts#callsGit
-export declare function callsGit(value: unknown): boolean;
-
-### dist/procedures/traverse.d.ts#dagTraverse
-export declare function dagTraverse(input: DagTraverseInput, ctx: ProcedureContext): Promise<DagTraverseOutput>;
-
-### dist/procedures/traverse.d.ts#keyedLock
-export declare function keyedLock(): <T>(key: string, task: () => Promise<T>) => Promise<T>;
-
-### dist/procedures/traverse.d.ts#packageNodes
-export declare function packageNodes(packages: ScanOutput["packages"]): Map<string, PackageNode>;
-
-### dist/procedures/traverse.d.ts#repositoryRoot
-export declare function repositoryRoot(path: string): string;
-
-### dist/procedures/types.d.ts#DagTraverseInput
+### .#DagTraverseInput
 export type DagTraverseInput = z.infer<typeof DagTraverseInputSchema>;
 
-### dist/procedures/types.d.ts#DagTraverseInputSchema
+### .#DagTraverseInputSchema
 export declare const DagTraverseInputSchema: z.ZodObject<{
     visit: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, typeof ProcRefSchema]>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -111,7 +84,7 @@ export declare const DagTraverseInputSchema: z.ZodObject<{
     dryRun: z.ZodDefault<z.ZodBoolean>;
 }>;
 
-### dist/procedures/types.d.ts#DagTraverseOutput
+### .#DagTraverseOutput
 export interface DagTraverseOutput {
     success: boolean;
     results: TraverseNodeResult[];
@@ -121,28 +94,28 @@ export interface DagTraverseOutput {
     skipped: number;
 }
 
-### dist/procedures/types.d.ts#DagTraverseOutputSchema
+### .#DagTraverseOutputSchema
 export declare const DagTraverseOutputSchema: z.ZodType<DagTraverseOutput>;
 
-### dist/procedures/types.d.ts#PackageNode
+### .#PackageNode
 export interface PackageNode extends DAGNode {
     name: string;
     repoPath: string;
 }
 
-### dist/procedures/types.d.ts#ScanOutput
+### .#ScanOutput
 export interface ScanOutput {
     packages: Record<string, ScannedPackage>;
 }
 
-### dist/procedures/types.d.ts#ScannedPackage
+### .#ScannedPackage
 export interface ScannedPackage {
     name: string;
     repoPath: string;
     mark1russell7Deps: string[];
 }
 
-### dist/procedures/types.d.ts#TraverseNodeResult
+### .#TraverseNodeResult
 export interface TraverseNodeResult {
     name: string;
     path: string;
@@ -153,3 +126,30 @@ export interface TraverseNodeResult {
     skipped?: boolean | undefined;
     reason?: string | undefined;
 }
+
+### .#callsGit
+export declare function callsGit(value: unknown): boolean;
+
+### .#dagHomeProcedures
+export declare const dagHomeProcedures: readonly AnyProcedure[];
+
+### .#dagModule
+export declare const dagModule: ProcedureModule;
+
+### .#dagTraverse
+export declare function dagTraverse(input: DagTraverseInput, ctx: ProcedureContext): Promise<DagTraverseOutput>;
+
+### .#keyedLock
+export declare function keyedLock(): <T>(key: string, task: () => Promise<T>) => Promise<T>;
+
+### .#packageNodes
+export declare function packageNodes(packages: ScanOutput["packages"]): Map<string, PackageNode>;
+
+### .#registerDagProcedures
+export declare const registerDagProcedures: PackageDefinition["register"];
+
+### .#repositoryRoot
+export declare function repositoryRoot(path: string): string;
+
+### .:dagManifest#manifest
+export declare const manifest: ExportsManifest;

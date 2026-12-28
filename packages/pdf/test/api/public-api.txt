@@ -10,62 +10,62 @@ BROWSER_ENV: @procedures/browser#BROWSER_ENV (external)
 BROWSER_NAMES: @procedures/browser#BROWSER_NAMES (external)
 CHROME_PATH_ENV: @procedures/browser#CHROME_PATH_ENV (external)
 type CommandRunner: @procedures/browser#CommandRunner (external)
-DEFAULT_JOIN_TIMEOUT_MS: dist/join.d.ts#DEFAULT_JOIN_TIMEOUT_MS
+DEFAULT_JOIN_TIMEOUT_MS: .#DEFAULT_JOIN_TIMEOUT_MS
 DEFAULT_TIMEOUT_MS: @procedures/browser#DEFAULT_TIMEOUT_MS (external)
 type FindBrowserOptions: @procedures/browser#FindBrowserOptions (external)
-type JoinPdfOptions: dist/join.d.ts#JoinPdfOptions
-type JoinPdfResult: dist/join.d.ts#JoinPdfResult
-PDFUNITE: dist/join.d.ts#PDFUNITE
-PdfJoinInput: dist/types.d.ts#PdfJoinInput
-PdfJoinInputSchema: dist/types.d.ts#PdfJoinInputSchema
-PdfJoinOutput: dist/types.d.ts#PdfJoinOutput
-PdfJoinOutputSchema: dist/types.d.ts#PdfJoinOutputSchema
-PdfRenderInput: dist/types.d.ts#PdfRenderInput
-PdfRenderInputSchema: dist/types.d.ts#PdfRenderInputSchema
-PdfRenderOutput: dist/types.d.ts#PdfRenderOutput
-PdfRenderOutputSchema: dist/types.d.ts#PdfRenderOutputSchema
-PdfToolMissingError: dist/join.d.ts#PdfToolMissingError
+type JoinPdfOptions: .#JoinPdfOptions
+type JoinPdfResult: .#JoinPdfResult
+PDFUNITE: .#PDFUNITE
+PdfJoinInput: .#PdfJoinInput
+PdfJoinInputSchema: .#PdfJoinInputSchema
+PdfJoinOutput: .#PdfJoinOutput
+PdfJoinOutputSchema: .#PdfJoinOutputSchema
+PdfRenderInput: .#PdfRenderInput
+PdfRenderInputSchema: .#PdfRenderInputSchema
+PdfRenderOutput: .#PdfRenderOutput
+PdfRenderOutputSchema: .#PdfRenderOutputSchema
+PdfToolMissingError: .#PdfToolMissingError
 type RenderPdfOptions: @procedures/browser#RenderPdfOptions (external)
 type RenderPdfResult: @procedures/browser#RenderPdfResult (external)
 WINDOWS_BROWSER_NAMES: @procedures/browser#WINDOWS_BROWSER_NAMES (external)
 browserCandidates: @procedures/browser#browserCandidates (external)
 findBrowser: @procedures/browser#findBrowser (external)
 isPdfFile: @procedures/browser#isPdfFile (external)
-joinPdf: dist/join.d.ts#joinPdf
+joinPdf: .#joinPdf
 pdfArgs: @procedures/browser#pdfArgs (external)
-pdfJoin: dist/procedures/pdf/join.d.ts#pdfJoin
-pdfJoinArgs: dist/join.d.ts#pdfJoinArgs
-pdfJoinProcedure: dist/module.d.ts#pdfJoinProcedure
-pdfModule: dist/module.d.ts#pdfModule
-pdfProcedures: dist/module.d.ts#pdfProcedures
-pdfRender: dist/procedures/pdf/render.d.ts#pdfRender
-pdfRenderProcedure: dist/module.d.ts#pdfRenderProcedure
-registerPdfProcedures: dist/module.d.ts#registerPdfProcedures
+pdfJoin: .#pdfJoin
+pdfJoinArgs: .#pdfJoinArgs
+pdfJoinProcedure: .#pdfJoinProcedure
+pdfModule: .#pdfModule
+pdfProcedures: .#pdfProcedures
+pdfRender: .#pdfRender
+pdfRenderProcedure: .#pdfRenderProcedure
+registerPdfProcedures: .#registerPdfProcedures
 renderPdf: @procedures/browser#renderPdf (external)
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#pdfModule
-pdfJoinProcedure: dist/module.d.ts#pdfJoinProcedure
-pdfModule: dist/module.d.ts#pdfModule
-pdfProcedures: dist/module.d.ts#pdfProcedures
-pdfRenderProcedure: dist/module.d.ts#pdfRenderProcedure
-registerPdfProcedures: dist/module.d.ts#registerPdfProcedures
+default: .#pdfModule
+pdfJoinProcedure: .#pdfJoinProcedure
+pdfModule: .#pdfModule
+pdfProcedures: .#pdfProcedures
+pdfRenderProcedure: .#pdfRenderProcedure
+registerPdfProcedures: .#registerPdfProcedures
 
 ## ./register (dist/register.d.ts): names
 
-pdfJoinProcedure: dist/module.d.ts#pdfJoinProcedure
-pdfModule: dist/module.d.ts#pdfModule
-pdfProcedures: dist/module.d.ts#pdfProcedures
-pdfRenderProcedure: dist/module.d.ts#pdfRenderProcedure
-registerPdfProcedures: dist/module.d.ts#registerPdfProcedures
+pdfJoinProcedure: .#pdfJoinProcedure
+pdfModule: .#pdfModule
+pdfProcedures: .#pdfProcedures
+pdfRenderProcedure: .#pdfRenderProcedure
+registerPdfProcedures: .#registerPdfProcedures
 
 ## Declarations
 
-### dist/join.d.ts#DEFAULT_JOIN_TIMEOUT_MS
+### .#DEFAULT_JOIN_TIMEOUT_MS
 export declare const DEFAULT_JOIN_TIMEOUT_MS = 120000;
 
-### dist/join.d.ts#JoinPdfOptions
+### .#JoinPdfOptions
 export interface JoinPdfOptions {
     readonly files: readonly string[];
     readonly output: string;
@@ -73,74 +73,37 @@ export interface JoinPdfOptions {
     readonly timeout?: number | undefined;
 }
 
-### dist/join.d.ts#JoinPdfResult
+### .#JoinPdfResult
 export interface JoinPdfResult {
     path: string;
     bytes: number;
     files: number;
 }
 
-### dist/join.d.ts#PDFUNITE
+### .#PDFUNITE
 export declare const PDFUNITE = "pdfunite";
 
-### dist/join.d.ts#PdfToolMissingError
-export declare class PdfToolMissingError extends Error {
-    readonly code: "PDF_TOOL_MISSING";
-    readonly tool: string;
-    readonly name: string;
-    constructor(tool: string, cause: string);
-}
-
-### dist/join.d.ts#joinPdf
-export declare function joinPdf(options: JoinPdfOptions, ctx: CliToolContext): Promise<JoinPdfResult>;
-
-### dist/join.d.ts#pdfJoinArgs
-export declare function pdfJoinArgs(files: readonly string[], output: string): string[];
-
-### dist/module.d.ts#pdfJoinProcedure
-export declare const pdfJoinProcedure: AnyProcedure;
-
-### dist/module.d.ts#pdfModule
-export declare const pdfModule: ProcedureModule;
-
-### dist/module.d.ts#pdfProcedures
-export declare const pdfProcedures: AnyProcedure[];
-
-### dist/module.d.ts#pdfRenderProcedure
-export declare const pdfRenderProcedure: AnyProcedure;
-
-### dist/module.d.ts#registerPdfProcedures
-export declare const registerPdfProcedures: PackageDefinition["register"];
-
-### dist/procedures/pdf/join.d.ts#pdfJoin
-export declare function pdfJoin(input: PdfJoinInput, ctx: CliToolContext): Promise<PdfJoinOutput>;
-
-### dist/procedures/pdf/render.d.ts#pdfRender
-export declare function pdfRender(input: PdfRenderInput, ctx?: {
-    signal?: AbortSignal | undefined;
-}, runner?: CommandRunner): Promise<PdfRenderOutput>;
-
-### dist/types.d.ts#PdfJoinInput
+### .#PdfJoinInput
 export interface PdfJoinInput {
     files: string[];
     output: string;
     tool?: string | undefined;
 }
 
-### dist/types.d.ts#PdfJoinInputSchema
+### .#PdfJoinInputSchema
 export declare const PdfJoinInputSchema: z.ZodType<PdfJoinInput>;
 
-### dist/types.d.ts#PdfJoinOutput
+### .#PdfJoinOutput
 export interface PdfJoinOutput {
     path: string;
     bytes: number;
     files: number;
 }
 
-### dist/types.d.ts#PdfJoinOutputSchema
+### .#PdfJoinOutputSchema
 export declare const PdfJoinOutputSchema: z.ZodType<PdfJoinOutput>;
 
-### dist/types.d.ts#PdfRenderInput
+### .#PdfRenderInput
 export interface PdfRenderInput {
     html?: string | undefined;
     file?: string | undefined;
@@ -150,15 +113,52 @@ export interface PdfRenderInput {
     timeout?: number | undefined;
 }
 
-### dist/types.d.ts#PdfRenderInputSchema
+### .#PdfRenderInputSchema
 export declare const PdfRenderInputSchema: z.ZodType<PdfRenderInput>;
 
-### dist/types.d.ts#PdfRenderOutput
+### .#PdfRenderOutput
 export interface PdfRenderOutput {
     path: string;
     bytes: number;
     browser: string;
 }
 
-### dist/types.d.ts#PdfRenderOutputSchema
+### .#PdfRenderOutputSchema
 export declare const PdfRenderOutputSchema: z.ZodType<PdfRenderOutput>;
+
+### .#PdfToolMissingError
+export declare class PdfToolMissingError extends Error {
+    readonly code: "PDF_TOOL_MISSING";
+    readonly tool: string;
+    readonly name: string;
+    constructor(tool: string, cause: string);
+}
+
+### .#joinPdf
+export declare function joinPdf(options: JoinPdfOptions, ctx: CliToolContext): Promise<JoinPdfResult>;
+
+### .#pdfJoin
+export declare function pdfJoin(input: PdfJoinInput, ctx: CliToolContext): Promise<PdfJoinOutput>;
+
+### .#pdfJoinArgs
+export declare function pdfJoinArgs(files: readonly string[], output: string): string[];
+
+### .#pdfJoinProcedure
+export declare const pdfJoinProcedure: AnyProcedure;
+
+### .#pdfModule
+export declare const pdfModule: ProcedureModule;
+
+### .#pdfProcedures
+export declare const pdfProcedures: AnyProcedure[];
+
+### .#pdfRender
+export declare function pdfRender(input: PdfRenderInput, ctx?: {
+    signal?: AbortSignal | undefined;
+}, runner?: CommandRunner): Promise<PdfRenderOutput>;
+
+### .#pdfRenderProcedure
+export declare const pdfRenderProcedure: AnyProcedure;
+
+### .#registerPdfProcedures
+export declare const registerPdfProcedures: PackageDefinition["register"];

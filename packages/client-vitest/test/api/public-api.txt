@@ -6,77 +6,50 @@
 
 ## . (dist/index.d.ts): names
 
-VitestCoverageInput: dist/types.d.ts#VitestCoverageInput
-VitestCoverageInputSchema: dist/types.d.ts#VitestCoverageInputSchema
-VitestListInput: dist/types.d.ts#VitestListInput
-VitestListInputSchema: dist/types.d.ts#VitestListInputSchema
-VitestListOutput: dist/types.d.ts#VitestListOutput
-VitestListOutputSchema: dist/types.d.ts#VitestListOutputSchema
-VitestProcessInfo: dist/types.d.ts#VitestProcessInfo
-VitestRunInput: dist/types.d.ts#VitestRunInput
-VitestRunInputSchema: dist/types.d.ts#VitestRunInputSchema
-VitestRunOutput: dist/types.d.ts#VitestRunOutput
-VitestRunOutputSchema: dist/types.d.ts#VitestRunOutputSchema
-VitestStopInput: dist/types.d.ts#VitestStopInput
-VitestStopInputSchema: dist/types.d.ts#VitestStopInputSchema
-VitestStopOutput: dist/types.d.ts#VitestStopOutput
-VitestStopOutputSchema: dist/types.d.ts#VitestStopOutputSchema
-VitestWatchInput: dist/types.d.ts#VitestWatchInput
-VitestWatchInputSchema: dist/types.d.ts#VitestWatchInputSchema
-VitestWatchOutput: dist/types.d.ts#VitestWatchOutput
-VitestWatchOutputSchema: dist/types.d.ts#VitestWatchOutputSchema
-registerVitestProcedures: dist/module.d.ts#registerVitestProcedures
-vitestCoverage: dist/procedures/vitest/run.d.ts#vitestCoverage
-vitestList: dist/procedures/vitest/list.d.ts#vitestList
-vitestModule: dist/module.d.ts#vitestModule
-vitestRun: dist/procedures/vitest/run.d.ts#vitestRun
-vitestStop: dist/procedures/vitest/stop.d.ts#vitestStop
-vitestWatch: dist/procedures/vitest/watch.d.ts#vitestWatch
+VitestCoverageInput: .#VitestCoverageInput
+VitestCoverageInputSchema: .#VitestCoverageInputSchema
+VitestListInput: .#VitestListInput
+VitestListInputSchema: .#VitestListInputSchema
+VitestListOutput: .#VitestListOutput
+VitestListOutputSchema: .#VitestListOutputSchema
+VitestProcessInfo: .#VitestProcessInfo
+VitestRunInput: .#VitestRunInput
+VitestRunInputSchema: .#VitestRunInputSchema
+VitestRunOutput: .#VitestRunOutput
+VitestRunOutputSchema: .#VitestRunOutputSchema
+VitestStopInput: .#VitestStopInput
+VitestStopInputSchema: .#VitestStopInputSchema
+VitestStopOutput: .#VitestStopOutput
+VitestStopOutputSchema: .#VitestStopOutputSchema
+VitestWatchInput: .#VitestWatchInput
+VitestWatchInputSchema: .#VitestWatchInputSchema
+VitestWatchOutput: .#VitestWatchOutput
+VitestWatchOutputSchema: .#VitestWatchOutputSchema
+registerVitestProcedures: .#registerVitestProcedures
+vitestCoverage: .#vitestCoverage
+vitestList: .#vitestList
+vitestModule: .#vitestModule
+vitestRun: .#vitestRun
+vitestStop: .#vitestStop
+vitestWatch: .#vitestWatch
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#vitestModule
-registerVitestProcedures: dist/module.d.ts#registerVitestProcedures
-vitestModule: dist/module.d.ts#vitestModule
+default: .#vitestModule
+registerVitestProcedures: .#registerVitestProcedures
+vitestModule: .#vitestModule
 
 ## ./register (dist/register.d.ts): names
 
-registerVitestProcedures: dist/module.d.ts#registerVitestProcedures
-vitestModule: dist/module.d.ts#vitestModule
+registerVitestProcedures: .#registerVitestProcedures
+vitestModule: .#vitestModule
 
 ## Declarations
 
-### dist/module.d.ts#registerVitestProcedures
-export declare const registerVitestProcedures: PackageDefinition["register"];
-
-### dist/module.d.ts#vitestModule
-export declare const vitestModule: ProcedureModule;
-
-### dist/procedures/vitest/list.d.ts#vitestList
-export declare function vitestList(input: VitestListInput, _ctx: {
-    metadata: Record<string, unknown>;
-}): Promise<VitestListOutput>;
-
-### dist/procedures/vitest/run.d.ts#vitestCoverage
-export declare function vitestCoverage(input: VitestCoverageInput, ctx: VitestContext): Promise<VitestRunOutput>;
-
-### dist/procedures/vitest/run.d.ts#vitestRun
-export declare function vitestRun(input: VitestRunInput, ctx: VitestContext): Promise<VitestRunOutput>;
-
-### dist/procedures/vitest/stop.d.ts#vitestStop
-export declare function vitestStop(input: VitestStopInput, _ctx: {
-    metadata: Record<string, unknown>;
-}): Promise<VitestStopOutput>;
-
-### dist/procedures/vitest/watch.d.ts#vitestWatch
-export declare function vitestWatch(input: VitestWatchInput, _ctx: {
-    metadata: Record<string, unknown>;
-}): Promise<VitestWatchOutput>;
-
-### dist/types.d.ts#VitestCoverageInput
+### .#VitestCoverageInput
 export type VitestCoverageInput = z.infer<typeof VitestCoverageInputSchema>;
 
-### dist/types.d.ts#VitestCoverageInputSchema
+### .#VitestCoverageInputSchema
 export declare const VitestCoverageInputSchema: z.ZodObject<{
     cwd: z.ZodOptional<z.ZodString>;
     include: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -84,23 +57,23 @@ export declare const VitestCoverageInputSchema: z.ZodObject<{
     threshold: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#VitestListInput
+### .#VitestListInput
 export type VitestListInput = z.infer<typeof VitestListInputSchema>;
 
-### dist/types.d.ts#VitestListInputSchema
+### .#VitestListInputSchema
 export declare const VitestListInputSchema: z.ZodObject<{
     output: z.ZodOptional<z.ZodBoolean>;
 }>;
 
-### dist/types.d.ts#VitestListOutput
+### .#VitestListOutput
 export interface VitestListOutput {
     processes: VitestProcessInfo[];
 }
 
-### dist/types.d.ts#VitestListOutputSchema
+### .#VitestListOutputSchema
 export declare const VitestListOutputSchema: z.ZodType<VitestListOutput>;
 
-### dist/types.d.ts#VitestProcessInfo
+### .#VitestProcessInfo
 export interface VitestProcessInfo {
     id: string;
     pid: number;
@@ -112,10 +85,10 @@ export interface VitestProcessInfo {
     output?: string | undefined;
 }
 
-### dist/types.d.ts#VitestRunInput
+### .#VitestRunInput
 export type VitestRunInput = z.infer<typeof VitestRunInputSchema>;
 
-### dist/types.d.ts#VitestRunInputSchema
+### .#VitestRunInputSchema
 export declare const VitestRunInputSchema: z.ZodObject<{
     cwd: z.ZodOptional<z.ZodString>;
     include: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -131,7 +104,7 @@ export declare const VitestRunInputSchema: z.ZodObject<{
     passWithNoTests: z.ZodOptional<z.ZodBoolean>;
 }>;
 
-### dist/types.d.ts#VitestRunOutput
+### .#VitestRunOutput
 export interface VitestRunOutput {
     success: boolean;
     passed: number;
@@ -149,41 +122,68 @@ export interface VitestRunOutput {
     } | undefined;
 }
 
-### dist/types.d.ts#VitestRunOutputSchema
+### .#VitestRunOutputSchema
 export declare const VitestRunOutputSchema: z.ZodType<VitestRunOutput>;
 
-### dist/types.d.ts#VitestStopInput
+### .#VitestStopInput
 export type VitestStopInput = z.infer<typeof VitestStopInputSchema>;
 
-### dist/types.d.ts#VitestStopInputSchema
+### .#VitestStopInputSchema
 export declare const VitestStopInputSchema: z.ZodObject<{
     id: z.ZodOptional<z.ZodString>;
 }>;
 
-### dist/types.d.ts#VitestStopOutput
+### .#VitestStopOutput
 export interface VitestStopOutput {
     success: boolean;
     stopped: string[];
 }
 
-### dist/types.d.ts#VitestStopOutputSchema
+### .#VitestStopOutputSchema
 export declare const VitestStopOutputSchema: z.ZodType<VitestStopOutput>;
 
-### dist/types.d.ts#VitestWatchInput
+### .#VitestWatchInput
 export type VitestWatchInput = z.infer<typeof VitestWatchInputSchema>;
 
-### dist/types.d.ts#VitestWatchInputSchema
+### .#VitestWatchInputSchema
 export declare const VitestWatchInputSchema: z.ZodObject<{
     cwd: z.ZodOptional<z.ZodString>;
     include: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }>;
 
-### dist/types.d.ts#VitestWatchOutput
+### .#VitestWatchOutput
 export interface VitestWatchOutput {
     id: string;
     pid: number;
     status: "started" | "stopped";
 }
 
-### dist/types.d.ts#VitestWatchOutputSchema
+### .#VitestWatchOutputSchema
 export declare const VitestWatchOutputSchema: z.ZodType<VitestWatchOutput>;
+
+### .#registerVitestProcedures
+export declare const registerVitestProcedures: PackageDefinition["register"];
+
+### .#vitestCoverage
+export declare function vitestCoverage(input: VitestCoverageInput, ctx: VitestContext): Promise<VitestRunOutput>;
+
+### .#vitestList
+export declare function vitestList(input: VitestListInput, _ctx: {
+    metadata: Record<string, unknown>;
+}): Promise<VitestListOutput>;
+
+### .#vitestModule
+export declare const vitestModule: ProcedureModule;
+
+### .#vitestRun
+export declare function vitestRun(input: VitestRunInput, ctx: VitestContext): Promise<VitestRunOutput>;
+
+### .#vitestStop
+export declare function vitestStop(input: VitestStopInput, _ctx: {
+    metadata: Record<string, unknown>;
+}): Promise<VitestStopOutput>;
+
+### .#vitestWatch
+export declare function vitestWatch(input: VitestWatchInput, _ctx: {
+    metadata: Record<string, unknown>;
+}): Promise<VitestWatchOutput>;
