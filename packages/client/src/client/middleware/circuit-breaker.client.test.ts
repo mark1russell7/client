@@ -322,6 +322,7 @@ describe("circuit breaker on a fake clock (R35)", () => {
     await clock.advance(1000);
     held[1]!.give("down"); // a slow call fails at 3000 ms
     await slow[1];
+    expect(clock.pending).toBe(1); // the late failure starts no second reset
     await clock.advance(1999);
     expect(getCircuitBreakerStats(breaker)?.state).toBe("OPEN");
     await clock.advance(1);
