@@ -55,9 +55,11 @@ export {
 export {
   generateHelp,
   groupHelp,
+  programHelp,
   rootHelp,
   validationMessage,
   type HelpOptions,
+  type ProgramHelpOptions,
   type RootHelpOptions,
 } from "./help.js";
 export {

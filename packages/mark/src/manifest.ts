@@ -36,7 +36,7 @@ export const MANIFEST_VERSION = 3;
 /** One command of the manifest */
 export interface ManifestCommand {
   path: string[];
-  /** The CLI metadata of the procedure (description, args, shorts, output, interactive) */
+  /** The CLI metadata of the procedure (description, args, shorts, aliases, separators, output, interactive) */
   metadata: CLIMeta;
   /** The fields of the input, as the flag parser and the help read them */
   fields: SchemaFieldInfo[];
@@ -116,6 +116,8 @@ function cliMetadata(entry: ProcedureEntry): CLIMeta {
   if (entry.description !== undefined) result.description = entry.description;
   if (entry.cli?.args) result.args = entry.cli.args.filter((arg): arg is string => typeof arg === "string");
   if (entry.cli?.shorts) result.shorts = { ...entry.cli.shorts };
+  if (entry.cli?.aliases) result.aliases = Object.fromEntries(Object.entries(entry.cli.aliases).map(([field, names]) => [field, [...names]]));
+  if (entry.cli?.separators) result.separators = { ...entry.cli.separators };
   if (entry.cli?.output !== undefined) result.output = entry.cli.output as NonNullable<CLIMeta["output"]>;
   if (entry.cli?.interactive !== undefined) result.interactive = entry.cli.interactive;
   return result;

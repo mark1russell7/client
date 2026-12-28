@@ -17,6 +17,10 @@ export interface CLIMeta {
   args?: string[];
   /** Short flag mappings: { fieldName: "f" } */
   shorts?: Record<string, string>;
+  /** More long names of the flag of a field, without "--": { allowFields: ["allow-field"] } */
+  aliases?: Record<string, string[]>;
+  /** The text between the items of an array field in one flag value: { only: "," } reads --only=a,b */
+  separators?: Record<string, string>;
   /** Output format hint */
   output?: "text" | "json" | "table" | "streaming";
   /** Whether to prompt for missing required fields */
@@ -350,6 +354,56 @@ export function convertValue(text: string, type: FieldType, label: string): Conv
     case "any":
     default:
       return { ok: true, value: jsonOrText(text) };
+  }
+}
+
+/**
+ * This function converts one flag value to the items of an array field. The separator is between
+ * the items. The function removes the spaces around an item, and an empty item is no item. A JSON
+ * array stays as it is, so an item can hold the separator.
+ */
+export function convertList(text: string, type: FieldType, separator: string, label: string): Converted {
+  if (text.trimStart().startsWith("[")) {
+    const parsed = jsonOrText(text);
+    if (Array.isArray(parsed)) return { ok: true, value: parsed };
+  }
+  const parts = text.split(separator).map((part) => part.trim()).filter((part) => part.length > 0);
+  if (parts.length === 0) return { ok: false, error: `${label} needs one value or more` };
+  const items: unknown[] = [];
+  for (const part of parts) {
+    const converted = convertValue(part, type.item ?? { kind: "any" }, label);
+    if (!converted.ok) return converted;
+    items.push(converted.value);
+  }
+  return { ok: true, value: items };
+}
+
+/**
+ * This function gives the text of the problem of a converted value that is not in the list of its
+ * enum, or that is not its literal. It also reads the items of an array and the values of a
+ * record. It gives undefined when there is no problem.
+ */
+export function listedProblem(value: unknown, type: FieldType, label: string): string | undefined {
+  const first = (values: readonly unknown[], item: FieldType | undefined): string | undefined => {
+    for (const one of item ? values : []) {
+      const problem = listedProblem(one, item!, label);
+      if (problem !== undefined) return problem;
+    }
+    return undefined;
+  };
+  switch (type.kind) {
+    case "enum":
+      return !type.values || type.values.includes(value as string)
+        ? undefined
+        : `${label} needs one of ${type.values.join(", ")}, not ${JSON.stringify(value)}`;
+    case "literal":
+      return value === type.literal ? undefined : `${label} needs ${JSON.stringify(type.literal)}, not ${JSON.stringify(value)}`;
+    case "array":
+      return first(value as readonly unknown[], type.item);
+    case "record":
+      return first(Object.values(value as Record<string, unknown>), type.value);
+    default:
+      return undefined;
   }
 }
 

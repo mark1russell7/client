@@ -7,10 +7,12 @@
 
 import { errorMessage } from "@mark1russell7/text";
 import type { GlobalFlag } from "./args.js";
-import { findChildren } from "./args.js";
+import { findChildren, findProcedure } from "./args.js";
 import {
   extractSchemaFields,
+  fieldsOf,
   fieldWithoutSchema,
+  resultFieldsOf,
   toKebab,
   typeName,
   type CLIMeta,
@@ -27,12 +29,15 @@ export interface HelpOptions {
 }
 
 /** This function gives the hint of a field on the command line, for the help text. */
-function valueHint(field: SchemaFieldInfo): string {
+function valueHint(field: SchemaFieldInfo, separator: string | undefined): string {
   const type = field.fieldType;
   switch (type.kind) {
     case "boolean":
       return "";
     case "array":
+      if (separator) {
+        return ` <${typeName(type.item ?? { kind: "any" })}>... (repeat the flag, or put "${separator}" between the values, or give a JSON array)`;
+      }
       return ` <${typeName(type.item ?? { kind: "any" })}>... (repeat the flag, or give a JSON array)`;
     case "record":
       return " <key=value>... (repeat the flag, or give a JSON object)";
@@ -49,6 +54,7 @@ function valueHint(field: SchemaFieldInfo): string {
 /**
  * This function gives the help text of one command. `schema` is the input schema, or the fields
  * of the input. `result` gives the fields of the result. The help lists them after the options.
+ * An empty path gives the help of a program with only one command and no command word.
  */
 export function generateHelp(
   path: readonly string[],
@@ -70,7 +76,7 @@ export function generateHelp(
   const schemaFieldMap = new Map(schemaFields.map((f) => [f.name, f]));
 
   // Command signature: the last positional array takes the rest of the arguments
-  const cmdName = `${options.name} ${path.join(" ")}`;
+  const cmdName = [options.name, ...path].join(" ");
   const posStr = positionalArgs
     .map((a, i) => {
       const many = i === positionalArgs.length - 1 && schemaFieldMap.get(a)?.fieldType.kind === "array";
@@ -115,11 +121,12 @@ export function generateHelp(
     listed.add(field.name);
     const short = shorts[field.name];
     const kebab = toKebab(field.name);
-    const flag = short ? `  -${short}, --${kebab}` : `      --${kebab}`;
+    const names = [kebab, ...(meta.aliases?.[field.name] ?? [])].map((name) => `--${name}`).join(", ");
+    const flag = short ? `  -${short}, ${names}` : `      ${names}`;
     const negation = field.fieldType.kind === "boolean" ? ` (or --no-${kebab})` : "";
     const reqStr = field.required ? " [required]" : "";
     const defaultStr = field.defaultValue !== undefined ? ` (default: ${JSON.stringify(field.defaultValue)})` : "";
-    optionLines.push(`${flag}${valueHint(field)}${negation}${reqStr}${defaultStr}`);
+    optionLines.push(`${flag}${valueHint(field, meta.separators?.[field.name])}${negation}${reqStr}${defaultStr}`);
     if (field.description) {
       optionLines.push(`        ${field.description}`);
     }
@@ -198,6 +205,8 @@ export interface RootHelpOptions {
   title?: string | undefined;
   /** The lines after the list of the commands. */
   footer?: readonly string[] | undefined;
+  /** The path of the command that starts when the command line names no command. */
+  defaultCommand?: readonly string[] | undefined;
 }
 
 /**
@@ -225,9 +234,30 @@ export function rootHelp(commands: readonly CommandLike[], options: RootHelpOpti
     lines.push("");
   }
 
+  if (options.defaultCommand) lines.push(`With no command, the program starts '${[name, ...options.defaultCommand].join(" ")}'.`);
   lines.push(`Run '${name} <command> --help' for more information.`);
   lines.push(...(options.footer ?? []));
   return lines;
+}
+
+/** The options of the help of a program that can have a default command. */
+export interface ProgramHelpOptions extends RootHelpOptions {
+  /** The global flags that the help of the only command lists. */
+  globals?: readonly GlobalFlag[] | undefined;
+}
+
+/**
+ * This function gives the help of the whole program. A program whose only command is the default
+ * command gets the help of that command, between the title and the footer. Each other program gets
+ * the list of its commands (`rootHelp()`). It gives one message for each line, and a message can
+ * contain a line break.
+ */
+export function programHelp(commands: readonly CommandLike[], options: ProgramHelpOptions): string[] {
+  const { name, title, footer, globals, defaultCommand } = options;
+  const command = defaultCommand && commands.length === 1 ? findProcedure(commands, defaultCommand) : undefined;
+  if (!command) return rootHelp(commands, options);
+  const help = generateHelp([], (command.metadata ?? {}) as CLIMeta, fieldsOf(command), resultFieldsOf(command), { name, globals });
+  return [`${title ?? name}\n`, help, ...(footer && footer.length > 0 ? ["", ...footer] : [])];
 }
 
 /** This function gives the message of a validation error: one line for each issue of a Zod error. */
