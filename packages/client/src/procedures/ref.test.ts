@@ -735,7 +735,7 @@ describe("the raw input rules", () => {
   });
 
   it("read a procedure with no metadata and no handler", () => {
-    const bare = { path: ["a", "b"] };
+    const bare: { path: string[]; handler?: unknown } = { path: ["a", "b"] };
     expect(isDataDriven(bare)).toBe(false);
     expect(takesRawInput(bare)).toBe(false);
     expect(markDataDriven(bare)).toBe(bare);
