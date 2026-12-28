@@ -4,7 +4,7 @@
  * first line of the error output, with no known secret. The span holds no other argument. The child gets `TRACEPARENT` and `TRACESTATE` of the span.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { context, createTraceState, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace, TraceFlags, type Context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace";
@@ -14,6 +14,9 @@ import { ShellExecInputSchema, ShellRunInputSchema, ShellStreamInputSchema } fro
 import { runCommand } from "./run.js";
 import { streamCommand } from "./stream.js";
 import { COMMAND_SPAN_ATTRIBUTES, SHELL_TRACER_NAME, commandErrorType, executableName, traceEnv } from "./trace.js";
+
+// Each test starts real programs, and it reads the span, not the time. The first start of git on a Windows runner can take more than the 5 s of the default.
+vi.setConfig({ testTimeout: 30_000 });
 
 /** The secret of the fixture. No span may hold it. */
 const SECRET = "s3cr3t-fixture";

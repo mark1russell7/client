@@ -68,6 +68,11 @@ export interface CommandLineOptions {
    * schema is not known. Each one goes as it is, with the "@" rule of `readsFiles`.
    */
   extraArguments?: readonly string[] | undefined;
+  /**
+   * False leaves out the path of the command, for a program whose `defaultCommand` is this command.
+   * A program with only that command reads no command word, so it needs false. The default is true.
+   */
+  path?: boolean | undefined;
 }
 
 const ANY: FieldType = { kind: "any" };
@@ -155,7 +160,7 @@ export function commandLineOf(
   const escape = (text: string): string => (readsFiles && text.length > 1 && text.startsWith("@") ? `@${text}` : text);
   const flags = procedureFlags(command);
   const meta: CLIMeta = flags.meta;
-  const argv: string[] = [...command.path];
+  const argv: string[] = options.path === false ? [] : [...command.path];
   const words: string[] = [];
   const asWords = new Set<string>();
   const typeOf = (field: string): FieldType => flags.fields.get(field) ?? ANY;

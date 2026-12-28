@@ -4585,7 +4585,7 @@ export declare function createProcedureTelemetry<Outcome extends string = string
 export declare function errorTypeOf(error: unknown): string;
 
 ### dist/observed/index.d.ts#withinBudget
-export declare function withinBudget<T>(run: () => T | Promise<T>, budgetMs: number, late: () => Error, clock?: BudgetClock): Promise<T>;
+export declare function withinBudget<T>(run: (signal: AbortSignal) => T | Promise<T>, budgetMs: number, late: () => Error, clock?: BudgetClock, outer?: AbortSignal): Promise<T>;
 
 ### dist/procedures/caller.d.ts#Caller
 export interface Caller {
@@ -6015,6 +6015,8 @@ export declare function lazySchema<S extends object>(build: () => S): S;
 export interface CliDescription {
     readonly args?: readonly string[] | undefined;
     readonly shorts?: Readonly<Record<string, string>> | undefined;
+    readonly aliases?: Readonly<Record<string, readonly string[]>> | undefined;
+    readonly separators?: Readonly<Record<string, string>> | undefined;
     readonly output?: string | undefined;
     readonly interactive?: boolean | undefined;
 }

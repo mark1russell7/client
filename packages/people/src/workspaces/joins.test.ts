@@ -2,7 +2,7 @@
 // The rows of access are written by hand, not with the rules of the engine. The people and the workspaces are made up.
 import { describe, expect, it } from "vitest";
 import { canFlow, joinScope, joinTree, modelProblems } from "@procedures/access/workspaces";
-import { applyWorkspaceChange, canAccess, canRead, canWrite, canonicalJoinOf, decideWorkspaceChange, parseModel, parseWorkspaceChange, pendingProblems, proposeWorkspaceChange, withoutHiddenParent, workspaceChangeProblems, type Access, type PendingModel, type WorkspaceChange, type WorkspaceChangeRequest } from "./index.js";
+import { adminsOf, applyWorkspaceChange, canAccess, canRead, canWrite, canonicalJoinOf, decideWorkspaceChange, grantApprovalGaps, parseModel, parseWorkspaceChange, pendingProblems, planJoinNest, proposeWorkspaceChange, withoutHiddenParent, workspaceChangeProblems, type Access, type PendingModel, type WorkspaceChange, type WorkspaceChangeRequest } from "./index.js";
 
 const AT = "2026-12-18T21:00:00Z";
 const BOTH: readonly Access[] = ["read", "write"];
@@ -128,6 +128,12 @@ describe("a parent that the proposer does not read", () => {
     expect(withoutHiddenParent(rest as WorkspaceChange, NONE)).toBe(rest);
     // A document with a bad parent fails closed.
     expect(withoutHiddenParent({ id: "x", parent: ["atlas"] }, () => true)).toEqual({ id: "x" });
+    expect(withoutHiddenParent({ id: "x", parent: "atlas", child: "porter" }, (id) => id === "atlas")).toEqual({ id: "x", parent: "atlas" });
+    // Only an approved join names a child
+    const nested = { id: "c1", kind: "join", workspace: "atlas", child: "porter", sides: ["north", "south"], by: "ann", at: AT, why: "w" };
+    const approve = { verdict: "approve", by: "ann", at: AT };
+    expect(parseWorkspaceChange({ ...nested, decision: approve })).toMatchObject({ child: "porter" });
+    for (const bad of [nested, { ...nested, decision: { ...approve, verdict: "reject", why: "no" } }, { ...nested, kind: "make", decision: approve }, { ...nested, child: 4, decision: approve }]) expect(parseWorkspaceChange(bad)).toBeUndefined();
   });
 
   it("refuses a given parent that the proposer does not read as a parent that does not exist", () => {
@@ -284,5 +290,87 @@ describe("the access matrix of the child 'read Product, write Technical'", () =>
         expect(canWrite(matrix, person[space], target), `${person[space]} writes ${target}`).toBe(space === target);
       }
     }
+  });
+});
+
+/** This function gives each right of each workspace in another one, as from:access>to. */
+const rightsOf = (model: PendingModel): string[] =>
+  model.workspaces.flatMap(({ id: from }) => model.workspaces.flatMap(({ id: to }) => BOTH.filter((access) => from !== to && canAccess(model, from, access, to).ok).map((access) => `${from}:${access}>${to}`))).sort();
+
+describe("the full join above a narrow join of today", () => {
+  const LONE: PendingModel = {
+    ...MODEL,
+    workspaces: [...MODEL.workspaces, { id: "porter", title: "Porter", members: [{ person: "ann", role: "owner" }, { person: "bo", role: "owner" }], budget: { share: 0 } }],
+    grants: [
+      { from: "porter", to: "south", access: ["read"], why: "a" },
+      { from: "porter", to: "north", access: ["write"], why: "b" },
+    ],
+  };
+  const NEST = { child: "porter", parent: "atlas", title: "Atlas", why: "the full join", approvals: [{ person: "ann", at: AT }, { person: "bo", at: AT }] };
+  const plan = (model: PendingModel, change: Partial<typeof NEST> = {}): { model: PendingModel; missing: readonly unknown[] } => {
+    const result = planJoinNest(model, { ...NEST, ...change });
+    if (!result.ok) throw new Error(result.problems.join(" "));
+    return result;
+  };
+
+  it("is needed, because a proposal cannot put a full join above a narrow one", () => {
+    expect(modelProblems(LONE)).toEqual([]);
+    expect(refused(LONE, joinRequest({ sides: ["north", "south"], access: BOTH }))).toContain('its parent "porter" does not');
+  });
+
+  it("makes the full join, and the narrow join keeps its grants and gets the parent", () => {
+    const { model, missing } = plan(LONE);
+    expect(missing).toEqual([]);
+    expect([...modelProblems(model), ...pendingProblems(model), ...grantApprovalGaps(model)]).toEqual([]);
+    expect(joinTree(model).map((node) => [node.id, node.parent, node.read, node.write, node.canonical, node.full])).toEqual([
+      ["atlas", undefined, ["north", "south"], ["north", "south"], true, true],
+      ["porter", "atlas", ["south"], ["north"], false, false],
+    ]);
+    expect(parseModel(JSON.parse(JSON.stringify(model))).problems).toEqual([]);
+    // Only the new join gets a right. The child does not write south, and it does not read north.
+    expect(rightsOf(model).filter((right) => !right.startsWith("atlas:"))).toEqual(rightsOf(LONE));
+    expect(rightsOf(LONE)).toEqual(["porter:read>south", "porter:write>north"]);
+    // No person gets a role in a workspace of before.
+    expect(model.workspaces.filter((space) => space.id !== "atlas").map((space) => space.members)).toEqual(LONE.workspaces.map((space) => space.members));
+  });
+
+  it("puts each approval only into the grants of a side of its person, and names each owner that is missing", () => {
+    const { model, missing } = plan(LONE, { approvals: [{ person: "ann", at: AT }] });
+    expect(missing).toEqual([{ from: "porter", to: "south", owner: "bo" }, { from: "atlas", to: "south", owner: "bo" }]);
+    expect(model.grants.map((grant) => [grant.from, grant.to, grant.approvals?.map((one) => one.person)])).toEqual([
+      ["porter", "south", undefined],
+      ["porter", "north", ["ann"]],
+      ["atlas", "north", ["ann"]],
+      ["atlas", "south", undefined],
+    ]);
+  });
+
+  it("refuses a full join, a child, a workspace that is not a join, a used or removed id, and an approval of another person", () => {
+    const text = (model: PendingModel, change: Partial<typeof NEST> = {}): string => {
+      const result = planJoinNest(model, { ...NEST, ...change });
+      return result.ok ? "a plan" : result.problems.join(" ");
+    };
+    expect(text(ATLAS, { child: "atlas", parent: "west" })).toContain("reads and writes each side already");
+    expect(text(plan(LONE).model, { parent: "west" })).toBe('"porter" has the parent "atlas" already.');
+    expect(text(LONE, { child: "north" })).toBe('"north" is not a join.');
+    expect(text(LONE, { child: "west" })).toBe('"west" is not a workspace.');
+    expect(text(LONE, { parent: "garden" })).toBe('"garden" is a workspace already. Give a new id.');
+    expect(text(LONE, { parent: "No id" })).toContain("must be small letters");
+    expect(text({ ...LONE, removed: ["atlas"] })).toBe('"atlas" is the id of a removed workspace. Give a new id.');
+    expect(text(LONE, { title: " ", why: "" })).toBe("give the workspace a title. tell why in one line.");
+    expect(text(LONE, { approvals: [{ person: "cy", at: AT }] })).toBe('"cy" is not an owner of a side, so the approval does not count.');
+    // The parser refuses such a time, so a plan with it gives a model that no read takes
+    expect(text(LONE, { approvals: [{ person: "ann", at: "yesterday" }] })).toBe('the approval of "ann" needs "at" as an ISO time in UTC.');
+  });
+});
+
+describe("the people who can change each of some workspaces", () => {
+  it("are the owners of each of them, and never the owners of only one", () => {
+    const both: PendingModel = { ...MODEL, workspaces: MODEL.workspaces.map((one) => (one.id === "south" ? { ...one, members: [...one.members, { person: "ann", role: "owner" as const }, { person: "cy", role: "member" as const }] } : one)) };
+    expect(adminsOf(MODEL, ["north"])).toEqual(["ann"]);
+    expect(adminsOf(MODEL, ["north", "south"])).toEqual([]);
+    expect(adminsOf(both, ["south"])).toEqual(["ann", "bo"]);
+    expect(adminsOf(both, ["north", "south"])).toEqual(["ann"]);
+    expect(adminsOf(both, ["north", "west"])).toEqual([]);
   });
 });

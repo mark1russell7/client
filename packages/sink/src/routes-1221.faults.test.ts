@@ -1,6 +1,6 @@
 /**
- * The fault tests of the sink client for the routes of 12-21: `sink.serviceGraph`, `sink.chartEvents` and `sink.alerts`
- * through the host fetch of `@procedures/http`. A fault proxy of `rigor-proxy` stands between the client and a stub sink
+ * The fault tests of the sink client for the read routes of 12-21: `sink.serviceGraph`, `sink.chartEvents`, `sink.alerts`
+ * and `sink.links`, and for `sink.flameSpans`, through the host fetch of `@procedures/http`. A fault proxy of `rigor-proxy` stands between the client and a stub sink
  * on the loopback, and it applies the plans of `rigor-chaos`.
  *
  * - A drawn plan of each seed puts delays, cuts, resets, split frames, reordered frames, duplicate frames and lost
@@ -8,6 +8,8 @@
  *   answer, and a retry of each procedure gives the answer.
  * - A written plan gives each answer of a sick server one time: a 503, a body that is not JSON, a body of another
  *   shape, a 404 of an old sink, a 400 with problems, a reset and a stall past the time limit. Each one gives its own error.
+ *
+ * `notes.faults.test.ts` and `silences.faults.test.ts` have the write routes.
  *
  * No assertion reads a time of a run. The time limits only end the calls that a lost frame or a stall holds.
  */
@@ -71,13 +73,45 @@ const BODIES = {
     contactPoints: [{ name: "phone", kind: "ntfy", settings: { topic: "shop" } }],
     policy: { contactPoint: "phone" },
   },
+  links: [
+    { from: "metrics", to: "traces", key: "exemplar", precision: "exact", state: "live", reason: null },
+    { from: "profiles", to: "logs", key: "time window", precision: "window", state: "missing", reason: "no profile has a trace id" },
+  ],
+  flameSpans: {
+    name: "render",
+    file: null,
+    profiles: 2,
+    read: 2,
+    precision: "window",
+    linked: 0,
+    windowMs: 10_000,
+    spans: [
+      {
+        traceId: "0af7651916cd43dd8448eb211c80319c",
+        spanId: "b7ad6b7169203331",
+        parentId: null,
+        service: "shop",
+        name: "GET /cart",
+        kind: 2,
+        startMs: 1_764_000_000_000,
+        durationMs: 812.5,
+        status: 1,
+        attributes: { "http.route": "/cart" },
+        overlapMs: 640.5,
+        total: null,
+      },
+    ],
+  },
 } as const;
 
 /** The input of each procedure */
-const INPUTS = { serviceGraph: { since: 0, until: 600_000 }, chartEvents: { names: ["deploy*"], tags: ["shop"] }, alerts: {} } as const;
+const INPUTS = { serviceGraph: { since: 0, until: 600_000 }, chartEvents: { names: ["deploy*"], tags: ["shop"] }, alerts: {}, links: {}, flameSpans: { name: "render" } } as const;
 
 type Route = keyof typeof BODIES;
-const ROUTES: readonly Route[] = ["serviceGraph", "chartEvents", "alerts"];
+const ROUTES: readonly Route[] = ["serviceGraph", "chartEvents", "alerts", "links", "flameSpans"];
+
+/** The output of the procedure of a route. The list of the links is an array in the body, and a field in the output. */
+const outputOf = (route: Route): unknown => (route === "links" ? { links: BODIES.links } : BODIES[route]);
 
 const stops: (() => Promise<void>)[] = [];
 
@@ -143,13 +177,13 @@ describe.each([1, 2, 3])("the sink client of the routes of 12-21 under the drawn
     const call = callerOf(proxy, 1_500);
 
     let failures = 0;
-    // Ten rounds of the three routes use the connections of the plan, so its faults occur.
-    for (const route of Array.from({ length: 10 }, () => ROUTES).flat()) {
+    // Six rounds of the five routes use the connections of the plan, so its faults occur.
+    for (const route of Array.from({ length: 6 }, () => ROUTES).flat()) {
       let answered = false;
       for (let tries = 0; tries < 40 && !answered; tries += 1) {
         try {
-          // A call that gives a value gives exactly the body of the sink: a fault never makes a wrong answer.
-          expect(await call(route), route).toEqual(BODIES[route]);
+          // A call that gives a value gives exactly the answer of the sink: a fault never makes a wrong answer.
+          expect(await call(route), route).toEqual(outputOf(route));
           answered = true;
         } catch (error) {
           if (!isTypedFailure(error)) throw error;
@@ -176,6 +210,11 @@ describe("the sink client of the routes of 12-21 under a written plan of a sick 
       answer(4, 400, JSON.stringify({ problems: ["the window from since to until must be at most 24 hours"] })),
       { connection: 5, direction: "up", at: { byte: 0 }, kind: "reset" },
       { connection: 6, direction: "down", at: { frame: 0 }, kind: "stall", ms: 5_000 },
+      answer(7, 200, JSON.stringify({ links: "none" })),
+      answer(8, 404, "Not Found"),
+      answer(9, 502, "bad gateway"),
+      answer(10, 200, JSON.stringify({ name: "render", spans: [] })),
+      { connection: 11, direction: "up", at: { byte: 0 }, kind: "reset" },
     ]);
     const proxy = await startFaultProxy({ target: { port }, plan, protocol: "http" });
     stops.push(() => proxy.close());
@@ -195,8 +234,13 @@ describe("the sink client of the routes of 12-21 under a written plan of a sick 
     expect(refused).toMatchObject({ problems: ["the window from since to until must be at most 24 hours"] });
     expect(await failure("chartEvents")).toMatchObject({ message: expect.stringMatching(/did not answer: the request failed/) });
     expect(await failure("alerts")).toMatchObject({ message: expect.stringMatching(/did not answer: no answer in 500 ms/) });
+    expect(await failure("links")).toMatchObject({ name: "SinkAnswerError", route: "links", message: expect.stringContaining("has an unknown shape") });
+    expect(await failure("links")).toMatchObject({ code: SINK_TOO_OLD, route: "links", needs: "0.4.0" });
+    expect(await failure("flameSpans")).toMatchObject({ name: "SinkAnswerError", status: 502, message: expect.stringContaining("HTTP 502 for GET /api/flame/spans") });
+    expect(await failure("flameSpans")).toMatchObject({ name: "SinkAnswerError", route: "flameSpans", message: expect.stringContaining("has an unknown shape") });
+    expect(await failure("links")).toMatchObject({ message: expect.stringMatching(/did not answer: the request failed/) });
     // The plan has no fault for the next connections, so each route gives its answer.
-    for (const route of ROUTES) expect(await call(route), route).toEqual(BODIES[route]);
-    expect(proxy.records.map((record) => record.kind)).toEqual(["answer", "answer", "answer", "answer", "answer", "reset", "stall"]);
+    for (const route of ROUTES) expect(await call(route), route).toEqual(outputOf(route));
+    expect(proxy.records.map((record) => record.kind)).toEqual(["answer", "answer", "answer", "answer", "answer", "reset", "stall", "answer", "answer", "answer", "answer", "reset"]);
   }, 60_000);
 });

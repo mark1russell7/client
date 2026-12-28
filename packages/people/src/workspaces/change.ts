@@ -115,12 +115,25 @@ export function memberChangeRoles(model: WorkspaceModel): readonly MemberChangeR
 /** The decision on a change. */
 export type WorkspaceVerdict = "approve" | "reject";
 
+/** The agent that decided a change under a grant of a person, and its session. */
+export interface ChangeDelegate {
+  /** The id of the grant. */
+  readonly grant: string;
+  /** The agent that acted. */
+  readonly agent: string;
+  readonly session?: string | undefined;
+}
+
 /** One decision: the verdict, the person, the time and the reason. A reject needs a reason. */
 export interface WorkspaceDecision {
   readonly verdict: WorkspaceVerdict;
   readonly by: string;
   readonly at: string;
   readonly why?: string | undefined;
+  /** The grant and the agent of an act. Then `by` is the signer of the grant. */
+  readonly under?: ChangeDelegate | undefined;
+  /** The role of the person before an approved member change. A revert gives it back. */
+  readonly before?: MemberChangeRole | undefined;
 }
 
 /** A request for a change: what changes, who proposes, when and why. */
@@ -145,6 +158,10 @@ export interface WorkspaceChangeRequest {
   readonly read?: readonly string[] | undefined;
   /** The sides that a join writes, when the sides do not all have the same access. */
   readonly write?: readonly string[] | undefined;
+  /** The narrow join that gets the new join as its parent. Only an approved nest has it. */
+  readonly child?: string | undefined;
+  /** The id of the change that this change reverts. */
+  readonly reverts?: string | undefined;
   readonly by: string;
   readonly at: string;
   readonly why: string;
@@ -179,13 +196,12 @@ export function workspaceChangeState(change: WorkspaceChange): WorkspaceChangeSt
 }
 
 /**
- * This function gives a change as a person sees it: with no parent when the person does not read the parent.
- * It also takes the document of a change. A change whose parent the person reads stays the same object.
+ * This function gives a change as a person sees it: with no parent and no child that the person does not read.
+ * It also takes the document of a change. A change whose parent and child the person reads stays the same object.
  */
-export function withoutHiddenParent<T extends { readonly parent?: unknown }>(change: T, reads: ReadsWorkspace): T {
-  if (change.parent === undefined || (typeof change.parent === "string" && reads(change.parent))) return change;
-  const { parent: _parent, ...rest } = change;
-  return rest as T;
+export function withoutHiddenParent<T extends { readonly parent?: unknown; readonly child?: unknown }>(change: T, reads: ReadsWorkspace): T {
+  const hidden = (["parent", "child"] as const).filter((key) => change[key] !== undefined && !(typeof change[key] === "string" && reads(change[key])));
+  return hidden.length === 0 ? change : (Object.fromEntries(Object.entries(change).filter(([key]) => !(hidden as readonly string[]).includes(key))) as T);
 }
 
 /** This function tells if a join gives a read set or a write set, in place of one access for each side. */
@@ -378,6 +394,7 @@ export function proposeWorkspaceChange(model: PendingModel, request: WorkspaceCh
     ...(access === undefined ? {} : { access: [...access] }),
     ...(request.read === undefined ? {} : { read: [...request.read] }),
     ...(request.write === undefined ? {} : { write: [...request.write] }),
+    ...(request.reverts === undefined ? {} : { reverts: request.reverts }),
     by: request.by,
     at: request.at,
     why: request.why,
@@ -413,6 +430,15 @@ export function isRoleId(role: string): boolean {
   return ID_PATTERN.test(role);
 }
 
+/** This function reads the grant and the agent of a decision, or gives undefined for a bad value. A session that is not a text is absent. */
+function delegateOf(value: unknown): ChangeDelegate | undefined {
+  if (!isRecord(value)) return undefined;
+  const grant = readText(value["grant"]);
+  const agent = readText(value["agent"]);
+  const session = readText(value["session"]);
+  return grant === undefined || agent === undefined ? undefined : { grant, agent, ...(session === undefined ? {} : { session }) };
+}
+
 /**
  * This function reads a change from a value of unknown type, for example a parsed JSON document. It gives undefined for a bad value.
  * `isRole` tests the role of a member change. The default takes only the built-in roles. A model with its own roles uses `isRoleId`.
@@ -442,6 +468,10 @@ export function parseWorkspaceChange(value: unknown, isRole: (role: string) => b
   const read = value["read"] === undefined ? undefined : textsOf(value["read"]);
   const write = value["write"] === undefined ? undefined : textsOf(value["write"]);
   if ((value["read"] !== undefined && read === undefined) || (value["write"] !== undefined && write === undefined)) return undefined;
+  const reverts = value["reverts"] === undefined ? undefined : readText(value["reverts"]);
+  if (value["reverts"] !== undefined && reverts === undefined) return undefined;
+  const child = value["child"] === undefined ? undefined : readText(value["child"]);
+  if (value["child"] !== undefined && (child === undefined || kind !== "join")) return undefined;
   let decision: WorkspaceDecision | undefined;
   if (value["decision"] !== undefined) {
     const raw = value["decision"];
@@ -451,8 +481,22 @@ export function parseWorkspaceChange(value: unknown, isRole: (role: string) => b
     const when = readText(raw["at"]);
     if ((verdict !== "approve" && verdict !== "reject") || decider === undefined || when === undefined) return undefined;
     const reason = readText(raw["why"]);
-    decision = { verdict, by: decider, at: when, ...(reason === undefined ? {} : { why: reason }) };
+    // An act with a bad grant or a bad role is no decision. As a decision of the person, it hides the agent
+    const under = delegateOf(raw["under"]);
+    if (raw["under"] !== undefined && under === undefined) return undefined;
+    const before = raw["before"];
+    if (before !== undefined && (typeof before !== "string" || !isRole(before))) return undefined;
+    decision = {
+      verdict,
+      by: decider,
+      at: when,
+      ...(reason === undefined ? {} : { why: reason }),
+      ...(under === undefined ? {} : { under }),
+      ...(before === undefined ? {} : { before: before as MemberChangeRole }),
+    };
   }
+  // No decision can apply a nest: the approval of a proposal does not give the parent. So an open or a rejected nest is not a change
+  if (child !== undefined && decision?.verdict !== "approve") return undefined;
   return {
     id,
     kind: kind as WorkspaceChangeKind,
@@ -465,6 +509,8 @@ export function parseWorkspaceChange(value: unknown, isRole: (role: string) => b
     ...(access === undefined ? {} : { access: access as Access[] }),
     ...(read === undefined ? {} : { read }),
     ...(write === undefined ? {} : { write }),
+    ...(child === undefined ? {} : { child }),
+    ...(reverts === undefined ? {} : { reverts }),
     by,
     at,
     why,

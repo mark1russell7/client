@@ -22,6 +22,10 @@ export const MANIFEST_FORMAT = "procedures.manifest/1";
 export interface CliDescription {
   readonly args?: readonly string[] | undefined;
   readonly shorts?: Readonly<Record<string, string>> | undefined;
+  /** More long names of the flag of a field. */
+  readonly aliases?: Readonly<Record<string, readonly string[]>> | undefined;
+  /** The text between the items of an array field in one flag value. */
+  readonly separators?: Readonly<Record<string, string>> | undefined;
   readonly output?: string | undefined;
   readonly interactive?: boolean | undefined;
 }
@@ -85,6 +89,8 @@ export function describeProcedure(procedure: AnyProcedure, options: DescribeOpti
   const cli: CliDescription = {
     ...(Array.isArray(meta["args"]) ? { args: meta["args"] as string[] } : {}),
     ...(meta["shorts"] && typeof meta["shorts"] === "object" ? { shorts: meta["shorts"] as Record<string, string> } : {}),
+    ...(meta["aliases"] && typeof meta["aliases"] === "object" ? { aliases: meta["aliases"] as Record<string, string[]> } : {}),
+    ...(meta["separators"] && typeof meta["separators"] === "object" ? { separators: meta["separators"] as Record<string, string> } : {}),
     ...(typeof meta["output"] === "string" ? { output: meta["output"] } : {}),
     ...(typeof meta["interactive"] === "boolean" ? { interactive: meta["interactive"] } : {}),
   };

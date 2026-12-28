@@ -412,6 +412,12 @@ interface CLIMeta {
   /** Short flag mappings: { fieldName: "f" } */
   shorts?: Record<string, string>;
 
+  /** More long names of the flag of a field, without "--": { allowFields: ["allow-field"] } */
+  aliases?: Record<string, string[]>;
+
+  /** The text between the items of an array field in one flag value: { only: "," } reads --only=a,b */
+  separators?: Record<string, string>;
+
   /** Output format hint */
   output?: "text" | "json" | "table" | "streaming";
 

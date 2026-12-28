@@ -21,13 +21,14 @@ describe("the module", () => {
       "people.projects.get",
       "people.projects.list",
       "people.projects.of-record",
+      "people.projects.preview-move",
       "people.projects.ledger",
       "people.projects.shares",
     ]);
     const writes = procedures.filter((one) => !reads.includes(one));
     expect(paths(writes)).toEqual([
-      ...["propose", "decide", "archive", "unarchive", "share", "approve", "unshare"].map((name) => `people.workspaces.${name}`),
-      ...["create", "update", "add", "remove", "merge", "split", "share", "unshare"].map((name) => `people.projects.${name}`),
+      ...["propose", "decide", "nest", "archive", "unarchive", "share", "approve", "unshare"].map((name) => `people.workspaces.${name}`),
+      ...["create", "update", "add", "remove", "merge", "split", "move", "move-member", "share", "unshare"].map((name) => `people.projects.${name}`),
     ]);
     expect(paths(procedures.filter((one) => one.metadata?.effects?.destructive))).toEqual(["people.workspaces.decide", "people.workspaces.unshare", "people.projects.unshare"]);
     for (const one of procedures) expect([one.path, one.metadata?.description]).toEqual([one.path, expect.stringMatching(/^[A-Z].{20,}/u)]);

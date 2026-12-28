@@ -239,3 +239,11 @@ describe("the kind of a workspace", () => {
     expect(isSharedWorkspace(change(MODEL, "vault", "bo", "member"), "vault")).toBe(true);
   });
 });
+
+describe("the explain answer of a shared view", () => {
+  it("tells that the person reads only a view of the table", () => {
+    const [plans] = MODEL.recordGrants!;
+    const viewed = { ...MODEL, recordGrants: [{ ...plans!, view: { columns: ["name"] } }] };
+    expect(explainPerson(viewed, "cy")?.shared).toStrictEqual([{ home: "north", kind: "table", id: "plans", access: ["read"], view: true, via: "south" }]);
+  });
+});

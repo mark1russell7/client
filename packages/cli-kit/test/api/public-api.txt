@@ -46,6 +46,7 @@ type Print: dist/format.d.ts#Print
 type ProcedureCli: dist/cli.d.ts#ProcedureCli
 type ProcedureCliOptions: dist/cli.d.ts#ProcedureCliOptions
 type ProcedureCliRunOptions: dist/cli.d.ts#ProcedureCliRunOptions
+type ProgramHelpOptions: dist/help.d.ts#ProgramHelpOptions
 type RootHelpOptions: dist/help.d.ts#RootHelpOptions
 STANDARD_GLOBAL_FLAGS: dist/cli.d.ts#STANDARD_GLOBAL_FLAGS
 type SchemaFieldInfo: dist/fields.d.ts#SchemaFieldInfo
@@ -73,6 +74,7 @@ parseLeadingGlobals: dist/args.d.ts#parseLeadingGlobals
 plainPrint: dist/format.d.ts#plainPrint
 procedureFlags: dist/args.d.ts#procedureFlags
 processTerminal: dist/ask.d.ts#processTerminal
+programHelp: dist/help.d.ts#programHelp
 questionOf: dist/ask.d.ts#questionOf
 resultFieldsOf: dist/fields.d.ts#resultFieldsOf
 resultFieldsOfSchema: dist/fields.d.ts#resultFieldsOfSchema
@@ -121,6 +123,8 @@ export interface ParseOptions {
     name: string;
     globals: readonly GlobalFlag[];
     readFile?: ((path: string) => string) | undefined;
+    defaultCommand?: readonly string[] | undefined;
+    checkValues?: boolean | undefined;
 }
 
 ### dist/args.d.ts#ParseProblem
@@ -137,6 +141,7 @@ export type ParseProblemCode = (typeof PARSE_PROBLEM_CODES)[number];
 ### dist/args.d.ts#ParsedCommandLine
 export interface ParsedCommandLine<T extends CommandLike = CommandLike> {
     path: string[];
+    defaulted: boolean;
     procedure: T | undefined;
     input: Record<string, unknown>;
     globals: Globals;
@@ -188,6 +193,7 @@ export interface CommandLineOptions {
     readsFiles?: boolean | undefined;
     positional?: boolean | undefined;
     extraArguments?: readonly string[] | undefined;
+    path?: boolean | undefined;
 }
 
 ### dist/argv.d.ts#commandLineOf
@@ -278,6 +284,8 @@ export interface ProcedureCliOptions {
     version?: string | undefined;
     description?: string | undefined;
     procedures: CommandSource | (() => CommandSource | Promise<CommandSource>);
+    defaultCommand?: readonly string[] | undefined;
+    usageExitCode?: number | undefined;
     client?: CliClient | ((globals: Globals) => CliClient | Promise<CliClient>) | undefined;
     globals?: readonly GlobalFlag[] | undefined;
     format?: Readonly<Record<string, FormatHook>> | undefined;
@@ -308,6 +316,8 @@ export interface CLIMeta {
     description?: string;
     args?: string[];
     shorts?: Record<string, string>;
+    aliases?: Record<string, string[]>;
+    separators?: Record<string, string>;
     output?: "text" | "json" | "table" | "streaming";
     interactive?: boolean;
 }
@@ -417,11 +427,17 @@ export interface HelpOptions {
     globals?: readonly GlobalFlag[] | undefined;
 }
 
+### dist/help.d.ts#ProgramHelpOptions
+export interface ProgramHelpOptions extends RootHelpOptions {
+    globals?: readonly GlobalFlag[] | undefined;
+}
+
 ### dist/help.d.ts#RootHelpOptions
 export interface RootHelpOptions {
     name: string;
     title?: string | undefined;
     footer?: readonly string[] | undefined;
+    defaultCommand?: readonly string[] | undefined;
 }
 
 ### dist/help.d.ts#generateHelp
@@ -429,6 +445,9 @@ export declare function generateHelp(path: readonly string[], meta: CLIMeta, sch
 
 ### dist/help.d.ts#groupHelp
 export declare function groupHelp(name: string, commands: readonly CommandLike[], path: readonly string[]): string[] | undefined;
+
+### dist/help.d.ts#programHelp
+export declare function programHelp(commands: readonly CommandLike[], options: ProgramHelpOptions): string[];
 
 ### dist/help.d.ts#rootHelp
 export declare function rootHelp(commands: readonly CommandLike[], options: RootHelpOptions): string[];
@@ -449,6 +468,7 @@ export interface CliArgvInput {
     readsFiles?: boolean | undefined;
     positional?: boolean | undefined;
     extraArguments?: string[] | undefined;
+    path?: boolean | undefined;
 }
 
 ### dist/types.d.ts#CliArgvOutput
@@ -465,6 +485,7 @@ export interface CliHelpInput {
     description?: string | undefined;
     footer?: string[] | undefined;
     globals?: GlobalFlagInput[] | undefined;
+    defaultCommand?: string[] | undefined;
 }
 
 ### dist/types.d.ts#CliHelpOutput
@@ -479,12 +500,15 @@ export interface CliParseInput {
     commands: CommandDescription[];
     name?: string | undefined;
     globals?: GlobalFlagInput[] | undefined;
+    defaultCommand?: string[] | undefined;
+    checkValues?: boolean | undefined;
 }
 
 ### dist/types.d.ts#CliParseOutput
 export interface CliParseOutput {
     path: string[];
     found: boolean;
+    defaulted?: boolean | undefined;
     input: Record<string, unknown>;
     globals: Record<string, string | boolean>;
     extraArguments: string[];
@@ -516,6 +540,8 @@ export interface CommandMetaInput {
     description?: string | undefined;
     args?: string[] | undefined;
     shorts?: Record<string, string> | undefined;
+    aliases?: Record<string, string[]> | undefined;
+    separators?: Record<string, string> | undefined;
     output?: "text" | "json" | "table" | "streaming" | undefined;
 }
 
