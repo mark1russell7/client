@@ -70,6 +70,16 @@ export function describeAppStoreContract(what: string, create: () => AppStore | 
       expect(await store.apps("garden")).toEqual([]);
     });
 
+    it("gives the bookmarks of a record, and no such field after they go", async () => {
+      const store = await withStock();
+      const bookmarks = [{ version: 1, title: "First", by: "ana", at: AT }];
+      const marked = savedRecord("garden", "stock", { seq: 2, bookmarks });
+      expect(await store.commit({ workspace: "garden", name: "stock", seq: 1, record: marked, versions: [] })).toBe(true);
+      expect(await store.app("garden", "stock")).toEqual(marked);
+      expect(await store.commit({ workspace: "garden", name: "stock", seq: 2, record: savedRecord("garden", "stock", { seq: 3 }), versions: [] })).toBe(true);
+      expect(await store.app("garden", "stock")).not.toHaveProperty("bookmarks");
+    });
+
     it("writes the record and the versions of a new app, and gives them for this app only", async () => {
       const store = await withStock();
       const write = firstWrite("garden", "stock");

@@ -9,8 +9,9 @@
  * procedures to the module, and they compile.
  * Uses fs.* and shell.* procedures via ctx.client.call() for all operations.
  *
- * The new package joins the fixed group of changesets, and the devDependencies of the packages that
- * list each package (`mark` and the site). After it, do the steps that `operations` prints: the
+ * The new package has a version of its own, and it joins the devDependencies of the packages that
+ * list each package (`mark` and the site). In a workspace whose changeset config has a fixed group
+ * with the client, it joins that group. After it, do the steps that `operations` prints: the
  * install and the build, and later the coverage floor, which needs the tests of the package.
  */
 
@@ -24,7 +25,7 @@ interface FsGlobOutput {
   matches: string[];
 }
 
-/** A new package joins the fixed group of changesets that holds this package. */
+/** The package that gives the publish fields. A new package joins the fixed group of changesets with it, if there is one. */
 const GROUP_PACKAGE = "@procedures/client";
 
 /**
@@ -81,19 +82,14 @@ export function joinGroup(fixed: unknown, packageName: string): JoinedGroups | u
   return { fixed: groups, changed };
 }
 
-/** The changeset config with the new package in the group of the client, and the version of the group. */
+/** The changeset config with the new package in the group of the client. */
 interface Group {
   readonly configPath: string;
   readonly config: Record<string, unknown>;
   readonly joined: JoinedGroups;
-  readonly version: string;
-  /** The manifest of `GROUP_PACKAGE`: the source of the publish fields of a new package. */
-  readonly manifest: Record<string, unknown>;
-  /** The folder of `GROUP_PACKAGE`: the source of the license file of a new package. */
-  readonly folder: string;
 }
 
-/** The fields of a published package that each package of the group has with the same value. */
+/** The fields of a published package that each package of the workspace has with the same value. */
 export const PUBLISH_FIELDS = ["homepage", "bugs", "license", "author", "publishConfig"] as const;
 
 /**
@@ -128,24 +124,15 @@ async function manifestsOf(rootPath: string, ctx: ProcedureContext): Promise<Wor
   return manifests;
 }
 
-/**
- * This function reads the fixed group of the client. The packages of a fixed group share one
- * version, so the version of `GROUP_PACKAGE` is the version of the group. A release can change
- * the version after the start of a package, so the merge of the package checks it again.
- */
-async function groupOf(rootPath: string, packageName: string, manifests: readonly WorkspaceManifest[], ctx: ProcedureContext): Promise<Group | undefined> {
+/** This function reads the fixed group of the client. It gives undefined when each package has a version of its own. */
+async function groupOf(rootPath: string, packageName: string, ctx: ProcedureContext): Promise<Group | undefined> {
   const configPath = join(rootPath, ".changeset", "config.json");
   const { exists } = await ctx.client.call<{ path: string }, { exists: boolean }>(["fs", "exists"], { path: configPath });
   if (!exists) return undefined;
   const { data } = await ctx.client.call<{ path: string }, { data: unknown }>(["fs", "read", "json"], { path: configPath });
   const config = (data ?? {}) as Record<string, unknown>;
   const joined = joinGroup(config["fixed"], packageName);
-  if (joined === undefined) return undefined;
-  for (const { path, manifest } of manifests) {
-    const { name, version } = manifest;
-    if (name === GROUP_PACKAGE && typeof version === "string") return { configPath, config, joined, version, manifest, folder: dirname(path) };
-  }
-  return undefined;
+  return joined === undefined ? undefined : { configPath, config, joined };
 }
 
 interface ShellRunOutput {
@@ -319,7 +306,8 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
         `Would run cue-config init --preset ${input.preset}`,
         "Would run cue-config generate",
         `Would set the package name to ${packageName}, the exports, the files without the build info of tsc, client.procedures and the client dependency`,
-        `Would add ${packageName} to the fixed group of ${GROUP_PACKAGE} in .changeset/config.json, at the version of the group`,
+        `Would copy the publish fields of ${GROUP_PACKAGE}`,
+        `Would add ${packageName} to the fixed group of ${GROUP_PACKAGE} at the version of the group, if .changeset/config.json has one`,
         `Would add ${packageName} to the devDependencies of ${LISTING_PACKAGES.join(" and ")}`,
         "Then run pnpm install and pnpm build in the workspace root",
       ],
@@ -379,27 +367,31 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
     pkgJson["client"] = { procedures: "./dist/register.js" };
     pkgJson["dependencies"] = {
       ...((pkgJson["dependencies"] as Record<string, string> | undefined) ?? {}),
-      "@procedures/client": "workspace:*",
+      // The published range is a caret range, so an app that installs two packages can get one copy of the client.
+      "@procedures/client": "workspace:^",
       zod: "^4.6.5",
     };
 
-    // Step 4: the new package joins the fixed group of the client, at the version of the group.
-    // Before, it kept the version of cue (0.1.0), and the package check failed on two versions.
+    // Step 4: the publish fields of the client. The package check and the conventions refuse a public package with no
+    // license, repository, homepage or author. The package keeps the version of cue (0.1.0), because each package has
+    // a version of its own. Only a package that joins a fixed group gets the version of that group.
     const manifests = await manifestsOf(rootPath, ctx);
-    const group = await groupOf(rootPath, packageName, manifests, ctx);
-    if (group !== undefined) {
-      pkgJson["version"] = group.version;
-      operations.push(`Setting the version to ${group.version}, the version of the fixed group of ${GROUP_PACKAGE}`);
-      // The package check and the conventions refuse a public package with no license, repository, homepage or author.
-      Object.assign(pkgJson, publishFieldsOf(group.manifest, `packages/${input.name}`));
+    const source = manifests.find(({ manifest }) => manifest["name"] === GROUP_PACKAGE);
+    const group = source === undefined ? undefined : await groupOf(rootPath, packageName, ctx);
+    if (source !== undefined) {
+      Object.assign(pkgJson, publishFieldsOf(source.manifest, `packages/${input.name}`));
       operations.push(`Copying the publish fields of ${GROUP_PACKAGE}`);
-      const licensePath = join(group.folder, "LICENSE");
+      const licensePath = join(dirname(source.path), "LICENSE");
       const { exists: hasLicense } = await ctx.client.call<{ path: string }, { exists: boolean }>(["fs", "exists"], { path: licensePath });
       if (hasLicense) {
         const { content } = await ctx.client.call<{ path: string }, { content: string }>(["fs", "read"], { path: licensePath });
         await ctx.client.call<{ path: string; content: string }, { path: string; bytesWritten: number }>(["fs", "write"], { path: join(packagePath, "LICENSE"), content });
         created.push(join(packagePath, "LICENSE"));
       }
+    }
+    if (group !== undefined && typeof source?.manifest["version"] === "string") {
+      pkgJson["version"] = source.manifest["version"];
+      operations.push(`Setting the version to ${source.manifest["version"]}, the version of the fixed group of ${GROUP_PACKAGE}`);
     }
     await ctx.client.call<{ path: string; content: string }, { path: string; bytesWritten: number }>(
       ["fs", "write"],

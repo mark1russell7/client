@@ -102,6 +102,8 @@ export interface TableRecord extends CatalogRecord {
   readonly kind: TableKind;
   /** The name of the collection in the store. It does not change. */
   readonly stored: string;
+  /** For a table and a join table: the id of its namespace. A table with no namespace is in the first level. The names of the tables are different in the full catalog. */
+  readonly namespace?: string;
   /** For a join table: the id of the link that owns it. */
   readonly link?: string;
   /** For a view: its query, with ids in the place of names. */

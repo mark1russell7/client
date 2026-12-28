@@ -1,6 +1,6 @@
 /**
  * Two servers for the tests: the parts of NATS JetStream and of Redis Streams that the adapters use, on the broker in
- * memory. They hold the adapters to the format of the protocols. The real servers run in CI, in `event-brokers.yml`.
+ * memory. They hold the adapters to the format of the protocols. The server of Kafka is in `fake-kafka.ts`. The real servers of NATS and Redis run in CI, in `event-brokers.yml`.
  */
 
 import { createServer, type AddressInfo, type Socket } from "node:net";
@@ -23,7 +23,7 @@ interface Frame {
 }
 
 /** This function starts a server. It reads each frame, and it answers the frames of all connections one after the other. */
-async function startServer(read: (buffer: Buffer) => Frame | undefined, open: (socket: Socket) => (frame: Frame) => Promise<void> | void): Promise<FakeServer> {
+export async function startServer(read: (buffer: Buffer) => Frame | undefined, open: (socket: Socket) => (frame: Frame) => Promise<void> | void): Promise<FakeServer> {
   const sockets = new Set<Socket>();
   let work: Promise<void> = Promise.resolve();
   const server = createServer({ noDelay: true }, (socket) => {

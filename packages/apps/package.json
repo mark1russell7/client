@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/apps",
-  "version": "0.76.4",
+  "version": "0.77.0",
   "description": "The app/1 manifest of an app as data: its JSON Schema, its checks with the path of each problem, a reader of artifact.json, the procedure families of an app with the rights of each call, and an engine that saves, proposes and publishes the apps of a host over a store that the host gives.",
   "keywords": [
     "apps",
@@ -45,6 +45,11 @@
       "import": "./dist/engine/index.js",
       "default": "./dist/engine/index.js"
     },
+    "./folder": {
+      "types": "./dist/folder/index.d.ts",
+      "import": "./dist/folder/index.js",
+      "default": "./dist/folder/index.js"
+    },
     "./module": {
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js",
@@ -68,7 +73,7 @@
   },
   "files": [
     "dist",
-    "!dist/.tsbuildinfo",
+    "!dist/**/.tsbuildinfo",
     "src",
     "!src/**/*.test.ts",
     "!src/**/*.test.tsx",
@@ -86,7 +91,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b tsconfig.folder.json",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "clean": "rm -rf dist .tsbuildinfo",
     "test": "vitest run",
@@ -95,14 +100,16 @@
   "dependencies": {
     "@mark1russell7/coeval": "^0.39.6",
     "@mark1russell7/collections": "^0.13.3",
+    "@mark1russell7/files": "^0.0.14",
     "@mark1russell7/optional": "^1.10.1",
     "@mark1russell7/otel-ts": "^0.16.9",
     "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/splay": "^0.2.9",
     "@opentelemetry/api": "^1.10.0",
-    "@procedures/access": "workspace:*",
-    "@procedures/client": "workspace:*",
-    "@procedures/datastore": "workspace:*",
+    "@procedures/access": "workspace:^",
+    "@procedures/client": "workspace:^",
+    "@procedures/datastore": "workspace:^",
+    "es-module-lexer": "^3.0.6",
     "zod": "^4.6.5"
   },
   "devDependencies": {
@@ -122,6 +129,7 @@
     "@procedures/workflow": "workspace:*",
     "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
     "express": "^5.2.1",
     "fast-check": "^4.10.2"
   },

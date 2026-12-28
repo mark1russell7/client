@@ -3,6 +3,8 @@
  *
  * Arithmetic and mathematical operations for procedure aggregation.
  * The namespace of all these procedures is "client": for example client.add and client.multiply.
+ *
+ * Each definition has the mark `@__PURE__`. Thus a bundle that imports one procedure drops the others.
  */
 
 import * as z from "zod";
@@ -21,17 +23,17 @@ interface AddInput {
   b: number;
 }
 
-const AddInputSchema = lazySchema(() => z.object({
+const AddInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
 }));
 
 type AddProcedure = Procedure<AddInput, number, { description: string; tags: string[] }>;
 
-const addProcedure: AddProcedure = defineProcedure({
+const addProcedure: AddProcedure = /* @__PURE__ */ defineProcedure({
   path: ["add"],
   input: AddInputSchema,
-  output: numberOutput("The sum of a and b"),
+  output: /* @__PURE__ */ numberOutput("The sum of a and b"),
   metadata: {
     description: "Add two numbers",
     tags: ["core", "math"],
@@ -50,17 +52,17 @@ interface SubtractInput {
   b: number;
 }
 
-const SubtractInputSchema = lazySchema(() => z.object({
+const SubtractInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
 }));
 
 type SubtractProcedure = Procedure<SubtractInput, number, { description: string; tags: string[] }>;
 
-const subtractProcedure: SubtractProcedure = defineProcedure({
+const subtractProcedure: SubtractProcedure = /* @__PURE__ */ defineProcedure({
   path: ["subtract"],
   input: SubtractInputSchema,
-  output: numberOutput("a minus b"),
+  output: /* @__PURE__ */ numberOutput("a minus b"),
   metadata: {
     description: "Subtract b from a",
     tags: ["core", "math"],
@@ -79,17 +81,17 @@ interface MultiplyInput {
   b: number;
 }
 
-const MultiplyInputSchema = lazySchema(() => z.object({
+const MultiplyInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
 }));
 
 type MultiplyProcedure = Procedure<MultiplyInput, number, { description: string; tags: string[] }>;
 
-const multiplyProcedure: MultiplyProcedure = defineProcedure({
+const multiplyProcedure: MultiplyProcedure = /* @__PURE__ */ defineProcedure({
   path: ["multiply"],
   input: MultiplyInputSchema,
-  output: numberOutput("The product of a and b"),
+  output: /* @__PURE__ */ numberOutput("The product of a and b"),
   metadata: {
     description: "Multiply two numbers",
     tags: ["core", "math"],
@@ -108,17 +110,17 @@ interface DivideInput {
   b: number;
 }
 
-const DivideInputSchema = lazySchema(() => z.object({
+const DivideInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
 }));
 
 type DivideProcedure = Procedure<DivideInput, number, { description: string; tags: string[] }>;
 
-const divideProcedure: DivideProcedure = defineProcedure({
+const divideProcedure: DivideProcedure = /* @__PURE__ */ defineProcedure({
   path: ["divide"],
   input: DivideInputSchema,
-  output: numberOutput("a divided by b"),
+  output: /* @__PURE__ */ numberOutput("a divided by b"),
   metadata: {
     description: "Divide a by b",
     tags: ["core", "math"],
@@ -140,17 +142,17 @@ interface ModInput {
   b: number;
 }
 
-const ModInputSchema = lazySchema(() => z.object({
+const ModInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   a: z.number().describe("The first operand"),
   b: z.number().describe("The second operand"),
 }));
 
 type ModProcedure = Procedure<ModInput, number, { description: string; tags: string[] }>;
 
-const modProcedure: ModProcedure = defineProcedure({
+const modProcedure: ModProcedure = /* @__PURE__ */ defineProcedure({
   path: ["mod"],
   input: ModInputSchema,
-  output: numberOutput("The remainder of a divided by b"),
+  output: /* @__PURE__ */ numberOutput("The remainder of a divided by b"),
   metadata: {
     description: "Modulo (remainder of a / b). It refuses b = 0, as client.divide does.",
     tags: ["core", "math"],
@@ -172,16 +174,16 @@ interface AbsInput {
   value: number;
 }
 
-const AbsInputSchema = lazySchema(() => z.object({
+const AbsInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   value: z.number().describe("The value"),
 }));
 
 type AbsProcedure = Procedure<AbsInput, number, { description: string; tags: string[] }>;
 
-const absProcedure: AbsProcedure = defineProcedure({
+const absProcedure: AbsProcedure = /* @__PURE__ */ defineProcedure({
   path: ["abs"],
   input: AbsInputSchema,
-  output: numberOutput("The absolute value"),
+  output: /* @__PURE__ */ numberOutput("The absolute value"),
   metadata: {
     description: "Absolute value",
     tags: ["core", "math"],
@@ -199,16 +201,16 @@ interface MinInput {
   values: number[];
 }
 
-const MinInputSchema = lazySchema(() => z.object({
+const MinInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   values: z.array(z.number()).describe("The values"),
 }));
 
 type MinProcedure = Procedure<MinInput, number, { description: string; tags: string[] }>;
 
-const minProcedure: MinProcedure = defineProcedure({
+const minProcedure: MinProcedure = /* @__PURE__ */ defineProcedure({
   path: ["min"],
   input: MinInputSchema,
-  output: numberOutput("The smallest value"),
+  output: /* @__PURE__ */ numberOutput("The smallest value"),
   metadata: {
     description: "Minimum value from array",
     tags: ["core", "math"],
@@ -232,16 +234,16 @@ interface MaxInput {
   values: number[];
 }
 
-const MaxInputSchema = lazySchema(() => z.object({
+const MaxInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   values: z.array(z.number()).describe("The values"),
 }));
 
 type MaxProcedure = Procedure<MaxInput, number, { description: string; tags: string[] }>;
 
-const maxProcedure: MaxProcedure = defineProcedure({
+const maxProcedure: MaxProcedure = /* @__PURE__ */ defineProcedure({
   path: ["max"],
   input: MaxInputSchema,
-  output: numberOutput("The largest value"),
+  output: /* @__PURE__ */ numberOutput("The largest value"),
   metadata: {
     description: "Maximum value from array",
     tags: ["core", "math"],
@@ -264,16 +266,16 @@ interface SumInput {
   values: number[];
 }
 
-const SumInputSchema = lazySchema(() => z.object({
+const SumInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   values: z.array(z.number()).describe("The values"),
 }));
 
 type SumProcedure = Procedure<SumInput, number, { description: string; tags: string[] }>;
 
-const sumProcedure: SumProcedure = defineProcedure({
+const sumProcedure: SumProcedure = /* @__PURE__ */ defineProcedure({
   path: ["sum"],
   input: SumInputSchema,
-  output: numberOutput("The sum of the values"),
+  output: /* @__PURE__ */ numberOutput("The sum of the values"),
   metadata: {
     description: "Sum of all values in array",
     tags: ["core", "math"],
@@ -292,17 +294,17 @@ interface PowInput {
   exp: number;
 }
 
-const PowInputSchema = lazySchema(() => z.object({
+const PowInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   base: z.number().describe("The base"),
   exp: z.number().describe("The exponent"),
 }));
 
 type PowProcedure = Procedure<PowInput, number, { description: string; tags: string[] }>;
 
-const powProcedure: PowProcedure = defineProcedure({
+const powProcedure: PowProcedure = /* @__PURE__ */ defineProcedure({
   path: ["pow"],
   input: PowInputSchema,
-  output: numberOutput("The base to the power of the exponent"),
+  output: /* @__PURE__ */ numberOutput("The base to the power of the exponent"),
   metadata: {
     description: "Raise base to exponent power",
     tags: ["core", "math"],
@@ -320,16 +322,16 @@ interface SqrtInput {
   value: number;
 }
 
-const SqrtInputSchema = lazySchema(() => z.object({
+const SqrtInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   value: z.number().describe("The value"),
 }));
 
 type SqrtProcedure = Procedure<SqrtInput, number, { description: string; tags: string[] }>;
 
-const sqrtProcedure: SqrtProcedure = defineProcedure({
+const sqrtProcedure: SqrtProcedure = /* @__PURE__ */ defineProcedure({
   path: ["sqrt"],
   input: SqrtInputSchema,
-  output: numberOutput("The square root"),
+  output: /* @__PURE__ */ numberOutput("The square root"),
   metadata: {
     description: "Square root",
     tags: ["core", "math"],
@@ -347,16 +349,16 @@ interface FloorInput {
   value: number;
 }
 
-const FloorInputSchema = lazySchema(() => z.object({
+const FloorInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   value: z.number().describe("The value"),
 }));
 
 type FloorProcedure = Procedure<FloorInput, number, { description: string; tags: string[] }>;
 
-const floorProcedure: FloorProcedure = defineProcedure({
+const floorProcedure: FloorProcedure = /* @__PURE__ */ defineProcedure({
   path: ["floor"],
   input: FloorInputSchema,
-  output: numberOutput("The value rounded down"),
+  output: /* @__PURE__ */ numberOutput("The value rounded down"),
   metadata: {
     description: "Round down to nearest integer",
     tags: ["core", "math"],
@@ -374,16 +376,16 @@ interface CeilInput {
   value: number;
 }
 
-const CeilInputSchema = lazySchema(() => z.object({
+const CeilInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   value: z.number().describe("The value"),
 }));
 
 type CeilProcedure = Procedure<CeilInput, number, { description: string; tags: string[] }>;
 
-const ceilProcedure: CeilProcedure = defineProcedure({
+const ceilProcedure: CeilProcedure = /* @__PURE__ */ defineProcedure({
   path: ["ceil"],
   input: CeilInputSchema,
-  output: numberOutput("The value rounded up"),
+  output: /* @__PURE__ */ numberOutput("The value rounded up"),
   metadata: {
     description: "Round up to nearest integer",
     tags: ["core", "math"],
@@ -402,17 +404,17 @@ interface RoundInput {
   decimals?: number | undefined;
 }
 
-const RoundInputSchema = lazySchema(() => z.object({
+const RoundInputSchema = /* @__PURE__ */ lazySchema(() => z.object({
   value: z.number().describe("The value"),
   decimals: z.number().optional().describe("The number of decimal places (default: 0)"),
 }));
 
 type RoundProcedure = Procedure<RoundInput, number, { description: string; tags: string[] }>;
 
-const roundProcedure: RoundProcedure = defineProcedure({
+const roundProcedure: RoundProcedure = /* @__PURE__ */ defineProcedure({
   path: ["round"],
   input: RoundInputSchema,
-  output: numberOutput("The value rounded to the nearest number"),
+  output: /* @__PURE__ */ numberOutput("The value rounded to the nearest number"),
   metadata: {
     description: "Round to nearest integer or specified decimal places",
     tags: ["core", "math"],
@@ -452,7 +454,7 @@ const mathProceduresRaw: AnyProcedure[] = [
  * All math procedures namespaced under "client".
  */
 // Each one calculates its output from its input: no reads, no changes (CAPABILITIES-2026-10)
-export const mathProcedures: AnyProcedure[] = namespace(["client"], withEffects(PURE_EFFECTS, mathProceduresRaw));
+export const mathProcedures: AnyProcedure[] = /* @__PURE__ */ namespace(["client"], /* @__PURE__ */ withEffects(PURE_EFFECTS, mathProceduresRaw));
 
 /**
  * Math procedures module for registration.

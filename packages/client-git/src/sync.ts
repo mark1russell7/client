@@ -14,8 +14,11 @@ export interface GitSyncResult {
   readonly stderr: string;
 }
 
-/** A start of git in a folder: the folder, the arguments after `git -C <folder>` and the text for the standard input */
-export type GitSyncRunner = (root: string, args: readonly string[], input?: string) => GitSyncResult;
+/**
+ * A start of git in a folder: the folder, the arguments after `git -C <folder>` and the text for the standard input. The rule
+ * `isAnswer` tells which exit codes are an answer and no fault, for example the count of the conflicts of `git merge-file`.
+ */
+export type GitSyncRunner = (root: string, args: readonly string[], input?: string, isAnswer?: (exitCode: number) => boolean) => GitSyncResult;
 
 const NO_BYTES = Buffer.alloc(0);
 
@@ -26,14 +29,16 @@ const SYNC_MAX_BUFFER = 256 * 1024 * 1024;
  * This function starts git in a folder and blocks until it ends. The messages of git are in English (`LC_ALL=C`). With an
  * SDK of OpenTelemetry, the command is one span, as a command of `runCommand`.
  */
-export const runGitSync: GitSyncRunner = (root, args, input) => {
-  const span = startCommandSpan("git");
-  const result = spawnProgramSync("git", ["-C", root, ...args], {
+export const runGitSync: GitSyncRunner = (root, args, input, isAnswer) => {
+  const command = ["-C", root, ...args];
+  const span = startCommandSpan("git", { args: command, input });
+  const result = spawnProgramSync("git", command, {
     ...(input === undefined ? {} : { input }),
     maxBuffer: SYNC_MAX_BUFFER,
     env: { ...process.env, ...span.env, LC_ALL: "C" },
   });
   span.started(result.pid);
-  span.end({ code: result.status, signal: result.signal, startError: result.error });
+  span.stderr(result.stderr ?? NO_BYTES);
+  span.end({ code: result.status, signal: result.signal, startError: result.error, answer: result.status !== null && isAnswer?.(result.status) === true });
   return { exitCode: result.status, stdout: result.stdout ?? NO_BYTES, stderr: result.error?.message ?? String(result.stderr ?? "") };
 };

@@ -1,5 +1,30 @@
 # @procedures/notify
 
+## 0.77.0
+
+### Patch Changes
+
+- @procedures/client@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/client@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- 539495b: Add the procedure `notify.web-push.send`: one encrypted web push to one subscription, with the private key from an environment variable. The entry `/web-push` has `isAuthSecret` and `pushKeysOf`, the checks of a server that keeps subscriptions.
+- Updated dependencies [d00f877]
+  - @procedures/client@0.76.5
+
 ## 0.76.4
 
 ### Patch Changes

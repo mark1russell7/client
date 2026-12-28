@@ -66,6 +66,10 @@ describe("fileEtagStore", () => {
     expect(readdirSync(path)).toContain(".temp.tmp");
     utimesSync(join(path, etagFileName("one")), old, old);
     const tight = fileEtagStore({ dir: path, maxBytes: 10 });
+    // A flush with no write reads no file state, so the folder stays over the limit of the store.
+    await tight.flush?.();
+    expect(readdirSync(path)).toContain(etagFileName("one"));
+    await tight.set("four", { etag: "four", text: "x" });
     await tight.flush?.();
     expect(readdirSync(path).filter((n) => !n.startsWith("."))).toEqual([etagFileName("four")]);
     await expect(seed.touch?.("missing")).rejects.toThrow();

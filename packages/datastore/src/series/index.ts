@@ -13,6 +13,9 @@ import type { CapabilityList } from "../contract/capabilities.js";
 import { placeOf } from "../contract/container-tables.js";
 import { line, sourceAdapter, sourceCapabilities } from "../source/adapter.js";
 import type { ContainerDraft } from "../source/import.js";
+import type { SeriesType, SinkPointsCall } from "./points.js";
+
+export { seriesOfPoints, type SeriesType, type SinkPoint, type SinkPointsCall } from "./points.js";
 
 /** One value of a series. */
 export interface SeriesPoint {
@@ -97,18 +100,6 @@ export function seriesAdapter({ source, system = "series" }: { readonly source: 
   });
 }
 
-/** One metric point of a sink. The answer of `sink.points` of `@procedures/sink` has this form. */
-export interface SinkPoint {
-  readonly timeMs: number;
-  readonly service: string;
-  readonly metric: string;
-  readonly attributes: Readonly<Record<string, unknown>>;
-  readonly value: number | null;
-}
-
-/** The call of `sink.points`: the newest points of a time range, at most `limit`. */
-export type SinkPointsCall = (input: { readonly name: string; readonly since: number; readonly until?: number | undefined; readonly limit: number }) => Promise<{ readonly points: readonly SinkPoint[] }>;
-
 /** This function gives a label as a text, because the column of a label has the type text. */
 const labelText = (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value) ?? "");
 
@@ -140,23 +131,6 @@ export function sinkSeries(call: SinkPointsCall, { limit = SINK_LIMIT }: { reado
       }
     },
   };
-}
-
-/** One series of a draft: its name, and the names of its labels. */
-export interface SeriesType {
-  readonly name: string;
-  readonly labels: readonly string[];
-}
-
-/** This function gives the series of some points of a sink: each metric with the labels of its points. */
-export function seriesOfPoints(points: readonly SinkPoint[]): SeriesType[] {
-  const labels = new Map<string, Set<string>>();
-  for (const { metric, attributes } of points) {
-    const own = labels.get(metric) ?? new Set(["service"]);
-    Object.keys(attributes).forEach((label) => own.add(label));
-    labels.set(metric, own);
-  }
-  return [...labels].map(([name, own]) => ({ name, labels: [...own] }));
 }
 
 /** The parts of a draft of some series. */

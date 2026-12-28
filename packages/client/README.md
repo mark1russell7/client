@@ -172,6 +172,16 @@ const client = new Client({ transport, callEdge: { crossesWorkspace: true } });
 await client.call({ service: "jobs", operation: "start" }, { id }, { callEdge: { callerWaits: false } });
 ```
 
+#### Log records of the core
+
+Each line that the core writes with no `logger` is a log record too, in the scope `@procedures/client`. The client side has no logger option, so its lines are always records.
+
+- The record has the trace and the span of the active call. With no logger provider, it goes nowhere.
+- The console gets the same lines as before.
+- The fields of a line are attributes with the prefix `procedure.log.`. An error gives `exception.type`, `exception.message` and `exception.stacktrace`.
+- A mark replaces each known form of a secret. The record has no url of a transport and no data of an event.
+- With a `logger`, the logger gets the line, and the core makes no record. `recordLogger()` of `@procedures/peer` makes the record then.
+
 #### Metrics of the calls
 
 The metrics use `@opentelemetry/api` only. With no registered meter provider, the API records nothing.

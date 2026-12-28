@@ -1,5 +1,39 @@
 # @procedures/comments
 
+## 0.77.0
+
+### Patch Changes
+
+- Updated dependencies [06c78a4]
+- Updated dependencies [4672d55]
+- Updated dependencies [4672d55]
+  - @procedures/access@0.77.0
+  - @procedures/datastore@0.77.0
+  - @procedures/client@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- Updated dependencies [8876a02]
+  - @procedures/access@0.76.6
+  - @procedures/datastore@0.76.6
+  - @procedures/client@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- Updated dependencies [539495b]
+- Updated dependencies [539495b]
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+- Updated dependencies [d00f877]
+- Updated dependencies [d00f877]
+  - @procedures/access@0.76.5
+  - @procedures/datastore@0.76.5
+  - @procedures/client@0.76.5
+
 ## 0.76.4
 
 ### Patch Changes

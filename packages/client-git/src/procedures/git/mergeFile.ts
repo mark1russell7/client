@@ -23,6 +23,9 @@ export function mergeFileOutcome(exitCode: number | null): "merged" | "conflict"
   return exitCode !== null && exitCode > 0 && exitCode <= MOST_CONFLICTS ? "conflict" : "failed";
 }
 
+/** This function tells if an exit code of `git merge-file` is a count of conflicts. That is an answer, so the span of git has no error. */
+export const isConflict = (exitCode: number): boolean => mergeFileOutcome(exitCode) === "conflict";
+
 /**
  * Merge three texts
  */
@@ -32,7 +35,7 @@ export async function gitMergeFile(input: GitMergeFileInput, ctx: GitContext = {
     const files = { ours: join(folder, "ours"), base: join(folder, "base"), theirs: join(folder, "theirs") };
     await Promise.all([writeFile(files.ours, input.ours), writeFile(files.base, input.base), writeFile(files.theirs, input.theirs)]);
     const args = mergeFileArgs([files.ours, files.base, files.theirs], input.union ?? false);
-    const result = await gitTry(args, { cwd: input.cwd, signal: ctx.signal });
+    const result = await gitTry(args, { cwd: input.cwd, signal: ctx.signal, isAnswer: ({ exitCode }) => isConflict(exitCode) });
     // A start error, an abort and a cut output have an exit code too, so the code alone does not tell a conflict
     const ended = !result.aborted && !result.truncated && result.error === undefined;
     const outcome = ended ? mergeFileOutcome(result.exitCode) : "failed";

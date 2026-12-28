@@ -19,7 +19,7 @@ const FAMILIES = {
   sql: ["sql/adapter.ts", "sql/definitions.ts", "sql/dialect.ts", "sql/program.ts", "sql/query.ts", "sql/rows.ts", "sql/server.ts", "sql/stored.ts", "sql/tables.ts"],
 };
 
-/** The adapters. A budget is the size at this time and a tenth more. Raise it only for a difference of the store. */
+/** The adapters. A budget is the size at this time and a tenth more. Raise it only for a difference of the store. Only Postgres has the schemas of the namespaces. */
 const ADAPTERS: readonly AdapterSize[] = [
   { name: "memory", family: "key", files: ["key/memory.ts"], budget: 420 },
   { name: "sqlite", family: "key", files: ["sqlite/keys.ts"], budget: 1100 },
@@ -36,7 +36,7 @@ const ADAPTERS: readonly AdapterSize[] = [
   { name: "series", family: "source", files: ["series/index.ts"], budget: 1290 },
   { name: "graphql", family: "source", files: ["graphql/index.ts", "graphql/call.ts", "graphql/definitions.ts", "graphql/model.ts", "graphql/schema.ts", "graphql/writes.ts"], budget: 9950 },
   { name: "sqlite", family: "sql", files: ["sqlite/index.ts", "sqlite/dialect.ts", "sqlite/refusals.ts"], budget: 1200 },
-  { name: "postgres", family: "sql", files: ["postgres/index.ts", "postgres/dialect.ts", "postgres/feed.ts", "postgres/pool.ts"], budget: 2390 },
+  { name: "postgres", family: "sql", files: ["postgres/index.ts", "postgres/dialect.ts", "postgres/feed.ts", "postgres/pool.ts"], budget: 2600 },
   { name: "mysql", family: "sql", files: ["mysql/index.ts", "mysql/dialect.ts"], budget: 1540 },
   { name: "duckdb", family: "sql", files: ["duckdb/index.ts", "duckdb/dialect.ts", "duckdb/files.ts", "duckdb/pool.ts"], budget: 1680 },
 ];

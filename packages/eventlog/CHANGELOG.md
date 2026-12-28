@@ -1,5 +1,32 @@
 # @procedures/eventlog
 
+## 0.77.0
+
+### Patch Changes
+
+- d6b7ed1: The byte budget of a producer counts the bytes of an event with `utf8Size` of `@mark1russell7/text`. The package has no second copy of this count.
+- a1333fb: The event log runs on Kafka 2.4 or later: the address `kafka://[user:password@]host[:9092]/<log>` of `openEventBackend`, and the new exports `connectKafka` and `KAFKA_PORT` of `@procedures/eventlog/brokers`.
+- @procedures/client@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/client@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- 889ded1: Add `openLookup` and the procedure `eventlog.lookup`: the event of an id, the events of a trace and the last events of a type.
+- Updated dependencies [d00f877]
+  - @procedures/client@0.76.5
+
 ## 0.76.4
 
 ### Patch Changes

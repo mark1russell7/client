@@ -1,7 +1,7 @@
 /**
  * The procedures of @procedures/access as modules. An import of this file registers nothing.
  *
- * - `accessModule` gives the pipeline procedures `access.pipeline.*`. They need no store.
+ * - `accessModule` gives the procedures `access.pipeline.*`, `access.model.diff` and `access.flow.check`. They need no store.
  * - `createPeopleModule` gives the module of the procedures `access.people.*` of one store. The logic is `peopleProcedures`.
  * - The people procedures need a store and the caller of each call, so the package has no default people module. Each host makes its module.
  */

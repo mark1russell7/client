@@ -360,6 +360,9 @@ export {
   allCoreModules,
   // Only the math procedures: a bundle that imports only these gets no other core procedure (roadmap O95)
   mathProcedures,
+  // One math procedure, with no namespace: a bundle that imports it gets no other math procedure
+  multiplyProcedure,
+  sumProcedure,
   chainProcedure,
   traceProcedure,
   type TraceRow,

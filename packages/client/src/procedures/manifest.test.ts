@@ -55,6 +55,13 @@ describe("describeRegistry (R17)", () => {
     expect(price.output).toMatchObject({ type: "number" });
   });
 
+  it("gives each key of the command-line metadata, so a program that reads the manifest parses a flag as the host does", () => {
+    const cli = { args: ["files"], shorts: { only: "o" }, aliases: { allowFields: ["allow-field"] }, separators: { only: "," }, output: "json", interactive: false };
+    const plan = createProcedure().path(["demo", "plan"]).input(z.object({})).output(z.boolean()).meta({ ...cli, color: "red" }).handler(async () => true).build();
+    const manifest = describeRegistry(createRegistry({ name: "demo", procedures: [plan] }), { include: (procedure) => procedure.path[0] === "demo" });
+    expect(manifest.procedures[0]?.cli).toEqual(cli);
+  });
+
   it("obeys the expose rule, and the hash changes with the procedures", () => {
     const all = describeRegistry(registry());
     const shopOnly = describeRegistry(registry(), { expose: (path) => path[0] === "shop" });

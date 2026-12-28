@@ -1,5 +1,169 @@
 # @procedures/mark
 
+## 0.77.0
+
+### Patch Changes
+
+- Updated dependencies [ffefde2]
+- Updated dependencies [06c78a4]
+  - @procedures/shell@0.77.0
+  - @procedures/cli-run@0.77.0
+  - @procedures/lib@0.77.0
+  - @procedures/pnpm@0.77.0
+  - @procedures/peer@0.77.0
+  - @procedures/vitest@0.77.0
+  - @procedures/netdiag@0.77.0
+  - @procedures/server@0.77.0
+  - @procedures/algebra@0.77.0
+  - @procedures/api-report@0.77.0
+  - @procedures/bench@0.77.0
+  - @procedures/boundaries@0.77.0
+  - @procedures/chaos@0.77.0
+  - @procedures/cli-kit@0.77.0
+  - @procedures/client@0.77.0
+  - @procedures/collections@0.77.0
+  - @procedures/fs@0.77.0
+  - @procedures/procedure@0.77.0
+  - @procedures/coeval@0.77.0
+  - @procedures/collections-graph@0.77.0
+  - @procedures/collections-summary-tree@0.77.0
+  - @procedures/collections-testing@0.77.0
+  - @procedures/conventions@0.77.0
+  - @procedures/crawler@0.77.0
+  - @procedures/files@0.77.0
+  - @procedures/highways@0.77.0
+  - @procedures/mcp-dev-tools@0.77.0
+  - @procedures/ireko@0.77.0
+  - @procedures/layout-contract@0.77.0
+  - @procedures/market@0.77.0
+  - @procedures/market-sources@0.77.0
+  - @procedures/optional@0.77.0
+  - @procedures/optional-read@0.77.0
+  - @procedures/optional-schema@0.77.0
+  - @procedures/package-id@0.77.0
+  - @procedures/packing@0.77.0
+  - @procedures/predicates@0.77.0
+  - @procedures/proxy@0.77.0
+  - @procedures/quantity@0.77.0
+  - @procedures/rational@0.77.0
+  - @procedures/render-dsl@0.77.0
+  - @procedures/service@0.77.0
+  - @procedures/site-pages@0.77.0
+  - @procedures/ste-lint@0.77.0
+  - @procedures/testkit@0.77.0
+  - @procedures/typeset@0.77.0
+  - @procedures/vex@0.77.0
+  - @procedures/vex-compiler@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/algebra@0.76.6
+  - @procedures/api-report@0.76.6
+  - @procedures/bench@0.76.6
+  - @procedures/boundaries@0.76.6
+  - @procedures/chaos@0.76.6
+  - @procedures/cli-kit@0.76.6
+  - @procedures/client@0.76.6
+  - @procedures/cli-run@0.76.6
+  - @procedures/collections@0.76.6
+  - @procedures/fs@0.76.6
+  - @procedures/lib@0.76.6
+  - @procedures/pnpm@0.76.6
+  - @procedures/procedure@0.76.6
+  - @procedures/peer@0.76.6
+  - @procedures/shell@0.76.6
+  - @procedures/vitest@0.76.6
+  - @procedures/coeval@0.76.6
+  - @procedures/collections-graph@0.76.6
+  - @procedures/collections-summary-tree@0.76.6
+  - @procedures/collections-testing@0.76.6
+  - @procedures/conventions@0.76.6
+  - @procedures/crawler@0.76.6
+  - @procedures/files@0.76.6
+  - @procedures/highways@0.76.6
+  - @procedures/mcp-dev-tools@0.76.6
+  - @procedures/ireko@0.76.6
+  - @procedures/layout-contract@0.76.6
+  - @procedures/market@0.76.6
+  - @procedures/market-sources@0.76.6
+  - @procedures/netdiag@0.76.6
+  - @procedures/optional@0.76.6
+  - @procedures/optional-read@0.76.6
+  - @procedures/optional-schema@0.76.6
+  - @procedures/package-id@0.76.6
+  - @procedures/packing@0.76.6
+  - @procedures/predicates@0.76.6
+  - @procedures/proxy@0.76.6
+  - @procedures/quantity@0.76.6
+  - @procedures/rational@0.76.6
+  - @procedures/render-dsl@0.76.6
+  - @procedures/server@0.76.6
+  - @procedures/service@0.76.6
+  - @procedures/site-pages@0.76.6
+  - @procedures/ste-lint@0.76.6
+  - @procedures/testkit@0.76.6
+  - @procedures/typeset@0.76.6
+  - @procedures/vex@0.76.6
+  - @procedures/vex-compiler@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+- Updated dependencies [539495b]
+  - @procedures/algebra@0.76.5
+  - @procedures/cli-kit@0.76.5
+  - @procedures/cli-run@0.76.5
+  - @procedures/collections@0.76.5
+  - @procedures/collections-graph@0.76.5
+  - @procedures/collections-summary-tree@0.76.5
+  - @procedures/collections-testing@0.76.5
+  - @procedures/fs@0.76.5
+  - @procedures/lib@0.76.5
+  - @procedures/mcp-dev-tools@0.76.5
+  - @procedures/optional@0.76.5
+  - @procedures/optional-read@0.76.5
+  - @procedures/peer@0.76.5
+  - @procedures/pnpm@0.76.5
+  - @procedures/predicates@0.76.5
+  - @procedures/procedure@0.76.5
+  - @procedures/quantity@0.76.5
+  - @procedures/rational@0.76.5
+  - @procedures/server@0.76.5
+  - @procedures/shell@0.76.5
+  - @procedures/vitest@0.76.5
+  - @procedures/client@0.76.5
+  - @procedures/api-report@0.76.5
+  - @procedures/bench@0.76.5
+  - @procedures/boundaries@0.76.5
+  - @procedures/chaos@0.76.5
+  - @procedures/coeval@0.76.5
+  - @procedures/conventions@0.76.5
+  - @procedures/crawler@0.76.5
+  - @procedures/files@0.76.5
+  - @procedures/highways@0.76.5
+  - @procedures/ireko@0.76.5
+  - @procedures/layout-contract@0.76.5
+  - @procedures/market@0.76.5
+  - @procedures/market-sources@0.76.5
+  - @procedures/netdiag@0.76.5
+  - @procedures/optional-schema@0.76.5
+  - @procedures/package-id@0.76.5
+  - @procedures/packing@0.76.5
+  - @procedures/proxy@0.76.5
+  - @procedures/render-dsl@0.76.5
+  - @procedures/service@0.76.5
+  - @procedures/site-pages@0.76.5
+  - @procedures/ste-lint@0.76.5
+  - @procedures/testkit@0.76.5
+  - @procedures/typeset@0.76.5
+  - @procedures/vex@0.76.5
+  - @procedures/vex-compiler@0.76.5
+
 ## 0.76.4
 
 ### Patch Changes

@@ -77,6 +77,8 @@ describe("lib.new", () => {
     // A workspace with no changeset config keeps the version of cue
     expect(manifest["version"]).toBe("0.1.0");
     expect(manifest["files"]).toEqual(["dist", "!dist/.tsbuildinfo", "src"]);
+    // The conventions rule workspace-protocol refuses "workspace:*" in the dependencies of a public package
+    expect(manifest["dependencies"]).toMatchObject({ "@procedures/client": "workspace:^" });
     expect(check().status).toBe("pass");
 
     // The rule breaks on the files of cue 2.1.2 alone, so a regression of lib.new fails this test
@@ -91,7 +93,7 @@ describe("lib.new", () => {
     expect(check().status).toBe("pass");
   });
 
-  it("joins the fixed group of the client, at the version of the group", async () => {
+  it("joins a fixed group of the client, at the version of the group", async () => {
     const configPath = join(root, ".changeset", "config.json");
     mkdirSync(join(root, ".changeset"));
     mkdirSync(join(root, "packages", "client"));
@@ -116,16 +118,18 @@ describe("lib.new", () => {
     rmSync(join(root, "packages", "client"), { recursive: true, force: true });
   });
 
-  it("copies the publish fields and the license file of the group package, with the folder of the new package", async () => {
+  it("copies the publish fields and the license file of the client, with the folder of the new package", async () => {
     mkdirSync(join(root, ".changeset"));
     mkdirSync(join(root, "packages", "client"));
     const repository = { type: "git", url: "git+https://github.com/example/client.git", directory: "packages/client" };
     const group = { name: "@procedures/client", version: "0.60.1", license: "MIT", author: "Ann", homepage: "https://example.org/", bugs: { url: "https://example.org/issues" }, publishConfig: { access: "public" }, repository };
     writeFileSync(join(root, "packages", "client", "package.json"), `${JSON.stringify(group)}\n`);
     writeFileSync(join(root, "packages", "client", "LICENSE"), "MIT License\n\nCopyright (c) Ann\n");
-    writeFileSync(join(root, ".changeset", "config.json"), `${JSON.stringify({ fixed: [["@procedures/client"]] })}\n`);
+    // Each package has a version of its own: no group
+    writeFileSync(join(root, ".changeset", "config.json"), `${JSON.stringify({ fixed: [] })}\n`);
 
     const manifest = manifestOf(await libNew("published", ["dist", "src"]));
+    expect(manifest["version"]).toBe("0.1.0");
     expect(manifest).toMatchObject({ license: "MIT", author: "Ann", homepage: "https://example.org/", bugs: { url: "https://example.org/issues" }, publishConfig: { access: "public" } });
     expect(manifest["repository"]).toEqual({ ...repository, directory: "packages/published" });
     expect(readFileSync(join(root, "packages", "published", "LICENSE"), "utf8")).toBe("MIT License\n\nCopyright (c) Ann\n");

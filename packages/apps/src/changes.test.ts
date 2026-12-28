@@ -13,7 +13,7 @@ import { decide, firstChanges, replayAt, type ChangeAlgebra } from "@mark1russel
 import { seedOf, seedsFrom } from "@mark1russell7/rigor-generators";
 import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorphic";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HEALTH } from "../test/code-samples.js";
 import { APP_CHANGE_LIMIT, APP_CHANGES, APP_LIST_LIMIT, APP_VALUE_LIMIT, applyAppChanges, diffApps, emptyApp, inverseOf, isAppChange, readAppChange, readAppDoc, RENAMED_LISTS, type AppChange, type AppChangeProblem } from "./changes.js";
 import { checkApp } from "./check.js";
@@ -513,6 +513,55 @@ describe("the changes of an app", () => {
   it("applies the diff of two lists of 2000 items", { timeout: 30_000 }, () => {
     const { a, b } = largePair(2_000);
     expect(good(applyAppChanges(a, diffApps(a, b)))).toEqual(b);
+  });
+
+  /** `count` operations, each with its name only. */
+  const operationsOf = (count: number): AppOperation[] => Array.from({ length: count }, (_, index) => ({ name: `o${index}` }));
+  const afterOf = (index: number): string | null => (index === 0 ? null : `o${index - 1}`);
+  const withOperations = (operations: readonly AppOperation[]): AppManifest => ({ ...STOCK, operations, access: { roles: [], grants: [] }, needs: { powers: {}, apps: [] } });
+
+  /** This function counts the reads of a name of an item in a call. The call gets a function that makes a list whose reads count. */
+  const nameReads = (call: (counted: <T extends object>(items: readonly T[]) => T[]) => void): number => {
+    let reads = 0;
+    const counted = <T extends object>(items: readonly T[]): T[] =>
+      items.map((item) => new Proxy(item, { get: (target, key, receiver): unknown => (key === "name" && reads++, Reflect.get(target, key, receiver)) }));
+    call(counted);
+    return reads;
+  };
+
+  // The apply works on a copy that `JSON.parse` makes, so the reads of the operations of that copy count.
+  const applyReads = (manifest: AppManifest, changes: readonly AppChange[], want: AppManifest): number =>
+    nameReads((counted) => {
+      const parse = JSON.parse;
+      const spy = vi.spyOn(JSON, "parse").mockImplementation((text, reviver) => {
+        const value = parse(text, reviver) as { operations?: AppOperation[] };
+        if (Array.isArray(value?.operations)) value.operations = counted(value.operations);
+        return value;
+      });
+      let result: ReturnType<typeof APP_CHANGES.apply>;
+      try {
+        result = APP_CHANGES.apply(manifest, changes);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(good(result).operations.length).toBe(want.operations.length);
+    });
+
+  /** The reads for a list of a length, for each kind of change of a list, and for a diff. */
+  const READS: Readonly<Record<string, (count: number) => number>> = {
+    // The edits start at the end: an edited item is a new copy, and its reads do not count.
+    edit: (count) => applyReads(withOperations(operationsOf(count)), operationsOf(count).map((item): AppChange => ({ op: "edit", list: "operations", key: item.name, before: item, after: item })).reverse(), withOperations(operationsOf(count))),
+    remove: (count) => applyReads(withOperations(operationsOf(count)), operationsOf(count).map((item, index): AppChange => ({ op: "remove", list: "operations", after: afterOf(index), item })).reverse(), withOperations([])),
+    // The first half is there, and the adds bring the second half.
+    add: (count) => applyReads(withOperations(operationsOf(count / 2)), operationsOf(count).map((item, index): AppChange => ({ op: "add", list: "operations", after: afterOf(index), item })).slice(count / 2), withOperations(operationsOf(count))),
+    diff: (count) => nameReads((counted) => void diffApps(withOperations(counted(operationsOf(count))), withOperations(counted(operationsOf(count).reverse())))),
+  };
+
+  // The count is exact, so no clock is necessary. Each change that reads the name of each item gives a curve, not a line.
+  it.each(Object.keys(READS))("reads the names of a list in a straight line from 100 to 10000 items: %s", { timeout: 60_000 }, (kind) => {
+    const [small, middle, large] = [100, 1_000, 10_000].map((count) => READS[kind]!(count)) as [number, number, number];
+    expect(small).toBeGreaterThan(0);
+    expect((large - middle) / 9_000).toBe((middle - small) / 900);
   });
 
   it("finds a key two times at the end of a long list", () => {

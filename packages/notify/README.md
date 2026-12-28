@@ -29,6 +29,7 @@ A host registers the procedures with `createRegistry(notifyModule)`, or with `im
 | `notify.pushover.validate` | reads `network` | Examines a user key and gives its devices. It sends no message. |
 | `notify.pushover.limits` | reads `network` | Reads the monthly limit of messages of the application. |
 | `notify.email.send` | writes `network`, not destructive | Sends a plain text email through an SMTP server. The password comes from an environment variable. |
+| `notify.web-push.send` | writes `network`, not destructive | Sends an encrypted message to one subscription of a browser. The private key comes from an environment variable. |
 
 ## Example
 
@@ -366,7 +367,7 @@ Each send of one message keeps its id, thus the receiver drops a second copy. A 
 
 ## Web push
 
-A web push goes to a browser through the push service of its maker, with no account and no app. Two entries have the two halves. They register no procedures.
+A web push goes to a browser through the push service of its maker, with no account and no app. Two entries have the two halves, and the procedure `notify.web-push.send` is the call form of the send.
 
 - `@procedures/notify/web-push` is for the server: the encryption (RFC 8291), the signature (RFC 8292) and the send (RFC 8030), with `node:crypto` and no other package.
 - `@procedures/notify/web-push-page` is for the page: the support of the browser, and the start and the stop of its notifications. The service worker is a file of the page.
@@ -387,6 +388,22 @@ import { createPagePush } from "@procedures/notify/web-push-page";
 const push = createPagePush({ browser: window, server, worker: { url: "/push-worker.js", scope: "/" } });
 button.onclick = () => push.on(Notification.requestPermission());
 ```
+
+### The procedure
+
+```ts
+const sent = await client.exec(["notify", "web-push", "send"], { ...subscription, data: "Build done", subject: "mailto:operator@example.com" });
+```
+
+- The private key comes from `WEB_PUSH_PRIVATE_KEY`, in base64url. The procedure calculates the public key from it.
+- `privateKeyEnv` can name a different variable. Its name starts with `WEB_PUSH_` or `VAPID_`, and the procedure refuses another name.
+- A failure is a value with `ok: false` and its kind. The table below gives the kinds.
+
+### The checks of a server
+
+A server that keeps subscriptions examines them before it stores them. `isPublicKey` examines `p256dh`, and `isAuthSecret` examines `auth`. `pushKeysOf` gives the key pair of a private key, or `undefined` for a text that is not a key.
+
+### Limits and failures
 
 - A message has 3993 bytes at most (`PUSH_PLAINTEXT_MAX`).
 - The endpoint of a subscription is a secret. The errors and the spans of a send do not hold it.

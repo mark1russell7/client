@@ -9,6 +9,7 @@ const PATHS = [
   ["apps", "families"],
   ["apps", "rightsOfCall"],
   ["apps", "checkNeeds"],
+  ["apps", "nextSteps"],
 ];
 
 describe("registration", () => {

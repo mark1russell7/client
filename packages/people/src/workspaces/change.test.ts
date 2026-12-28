@@ -329,3 +329,25 @@ describe("a member change", () => {
     expect(applyWorkspaceChange(MODEL, change).workspaces.find((one) => one.id === "north")?.members).toContainEqual({ person: "cy", role: "reader" });
   });
 });
+
+describe("an act of an agent under a grant of a person", () => {
+  const UNDER = { grant: "g1", agent: "builder", session: "s1" };
+  const act = { ...request({ kind: "member", workspace: "north", person: "bo", role: "reader", reverts: "c0" }), decision: { verdict: "approve", by: "ann", at: LATER, why: "yes", under: UNDER, before: "member" } };
+
+  it("keeps the change that it reverts, the grant, the agent and the role of before", () => {
+    const change = proposed(request({ kind: "make", workspace: "lab", title: "Lab", reverts: "c0" }));
+    expect(change.reverts).toBe("c0");
+    const decided = decideWorkspaceChange(MODEL, change, { verdict: "approve", by: "ann", at: LATER, under: UNDER });
+    expect(decided.ok && decided.change.decision?.under).toEqual(UNDER);
+    expect(parseWorkspaceChange(JSON.parse(JSON.stringify(act)))).toStrictEqual(act);
+  });
+
+  it("is no change with a bad grant, a bad role or a bad id, so an act never reads as a decision of the person alone", () => {
+    for (const parts of [{ under: "g1" }, { under: null }, { under: { grant: "g1" } }, { under: { agent: "builder" } }, { before: "boss" }, { before: null }]) {
+      expect(parseWorkspaceChange({ ...act, decision: { ...act.decision, ...parts } }), JSON.stringify(parts)).toBeUndefined();
+    }
+    expect(parseWorkspaceChange({ ...act, reverts: 7 })).toBeUndefined();
+    expect(parseWorkspaceChange({ ...act, decision: { ...act.decision, before: "boss" } }, isRoleId)?.decision?.before).toBe("boss");
+    expect(parseWorkspaceChange({ ...act, decision: { ...act.decision, under: { ...UNDER, session: 7 } } })?.decision?.under).toStrictEqual({ grant: "g1", agent: "builder" });
+  });
+});

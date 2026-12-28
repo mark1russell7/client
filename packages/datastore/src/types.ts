@@ -12,6 +12,7 @@ import { CONDITION_OPERATORS } from "./contract/adapter.js";
 import { PAGE_LIMIT } from "./contract/key-space.js";
 import type { PlanCondition } from "./contract/explain.js";
 import { PLAN_STEPS, type PlanStep } from "./contract/planner.js";
+import type { PlanLine } from "./query-text/index.js";
 import type { SearchRequest, SearchRow } from "./contract/search.js";
 import type { SchemaChange } from "./catalog/change.js";
 import { CHANGE_PROBLEM_CODES, type ChangeProblem } from "./catalog/step.js";
@@ -305,7 +306,7 @@ export const ExplainInputSchema: z.ZodType<ExplainInput> = z.strictObject({
 
 /** The output of `datastore.explain`: the plan of the query, its problems, or the reason why there is no plan. */
 export type ExplainOutput =
-  | { readonly ok: true; readonly system: string; readonly columns: readonly QueryColumn[]; readonly steps: readonly PlanStep[]; readonly conditions?: readonly PlanCondition[] | undefined }
+  | { readonly ok: true; readonly system: string; readonly columns: readonly QueryColumn[]; readonly steps: readonly PlanStep[]; readonly conditions?: readonly PlanCondition[] | undefined; readonly lines: readonly PlanLine[]; readonly whole: readonly string[] }
   | { readonly ok: false; readonly problems: readonly QueryNamesProblem[] }
   | { readonly ok: false; readonly code: "NOT_FOUND" }
   | { readonly ok: false; readonly code: "NO_CAPABILITY"; readonly capability: CapabilityId; readonly message: string };
@@ -331,6 +332,18 @@ export const ExplainOutputSchema: z.ZodType<ExplainOutput> = z.union([
       )
       .optional()
       .describe("Each simple condition of a query on rows that the store gives in pages"),
+    lines: z
+      .array(
+        z.object({
+          step: z.enum(PLAN_STEPS),
+          words: z.string().describe("The words of the line for a person, with the names of the query"),
+          by: z.enum(["store", "core"]),
+          how: z.string().describe("How the program does it, with the words of the capability list, or why it is the core"),
+          capability: CapabilityIdSchema.optional(),
+        }),
+      )
+      .describe("The plan in words. A step has one line or more"),
+    whole: z.array(z.string()).describe("Each table that the query reads with no filter and no link, so with each of its rows"),
   }),
   z.object({
     ok: z.literal(false),

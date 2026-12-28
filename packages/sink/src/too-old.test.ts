@@ -57,6 +57,7 @@ const RELEASED = {
   "/api/cardinality": "0.6.0",
   "/api/alerts/silences": "0.6.0",
   "/api/trace/stitched": "0.6.0",
+  "/api/flame/spans": "0.6.0",
 };
 
 /** The bodies of a 404: the text of a server, no text, JSON and a page */
@@ -94,7 +95,7 @@ describe("a 404 of each route", () => {
 
   it("splits the routes into the routes of the first sink and the newer routes", () => {
     expect(first).toEqual(["slowest", "errors", "services", "trace", "stats"]);
-    expect(newer).toHaveLength(26);
+    expect(newer).toHaveLength(27);
     expect(newer).toContain("chartEvents");
     expect(newer).toContain("profiles");
     expect(newer).toContain("flame");
@@ -213,6 +214,7 @@ describe("the procedures on a sink that is too old", () => {
     serviceGraph: {},
     profiles: {},
     flame: {},
+    flameSpans: { name: "render" },
     chartEvents: { names: ["deploy.*"] },
     coverage: { keys: ["trace_id"] },
     coverageFloors: {},

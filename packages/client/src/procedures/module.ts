@@ -19,6 +19,7 @@
  */
 
 import { errorMessage } from "@mark1russell7/text";
+import { writeLog } from "../logger.js";
 import { PROCEDURE_REGISTRY, ProcedureRegistry, RegistryError, type RegistryResolver } from "./registry.js";
 import { coreProcedures } from "./core/index.js";
 import { metaProcedures as definitionProcedures } from "./define-procedure.js";
@@ -183,7 +184,7 @@ function firstLine(error: unknown): string {
  * - `loadAll()` loads each package in the order of `options.packages`.
  */
 export function createLazyRegistry(options: LazyRegistryOptions): ProcedureRegistry {
-  const warn = options.warn ?? ((message: string): void => console.warn(message));
+  const warn = options.warn ?? ((message: string): void => writeLog(undefined, "warn", message, {}, message));
   const packages = options.packages ?? [...new Set(Object.values(options.index).flat())];
   const loaded = new Set<string>();
   const inFlight = new Map<string, Promise<void>>();

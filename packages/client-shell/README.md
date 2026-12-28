@@ -23,6 +23,8 @@ npm install @procedures/shell
   - [shell.exec](#shellexec)
   - [shell.which](#shellwhich)
   - [shell.parse](#shellparse)
+  - [shell.estimate](#shellestimate)
+  - [shell.words](#shellwords)
   - [shell.lock.read](#shelllockread)
 - [Lock files](#lock-files)
 - [Use Cases](#use-cases)
@@ -42,6 +44,8 @@ npm install @procedures/shell
 - **shell.which** - Find command paths cross-platform
 - **shell.stream** - Run a command with arguments, and give each output line while it runs
 - **shell.parse** - Read a command line into argument lists, with no shell
+- **shell.estimate** - Estimate the process starts of a command text
+- **shell.words** - Read the words of each call of a program in a command text
 - **shell.lock.read** - Read the owner and the state of a lock file
 
 This package is the **foundation** for all CLI wrapper packages.
@@ -99,6 +103,25 @@ import { estimateStarts } from "@procedures/shell/estimate";
 estimateStarts("git log | head -3"); // { starts: 4, programs: 2, forks: 0 }
 ```
 
+The same entry has the parts of a guard that reads the calls of one program. `maskHeredocs` and `maskQuotes` hide the text that is no command. The mask keeps the length of the command, so an index of the masked text is an index of the command. `commandWords(raw, masked, start)` gives the words of the call from the end of its program name.
+
+```typescript
+import { commandWords, maskHeredocs, maskQuotes } from "@procedures/shell/estimate";
+
+const raw = maskHeredocs("echo 'git' && git commit -m 'a | b'");
+const masked = maskQuotes(raw);
+const call = /\bgit\b/.exec(masked)!;
+commandWords(raw, masked, call.index + call[0].length); // ["commit", "-m", "a | b"]
+```
+
+`programCalls(text, program)` does these steps for each call of one program. A substitution among the words is text of its word.
+
+```typescript
+import { programCalls } from "@procedures/shell/estimate";
+
+programCalls("git push $(echo origin) --force; git log", "git"); // [["push", "$(echo origin)", "--force"], ["log"]]
+```
+
 #### The processes that a job left
 
 A test runner starts its browser in its own process group. When the job stops with an error, the browser goes on with no owner. `@procedures/shell/leftovers` ends such processes on Linux.
@@ -120,7 +143,7 @@ job.once("close", async () => {
 
 - Each process first gets SIGTERM. After `graceMs` (3 seconds), the processes that are still alive get SIGKILL. The sweep ends after `limitMs` (10 seconds) at the latest.
 - A process with no mark, or with the mark of another job, gets no signal. A mark with an empty value gives a `RangeError`.
-- `hasOwner(cgroup, live)` keeps a process that another owner ends, for example a job queue.
+- `hasOwner(cgroup, live, own)` keeps a process that another owner ends, for example a job queue. `own` is the cgroup of the sweep. An owner of the sweep itself does not count, because only the sweep ends the processes of its job.
 - The span `processes sweep` has the counts `shell.sweep.left`, `shell.sweep.killed` and `shell.sweep.alive`. Its status is an error when a process did not end.
 - A system with no `/proc` gives no process.
 
@@ -128,11 +151,15 @@ job.once("close", async () => {
 
 With an SDK of OpenTelemetry, `runCommand` and `streamCommand` make one span for each program.
 
-- The name of the span is the program name, for example `git`. Its parent is the active span, for example the span of a procedure call.
-- The span has `process.executable.name`, `process.pid` and `process.exit.code`. A failure adds `error.type` and the status `ERROR`.
+- The name of the span is the program and its subcommand, for example `git status`. Its parent is the active span, for example the span of a procedure call.
+- The subcommand comes from a closed list of each known program. For another word or another program, the name is the program alone.
+- The span has `process.executable.name`, `procedure.cli.operation` (the subcommand), `process.pid` and `process.exit.code`.
+- A failure adds `error.type` and the status `ERROR`. The message of the status is the first line of the error output, with the known secrets removed.
+- The known secrets are the values with the name or the form of a secret in the arguments, the environment and a text of the standard input. The option `secrets` adds more.
 - The value of `error.type` is the exit code, the code of a start error, `timeout`, `aborted` or the signal.
-- With the option `isAnswer` of `runCommand`, an exit code can be an answer, for example a "no" of git. Then the span has no error.
-- The span never holds an argument, the environment, the working folder or the output. An argument can hold a secret.
+- With the option `answerExitCodes`, the caller names the exit codes that are an answer, for example 1 of `git diff --quiet`. Then the span has no error. `shell.run`, `shell.exec` and `shell.stream` have the same field.
+- The option `isAnswer` of `runCommand` tells the same from the output, for example for a "no" of git.
+- The span never holds the list of the arguments, the environment, the working folder or the standard output. An argument can hold a secret.
 - The child gets `TRACEPARENT` and `TRACESTATE` of the span. Thus a program that reads them continues the trace.
 - A variable of the option `env` wins over them.
 - With no SDK, the helpers make no span. The child gets the context of the active span, when it has one.
@@ -296,6 +323,8 @@ console.log(result.stdout);
 | `shell.exec` | Execute command string through shell |
 | `shell.which` | Find full path to a command |
 | `shell.parse` | Read a command line into argument lists |
+| `shell.estimate` | Estimate the process starts of a command text |
+| `shell.words` | Read the words of each call of a program in a command text |
 | `shell.lock.read` | Read the owner and the state of a lock file |
 
 ---
@@ -313,6 +342,7 @@ interface ShellRunInput {
   timeout?: number;             // Timeout in ms
   encoding?: string;            // Output encoding (default: "utf8")
   stdin?: string;               // Input to pipe to stdin
+  answerExitCodes?: number[];   // Exit codes that are an answer: the telemetry has no error
 }
 
 interface ShellRunOutput {
@@ -349,6 +379,7 @@ interface ShellExecInput {
   shell?: boolean | string;     // Shell to use (default: true)
   maxBuffer?: number;           // Max stdout/stderr buffer
   stdin?: string;               // Input to pipe to stdin
+  answerExitCodes?: number[];   // Exit codes that are an answer: the telemetry has no error
 }
 
 interface ShellExecOutput {
@@ -430,6 +461,32 @@ await client.exec(["shell", "parse"], { command: "echo $HOME" });
 | `character` | A control character or half of a surrogate pair |
 
 The function `readCommandLine` of `@procedures/shell/command` gives the same result without a client.
+
+---
+
+### shell.estimate
+
+Estimate the process starts of a bash command from its text. No program starts.
+
+```typescript
+await client.exec(["shell", "estimate"], { command: "git log | head -3" });
+// { starts: 4, programs: 2, forks: 0 }
+```
+
+A builtin alone starts no process. A loop counts its body one time, and the children of a program do not count. The function `estimateStarts` of `@procedures/shell/estimate` gives the same result without a client.
+
+---
+
+### shell.words
+
+Read the words of each call of one program in the text of a bash command. No program starts.
+
+```typescript
+await client.exec(["shell", "words"], { command: "git log -3 | head", program: "git" });
+// { calls: [["log", "-3"]] }
+```
+
+A name that is an argument or is in quotes is no call. The function `programCalls` of `@procedures/shell/estimate` gives the same calls without a client.
 
 ---
 
@@ -518,12 +575,12 @@ const pnpm = defineCliTool({
 - The span has `process.executable.name` (the tool), `process.command` (the file name of the program), `process.exit.code` and `procedure.cli.operation`.
 - The nested `shell.run` call runs in the span. Thus the span of the program, from `runCommand`, is its child.
 - A failure adds `error.type` and the status `ERROR`. The value is the exit code, or the code or class of the error.
-- An exit code that `answerExitCode` accepts is not a failure.
+- An exit code that `answerExitCode` accepts is not a failure. The nested `shell.run` call gets these codes, from 1 to 255, in `answerExitCodes`.
 - A command under the lease of a job (`jobLeaseInterceptor` of `@procedures/client`) also has `procedure.cli.leased`.
 - The histogram `procedure.cli.duration` (`CLI_TOOL_DURATION`) gives the duration in seconds. Its points have the tool, the operation, `error.type` and the attributes of the option `attributes`.
 - The count of the points gives the rate. The points with `error.type` give the errors.
 - A failure also gives a log record with the event name `procedure.cli.failure`, the severity `ERROR` and the trace context of the span.
-- The span, the point and the record do not hold an argument, the environment, the working folder, the output or the text of an error.
+- The span, the point and the record do not hold an argument, the environment, the working folder, the output or the text of an error. The first line of the error is in the span of the program.
 - With no SDK, the tool makes no telemetry.
 
 The tests of a wrapper use `fakeShell(results)` of `@procedures/shell/testing`:

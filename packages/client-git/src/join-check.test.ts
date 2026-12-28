@@ -302,7 +302,7 @@ describe("git.join.check", () => {
         ["git.join_check.member", { [outcome]: "passed", [added]: 30, [missing]: 0 }],
         ["git.join_check.member", { [outcome]: "held", [added]: 30, [missing]: 30 }],
       ]);
-      expect(spans.some((span) => span.name === "git" && span.parentSpanContext?.spanId === children[1]?.spanContext().spanId)).toBe(true);
+      expect(spans.some((span) => /^git( |$)/.test(span.name) && span.parentSpanContext?.spanId === children[1]?.spanContext().spanId)).toBe(true);
       const points = (await capture.metricPoints()).filter((point) => point.name === JOIN_CHECK_COUNTER);
       expect(points.map((point) => point.attributes).sort((a, b) => String(a[outcome]).localeCompare(String(b[outcome])))).toEqual([{ [outcome]: "held" }, { [outcome]: "passed" }]);
     } finally {

@@ -337,6 +337,7 @@ await subscription.run({ signal, doorbell });
 | `openReplicatedLog` | up to `replica` | A primary with its file, and a replica on a second host. |
 | `openBrokerLog` on `connectNats` | up to `file` | NATS JetStream, for apps on many hosts. |
 | `openBrokerLog` on `connectRedis` | up to `sync` | Redis Streams, for apps that already have Redis. |
+| `openBrokerLog` on `connectKafka` | up to `file` | Kafka, for apps that already have Kafka. |
 
 A backend refuses a catalog with a switch that it does not hold. `backendProblems` gives the reasons.
 
@@ -376,10 +377,11 @@ const { log, doorbell, close } = await openEventBackend({ address, catalog, now:
 | `sqlite:<path>` | `openLog` |
 | `nats://[user:password@]host[:4222]/<log>` | `openBrokerLog` on NATS 2.11 or later, with JetStream |
 | `redis://[user:password@]host[:6379]/<log>` | `openBrokerLog` on Redis 6 or later |
+| `kafka://[user:password@]host[:9092]/<log>` | `openBrokerLog` on Kafka 2.4 or later |
 
 - The address can hold a password. Get it from the environment, and do not write it to a log record.
 - With a broker, the doorbell rings for the appends of each process. Thus a live follow in a second process does not wait for its next read.
-- The default durability of an event type is `sync`. NATS does not hold it, and Redis holds it only with `appendonly yes` and `appendfsync always`. Set `durability` in the switches of the type, or use `allowWeaker` when the loss of the last events is acceptable.
+- The default durability of an event type is `sync`. NATS and Kafka do not hold it, and Redis holds it only with `appendonly yes` and `appendfsync always`. Set `durability` in the switches of the type, or use `allowWeaker` when the loss of the last events is acceptable.
 - **A send again is safe.** The id of an event is its key in the broker, and the broker refuses a second record of a key. After a `BrokerError`, send the same events again.
 - **Ack after the work.** A position moves only forward, and a consumer that stops continues from its last ack.
 - A log on a broker has the retention modes `keep` and `age`. The modes `count` and `latest` need a query that a broker does not have.
@@ -387,11 +389,21 @@ const { log, doorbell, close } = await openEventBackend({ address, catalog, now:
 
 Each call of a broker is a span, for example `publish events`, and a point of the histogram `messaging.client.operation.duration`. A failure also gives a log record of severity WARN. No signal holds a key, a body or the address.
 
+**Kafka** has no conditional publish and no removal of one record, so the adapter makes the two:
+
+- Each process writes its record with the position that it expects, and then reads the topic. The first record that fits counts, and each process gives the same verdict.
+- A removal writes a tombstone. A read gives the event no more from that moment. The compaction takes the body off the disk approximately one day later, at a later append. In a log with no new append, the body stays on the disk.
+- A log is four topics with one partition. The adapter makes them with their settings, and it refuses a topic with other settings.
+- A process reads the topics one time when it opens the log, and it keeps a small entry for each record in its memory. It keeps no body of an event. Thus the open of a large log is slow.
+- The mark of a removed event stays for ten minutes or more. The next removals of the same process then remove it, so a process that lives for less than ten minutes removes no mark.
+- The address has one server, and the open needs that server. After that, each server of the cluster can answer.
+- When the topic is shorter than at the last read, the adapter writes a log record of severity WARN and reads the topic again. A topic that a person made again, and that is longer than before, shows no such difference.
+
 ### A new broker
 
 `Broker` is the contract of a broker. It has a conditional publish, the last record of a key, a read from a position, a removal and a ring. `createMemoryBroker` is the reference. Give your broker to `openBrokerLog`, and add it to `test/broker-targets.ts`. The same tests then examine it, with faults in its connection.
 
-MQTT does not hold this contract. An MQTT server keeps only the last message of a topic, so a client cannot read from a position. Kafka holds a part of it: it has no conditional publish on a key.
+MQTT does not hold this contract. An MQTT server keeps only the last message of a topic, so a client cannot read from a position.
 
 ### The log in a thread
 
@@ -497,7 +509,7 @@ CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the pla
 - `bench/matrix.ts` is the speed gate of each cell: the cost of an event does not grow with the count of events that wait.
 - `src/broker-log.test.ts` compares each broker with the log on SQLite for random lists of calls. It also cuts the connections of a producer and a consumer.
 - `bench/backends.ts` measures the rate of appends, the CPU time of an event, and the delay from an append to a live follow, for each backend.
-- The workflow `event-brokers.yml` starts these tests and this bench on real servers of NATS and Redis.
+- The workflow `event-brokers.yml` starts these tests and this bench on real servers of NATS and Redis. The tests and the bench also use a Kafka server when `EVENTLOG_KAFKA_PORT` has its port. The workflow does not start one yet.
 
 ## The limits of this version
 
@@ -508,7 +520,8 @@ CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the pla
 - `followStep` gives a reset for a cursor before a prune of an event of its topic.
 - One log has one primary and one replica. An append with one event is one sync of the disk, so send events in groups for a high rate.
 - A primary that pruned events before the replica got them needs a new replica from a copy of its file.
-- The connection to a broker has no TLS, so use it in a private network. A NATS stream has one replica.
+- The connection to a broker has no TLS, so use it in a private network. A NATS stream has one replica. The login to Kafka is SASL PLAIN.
+- The tests of Kafka use a server in the test process. A run on a real Kafka server is the next step.
 - On a broker, `lag` counts positions and not events. A redaction also uses a position, so `lag` can be higher than the count of events.
 - On a broker, two appends of one moment can together pass the daily budget of a producer by the size of one append.
 - The sweep of a broker reads the log from its start. The stub of a redacted event stays for the age of its type, counted from the redaction.

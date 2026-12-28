@@ -22,6 +22,8 @@ export interface FileRef {
 export interface PullCommit {
   /** The full commit id. */
   readonly oid: string;
+  /** The first line of the message. Absent when the answer has none. */
+  readonly headline?: string | undefined;
   /** The count of the parents. A merge commit has 2 or more. */
   readonly parents: number;
   /** The committer time, in ISO 8601. A cherry-pick and a rebase give a new committer time. */
@@ -112,12 +114,17 @@ export function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery {
 /** The largest number that a GraphQL integer holds. */
 const GRAPHQL_INT_MAX = 0x7fffffff;
 
+/** This function tells if a text is one owner and one name, `owner/name`. */
+export function isRepoRef(repo: string): boolean {
+  return /^[^/\s]+\/[^/\s]+$/.test(repo);
+}
+
 /**
  * This function tells if GitHub can have the pull request: the repository is `owner/name`, and a GraphQL integer holds the number.
  * One bad ref stops the whole query of a batch, so a caller that finds refs in a text filters them with this function first.
  */
 export function isPullRef(pull: PullRef): boolean {
-  return /^[^/\s]+\/[^/\s]+$/.test(pull.repo) && Number.isSafeInteger(pull.number) && pull.number >= 1 && pull.number <= GRAPHQL_INT_MAX;
+  return isRepoRef(pull.repo) && Number.isSafeInteger(pull.number) && pull.number >= 1 && pull.number <= GRAPHQL_INT_MAX;
 }
 
 /**
@@ -139,7 +146,7 @@ export const PULL_COMMITS_MAX = 100;
 export function pullCommitsQuery(pulls: readonly PullRef[], last: number = PULL_COMMITS_MAX): StatesQuery {
   checkNumbers(pulls);
   if (!Number.isSafeInteger(last) || last < 1 || last > PULL_COMMITS_MAX) throw new RangeError(`the count of the commits must be a whole number from 1 to ${PULL_COMMITS_MAX}, not ${last}`);
-  const commit = "oid committedDate parents { totalCount } author { name user { login } }";
+  const commit = "oid messageHeadline committedDate parents { totalCount } author { name user { login } }";
   return aliasQuery(pulls, "p", (p) => `pullRequest(number: ${p.number}) { commits(last: ${last}) { totalCount nodes { commit { ${commit} } } } }`, pullKey);
 }
 
@@ -185,13 +192,14 @@ function fieldsOf(value: unknown): Record<string, unknown> {
 /** This function reads one node of the commits of a pull request. A node with a missing field gives undefined. */
 function pullCommitOf(node: unknown): PullCommit | undefined {
   const commit = fieldsOf(fieldsOf(node)["commit"]);
-  const { oid, committedDate } = commit;
+  const { oid, committedDate, messageHeadline: headline } = commit;
   const parents = fieldsOf(commit["parents"])["totalCount"];
   if (typeof oid !== "string" || typeof parents !== "number" || typeof committedDate !== "string" || Number.isNaN(Date.parse(committedDate))) return undefined;
   const author = fieldsOf(commit["author"]);
   const login = fieldsOf(author["user"])["login"];
   return {
     oid,
+    ...(typeof headline === "string" ? { headline } : {}),
     parents,
     committedAt: committedDate,
     author: { name: typeof author["name"] === "string" ? author["name"] : null, login: typeof login === "string" ? login : null },

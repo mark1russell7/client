@@ -60,6 +60,7 @@ export const GATES: readonly Gate[] = [
   { id: "workflow-speed", folder: "packages/workflow" },
   { id: "page-speed", folder: "packages/pages" },
   { id: "schema-change-speed", folder: "packages/datastore" },
+  { id: "driver-speed", folder: "packages/datastore" },
   // The gate holds one fix in the storage and its contract. The other cases of the contract run in CI
   { id: "mongo-contract-repeat", folder: "packages/client-mongo", within: ["packages/client-mongo/", "packages/client-collections/", ".github/"] },
   { id: "eventlog-gates", folder: "packages/eventlog" },

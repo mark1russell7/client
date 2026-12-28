@@ -8,6 +8,7 @@
 import { decodeError, isRecord, type DecodeError } from "@mark1russell7/optional/read";
 import { schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
 import { type LogRecord } from "@mark1russell7/sqlite/portable";
+import { utf8Size } from "@mark1russell7/text/unicode";
 import { type EventTypeEntry } from "./catalog.js";
 import { eventDecoder, type EventEnvelope } from "./envelope.js";
 import { checkEventOfType, encodeEvent, eventHash } from "./identity.js";
@@ -64,9 +65,6 @@ export interface Appender {
 
 /** The pattern of the id of a consumer and of a producer. */
 export const ACTOR_ID: RegExp = /^[a-z0-9][a-z0-9._:/-]{0,127}$/u;
-
-/** The UTF-8 encoder of the platform. */
-const Utf8Encoder = (globalThis as unknown as { readonly TextEncoder: new () => { encode(text: string): Uint8Array } }).TextEncoder;
 
 /** One stored row: the event, its hash, the producer and the count of its bytes. */
 export interface StoredEvent extends LogRecord {
@@ -157,7 +155,7 @@ export function admissionOf(catalog: readonly EventTypeEntry[]): (input: unknown
     }
     if (appender.canWrite !== undefined && !appender.canWrite(event.workspace)) return refused("WORKSPACE_DENIED", decodeError(["workspace"], "a workspace that the appender can write", event.workspace), event.id);
     const stored: EventEnvelope = { ...event, authtype: appender.authtype, authid: appender.authid, recordedtime };
-    const bytes = new Utf8Encoder().encode(encodeEvent(stored)).length;
+    const bytes = utf8Size(encodeEvent(stored));
     return { id: event.id, at: recordedtime, type: event.type, hash: eventHash(stored), producer: appender.producer, bytes, event: stored };
   };
 }

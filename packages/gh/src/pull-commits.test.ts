@@ -38,7 +38,7 @@ const read = (commits: unknown) => pullCommitsOf(answerOf(commits), pullCommitsQ
 describe("pullCommitsQuery", () => {
   it("asks for the newest commits of each pull request, with one alias for each", () => {
     const { query, keys } = pullCommitsQuery([...ONE, { repo: "o/b", number: 1 }], 30);
-    const field = "commits(last: 30) { totalCount nodes { commit { oid committedDate parents { totalCount } author { name user { login } } } } }";
+    const field = "commits(last: 30) { totalCount nodes { commit { oid messageHeadline committedDate parents { totalCount } author { name user { login } } } } }";
     expect(query).toBe(`query { r0: repository(owner: "o", name: "a") { p0: pullRequest(number: 7) { ${field} } } r1: repository(owner: "o", name: "b") { p0: pullRequest(number: 1) { ${field} } } }`);
     expect([...keys]).toEqual([["r0.p0", "o/a#7"], ["r1.p0", "o/b#1"]]);
     expect(pullCommitsQuery(ONE).query).toContain(`commits(last: ${PULL_COMMITS_MAX})`);
@@ -56,6 +56,13 @@ describe("pullCommitsOf", () => {
     expect(pull.total).toBe(5);
     expect(pull.commits.map((c) => [c.oid[0], c.parents, c.author.login])).toEqual([["a", 1, "octo"], ["b", 1, "octo"], ["c", 2, "octo"], ["d", 1, null]]);
     expect(pull.commits[3]).toEqual({ oid: sha("d"), parents: 1, committedAt: "2026-12-17T00:00:00Z", author: { name: "Octo Cat", login: null } });
+  });
+
+  it("reads the first line of the message of each commit, and leaves it out when the answer has none", () => {
+    const [plain, titled] = [node(sha("a"), "2026-12-18T01:00:00Z"), node(sha("b"), "2026-12-18T01:45:00Z")];
+    const pull = read({ totalCount: 2, nodes: [plain, { commit: { ...titled.commit, messageHeadline: "fix: one word" } }] }) as PullCommits;
+    expect(pull.commits.map((commit) => commit.headline)).toEqual([undefined, "fix: one word"]);
+    expect(pull.commits[0]).not.toHaveProperty("headline");
   });
 
   it("tells a pull request that GitHub does not find from a read with no answer", () => {
@@ -138,9 +145,11 @@ describe("gh.pr.commits", () => {
     outputValue(await invokePath<GhPrCommitsOutput>(["gh", "pr", "commits"], input, { registry }), ["gh", "pr", "commits"]);
 
   it("sends one GraphQL query through gh, and gives the commits", async () => {
-    const { calls, registry } = fake({ stdout: JSON.stringify(answerOf(RECORDED)) });
+    const titled = { ...RECORDED, nodes: RECORDED.nodes.map(({ commit }) => ({ commit: { ...commit, messageHeadline: `work ${commit.oid[0]}` } })) };
+    const { calls, registry } = fake({ stdout: JSON.stringify(answerOf(titled)) });
     const out = await call(registry, { repo: "o/a", pr: 7, last: 4 });
-    expect(out).toEqual({ total: 5, commits: (read(RECORDED) as PullCommits).commits });
+    expect(out).toEqual({ total: 5, commits: (read(titled) as PullCommits).commits });
+    expect(out.commits[0]?.headline).toBe("work a");
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ command: "gh", args: ["api", "graphql", "--method", "POST", "-f", `query=${pullCommitsQuery(ONE, 4).query}`] });
   });

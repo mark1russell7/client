@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/better-auth",
-  "version": "0.76.4",
+  "version": "0.77.0",
   "description": "Better Auth for a procedures server: the sign-in with GitHub, Google and passkeys over MongoDB, and a request hook that gives the principal of a session or of an agent token.",
   "keywords": [
     "procedures",
@@ -68,7 +68,7 @@
   "dependencies": {
     "@better-auth/passkey": "^1.7.10",
     "@mark1russell7/otel-ts": "^0.16.9",
-    "@procedures/client": "workspace:*",
+    "@procedures/client": "workspace:^",
     "@simplewebauthn/browser": "^13.3.0",
     "better-auth": "^1.7.10",
     "zod": "^4.6.5"

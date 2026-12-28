@@ -46,7 +46,7 @@ export interface WireOptions<S extends WireSession> {
   /** The time limit of one use, in ms. The default is `DEFAULT_TIMEOUT_MS`. */
   readonly timeoutMs?: number | undefined;
   /** This function makes the protocol of a new connection. */
-  readonly session: (write: (data: string) => void) => S;
+  readonly session: (write: (data: string | Uint8Array) => void) => S;
 }
 
 /** An open wire. */

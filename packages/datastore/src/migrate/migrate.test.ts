@@ -293,9 +293,34 @@ describe.each(STORES)("a run on %s with a cut", (_name, make) => {
 });
 
 describe("the cuts that the tests of the servers use", () => {
-  it("reach each step on SQLite", async () => {
-    expect([...(await checkMigrationCuts(async () => sqliteAdapter({ catalog: CONTRACT_CATALOG })))].sort()).toEqual([0, 1, 2, 3]);
+  it("reach each step on SQLite, and more than one cut goes at a time", async () => {
+    let [open, most, all] = [0, 0, 0];
+    const reached = await checkMigrationCuts(async () => {
+      const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
+      all++;
+      most = Math.max(most, ++open);
+      return { ...adapter, close: async () => void (open--, await adapter.close()) };
+    });
+    expect([...reached].sort()).toEqual([0, 1, 2, 3]);
+    // Each of the calls of the migration has a cut before it and a cut after it, and the last pair has no cut.
+    expect(all).toBeGreaterThanOrEqual(110);
+    // The time of the job with the real servers depends on it.
+    expect(most).toBe(4);
+    expect(open).toBe(0);
   }, 60_000);
+
+  it("start no new cut after one of them fails, and end only when each store is closed", async () => {
+    let [open, all] = [0, 0];
+    await expect(checkMigrationCuts(async () => {
+      const adapter = sqliteAdapter({ catalog: CONTRACT_CATALOG });
+      const isBad = ++all === 3;
+      open++;
+      return { ...adapter, ...(isBad ? { write: () => Promise.reject(new Error("the disk is full")) } : {}), close: async () => void (await adapter.close(), open--) };
+    })).rejects.toThrow("the disk is full");
+    expect(open).toBe(0);
+    // A cut that runs ends its two stores. The 110 stores of a full run do not start.
+    expect(all).toBeLessThanOrEqual(12);
+  });
 });
 
 describe("a migration", () => {

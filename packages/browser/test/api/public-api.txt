@@ -43,12 +43,16 @@ LaunchFailure: dist/launch.d.ts#LaunchFailure
 MAX_BOOKMARKS_BYTES: dist/bookmarks.d.ts#MAX_BOOKMARKS_BYTES
 MAX_BOOKMARK_DEPTH: dist/bookmarks.d.ts#MAX_BOOKMARK_DEPTH
 MAX_SCREENSHOT_SIDE: dist/screenshot-format.d.ts#MAX_SCREENSHOT_SIDE
+NetworkWatch: dist/network.d.ts#NetworkWatch
 PROFILE_BROWSERS: dist/profiles.d.ts#PROFILE_BROWSERS
 PageShot: dist/shots.d.ts#PageShot
 type PageSource: dist/run.d.ts#PageSource
 ParseChromeBookmarksOptions: dist/bookmarks.d.ts#ParseChromeBookmarksOptions
 PlaywrightFolderOptions: dist/launch.d.ts#PlaywrightFolderOptions
 ProfileBrowser: dist/profiles.d.ts#ProfileBrowser
+QUIET_MS: dist/network.d.ts#QUIET_MS
+QuietPage: dist/network.d.ts#QuietPage
+QuietRequest: dist/network.d.ts#QuietRequest
 type RenderPdfOptions: dist/pdf.d.ts#RenderPdfOptions
 type RenderPdfResult: dist/pdf.d.ts#RenderPdfResult
 type RenderResult: dist/run.d.ts#RenderResult
@@ -69,8 +73,10 @@ ShotFailure: dist/shots.d.ts#ShotFailure
 ShotFailureKind: dist/shots.d.ts#ShotFailureKind
 ShotPage: dist/shots.d.ts#ShotPage
 ShotsResult: dist/shots.d.ts#ShotsResult
+StreamRule: dist/network.d.ts#StreamRule
 TakeShotsOptions: dist/shots.d.ts#TakeShotsOptions
 WINDOWS_BROWSER_NAMES: dist/browser.d.ts#WINDOWS_BROWSER_NAMES
+WatchNetworkOptions: dist/network.d.ts#WatchNetworkOptions
 browserCandidates: dist/browser.d.ts#browserCandidates
 browserDataFolders: dist/profiles.d.ts#browserDataFolders
 chromeTime: dist/bookmarks.d.ts#chromeTime
@@ -99,6 +105,7 @@ screenshotArgs: dist/screenshot.d.ts#screenshotArgs
 screenshotFormatOf: dist/screenshot-format.d.ts#screenshotFormatOf
 sessionArgs: dist/session.d.ts#sessionArgs
 takeShots: dist/shots.d.ts#takeShots
+watchNetwork: dist/network.d.ts#watchNetwork
 withBrowserSession: dist/session.d.ts#withBrowserSession
 
 ## ./bookmarks (dist/bookmarks.d.ts): names
@@ -320,6 +327,38 @@ export declare function launchChromium<LaunchOptions extends object, Browser>(ch
 
 ### dist/launch.d.ts#playwrightBrowsersFolder
 export declare function playwrightBrowsersFolder(options?: PlaywrightFolderOptions): string | undefined;
+
+### dist/network.d.ts#NetworkWatch
+export interface NetworkWatch {
+    quiet(limitMs: number): Promise<boolean>;
+    open(): string[];
+}
+
+### dist/network.d.ts#QUIET_MS
+export declare const QUIET_MS = 500;
+
+### dist/network.d.ts#QuietPage
+export interface QuietPage {
+    on(event: "request" | "requestfinished" | "requestfailed", listener: (request: QuietRequest) => void): unknown;
+}
+
+### dist/network.d.ts#QuietRequest
+export interface QuietRequest {
+    url(): string;
+}
+
+### dist/network.d.ts#StreamRule
+export type StreamRule = (url: URL) => boolean;
+
+### dist/network.d.ts#WatchNetworkOptions
+export interface WatchNetworkOptions {
+    readonly isStream?: StreamRule | undefined;
+    readonly quietMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+}
+
+### dist/network.d.ts#watchNetwork
+export declare function watchNetwork(page: QuietPage, options?: WatchNetworkOptions): NetworkWatch;
 
 ### dist/pdf-pages.d.ts#pdfPageCount
 export declare function pdfPageCount(pdf: Uint8Array): number;
@@ -584,6 +623,7 @@ export interface ShotPage {
     waitForLoadState(state: "networkidle", options: {
         timeout: number;
     }): Promise<void>;
+    readonly on?: QuietPage["on"];
     screenshot(options: {
         path: string;
         animations: "disabled";
@@ -604,6 +644,7 @@ export interface TakeShotsOptions {
     readonly colorScheme?: "light" | "dark" | undefined;
     readonly loadMs?: number | undefined;
     readonly idleMs?: number | undefined;
+    readonly isStream?: StreamRule | undefined;
     readonly onFailure?: ((failure: ShotFailure) => void) | undefined;
 }
 

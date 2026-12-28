@@ -35,6 +35,10 @@ export interface StreamCommandOptions extends SpawnOptions {
   timeout?: number | undefined;
   /** When the signal aborts, the process tree is killed. */
   signal?: AbortSignal | undefined;
+  /** The exit codes that are an answer of the program, and no fault. Then the span of the command has no error. The items stay the same. */
+  answerExitCodes?: readonly number[] | undefined;
+  /** More secrets that the caller knows. The helper removes them from the words of a failure in the span of the command. */
+  secrets?: readonly string[] | undefined;
   /** The most items that wait for the reader before the helper stops reading (default: 1000). */
   highWaterMark?: number | undefined;
   /** A longer line arrives in parts of this many characters (default: 1 MiB). */
@@ -49,7 +53,7 @@ const DEFAULT_HIGH_WATER_MARK = 1000;
  * This function runs `command` and yields each line of stdout and stderr, then one exit item.
  * When the reader stops early, or the signal aborts, the process tree is killed. A program that
  * cannot start, or an encoding that `Buffer` does not know, makes the generator throw. With an SDK
- * of OpenTelemetry, the command is a span (`startCommandSpan`), without the arguments.
+ * of OpenTelemetry, the command is a span (`startCommandSpan`) with its subcommand and no other argument.
  */
 export async function* streamCommand(
   command: string,
@@ -77,7 +81,7 @@ export async function* streamCommand(
     return;
   }
 
-  const span = startCommandSpan(command);
+  const span = startCommandSpan(command, options);
   let child: ReturnType<typeof startChild>;
   try {
     child = startChild(command, withTraceEnv(options, span), options.input !== undefined ? "pipe" : "ignore");
@@ -115,6 +119,7 @@ export async function* streamCommand(
     for (const line of splitters[type].push(data)) push({ type, line });
   };
   child.stdout!.on("data", onData("stdout"));
+  child.stderr!.on("data", (chunk: Buffer) => span.stderr(chunk));
   child.stderr!.on("data", onData("stderr"));
 
   const input = options.input;
@@ -146,7 +151,7 @@ export async function* streamCommand(
     }
   });
   child.on("close", (code, signal) => {
-    span.end({ code, signal, timedOut, aborted });
+    span.end({ code, signal, timedOut, aborted, answer: code !== null && options.answerExitCodes?.includes(code) === true });
     for (const type of ["stdout", "stderr"] as const) {
       for (const line of splitters[type].flush()) push({ type, line });
     }

@@ -42,6 +42,10 @@ overrides:
   # GHSA-67qx-9g9r-35qr and four more. linkedom uses only the class Parser, which does not call domutils.
   # End: a linkedom that accepts htmlparser2 12.
   "htmlparser2>domutils": "^4.1.0"
+  # The tests of @procedures/sink read only the entry /routes of the sink, and that entry has no imports. The service of the
+  # sink is a second copy, because the sink has a newer otel-ts, and scripts/check-identity-peers.ts refuses a second copy.
+  # End: this workspace on the otel-ts of the sink.
+  "@mark1russell7/otel-sink>@mark1russell7/service": "-"
 
 # Each patch repairs a dependency that has no release with the repair.
 patchedDependencies:

@@ -121,6 +121,7 @@ WEBHOOK_SECRET_BYTES: dist/webhook.d.ts#WEBHOOK_SECRET_BYTES
 WEBHOOK_SECRET_PREFIX: dist/webhook.d.ts#WEBHOOK_SECRET_PREFIX
 WEBHOOK_TIMEOUT_MS: dist/webhook.d.ts#WEBHOOK_TIMEOUT_MS
 WEBHOOK_TOLERANCE_MS: dist/webhook.d.ts#WEBHOOK_TOLERANCE_MS
+WEB_PUSH_KEY_ENV: dist/web-push-procedures.d.ts#WEB_PUSH_KEY_ENV
 WebhookCheck: dist/webhook.d.ts#WebhookCheck
 WebhookCheckReason: dist/webhook.d.ts#WebhookCheckReason
 WebhookEvent: dist/webhook.d.ts#WebhookEvent
@@ -236,6 +237,8 @@ twilioTextState: dist/twilio.d.ts#twilioTextState
 twilioTextStatusRequest: dist/twilio.d.ts#twilioTextStatusRequest
 twilioUsageRecordsRequest: dist/twilio.d.ts#twilioUsageRecordsRequest
 verifyWebhook: dist/webhook.d.ts#verifyWebhook
+webPushProcedures: dist/web-push-procedures.d.ts#webPushProcedures
+webPushSendProcedure: dist/web-push-procedures.d.ts#webPushSendProcedure
 webhookBody: dist/webhook.d.ts#webhookBody
 webhookRequest: dist/webhook.d.ts#webhookRequest
 webhookSecretText: dist/webhook.d.ts#webhookSecretText
@@ -464,8 +467,10 @@ WebPushUrgency: dist/web-push.d.ts#WebPushUrgency
 encryptPush: dist/web-push.d.ts#encryptPush
 extractWebPushSent: dist/web-push.d.ts#extractWebPushSent
 fullPrivateKey: dist/web-push.d.ts#fullPrivateKey
+isAuthSecret: dist/web-push.d.ts#isAuthSecret
 isPublicKey: dist/web-push.d.ts#isPublicKey
 newPushKeys: dist/web-push.d.ts#newPushKeys
+pushKeysOf: dist/web-push.d.ts#pushKeysOf
 sendWebPush: dist/web-push.d.ts#sendWebPush
 vapidAuthorization: dist/web-push.d.ts#vapidAuthorization
 webPushRequest: dist/web-push.d.ts#webPushRequest
@@ -1839,6 +1844,15 @@ export declare function createPagePush({ browser, server, worker, pollMs }: Page
 ### dist/web-push-page.d.ts#pagePushSupport
 export declare function pagePushSupport(browser: PagePushBrowser): PagePushSupport;
 
+### dist/web-push-procedures.d.ts#WEB_PUSH_KEY_ENV
+export declare const WEB_PUSH_KEY_ENV: RegExp;
+
+### dist/web-push-procedures.d.ts#webPushProcedures
+export declare const webPushProcedures: AnyProcedure[];
+
+### dist/web-push-procedures.d.ts#webPushSendProcedure
+export declare const webPushSendProcedure: AnyProcedure;
+
 ### dist/web-push.d.ts#EncryptFixture
 export interface EncryptFixture {
     readonly salt: Uint8Array;
@@ -1932,11 +1946,17 @@ export declare function extractWebPushSent(response: ApiResponse, nowMs?: number
 ### dist/web-push.d.ts#fullPrivateKey
 export declare function fullPrivateKey(key: Uint8Array): Buffer;
 
+### dist/web-push.d.ts#isAuthSecret
+export declare function isAuthSecret(text: string): boolean;
+
 ### dist/web-push.d.ts#isPublicKey
 export declare function isPublicKey(text: string): boolean;
 
 ### dist/web-push.d.ts#newPushKeys
 export declare function newPushKeys(): PushKeys;
+
+### dist/web-push.d.ts#pushKeysOf
+export declare function pushKeysOf(privateKey: string): PushKeys | undefined;
 
 ### dist/web-push.d.ts#sendWebPush
 export declare function sendWebPush(fetch: WebPushFetch, message: WebPushMessage, sender: WebPushSender, options?: SendWebPushOptions): Promise<WebPushSent | WebPushFailure>;

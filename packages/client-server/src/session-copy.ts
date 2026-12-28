@@ -150,7 +150,7 @@ export function homeFolderOf(login: { readonly user: string; readonly runAs?: st
 export function folderOnHost(home: string, folder: unknown): string | undefined {
   if (typeof folder !== "string" || !FOLDER.test(folder) || folder.split("/").includes("..")) return undefined;
   if (folder.startsWith("~") && folder !== "~" && !folder.startsWith("~/")) return undefined;
-  return withoutEndSlash(folder.replace(/^~/, home));
+  return withoutEndSlash(folder.replace(/^~/, () => home));
 }
 
 /**

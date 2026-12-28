@@ -20,7 +20,7 @@ export const LEDGER_KINDS = ["project", "member", "merge"] as const;
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 
 /** The ways in which a thing changes. */
-export const LEDGER_CHANGES = ["made", "changed", "added", "removed", "merged", "split"] as const;
+export const LEDGER_CHANGES = ["made", "changed", "moved", "added", "removed", "merged", "split"] as const;
 
 /** One way in which a thing changes. */
 export type LedgerChange = (typeof LEDGER_CHANGES)[number];
@@ -86,7 +86,7 @@ export function memberFacts(before: Pick<Project, "members">, after: Pick<Projec
 
 /** The words of each change of each kind, after the name of a person. */
 const WORDS: Readonly<Record<LedgerKind, Partial<Record<LedgerChange, string>>>> = {
-  project: { made: "made the project", changed: "changed the project" },
+  project: { made: "made the project", changed: "changed the project", moved: "moved the project to another workspace" },
   member: { added: "added a member", removed: "took out a member" },
   merge: { merged: "merged a project into this one", split: "split a project from this one" },
 };

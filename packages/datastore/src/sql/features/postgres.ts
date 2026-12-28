@@ -17,8 +17,8 @@ import type { SqlMarks } from "./tokens.js";
 /** The marks of the texts of Postgres. */
 export const POSTGRES_MARKS: SqlMarks = { names: '"', escapes: false };
 
-/** The condition of an object that is in the schema, and not in an extension. */
-const own = (list: "pg_class" | "pg_proc" | "pg_type", id: string, namespace: string): string => `${namespace} = (SELECT oid FROM pg_namespace WHERE nspname = $1) AND NOT EXISTS (SELECT 1 FROM pg_depend AS e WHERE e.classid = '${list}'::regclass AND e.objid = ${id} AND e.deptype = 'e')`;
+/** The condition of an object that is in one of the schemas of the texts, and not in an extension. */
+const own = (list: "pg_class" | "pg_proc" | "pg_type", id: string, namespace: string): string => `${namespace} IN (SELECT oid FROM pg_namespace WHERE nspname = ANY(current_schemas(false))) AND NOT EXISTS (SELECT 1 FROM pg_depend AS e WHERE e.classid = '${list}'::regclass AND e.objid = ${id} AND e.deptype = 'e')`;
 
 const NUMBERS = "'START WITH ' || s.seqstart || ' INCREMENT BY ' || s.seqincrement || ' MINVALUE ' || s.seqmin || ' MAXVALUE ' || s.seqmax || ' CACHE ' || s.seqcache || CASE WHEN s.seqcycle THEN ' CYCLE' ELSE '' END";
 /** The dependency of the sequence of an identity column. */
@@ -56,26 +56,26 @@ const STATEMENTS: readonly string[] = [
 /** The partitions that are tables of their own. */
 const PARTITIONS = `SELECT c.relname AS stored, o.relname AS owner, coalesce(${LINES} || ' ', '') || pg_get_expr(c.relpartbound, c.oid) || ${DIVIDED} || ${OPTIONS} AS text FROM pg_class AS c JOIN pg_inherits AS i ON i.inhrelid = c.oid JOIN pg_class AS o ON o.oid = i.inhparent WHERE ${own("pg_class", "c.oid", "c.relnamespace")} AND c.relkind IN ('r', 'p') AND c.relispartition`;
 
-/** This function reads the features of a schema. */
-function* readAll(schema: string): SqlProgram<readonly StoreFeature[]> {
+/** This function reads the features of the schemas of the texts. */
+function* readAll(): SqlProgram<readonly StoreFeature[]> {
   const found: StoreFeature[] = [];
   for (const statement of STATEMENTS) {
-    const { rows } = yield read(statement, [schema]);
+    const { rows } = yield read(statement);
     for (const { text, arguments: types } of rows) found.push(...readCreate(POSTGRES_MARKS, String(text)).map((one) => (typeof types === "string" ? { ...one, arguments: types } : one)));
   }
-  const { rows } = yield read(PARTITIONS, [schema]);
+  const { rows } = yield read(PARTITIONS);
   for (const { stored, owner, text } of rows) found.push({ kind: "partition", stored: String(stored), owner: String(owner), text: String(text) });
   return found.filter(({ stored, owner = "" }) => !isAdapterName(stored) && !isAdapterName(owner));
 }
 
-/** This function gives the features of a schema of Postgres. */
-export const postgresFeatures = (schema: string): SqlFeatures => ({
+/** This function gives the features of some schemas of Postgres. A new object with no table goes to the first one. */
+export const postgresFeatures = (schemas: readonly string[]): SqlFeatures => ({
   marks: POSTGRES_MARKS,
   without: {},
   dropCheck: "CONSTRAINT",
   triggerOfTable: true,
   // A text names its tables with no schema. The setting ends with the transaction.
-  place: [read(`SELECT set_config('search_path', quote_ident(${literal(schema)}), true)`)],
+  place: [read(`SELECT set_config('search_path', ${schemas.map((schema) => `quote_ident(${literal(schema)})`).join(" || ', ' || ")}, true)`)],
   make: native,
-  read: () => readAll(schema),
+  read: readAll,
 });

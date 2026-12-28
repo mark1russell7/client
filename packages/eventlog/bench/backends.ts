@@ -12,8 +12,9 @@
  * - The delay is the time from an append to a live follow, at 50 appends a second. It has the pause of 100 ms that a follow
  *   makes between two reads. On a broker, the follow has its own
  *   connection, as a second process has. The cost is the CPU time of this process for one event. The two have no gate.
- * - A broker takes part when the environment has its port: `EVENTLOG_NATS_PORT` or `EVENTLOG_REDIS_PORT`. Its log is weaker
- *   than one on two hosts: NATS writes to its file and syncs it later, and Redis syncs at each write.
+ * - A broker takes part when the environment has its port: `EVENTLOG_NATS_PORT`, `EVENTLOG_REDIS_PORT` or
+ *   `EVENTLOG_KAFKA_PORT`. Its log is weaker than one on two hosts: NATS and Kafka write to a file and sync it later, and
+ *   Redis syncs at each write.
  *
  * With `--flip`, each append also waits 4 seconds, and the script ends well only when the gate fails. `--out=<file>` writes the points as JSON.
  * They are the input of the fit of a capacity law: `@mark1russell7/capacity` holds the law, not this script.
@@ -51,7 +52,7 @@ const ROUNDS = flip ? 1 : 5;
 
 const rateOf = (scale: number): number => (scale / 86_400) * PEAK;
 
-function entryOf(durability: "memory" | "sync" | "replica"): EventTypeEntry {
+function entryOf(durability: "memory" | "file" | "sync" | "replica"): EventTypeEntry {
   const weak = durability === "memory" ? { delivery: "at-most-once", retry: "none", failure: "skip" } : {};
   const entry = decodeCatalogEntry({
     type: "gate.sample",
@@ -92,7 +93,7 @@ interface Opened {
 }
 
 /** This function opens a log on a broker, with a second connection for the follow. */
-const onBroker = (scheme: string, port: string, durability: "memory" | "sync") => async (): Promise<Opened> => {
+const onBroker = (scheme: string, port: string, durability: "memory" | "file" | "sync") => async (): Promise<Opened> => {
   const entry = entryOf(durability);
   const address = `${scheme}://127.0.0.1:${port}/bench-${randomUUID()}`;
   const open = async (): ReturnType<typeof openEventBackend> => {
@@ -102,7 +103,7 @@ const onBroker = (scheme: string, port: string, durability: "memory" | "sync") =
   };
   return { entry, log: (await open()).log, follow: await open() };
 };
-const { EVENTLOG_NATS_PORT: natsPort, EVENTLOG_REDIS_PORT: redisPort } = process.env;
+const { EVENTLOG_NATS_PORT: natsPort, EVENTLOG_REDIS_PORT: redisPort, EVENTLOG_KAFKA_PORT: kafkaPort } = process.env;
 
 const backends: Readonly<Record<string, () => Promise<Opened>>> = {
   memory: async () => {
@@ -130,6 +131,7 @@ const backends: Readonly<Record<string, () => Promise<Opened>>> = {
   },
   ...(natsPort === undefined ? {} : { nats: onBroker("nats", natsPort, "memory") }),
   ...(redisPort === undefined ? {} : { redis: onBroker("redis", redisPort, "sync") }),
+  ...(kafkaPort === undefined ? {} : { kafka: onBroker("kafka", kafkaPort, "file") }),
 };
 
 /** This function gives the time from each append to the follow, in ms. */

@@ -13,7 +13,7 @@ import { HEALTH, HOST_PROCEDURES } from "../test/code-samples.js";
 import { appOfArtifact, type ArtifactApp } from "./artifact.js";
 import { APP_FAMILIES } from "./families.js";
 import { checkNeeds, type NeedsCheck } from "./needs.js";
-import { appsModule, type AppsApplyChangesOutput, type AppsDiffOutput, type AppsFamiliesOutput, type AppsRightsOfCallOutput } from "./module.js";
+import { appsModule, type AppsApplyChangesOutput, type AppsDiffOutput, type AppsFamiliesOutput, type AppsNextStepsOutput, type AppsRightsOfCallOutput } from "./module.js";
 import { APP_CHANGE_LIMIT, APP_LIST_LIMIT } from "./size.js";
 import { APPS_DURATION_METRIC, APPS_EXTRA_NEEDS_METRIC, APPS_FAILURE_EVENT, APPS_GAPS_METRIC, APPS_PROBLEMS_METRIC, APPS_SCOPE } from "./telemetry.js";
 import type { AppCheck, AppDescription, AppManifest } from "./types.js";
@@ -126,6 +126,29 @@ describe("apps.diff and apps.applyChanges", () => {
   });
 });
 
+describe("apps.nextSteps", () => {
+  it("gives the gaps of the app and a saved workflow as asks for an agent", async () => {
+    const manifest = { ...APP, shapes: [{ name: "orders", kind: "table", version: 1, stored: true }], operations: [], access: { roles: [{ name: "owner" }], grants: [{ role: "owner", operations: ["*"] }] } };
+    const output = await call<AppsNextStepsOutput>("nextSteps", { manifest, workflows: [{ operation: "orders.weekly", title: "Weekly order" }] });
+    expect(output).toMatchObject({ ok: true, problems: [] });
+    expect(output.steps.map((step) => step.title)).toEqual(["Add a view of orders", "Add a role that only reads", "Use the workflow Weekly order"]);
+  });
+
+  it("gives the problems of a manifest that is not app/1, and no step", async () => {
+    const output = await call<AppsNextStepsOutput>("nextSteps", { manifest: { ...APP, format: "app/2" } });
+    expect(output).toMatchObject({ ok: false, steps: [] });
+    expect(output.problems.map((problem) => problem.pointer)).toContain("/manifest/format");
+  });
+});
+
+describe("apps.checkInstructions", () => {
+  it("gives no problem for a good text, and the problem of a bad one in words", async () => {
+    expect(await call("checkInstructions", { text: "Give each table a title." })).toEqual({ ok: true, problem: null });
+    expect(await call("checkInstructions", { text: " " })).toEqual({ ok: false, problem: "The instructions are a text that is not empty." });
+    expect(await call("checkInstructions", { text: "x".repeat(4001) })).toEqual({ ok: false, problem: "The instructions have 4001 characters, and the limit is 4000." });
+  });
+});
+
 describe("the limits of apps.applyChanges", () => {
   const rename = (index: number) => ({ op: "rename", list: "roles", from: index === 0 ? "owner" : `r${index - 1}`, to: `r${index}` });
 
@@ -151,7 +174,7 @@ describe("apps.families and apps.rightsOfCall", () => {
     const { families } = await call<AppsFamiliesOutput>("families", {});
     expect(families.map((family) => family.name)).toEqual(APP_FAMILIES.map((family) => family.name));
     const procedures = families.flatMap((family) => family.procedures);
-    expect(procedures.filter((procedure) => procedure.served).map((procedure) => procedure.name)).toEqual(["apps.check", "apps.describe", "apps.ofArtifact", "apps.families", "apps.rightsOfCall", "apps.checkNeeds", "apps.diff", "apps.applyChanges"]);
+    expect(procedures.filter((procedure) => procedure.served).map((procedure) => procedure.name)).toEqual(["apps.check", "apps.describe", "apps.ofArtifact", "apps.families", "apps.rightsOfCall", "apps.checkNeeds", "apps.diff", "apps.applyChanges", "apps.nextSteps", "apps.checkInstructions"]);
     expect(procedures.find((procedure) => procedure.name === "apps.rightsOfCall")!.input).toMatchObject({ type: "object", required: ["needs", "callerRights"] });
   });
 
@@ -179,6 +202,8 @@ describe("apps.families and apps.rightsOfCall", () => {
         "datastore.catalog.fromSchemas",
         "datastore.catalog.fromText",
         "datastore.catalog.needs",
+        "datastore.catalog.part",
+        "datastore.catalog.tables",
         "datastore.catalog.toSchemas",
         "datastore.catalog.toText",
         "datastore.file.list",
@@ -187,6 +212,7 @@ describe("apps.families and apps.rightsOfCall", () => {
         "datastore.query.name",
         "datastore.query.expand",
         "datastore.explain",
+        "datastore.fault.list",
         "datastore.data.get",
         "datastore.data.list",
         "datastore.data.stream",
@@ -195,6 +221,8 @@ describe("apps.families and apps.rightsOfCall", () => {
         "datastore.document.query",
         "datastore.document.search",
         "datastore.document.span",
+        "datastore.document.toNames",
+        "datastore.document.toStored",
         "datastore.document.unmap",
         "datastore.graph.get",
         "datastore.graph.list",
@@ -339,13 +367,26 @@ describe("telemetry", () => {
     expect(points).toContainEqual(expect.objectContaining({ name: APPS_GAPS_METRIC, attributes: { "rpc.method": "apps.ofArtifact", "apps.gap.code": "no-place" } }));
   });
 
+  it("gives apps.checkInstructions a span, a duration point and a count of its problem, with no part of the text", async () => {
+    await client.call(pathToMethod(["apps", "checkInstructions"]), { text: SECRET.repeat(4001) });
+    const own = (await capture.spans()).filter((span) => span.instrumentationScope.name === APPS_SCOPE);
+    expect(own.map((span) => span.name)).toEqual(["apps.checkInstructions"]);
+    expect(own[0]!.attributes).toMatchObject({ "rpc.method": "apps.checkInstructions", "apps.ok": false, "apps.problem.count": 1 });
+    expect(JSON.stringify(own[0]!.attributes)).not.toContain(SECRET);
+    const points = await capture.metricPoints();
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_DURATION_METRIC, attributes: { "rpc.system.name": "procedures", "rpc.method": "apps.checkInstructions" } }));
+    expect(points).toContainEqual(expect.objectContaining({ name: APPS_PROBLEMS_METRIC, attributes: { "rpc.method": "apps.checkInstructions", "apps.problem.code": "instructions" } }));
+  });
+
   it("gives apps.diff and apps.applyChanges a span with counts inside the span of the client, and a duration point", async () => {
     await client.call(pathToMethod(["apps", "diff"]), { before: APP, after: { ...APP, identity: { ...APP.identity, title: SECRET } } });
     await client.call(pathToMethod(["apps", "applyChanges"]), { manifest: APP, changes: [{ op: "set", field: "title", before: SECRET, after: "x" }] });
+    await client.call(pathToMethod(["apps", "nextSteps"]), { manifest: APP, workflows: [{ operation: SECRET, title: SECRET }] });
 
     const spans = await capture.spans();
     const own = spans.filter((span) => span.instrumentationScope.name === APPS_SCOPE);
-    expect(own.map((span) => span.name)).toEqual(["apps.diff", "apps.applyChanges"]);
+    expect(own.map((span) => span.name)).toEqual(["apps.diff", "apps.applyChanges", "apps.nextSteps"]);
+    expect(own[2]!.attributes).toMatchObject({ "rpc.method": "apps.nextSteps", "apps.ok": true, "apps.step.count": 3 });
     expect(own[0]!.attributes).toMatchObject({ "rpc.method": "apps.diff", "apps.ok": true, "apps.change.count": 1 });
     expect(own[1]!.attributes).toMatchObject({ "rpc.method": "apps.applyChanges", "apps.ok": false, "apps.problem.count": 1 });
     for (const span of own) {
@@ -387,8 +428,8 @@ describe("telemetry", () => {
     const spans = await capture.spans();
     const own = spans.filter((span) => span.instrumentationScope.name === APPS_SCOPE);
     expect(own.map((span) => span.name)).toEqual(["apps.families", "apps.rightsOfCall"]);
-    expect(own[0]!.attributes).toMatchObject({ "apps.family.count": APP_FAMILIES.length, "apps.procedure.served": 8 });
-    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 39 });
+    expect(own[0]!.attributes).toMatchObject({ "apps.family.count": APP_FAMILIES.length, "apps.procedure.served": 10 });
+    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 44 });
     for (const span of own) {
       const parent = spans.find((other) => other.name === span.name && other.kind === SpanKind.CLIENT);
       expect(span.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);

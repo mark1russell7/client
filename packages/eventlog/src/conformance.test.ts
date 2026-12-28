@@ -3,8 +3,9 @@
 import { openDatabase } from "@mark1russell7/sqlite";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { encodeCursor, promiseBreaks, promisesOf, optionsSettings, simulate, type AppendResult, type CallFault, type ConformanceAdapter, type EventBackend, type EventEnvelope, type EventOptions, type History, type PlanStep } from "./index.js";
-import { brokerAdapters, memoryAdapter, memoryBrokerAdapter, replicatedAdapter, sampleOptions, smallOptions, sqliteAdapter, threadAdapter } from "../test/backends.js";
+import { encodeCursor, promiseBreaks, promisesOf, optionsSettings, simulate, type AppendResult, type Broker, type BrokerTopic, type CallFault, type ConformanceAdapter, type EventBackend, type EventEnvelope, type EventOptions, type History, type PlanStep } from "./index.js";
+import { brokerAdapter, brokerAdapters, memoryAdapter, memoryBrokerAdapter, replicatedAdapter, sampleOptions, smallOptions, sqliteAdapter, threadAdapter } from "../test/backends.js";
+import { BROKER_TARGETS } from "../test/broker-targets.js";
 
 /** The count of the runs of a long search, for example `CONFORMANCE_RUNS=5000`. A normal run has one seed, so its coverage is the same at each start. */
 const RUNS: number | undefined = process.env["CONFORMANCE_RUNS"] === undefined ? undefined : Number(process.env["CONFORMANCE_RUNS"]);
@@ -147,5 +148,55 @@ describe("the suite can fail", () => {
     const breaks = promiseBreaks(strict);
     expect(breaks.some((one) => one.startsWith("group: "))).toBe(true);
     expect(breaks.some((one) => one.startsWith("credit: "))).toBe(true);
+  });
+});
+
+describe.each(BROKER_TARGETS.map((target) => [target.name, target] as const))("the suite can fail on the broker %s", (_, target) => {
+  /** This function runs the suite on an adapter that states the support of the broker, and has a fault of its own. */
+  const breaksOf = async (fault: { readonly topic?: (events: BrokerTopic) => Partial<BrokerTopic>; readonly logOf?: (log: string, start: number) => string }, steps: readonly PlanStep[]): Promise<readonly string[]> => {
+    const adapter = brokerAdapter(target.support, async () => {
+      const { port, log, close } = await target.start();
+      let starts = 0;
+      const connect = async (): Promise<Broker> => {
+        const broker = await target.connect({ host: "127.0.0.1", port, log: fault.logOf?.(log, (starts += 1)) ?? log });
+        return {
+          ...broker,
+          topic: async (name, options) => {
+            const topic = await broker.topic(name, options);
+            return name === "events" ? { ...topic, ...fault.topic?.(topic) } : topic;
+          },
+        };
+      };
+      return { connect, close };
+    });
+    return promiseBreaks(await simulate({ adapter, options: smallOptions({ durability: "file", order: "total" }), plan: steps, database }));
+  };
+  const APPEND = TROUBLE[0]!;
+  const WORK: PlanStep = { do: "work", worker: 0, steps: 6 };
+
+  it("passes with no fault", async () => {
+    expect(await breaksOf({}, [APPEND, { do: "restart" }, WORK])).toEqual([]);
+  });
+
+  it("finds the events that a restart loses, when the support states the durability file", async () => {
+    const breaks = await breaksOf({ logOf: (log, start) => `${log}-${String(start)}` }, [APPEND, { do: "restart" }]);
+    expect(breaks.filter((one) => one.startsWith("loss: the log does not have"))).toHaveLength(6);
+  });
+
+  it("finds an event that no read gives", async () => {
+    let lost: string | undefined;
+    const breaks = await breaksOf({ topic: (events) => ({ read: async (after, limit) => (await events.read(after, limit)).filter(({ key }) => key !== (lost ??= key)) }) }, [APPEND, WORK]);
+    expect(breaks).toContain(`loss: the log does not have ${String(lost)}, which it accepted`);
+    expect(breaks.some((one) => one.startsWith("loss: consumer-"))).toBe(true);
+  });
+
+  it("finds two events that change their places", async () => {
+    const swap: (events: BrokerTopic) => Partial<BrokerTopic> = (events) => ({
+      read: async (after, limit) => {
+        const [first, second, ...rest] = await events.read(after, limit);
+        return first === undefined ? [] : second === undefined ? [first] : [{ ...second, position: first.position }, { ...first, position: second.position }, ...rest];
+      },
+    });
+    expect((await breaksOf({ topic: swap }, [APPEND, WORK])).some((one) => one.startsWith("order: "))).toBe(true);
   });
 });

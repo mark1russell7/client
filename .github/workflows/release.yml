@@ -2,9 +2,10 @@ name: Release
 
 # Changesets: when changesets wait, a start by hand opens a pull request with the new versions and
 # change logs. The merge of that pull request to main starts this workflow, and the run publishes
-# each package version that is not on npm, with provenance. The public packages have one version
-# together (.changeset/config.json, "fixed"). The pull request needs the setting "Allow GitHub
-# Actions to create and approve pull requests". Without it, start `pnpm changeset version`
+# each package version that is not on npm, with provenance. Each package has a version of its own.
+# `pnpm version:packages` adds the rules of scripts/lib/release-plan.ts, so each release has a new
+# version of the client. The pull request needs the setting "Allow GitHub
+# Actions to create and approve pull requests". Without it, start `pnpm version:packages`
 # locally on a branch release/<version>, and merge its pull request to main.
 #
 # A person merges the version pull request, or turns on its auto-merge. GitHub starts no workflow
@@ -118,8 +119,8 @@ jobs:
       # dispatch: a start by hand.
       kind: ${{ steps.kind.outputs.kind }}
     steps:
-      # The fixed group gives one version to all public packages, so the version of
-      # @procedures/client is the version of each package. The base is the head of main before the
+      # Each release has a new version of @procedures/client (rule 3 of scripts/lib/release-plan.ts),
+      # so the version of the client tells if a push is a release. The base is the head of main before the
       # push (github.event.before), so a push of several commits compares the whole push. When the
       # event has no base (40 zeros), the base is the first parent of the commit.
       - id: kind
@@ -160,7 +161,7 @@ jobs:
           else
             # A changed version publishes only when a version pull request made the commit: the
             # branch changeset-release/main of the Changesets action, or release/<version> of a
-            # local `pnpm changeset version`. A change of the version in a different pull request,
+            # local `pnpm version:packages`. A change of the version in a different pull request,
             # or in a push with no pull request, is an error, and the run publishes nothing.
             # GitHub links a commit to its pull request late. In an incident, the list of the pull
             # requests of a commit stays empty for minutes after the merge (12-02: #864). So each
@@ -289,7 +290,7 @@ jobs:
         with:
           persist-credentials: false
       # The pnpm version comes from "packageManager" in package.json
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@70f126c78c99415b9d00c3b2a0f1e7dac8d3eb5d # main
       # No dependency cache: the tarballs of a release come from the registry and the lockfile only.
       # No registry-url: this job does not publish.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -304,7 +305,7 @@ jobs:
         with:
           version: "0.15.1"
           sha256: aa282261245e9ab0d65b17ec3c7207f5231600106f7b26fc0c2e158b3937ca3f
-      - run: pnpm install --frozen-lockfile
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
@@ -341,7 +342,7 @@ jobs:
         if: needs.gate.outputs.kind == 'dispatch'
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          version-script: pnpm exec changeset version
+          version-script: pnpm version:packages
           pr-title: Version the packages
           commit-message: Version the packages
           github-token: ${{ steps.app.outputs.token }}

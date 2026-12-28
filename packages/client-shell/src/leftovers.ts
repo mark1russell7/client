@@ -85,9 +85,11 @@ export interface ProcessesOfRunOptions {
   readonly self?: number;
   /**
    * This function tells if a process has another owner that ends it, for example a job queue that is alive. Such a process
-   * gets no signal. `cgroup` is the text of `/proc/<pid>/cgroup`, and `live` holds the id of each process.
+   * gets no signal. `cgroup` is the text of `/proc/<pid>/cgroup`, and `live` holds the id of each process. `own` is the
+   * same text of the process that does the sweep. A job runner can itself work in a job of the queue. Its processes then have
+   * the owner of the sweep, and only the sweep ends them. Thus an owner that `own` also names must give `false`.
    */
-  readonly hasOwner?: (cgroup: string, live: ReadonlySet<number>) => boolean;
+  readonly hasOwner?: (cgroup: string, live: ReadonlySet<number>, own: string) => boolean;
 }
 
 /** This function gives the id of the parent from the text of `/proc/<pid>/stat`. The name in parentheses can hold spaces. */
@@ -117,7 +119,8 @@ export function processesOfRun(mark: RunMark, options: ProcessesOfRunOptions = {
   }
   if (hasOwner === undefined) return [...found];
   const live = new Set(pids);
-  return [...found].filter((pid) => !hasOwner(reads.read(pid, "cgroup") ?? "", live));
+  const own = reads.read(self, "cgroup") ?? "";
+  return [...found].filter((pid) => !hasOwner(reads.read(pid, "cgroup") ?? "", live, own));
 }
 
 /** The result of a sweep. */

@@ -51,9 +51,19 @@ export interface WorkspaceModel extends EngineModel {
   readonly placed?: Readonly<Record<string, string>> | undefined;
 }
 
+/** A view of a table: the part of the table that a grant shares. A view has columns, a filter of the rows, or the two. */
+export interface RecordView {
+  /** The columns that the grantee reads. With no list, the grantee reads each column. */
+  readonly columns?: readonly string[] | undefined;
+  /** The filter of the rows, in the filter language of the host. This package keeps the filter and does not read it. With no filter, the grantee reads each row. */
+  readonly rows?: Readonly<Record<string, unknown>> | undefined;
+}
+
 /** One record grant: the workspace `grantee` gets each access of `access` on one record of the workspace `home`. */
 export interface RecordGrant extends EngineRecordGrant {
   readonly access: readonly Access[];
+  /** The part of the table that the grant shares. With no view, the grant shares the whole record. */
+  readonly view?: RecordView | undefined;
 }
 
 /** A model with its record grants. */

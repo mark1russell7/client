@@ -1517,6 +1517,58 @@ export interface GitWorktreeRemoveOutput {
   path: string;
 }
 
+export const GitWorktreeUnlinkInputSchema: z.ZodObject<{
+  path: z.ZodString;
+  dryRun: z.ZodOptional<z.ZodBoolean>;
+  cwd: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  path: z.string().describe("The folder of the working tree"),
+  dryRun: z.boolean().optional().describe("Remove nothing, and give the links that a call removes (default: false)"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export type GitWorktreeUnlinkInput = z.infer<typeof GitWorktreeUnlinkInputSchema>;
+
+export interface GitWorktreeUnlinkOutput {
+  /** The full path of the working tree */
+  path: string;
+  /** The links that the call removed. With `dryRun`, the links that it found */
+  removed: { path: string; target: string }[];
+  /** The reason that the call did nothing, for example a folder that is no linked worktree */
+  refusal?: string | undefined;
+}
+
+export const GitWorktreeUnlinkOutputSchema: z.ZodType<GitWorktreeUnlinkOutput> = z.looseObject({
+  path: z.string().describe("The full path of the working tree"),
+  removed: z
+    .array(z.looseObject({ path: z.string().describe("The path of the link"), target: z.string().describe("The path that the link names") }))
+    .describe("The links that the call removed. With dryRun, the links that it found"),
+  refusal: z.string().optional().describe("The reason that the call did nothing"),
+});
+
+// =============================================================================
+// git.push.repo Types - The repository of a push
+// =============================================================================
+
+export const GitPushRepoInputSchema: z.ZodObject<{
+  remote: z.ZodOptional<z.ZodString>;
+  cwd: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  remote: z.string().optional().describe("The remote of the push (default: the push remote of the branch)"),
+  cwd: z.string().optional().describe("Working directory"),
+});
+
+export type GitPushRepoInput = z.infer<typeof GitPushRepoInputSchema>;
+
+export interface GitPushRepoOutput {
+  /** The repository (`<owner>/<name>`). It is missing when there is no one sure answer */
+  repo?: string | undefined;
+}
+
+export const GitPushRepoOutputSchema: z.ZodType<GitPushRepoOutput> = z.looseObject({
+  repo: z.string().optional().describe("The repository (owner/name). It is missing for an unknown remote, a different host, or two repositories"),
+});
+
 // =============================================================================
 // git.branch.* Types - Branches (roadmap R40). They replace git.branch.
 // =============================================================================
