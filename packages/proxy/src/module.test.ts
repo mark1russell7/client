@@ -111,7 +111,7 @@ describe("@procedures/proxy", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 6 procedures, 8 exemptions", () => {
+  it("keeps each procedure: 6 procedures, 9 exemptions", () => {
     expect(proxyModule.procedures).toHaveLength(6);
     expect(proxyManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "applierOf",
@@ -119,6 +119,7 @@ describe("@procedures/proxy", () => {
       "connectionOf",
       "frameLinkOf",
       "httpFramers",
+      "resetSocket",
       "startFaultProxy",
       "tcpFramers",
       "webSocketFramer",

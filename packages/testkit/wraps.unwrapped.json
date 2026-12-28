@@ -46,6 +46,10 @@
       "startsOf": {
         "kind": "object-output",
         "reason": "It reads the counts of its own process. The procedure testkit.processStarts.startsIn reads counts as data."
+      },
+      "traceGitStarts": {
+        "kind": "object-output",
+        "reason": "The result has the method count, which reads the trace files of its own process."
       }
     },
     "@mark1russell7/rigor-testkit/rigs": {

@@ -1,5 +1,6 @@
-// The test of the option `fixedGroup` of the rule `release-break-mark` in the root package.json. All packages of the
-// group rise together, so a package with no change of its own gets a MINOR section too. That section is not a break.
+// The test of the option `fixedGroup` of the rule `release-break-mark` in the root package.json. Up to 0.77.0, all
+// packages had one version together, so a package with no change of its own got a MINOR section too. That section is
+// not a break.
 // Start this test with: node --test scripts/break-mark.test.ts
 
 import assert from "node:assert/strict";

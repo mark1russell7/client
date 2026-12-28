@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { splitReleases } from "../../scripts/releases-data.ts";
+import { sectionsOfReleases, splitReleases, withSectionsOfReleases } from "../../scripts/releases-data.ts";
 import type { Release } from "../data";
 import { dayRange, longDate, oldestFirst, releaseSummary, shortDate, timelineLayout } from "./releases";
 import { newerVersion } from "./versions";
@@ -151,5 +151,34 @@ describe("the timeline layout", () => {
     const layout = timelineLayout([], { width: 400 });
     expect(layout.marks).toEqual([]);
     expect(layout.bands).toEqual([]);
+  });
+});
+
+describe("the sections of a release, when each package has a version of its own", () => {
+  const client = "packages/client/CHANGELOG.md";
+  const git = "packages/client-git/CHANGELOG.md";
+  const [first, second] = ["a".repeat(40), "b".repeat(40)];
+  const added = (file: string, version: string): string => `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n@@ -2,0 +3,5 @@\n+## ${version}\n+\n+### Patch Changes\n+\n+- abc1234: A change.\n`;
+  const log = `commit ${second}\n\n${added(client, "0.77.2")}${added(git, "0.78.0")}commit ${first}\n\n${added(client, "0.77.1")}commit ${"c".repeat(40)}\n\n${added(git, "9.9.9")}`;
+
+  it("come from its version commit", () => {
+    expect([...sectionsOfReleases(log, client)].map(([release, sections]) => [release, [...sections]])).toEqual([
+      ["0.77.2", [`${client} 0.77.2`, `${git} 0.78.0`]],
+      ["0.77.1", [`${client} 0.77.1`]],
+    ]);
+  });
+
+  it("give the change of a package to the release that has it, and not to the release with the same number", () => {
+    const changelogs = [
+      { name: "@procedures/client", file: client, markdown: "# @procedures/client\n\n## 0.78.0\n\n- 1111111: Later.\n\n## 0.77.2\n\n- This release has changes of other packages only.\n\n## 0.77.1\n\n- 2222222: A fix.\n\n## 0.77.0\n\n- 3333333: Old.\n" },
+      { name: "@procedures/git", file: git, markdown: "# @procedures/git\n\n## 0.78.0\n\n- 4444444: A break of git.\n" },
+    ];
+    const releases = ["0.77.2", "0.77.1", "0.77.0"].map((version) => ({ version, changes: [{ commit: null, text: "before", packages: [] }] }));
+    const texts = withSectionsOfReleases(releases, changelogs, sectionsOfReleases(log, client)).map(({ changes }) => changes.map(({ text, packages }) => [text, packages]));
+    expect(texts).toEqual([
+      [["A break of git.", ["@procedures/git"]], ["This release has changes of other packages only.", ["@procedures/client"]]],
+      [["A fix.", ["@procedures/client"]]],
+      [["before", []]],
+    ]);
   });
 });

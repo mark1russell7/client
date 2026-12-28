@@ -865,9 +865,9 @@ The server stack does the rest of R37. Each Node host starts under `run()` and `
 | REL-6 | Releases | Client 0.12.1: the first publish of better-auth and access | S | done | APP-16, APP-13 | release | [npm 0.12.1](https://www.npmjs.com/package/@procedures/client/v/0.12.1), in 0.12.1 |
 | REL-7 | Releases | The apps move to client ^0.14.0 | S | done | CLI-48 | app | — |
 
-- These items break the API: CLI-1, CLI-2b, CLI-4, CLI-5, CLI-6, CLI-7, CLI-8, CLI-9, CLI-11, CLI-16, CLI-26, CLI-42, CLI-47, CLI-48, CLI-51, CLI-68 and CLI-69. Step 2 of CLI-131 also breaks the API. Each one is its own MINOR of the client group (D13).
+- These items break the API: CLI-1, CLI-2b, CLI-4, CLI-5, CLI-6, CLI-7, CLI-8, CLI-9, CLI-11, CLI-16, CLI-26, CLI-42, CLI-47, CLI-48, CLI-51, CLI-68 and CLI-69. Step 2 of CLI-131 also breaks the API. Each one is its own MINOR of its package (D13).
 - CLI-28 breaks the API only if the version leaves the URL.
-- The other items are additive. Each one ships as a PATCH of the client group.
+- The other items are additive. Each one ships as a PATCH of its package.
 
 <!-- server-stack-table:end -->
 

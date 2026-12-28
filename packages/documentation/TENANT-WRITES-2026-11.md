@@ -75,6 +75,20 @@ In `noqueue`, 88,485 of 89,067 transactions aborted with one process, and 103,33
 
 So a change of the limit must give each partition its own counter and its own queue (roadmap CLI-96).
 
+### The prediction of this run
+
+The prediction came before the run. Each line has the number that proves it wrong. Three of the five lines came true.
+
+| Prediction, at 800 writes a second | Reading | Result |
+|---|---|---|
+| `noqueue` with 1 process stays under 600 w/s | 25.9 w/s, no reading | A miss, because the driver was late and the arm has no reading |
+| `many` with 1 process stays under 600 w/s | 414 w/s | True |
+| `many` with 2 processes goes over 650 w/s | 682 w/s | True |
+| `neither` with 2 processes goes over 700 w/s | 799 w/s | True |
+| `store` with 1 process on `tmpfs` goes over 1.3 times the rate on the disk | 1.10 times | A miss, so the disk is not the limit |
+
+What the disk read is: the journal of MongoDB had 417 syncs a second at 0.198 ms each. That is one sync for each write, and 83 ms of syncs in each second. The rate on `tmpfs` was 1.10 times with 1 process and 1.07 times with 2 processes. So the disk is a small part of the time of a write, and the queue and the counter are the mechanism.
+
 ## First loads of new tenants
 
 The CI record [41995960494](https://github.com/mark1russell7/client/actions/runs/41995960494) adds first loads to the steady load of 200 writes a second with two processes. A first load is a burst of 72 writes in one second over 11 collections.
