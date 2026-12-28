@@ -85,19 +85,13 @@ describe("netdiag.tools.availability", () => {
     context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
     const unregister = capture.register();
     const path = process.env["PATH"];
-    // No tool is in this folder, so each start fails in the same way on each computer
+    // No tool is in this folder, so the start fails on each computer. The check of mtr starts no program on Windows, so it is not here.
     process.env["PATH"] = import.meta.dirname;
     try {
-      const { tools } = await call<{ tools: { tool: string; available: boolean }[] }>({}, ["tools", "availability"], { tools: ["mtr", "iperf3"] });
-      expect(tools).toMatchObject([
-        { tool: "mtr", available: false },
-        { tool: "iperf3", available: false },
-      ]);
+      const { tools } = await call<{ tools: { tool: string; available: boolean }[] }>({}, ["tools", "availability"], { tools: ["iperf3"] });
+      expect(tools).toMatchObject([{ tool: "iperf3", available: false }]);
       const commands = (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/shell");
-      expect(commands.map((span) => [span.attributes["process.executable.name"], span.attributes["error.type"], span.status.code])).toEqual([
-        ["mtr", "ENOENT", SpanStatusCode.ERROR],
-        ["iperf3", "ENOENT", SpanStatusCode.ERROR],
-      ]);
+      expect(commands.map((span) => [span.attributes["process.executable.name"], span.attributes["error.type"], span.status.code])).toEqual([["iperf3", "ENOENT", SpanStatusCode.ERROR]]);
     } finally {
       process.env["PATH"] = path;
       unregister();

@@ -7,8 +7,8 @@
  *   starts no second span with that name, so a reader counts each probe one time.
  * - The run of an active probe is a call to a peer. It is a child span `send <id>` of kind CLIENT, because the home gives
  *   its span the kind INTERNAL.
- * - Each run of a probe is one point of the histogram `procedures.netdiag.probe.duration`. The count of the points gives
- *   the rate, and the points with `error.type` give the errors.
+ * - Each run of a probe, and each failure at another stage, is one point of the histogram `procedures.netdiag.probe.duration`.
+ *   The count of the points gives the rate, and the points with `error.type` give the errors. They also have the stage.
  * - The visit of the home records the delay and the loss of the facts as the gauges `netdiag.*`.
  * - Each failure is a log record of severity ERROR in the context of its span, so the record has the trace link. A refusal
  *   and a tool that is not there are answers, and they give no record.
@@ -57,7 +57,7 @@ const telemetry: ProcedureTelemetry<Outcome> = createProcedureTelemetry<Outcome>
   scope: NETDIAG_SCOPE,
   durationMetric: NETDIAG_DURATION,
   durationDescription: "The duration of each call of a procedure of the network diagnosis that starts programs or sends packets. The count gives the rate, and the points with error.type give the errors.",
-  histograms: { [NETDIAG_PROBE_DURATION]: "The duration of each run of a probe. The count gives the rate, and the points with error.type give the errors." },
+  histograms: { [NETDIAG_PROBE_DURATION]: "The duration of each run of a probe, with the parse of its output. The count gives the rate, and the points with error.type give the errors, with their stage." },
   buckets: OBSERVED_DURATION_BUCKETS,
   failureEvent: NETDIAG_FAILURE_EVENT,
   failureBody: (method, type) => `The procedure ${method} failed: ${type}`,
@@ -66,19 +66,21 @@ const telemetry: ProcedureTelemetry<Outcome> = createProcedureTelemetry<Outcome>
 
 const { errorTypeOf, failureRecord, recordDuration, startedAt } = telemetry;
 
-/** The end of a call that is not a failure: its value, or the error of a stop by the caller. */
-type Ended<T> = { readonly outcome: "ok"; readonly value: T } | { readonly outcome: "aborted"; readonly error: unknown };
+/** The end of a call that is not a failure: its value, or the error of a stop by the caller. A call can give a value after a stop. */
+type Ended<T> = { readonly outcome: "ok" | "aborted"; readonly value: T } | { readonly outcome: "aborted"; readonly error: unknown };
 
 /**
  * This function observes one call of a procedure in an active span. It records the duration, and a log record for a
- * failure. An error after a stop of `signal` gives the outcome `aborted` and no record. Each error goes to the caller.
+ * failure. Each end after a stop of `signal` gives the outcome `aborted` and no record: a visit gives the steps that it has.
+ * Each error goes to the caller.
  */
 export async function observed<T>(method: string, signal: AbortSignal | undefined, run: (note: (attributes: Attributes) => void) => Promise<T>): Promise<T> {
   const ended = await telemetry.observed<Ended<T>>(
     method,
     async (note) => {
       try {
-        return { outcome: "ok", value: await run(note) };
+        const value = await run(note);
+        return { outcome: signal?.aborted === true ? "aborted" : "ok", value };
       } catch (error) {
         if (signal?.aborted !== true) throw error;
         return { outcome: "aborted", error };
@@ -86,7 +88,7 @@ export async function observed<T>(method: string, signal: AbortSignal | undefine
     },
     ({ outcome }) => ({ outcome }),
   );
-  if (ended.outcome === "aborted") throw ended.error;
+  if ("error" in ended) throw ended.error;
   return ended.value;
 }
 
@@ -114,70 +116,75 @@ function sent<T>(id: string, attributes: Attributes, signal: AbortSignal, work: 
  *
  * The runner also refuses peers and facts that break the contract of a probe, and it throws no error for them. So this
  * function examines the same rules, and records such a failure with the class `NETDIAG_CONTRACT_ERROR`.
+ *
+ * The probe has the start time of one run. So each visit makes its own probes, and it starts them one after the other.
  */
 export function observedProbe<I, R>(probe: Probe<I, R>): Probe<I, R> {
   const base: Attributes = { [PROBE_ATTRIBUTES.id]: probe.id, [PROBE_ATTRIBUTES.layer]: probe.layer, [PROBE_ATTRIBUTES.mode]: probe.mode };
+  let started = 0;
 
-  /** This function records the failure of a stage. The active span is the span of the probe. */
+  /** This function records the failure of a stage: on the active span, which is the span of the probe, as a log record and as a point. */
   const failed = (stage: "probe" | "run" | "parse", type: string): void => {
+    const failure: Attributes = { ...base, [PROBE_ATTRIBUTES.stage]: stage, [OBSERVED_ATTRIBUTES.errorType]: type };
     trace.getActiveSpan()?.setAttribute(OBSERVED_ATTRIBUTES.errorType, type);
-    failureRecord(`The probe ${probe.id} failed at the stage ${stage}: ${type}`, { ...base, [PROBE_ATTRIBUTES.stage]: stage, [OBSERVED_ATTRIBUTES.errorType]: type });
+    failureRecord(`The probe ${probe.id} failed at the stage ${stage}: ${type}`, failure);
+    recordDuration(NETDIAG_PROBE_DURATION, started, failure);
   };
-  const recorded = <T>(stage: "probe" | "parse", work: () => T, keepsContract: (value: T) => boolean): T => {
-    let value: T;
+  /** This function gives the value of a stage, and tells if the value keeps the contract. The check can throw too, for a fact with a wrong form. */
+  const checked = <T>(stage: "probe" | "parse", work: () => T, keepsContract: (value: T) => boolean): { readonly value: T; readonly kept: boolean } => {
     try {
-      value = work();
+      const value = work();
+      const kept = keepsContract(value);
+      if (!kept) failed(stage, NETDIAG_CONTRACT_ERROR);
+      return { value, kept };
     } catch (error) {
       failed(stage, errorTypeOf(error));
       throw error;
     }
-    if (!keepsContract(value)) failed(stage, NETDIAG_CONTRACT_ERROR);
-    return value;
   };
 
   return {
     ...probe,
     // An active probe has peers, and a passive probe has none
-    peers: (input) =>
-      recorded(
+    peers: (input) => {
+      started = startedAt();
+      return checked(
         "probe",
         () => probe.peers(input),
         (peers) => peers.length > 0 === (probe.mode === "active"),
-      ),
-    // Each fact has a kind that the probe declares, and a value that passes the check of the kind
-    parse: (raw, input) =>
-      recorded(
-        "parse",
-        () => probe.parse(raw, input),
-        (observations) => observations.every(({ kind, value }) => probe.kinds.some((known) => known.kind === kind.kind) && kind.check(value)),
-      ),
+      ).value;
+    },
     available: async (context) => {
       try {
         return await probe.available(context);
       } catch (error) {
-        if (!context.signal.aborted) failed("probe", errorTypeOf(error));
+        // The runner reads the signal after this answer, and it gives the status `aborted`. An error gives the status `failed`.
+        if (context.signal.aborted) return { available: true };
+        failed("probe", errorTypeOf(error));
         throw error;
       }
     },
     run: async (input, context) => {
-      const started = startedAt();
+      started = startedAt();
       const run = (): Promise<R> => probe.run(input, context);
-      let point = base;
       try {
         return await (probe.mode === "active" ? sent(probe.id, base, context.signal, run) : run());
       } catch (error) {
-        if (context.signal.aborted) {
-          // The caller stopped the visit. The runner of the home gives the status `aborted`, and that is not a failure.
-          point = { ...base, [PROBE_ATTRIBUTES.status]: "aborted" };
-        } else {
-          const type = errorTypeOf(error);
-          failed("run", type);
-          point = { ...base, [OBSERVED_ATTRIBUTES.errorType]: type };
-        }
+        // The caller stopped the visit. The runner of the home gives the status `aborted`, and that is not a failure.
+        if (context.signal.aborted) recordDuration(NETDIAG_PROBE_DURATION, started, { ...base, [PROBE_ATTRIBUTES.status]: "aborted" });
+        else failed("run", errorTypeOf(error));
         throw error;
-      } finally {
-        recordDuration(NETDIAG_PROBE_DURATION, started, point);
       }
+    },
+    // Each fact has a kind that the probe declares, and a value that passes the check of the kind
+    parse: (raw, input) => {
+      const { value, kept } = checked(
+        "parse",
+        () => probe.parse(raw, input),
+        (observations) => observations.every(({ kind, value }) => probe.kinds.some((known) => known.kind === kind.kind) && kind.check(value)),
+      );
+      if (kept) recordDuration(NETDIAG_PROBE_DURATION, started, base);
+      return value;
     },
   };
 }

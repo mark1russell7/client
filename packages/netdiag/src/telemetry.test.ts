@@ -48,6 +48,12 @@ const sendSpans = async () => (await capture.spans()).filter((span) => span.name
 /** The attributes of the points of a histogram. */
 const pointsOf = async (name: string) => (await capture.metricPoints()).filter((point) => point.name === name).map((point) => point.attributes);
 
+/** The points of the durations of one probe: the class and the stage of the failure, and the count. */
+const probePoints = async (id: string) =>
+  (await capture.metricPoints())
+    .filter((point) => point.name === NETDIAG_PROBE_DURATION && point.attributes["netdiag.probe.id"] === id)
+    .map(({ attributes, value }) => [attributes["error.type"], attributes["netdiag.probe.stage"], (value as { count: number }).count]);
+
 /** All the signals as one text: the names, the attributes, the events, the states and the bodies. */
 async function signals(): Promise<string> {
   const [spans, points, records] = [await capture.spans(), await capture.metricPoints(), await capture.logRecords()];
@@ -142,6 +148,7 @@ describe("the failure of a probe", () => {
     ["the run", "run", { run: () => Promise.reject(Object.assign(new Error(SECRET), { code: "ECONNRESET" })) }, "ECONNRESET"],
     ["the run, with a text", "run", { run: () => Promise.reject(SECRET) }, "_OTHER"],
     ["the parse", "parse", { parse: broken }, "RangeError"],
+    ["the check of a fact", "parse", { parse: () => [{ kind: { ...HISTORY_PROBE.kinds[0], check: broken }, value: 1 }] }, "RangeError"],
   ])("gives a log record in the span of the probe, and a problem as a step: %s", async (_name, stage, part, type) => {
     const { host } = fakeTools();
     const target = { host: SERVER, port: server.port, history };
@@ -156,8 +163,8 @@ describe("the failure of a probe", () => {
       [NETDIAG_FAILURE_EVENT, SeverityNumber.ERROR, { "netdiag.probe.id": HISTORY_PROBE.id, "netdiag.probe.layer": HISTORY_PROBE.layer, "netdiag.probe.mode": HISTORY_PROBE.mode, "netdiag.probe.stage": stage, "error.type": type }],
     ]);
     expect(records[0]?.spanContext).toMatchObject({ traceId: span?.spanContext().traceId, spanId: span?.spanContext().spanId });
-    const failed = (await capture.metricPoints()).filter((point) => point.name === NETDIAG_PROBE_DURATION && point.attributes["error.type"] !== undefined);
-    expect(failed.map((point) => point.attributes["error.type"])).toEqual(stage === "run" ? [type] : []);
+    // One point for the probe, at each stage: the points with error.type are the errors
+    expect(await probePoints(HISTORY_PROBE.id)).toEqual([[type, stage, 1]]);
     await capture.reset();
     await call({ tools: host, probes: { history: { ...HISTORY_PROBE, ...part } as never } }, ["visitTarget"], visitOf({ target }));
     expect(await signals()).not.toContain(SECRET);
@@ -188,6 +195,7 @@ describe("the failure of a probe", () => {
     expect((await capture.logRecords()).map((record) => [record.eventName, record.attributes["netdiag.probe.stage"], record.attributes["error.type"], record.spanContext?.spanId])).toEqual([
       [NETDIAG_FAILURE_EVENT, stage, NETDIAG_CONTRACT_ERROR, failed[0]?.spanContext().spanId],
     ]);
+    expect(await probePoints(failed[0]?.attributes["netdiag.probe.id"] as string)).toEqual([[NETDIAG_CONTRACT_ERROR, stage, 1]]);
     expect(await signals()).not.toContain(SECRET);
   });
 });
@@ -208,9 +216,13 @@ describe("a stop by the caller", () => {
     };
     await call({ tools: host, probes: { [key]: { ...probe, [part]: slow } } as never }, ["visitTarget"], visitOf({ target: { host: SERVER, port: server.port, history } }), stop.signal).catch(() => undefined);
     const own = [...(await probeSpans()), ...(await sendSpans())].filter((span) => span.attributes["netdiag.probe.id"] === probe.id);
-    expect(own.map((span) => [span.attributes["error.type"]])).toEqual(own.map(() => [undefined]));
+    expect(own.map((span) => [span.attributes["error.type"], span.status.code])).toEqual(own.map(() => [undefined, SpanStatusCode.UNSET]));
+    // The visit gives its steps after a stop, and the call has the outcome of the stop
+    const points = await capture.metricPoints();
+    expect(points.filter(({ name }) => name === NETDIAG_DURATION).map(({ attributes }) => attributes)).toEqual([{ "rpc.method": "netdiag.visitTarget", [NETDIAG_OUTCOME]: "aborted" }]);
     expect(own.length).toBe(key === "http" ? 2 : 1);
-    expect((await pointsOf(NETDIAG_PROBE_DURATION)).filter((point) => point["netdiag.probe.id"] === probe.id).map((point) => [point["netdiag.probe.status"], point["error.type"]])).toEqual(part === "run" ? [["aborted", undefined]] : []);
+    const runs = points.filter(({ name, attributes }) => name === NETDIAG_PROBE_DURATION && attributes["netdiag.probe.id"] === probe.id);
+    expect(runs.map(({ attributes }) => [attributes["netdiag.probe.status"], attributes["error.type"]])).toEqual(part === "run" ? [["aborted", undefined]] : []);
     expect((await capture.logRecords()).filter((record) => record.eventName === NETDIAG_FAILURE_EVENT)).toEqual([]);
   });
 
