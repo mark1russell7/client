@@ -1,198 +1,185 @@
 /**
- * The gate row of the partition store (roadmap CLI-96): a limit of the p99 for each case and CPU model. The statistic of a
- * job is the median over its children of the p99 of the arm `partition`. The file `partition-limits.json` freezes each limit by
- * the rule `MODEL_LIMIT_RULE` of `rigor-bench`: the mean plus 3 standard deviations of 5 jobs or more on one CPU model.
- * A nightly reads only the candidates, and only a commit changes the file. A tighter limit is free, and a looser limit needs a reason.
+ * The verdict of the gate row of the partition store, over the reads of `partition-pairs.ts`. The file `partition-limits.json`
+ * freezes the largest ratio of the p99 for each case, by the rule of `partition-power.ts`. The nightly reads only a proposal,
+ * and only a commit changes the file. A smaller limit is free, and a larger limit needs a new reason in the file.
  */
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  UNKNOWN_MODEL,
-  checkModelLimits,
-  modelLimitRead,
-  type ModelLimitRead,
-  type ModelLimitsFile,
-  type ModelRead,
-} from "@mark1russell7/rigor-bench";
-import { median } from "@mark1russell7/rigor-statistics";
-import { DEFAULT_BOUND, boundOf, type PairRead } from "./partition-pairs.js";
-import type { TenantCount } from "./tenant-cases.js";
-
-/** The cases of the gate row: the stated limit of a partition, 200 writes a second, with two and four processes. */
-export const PARTITION_GATE_CASES: readonly string[] = ["200-p2", "200-p4"];
+import { DISK_LIMIT_MS, DEFAULT_BOUND, P99_PLAN, PARTITION_GATE_CASES, pairOf, type PairJob, type PairOutcome, type PairRead, type PairRound, type PairSource } from "./partition-pairs.js";
 
 /** The case and the bounds of the writes in flight that the gate row also reads, beside the default bound of each case. */
 export const PARTITION_BOUND_CASE = "200-p2";
 export const PARTITION_BOUNDS: readonly number[] = [2, 16];
 
-/** The rounds of each job of the gate row. A job with another count of children gives no read, because its statistic has another spread. */
-export const PARTITION_GATE_ROUNDS = 3;
+/** The form of the record of one job. */
+export const PARTITION_FORM = "partition-pairs/1";
 
-/** The measure of the file of limits. A change of this text needs a new `ruleReason` in the file. */
-export const PARTITION_MEASURE = `the median over the ${PARTITION_GATE_ROUNDS} children of one job of the p99 ms of the arm partition`;
+/** The form of the file of the limits. */
+export const LIMITS_FORM = "partition-limits/1";
 
-/** One job of the bench: the CPU model of its runner and the counts of its children. */
-export interface PartitionJob {
-  /** The name of the file of the job, for a fault. */
-  readonly file: string;
-  readonly cpu: string;
-  readonly counts: readonly TenantCount[];
+/** The measure of the file of the limits. A change of this text needs a new freeze, because the limits hold for one measure only. */
+export const PARTITION_MEASURE = `the median p99 of the head over the median p99 of the base in one job, over ${P99_PLAN.need} rounds or more with a sync of the journal of at most ${DISK_LIMIT_MS} ms in each child of the base`;
+
+/** The limit of one case, with the facts of its rule. */
+export interface PartitionLimit {
+  /** The largest ratio that does not block. */
+  readonly limit: number;
+  /** The smallest slowdown of the head that the gate finds in at least 95 % of the jobs. */
+  readonly finds: number;
+  /** The share of the jobs with the same store in both arms that the limit blocks. */
+  readonly falseBlocks: number;
+  /** The count of the children that give the noise. */
+  readonly children: number;
 }
 
-/** The reads of the jobs, and the jobs that give no read. */
-export interface PartitionReads {
-  readonly reads: readonly ModelRead[];
-  /** The words of each job and case that gives no read. */
-  readonly faults: readonly string[];
+/** The file of the frozen limits. */
+export interface PartitionLimitsFile {
+  readonly form: typeof LIMITS_FORM;
+  readonly measure: string;
+  readonly rule: string;
+  /** The commit and the date of the freeze, and the runs in CI that gave the records. */
+  readonly commit: string;
+  readonly date: string;
+  readonly runs: readonly string[];
+  /** The reason of the limits. A larger limit needs another text here. */
+  readonly reason: string;
+  readonly cases: Readonly<Record<string, PartitionLimit>>;
 }
 
-/**
- * This function gives one read for each job and case: the median of the p99 of its children of the arm `partition`.
- * A child with another bound of the writes in flight than the default gives no read, because its p99 is another measure.
- */
-export function partitionReads(jobs: readonly PartitionJob[], rounds = PARTITION_GATE_ROUNDS): PartitionReads {
-  const reads: ModelRead[] = [];
+/** The sentence of a gate with no file of the limits. */
+export const NO_LIMITS = "The file bench/partition-limits.json is not there, so the gate has no limit: write it with node --import tsx bench/partition-candidates.ts --records bench/partition-records.json --jobs <folder of a run> --out candidates.json --freeze --commit <sha> --date <day> --run <id> --reason <text>.";
+
+/** This function gives the faults of a file of limits. A file with a fault cannot decide. */
+export function limitFaults(file: PartitionLimitsFile): string[] {
   const faults: string[] = [];
-  for (const job of jobs) {
-    const all = job.counts.filter((row) => row.arm === "partition");
-    const own = all.filter((row) => boundOf(row) === DEFAULT_BOUND);
-    if (own.length < all.length) faults.push(`${job.file}: ${all.length - own.length} children do not have the default bound of ${DEFAULT_BOUND} writes in flight`);
-    const model = job.cpu.trim() === "" ? UNKNOWN_MODEL : job.cpu.trim();
-    for (const name of [...new Set(own.map((row) => row.case))].sort()) {
-      const children = own.filter((row) => row.case === name).map((row) => row.p99Ms);
-      if (children.length !== rounds) {
-        faults.push(`${job.file}: the case ${name} has ${children.length} children of the arm partition, not ${rounds}`);
-        continue;
-      }
-      reads.push({ case: name, model, value: Number(median(children).toFixed(3)) });
-    }
+  if (file.form !== LIMITS_FORM) faults.push(`the form is ${String(file.form)}, not ${LIMITS_FORM}`);
+  if (file.measure !== PARTITION_MEASURE) faults.push(`the measure is "${file.measure}", not "${PARTITION_MEASURE}"`);
+  if (!/^[0-9a-f]{40}$/.test(file.commit ?? "")) faults.push("the commit is not a full hash");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(file.date ?? "")) faults.push("the date is not a day");
+  if (!Array.isArray(file.runs) || file.runs.length === 0) faults.push("the file names no run");
+  if (typeof file.reason !== "string" || file.reason.trim() === "") faults.push("the file has no reason");
+  for (const name of PARTITION_GATE_CASES) {
+    const entry = file.cases?.[name];
+    if (entry === undefined) faults.push(`the case ${name} has no limit`);
+    else if (!(entry.limit > 1 && entry.finds > entry.limit && entry.falseBlocks >= 0 && entry.falseBlocks < 1)) faults.push(`the case ${name} has a limit that cannot decide: ${JSON.stringify(entry)}`);
   }
-  return { reads, faults };
+  return faults;
+}
+
+/** This function gives the words of each change from one file of limits to the next, and the changes that the rule refuses. */
+export function limitMoves(before: PartitionLimitsFile, after: PartitionLimitsFile): { changes: string[]; refused: string[] } {
+  const changes: string[] = [];
+  const refused: string[] = [];
+  for (const [name, { limit }] of Object.entries(after.cases)) {
+    const old = before.cases[name]?.limit;
+    if (old === undefined || old === limit) continue;
+    changes.push(`${name}: from ${old} to ${limit}`);
+    if (limit > old && after.reason === before.reason) refused.push(`${name}: the limit goes up from ${old} to ${limit} with no new reason`);
+  }
+  return { changes, refused };
+}
+
+/** The records of one or more folders. */
+export interface PartitionRecords {
+  readonly jobs: readonly PairJob[];
+  /** The files with the form of the jobs from before the pair of head and base. They give no read. */
+  readonly old: readonly string[];
 }
 
 /**
- * This function reads the jobs of the folders. A job is a file `<name>.json` with the field `env.cpu`, and its children
- * are in the file `<name>.json.counts.jsonl`. The other JSON files of a folder, for example a report, stay out.
+ * This function reads the jobs of the folders. A job is a JSON file of the form `partition-pairs/1`. The other JSON files of a
+ * folder, for example a report, stay out. A folder that has no job, or that is absent, is an error, because a gate or a
+ * report over no job looks like a result.
  */
-export function loadPartitionJobs(folders: readonly string[]): PartitionJob[] {
-  return folders.flatMap((folder) => {
-    const names = readdirSync(folder);
-    return names
-      .filter((name) => name.endsWith(".json") && names.includes(`${name}.counts.jsonl`))
-      .sort()
-      .map((name) => {
-        const job = JSON.parse(readFileSync(join(folder, name), "utf8")) as { env?: { cpu?: string } };
-        const counts = readFileSync(join(folder, `${name}.counts.jsonl`), "utf8")
-          .split("\n")
-          .filter((line) => line.trim() !== "")
-          .map((line) => JSON.parse(line) as TenantCount);
-        return { file: join(folder, name), cpu: job.env?.cpu ?? "", counts };
-      });
-  });
+export function loadPartitionJobs(folders: readonly string[]): PartitionRecords {
+  const jobs: PairJob[] = [];
+  const old: string[] = [];
+  for (const folder of folders) {
+    const names = existsSync(folder) ? readdirSync(folder).sort() : [];
+    const before = jobs.length + old.length;
+    for (const name of names.filter((entry) => entry.endsWith(".json"))) {
+      const file = join(folder, name);
+      const value = JSON.parse(readFileSync(file, "utf8")) as { form?: string; case: string; at: string; source: PairSource; env: { cpu: string }; rounds: PairRound[] };
+      if (value.form === PARTITION_FORM) jobs.push({ file, case: value.case, cpu: value.env.cpu.trim() || "unknown", at: value.at, source: value.source, rounds: value.rounds });
+      else if (names.includes(`${name}.counts.jsonl`)) old.push(file);
+    }
+    if (jobs.length + old.length === before) throw new RangeError(`the folder ${folder} has no job of the gate row: a job is a JSON file of the form ${PARTITION_FORM}`);
+  }
+  return { jobs, old };
 }
 
-/** The outcome of the gate row. `no read` is not a pass. */
-export type PartitionOutcome = "pass" | "block" | "no read";
-
-/** The exit code of each outcome, as the speed gate of the store has them. */
-export const PARTITION_EXIT: Readonly<Record<PartitionOutcome, 0 | 1 | 2>> = { pass: 0, block: 1, "no read": 2 };
-
-/** The reading of one rung of the ladder of the report of the suite `tenant-partition`. */
-export interface LadderRung {
-  readonly case: string;
-  /** The outcome of the rung: "provisional pass", "fail" or "no reading". */
-  readonly outcome: string;
-}
-
-/** The read of one case of the gate row. */
+/** The verdict of one case at one bound. */
 export interface PartitionCase {
   readonly case: string;
-  /** The outcome of the rung of the report, or "missing" when the report has no rung for this case. */
-  readonly absolute: string;
-  readonly reads: readonly ModelLimitRead[];
-  /** The reads of the arm partition against the control of its own job, at the default bound. */
-  readonly pairs: readonly PairRead[];
-  readonly outcome: PartitionOutcome;
+  readonly bound: number;
+  readonly reads: readonly PairRead[];
+  readonly outcome: PairOutcome;
   readonly note: string;
 }
 
 /** The verdict of the gate row. */
 export interface PartitionGate {
-  readonly outcome: PartitionOutcome;
+  readonly outcome: PairOutcome;
+  /** The exit code: 0 for a pass and for a runner that gives no read, 1 for a block, and 2 for a fault of the gate. */
   readonly exitCode: 0 | 1 | 2;
   readonly cases: readonly PartitionCase[];
-  /** The cases with no read that one more job can give a read. The gate starts that job one time. */
+  /** The faults of the gate itself: a missing job, a missing file of limits or a job with the wrong base. */
+  readonly faults: readonly string[];
+  /** The notes of the reads with no outcome because of the runner. Each is a warning, and not an error. */
+  readonly warnings: readonly string[];
+  /** The cases that a job on one more runner can decide. */
   readonly rerun: readonly string[];
-  /** The reads at the other bounds of the writes in flight, or null when the gate got no such jobs. */
-  readonly bounds: readonly PairRead[] | null;
   readonly text: string;
 }
 
 /** The records that the gate row reads. */
 export interface PartitionGateInput {
   /** The file of the frozen limits, or null when the tree has no such file. */
-  readonly limits: ModelLimitsFile | null;
-  readonly reads: readonly ModelRead[];
-  readonly ladder: readonly LadderRung[];
-  /** The pairs of the jobs of the cases. */
-  readonly pairs: readonly PairRead[];
-  /** The pairs of the jobs at the other bounds, or null when the gate got no such jobs. */
-  readonly bounds?: readonly PairRead[] | null;
-  readonly cases?: readonly string[];
+  readonly limits: PartitionLimitsFile | null;
+  readonly jobs: readonly PairJob[];
+  /** The jobs at the other bounds, or null when the gate got no such jobs. */
+  readonly bounds?: readonly PairJob[] | null;
+  /** With `true`, a job with the same source in both arms is right: a run on main compares main with itself. */
+  readonly sameSource?: boolean;
 }
 
-/** This function joins the pairs of the looks of one case: a block blocks, one pass passes, and else there is no read. */
-function pairOutcome(pairs: readonly PairRead[]): { outcome: PartitionOutcome; note: string } {
-  const of = (outcome: PartitionOutcome): readonly PairRead[] => pairs.filter((pair) => pair.outcome === outcome);
-  const outcome: PartitionOutcome = of("block").length > 0 ? "block" : of("pass").length > 0 ? "pass" : "no read";
-  return { outcome, note: of(outcome).map((pair) => `${pair.note}.`).join(" ") };
+/** This function joins the reads of one case: a block blocks, one pass passes, and else there is no read. */
+function joined(name: string, bound: number, reads: readonly PairRead[]): PartitionCase {
+  const of = (outcome: PairOutcome): readonly PairRead[] => reads.filter((read) => read.outcome === outcome);
+  const outcome: PairOutcome = of("block").length > 0 ? "block" : of("pass").length > 0 ? "pass" : "no read";
+  return { case: name, bound, reads, outcome, note: of(outcome).map((read) => `${read.note}.`).join(" ") };
 }
 
 /**
- * This function gives the verdict of the gate row. Each case needs its absolute reading and the reads against the frozen limits.
- * - A rung that fails, a read beyond the limit of its CPU model, or a pair that blocks, blocks.
- * - A case with no read within a limit, a rung with no reading, or no pair that passes, gives `no read`.
- * - With no file of limits (`null`), each case that does not block gives `no read`.
- * - With `bounds`, each bound of `PARTITION_BOUNDS` needs a pair that passes, and a pair that blocks blocks.
- * - A fault of the file of limits is an error, because a bad file cannot decide.
+ * This function gives the verdict of the gate row.
+ * - A read that blocks makes the gate block.
+ * - A case with no job, a job with the wrong base and an absent file of limits are faults. A fault is red, because no runner makes it.
+ * - A runner with no steady disk, with a late driver or with too much noise gives `no read`. This is a warning, and it is not red.
  */
-export function partitionGate({ limits, reads, ladder, pairs, bounds = null, cases = PARTITION_GATE_CASES }: PartitionGateInput): PartitionGate {
-  const faults = limits === null ? [] : checkModelLimits(limits);
-  if (faults.length > 0) throw new RangeError(`partitionGate: the file of limits has faults: ${faults.join("; ")}`);
-  const results = cases.map((name): PartitionCase => {
-    const absolute = ladder.find((rung) => rung.case === name)?.outcome ?? "missing";
-    const own = limits === null ? [] : reads.filter((read) => read.case === name).map((read) => modelLimitRead(limits, read));
-    const ownPairs = pairs.filter((pair) => pair.case === name && pair.bound === DEFAULT_BOUND);
-    const beyond = own.filter((read) => read.outcome === "beyond");
-    const within = own.filter((read) => read.outcome === "within");
-    const pair = pairOutcome(ownPairs);
-    const result = (outcome: PartitionOutcome, note: string): PartitionCase => ({ case: name, absolute, reads: own, pairs: ownPairs, outcome, note });
-    if (absolute === "fail") return result("block", `${name}: the rung fails its absolute reading.`);
-    if (pair.outcome === "block") return result("block", pair.note);
-    if (beyond.length > 0) return result("block", beyond.map((read) => `${read.note}.`).join(" "));
-    if (absolute !== "provisional pass") return result("no read", `${name}: the rung has no absolute reading (${absolute}).`);
-    if (pair.outcome === "no read") return result("no read", pair.note === "" ? `${name}: no job has the arm partition and the control.` : pair.note);
-    if (limits === null) return result("no read", `${name}: the gate has no file of limits. ${pair.note}`);
-    if (within.length === 0) {
-      const models = own.length === 0 ? "no job" : own.map((read) => read.model).join(", ");
-      return result("no read", `${name}: no read on a CPU model with a limit (${models}). ${pair.note}`);
-    }
-    return result("pass", `${within.map((read) => `${read.note}.`).join(" ")} ${pair.note}`);
-  });
-  const atBounds = bounds === null ? [] : PARTITION_BOUNDS.map((bound) => {
-    const read = pairOutcome(bounds.filter((pair) => pair.case === PARTITION_BOUND_CASE && pair.bound === bound));
-    return read.note === "" ? { ...read, note: `${PARTITION_BOUND_CASE} at ${bound} writes in flight: no job.` } : read;
-  });
-  const all = [...results, ...atBounds];
-  const outcome: PartitionOutcome = all.some((entry) => entry.outcome === "block") ? "block" : all.some((entry) => entry.outcome === "no read") ? "no read" : "pass";
+export function partitionGate({ limits, jobs, bounds = null, sameSource = false }: PartitionGateInput): PartitionGate {
+  const faults = limits === null ? [NO_LIMITS] : limitFaults(limits).map((fault) => `The file of the limits has a fault: ${fault}.`);
+  const valid = faults.length === 0;
+  const read = (own: readonly PairJob[]): PairRead[] => own.map((job) => pairOf(job, valid ? limits!.cases[job.case]!.limit : null));
+  const reads = read(jobs);
+  const atBounds = bounds === null ? [] : read(bounds);
+  const cases = [
+    ...PARTITION_GATE_CASES.map((name) => joined(name, DEFAULT_BOUND, reads.filter((entry) => entry.case === name && entry.bound === DEFAULT_BOUND))),
+    ...(bounds === null ? [] : PARTITION_BOUNDS.map((bound) => joined(PARTITION_BOUND_CASE, bound, atBounds.filter((entry) => entry.case === PARTITION_BOUND_CASE && entry.bound === bound)))),
+  ];
+  for (const entry of cases) if (entry.reads.length === 0) faults.push(`The gate has no job of ${entry.case} at ${entry.bound} writes in flight.`);
+  if (!sameSource) for (const job of [...jobs, ...(bounds ?? [])]) if (job.source !== "base commit") faults.push(`${job.file} compares the store of this tree with itself, not with its base commit.`);
+  const warnings = [...reads, ...atBounds].filter((entry) => entry.outcome === "no read").map((entry) => `${entry.note}.`);
+  const outcome: PairOutcome = cases.some((entry) => entry.outcome === "block") ? "block" : faults.length > 0 || cases.some((entry) => entry.outcome === "no read") ? "no read" : "pass";
+  const total = reads.length + atBounds.length;
+  const count = `${warnings.length} of ${total} jobs gave no read because of their runner.`;
   return {
     outcome,
-    exitCode: PARTITION_EXIT[outcome],
-    cases: results,
-    // With no file of limits, one more job cannot give a read
-    rerun: limits === null ? [] : results.filter((entry) => entry.outcome === "no read").map((entry) => entry.case),
-    bounds,
-    text: `The partition gate: ${outcome}. ${all.map((entry) => entry.note).join(" ")}`,
+    exitCode: outcome === "block" ? 1 : faults.length > 0 ? 2 : 0,
+    cases,
+    faults,
+    warnings,
+    rerun: cases.filter((entry) => entry.bound === DEFAULT_BOUND && entry.outcome === "no read" && entry.reads.length > 0).map((entry) => entry.case),
+    text: [`The partition gate: ${outcome}.`, ...faults, count, ...cases.map((entry) => entry.note)].filter((part) => part !== "").join(" "),
   };
 }

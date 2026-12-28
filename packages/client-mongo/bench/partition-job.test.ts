@@ -1,0 +1,99 @@
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FAST_CPU, realChildren } from "./partition-fixture.js";
+import { prepareBase, runPartitionJob, type PartitionJobOptions } from "./partition-job.js";
+import { loadPartitionJobs } from "./partition-limits.js";
+import { AA_ARM, BASE_ARM, HEAD_ARM, pairOf, type PairCount } from "./partition-pairs.js";
+
+let folder: string;
+beforeEach(() => void (folder = mkdtempSync(join(tmpdir(), "partition-job-"))));
+afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+const children = realChildren("200-p2", FAST_CPU);
+/** This function runs a job whose children add a real count, with the change of one test for each child by its number. */
+const run = async (change: (child: number, arm: string) => Partial<PairCount>, options: Partial<PartitionJobOptions> = {}): Promise<{ arms: string[]; out: string }> => {
+  const arms: string[] = [];
+  const out = join(folder, "job-1.json");
+  await runPartitionJob({
+    job: 1,
+    case: "200-p2",
+    step: 3,
+    capSeconds: 90,
+    out,
+    source: "base commit",
+    bound: 8,
+    env: { cpu: FAST_CPU, cores: 4, os: "linux", arch: "x64", node: "24" },
+    start: async (argv) => {
+      const arm = argv[argv.indexOf("--arm") + 1]!;
+      const count = { ...children[arms.length % children.length]!, arm, ...change(arms.length, arm) };
+      arms.push(arm);
+      appendFileSync(argv[argv.indexOf("--counts") + 1]!, `${JSON.stringify(count)}\n`);
+      return { stdout: `${JSON.stringify({ ms: count.p99Ms })}\n`, stderr: "", code: 0 };
+    },
+    ...options,
+  });
+  return { arms, out };
+};
+const slowSync = { journal: { syncsPerSecond: 0, msPerSync: 2 } };
+
+describe("runPartitionJob", () => {
+  it("starts a warm-up of each store, then 12 rounds of three arms, and turns the order", async () => {
+    const { arms, out } = await run(() => ({}));
+    expect(arms).toHaveLength(2 + 12 * 3);
+    const [job] = loadPartitionJobs([folder]).jobs;
+    expect(job).toMatchObject({ case: "200-p2", cpu: FAST_CPU, source: "base commit" });
+    expect(job!.rounds).toHaveLength(12);
+    for (const round of job!.rounds) expect(round.children.map((child) => child.id).sort()).toEqual([HEAD_ARM, BASE_ARM, AA_ARM].sort());
+    // Each arm is two times in each place of the first six rounds
+    for (const place of [0, 1, 2]) for (const id of [HEAD_ARM, BASE_ARM, AA_ARM]) expect(job!.rounds.slice(0, 6).filter((round) => round.children[place]!.id === id)).toHaveLength(2);
+    expect(existsSync(`${out}.counts.jsonl`)).toBe(false);
+    expect(pairOf(job!, 1.25).outcome).toBe("pass");
+  });
+
+  it("keeps the slow warm-up children out of the record", async () => {
+    await run((child) => (child < 2 ? { ...slowSync, p99Ms: 900 } : {}));
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, 1.25)).toMatchObject({ outcome: "pass", rounds: 12, steady: 12 });
+  });
+
+  it("takes a second try after a slow disk, and then gives a read", async () => {
+    // The children 2 to 10 are the first three rounds
+    await run((child) => (child >= 2 && child < 11 ? slowSync : {}));
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, 1.25)).toMatchObject({ outcome: "pass", rounds: 15, steady: 12 });
+  });
+
+  it("ends the second try when it cannot give a read, and the outcome is the disk of this runner", async () => {
+    await run(() => slowSync);
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, 1.25)).toMatchObject({ outcome: "no read", noRead: "disk", rounds: 15 });
+  });
+
+  it("takes 3 rounds at another bound", async () => {
+    await run(() => ({ writesInFlight: 16 }), { bound: 16 });
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, 1.25)).toMatchObject({ outcome: "pass", bound: 16, rounds: 3 });
+  });
+
+  it("writes no record when a child gives no count", async () => {
+    const start = async () => ({ stdout: '{"ms":1}\n', stderr: "", code: 0 });
+    writeFileSync(join(folder, "job-1.json.counts.jsonl"), "");
+    await expect(run(() => ({}), { start })).rejects.toThrow();
+    expect(() => loadPartitionJobs([folder])).toThrow(/has no job/);
+  });
+});
+
+describe("prepareBase", () => {
+  it("keeps the source of the base commit, and copies the source of the tree when there is none", () => {
+    mkdirSync(join(folder, "src"));
+    writeFileSync(join(folder, "src", "store.ts"), "head 1");
+    expect(prepareBase(folder)).toBe("same source");
+    // A second job after a change of the tree takes a new copy, and does not call the old copy a base commit
+    writeFileSync(join(folder, "src", "store.ts"), "head 2");
+    expect(prepareBase(folder)).toBe("same source");
+    expect(readFileSync(join(folder, "base", "src", "store.ts"), "utf8")).toBe("head 2");
+    rmSync(join(folder, "base"), { recursive: true });
+    mkdirSync(join(folder, "base", "src"), { recursive: true });
+    writeFileSync(join(folder, "base", "src", "store.ts"), "base");
+    expect(prepareBase(folder)).toBe("base commit");
+    expect(readFileSync(join(folder, "base", "src", "store.ts"), "utf8")).toBe("base");
+  });
+});
