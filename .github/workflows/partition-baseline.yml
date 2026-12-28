@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       # Each job has a machine of its own, so the jobs do not change the times of each other
-      max-parallel: 8
+      max-parallel: 3
       matrix:
         number: ${{ fromJSON(needs.plan.outputs.numbers) }}
         # The cases of PARTITION_GATE_CASES in bench/partition-limits.ts
