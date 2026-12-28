@@ -89,7 +89,7 @@ The package uses the form "Both". It is the only form with no wait beside known 
 ## The limits
 
 - **On the virtual clock.** `slow-clock.test.ts` runs in each test run. A normal partition has no wait beside known slow views. Beside 32 sets of short views, it waits for at most 2 s, and beside 100 sets for at most 6 s.
-- **On a real MongoDB, as a count.** `materializer.test.ts` counts the slow runs that end before the normal pass. The limit is 2 of 5 slow views, and 10 of 16 short views. The same test runs the form without the rule, which must break the limit.
+- **On a real MongoDB, as a count.** `materializer.test.ts` counts the slow runs that end before the normal pass. The limit is 2 of 5 slow views, and 17 of 24 short views. These limits come from the order of the passes, and not from CI runs. The same test runs the form without the rule, which must break the limit.
 - **On a real MongoDB, as a time.** There is no limit yet. It needs five CI runs of the suite `slow`, with the parent of commit `20898a908` as the base. That base has one queue.
 
 `slow-limits-freeze.ts` makes the file `slow-limits.json` from the five reports. The limit of a case is the mean of the runs plus 3 standard deviations. The script refuses fewer than five runs. It also refuses a limit that the base does not break in each run. After the freeze, `slow-report.ts` fails a run that is beyond a limit.

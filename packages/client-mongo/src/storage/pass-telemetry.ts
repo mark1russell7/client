@@ -8,10 +8,12 @@
  * - The histogram `procedures.mongo.views.change.delay` has one point for each pass with work: the time from its first change
  *   to its end. This is the time that a slow partition must not make longer for the others.
  * - The partition is an exemplar and no attribute of a point. Each point is recorded in the context of the span of its
- *   pass, and an SDK with exemplars reads the ids of the span there.
+ *   pass, and an SDK with exemplars reads the ids of the span there. The SDK for JavaScript keeps no exemplars today, so
+ *   the spans tell the slow partitions.
  */
 
 import { context, metrics, SpanKind, SpanStatusCode, trace, type Context, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
+import { errorTypeOf } from "@procedures/client/observed";
 import type { PlaceKind } from "./pass-slots.js";
 
 /** The name of the tracer and of the meter of the passes. */
@@ -98,16 +100,11 @@ export function observePass<R>(partition: string, pass: (observed: ObservedPass)
         },
       });
     } catch (error) {
-      failed(span, passErrorType(error));
+      failed(span, errorTypeOf(error));
       throw error;
     } finally {
       span.setAttributes({ [PASS_ATTRIBUTES.place]: place, [PASS_ATTRIBUTES.waited]: waitedMs / 1000 });
       span.end();
     }
   });
-}
-
-/** This function gives the class of a failure, with no text of the error. */
-export function passErrorType(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
 }

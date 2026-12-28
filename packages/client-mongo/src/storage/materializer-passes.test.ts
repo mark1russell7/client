@@ -1,7 +1,7 @@
 /** The order and the telemetry of the passes of the live views, on a fake database and a fake clock. */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { metrics, trace, type Attributes, type Context, type Meter, type MeterProvider } from "@opentelemetry/api";
+import { metrics, SpanStatusCode, trace, type Attributes, type Context, type Meter, type MeterProvider } from "@opentelemetry/api";
 import { random } from "@mark1russell7/rigor-generators";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { fakeViews, type FakeRun } from "../../test/fake-views.js";
@@ -65,6 +65,19 @@ describe("the order of the runs inside one partition", () => {
   });
 });
 
+describe("the views after a changed view", () => {
+  it.each([
+    [true, ["first", "second"]],
+    [false, ["first"]],
+  ])("runs a view on the target of a view whose result changed (%s) in the same pass", async (changed, order) => {
+    const views = await fakeViews({ views: new Map([["a", ["second", "first"]]]), sources: { second: ["out-first"] }, runMs: () => 1_500, outcome: (_partition, view) => view === "first" && changed });
+    views.change("a");
+    await settle(views);
+    await views.end();
+    expect(views.runs.map((run) => run.view)).toEqual(order);
+  });
+});
+
 describe("the telemetry of a pass", () => {
   const capture = captureTelemetry();
   let restore: () => void;
@@ -83,9 +96,12 @@ describe("the telemetry of a pass", () => {
     await capture.shutdown();
   });
 
-  /** One slow pass of `slow` with two views, then a pass of `fast`, and a second pass of `slow`. */
+  /** One slow pass of `slow` with two views, then a pass of `fast`, and a second pass of `slow`. The view `v0` of `slow` fails. */
   async function passes(): Promise<Views> {
-    const views = await fakeViews({ views: new Map([["slow", ["v0", "v1"]], ["fast", ["v0"]]]), runMs: (partition) => (partition === "slow" ? 1_500 : 20) });
+    const views = await fakeViews({ views: new Map([["slow", ["v0", "v1"]], ["fast", ["v0"]]]), runMs: (partition) => (partition === "slow" ? 1_500 : 20), outcome: (partition, view) => {
+      if (partition === "slow" && view === "v0") throw new RangeError("the view fails");
+      return true;
+    } });
     views.change("slow", "fast");
     await settle(views);
     views.change("slow");
@@ -97,12 +113,12 @@ describe("the telemetry of a pass", () => {
   it("gives each pass one root span with its partition, its place and its failure", async () => {
     await passes();
     const spans = (await capture.spans()).filter((span) => span.name === PASS_SPAN);
-    const seen = spans.map((span) => [span.attributes[PASS_ATTRIBUTES.partition], span.attributes[PASS_ATTRIBUTES.place], span.attributes[PASS_ATTRIBUTES.waited], span.attributes["error.type"], span.parentSpanContext]);
+    const seen = spans.map((span) => [span.attributes[PASS_ATTRIBUTES.partition], span.attributes[PASS_ATTRIBUTES.place], span.attributes[PASS_ATTRIBUTES.waited], span.attributes["error.type"], span.status.code, span.parentSpanContext]);
     // The first pass of `slow` starts on a normal place, and goes to a slow one before its second view
     expect(seen).toEqual([
-      ["fast", "normal", 0, "TypeError", undefined],
-      ["slow", "slow", 0, "TypeError", undefined],
-      ["slow", "slow", 0, "TypeError", undefined],
+      ["fast", "normal", 0, undefined, SpanStatusCode.UNSET, undefined],
+      ["slow", "slow", 0, "RangeError", SpanStatusCode.ERROR, undefined],
+      ["slow", "slow", 0, "RangeError", SpanStatusCode.ERROR, undefined],
     ]);
   });
 
@@ -114,8 +130,8 @@ describe("the telemetry of a pass", () => {
       [PASS_WAIT, { [PASS_ATTRIBUTES.place]: "normal" }, 2, 0],
       [PASS_WAIT, { [PASS_ATTRIBUTES.place]: "slow" }, 2, 0],
       // The debounce and the views: 0.12 s, and two times 3.1 s
-      [CHANGE_DELAY, { [PASS_ATTRIBUTES.place]: "normal", "error.type": "TypeError" }, 1, 0.12],
-      [CHANGE_DELAY, { [PASS_ATTRIBUTES.place]: "slow", "error.type": "TypeError" }, 2, 6.2],
+      [CHANGE_DELAY, { [PASS_ATTRIBUTES.place]: "normal" }, 1, 0.12],
+      [CHANGE_DELAY, { [PASS_ATTRIBUTES.place]: "slow", "error.type": "RangeError" }, 2, 6.2],
     ]);
   });
 

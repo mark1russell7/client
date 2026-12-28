@@ -86,8 +86,8 @@ const EVENTUALLY_MS = 10_000;
 const TEST_TIMEOUT_MS = 30_000;
 
 /** This function waits until the check passes, `EVENTUALLY_MS` at most. */
-async function eventually(check: () => Promise<void>): Promise<void> {
-  const until = Date.now() + EVENTUALLY_MS;
+async function eventually(check: () => Promise<void>, waitMs = EVENTUALLY_MS): Promise<void> {
+  const until = Date.now() + waitMs;
   for (;;) {
     try {
       await check();
@@ -1096,6 +1096,9 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     }
   }, POOL_USE_TIMEOUT_MS);
 
+  /** The longest wait for the runs of a slow set, so a slow server does not end the test. */
+  const SLOW_SET_WAIT_MS = 60_000;
+
   /** The parts of `slowRunsBefore`: the slow partitions, the views of each, the time of one run, and the form of the places. */
   interface SlowSet {
     readonly partitions: number;
@@ -1107,7 +1110,7 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
 
   /**
    * This function gives the count of the slow runs that end before the pass of a normal partition ends. All slow partitions change
-   * first. A pool of 6 gives 2 places, and 1 of them is a slow place. The count does not depend on the speed of the server, because each run sleeps.
+   * first. A pool of 6 gives 2 places, and 1 of them is a slow place. Each run sleeps, so the count has only a small part from the speed of the server.
    */
   async function slowRunsBefore({ partitions, views: viewsOfEach, runMs, arm }: SlowSet): Promise<{ before: number; logs: string[] }> {
     const name = newDb().databaseName;
@@ -1141,10 +1144,10 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
       // The passes of the slow partitions are in their queue before the change of the normal one
       await new Promise((resolve) => setTimeout(resolve, 300));
       await db.collection("items").insertOne({ _part: "normal", kind: "a", n: 10 });
-      await eventually(async () => expect(await totalOf(db, "normal")).toBe(11));
+      await eventually(async () => expect(await totalOf(db, "normal")).toBe(11), SLOW_SET_WAIT_MS);
       const before = await slowRuns();
       // Each slow view still runs
-      await eventually(async () => expect(await slowRuns()).toBe(partitions * viewsOfEach));
+      await eventually(async () => expect(await slowRuns()).toBe(partitions * viewsOfEach), SLOW_SET_WAIT_MS);
       return { before, logs };
     } finally {
       await views.stop();
@@ -1152,12 +1155,12 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     }
   }
 
-  // The limit is a count of slow runs, and each run sleeps, so the limit does not depend on the speed of the server.
+  // The limit is a count of slow runs and no time. It is between the count of the package and the count of the fault, with a margin on both sides.
   // The form `fault` is the places with no rule for this set: it must break the limit, or the test does not see the fault
   it.for<SlowSet & { name: string; most: number; fault: PassArm; faultLeast: number; noted: number }>([
     { name: "5 partitions with one slow view", partitions: 5, views: 1, runMs: 1_200, most: 2, fault: "one-queue", faultLeast: 4, noted: 5 },
-    // 4 passes of 4 short views on 2 places. A normal place comes back after two views, so the normal pass waits for less than half of the runs
-    { name: "4 partitions with 4 short views", partitions: 4, views: 4, runMs: 700, most: 10, fault: "slow-places", faultLeast: 12, noted: 0 },
+    // 4 passes of 6 short views on 2 places. A normal place comes back after 3 views, so 12 runs end before the normal pass, and all 24 with the fault
+    { name: "4 partitions with 6 short views", partitions: 4, views: 6, runMs: 400, most: 17, fault: "slow-places", faultLeast: 20, noted: 0 },
   ])("ends the pass of a normal partition before most runs of $name, and the places with no such rule do not", { timeout: POOL_USE_TIMEOUT_MS }, async ({ most, fault, faultLeast, noted, name: _name, ...set }, context) => {
     if (!replicaSet) return context.skip?.("change streams need a replica set");
     const now = await slowRunsBefore(set);

@@ -72,7 +72,11 @@ const cases = SLOW_CASES.map((id) => {
 const overQuiet: SlowReport["overQuiet"] = [...new Set(rows.map((row) => row.job))].sort().flatMap((job) => (["before", "after"] as const).map((arm) => ({ job, arm, ratios: slowRatios(rows.filter((row) => row.job === job && row.arm === arm)) })));
 
 const run = values.run ?? "";
+const out = values.out;
+const write = (verdict: object | string): void => writeFileSync(out, `${JSON.stringify({ schema: "slow-bench/1", run, overQuiet, cases, verdict }, null, 2)}\n`);
+// The figures are on the disk before the read of the limits, so a bad file of limits does not lose them
+write("no read");
 const limits = readSlowLimits();
 const verdict = limits && slowVerdict(limits, { run, overQuiet });
-writeFileSync(values.out, `${JSON.stringify({ schema: "slow-bench/1", run, overQuiet, cases, verdict: verdict ?? "no limits yet" }, null, 2)}\n`);
+write(verdict ?? "no limits yet");
 process.exitCode = verdict?.exitCode ?? 0;

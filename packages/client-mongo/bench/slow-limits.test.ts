@@ -1,5 +1,9 @@
 /** The tests of the limits of the slow partition bench. The reports are data, so the tests do not depend on the computer. */
 
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { readSlowLimits, slowLimits, slowReads, slowVerdict, type SlowReport } from "./slow-limits.js";
 
@@ -43,9 +47,18 @@ describe("the limits of the slow partition bench", () => {
     expect(slowVerdict(limits, { run: "empty", overQuiet: [] })).toEqual({ exitCode: 2, reads: [], missing: ["slow-1", "slow-32", "slow-100"] });
   });
 
-  it("has a valid file of limits, or no file before the first freeze", () => {
-    const limits = readSlowLimits();
-    if (limits) expect(() => slowVerdict(limits, FIVE[0]!)).not.toThrow();
-    else expect(limits).toBeUndefined();
+  it("reads the frozen file again, gives nothing with no file, and refuses a limit that its runs do not give", () => {
+    const folder = mkdtempSync(join(tmpdir(), "slow-limits-"));
+    try {
+      const file = pathToFileURL(join(folder, "limits.json"));
+      expect(readSlowLimits(file)).toBeUndefined();
+      const limits = slowLimits(FIVE, STAMP);
+      writeFileSync(file, JSON.stringify(limits));
+      expect(readSlowLimits(file)).toEqual(limits);
+      writeFileSync(file, JSON.stringify(limits).replace(/"limit":[\d.]+/, '"limit":99'));
+      expect(() => slowVerdict(readSlowLimits(file)!, FIVE[0]!)).toThrow("has faults");
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
   });
 });
