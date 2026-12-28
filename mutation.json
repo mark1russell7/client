@@ -28,6 +28,7 @@
           "src/print.ts",
           "src/typescript-sdk.ts"
         ],
+        "forms": ["src/normalize.ts", "src/schema.ts"],
         "core": [
           "src/checks.ts",
           "src/effects.ts",
@@ -36,11 +37,9 @@
           "src/interceptor.ts",
           "src/ir.ts",
           "src/module.ts",
-          "src/normalize.ts",
           "src/program.ts",
           "src/refs.ts",
           "src/runtime.ts",
-          "src/schema.ts",
           "src/scopes.ts",
           "src/types.ts",
           "src/procedures/**/*.ts"
@@ -76,9 +75,11 @@
         "src/mongo/mongo.search.test.ts": "each test needs a real MongoDB, and the lane starts none",
         "src/mysql/faults.server.test.ts": "each test needs a real MySQL, and the lane starts none",
         "src/mysql/mysql.contract.test.ts": "each test needs a real MySQL, and the lane starts none",
+        "src/page-entries.test.ts": "it reads the size and the imports of a bundle, so it finds no mutant",
         "src/postgres/faults.server.test.ts": "each test needs a real Postgres, and the lane starts none",
         "src/postgres/postgres.contract.test.ts": "each test needs a real Postgres, and the lane starts none",
-        "src/redis/redis.contract.test.ts": "each test needs a real Redis, and the lane starts none"
+        "src/redis/redis.contract.test.ts": "each test needs a real Redis, and the lane starts none",
+        "src/sql/size.test.ts": "it reads the text of the sources and loads none of them, so it finds no mutant"
       },
       "stryker": { "ignoreStatic": true },
       "gate": 80,
@@ -87,7 +88,7 @@
         "contract": { "files": ["src/contract/[a-c]*.ts", "src/contract/d!(atastore).ts", "src/contract/[e-g]*.ts"], "count": 2 },
         "dialects": { "files": ["src/sql/features/**/*.ts", "src/sql/native/**/*.ts", "src/duckdb/**/*.ts", "src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/native/**/*.ts", "src/postgres/**/*.ts", "src/sqlite/**/*.ts"], "count": 2 },
         "catalog": { "files": ["src/catalog/**/*.ts", "src/data/**/*.ts", "src/import/**/*.ts", "src/move/**/*.ts"], "count": 5 },
-        "documents": { "files": ["src/document/**/*.ts", "src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"], "count": 2 }
+        "documents": { "files": ["src/document/**/*.ts", "src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"], "count": 3 }
       },
       "parts": {
         "core": ["src/*.ts"],
@@ -97,10 +98,12 @@
         "open-queries": ["src/contract/datastore.ts:581-818"],
         "open-changes": ["src/contract/datastore.ts:819-9999"],
         "query": ["src/contract/[h-q]*.ts"],
-        "rows": ["src/contract/[r-z]*.ts", "src/contract/live/**/*.ts", "src/live/**/*.ts"],
+        "rows": ["src/contract/[r-z]*.ts"],
+        "live": ["src/contract/live/**/*.ts", "src/live/**/*.ts"],
         "suite": ["src/testing/contract.ts"],
         "proofs": ["src/testing/d*.ts", "src/definition-text/**/*.ts"],
-        "shapes": ["src/testing/[e-z]*.ts"],
+        "features": ["src/testing/[e-g]*.ts"],
+        "shapes": ["src/testing/[h-z]*.ts"],
         "sql": ["src/sql/[a-q]*.ts"],
         "tables": ["src/sql/[r-z]*.ts"],
         "pages": ["src/define/**/*.ts", "src/faults/**/*.ts", "src/frames/**/*.ts", "src/query-text/**/*.ts", "src/time/**/*.ts"],
@@ -110,7 +113,13 @@
     "apps": {
       "dir": "packages/apps",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
-      "gate": 77
+      "notRead": { "src/engine/second-host.test.ts": "it starts its bundle in a new process, so it finds no mutant" },
+      "gate": 77,
+      "gateOver": "package",
+      "parts": {
+        "engine": ["src/engine/**/*.ts", "src/datastore/**/*.ts", "src/folder/**/*.ts", "src/changes.ts"],
+        "core": ["src/!(changes).ts"]
+      }
     },
     "access": {
       "dir": "packages/access",
@@ -121,6 +130,8 @@
         "src/people.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/procedures.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/changes.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/workspaces/decisions.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/workspaces/flow.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/joins.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/pipeline.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/records.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",

@@ -9,7 +9,6 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { CdpConnection, findBrowser, pipeLauncher, sessionArgs } from "@procedures/browser";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -26,9 +25,9 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>A live query</title><p
 /** This function cuts the connection of a request. `request.destroy()` keeps the socket open after the end of the body. */
 const cut = (request: IncomingMessage): void => void request.socket.destroy();
 
-/** This function gives the script of the page as one bundle for a browser. */
+/** This function gives the script of the page as one bundle for a browser. It takes a path, because a mutation lane reads a file address as an import. */
 const bundle = async (): Promise<string> =>
-  (await build({ entryPoints: [fileURLToPath(new URL("../../../test/live-copy-page.ts", import.meta.url))], bundle: true, write: false, format: "esm", platform: "browser", target: "es2024" })).outputFiles[0]!.text;
+  (await build({ entryPoints: [join(import.meta.dirname, "../../../test/live-copy-page.ts")], bundle: true, write: false, format: "esm", platform: "browser", target: "es2024" })).outputFiles[0]!.text;
 
 it("the page has a bundle for a browser", async () => {
   expect(await bundle()).toContain("test-position");
