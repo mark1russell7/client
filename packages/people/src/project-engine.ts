@@ -138,7 +138,10 @@ export interface MoveUndo {
   readonly input: MoveProjectInput | MoveMemberInput | { readonly project: string; readonly members: readonly ProjectRef[] };
 }
 
-/** The answer of a move: the project after it, and the call that takes it back. A move that changes nothing has no `undo`. */
+/**
+ * The answer of a move: the project after it, and the call that takes it back.
+ * A move that changes nothing has no `undo`. A project move that the rules do not let back has none too.
+ */
 export interface MoveAnswer extends ProjectAnswer {
   readonly undo?: MoveUndo | undefined;
 }
@@ -729,16 +732,13 @@ export class ProjectEngine {
     const { root, group } = project;
     const workspace = this.#owner(view, input.workspace);
     if (workspace === root.workspaceId) return { project, preview: { changed: 0, gains: [], losses: [] }, write: { entries: [] } };
-    const refuse = (why: string): PeopleRefusedError => new PeopleRefusedError("rule", `"${root.name}" cannot move to the workspace "${workspace}": ${why}.`);
     const before = readersOf(model, [root.workspaceId]);
     const after = readersOf(model, [workspace]);
-    if (before.has(root.by) && !after.has(root.by)) throw refuse("the person who made it does not read that workspace");
-    // A merge has the same rule: each reader of a joined project reads the project that stands
-    if (group.slice(1).some((one) => [...readersOf(model, [one.workspaceId])].some((person) => !after.has(person)))) throw refuse("a person who reads a project that joined it does not read that workspace");
-    // This check also reads the members that the caller does not read
-    const members = view.members(group);
-    await view.load(members);
-    if (members.some((member) => personalProblem(model, view.factsOf(member) ?? {}, workspace) !== undefined)) throw refuse("it has a personal record, and other people read that workspace");
+    // The checks also read the members that the caller does not read
+    await view.load(view.members(group));
+    const problem = this.#moveProblem(view, group, before, workspace);
+    if (problem !== undefined) throw new PeopleRefusedError("rule", `"${root.name}" cannot move to the workspace "${workspace}": ${problem}.`);
+    const back = this.#moveProblem(view, group, after, root.workspaceId) === undefined;
     return {
       project,
       preview: { changed: 1, gains: [...after].filter((person) => !before.has(person)), losses: [...before].filter((person) => !after.has(person)) },
@@ -746,11 +746,26 @@ export class ProjectEngine {
         projects: [recordWith(view.data.raw.get(root.id) ?? {}, { workspaceId: workspace })],
         entries: [{ project: root.id, kind: "project", change: "moved", ref: root.id, text: ledgerText(root.name), by: access.person }],
       },
-      undo: { procedure: "people.projects.move", input: { project: root.id, workspace: root.workspaceId } },
+      ...(back ? { undo: { procedure: "people.projects.move", input: { project: root.id, workspace: root.workspaceId } } } : {}),
     };
   }
 
-  /** This function checks the move of a member between two projects, and gives its plan. The rules are the rules of a remove and of an add. */
+  /** This function gives the rule that keeps a project out of a workspace, or undefined. `before` has the readers of the project before the move. */
+  #moveProblem(view: ProjectsView, group: Group, before: ReadonlySet<string>, workspace: string): string | undefined {
+    const { model } = view;
+    const [root, ...joined] = group;
+    const after = readersOf(model, [workspace]);
+    if (before.has(root.by) && !after.has(root.by)) return "the person who made it does not read that workspace";
+    // A merge has the same rule: each reader of a joined project reads the project that stands
+    if (joined.some((one) => [...readersOf(model, [one.workspaceId])].some((person) => !after.has(person)))) return "a person who reads a project that joined it does not read that workspace";
+    if (view.members(group).some((member) => personalProblem(model, view.factsOf(member) ?? {}, workspace) !== undefined)) return "it has a personal record, and other people read that workspace";
+    return undefined;
+  }
+
+  /**
+   * This function checks the move of a member between two projects, and gives its plan. The rules are the rules of a remove and of an add.
+   * The old id of a merged project in `to` puts the member into that project, so the member goes with it after a split. The undo uses it.
+   */
   async #planMember(view: ProjectsView, input: MoveMemberInput, at: string): Promise<MovePlan> {
     const from = this.#written(view, input.from);
     const project = this.#written(view, input.to);
@@ -764,13 +779,15 @@ export class ProjectEngine {
     const blind = facts === undefined || !canRead(view.model, view.access.person, facts.workspaces) ? undefined : readers.filter((person) => !view.readsRecord(person, member, facts));
     // The new project can have the member already. Then the member only leaves the old one
     const joins = !view.members(view.visible(group)).some((one) => sameMember(one, member));
-    const joined = joins ? this.#join(view, root.id, [member], at) : { added: [], entries: [] };
+    const target = group.find((one) => one.id === input.to && view.writes(one)) ?? root;
+    const joined = joins ? this.#join(view, target.id, [member], at) : { added: [], entries: [] };
+    const source = removed?.[0]?.project ?? from.root.id;
     return {
       project,
       preview: { changed: 1, gains: [], losses: [], ...(blind === undefined ? {} : { blind }) },
       write: { projects, removed, added: joined.added, entries: [...entries, ...joined.entries] },
       undo: joins
-        ? { procedure: "people.projects.move-member", input: { member, from: root.id, to: from.root.id } }
+        ? { procedure: "people.projects.move-member", input: { member, from: root.id, to: source } }
         : { procedure: "people.projects.add", input: { project: from.root.id, members: [member] } },
     };
   }
@@ -779,9 +796,9 @@ export class ProjectEngine {
   async #commitMove(view: ProjectsView, planOf: (at: string) => Promise<MovePlan>): Promise<Outcome<MoveAnswer> | typeof STALE> {
     const at = this.#iso();
     const { project, preview, write, undo } = await planOf(at);
-    if (undo === undefined) return { value: { project: await view.show(project.group), changed: 0 }, changed: false };
+    if (preview.changed === 0) return { value: { project: await view.show(project.group), changed: 0 }, changed: false };
     const outcome = await this.#commit(view, project.root.id, preview.changed, at, write);
-    return outcome === STALE ? STALE : { value: { ...outcome.value, undo } };
+    return outcome === STALE ? STALE : { value: { ...outcome.value, ...(undo === undefined ? {} : { undo }) } };
   }
 
   /** This function gives the project that stands for an id, when the caller reads and writes it. */

@@ -353,6 +353,8 @@ describe("the full join above a narrow join of today", () => {
     expect(text({ ...LONE, removed: ["atlas"] })).toBe('"atlas" is the id of a removed workspace. Give a new id.');
     expect(text(LONE, { title: " ", why: "" })).toBe("give the workspace a title. tell why in one line.");
     expect(text(LONE, { approvals: [{ person: "cy", at: AT }] })).toBe('"cy" is not an owner of a side, so the approval does not count.');
+    // The parser refuses such a time, so a plan with it gives a model that no read takes
+    expect(text(LONE, { approvals: [{ person: "ann", at: "yesterday" }] })).toBe('the approval of "ann" needs "at" as an ISO time in UTC.');
   });
 });
 

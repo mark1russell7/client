@@ -12,6 +12,7 @@
  */
 
 import { ACCESS, ID_PATTERN, joinProblems, joinTree, modelProblems, workspaceById } from "@procedures/access/workspaces";
+import { ISO } from "./ids.js";
 import { ownersOf, type Grant, type GrantApproval, type PendingModel, type Workspace, type WorkspaceModel } from "./types.js";
 
 export { joinScope, joinTree } from "@procedures/access/workspaces";
@@ -79,7 +80,10 @@ export function planJoinNest(model: PendingModel, request: JoinNestRequest): Joi
   if (problems.length > 0 || child === undefined || node === undefined) return { ok: false, problems };
 
   const owners = new Set(node.sides.flatMap((side) => ownersOf(model, side)));
-  for (const { person } of request.approvals) if (!owners.has(person)) problems.push(`"${person}" is not an owner of a side, so the approval does not count.`);
+  for (const { person, at } of request.approvals) {
+    if (!owners.has(person)) problems.push(`"${person}" is not an owner of a side, so the approval does not count.`);
+    if (!ISO.test(at)) problems.push(`the approval of "${person}" needs "at" as an ISO time in UTC.`);
+  }
   const approved = <T extends Pick<Grant, "to" | "approvals">>(grant: T): T => {
     const old = grant.approvals ?? [];
     const added = ownersOf(model, grant.to).flatMap((owner) => (old.some((one) => one.person === owner) ? [] : request.approvals.filter((one) => one.person === owner).slice(0, 1)));

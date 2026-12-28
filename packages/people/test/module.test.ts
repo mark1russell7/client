@@ -27,7 +27,7 @@ describe("the module", () => {
     ]);
     const writes = procedures.filter((one) => !reads.includes(one));
     expect(paths(writes)).toEqual([
-      ...["propose", "decide", "archive", "unarchive", "share", "approve", "unshare"].map((name) => `people.workspaces.${name}`),
+      ...["propose", "decide", "nest", "archive", "unarchive", "share", "approve", "unshare"].map((name) => `people.workspaces.${name}`),
       ...["create", "update", "add", "remove", "merge", "split", "move", "move-member", "share", "unshare"].map((name) => `people.projects.${name}`),
     ]);
     expect(paths(procedures.filter((one) => one.metadata?.effects?.destructive))).toEqual(["people.workspaces.decide", "people.workspaces.unshare", "people.projects.unshare"]);

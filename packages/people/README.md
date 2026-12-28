@@ -60,6 +60,7 @@ With no field `projects`, the module has only the procedures of the workspaces. 
 | `people.workspaces.changes` | lists the proposed and the decided changes |
 | `people.workspaces.propose` | proposes a new workspace, a join, a role or a removal |
 | `people.workspaces.decide` | approves or rejects a change |
+| `people.workspaces.nest` | makes the full join above a narrow join, which a proposal cannot do |
 | `people.workspaces.archive`, `unarchive` | closes a workspace to writes, or opens it again |
 | `people.workspaces.grants`, `share`, `approve`, `unshare` | lists, adds, approves and removes the grant of one record |
 | `people.projects.create`, `update` | makes a project, or changes its name, its goal or its main member |
@@ -79,7 +80,8 @@ With no field `projects`, the module has only the procedures of the workspaces. 
 - A caller who does not read a thing gets the answer of no thing. A member that the caller does not read is not in the answer.
 - The old id of a merged project opens the project that stands.
 - A personal record joins only a project that no other person reads.
-- A move needs the right to write in the two places. Its answer has the call that takes the move back.
+- A move needs the right to write in the two places. Its answer has the call that takes the move back, when the rules let it back.
+- A nest needs an owner of each side and the approval of each other owner. The proof of the host gives these approvals.
 - A move does not hide a project from its maker or from a reader of a joined project.
 - A grant can share a view of a table: some columns, some rows, or the two. Such a grant does not open the whole table.
 - `viewGrantsTo` gives the grants of a view. The host reads the part of the table.

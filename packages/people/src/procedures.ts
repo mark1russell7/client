@@ -2,14 +2,15 @@
  * The procedures `people.workspaces.*` and `people.projects.*` of the two engines. A host gives its stores and its rules, and registers the procedures.
  * An import of this file registers nothing.
  *
- * - `people.workspaces.*`: `users`, `preview`, `explain`, `changes`, `propose`, `decide`, `archive`, `unarchive`, `grants`, `share`, `approve` and `unshare`.
+ * - `people.workspaces.*`: `users`, `preview`, `explain`, `changes`, `propose`, `decide`, `nest`, `archive`, `unarchive`, `grants`, `share`, `approve` and `unshare`.
  * - `people.projects.*`: `create`, `update`, `get`, `list`, `of-record`, `add`, `remove`, `merge`, `split`, `move`, `move-member`, `preview-move`, `ledger`, `shares`, `share` and `unshare`.
  */
 
 import { ACCESS, RECORD_KINDS } from "@procedures/access/workspaces";
 import { createProcedure, type AnyProcedure, type Effects, type ProcedureContext } from "@procedures/client/browser";
 import { z } from "zod";
-import { LEDGER_LIMIT_MAX, type ProjectEngine } from "./project-engine.js";
+import { PeopleRefusedError } from "./errors.js";
+import { LEDGER_LIMIT_MAX, type MoveMemberInput, type MoveProjectInput, type ProjectEngine } from "./project-engine.js";
 import { LEDGER_KINDS } from "./projects/ledger.js";
 import { PROJECT_REF_MAX } from "./projects/members.js";
 import { PROJECT_CALL_MAX, PROJECT_GOAL_MAX, PROJECT_NAME_MAX } from "./projects/project.js";
@@ -46,7 +47,15 @@ const Propose = z.strictObject({
   parent: Workspace.optional().describe("The parent of a new workspace"),
   read: Sides.optional().describe("The sides that a join reads, when the sides do not all have the same access"),
   write: Sides.optional().describe("The sides that a join writes, when the sides do not all have the same access"),
+  reverts: Id.optional().describe("The id of the approved change that this change reverts"),
   why: z.string().trim().min(1).max(500).describe("The reason of the change"),
+});
+const Nest = z.strictObject({
+  child: Workspace.describe("The narrow join of today. It gets the new join as its parent"),
+  parent: Id.describe("The id of the new full join. It reads and writes each side of the narrow join"),
+  title: z.string().trim().min(1).max(TITLE_MAX),
+  why: z.string().trim().min(1).max(500).describe("The reason of the change"),
+  proof: z.unknown().optional().describe("The proof of the decision in the form of the host, for example a passkey assertion"),
 });
 const Decide = z.strictObject({
   change: Id.describe("The id of the change"),
@@ -91,7 +100,22 @@ const ChangeMembers = z.strictObject({ project: Project, members: Members });
 const Merge = z.strictObject({ project: Project, into: Project.describe("The project that stays") });
 const Move = z.strictObject({ project: Project, workspace: Workspace.describe("The workspace that owns the project after the move") });
 const MoveMember = z.strictObject({ member: Ref, from: Project.describe("The project that the member leaves"), to: Project.describe("The project that the member joins") });
-const PreviewMove = z.union([Move, MoveMember]);
+/** One object, and not a union: a tool list shows the fields only for an input with an object at its root. */
+const PreviewMove = z.strictObject({
+  project: Project.optional().describe("The project of a project move. Give workspace with it"),
+  workspace: Workspace.optional().describe("The workspace that owns the project after the move"),
+  member: Ref.optional().describe("The record of a member move. Give from and to with it"),
+  from: Project.optional().describe("The project that the member leaves"),
+  to: Project.optional().describe("The project that the member joins"),
+});
+
+/** This function gives the move of a preview: a project and a workspace, or a member and its two projects. */
+function previewed({ project, workspace, member, from, to }: z.infer<typeof PreviewMove>): MoveProjectInput | MoveMemberInput {
+  if (project !== undefined && workspace !== undefined && member === undefined && from === undefined && to === undefined) return { project, workspace };
+  if (member !== undefined && from !== undefined && to !== undefined && project === undefined && workspace === undefined) return { member, from, to };
+  throw new PeopleRefusedError("input", "Give project and workspace, or member, from and to.");
+}
+
 const Ledger = z.strictObject({
   project: Project,
   limit: z.number().int().min(1).max(LEDGER_LIMIT_MAX).optional(),
@@ -122,6 +146,7 @@ export function workspaceProcedures(engine: WorkspaceEngine): AnyProcedure[] {
     procedure(area, "changes", "List the changes of the workspaces that the caller sees, the newest first", None, READS, (_input, context) => engine.changes(context)),
     procedure(area, "propose", "Propose a new workspace, a join, a member change or a removal. The change waits for a decision", Propose, ADDS, (input, context) => engine.propose(context, input)),
     procedure(area, "decide", "Approve or reject a change of the workspaces, with the proof that the host needs", Decide, REMOVES, (input, context) => engine.decide(context, input)),
+    procedure(area, "nest", "Make the full join above a narrow join. The caller owns each side, and the host proves the decision", Nest, ADDS, (input, context) => engine.nest(context, input)),
     procedure(area, "archive", "Close a workspace to writes. Its data stays, and its readers still read it", Space, WRITES, (input, context) => engine.archive(context, input.workspace)),
     procedure(area, "unarchive", "Open an archived workspace again", Space, WRITES, (input, context) => engine.unarchive(context, input.workspace)),
     procedure(area, "grants", "List the record grants of the workspaces that the caller reads, with their states", None, READS, (_input, context) => engine.grants(context)),
@@ -146,7 +171,7 @@ export function projectProcedures(engine: ProjectEngine): AnyProcedure[] {
     procedure(area, "split", "Take a merged project out of the other one again", OneProject, WRITES, (input, context) => engine.split(context, input.project)),
     procedure(area, "move", "Move a project to another workspace. The answer has the call that takes the move back", Move, WRITES, (input, context) => engine.move(context, input)),
     procedure(area, "move-member", "Move a record from one project to another one, in one step. The record itself stays", MoveMember, WRITES, (input, context) => engine.moveMember(context, input)),
-    procedure(area, "preview-move", "Show who gains and who loses a project by a move. Nothing changes", PreviewMove, READS, (input, context) => engine.previewMove(context, input)),
+    procedure(area, "preview-move", "Show who gains and who loses a project by a move. Nothing changes", PreviewMove, READS, async (input, context) => engine.previewMove(context, previewed(input))),
     procedure(area, "ledger", "List the changes of a project, the newest first", Ledger, READS, (input, context) => engine.ledger(context, input)),
     procedure(area, "shares", "Show the workspaces that a project is shared with", OneProject, READS, (input, context) => engine.shares(context, input.project)),
     procedure(area, "share", "Share the records of a project with another workspace. A second share adds only the new records", ShareProject, WRITES, (input, context) => engine.share(context, input)),

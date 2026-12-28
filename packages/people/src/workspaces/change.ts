@@ -132,7 +132,7 @@ export interface WorkspaceDecision {
   readonly why?: string | undefined;
   /** The grant and the agent of an act. Then `by` is the signer of the grant. */
   readonly under?: ChangeDelegate | undefined;
-  /** The role of the person before a member change under a grant. The revert gives it back. */
+  /** The role of the person before an approved member change. A revert gives it back. */
   readonly before?: MemberChangeRole | undefined;
 }
 

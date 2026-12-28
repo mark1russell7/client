@@ -1,7 +1,8 @@
 // The moves of people.projects.*: a member between two projects, a project between two workspaces, the preview and the call that takes a move back.
 import { describe, expect, it } from "vitest";
-import { memoryProjectsStore, type LedgerAnswer, type MoveAnswer, type MovePreview, type MoveUndo, type ProjectsStore, type RecordGrantAnswer } from "../src/index.js";
-import type { PendingModel } from "../src/workspaces/index.js";
+import { z } from "zod";
+import { createPeopleRecordsModule, memoryProjectsStore, memoryWorkspacesStore, type LedgerAnswer, type MoveAnswer, type MovePreview, type MoveUndo, type ProjectsStore, type RecordGrantAnswer, type ShareAnswer } from "../src/index.js";
+import type { PendingModel, RecordGrant } from "../src/workspaces/index.js";
 import { club, MODEL, note, refs, refusal, sub, table, type Host } from "./host.js";
 
 type Ref = ReturnType<typeof note>;
@@ -191,5 +192,85 @@ describe("the share of a view of a table", () => {
       expect([grant.view, state]).toEqual([view, "active"]);
       expect(refs(await host.get("ed", racks))).toEqual(seen);
     }
+  });
+});
+
+describe("the call that takes a move back", () => {
+  it("is absent for a project move that the rules do not let back", async () => {
+    // Bo made the project in Garden, lost Garden and reads Shed. So a move back takes the project from its maker
+    const model: PendingModel = { ...BO_READS_SHED, workspaces: BO_READS_SHED.workspaces.map((one) => (one.id === "garden" ? { ...one, members: one.members.filter((member) => member.person !== "bo") } : one)) };
+    const projects = memoryProjectsStore();
+    const beds = await club({ projects }).project("bo", "Beds", "garden");
+    const next = club({ projects, model });
+    const moved = await move(next, "ann", beds, "shed");
+    expect(moved).toMatchObject({ changed: 1, project: { workspace: "shed" } });
+    expect(moved).not.toHaveProperty("undo");
+    expect(await refusal(move(next, "ann", beds, "garden"))).toMatch(/the person who made it does not read that workspace/u);
+  });
+
+  it("puts a member back into the merged project that had it, so a split gives it back", async () => {
+    const host = club();
+    const main = await host.project("bo", "Main", "garden");
+    const part = await host.project("bo", "Part", "garden", [note("plan")]);
+    const other = await host.project("bo", "Other", "garden");
+    await host.call("bo", "projects.merge", { project: part, into: main });
+    const moved = await moveMember(host, "bo", note("plan"), main, other);
+    expect(moved.undo?.input).toEqual({ member: note("plan"), from: other, to: part });
+    await undo(host, "bo", moved.undo);
+    expect(refs(await host.get("bo", main))).toEqual(["plan"]);
+    await host.call("bo", "projects.split", { project: part });
+    expect([refs(await host.get("bo", main)), refs(await host.get("bo", part))]).toEqual([[], ["plan"]]);
+  });
+
+  it("does not come from a move that the store did not write", async () => {
+    const base = memoryProjectsStore();
+    let stale = 0;
+    const store: ProjectsStore = { read: () => base.read(), ledger: (ids) => base.ledger(ids), commit: (write) => (stale-- > 0 ? { ok: false, reason: "stale" } : base.commit(write)) };
+    const host = club({ projects: store });
+    const beds = await host.project("ann", "Beds", "garden", [note("plan")]);
+    const plot = await host.project("ann", "Plot", "garden");
+    for (const call of [() => move(host, "ann", beds, "shed"), () => moveMember(host, "ann", note("plan"), beds, plot)]) {
+      const before = JSON.stringify(await base.read());
+      stale = 5;
+      expect(await refusal(call())).toMatch(/^VERSION_CONFLICT: /u);
+      expect(JSON.stringify(await base.read())).toBe(before);
+      // Fewer stale answers than the attempts: the engine reads again, and the move is there one time
+      stale = 4;
+      expect(await call()).toMatchObject({ changed: 1 });
+    }
+  });
+});
+
+describe("the preview of a move as a tool", () => {
+  it("shows its fields at the root of its schema, and refuses a mix of the two moves", async () => {
+    const tool = createPeopleRecordsModule({ workspaces: { store: memoryWorkspacesStore(MODEL), callerOf: () => ({}), proveDecision: () => ({ ok: true }) }, projects: { store: memoryProjectsStore(), kinds: [] } }).procedures.find((one) => one.path.at(-1) === "preview-move")!;
+    const schema = z.toJSONSchema(tool.input as z.ZodType) as { readonly type?: string; readonly properties?: object };
+    expect([schema.type, Object.keys(schema.properties ?? {})]).toEqual(["object", ["project", "workspace", "member", "from", "to"]]);
+    const host = club();
+    const beds = await host.project("ann", "Beds", "garden", [note("plan")]);
+    for (const input of [{}, { project: beds }, { member: note("plan"), from: beds }, { project: beds, workspace: "shed", to: beds }, { member: note("plan"), from: beds, to: beds, workspace: "shed" }]) {
+      expect(await refusal(preview(host, "ann", input))).toBe("VALIDATION_ERROR: Give project and workspace, or member, from and to.");
+    }
+  });
+});
+
+describe("the share of a project over a grant of a view", () => {
+  it("tells that the record stays closed, and does not make the grant wider", async () => {
+    const host = club();
+    const beds = await host.project("ann", "Beds", "garden", [table("plants")]);
+    const plants = { record: { kind: "table", id: "plants" }, home: "garden", grantee: "vault" };
+    const problem = 'the table "plants" of "garden" already has a grant to "vault". Remove it first, then share it again.';
+    await host.call("ann", "workspaces.share", { ...plants, access: ["read"], view: { columns: ["name"] }, why: "Only the names." });
+    const share = (): Promise<ShareAnswer> => host.call("ann", "projects.share", { project: beds, workspace: "vault", access: ["read"], why: "The racks." });
+    const views = async (): Promise<unknown[]> =>
+      (await host.call<{ readonly grants: readonly RecordGrant[] }>("ann", "workspaces.grants")).grants.map((grant) => [grant.record.id, grant.view]);
+
+    // A share that adds no grant is refused with the reason
+    expect(await refusal(share())).toContain(problem);
+    expect(await views()).toEqual([["plants", { columns: ["name"] }]]);
+    // A share that adds another grant names the record that stays closed
+    await host.call("ann", "projects.add", { project: beds, members: [table("racks")] });
+    expect(await share()).toMatchObject({ changed: 1, refused: [{ title: "Plants", problem }] });
+    expect(await views()).toEqual([["plants", { columns: ["name"] }], ["racks", undefined]]);
   });
 });
