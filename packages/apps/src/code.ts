@@ -58,6 +58,11 @@ export function operationWrites(manifest: Pick<AppManifest, "operations">, opera
   return (manifest.operations.find((one) => one.name === operation)?.writes ?? []).length > 0;
 }
 
+/** This function tells if a grant of the manifest names an operation. An operation with no grant is closed to each role. */
+export function isGranted(manifest: Pick<AppManifest, "access">, operation: string): boolean {
+  return manifest.access.grants.some(({ operations }) => operations.includes("*") || operations.includes(operation));
+}
+
 /** This function tells if a problem of the schema is a problem of a code part. The rights are not one: the needs have their own problems. */
 export function isCodePath(path: AppPath): boolean {
   return path[0] === "components" || path[0] === "procedures";

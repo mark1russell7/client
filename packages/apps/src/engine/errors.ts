@@ -2,8 +2,11 @@
  * The errors of the store of the apps. The module imports nothing, so the telemetry reads the codes with no import cycle.
  */
 
-/** A function of the store of the apps, or a function of the host: `workspaces` gives the model, and `folders` gives the folder apps. */
-export type AppStoreOperation = "app" | "apps" | "versions" | "proposals" | "commit" | "workspaces" | "folders";
+/**
+ * A function of the store of the apps, or a function of the host. `workspaces` gives the model, and `folders` gives the folder apps.
+ * `facts` gives the facts of a workspace, and `code` loads a module of an app.
+ */
+export type AppStoreOperation = "app" | "apps" | "versions" | "proposals" | "commit" | "workspaces" | "folders" | "facts" | "code";
 
 /** The error of a document of the store that does not pass its check. The message holds pointers and no content. */
 export class AppStoreError extends Error {
