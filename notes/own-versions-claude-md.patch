@@ -1,0 +1,27 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 6af4a2a37..3f27dbdaa 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -27,9 +27,10 @@ Write all prose of this repository in the style of ASD-STE100 Simplified Technic
+ 
+ Decision D13 sets these rules. The section "Releases of the server stack" of the contract gives the details.
+ 
+-- An additive change ships as a PATCH of the client group.
+-- Each breaking change is its own MINOR of the client group. Merge it alone.
+-- Release the group after each break. The next break waits for that release.
++- Each package has a version of its own. An additive change ships as a PATCH of its package.
++- Each breaking change is its own MINOR of its package, and of each package whose public API it changes. Merge it alone.
++- For a break of `@procedures/client`, name only the client in the changeset. The release gives a MINOR to each package that needs it.
++- Release after each break. The next break of the same package waits for that release.
+ - One release before a break, mark each export or behavior that it moves or removes as `@deprecated`.
+ - Give the break a `minor` changeset. In its text, write the migration steps for the site and each app.
+ - Do not change `RELEASE.md`, `scripts/publish-ci.ts` or `.github/workflows/release.yml` for these rules.
+@@ -70,7 +71,7 @@ Decision D13 sets these rules. The section "Releases of the server stack" of the
+ 
+ - To make a package, start `node packages/mark/dist/cli.js lib new <name>`. Then start `pnpm install` and `pnpm build`.
+ - The command makes `packages/<name>` with the `cue-config` files, `src/module.ts`, `src/register.ts` and the `client.procedures` field.
+-- The command adds the package to the fixed group of `@procedures/client`, at the version of the group. A release before the merge changes that version: merge `main` and set the version again.
++- The package has a version of its own, and it starts at `0.1.0`.
+ - `src/module.ts` holds the procedures as data. Only `src/register.ts`, the `./register` entry, registers them in the global registry.
+ - An import of a package root or of `./module` must register nothing. `scripts/check-side-effects.ts` fails when one does.
+ - A package that runs in a browser lists its browser entries in `client.browser` of its `package.json`.

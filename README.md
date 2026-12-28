@@ -72,7 +72,7 @@ tRPC is the better choice for type inference from server to client in one applic
 
 ## Packages
 
-All packages are in `packages/`. The public packages are in the npm scope `@procedures`, with one version together. The table gives the npm name, and the link goes to the folder.
+All packages are in `packages/`. The public packages are in the npm scope `@procedures`, and each one has a version of its own. The table gives the npm name, and the link goes to the folder.
 
 | Group | Packages |
 | --- | --- |

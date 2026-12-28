@@ -5,11 +5,51 @@ This document tells how the packages of the monorepo go to npm. The first releas
 ## The packages
 
 - The npm scope of the packages is `@procedures`. The npm name can differ from the folder (the root README has the table). Until 2026-10-12 the scope was `@mark1russell7`. `scripts/lib/old-names.ts` maps each old name to its new name.
-- The public packages have one version together. The `fixed` group of `.changeset/config.json` names each one.
-- Some packages of the group are held: no release publishes them. Refer to "The held packages".
+- Each package has a version of its own. Refer to "The version of each package".
+- Some packages are held: no release publishes them. Refer to "The held packages".
 - `site` and `documentation` are private. They are not published.
 - The MCP server of `packages/impl-mcp-dev` is published as `@procedures/mcp-dev-tools`, with the bin `mcp-dev-tools`.
 - Three packages use general packages from other repositories: `client-cue` uses `@mark1russell7/cue`, `client-splay` uses `@mark1russell7/splay`, and `client-sqlite` uses `@mark1russell7/docker-sqlite`.
+
+## The version of each package
+
+Up to 0.77.0, all packages had one version together. Each new MINOR version of one package then gave a new MINOR version to all of them. Since then, a package gets a new version only for its own changes, or for a new version of a package that it needs.
+
+A **line** is the set of versions that one caret range takes. `^0.77.0` takes `0.77.0` and each later `0.77.x`, but not `0.78.0`. So a new MINOR version before 1.0.0 starts a new line, and an app gets it only when the app changes its range.
+
+These rules give the next version of a package:
+
+| The change | The package itself | Each package that needs it |
+|---|---|---|
+| A fix or a new feature | PATCH | No release: its range takes the new version |
+| A break | MINOR | PATCH: only its range changes |
+| A break that also changes the public API of a dependent | MINOR | MINOR for that dependent: name it in the changeset |
+| A break of `@procedures/client` | MINOR | MINOR for each package that reaches the client |
+
+**A break of a package that is not the client.** The author names two groups of packages in the changeset with the type `minor`: the package, and each package whose public API the break changes. An example is a package that exports a type of the changed package. Changesets gives a PATCH to the other dependents.
+
+**A break of the client.** An app must have one copy of the client, because its error classes and its context have the identity of one copy. A dependent with a PATCH brings the new client into an app with old ranges, and then the app has two clients. So each package that reaches the client also starts a new line. Then an app keeps its old client until it raises all its ranges. The author names only the client. The command below adds the other packages.
+
+```sh
+pnpm release:plan       # Prints the next version of each package from the changesets
+pnpm version:packages   # Adds the changesets of the rules, and then starts `changeset version`
+```
+
+Always make a version commit with `pnpm version:packages`. It adds three changesets that Changesets does not make:
+
+1. After a break of the client, each package that reaches the client gets a new line.
+2. The package `@procedures/mcp-server` has the code of other packages in its one-file build. So it gets a PATCH when one of them has a release.
+3. The client gets a PATCH in each release. Its version is the name of the release, and it starts the publish.
+
+`pnpm check:release-plan` runs in CI. It fails for a version commit that does not agree with the plan, and for a public package with a range other than `workspace:^`. It also holds these counts of new MINOR versions, from the changesets of three past releases:
+
+| Release | One version together | A version for each package | Why |
+|---|---|---|---|
+| 0.75.0 | 124 | 2 | Two packages had a break |
+| 0.76.0 | 124 | 124 | The client had a break. Without it, the breaks of the other packages give 16 |
+| 0.77.0 | 124 | 1 | One package had a break, and 28 of the 81 public packages have a release |
+
+`scripts/lib/release-plan.ts` has the rules, and `scripts/one-copy.test.ts` installs an app to show that it has one client.
 
 ## The package check
 
@@ -19,7 +59,7 @@ This document tells how the packages of the monorepo go to npm. The first releas
 2. It reads the packed `package.json`. A `workspace:` or git specifier is an error. The metadata, `LICENSE` and `README.md` must be in the tarball.
 3. It examines the tarball with `publint --strict`, and with `attw` and its ESM-only profile.
 4. It installs all the tarballs into an empty project.
-5. It imports each package root, runs a program with the client, and starts each bin with `--help`.
+5. It imports each package root, runs a program with the client, and starts each bin with `--help`. It also fails when the app has two copies of a package.
 
 A held package gets steps 1 to 3 only.
 
@@ -106,8 +146,8 @@ A user who installs an old package sees "Moved to `@procedures/<name>`". The old
 
 ## A release
 
-1. For each change that users see, add a changeset: start `pnpm changeset` and answer the questions. Commit the file.
-2. Start `gh workflow run release.yml --repo mark1russell7/client`, or "Release" from Actions on GitHub. With changesets on `main`, the workflow opens or updates the pull request "Version the packages". It sets the new versions and writes the change logs.
+1. For each change that users see, add a changeset: start `pnpm changeset` and answer the questions. Name only the packages that change. "The version of each package" tells the type of each one. Commit the file.
+2. Start `gh workflow run release.yml --repo mark1russell7/client`, or "Release" from Actions on GitHub. With changesets on `main`, the workflow starts `pnpm version:packages`, and it opens or updates the pull request "Version the packages". That pull request has the new versions and the change logs.
 3. GitHub starts no checks for a pull request that the workflow token opens. To start the checks, close the version pull request and open it again.
 4. Merge the version pull request when its checks are green. Merge it with your own account: a merge with the workflow token starts no workflow. The merge starts the release workflow, and no second start is necessary. The run waits for the green CI run of the merge on `main`, and then it publishes.
 5. The workflow does the checks and the strict package check. Then `scripts/publish-ci.ts` packs each version that is not on npm. A different job publishes the tarballs with provenance.
@@ -123,7 +163,7 @@ A user who installs an old package sees "Moved to `@procedures/<name>`". The old
 
 ### The two starts of the workflow
 
-- **A push to `main`.** Only a push that changes `packages/client/package.json` starts a run. The job `gate` compares the version in that file with the version on `main` before the push. When the two versions are different, the commit is a version commit, and the run publishes the versions of that commit. For a different change of the file, for example a dependency, the run stops after the job `gate`.
+- **A push to `main`.** Only a push that changes `packages/client/package.json` starts a run. The job `gate` compares the version in that file with the version on `main` before the push. When the two versions are different, the commit is a version commit, and the run publishes the versions of that commit. Each release has a new version of the client, so this one file is sufficient. For a different change of the file, for example a dependency, the run stops after the job `gate`.
 - **A start by hand (`workflow_dispatch`).** The run works as before. With changesets, it opens or updates the version pull request. Without changesets, it publishes each version that is not on npm.
 
 A version-commit run publishes also when a newer changeset waits at the commit. This occurs when a changeset merges after the workflow made the version pull request. The changeset stays for the next version pull request. Before this change, a start by hand at such a commit opened the next version pull request and published nothing.
@@ -132,7 +172,7 @@ A version-commit run does not start the Changesets action. With changesets, that
 
 The job `gate` compares the last commit of a push with the head of `main` before the push (`github.event.before`). So a push of more than one commit is a version commit when any of its commits changes the version. When the event has no such commit, the job uses the first parent.
 
-A changed version publishes only when the merge of a version pull request made the commit. The branch of that pull request is `changeset-release/main` (the Changesets action) or `release/<version>` (a local `pnpm changeset version`). The job `gate` reads the pull request of the commit with the GitHub API. When a different pull request or a push with no pull request changes the version, the run stops with an error and publishes nothing. To publish such a commit, start the workflow by hand on `main`.
+A changed version publishes only when the merge of a version pull request made the commit. The branch of that pull request is `changeset-release/main` (the Changesets action) or `release/<version>` (a local `pnpm version:packages`). The job `gate` reads the pull request of the commit with the GitHub API. When a different pull request or a push with no pull request changes the version, the run stops with an error and publishes nothing. To publish such a commit, start the workflow by hand on `main`.
 
 A person merges the version pull request, or turns on its auto-merge. GitHub starts no workflow for a push that the `GITHUB_TOKEN` of a workflow makes. So a merge by a bot with that token publishes nothing, and no run tells why. Then start the workflow by hand on `main`.
 
@@ -185,7 +225,7 @@ On 2026-10-16, npm refused the OIDC exchange of this repository with "package no
 
 If the exchange fails again, publish the release from the computer of the owner:
 
-1. Merge the version pull request, or start `pnpm changeset version` and commit the result.
+1. Merge the version pull request, or start `pnpm version:packages` and commit the result.
 2. Start `git pull`, `pnpm install` and `pnpm build`.
 3. In a terminal, start `node scripts/npm-bootstrap.ts --publish`. npm opens the browser for the 2FA.
 
@@ -196,7 +236,7 @@ A version from the computer has no provenance statement.
 1. Make it with `lib new`, as `client/CLAUDE.md` tells.
 2. Give it the metadata of the other packages: `description`, `keywords`, `homepage`, `bugs`, `repository` with `directory`, `license`, `author`, `files` and `publishConfig`.
 3. Copy `LICENSE` into its folder, and add `CHANGELOG.md`.
-4. Add its name to the `fixed` group of `.changeset/config.json`. The package check fails without it.
+4. Keep its own version. `lib new` gives `0.1.0`. Use `workspace:^` for each package of the workspace in its `dependencies` and `peerDependencies`.
 5. Before its first release, publish it from a terminal with `node scripts/npm-bootstrap.ts --publish --only <name>`. npm shows the new package some minutes later. Then connect it with `--trust --only <name>`.
 6. Start the next release soon. Since 2026-10-02, npm deletes a new trusted publisher that has no successful publish in 48 hours.
 
@@ -209,7 +249,7 @@ Only the owner can do the first publish of a package. A public package that npm 
 - `.changeset/held-packages.json` names each held package, the day of the hold and the reason.
 - The reason `first-publish`: npm does not have the package.
 - The reason `needs-held`: a dependency of the package is held, so npm cannot install a new version of it. Its old versions stay on npm.
-- A held package has `"private": true` in its `package.json`. It stays in the `fixed` group, so it keeps the version of the group and its change log.
+- A held package has `"private": true` in its `package.json`. Changesets still gives it a version and a change log for each change.
 - A held package has no report of its public API, because `api-report` reads only public packages.
 
 `node scripts/check-held-packages.ts` fails when a published package needs a held one, or when the list and a `package.json` do not agree. With `--npm`, it also fails when npm does not have a public package. The package check does both parts in CI and in the release workflow.
@@ -225,7 +265,7 @@ Only the owner can do the first publish of a package. A public package that npm 
 The first publish comes before the merge. Until npm has the package, the package check of the pull request fails.
 
 1. Make a branch from `main`. Bring back the held dependencies of the package first, or in the same branch.
-2. Remove `"private": true` from its `package.json`, and remove its name from `.changeset/held-packages.json`.
+2. Remove `"private": true` from its `package.json`, and remove its name from `.changeset/held-packages.json`. Change each `workspace:*` of its `dependencies` to `workspace:^`.
 3. Start `node scripts/check-held-packages.ts`. It names each package that also can come back, and each dependency that is still held.
 4. Start `pnpm install` and `pnpm build`. Then start `pnpm exec api-report update packages/<folder>`, and commit the report.
 5. Give the package a changeset, and open the pull request.

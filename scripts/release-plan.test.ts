@@ -59,6 +59,12 @@ describe("the plan of three past releases", () => {
     });
   }
 
+  it("0.76.0: without the break of the client, the breaks of the other packages give 16 new MINOR versions", () => {
+    const state = own(past("0.76.0"));
+    const changesets = state.changesets.map((one) => ({ ...one, releases: one.releases.map(({ name, type }) => ({ name, type: name === CLIENT ? ("patch" as const) : type })) }));
+    assert.equal(newLines(withCarry({ ...state, changesets })).length, 16);
+  });
+
   it("0.77.0: a package with no change and no dependent of a change gets no release", () => {
     const plan = planOf(withCarry(own(past("0.77.0"))));
     const open = past("0.77.0").packages.filter((pkg) => pkg.private !== true);
