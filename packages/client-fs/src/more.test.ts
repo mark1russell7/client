@@ -83,14 +83,27 @@ describe("fs.temp (R44)", () => {
   });
 });
 
+/**
+ * This function writes a file again and again until the watcher reports a change. The watcher
+ * starts with the first read of its stream, and no event tells when it is ready. One write after a
+ * fixed time is lost when the start takes longer, and then the stream waits for ever.
+ */
+async function writeUntilSeen<T>(path: string, change: Promise<T>): Promise<T> {
+  let count = 0;
+  const writes = setInterval(() => writeFileSync(path, String(count++)), 20);
+  try {
+    return await change;
+  } finally {
+    clearInterval(writes);
+  }
+}
+
 describe("fs.watch (R44)", () => {
   it("gives the changes of a folder until the reader stops", async () => {
     const output = await invokePath<FsWatchOutput>(["fs", "watch"], { path: folder }, { registry: plain });
     const items = outputItems(output)[Symbol.asyncIterator]();
     const first = items.next();
-    // The watcher starts with the first read: give it a moment, then change the folder
-    setTimeout(() => writeFileSync(join(folder, "new.txt"), "x"), 100);
-    const change = await first;
+    const change = await writeUntilSeen(join(folder, "new.txt"), first);
     expect(change.done).toBe(false);
     expect(["rename", "change"]).toContain(change.value?.event);
     await items.return?.(undefined);
@@ -128,8 +141,7 @@ describe("the new procedures with a root (R44)", () => {
     const watching = await invokePath<FsWatchOutput>(["fs", "watch"], { path: "." }, { registry: rooted });
     const changes = outputItems(watching)[Symbol.asyncIterator]();
     const first = changes.next();
-    setTimeout(() => writeFileSync(join(folder, "seen.txt"), "x"), 100);
-    expect((await first).done).toBe(false);
+    expect((await writeUntilSeen(join(folder, "seen.txt"), first)).done).toBe(false);
     await changes.return?.(undefined);
     await expect(invokePath(["fs", "watch"], { path: ".." }, { registry: rooted }).then((output) => outputItems(output)[Symbol.asyncIterator]().next())).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
