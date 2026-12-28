@@ -10,8 +10,11 @@ import {
   UNLIMITED_CAPABILITY,
   capabilityRefusal,
   checkEffects,
+  effectsOf,
   examinesNestedCall,
   explainInvocation,
+  isOpenWorld,
+  joinNarrowing,
   ladder,
   narrowCapability,
   permitsEffects,
@@ -137,6 +140,7 @@ const READ_ONLY: Capability = narrowCapability(undefined, { effects: { writes: [
 
 describe("ladder", () => {
   it("orders the values and gives the lower one as the meet", () => {
+    const order = ladder<Level>(["public", "shared", "private"]);
     expect(order.leq("public", "private")).toBe(true);
     expect(order.leq("private", "shared")).toBe(false);
     expect(order.meet("private", "shared")).toBe("shared");
@@ -613,5 +617,122 @@ describe("permitsEffects", () => {
     const writesOnly: Capability<unknown> = { effects: { reads: [], writes: ["process"] } };
     expect(permitsEffects(writesOnly, { reads: ["process"] })).toBe(false);
     expect(permitsEffects(writesOnly, { writes: ["process"] })).toBe(true);
+  });
+});
+
+describe("the effects of a procedure", () => {
+  it("are undefined when the metadata has none, or has a value that is no object", () => {
+    expect(effectsOf({})).toBeUndefined();
+    for (const effects of [undefined, null, "all", 3]) expect(effectsOf({ metadata: { effects } })).toBeUndefined();
+    expect(effectsOf({ metadata: { effects: READS_FS } })).toBe(READS_FS);
+  });
+
+  it("reach the open world when a kind is not known, or when one name is the network or a program", () => {
+    for (const unknown of [undefined, {}, { reads: [] }, { writes: [] }] as (Effects | undefined)[]) expect(isOpenWorld(unknown)).toBe(true);
+    expect(isOpenWorld({ reads: ["fs", "network"], writes: [] })).toBe(true);
+    expect(isOpenWorld({ reads: [], writes: ["fs", "network:https://example.org"] })).toBe(true);
+    expect(isOpenWorld({ reads: [], writes: ["process"] })).toBe(true);
+    expect(isOpenWorld({ reads: ["process"], writes: ["fs"] })).toBe(false);
+    expect(isOpenWorld({ reads: [], writes: [] })).toBe(false);
+  });
+});
+
+describe("the fields of a narrower capability", () => {
+  it("has only the fields that the capability or the request gives", () => {
+    const base = narrowCapability<Level>(undefined, { clearance: "shared", timeoutMs: 5 }, undefined, 0);
+    expect(narrowCapability(base, undefined)).toBe(base);
+    expect(Object.keys(base).sort()).toEqual(["clearance", "deadline"]);
+    expect(Object.keys(narrowCapability(undefined, {}))).toEqual([]);
+    expect(Object.keys(narrowCapability(undefined, { effects: {} }).effects!)).toEqual([]);
+    expect(Object.keys(narrowCapability(undefined, { effects: { reads: [] } }).effects!)).toEqual(["reads"]);
+  });
+});
+
+describe("joinNarrowing", () => {
+  const levels = ladder<Level>(["public", "shared", "private"]);
+
+  it("asks for nothing when neither request asks for something", () => {
+    expect(Object.keys(joinNarrowing({}, {}))).toEqual([]);
+  });
+
+  it("keeps each field that only one request has, in each order", () => {
+    const one = { clearance: "shared" as Level, effects: { writes: [] as string[] }, timeoutMs: 20 };
+    expect(joinNarrowing<Level>(one, {})).toEqual(one);
+    expect(joinNarrowing<Level>({}, one)).toEqual(one);
+  });
+
+  it("gives the lower clearance, the common effects and the shorter time", () => {
+    const first = { clearance: "private" as Level, effects: { reads: ["fs", "network"], destructive: false }, timeoutMs: 20 };
+    const second = { clearance: "public" as Level, effects: { reads: ["fs"] }, timeoutMs: 0 };
+    expect(joinNarrowing(first, second, levels)).toEqual({ clearance: "public", effects: { reads: ["fs"], destructive: false }, timeoutMs: 0 });
+    expect(joinNarrowing(second, first, levels)).toEqual({ clearance: "public", effects: { reads: ["fs"], destructive: false }, timeoutMs: 0 });
+  });
+
+  it("needs an order only for two different clearances", () => {
+    expect(joinNarrowing<Level>({ clearance: "shared" }, { clearance: "shared" })).toEqual({ clearance: "shared" });
+    expect(() => joinNarrowing<Level>({ clearance: "shared" }, { clearance: "public" })).toThrow(/clearance order/);
+  });
+
+  it("does not take a time that is not a number of milliseconds", () => {
+    for (const timeoutMs of [Number.NaN, Number.POSITIVE_INFINITY, -5]) {
+      expect(joinNarrowing({ timeoutMs }, { timeoutMs: 30 })).toEqual({ timeoutMs: 30 });
+      expect(joinNarrowing({ timeoutMs }, {})).toEqual({});
+    }
+  });
+});
+
+describe("the text of a refusal", () => {
+  const reader = proc(["a", "read"], () => 1, { effects: { reads: ["fs", "disk", "network"], writes: [] } });
+  const silent = proc(["a", "silent"], () => 1);
+  const writer = proc(["a", "write"], () => 1, { effects: WRITES_FS });
+
+  it("names the procedure, each resource and the limit of the call", () => {
+    expect(capabilityRefusal(reader, { effects: { reads: ["network", "registry"] } })?.message).toBe("a.read reads fs, disk, and this call reads only network, registry");
+    expect(capabilityRefusal(silent, { effects: { writes: [] } })?.message).toBe("a.silent does not declare what it changes, and this call changes nothing");
+    expect(capabilityRefusal(writer, { effects: { destructive: false } })?.message).toBe("a.write can delete or overwrite data, and this call cannot start such a procedure");
+  });
+
+  it("refuses a call at its deadline, and not one millisecond before it", () => {
+    expect(capabilityRefusal(reader, { deadline: 10 }, 10)).toEqual({ reason: "deadline", message: "The deadline of the call passed before a.read started" });
+    expect(capabilityRefusal(reader, { deadline: 10 }, 9)).toBeUndefined();
+  });
+
+  it("permits a destructive procedure when the capability has no rule for it", () => {
+    expect(capabilityRefusal(writer, { effects: { writes: "any" } })).toBeUndefined();
+  });
+
+  it("is the text of the explanation too", () => {
+    const registry = { get: (path: readonly string[]) => (path.join(".") === "a.read" ? reader : undefined) };
+    expect(explainInvocation(["a", "read"], undefined, registry)).toEqual({ permitted: true, message: "a.read is permitted" });
+    expect(explainInvocation(["a", "none"], undefined, registry)).toEqual({ permitted: false, reason: "not-found", message: "No procedure at a.none" });
+  });
+});
+
+describe("the edges of the call graph", () => {
+  const capability: Capability<unknown> = {};
+  const callee = proc(["b", "read"], () => 1, { effects: READS_FS });
+  const caller = (metadata: Record<string, unknown>): AnyProcedure => proc(["a", "caller"], () => 1, metadata);
+
+  it("lets a caller answer only for a callee that one of its calls names", () => {
+    const answers = (metadata: Record<string, unknown>): boolean => !examinesNestedCall(caller(metadata), capability, capability, callee);
+    expect(answers({ effects: READS_FS, calls: ["c.other", "b.read"] })).toBe(true);
+    expect(answers({ effects: READS_FS, calls: ["c.other"] })).toBe(false);
+    expect(answers({ effects: READS_FS })).toBe(false);
+    expect(answers({ calls: ["b.read"] })).toBe(false);
+  });
+
+  it("has a fault for each kind that a callee does not declare, and none for a kind that the caller leaves open", () => {
+    const silent = proc(["b", "silent"], () => 1);
+    const half = proc(["b", "half"], () => 1, { effects: { reads: ["fs", "disk"] } });
+    const open = proc(["a", "open"], () => 1, { effects: { writes: [] }, calls: ["b.half"] });
+    const closed = proc(["a", "closed"], () => 1, { effects: { reads: [], writes: [] }, calls: ["b.silent", "b.half"] });
+    const noMetadata = { ...silent, path: ["c", "none"], metadata: undefined } as unknown as AnyProcedure;
+    // The callee c.none is in no list of calls, so it gives no fault
+    expect(checkEffects([silent, half, open, closed, noMetadata]).map(({ message }) => message)).toEqual([
+      "a.open calls b.half: the callee does not declare what it changes",
+      "a.closed calls b.half: the declaration does not include fs, disk in reads",
+      "a.closed calls b.half: the callee does not declare what it changes",
+      "a.closed calls b.silent: the callee declares no effects",
+    ]);
   });
 });

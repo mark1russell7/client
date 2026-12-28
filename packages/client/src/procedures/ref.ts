@@ -418,9 +418,6 @@ export function isOutputRef(value: unknown): value is OutputRef {
  * Returns "$immediate" if not specified.
  */
 export function getRefWhen(ref: AnyProcedureRef): ProcedureWhen {
-  if (isProcedureRef(ref)) {
-    return ref.$when ?? WHEN_IMMEDIATE;
-  }
   return ref.$when ?? WHEN_IMMEDIATE;
 }
 
@@ -428,9 +425,6 @@ export function getRefWhen(ref: AnyProcedureRef): ProcedureWhen {
  * Get the $name value from a procedure reference, if any.
  */
 export function getRefName(ref: AnyProcedureRef): string | undefined {
-  if (isProcedureRef(ref)) {
-    return ref.$name;
-  }
   return ref.$name;
 }
 

@@ -22,6 +22,18 @@ import {
   resolveOutputRef,
   parseProcedureJson,
   stringifyProcedureJson,
+  extractTemplate,
+  fromJson,
+  toJson,
+  isControlFlowPath,
+  isDataDriven,
+  isLiteral,
+  isPlainObject,
+  markDataDriven,
+  rawInputRule,
+  scopeOf,
+  takesRawInput,
+  withScope,
   type ProcedureRef,
   type ProcedureRefJson,
 } from "./ref.js";
@@ -591,5 +603,155 @@ describe("ref.ts", () => {
         expect(json).toContain("  ");
       });
     });
+  });
+});
+
+/** Programs of other versions and other languages have these names in their JSON, so a changed name breaks them. */
+describe("the names of the program format", () => {
+  it("are the names of PROGRAM-FORMAT.md", async () => {
+    // A new load of the module: it calculates each name again
+    vi.resetModules();
+    const names = await import("./ref.js");
+    expect(names.PROCEDURE_SYMBOL).toBe(Symbol.for("@mark/procedure"));
+    expect([names.PROCEDURE_JSON_KEY, names.PROCEDURE_WHEN_KEY, names.PROCEDURE_NAME_KEY, names.OUTPUT_REF_KEY, names.LITERAL_KEY]).toEqual(["$proc", "$when", "$name", "$ref", "$literal"]);
+    expect([names.WHEN_IMMEDIATE, names.WHEN_NEVER, names.WHEN_PARENT]).toEqual(["$immediate", "$never", "$parent"]);
+    expect([names.RUNS_REFS_TAG, names.RAW_INPUT_TAG]).toEqual(["runs-refs", "raw-input"]);
+    expect([...names.CONTROL_FLOW_PROCEDURES].sort()).toEqual(["and", "chain", "conditional", "map", "or", "parallel", "reduce", "tryCatch"]);
+  });
+
+  it("let two copies of the module read the scope and the refs of each other", async () => {
+    vi.resetModules();
+    const other = await import("./ref.js");
+    const scope = createRefScope();
+    expect(other.withScope).not.toBe(withScope);
+    expect(other.scopeOf(withScope({ a: 1 }, scope))).toBe(scope);
+    expect(other.isProcedureRef(proc(["a", "b"]).ref)).toBe(true);
+    const only = other.withScope({ a: 1 }, scope);
+    expect(Object.getOwnPropertySymbols(only)).toEqual([Symbol.for("@mark/ref-scope")]);
+  });
+});
+
+describe("the scope of a raw input", () => {
+  const scope = createRefScope();
+
+  it("is on a copy, and JSON, a spread and the keys do not show it", () => {
+    const input = { a: 1 };
+    const scoped = withScope(input, scope);
+    expect(scoped).not.toBe(input);
+    expect(scopeOf(scoped)).toBe(scope);
+    expect(scopeOf(input)).toBeUndefined();
+    expect(scopeOf({ ...scoped })).toBeUndefined();
+    expect(JSON.stringify(scoped)).toBe('{"a":1}');
+  });
+
+  it("changes no input when there is no scope, or when the input is not a plain object", () => {
+    const input = { a: 1 };
+    expect(withScope(input, undefined)).toBe(input);
+    const list = [1, 2];
+    expect(withScope(list, scope)).toBe(list);
+    expect(withScope(null, scope)).toBeNull();
+    expect(withScope("text", scope)).toBe("text");
+  });
+
+  it("is undefined for a value that is not an object", () => {
+    for (const value of [null, undefined, "text", 3]) expect(scopeOf(value)).toBeUndefined();
+  });
+});
+
+describe("plain data", () => {
+  it("is an object literal or an object with no prototype", () => {
+    expect(isPlainObject({})).toBe(true);
+    expect(isPlainObject(Object.create(null))).toBe(true);
+    for (const value of [null, undefined, "text", 3, [], new Date(0), new Map()]) expect(isPlainObject(value)).toBe(false);
+  });
+
+  it("has a literal only for one key, and for no other type", () => {
+    class Holder {
+      $literal = 1;
+    }
+    expect(isLiteral({ $literal: undefined })).toBe(true);
+    for (const value of [{ $literal: 1, other: 2 }, { other: 1 }, {}, null, undefined, "text", new Holder()]) expect(isLiteral(value)).toBe(false);
+  });
+
+  it("gives a path only the fields of an object, not the length of a text", () => {
+    expect(getPath({ name: "abc" }, ["name", "length"])).toBeUndefined();
+    expect(getPath({ list: ["a"] }, ["list", "0"])).toBe("a");
+  });
+
+  it("does not take a false mark for a procedure reference", () => {
+    expect(isProcedureRef({ [PROCEDURE_SYMBOL]: false, path: ["a"], input: {} })).toBe(false);
+  });
+});
+
+describe("the fields of a reference", () => {
+  const plain = proc(["a", "b"]).input({ x: 1 });
+  const named = proc(["a", "b"]).input({ x: 1 }).name("step").defer();
+
+  it("has $name and $when only when the program gives them", () => {
+    expect(Object.keys(plain.build())).toEqual(["path", "input"]);
+    expect(Object.keys(plain.toJson())).toEqual(["$proc", "input"]);
+    expect(named.build()).toMatchObject({ $name: "step", $when: "$never" });
+    expect(named.toJson()).toEqual({ $proc: ["a", "b"], input: { x: 1 }, $name: "step", $when: "$never" });
+  });
+
+  it("keeps them in the change to the other form, and adds none", () => {
+    expect(Object.keys(fromJson(plain.toJson()))).toEqual(["path", "input"]);
+    expect(Object.keys(toJson(plain.build()))).toEqual(["$proc", "input"]);
+    expect(toJson(fromJson(named.toJson()))).toEqual(named.toJson());
+  });
+
+  it("does not run a $never ref in a context with that name, or a $parent ref with no parent", () => {
+    expect(shouldExecuteRef(proc(["a"]).defer().ref, [WHEN_NEVER])).toBe(false);
+    expect(shouldExecuteRef(proc(["a"]).deferToParent().ref, [])).toBe(false);
+  });
+});
+
+describe("the text form of a program", () => {
+  it("keeps null, lists and literals, and changes no ref in a literal", () => {
+    const literal = { $literal: { $proc: ["a", "b"], input: null } };
+    const parsed = parseProcedureJson<Record<string, unknown>>(JSON.stringify({ none: null, list: [1, { $proc: ["c"] }], literal }));
+    expect(parsed["none"]).toBeNull();
+    expect(isProcedureRef((parsed["list"] as unknown[])[1])).toBe(true);
+    expect(parsed["literal"]).toEqual(literal);
+    expect(isProcedureRefJson((parsed["literal"] as typeof literal).$literal)).toBe(true);
+  });
+
+  it("makes a template with each ref of the input, and keeps null, lists and literals", () => {
+    const inner = proc(["c", "d"]).input({ y: 2 }).name("inner").ref;
+    const literal = { $literal: inner };
+    const template = extractTemplate(proc(["a", "b"]).input({ none: null, list: [inner, 3], literal }).ref as ProcedureRef);
+    expect(template.$proc).toEqual(["a", "b"]);
+    const input = template.input as { none: unknown; list: unknown; literal: unknown };
+    expect(input.none).toBeNull();
+    expect(input.list).toEqual([{ $proc: ["c", "d"], input: { y: 2 }, $name: "inner" }, 3]);
+    expect(input.literal).toBe(literal);
+  });
+});
+
+describe("the raw input rules", () => {
+  it("take the full path of control flow, and no longer path", () => {
+    expect(isControlFlowPath(["client", "chain"])).toBe(true);
+    for (const path of [["client", "chain", "more"], ["foo", "chain"], ["client", "exec"], ["client"]]) expect(isControlFlowPath(path)).toBe(false);
+  });
+
+  it("read a procedure with no metadata and no handler", () => {
+    const bare = { path: ["a", "b"] };
+    expect(isDataDriven(bare)).toBe(false);
+    expect(takesRawInput(bare)).toBe(false);
+    expect(markDataDriven(bare)).toBe(bare);
+    const handler = (): void => undefined;
+    expect(isDataDriven({ path: ["a", "b"], handler })).toBe(false);
+    markDataDriven({ handler });
+    expect(isDataDriven({ path: ["a", "b"], handler })).toBe(true);
+  });
+
+  it("use the paths of control flow with no registry, and one rule for each registry", () => {
+    expect(rawInputRule(undefined)(["client", "chain"])).toBe(true);
+    expect(rawInputRule(undefined)(["a", "b"])).toBe(false);
+    const registry = { get: (path: readonly string[]) => (path[0] === "raw" ? { path: [...path], metadata: { tags: ["raw-input"] } } : undefined) };
+    const rule = rawInputRule(registry);
+    expect(rawInputRule(registry)).toBe(rule);
+    expect(rawInputRule({ ...registry })).not.toBe(rule);
+    expect([rule(["raw", "x"]), rule(["client", "map"]), rule(["other", "x"])]).toEqual([true, true, false]);
   });
 });
