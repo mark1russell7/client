@@ -379,8 +379,8 @@ export function convertList(text: string, type: FieldType, separator: string, la
 }
 
 /**
- * This function gives the text of the problem of a converted value that is not in the list of its
- * enum, or that is not its literal. It also reads the items of an array and the values of a
+ * This function gives the text of the problem of a converted value. A problem is a value that is
+ * not in the list of its enum, or that is not its literal. The function also reads the items of an array and the values of a
  * record. It gives undefined when there is no problem.
  */
 export function listedProblem(value: unknown, type: FieldType, label: string): string | undefined {

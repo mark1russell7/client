@@ -146,6 +146,16 @@ describe("more names for a flag", () => {
   });
 });
 
+describe("the help of an alias", () => {
+  it("leaves out an alias that is the flag of another field", async () => {
+    const both = procedure(["both"], z.object({ a: z.string().optional(), b: z.string().optional() }), { aliases: { a: ["b", "c"] } });
+    const { program, out } = cli({ procedures: [both] });
+    expect(await program.run(["both", "--help"])).toBe(0);
+    expect(out.join("\n")).toContain("      --a, --c <string>");
+    expect(out.join("\n")).not.toContain("--a, --b");
+  });
+});
+
 describe("a flag with a list in one word", () => {
   it("splits the text at the separator, and a repeated flag adds up", () => {
     expect(parsePlan(["--only=a, b,,c", "--only", "d"]).input).toEqual({ only: ["a", "b", "c", "d"] });
@@ -269,6 +279,16 @@ describe("createProcedureCli() with a default command", () => {
     expect(text).toContain("Exit codes:");
   });
 
+  it("names the help that lists the flags of the default command, in the hint of a wrong command line", async () => {
+    const more = cli({ procedures: [plan, publish], defaultCommand: ["plan"] });
+    await more.program.run(["--bogus"]);
+    await more.program.run(["--level=major"]);
+    expect(more.out).toEqual(["Run 'tool plan --help' for the options.", "Run 'tool plan --help' for the options."]);
+    const only = cli({ defaultCommand: ["prose", "lint"] });
+    await only.program.run(["--bogus"]);
+    expect(only.out).toEqual(["Run 'tool --help' for the options."]);
+  });
+
   it("shows the version", async () => {
     const { program, out } = cli({ defaultCommand: ["prose", "lint"] });
     expect(await program.run(["--version"])).toBe(0);
@@ -302,6 +322,17 @@ describe("the exit code of a wrong command line", () => {
     const described = { path: ["get"], fields: [{ name: "id", type: "string", fieldType: { kind: "string" }, required: true, description: undefined, defaultValue: undefined, enumValues: undefined }] } as const;
     expect(await cli({ procedures: [described], usageExitCode: 2 }).program.run(["get"])).toBe(2);
     expect(await cli({ procedures: [plan], usageExitCode: 2, readFile: false }).program.run(["plan", "--data=@in.json"])).toBe(2);
+  });
+
+  it("is usageExitCode for a file that --data or a flag cannot read", async () => {
+    const readFile = (path: string): string => {
+      throw new Error(`no file ${path}`);
+    };
+    for (const argv of [["plan", "--data=@in.json"], ["plan", "--title=@in.md"]]) {
+      const { program, err } = cli({ procedures: [plan], usageExitCode: 2, readFile });
+      expect(await program.run(argv), argv.join(" ")).toBe(2);
+      expect(err.join("\n")).toContain("no file in.");
+    }
   });
 
   it("stays 1 for a failed result and for an error of the command", async () => {

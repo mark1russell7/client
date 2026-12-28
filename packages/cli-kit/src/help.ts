@@ -7,7 +7,7 @@
 
 import { errorMessage } from "@mark1russell7/text";
 import type { GlobalFlag } from "./args.js";
-import { findChildren, findProcedure } from "./args.js";
+import { findChildren, findProcedure, procedureFlags } from "./args.js";
 import {
   extractSchemaFields,
   fieldsOf,
@@ -108,6 +108,8 @@ export function generateHelp(
 
   // Options: each schema field that is not positional, with its short flag if it has one
   const optionLines: string[] = [];
+  // An alias that is the flag of another field is not a name of this field
+  const flags = procedureFlags({ path, metadata: meta, fields: schemaFields }).long;
   const positionalSet = new Set(positionalArgs);
   const listed = new Set<string>();
   const optionFields = [
@@ -121,7 +123,7 @@ export function generateHelp(
     listed.add(field.name);
     const short = shorts[field.name];
     const kebab = toKebab(field.name);
-    const names = [kebab, ...(meta.aliases?.[field.name] ?? [])].map((name) => `--${name}`).join(", ");
+    const names = [kebab, ...(meta.aliases?.[field.name] ?? []).filter((name) => flags.get(name)?.field === field.name)].map((name) => `--${name}`).join(", ");
     const flag = short ? `  -${short}, ${names}` : `      ${names}`;
     const negation = field.fieldType.kind === "boolean" ? ` (or --no-${kebab})` : "";
     const reqStr = field.required ? " [required]" : "";

@@ -223,6 +223,8 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
       const { path, procedure, globals, defaulted } = parsed;
       // The command as a person types it: the default command has no command word
       const command = defaulted || path.length === 0 ? name : `${name} ${path.join(" ")}`;
+      // The help with the flags of the command. In a program with more commands, the plain --help lists the commands.
+      const helpCommand = defaulted && commands.length > 1 ? `${name} ${path.join(" ")}` : command;
 
       // An unknown command is the first problem to report
       if (path.length > 0 && !procedure) {
@@ -236,7 +238,7 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
       if (parsed.errors.length > 0) {
         options.onProblems?.(parsed.problems, path);
         for (const error of parsed.errors) print.error(error);
-        print.info(`Run '${command} --help' for the options.`);
+        print.info(`Run '${helpCommand} --help' for the options.`);
         return usageExitCode;
       }
 
@@ -279,7 +281,12 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
             failUsage(`--data ${text}: this program reads no files`);
             return code;
           }
-          text = readFile(text.slice(1));
+          try {
+            text = readFile(text.slice(1));
+          } catch (error) {
+            failUsage(`--data: cannot read ${text.slice(1)}: ${errorMessage(error)}`);
+            return code;
+          }
         } else if (text.startsWith("@@")) {
           text = text.slice(1);
         }
@@ -317,14 +324,14 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
         try {
           validated = schema.parse(input);
         } catch (error) {
-          failUsage(`Invalid input for ${command}:\n  ${validationMessage(error)}`, `Run '${command} --help' for the options.`);
+          failUsage(`Invalid input for ${command}:\n  ${validationMessage(error)}`, `Run '${helpCommand} --help' for the options.`);
           return code;
         }
       } else {
         const stillMissing = missingFields(fieldsOf(procedure), input);
         if (stillMissing.length > 0) {
           const names = stillMissing.map((field) => `${field.name}: Required`).join("\n  ");
-          failUsage(`Invalid input for ${command}:\n  ${names}`, `Run '${command} --help' for the options.`);
+          failUsage(`Invalid input for ${command}:\n  ${names}`, `Run '${helpCommand} --help' for the options.`);
           return code;
         }
       }
