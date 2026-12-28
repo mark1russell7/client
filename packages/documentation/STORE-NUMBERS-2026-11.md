@@ -331,7 +331,7 @@ The next runs read `200-p2` at 2 and 16 writes in flight, and both cases at the 
 - **Share of the plan:** the arm `partition` is at most 0.005 below the control. A difference of more than the noise floor proves this wrong, and the gate then blocks.
 - **Noise floor:** at most 0.02 on a runner where the control passes. A floor over 0.05 gives no read, so the pair then decides nothing on that runner.
 
-The jobs of the gate row in CI use the default bound of 8 only. The patch `notes/partition-gate-bounds.patch` adds the jobs at 2 and 16, and until then CI does not read these two bounds. The patch also adds a nightly workflow that grows the records of the limits and shows the candidates.
+The gate row in CI also has one job at each of the bounds 2 and 16. The workflow `partition-baseline.yml` runs each night. It grows the records of the limits and shows the candidates.
 
 ## The rolling move of a live collection, not proposed
 

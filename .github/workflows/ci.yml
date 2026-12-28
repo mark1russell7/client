@@ -733,7 +733,7 @@ jobs:
         run: pnpm --filter @procedures/mongo exec vitest run bench/gate-verdict.test.ts
       - name: Test the verdict of the partitions
         if: steps.partition.outputs.changed == 'true' || steps.partition.outputs.limits == 'true'
-        run: pnpm --filter @procedures/mongo exec vitest run bench/partition-limits.test.ts
+        run: pnpm --filter @procedures/mongo exec vitest run bench/partition-limits.test.ts bench/partition-pairs.test.ts
       # A tighter limit and a new model are free. A looser limit needs a new reason in the file.
       - name: Check the file of limits against its base
         if: steps.partition.outputs.limits == 'true'
@@ -916,6 +916,31 @@ jobs:
           case: ${{ matrix.case }}
           artifact: partition-gate-job-${{ matrix.case }}
 
+  # The two ends of the bounds of the writes in flight that the gate row holds, PARTITION_BOUNDS in
+  # bench/partition-limits.ts. The middle, the default bound of 8, is in the jobs before. These jobs have no
+  # limit of the p99: they read the aborts and the share of the plan against the control of the same job.
+  mongo-partition-bounds:
+    name: MongoDB (the partition gate row, ${{ matrix.bound }} writes in flight)
+    needs: [plan, mongo-partition]
+    if: ${{ !cancelled() && needs.plan.outputs.partition == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        bound: [2, 16]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/partition-gate-job
+        with:
+          job: ${{ matrix.bound }}
+          case: 200-p2
+          artifact: partition-gate-bound-${{ matrix.bound }}
+          writes-in-flight: ${{ matrix.bound }}
+
   mongo-partition-look:
     name: MongoDB (the first look of the partition gate row)
     needs: [plan, mongo-partition]
@@ -965,7 +990,7 @@ jobs:
 
   mongo-partition-verdict:
     name: MongoDB (the verdict of the partition gate row)
-    needs: [plan, mongo-partition, mongo-partition-look, mongo-partition-more]
+    needs: [plan, mongo-partition, mongo-partition-bounds, mongo-partition-look, mongo-partition-more]
     if: ${{ !cancelled() && needs.plan.outputs.partition == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -984,13 +1009,18 @@ jobs:
           pattern: partition-gate-more-*
           merge-multiple: true
           path: packages/client-mongo/bench-out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: partition-gate-bound-*
+          merge-multiple: true
+          path: packages/client-mongo/bench-bounds
       # A rerun of the workflow is a further look. The name of the artifact keeps the attempt, for the count of the reruns.
       - name: The verdict
         working-directory: packages/client-mongo
         run: |
           status=0
           node --import tsx bench/tenant-partition-report.ts --jobs bench-out --out partition-report.json
-          node --import tsx bench/partition-gate.ts --jobs bench-out --report partition-report.json --out partition-gate.json || status=$?
+          node --import tsx bench/partition-gate.ts --jobs bench-out --report partition-report.json --bounds bench-bounds --out partition-gate.json || status=$?
           { echo '```json'; cat partition-gate.json || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$status" = 2 ]; then echo "::error title=The partition gate row has no read::$(jq -r .text partition-gate.json)"; fi
           if [ "$status" = 1 ]; then echo "::error title=The partition gate row blocks this change::$(jq -r .text partition-gate.json)"; fi
@@ -1001,6 +1031,7 @@ jobs:
           name: partition-gate-report-attempt-${{ github.run_attempt }}
           path: |
             packages/client-mongo/bench-out/
+            packages/client-mongo/bench-bounds/
             packages/client-mongo/partition-report.json
             packages/client-mongo/partition-gate.json
           if-no-files-found: warn
@@ -1010,7 +1041,7 @@ jobs:
   mongo-partition-ok:
     name: MongoDB partition OK
     if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.plan.outputs.partition != 'false' }}
-    needs: [plan, mongo-partition, mongo-partition-look, mongo-partition-more, mongo-partition-verdict]
+    needs: [plan, mongo-partition, mongo-partition-bounds, mongo-partition-look, mongo-partition-more, mongo-partition-verdict]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}

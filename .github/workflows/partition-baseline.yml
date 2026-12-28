@@ -1,0 +1,74 @@
+name: Partition baseline
+
+# One job of the partition gate row for each case on main, each night. The records grow the baseline of
+# packages/client-mongo/bench/partition-limits.json: a CPU model gets a limit from 5 jobs. This workflow
+# changes no limit. The job candidates reads the records of the last 60 runs on main and shows the limit of
+# each CPU model that has 5 jobs. A person starts bench/partition-candidates.ts with --freeze and commits the file.
+on:
+  schedule:
+    - cron: "52 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: partition-baseline
+  cancel-in-progress: false
+
+jobs:
+  job:
+    name: The partition store, ${{ matrix.case }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        # The cases of PARTITION_GATE_CASES in bench/partition-limits.ts
+        case: ["200-p2", "200-p4"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/partition-gate-job
+        with:
+          job: ${{ github.run_number }}
+          case: ${{ matrix.case }}
+          artifact: partition-baseline-${{ matrix.case }}
+
+  candidates:
+    name: The candidate limits
+    needs: job
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # The job reads the artifacts of the runs before it
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/store-gate-tools
+      # Each run has its own folder. A run with no record is not a fault, because an artifact has an end date.
+      - name: Read the records of the last runs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in "$GITHUB_RUN_ID" $(gh run list -R "$GITHUB_REPOSITORY" --workflow partition-baseline.yml --branch main --status completed --limit 60 --json databaseId --jq '.[].databaseId'); do
+            gh run download "$run" -R "$GITHUB_REPOSITORY" --pattern 'partition-baseline-2*' --dir "$RUNNER_TEMP/baseline/$run" || echo "The run $run has no record."
+          done
+      - name: Show the candidates
+        shell: bash
+        working-directory: packages/client-mongo
+        run: |
+          jobs=()
+          for folder in "$RUNNER_TEMP"/baseline/*/*/; do jobs+=(--jobs "$folder"); done
+          node --import tsx bench/partition-candidates.ts "${jobs[@]}" --out "$RUNNER_TEMP/candidates.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: partition-candidates
+          path: ${{ runner.temp }}/candidates.json
