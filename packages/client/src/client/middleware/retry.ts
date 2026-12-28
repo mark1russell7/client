@@ -11,7 +11,7 @@ import { abortedItem, deliveryOf, retryAfterOf, sleep, thrownItem } from "./item
 import { realClock, type Clock } from "../../clock.js";
 import { backoffDelay } from "@mark1russell7/service/backoff";
 import { IDEMPOTENCY_KEY_METADATA, idempotencyKeyOf, newIdempotencyKey } from "../../procedures/idempotency.js";
-import { isDuration, optionalMs, type Duration } from "../../duration.js";
+import { optionalMs, toMs, type Duration } from "../../duration.js";
 import { TIMER_DEFAULTS } from "../../timers.js";
 
 /**
@@ -172,8 +172,8 @@ export function createRetryMiddleware(options: RetryOptions = {}): TypedClientMi
     for (const key of ["delay", "maxDelay"] as const) {
       const field = (value as Record<string, unknown>)[key];
       if (field !== undefined) {
-        if (!isDuration(field)) throw new TypeError(`retry.${key} must be a duration such as ms(500) (roadmap R11)`);
-        out[key] = optionalMs(field, `retry.${key}`)!;
+        // A value that is not a duration throws an error with the name of the override
+        out[key] = toMs(field as Duration, `retry.${key}`);
       }
     }
     return out;
@@ -263,7 +263,7 @@ export function createRetryMiddleware(options: RetryOptions = {}): TypedClientMi
         for (;;) {
           // Update retry metadata with current state
           context.message.metadata.retry = {
-            ...(typeof given === "object" && given !== null ? (given as object) : {}),
+            ...(typeof given === "object" ? given : {}),
             attempt,
             maxAttempts: maxRetries + 1,
             idempotent,

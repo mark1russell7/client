@@ -170,28 +170,19 @@ export function createCircuitBreakerMiddleware(
   let totalRequests = 0;
   let probesInFlight = 0;
   let lastStateChange = Date.now();
-  let resetTimer: Cancel | null = null;
   const clock = options.clock ?? realClock;
   const instance = options.name ?? "circuit-breaker";
 
   /**
-   * Change circuit state. `on` is the event of `CIRCUIT_BREAKER_MACHINE`.
+   * Change circuit state. `on` is the event of `CIRCUIT_BREAKER_MACHINE`. Each caller gives a state that is not the
+   * state of now.
    */
   function setState(newState: CircuitState, on: string): void {
     const oldState = state;
     state = newState;
-    if (oldState !== newState) lastStateChange = Date.now();
-
-    if (oldState !== newState) {
-      options.onTransition?.({ machine: CIRCUIT_BREAKER_MACHINE.id, instance, from: oldState, on, to: newState, at: clock.now() });
-      onStateChange?.(oldState, newState);
-    }
-
-    // Clear reset timer when moving to CLOSED
-    if (newState === "CLOSED" && resetTimer) {
-      resetTimer();
-      resetTimer = null;
-    }
+    lastStateChange = Date.now();
+    options.onTransition?.({ machine: CIRCUIT_BREAKER_MACHINE.id, instance, from: oldState, on, to: newState, at: clock.now() });
+    onStateChange?.(oldState, newState);
   }
 
   /**
@@ -239,18 +230,13 @@ export function createCircuitBreakerMiddleware(
   }
 
   /**
-   * Schedule circuit reset attempt.
+   * Schedule circuit reset attempt. The breaker calls it at each change to OPEN, and only this timer ends OPEN. Thus one
+   * timer at most waits, and the state is OPEN when it runs.
    */
   function scheduleReset(): void {
-    if (resetTimer) {
-      resetTimer();
-    }
-
-    resetTimer = clock.after(resetTimeout, () => {
-      if (state === "OPEN") {
-        setState("HALF_OPEN", "reset-timeout");
-        successes = 0;
-      }
+    const resetTimer: Cancel = clock.after(resetTimeout, () => {
+      setState("HALF_OPEN", "reset-timeout");
+      successes = 0;
     });
     // Don't keep the event loop alive just for the reset timer. See BUGS-2026-07.md (M4).
     resetTimer.unref?.();
@@ -303,10 +289,7 @@ export function createCircuitBreakerMiddleware(
 
       // Check if circuit allows request
       if (!shouldAllowRequest()) {
-        const lastFailure =
-          failures.length > 0 ? failures[failures.length - 1] : null;
-        const lastError = lastFailure != null ? lastFailure.error : null;
-        throw new CircuitBreakerError(state, lastError);
+        throw new CircuitBreakerError(state, failures.at(-1)?.error ?? null);
       }
 
       const probe = state === "HALF_OPEN";
@@ -337,10 +320,7 @@ export function createCircuitBreakerMiddleware(
       } finally {
         if (probe) probesInFlight--;
         // The stream ended, or the reader stopped early, with no error: a success
-        if (!recorded) {
-          recorded = true;
-          recordSuccess();
-        }
+        if (!recorded) recordSuccess();
         writeState();
       }
     };

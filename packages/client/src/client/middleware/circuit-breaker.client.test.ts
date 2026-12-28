@@ -355,6 +355,39 @@ describe("circuit breaker on a fake clock (R35)", () => {
     expect(await client.call(method, {})).toBe("ok");
   });
 
+  it("has one timer in OPEN, and no timer in the other states", async () => {
+    const clock = fakeClock();
+    let next: Outcome = "down";
+    const { transport } = answering(() => next);
+    const breaker = createCircuitBreakerMiddleware({ failureThreshold: 1, resetTimeout: ms(1000), successThreshold: 1, clock });
+    const client = new Client({ transport, throwOnError: false }).use(breaker);
+    const seen: string[] = [];
+    const look = () => seen.push(`${getCircuitBreakerStats(breaker)!.state} ${clock.pending}`);
+    look();
+    await client.call(method, {});
+    look();
+    await clock.advance(1000);
+    look();
+    await client.call(method, {}); // the probe fails
+    look();
+    await clock.advance(1000);
+    next = "ok";
+    await client.call(method, {}); // the probe ends well
+    look();
+    expect(seen).toEqual(["CLOSED 0", "OPEN 1", "HALF_OPEN 0", "OPEN 1", "CLOSED 0"]);
+  });
+
+  it("gives an error with no last failure when the window keeps no failure", async () => {
+    const { transport } = answering(() => "down");
+    const client = new Client({ transport, throwOnError: false }).use(
+      createCircuitBreakerMiddleware({ failureThreshold: 0, failureWindow: ms(0), clock: fakeClock() }),
+    );
+    await client.call(method, {});
+    const error = await client.call(method, {}).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(CircuitBreakerError);
+    expect(error).toMatchObject({ state: "OPEN", lastError: null });
+  });
+
   it("names the option of a time that is not a duration", () => {
     expect(() => createCircuitBreakerMiddleware({ failureWindow: 1000 as never })).toThrow(/^failureWindow must be a duration/);
     expect(() => createCircuitBreakerMiddleware({ resetTimeout: 1000 as never })).toThrow(/^resetTimeout must be a duration/);

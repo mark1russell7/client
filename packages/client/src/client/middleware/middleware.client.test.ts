@@ -329,6 +329,53 @@ describe("timeout on fake timers", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("stops the transport one time, for each way that a try ends", async () => {
+    const timeout = createTimeoutMiddleware({ perAttempt: ms(100) }) as unknown as (next: ClientRunner) => ClientRunner;
+    /** This function runs one try over an iterator that the test gives, and it gives the count of its stops. */
+    async function stopsOf(next: (call: number) => Promise<IteratorResult<ResponseItem>>, options: { readOne?: boolean } = {}): Promise<{ stops: number; error?: unknown }> {
+      let calls = 0;
+      let stops = 0;
+      const runner: ClientRunner = () => ({
+        [Symbol.asyncIterator]: () => ({
+          next: () => next(++calls),
+          return: async () => {
+            stops++;
+            return { done: true, value: undefined };
+          },
+        }),
+      });
+      const read = track(
+        (async () => {
+          for await (const _item of timeout(runner)({ message: { id: "1", method, payload: {}, metadata: {} } })) if (options.readOne) break;
+        })(),
+      );
+      await vi.advanceTimersByTimeAsync(100);
+      expect(read.settled).toBe(true);
+      return { stops, ...(read.error === undefined ? {} : { error: read.error }) };
+    }
+    const item: IteratorResult<ResponseItem> = { done: false, value: ok("1", 1) };
+    // The iterator ended by itself, or by its own error: nothing is left to stop
+    expect(await stopsOf(async (call) => (call === 1 ? item : { done: true, value: undefined }))).toEqual({ stops: 0 });
+    const broken = new Error("connect ECONNREFUSED");
+    expect(await stopsOf(() => Promise.reject(broken))).toEqual({ stops: 0, error: broken });
+    // The reader stopped early, or the time ran out
+    expect(await stopsOf(async () => item, { readOne: true })).toEqual({ stops: 1 });
+    expect(await stopsOf(() => forever())).toEqual({ stops: 1 });
+  });
+
+  it("gives the abort of the caller, not the timeout, when the two came before the reader looked", async () => {
+    const caller = new AbortController();
+    const items: ResponseItem[] = [];
+    const timeout = createTimeoutMiddleware({ perAttempt: ms(100) }) as unknown as (next: ClientRunner) => ClientRunner;
+    const read = timeout(bare(1))({ message: { id: "1", method, payload: {}, metadata: {}, signal: caller.signal } })[Symbol.asyncIterator]();
+    items.push((await read.next()).value as ResponseItem);
+    await vi.advanceTimersByTimeAsync(100); // the time runs out while the reader works on the first item
+    caller.abort();
+    items.push((await read.next()).value as ResponseItem);
+    expect(items.map((item) => item.status.type === "error" && item.status.code)).toEqual([false, "ABORTED"]);
+    expect((await read.next()).done).toBe(true);
+  });
+
   it("works with an inner runner whose iterator has no return()", async () => {
     const timeout = createTimeoutMiddleware({ perAttempt: ms(100) }) as unknown as (next: ClientRunner) => ClientRunner;
     const context = (signal?: AbortSignal): ClientContext => ({
@@ -411,6 +458,27 @@ describe("timeout without AbortSignal.any", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(second.error).toMatchObject({ code: "ABORTED" });
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("works with a signal that AbortSignal.any refuses", async () => {
+    Object.defineProperty(AbortSignal, "any", {
+      configurable: true,
+      writable: true,
+      value: () => {
+        throw new TypeError("The signal is not of this platform");
+      },
+    });
+    const { transport, messages } = fake(async function* () {
+      await forever();
+    });
+    const client = new Client(transport).use(createTimeoutMiddleware({ perAttempt: ms(10_000) }));
+    const caller = new AbortController();
+    const call = track(client.call(method, {}, { signal: caller.signal }));
+    await vi.advanceTimersByTimeAsync(0);
+    caller.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(call.error).toMatchObject({ code: "ABORTED" });
+    expect(messages[0]!.signal!.aborted).toBe(true);
   });
 });
 
@@ -679,6 +747,55 @@ describe("rate limit on the keyed limiter of the service (CLI-40)", () => {
     await clock.advance(10_000);
     expect(waiting.settled).toBe(false);
     expect(clock.pending).toBe(1);
+    expect(messages).toHaveLength(0);
+  });
+
+  it("lets nothing in for a maxRequests below 1 and a window of 0, and lets each request in for a maxRequests of 1", async () => {
+    const { transport, messages } = fake(async function* (message) {
+      yield ok(message.id, null);
+    });
+    const limited = (maxRequests: number) => new Client(transport).use(createRateLimitMiddleware({ maxRequests, window: ms(0), clock: fakeClock() }));
+    await expect(limited(0.5).call(method, {})).rejects.toBeInstanceOf(RateLimitError);
+    expect(messages).toHaveLength(0);
+    const open = limited(1);
+    for (let n = 0; n < 3; n++) expect(await open.call(method, {})).toBeNull();
+    expect(messages).toHaveLength(3);
+  });
+
+  it("limits nothing for a maxRequests without an end", async () => {
+    const { transport, messages } = fake(async function* (message) {
+      yield ok(message.id, null);
+    });
+    const client = new Client(transport).use(createRateLimitMiddleware({ maxRequests: Number.POSITIVE_INFINITY, clock: fakeClock() }));
+    for (let n = 0; n < 3; n++) expect(await client.call(method, {})).toBeNull();
+    expect(messages[2]?.metadata["rateLimit"]).toEqual({
+      tokensAvailable: Number.POSITIVE_INFINITY,
+      maxTokens: Number.POSITIVE_INFINITY,
+      queueSize: 0,
+    });
+  });
+
+  it.each([
+    { maxRequests: 0.5, wait: 1000 }, // half a token is absent, and half a token comes in 1000 ms
+    { maxRequests: 0.25, wait: 3000 },
+    { maxRequests: 0, wait: 1 }, // a wait with no value looks again after 1 ms
+    { maxRequests: -1, wait: 1 },
+  ])("looks at the queue again after the time of one token: $wait ms for a maxRequests of $maxRequests", async ({ maxRequests, wait }) => {
+    const clock = fakeClock();
+    const waits: number[] = [];
+    const recording: typeof clock = Object.assign(Object.create(clock) as typeof clock, {
+      after: (delay: number, run: () => void) => {
+        waits.push(delay);
+        return clock.after(delay, run);
+      },
+    });
+    const { transport, messages } = fake(async function* (message) {
+      yield ok(message.id, null);
+    });
+    const client = new Client(transport).use(createRateLimitMiddleware({ maxRequests, window: ms(1000), strategy: "queue", clock: recording }));
+    track(client.call(method, {}));
+    await clock.advance(wait);
+    expect(waits).toEqual([wait, wait]);
     expect(messages).toHaveLength(0);
   });
 

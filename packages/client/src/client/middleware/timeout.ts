@@ -38,84 +38,27 @@ export interface TimeoutOptions {
 }
 
 /**
- * Compose multiple AbortSignals into one.
+ * This function joins the signal of the caller and the signal of the timeout: the joined signal aborts when one of the two
+ * aborts, with its reason. A call with no signal of a caller gets the signal of the timeout.
  *
- * Uses AbortSignal.any() if available (Node 20+, modern browsers),
- * otherwise falls back to manual composition with cleanup.
- *
- * Returns a controller whose signal aborts when ANY of the input signals abort.
- *
- * @param signals - Array of signals to compose (undefined values filtered out)
- * @returns Object with controller and cleanup function
+ * `AbortSignal.any()` makes the joined signal. An older browser does not have it, and it refuses a signal that is not of
+ * this platform (a polyfill, or a different realm). Then the function listens to the two signals, and `cleanup` removes
+ * its listeners.
  */
-function composeAbortSignals(...signals: (AbortSignal | undefined)[]): {
-  controller: AbortController;
-  cleanup: () => void;
-} {
-  const validSignals = signals.filter((s): s is AbortSignal => s !== undefined);
-
-  if (validSignals.length === 0) {
-    return {
-      controller: new AbortController(),
-      cleanup: () => {},
-    };
+function joinSignals(caller: AbortSignal | undefined, timeout: AbortSignal): { signal: AbortSignal; cleanup: () => void } {
+  if (!caller) return { signal: timeout, cleanup: () => undefined };
+  try {
+    return { signal: AbortSignal.any([caller, timeout]), cleanup: () => undefined };
+  } catch {
+    const controller = new AbortController();
+    const listeners = [caller, timeout].map((signal) => {
+      const listener = (): void => controller.abort(signal.reason);
+      if (signal.aborted) listener();
+      else signal.addEventListener("abort", listener, { once: true });
+      return () => signal.removeEventListener("abort", listener);
+    });
+    return { signal: controller.signal, cleanup: () => listeners.forEach((remove) => remove()) };
   }
-
-  if (validSignals.length === 1) {
-    // Single signal - no composition needed
-    const signal = validSignals[0];
-    // Type guard: signal is guaranteed to be defined since validSignals[0] exists
-    if (!signal) {
-      return { controller: new AbortController(), cleanup: () => {} };
-    }
-    if (signal.aborted) {
-      const controller = new AbortController();
-      controller.abort();
-      return { controller, cleanup: () => {} };
-    }
-    return {
-      controller: { signal } as AbortController,
-      cleanup: () => {},
-    };
-  }
-
-  // Use AbortSignal.any() if available (Node 20+, modern browsers)
-  // This is more efficient and handles cleanup automatically
-  if ("any" in AbortSignal && typeof (AbortSignal as any).any === "function") {
-    try {
-      const composedSignal = (AbortSignal as any).any(validSignals);
-      return {
-        controller: { signal: composedSignal } as AbortController,
-        cleanup: () => {}, // AbortSignal.any() handles cleanup internally
-      };
-    } catch {
-      // Fall through to manual composition if AbortSignal.any() fails
-    }
-  }
-
-  // Fallback: Manual composition for older environments. The composed signal keeps the reason of
-  // the signal that aborted, as with AbortSignal.any() (before, it got a new AbortError).
-  const controller = new AbortController();
-  const abortListeners: Array<() => void> = [];
-
-  for (const signal of validSignals) {
-    if (signal.aborted) {
-      controller.abort(signal.reason);
-      break;
-    }
-
-    const listener = () => controller.abort(signal.reason);
-    signal.addEventListener("abort", listener, { once: true });
-    abortListeners.push(() => signal.removeEventListener("abort", listener));
-  }
-
-  const cleanup = () => {
-    for (const remove of abortListeners) {
-      remove();
-    }
-  };
-
-  return { controller, cleanup };
 }
 
 /**
@@ -146,31 +89,31 @@ async function* runWithTimeout<TReq, TRes>(
 
   // Compose with existing signal
   const originalSignal = context.message.signal;
-  const { controller: composedController, cleanup } = composeAbortSignals(originalSignal, timeoutController.signal);
-  context.message.signal = composedController.signal;
+  const { signal: joined, cleanup } = joinSignals(originalSignal, timeoutController.signal);
+  context.message.signal = joined;
   const timedOut = (): boolean => timeoutController.signal.aborted && !originalSignal?.aborted;
   // The request left before the time ran out: the server can still run it (R1)
   const timeoutItem = (): ResponseItem<TRes> =>
     withDelivery(errorItem<TRes>(context.message.id, "TIMEOUT", message, retryable), "indeterminate");
 
   const iterator = next(context)[Symbol.asyncIterator]();
-  // "running": a next() may be pending; "done": the iterator ended; "abandoned": the timeout won
-  let phase: "running" | "done" | "abandoned" = "running";
+  // False after the end of the iterator, and after the timeout or the abort of the caller won
+  let running = true;
   try {
     for (;;) {
       // The timeout and the abort of the caller both end the wait (roadmap R30: before, the wait
       // ignored the abort of the caller, so a transport that ignored the signal kept the caller
       // waiting until the timeout, and the caller got TIMEOUT for its own abort)
-      const result = await nextOrAbort(iterator, composedController.signal);
+      const result = await nextOrAbort(iterator, joined);
       if (result === ABORTED_FIRST) {
-        phase = "abandoned";
+        running = false;
         // The transport did not stop in time: end it in the background, and give the timeout or the abort
         void Promise.resolve(iterator.return?.()).catch(() => undefined);
         yield timedOut() ? timeoutItem() : abortedItem<TRes>(context.message.id);
         return;
       }
       if (result.done) {
-        phase = "done";
+        running = false;
         return;
       }
       // An item or an error of the transport comes before the abort. `nextOrAbort` adds its abort
@@ -178,14 +121,14 @@ async function* runWithTimeout<TReq, TRes>(
       yield result.value;
     }
   } catch (error) {
-    phase = "done";
+    running = false;
     throw error;
   } finally {
     cancelTimer();
     restoreDeadline(context.message.metadata, deadlineBefore);
     cleanup();
-    // Restore the caller's original signal; we only swapped in the composed signal for this
-    // attempt. Leaving the (possibly aborted) composed signal in place poisons subsequent
+    // Restore the caller's original signal; we only swapped in the joined signal for this
+    // attempt. Leaving the (possibly aborted) joined signal in place poisons subsequent
     // retry attempts with instant aborts. See documentation/BUGS-2026-07.md (H10).
     if (originalSignal) {
       context.message.signal = originalSignal;
@@ -193,7 +136,7 @@ async function* runWithTimeout<TReq, TRes>(
       delete context.message.signal;
     }
     // The reader stopped early: the transport stops too
-    if (phase === "running") await iterator.return?.();
+    if (running) await iterator.return?.();
   }
 }
 

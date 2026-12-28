@@ -276,6 +276,13 @@ describe("retry: the overrides of a call", () => {
     expect(t.count()).toBe(2);
   });
 
+  it("does not copy the letters of a retry state that is a text", async () => {
+    const t = tries(() => "ok");
+    const client = new Client(t.transport).use(createRetryMiddleware({ maxRetries: 1 }));
+    await client.call(method, {}, { metadata: { retry: "fast" } });
+    expect(t.seen[0]?.retry).toEqual({ attempt: 0, maxAttempts: 2, idempotent: false });
+  });
+
   it("names the option or the override in the error of a delay that is not a duration", async () => {
     expect(() => createRetryMiddleware({ retryDelay: 500 as never })).toThrow(/^retryDelay must be a duration/);
     expect(() => createRetryMiddleware({ maxDelay: 500 as never })).toThrow(/^maxDelay must be a duration/);
