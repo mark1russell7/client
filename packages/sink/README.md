@@ -112,8 +112,8 @@ The procedure `sink.flame` also takes `type` and `unit`: the type and the unit o
 
 The procedure `sink.flameSpans` takes the input of `sink.flame`, and the `name` of a function. `file` is its file. `trace` and `span` keep only the samples of one trace or of one span. The answer has these fields:
 
-- `precision`: `exact` when a sample of the function has the id of its span. Each span of the list ran the function, and `total` has its value.
-- `precision` is `window` when no sample has a span id. The spans of the same service ran at the time of the profiles. `overlapMs` is the shared time, and `total` is null.
+- `precision`: `exact` when a sample of the function has the id of its span. Each span of the list ran the function, and `total` has its value. A query with `trace` or `span` is always `exact`, and its list is empty when no sample fits.
+- `precision` is `window` when no sample has a span id and the query has no `trace` and no `span`. The spans of the same service ran at the time of the profiles. `overlapMs` is the shared time, and `total` is null.
 - `linked`: the part of the values with a span id, from 0 to 1. `profiles` is the count of the profiles with the function. `read` is the count that the list reads.
 
 A sink older than otel-sink 0.6.0 gives `SINK_TOO_OLD`.

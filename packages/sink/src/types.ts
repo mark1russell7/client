@@ -496,7 +496,10 @@ export interface SinkFlameSpansOutput {
   readonly profiles: number;
   /** The count of the profiles that the list reads, the newest first */
   readonly read: number;
-  /** `exact`: the samples of the function name their spans. `window`: the spans ran at the time of the profiles. */
+  /**
+   * `exact`: the samples of the function name their spans. A query with `trace` or `span` always gives `exact`, also with
+   * no span. `window`: the spans were active at the time of the profiles.
+   */
   readonly precision: "exact" | "window";
   /** The part of the values of the function that has a span id, from 0 to 1 */
   readonly linked: number;
@@ -1003,7 +1006,7 @@ export const SinkTraceShapeRatchetInputSchema: z.ZodType<SinkTraceShapeRatchetIn
 
 const attributes = z.record(z.string(), z.unknown());
 
-const span: z.ZodType<SpanView> = z.object({
+const spanFields = {
   traceId: z.string(),
   spanId: z.string(),
   parentId: z.string().nullable(),
@@ -1014,7 +1017,8 @@ const span: z.ZodType<SpanView> = z.object({
   durationMs: z.number(),
   status: z.number(),
   attributes,
-});
+};
+const span: z.ZodType<SpanView> = z.object(spanFields);
 
 const logFields = {
   timeMs: z.number(),
@@ -1267,16 +1271,7 @@ export const SinkFlameOutputSchema: z.ZodType<SinkFlameOutput> = z.object({
   root: flameNode.describe("The root (all) of the graph: each node has its function, its file, its self and total values and its children"),
 });
 export const FlameSpanViewSchema: z.ZodType<FlameSpanView> = z.object({
-  traceId: z.string(),
-  spanId: z.string(),
-  parentId: z.string().nullable(),
-  service: z.string(),
-  name: z.string(),
-  kind: z.number().nullable(),
-  startMs: z.number(),
-  durationMs: z.number(),
-  status: z.number(),
-  attributes,
+  ...spanFields,
   overlapMs: z.number(),
   total: z.number().nullable(),
 });
@@ -1285,7 +1280,7 @@ export const SinkFlameSpansOutputSchema: z.ZodType<SinkFlameSpansOutput> = z.obj
   file: z.string().nullable().describe("The file of the query, or null when the query has none"),
   profiles: z.number().describe("The count of the profiles of the window that have the function"),
   read: z.number().describe("The count of the profiles that the list reads, the newest first"),
-  precision: z.enum(["exact", "window"]).describe("exact: the samples of the function name their spans; window: the spans ran at the time of the profiles"),
+  precision: z.enum(["exact", "window"]).describe("exact: the samples of the function name their spans, and a query with trace or span is always exact; window: the spans were active at the time of the profiles"),
   linked: z.number().describe("The part of the values of the function that has a span id, from 0 to 1"),
   windowMs: z.number().describe("The length of the longest profile that the list reads, in milliseconds"),
   spans: z.array(FlameSpanViewSchema).describe("The spans of the function: the largest total first for exact, the longest overlap first for window"),

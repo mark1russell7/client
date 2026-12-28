@@ -9,7 +9,7 @@
  * - No signal holds a value of the input: no tag, no pattern, no text of a note, no matcher and no token of the host.
  */
 
-import { ANNOTATION_ROUTES, SILENCE_ROUTES } from "@mark1russell7/otel-sink/routes";
+import { ANNOTATION_ROUTES, QUERY_ROUTES, SILENCE_ROUTES } from "@mark1russell7/otel-sink/routes";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
@@ -154,6 +154,40 @@ const CASES: readonly Case[] = [
   },
 ];
 
+/**
+ * The read routes that this file does not test. The routes of the coverage, of the pages, of TraceQL and of the stitched
+ * trace have their own telemetry test. The other routes use the same request function as the routes of this file.
+ */
+const OTHER_READS: readonly string[] = [
+  "GET /api/slowest",
+  "GET /api/errors",
+  "GET /api/services",
+  "GET /api/trace",
+  "GET /api/trace/stitched",
+  "GET /api/events",
+  "GET /api/points",
+  "GET /api/stats",
+  "GET /api/metrics",
+  "GET /api/slo",
+  "GET /api/logs",
+  "GET /api/traces",
+  "GET /api/logs/page",
+  "GET /api/traces/page",
+  "GET /api/names",
+  "GET /api/logql",
+  "GET /api/promql",
+  "GET /api/exemplars",
+  "GET /api/traceql",
+  "GET /api/coverage",
+  "GET /api/coverage/floors",
+  "GET /api/cardinality",
+  "GET /api/trace-shape/ratchet",
+  "GET /api/trace-shape/retired",
+  "GET /api/profiles",
+  "GET /api/flame",
+  "GET /api/health",
+];
+
 /** This function gives the fetch of a sink that gives one answer to each request. */
 const answers =
   (status: number, body: unknown): SinkFetch =>
@@ -248,6 +282,12 @@ describe("the telemetry of the procedures of the sink routes of 12-21", () => {
     const writes = [...ANNOTATION_ROUTES, ...SILENCE_ROUTES].filter((route) => !/^(?:GET|PUT) /.test(route));
     expect(writes).toHaveLength(5);
     for (const route of writes) expect(routes).toContain(route);
+  });
+
+  it("has a case for each read route of the sink that is not in the list of the other reads", () => {
+    const reads = CASES.map(({ route }) => route).filter((route) => (QUERY_ROUTES as readonly string[]).includes(route));
+    // A new read route of the sink is in neither list, so this test fails until the route has a case.
+    expect([...reads, ...OTHER_READS].sort()).toEqual([...QUERY_ROUTES].sort());
   });
 
   for (const one of CASES) {
