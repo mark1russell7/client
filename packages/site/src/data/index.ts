@@ -187,7 +187,7 @@ export interface ReleaseChange {
   packages: string[];
 }
 
-/** One version of the group. */
+/** One release. Its version is the version of the package that names it. */
 export interface Release {
   version: string;
   /** The ISO date of the git tag, or of the commit that added the version to the changelog. */
@@ -198,7 +198,7 @@ export interface Release {
 }
 
 export interface ReleasesData {
-  /** The package that names the group: "@procedures/client". */
+  /** The package that names each release: "@procedures/client". */
   group: string;
   /** The versions, newest first. */
   releases: Release[];
