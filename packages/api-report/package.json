@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/api-report",
   "version": "0.77.0",
-  "private": true,
   "description": "The functions of @mark1russell7/api-report as procedures, made from its types: the report of the public API of a package, its diff, its model and its page of each export.",
   "keywords": [
     "api-report",
@@ -69,8 +68,8 @@
   },
   "dependencies": {
     "@mark1russell7/api-report": "^0.5.0",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*"
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

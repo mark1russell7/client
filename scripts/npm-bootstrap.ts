@@ -31,15 +31,23 @@
 // disallow tokens" on each package (`npm access set mfa=publish`). The trusted publisher of the
 // workflow still publishes: it uses no token.
 //
+// --group <name> takes one group of .changeset/first-publish-order.json, in its order: one sitting of
+// the owner. It prints the packages first. Before a publish, it stops for a group of more than 25
+// packages, for a package that is still private, and for a dependency that npm does not have.
+//
 // Options: --dry-run, --publish, --approve, --trust, --deprecate-old, --lock, --otp <code>,
-//          --only <name,name> (a part of the packages).
+//          --group <name>, --only <name,name> (a part of the packages).
+// With no --group and no --only, the script takes the packages that a release publishes.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
-import { gitDependencies, publicPackages, root, run } from "./lib/workspace.ts";
+import { archiveProblems, readArchive } from "./lib/archive.ts";
+import { ORDER_FILE, readPublishOrder, sittingProblems } from "./lib/first-publish.ts";
+import { groupPackages, releasedPackages } from "./lib/held-packages.ts";
+import { gitDependencies, publicPackages, root, run, workspacePackages, type PublicPackage } from "./lib/workspace.ts";
 import { NEW_SCOPE, OLD_SCOPE, OLD_TO_NEW } from "./lib/old-names.ts";
 
 /** One staged version of `npm stage list --json`: the fields that the script reads. */
@@ -52,8 +60,8 @@ interface StagedVersion {
 
 const line = readCommandLine(
   process.argv.slice(2),
-  { values: ["otp", "only"], switches: ["dry-run", "publish", "approve", "trust", "deprecate-old", "lock"] },
-  "node scripts/npm-bootstrap.ts [--dry-run] [--publish] [--approve] [--trust] [--deprecate-old] [--lock] [--otp <code>] [--only <name>,<name>]",
+  { values: ["otp", "only", "group"], switches: ["dry-run", "publish", "approve", "trust", "deprecate-old", "lock"] },
+  "node scripts/npm-bootstrap.ts [--dry-run] [--publish] [--approve] [--trust] [--deprecate-old] [--lock] [--otp <code>] [--group <name> | --only <name>,<name>]",
 );
 const dryRun = line.on("dry-run");
 const trust = line.on("trust");
@@ -67,9 +75,30 @@ const only = line.value("only")?.split(",").map((s) => s.trim());
 const REPO = "mark1russell7/client";
 const WORKFLOW = "release.yml";
 
-const packages = publicPackages().filter((p) => !only || only.includes(p.name));
+/** This function gives the packages of a group in the order of the file. It prints them, and it stops for an unknown group. */
+function packagesOf(group: string): PublicPackage[] {
+  const order = readPublishOrder();
+  const places = Object.hasOwn(order, group) ? order[group] : undefined;
+  if (places === undefined) {
+    console.error(`${ORDER_FILE} has no group ${group}. Its groups: ${Object.keys(order).join(", ")}`);
+    process.exit(1);
+  }
+  console.log(`Group ${group}: ${places.length} packages`);
+  for (const [index, { name }] of places.entries()) console.log(`  ${index + 1}. ${name}`);
+  const known = new Map([...publicPackages(), ...groupPackages()].map((pkg) => [pkg.name, pkg]));
+  return places.flatMap(({ name }) => known.get(name) ?? []);
+}
+
+const group = line.value("group");
+if (group !== undefined && only !== undefined) {
+  console.error("Give --group or --only, not the two.");
+  process.exit(2);
+}
+/** The part of the packages, for the next command that the script prints. */
+const part = group !== undefined ? `--group ${group} ` : only !== undefined ? `--only ${only.join(",")} ` : "";
+const packages = group !== undefined ? packagesOf(group) : only !== undefined ? publicPackages().filter((p) => only.includes(p.name)) : releasedPackages();
 if (packages.length === 0) {
-  console.error("No package to work on. Examine --only.");
+  console.error(group === undefined ? "No package to work on. Examine --only." : `The group ${group} has no package to work on.`);
   process.exit(1);
 }
 
@@ -147,6 +176,30 @@ function publishedVersion(name: string, version: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * This function tells if npm has a version of a package in a range. npm gives HTTP 404 for the two cases of "no".
+ * Each other failure stops the script: a registry that is down is not an absent package.
+ */
+async function npmHas(name: string, range: string): Promise<boolean> {
+  try {
+    return run("npm", ["view", `${name}@${range}`, "version"], root, true).trim() !== "";
+  } catch (error) {
+    const text = String((error as { stderr?: unknown }).stderr ?? error);
+    if (/\bE404\b/.test(text)) return false;
+    throw new Error(`npm gave no answer for ${name}@${range}: ${text.trim().split("\n")[0]}`);
+  }
+}
+
+// The check of a sitting comes before the login, so the owner sees a problem before the 2FA
+if (group !== undefined && !trust && !lock && !approve && !deprecateOld) {
+  const problems = await sittingProblems({ group, names: packages.map(({ name }) => name), manifests: workspacePackages().map(({ manifest }) => manifest), npmHas });
+  if (problems.length > 0) {
+    console.error(`\nThe group ${group} is not ready. Nothing was published.\n  ${problems.join("\n  ")}`);
+    process.exit(1);
+  }
+  console.log("Each package is open, and npm has each dependency.\n");
 }
 
 if (!dryRun) {
@@ -236,7 +289,7 @@ if (approve) {
   console.log(
     dryRun
       ? `\nThe dry run printed ${todo.length} approvals.`
-      : `\n${todo.length} versions approved. Next: node scripts/npm-bootstrap.ts --trust`,
+      : `\n${todo.length} versions approved. Next: node scripts/npm-bootstrap.ts ${part}--trust`,
   );
   process.exit(0);
 }
@@ -325,6 +378,13 @@ try {
     mkdirSync(out);
     run("pnpm", ["pack", "--pack-destination", out], pkg.path, true);
     const tgz = join(out, readdirSync(out).find((f) => f.endsWith(".tgz"))!);
+    // npm keeps a version for good, so a wrong archive stops here
+    const wrong = archiveProblems(readArchive(tgz));
+    if (wrong.length > 0) {
+      failed.push(pkg.name);
+      console.error(`FAIL  ${pkg.name}: the archive is not correct, and the script did not send it.\n      ${wrong.join("\n      ")}`);
+      break;
+    }
     if (publishDirect) {
       // In the terminal, so that npm can open the browser for the 2FA
       const logs = join(out, "logs");
@@ -342,8 +402,9 @@ try {
       } else {
         failed.push(pkg.name);
         if (rateLimited(logs)) {
+          limited++;
           console.error(`\nFAIL  ${pkg.name}: npm refused it with HTTP 429, the limit of new packages of the account.`);
-          console.error("      The 2FA was correct: npm shows the 429 as EOTP. Try again when the limit resets.");
+          console.error("      The 2FA was correct: npm shows the 429 as EOTP. The packages before this one are on npm.");
         } else {
           console.error(`FAIL  ${pkg.name}: the next packages are not tried. Start the command again.`);
         }
@@ -394,10 +455,10 @@ if (limited > 0) {
   }
 }
 if (!dryRun && staged.length > 0 && publishDirect) {
-  console.log("\nNext: node scripts/npm-bootstrap.ts --trust");
+  console.log(`\nNext: node scripts/npm-bootstrap.ts ${part}--trust`);
 } else if (!dryRun && staged.length + waiting.length > 0) {
   console.log("\nNext:");
-  console.log("  1. node scripts/npm-bootstrap.ts --approve   (in a terminal: npm opens the browser for the 2FA)");
-  console.log("  2. node scripts/npm-bootstrap.ts --trust");
+  console.log(`  1. node scripts/npm-bootstrap.ts ${part}--approve   (in a terminal: npm opens the browser for the 2FA)`);
+  console.log(`  2. node scripts/npm-bootstrap.ts ${part}--trust`);
 }
 if (failed.length > 0) process.exit(1);

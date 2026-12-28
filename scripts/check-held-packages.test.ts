@@ -43,11 +43,21 @@ describe("heldProblems", () => {
     assert.deepEqual(heldProblems(withManifest("core", { devDependencies: { fresh: "workspace:*" } })), []);
   });
 
-  it("fails for a held package that is public", () => {
+  it("accepts a package that is open for its first publish: npm refuses a private one in the sitting", () => {
+    assert.deepEqual(heldProblems(withManifest("fresh", { private: false })), []);
+  });
+
+  it("fails for a public package that the list holds for another reason than its first publish", () => {
     assert.deepEqual(heldProblems(withManifest("cli", { private: false })), [
       'cli is held, but its package.json has no "private": true',
-      "cli is published, but it needs fresh, which no release publishes: npm cannot install it",
+      "cli is open for its first publish, but it needs fresh, which is private: npm cannot install it",
     ]);
+  });
+
+  it("fails for a published package that needs a package that is open for its first publish", () => {
+    const open = withManifest("fresh", { private: false });
+    const manifests = open.manifests.map((manifest) => (manifest.name === "core" ? { ...manifest, dependencies: { fresh: "workspace:^" } } : manifest));
+    assert.deepEqual(heldProblems({ ...open, manifests }), ["core is published, but it needs fresh, which no release publishes: npm cannot install it"]);
   });
 
   it("fails for a private package that the list does not name and that Changesets does not ignore", () => {
@@ -76,6 +86,12 @@ describe("registryProblems", () => {
   it("finds a public package that npm does not have, and a held one that npm has now", async () => {
     assert.deepEqual(await registryProblems(good.manifests, good.held, npmHas("core")), { missing: [], arrived: [] });
     assert.deepEqual(await registryProblems(good.manifests, good.held, npmHas("fresh")), { missing: ["core"], arrived: ["fresh"] });
+  });
+
+  it("does not ask for a package that is open for its first publish as a released one", async () => {
+    const open = withManifest("fresh", { private: false });
+    assert.deepEqual(await registryProblems(open.manifests, open.held, npmHas("core")), { missing: [], arrived: [] });
+    assert.deepEqual((await registryProblems(open.manifests, {}, npmHas("core"))).missing, ["fresh"]);
   });
 
   it("does not report a package with the reason needs-held: npm can have its old versions", async () => {
