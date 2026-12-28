@@ -14,12 +14,15 @@
     "typecheck": "tsc -p tsconfig.scripts.json && pnpm -r run typecheck",
     "lint:ste": "ste-lint",
     "changeset": "changeset",
+    "release:plan": "node scripts/release-plan.ts",
+    "version:packages": "node scripts/release-plan.ts --carry && changeset version",
     "check:api": "api-report check",
     "check:packages": "node scripts/check-packages.ts",
     "check:boundaries": "depcruise --config .dependency-cruiser.ts packages/*/src",
-    "check:paths-and-writes": "node scripts/check-paths-and-writes.ts && pnpm check:command-lines && pnpm check:held-packages && pnpm check:live-tests && pnpm check:programs && pnpm check:mutation-lane && pnpm check:gate-records",
+    "check:paths-and-writes": "node scripts/check-paths-and-writes.ts && pnpm check:command-lines && pnpm check:held-packages && pnpm check:release-plan && pnpm check:live-tests && pnpm check:programs && pnpm check:mutation-lane && pnpm check:gate-records",
     "check:command-lines": "node --test scripts/check-command-lines.test.ts && node scripts/check-command-lines.ts",
     "check:held-packages": "node --test scripts/check-held-packages.test.ts && node scripts/check-held-packages.ts",
+    "check:release-plan": "node --test scripts/release-plan.test.ts scripts/one-copy.test.ts && node scripts/release-plan.ts --check",
     "check:live-tests": "node --test scripts/live-server-tests.test.ts",
     "check:programs": "node --test scripts/programs.test.ts",
     "check:mutation-lane": "node --test scripts/mutation-lane.test.ts",
@@ -34,7 +37,9 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@babel/parser": "^8.0.7",
+    "@changesets/assemble-release-plan": "^7.1.0",
     "@changesets/cli": "^3.0.3",
+    "@changesets/parse": "^1.1.0",
     "@mark1russell7/api-report": "^0.5.0",
     "@mark1russell7/boundaries": "^0.4.0",
     "@mark1russell7/conventions": "^0.74.9",
@@ -86,7 +91,7 @@
       },
       "release-break-mark": {
         "fixedGroup": true,
-        "reason": "Changesets raises all packages of the group together (fixed in .changeset/config.json), so a MINOR of one package gives each other package a MINOR section with no change"
+        "reason": "Up to 0.77.0, one fixed group gave all packages a MINOR version together, so many MINOR sections have no change. Since then, scripts/release-plan.ts writes the mark into the section of a package that only follows a break of the client"
       },
       "roadmap-parses": {
         "roadmaps": [

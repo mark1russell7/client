@@ -345,7 +345,7 @@ Mark decided each of these on 2026-10-17.
 | D10 | How does the CommonJS server of an app load the ESM packages? | A: the server becomes ESM. OTel loads through `node --import`, and SSR through a dynamic import. A telemetry job in CI proves the load order. | The ESM server of the app |
 | D11 | Do the collection writes get a conflict check on the server? | A: an optional `expectedVersion` on `set`, `setBatch` and `delete`. An app keeps last-write-wins first, and it uses the version later. | CLI-16 |
 | D12 | Can Vex and polite-crawler use `@procedures/mcp-server` for their MCP entries? | A: yes, for the MCP entry only. The step waits until the host factory works for `mark mcp` and the app hosts. | The MCP entries of Vex and polite-crawler |
-| D13 | How do the breaking changes of the client group ship? | B: each break is its own MINOR of the client group. Refer to "Releases of the server stack". | CLI-1, CLI-2b, REL-2, DOC-4 |
+| D13 | How do the breaking changes of the packages ship? | B: each break is its own MINOR of its package. Refer to "Releases of the server stack". | CLI-1, CLI-2b, REL-2, DOC-4 |
 | D14 | What happens to the host ownership brief? | A: a layer contract replaces it and keeps its three decisions with a new scope. This document is that contract. | DOC-1 |
 | D15 | What happens to the stale copies of the repositories? | Nobody deletes or moves a folder without Mark. Mark and Claude examine the folders together, one at a time. | The review of the stale copies |
 | D16 | Can the published harness of `systems` ship an image that installs `@procedures/client`? | C: the harness takes its test subjects as data, and the client owns its procedures subject image. | SYS-17, CLI-33, SYS-18 |
@@ -354,11 +354,11 @@ Mark decided each of these on 2026-10-17.
 
 ## Releases of the server stack
 
-The public packages of the client group have one version together. Decision D13 sets these rules for the changes of the server stack:
+Each package has a version of its own ("The version of each package" in `RELEASE.md`). Decision D13 sets these rules for the changes of the server stack:
 
-- An additive change ships as a PATCH of the client group, at any time.
-- Before 1.0.0, a breaking change raises the MINOR. Each break is its own MINOR of the client group.
-- A break merges alone. The next release of the group carries it, and the next break waits for that release.
+- An additive change ships as a PATCH of its package, at any time.
+- Before 1.0.0, a breaking change raises the MINOR of its package, and of each package whose public API it changes. A break of `@procedures/client` raises the MINOR of each package that reaches it.
+- A break merges alone. The next release carries it, and the next break of the same package waits for that release.
 - One release before the break, a PATCH marks each export or behavior that the break moves or removes as `@deprecated`. The tag names the replacement.
 - A change of timing that moves no export is a break when a caller can see it. An example is a read that no longer waits for a write in flight. It has no `@deprecated` step, because no export moves. Its changeset quotes the contract text that stays true, and the count of known callers with the limit of that count.
 - The changeset of a break has the type `minor`. Its text gives the migration steps for each known consumer: the site and each app.
