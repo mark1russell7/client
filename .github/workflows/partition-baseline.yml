@@ -6,7 +6,7 @@ name: Partition baseline
 # each CPU model that has 5 jobs. A person starts bench/partition-candidates.ts with --freeze and commits the file.
 on:
   schedule:
-    - cron: "52 3 * * *"
+    - cron: "2 3 * * *"
   workflow_dispatch:
 
 permissions:
