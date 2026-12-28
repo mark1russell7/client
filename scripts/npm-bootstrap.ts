@@ -84,6 +84,11 @@ function packagesOf(group: string): PublicPackage[] {
   console.log(`Group ${group}: ${places.length} packages`);
   for (const [index, { name }] of places.entries()) console.log(`  ${index + 1}. ${name}`);
   const known = new Map([...publicPackages(), ...groupPackages()].map((pkg) => [pkg.name, pkg]));
+  const lost = places.filter(({ name }) => !known.has(name)).map(({ name }) => name);
+  if (lost.length > 0) {
+    console.error(`The group ${group} names packages that are not public and not held: ${lost.join(", ")}`);
+    process.exit(1);
+  }
   return places.flatMap(({ name }) => known.get(name) ?? []);
 }
 
