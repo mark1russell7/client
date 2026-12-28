@@ -3,74 +3,27 @@
  * that starts no program. No test sends a packet to another computer, and no test compares a time.
  */
 
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
-import { realClock } from "@mark1russell7/algebra/clock";
-import * as home from "@mark1russell7/netdiag";
-import { HISTORY_PROBE, PATH_REPORT } from "@mark1russell7/netdiag";
-import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import type { ToolHost, ToolOutput, ToolRaw } from "@mark1russell7/netdiag/tools";
-import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
+import type { ToolHost } from "@mark1russell7/netdiag/tools";
+import { context, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { createNetdiagModule, type NetdiagOptions } from "./module.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { createNetdiagModule } from "./module.js";
+import { call, fakeTools, GRANTS, listen as start, SERVER, type Step } from "../test/network.js";
 
-const SERVER = "127.0.0.1";
 /** An address of the documentation range: the grants of the tests do not have it. */
 const OUTSIDE = "192.0.2.7";
-const GRANTS = [{ kind: "range", cidr: "127.0.0.0/8", basis: "owned" }];
 
-interface Step {
-  readonly kind: "fact" | "problem";
-  readonly role: string;
-  readonly host: string;
-  readonly fact?: { readonly kind: string; readonly value: Record<string, unknown> };
-  readonly problem?: string;
-}
-
-const PING = [
-  `PING ${SERVER} (${SERVER}) 56(84) bytes of data.`,
-  `64 bytes from ${SERVER}: icmp_seq=1 ttl=64 time=0.045 ms`,
-  "",
-  `--- ${SERVER} ping statistics ---`,
-  "1 packets transmitted, 1 received, 0% packet loss, time 0ms",
-  "",
-].join("\n");
-
-/** This function gives a host of the tools that has only ping, and the commands that it got. */
-function fakeTools(): { readonly host: ToolHost; readonly commands: string[] } {
-  const commands: string[] = [];
-  const answer = (command: string, args: readonly string[]): ToolOutput => {
-    if (command !== "ping") return { exitCode: 127, stdout: "", stderr: "", error: `spawn ${command} ENOENT` };
-    return { exitCode: 0, stdout: args.includes("-V") ? "ping from iputils 20240117\n" : PING, stderr: "" };
-  };
-  return {
-    commands,
-    host: {
-      platform: "linux",
-      run: async (command, args) => {
-        commands.push([command, ...args].join(" "));
-        return answer(command, args);
-      },
-    },
-  };
-}
-
-const call = async <T>(options: NetdiagOptions, path: readonly string[], input: unknown): Promise<T> =>
-  (await outputValue(await invokePath(["netdiag", ...path], input, { registry: createRegistry(createNetdiagModule(options)) }), ["netdiag", ...path])) as T;
-
-let server: Server | undefined;
+let server: Awaited<ReturnType<typeof start>> | undefined;
 async function listen(): Promise<number> {
-  const started = createServer((_request, response) => response.end("shop"));
-  server = started;
-  await new Promise<void>((resolve) => started.listen(0, SERVER, resolve));
-  return (started.address() as AddressInfo).port;
+  server = await start();
+  return server.port;
 }
 async function close(): Promise<void> {
   const open = server;
   server = undefined;
-  if (open !== undefined) await new Promise((resolve) => open.close(resolve));
+  await open?.close();
 }
 afterEach(close);
 
@@ -126,63 +79,30 @@ describe("netdiag.tools.availability", () => {
     expect(await check(new AbortController().signal)).toEqual({ tools: [{ tool: "mtr", available: true, version: null, reason: null }] });
     await expect(check(AbortSignal.abort())).rejects.toThrow();
   });
-});
 
-describe("the telemetry of a visit", () => {
-  const capture = captureTelemetry();
-  let unregister: () => void = () => undefined;
-
-  beforeAll(() => {
+  it("starts the default tools with the command runner of the shell package, as a program and its arguments", async () => {
+    const capture = captureTelemetry();
     context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
-    unregister = capture.register();
-  });
-  afterAll(async () => {
-    unregister();
-    await capture.shutdown();
-    context.disable();
-  });
-  afterEach(() => capture.reset());
-
-  const probeSpans = async () => (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/netdiag");
-
-  it("gives a span for each probe, with no host and no address", async () => {
-    const { host } = fakeTools();
-    const port = await listen();
-    await call({ tools: host }, ["visitTarget"], { target: { host: SERVER, port }, grants: GRANTS, scheme: "http", pingCount: 1, wifi: false });
-    const spans = await probeSpans();
-    const byId = new Map(spans.map((span) => [span.attributes["netdiag.probe.id"], span]));
-    expect([...byId.values()].some((span) => span.kind === SpanKind.CLIENT)).toBe(true);
-    expect([...byId.values()].some((span) => span.kind === SpanKind.INTERNAL)).toBe(true);
-    expect(spans.length).toBeGreaterThanOrEqual(3);
-    expect(JSON.stringify(spans.map((span) => [span.name, span.attributes]))).not.toContain(SERVER);
-  });
-
-  it("starts the lookups of a host after mtr, each with a span", async () => {
-    const { host } = fakeTools();
-    const looked: string[] = [];
-    const hop = "127.0.0.9";
-    const read = { version: "1", summary: "A test.", layer: "ip" as const, kinds: [PATH_REPORT], peers: () => [], available: async () => ({ available: true as const }) };
-    const mtr = { ...read, id: "test.mtr", mode: "passive" as const, run: async () => ({}) as ToolRaw, parse: () => [{ kind: PATH_REPORT, subject: home.target(SERVER), value: { address: SERVER, outcome: "reached", cycles: 1, hops: [{ ttl: 1, address: hop, sent: 1, received: 1 }] } as never }] };
-    const lookup = (id: string) => ({ ...read, id, mode: "passive" as const, parse: () => [], run: async (input: { addresses: readonly string[] }) => (looked.push(`${id} ${input.addresses.join(",")}`), {} as never) });
-    const port = await listen();
-    const input = { target: { host: SERVER, port }, resolver: { address: SERVER }, grants: GRANTS, scheme: "http", pingCount: 0, mtrCycles: 1, wifi: false };
-    const { steps } = await call<{ steps: Step[] }>({ tools: host, clock: realClock, probes: { mtr, owner: lookup("test.owner"), origin: lookup("test.origin") } }, ["visitTarget"], input);
-    expect(steps.filter((step) => step.kind === "problem")).toEqual([]);
-    expect(looked).toEqual([`test.owner ${hop}`, `test.origin ${hop}`]);
-    expect((await probeSpans()).map((span) => span.name)).toEqual(expect.arrayContaining(["probe test.mtr", "probe test.owner", "probe test.origin"]));
-  });
-
-  it.each([
-    ["an error", new RangeError("no history"), "RangeError"],
-    ["a text", "no history", "_OTHER"],
-  ])("marks the span of a probe that throws %s, and gives the problem as a step", async (_name, thrown, type) => {
-    const { host } = fakeTools();
-    const broken = { ...HISTORY_PROBE, run: () => Promise.reject(thrown) };
-    const history = { checked: "2026-01-01T00:00:00.000Z", key: "k1", values: {} };
-    const port = await listen();
-    const { steps } = await call<{ steps: Step[] }>({ tools: host, probes: { history: broken } }, ["visitTarget"], { target: { host: SERVER, port, history }, grants: GRANTS, scheme: "http", pingCount: 0, wifi: false });
-    expect(steps.find((step) => step.kind === "problem")?.problem).toContain("no history");
-    const failed = (await probeSpans()).filter((span) => span.status.code === SpanStatusCode.ERROR);
-    expect(failed.map((span) => span.attributes["error.type"])).toEqual([type]);
+    const unregister = capture.register();
+    const path = process.env["PATH"];
+    // No tool is in this folder, so each start fails in the same way on each computer
+    process.env["PATH"] = import.meta.dirname;
+    try {
+      const { tools } = await call<{ tools: { tool: string; available: boolean }[] }>({}, ["tools", "availability"], { tools: ["mtr", "iperf3"] });
+      expect(tools).toMatchObject([
+        { tool: "mtr", available: false },
+        { tool: "iperf3", available: false },
+      ]);
+      const commands = (await capture.spans()).filter((span) => span.instrumentationScope.name === "@procedures/shell");
+      expect(commands.map((span) => [span.attributes["process.executable.name"], span.attributes["error.type"], span.status.code])).toEqual([
+        ["mtr", "ENOENT", SpanStatusCode.ERROR],
+        ["iperf3", "ENOENT", SpanStatusCode.ERROR],
+      ]);
+    } finally {
+      process.env["PATH"] = path;
+      unregister();
+      await capture.shutdown();
+      context.disable();
+    }
   });
 });

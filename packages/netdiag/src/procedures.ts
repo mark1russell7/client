@@ -7,7 +7,7 @@
  */
 
 import { realClock, type Clock } from "@mark1russell7/algebra/clock";
-import { DNS_PROBE, HISTORY_PROBE, httpProbe, linkProbe, MTU_SEARCHES, STANDARD_ACTIONS, STANDARD_CATALOG_SPEC, STANDARD_POLICY, visitTarget, type Fact, type Probe, type VisitInput, type VisitProbes, type VisitStep } from "@mark1russell7/netdiag";
+import { DNS_PROBE, HISTORY_PROBE, httpProbe, linkProbe, MTU_SEARCHES, STANDARD_ACTIONS, STANDARD_CATALOG_SPEC, STANDARD_POLICY, visitTarget, type Fact, type VisitInput, type VisitProbes, type VisitStep } from "@mark1russell7/netdiag";
 import {
   captureAvailability,
   commandHost,
@@ -24,13 +24,10 @@ import {
   wifiProbe,
   type ToolHost,
 } from "@mark1russell7/netdiag/tools";
-import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { createProcedure, type AnyProcedure, type Effects } from "@procedures/client";
 import { runCommand } from "@procedures/shell/command";
 import * as z from "zod";
-
-/** The name of the package in its spans. */
-const NAME = "@procedures/netdiag";
+import { NETDIAG_VISIT_ATTRIBUTES, observed, observedProbe } from "./telemetry.js";
 
 /** The settings of the host for the hand-written procedures. */
 export interface NetdiagOptions {
@@ -150,48 +147,20 @@ const StandardOutputSchema = z.object({
   policy: z.looseObject({}).describe("The costs of a wrong step. Give it as the input policy of netdiag.chooseAction."),
 });
 
-/**
- * This function gives the probe with a span for each run, below the span of the call. The span has the id and the
- * layer of the probe. It has no host and no address, because they are inputs of the caller.
- */
-function traced<I, R>(probe: Probe<I, R>): Probe<I, R> {
-  return {
-    ...probe,
-    peers: (input) => probe.peers(input),
-    available: (context) => probe.available(context),
-    parse: (raw, input) => probe.parse(raw, input),
-    run: (input, context) =>
-      trace.getTracer(NAME).startActiveSpan(
-        `probe ${probe.id}`,
-        { kind: probe.mode === "active" ? SpanKind.CLIENT : SpanKind.INTERNAL, attributes: { "netdiag.probe.id": probe.id, "netdiag.probe.version": probe.version, "netdiag.probe.layer": probe.layer, "netdiag.probe.mode": probe.mode } },
-        async (span) => {
-          try {
-            return await probe.run(input, context);
-          } catch (error) {
-            span.setAttribute("error.type", error instanceof Error ? error.name : "_OTHER");
-            span.setStatus({ code: SpanStatusCode.ERROR });
-            throw error;
-          } finally {
-            span.end();
-          }
-        },
-      ),
-  };
-}
-
-/** This function gives the probes of a visit, each with its spans. A probe of the host replaces the probe of the home. */
+/** This function gives the probes of a visit, each with its telemetry. A probe of the host replaces the probe of the home. */
 function probesOf(tools: ToolHost, given: Partial<VisitProbes>): Partial<VisitProbes> {
   return {
-    link: traced(given.link ?? linkProbe()),
-    wifi: traced(given.wifi ?? wifiProbe(tools)),
-    dns: traced(given.dns ?? DNS_PROBE),
-    ping: traced(given.ping ?? pingProbe(tools)),
-    mtr: traced(given.mtr ?? mtrProbe(tools)),
-    mtu: traced(given.mtu ?? mtuProbe(tools)),
-    http: traced(given.http ?? httpProbe()),
-    history: traced(given.history ?? HISTORY_PROBE),
-    ...(given.owner === undefined ? {} : { owner: traced(given.owner) }),
-    ...(given.origin === undefined ? {} : { origin: traced(given.origin) }),
+    link: observedProbe(given.link ?? linkProbe()),
+    wifi: observedProbe(given.wifi ?? wifiProbe(tools)),
+    dns: observedProbe(given.dns ?? DNS_PROBE),
+    ping: observedProbe(given.ping ?? pingProbe(tools)),
+    mtr: observedProbe(given.mtr ?? mtrProbe(tools)),
+    mtu: observedProbe(given.mtu ?? mtuProbe(tools)),
+    http: observedProbe(given.http ?? httpProbe()),
+    history: observedProbe(given.history ?? HISTORY_PROBE),
+    ...(given.owner === undefined ? {} : { owner: observedProbe(given.owner) }),
+    ...(given.origin === undefined ? {} : { origin: observedProbe(given.origin) }),
+    ...(given.transparency === undefined ? {} : { transparency: observedProbe(given.transparency) }),
   };
 }
 
@@ -215,13 +184,17 @@ export function createNetdiagProcedures(options: NetdiagOptions = {}): readonly 
       output: "json",
       effects: VISIT_EFFECTS,
     })
-    .handler(async ({ target, references, gateway, resolver, grants, mtu, ...settings }: z.infer<typeof VisitInputSchema>, ctx): Promise<z.infer<typeof VisitOutputSchema>> => {
-      const input: VisitInput = { target, references, gateway, resolver, grants };
-      const steps: z.infer<typeof VisitOutputSchema>["steps"] = [];
-      const run = visitTarget(input, { ...settings, mtu: mtu as "auto" | "always" | "never", clock, tools, probes: probesOf(tools, options.probes ?? {}), signal: ctx.signal, wall: new Date().toISOString() });
-      for await (const step of run) steps.push(stepOf(step));
-      return { steps };
-    })
+    .handler(({ target, references, gateway, resolver, grants, mtu, ...settings }: z.infer<typeof VisitInputSchema>, ctx): Promise<z.infer<typeof VisitOutputSchema>> =>
+      observed("netdiag.visitTarget", async (note) => {
+        const input: VisitInput = { target, references, gateway, resolver, grants };
+        const steps: z.infer<typeof VisitOutputSchema>["steps"] = [];
+        const run = visitTarget(input, { ...settings, mtu: mtu as "auto" | "always" | "never", clock, tools, probes: probesOf(tools, options.probes ?? {}), signal: ctx.signal, wall: new Date().toISOString() });
+        for await (const step of run) steps.push(stepOf(step));
+        const facts = steps.filter(({ kind }) => kind === "fact").length;
+        note({ [NETDIAG_VISIT_ATTRIBUTES.facts]: facts, [NETDIAG_VISIT_ATTRIBUTES.problems]: steps.length - facts });
+        return { steps };
+      }),
+    )
     .build();
 
   const availabilityProcedure: AnyProcedure = createProcedure()
@@ -229,15 +202,17 @@ export function createNetdiagProcedures(options: NetdiagOptions = {}): readonly 
     .input(AvailabilityInputSchema)
     .output(AvailabilityOutputSchema)
     .meta({ description: "Tell which outside tools of the probes start on this computer, and the reason for each one that does not", output: "json", effects: TOOLS_EFFECTS })
-    .handler(async ({ tools: names }: z.infer<typeof AvailabilityInputSchema>, ctx): Promise<z.infer<typeof AvailabilityOutputSchema>> => {
-      const context = { clock, signal: ctx.signal ?? new AbortController().signal };
-      const found = [];
-      for (const tool of names) {
-        const answer = await TOOLS[tool](tools, context);
-        found.push({ tool, available: answer.available, version: answer.available ? (answer.version ?? null) : null, reason: answer.available ? null : answer.reason });
-      }
-      return { tools: found };
-    })
+    .handler(({ tools: names }: z.infer<typeof AvailabilityInputSchema>, ctx): Promise<z.infer<typeof AvailabilityOutputSchema>> =>
+      observed("netdiag.tools.availability", async () => {
+        const context = { clock, signal: ctx.signal ?? new AbortController().signal };
+        const found = [];
+        for (const tool of names) {
+          const answer = await TOOLS[tool](tools, context);
+          found.push({ tool, available: answer.available, version: answer.available ? (answer.version ?? null) : null, reason: answer.available ? null : answer.reason });
+        }
+        return { tools: found };
+      }),
+    )
     .build();
 
   const standardProcedure: AnyProcedure = createProcedure()
