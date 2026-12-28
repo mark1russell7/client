@@ -51,6 +51,11 @@ const options: ConstructorParameters<typeof Stryker>[0] = {
   //   41266207445 (11-01) 88.15, 41366212710 (11-02) 88.41.
   // The last 5 runs (10-28 to 11-02): 88.36, 88.36, 88.41, 88.15, 88.41. The worst is 88.15, the
   // spread is 88.41 - 88.15 = 0.26, and 88.15 - 0.26 = 87.89, so 87.8. Before: 87 (O85), 88.
+  // The scheduled run 51492048993 (2026-12-24) had 87.35, below this floor, with 246 surviving mutants. The last 5 runs:
+  //   51492048993 (12-24) 87.35, 51709883279 (12-25) 88.87, 51884194252 (12-26) 88.70,
+  //   52044757871 (12-27) 88.70, 52210136220 (12-28) 88.70.
+  // The rule gives 87.35 - 1.52 = 85.8 for them. The repair is not that lower floor: new tests, and less code that no call
+  // reaches, leave 48 of the 220 survivors of 12-28. The floor stays until 5 scheduled runs with them give a new one.
   thresholds: { high: 80, low: 60, break: 87.8 },
   timeoutMS: 30_000,
   concurrency: 4,
