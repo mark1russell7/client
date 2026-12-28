@@ -149,6 +149,11 @@
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
       "gate": 68
     },
+    "netdiag": {
+      "dir": "packages/netdiag",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/manifest.ts", "!src/manifests/**"],
+      "gate": 71
+    },
     "copilot": {
       "dir": "packages/copilot",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],
