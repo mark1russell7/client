@@ -58,12 +58,12 @@ Always make a version commit with `pnpm version:packages`. It adds three changes
 `node scripts/check-packages.ts` examines the packages as a user gets them from npm. Start `pnpm build` first. The script first checks the held packages. For each public package, the script does these steps:
 
 1. It packs the package with pnpm. pnpm writes the versions of the `workspace:*` dependencies.
-2. It reads the packed `package.json`. A `workspace:` or git specifier is an error. The metadata, `LICENSE` and `README.md` must be in the tarball.
+2. It reads the packed `package.json`. A `workspace:` or git specifier is an error. The metadata, `LICENSE`, `README.md` and each built file that `package.json` names must be in the tarball. A test file or a local path in a source map is an error for a held package, and a warning for a released one.
 3. It examines the tarball with `publint --strict`, and with `attw` and its ESM-only profile.
 4. It installs all the tarballs into an empty project.
 5. It imports each package root, runs a program with the client, and starts each bin with `--help`. It also fails when the app has two copies of a package.
 
-A held package gets steps 1 to 3 only.
+A held package that is private gets steps 1 to 3 only. A held package that is open for its first publish gets all the steps.
 
 The option `--allow-git-deps` accepts the `github:` dependencies of the general packages. CI uses it until the general packages are on npm. The release workflow does not use it, because npm 12 does not install git dependencies by default.
 
@@ -105,7 +105,7 @@ To publish without the approval step, publish directly. Start this command in a 
 node scripts/npm-bootstrap.ts --publish
 ```
 
-npm limits the number of new packages of one account. Then each new package fails with HTTP 429 ("rate limited exceeded"), for the staged and the direct publish. On 2026-10-12, this occurred after 25 new packages. Wait for the limit to reset, or ask npm support for a higher limit.
+npm limits the number of new packages of one account. Then each new package fails with HTTP 429 ("rate limited exceeded"), for the staged and the direct publish. On 2026-10-12, this occurred after 25 new packages. Wait for the limit to reset, or ask npm support for a higher limit. "The sitting of a first publish" tells the steps for a group of packages.
 
 ### 3. Approve the staged versions
 
@@ -242,7 +242,7 @@ A version from the computer has no provenance statement.
 5. Before its first release, publish it from a terminal with `node scripts/npm-bootstrap.ts --publish --only <name>`. npm shows the new package some minutes later. Then connect it with `--trust --only <name>`.
 6. Start the next release soon. Since 2026-10-02, npm deletes a new trusted publisher that has no successful publish in 48 hours.
 
-If the first publish is not possible soon, hold the package before you merge it.
+If the first publish is not possible soon, hold the package before you merge it. Refer to "Hold a package".
 
 ## The held packages
 
@@ -251,23 +251,83 @@ Only the owner can do the first publish of a package. A public package that npm 
 - `.changeset/held-packages.json` names each held package, the day of the hold and the reason.
 - The reason `first-publish`: npm does not have the package.
 - The reason `needs-held`: a dependency of the package is held, so npm cannot install a new version of it. Its old versions stay on npm.
-- A held package has `"private": true` in its `package.json`. Changesets still gives it a version and a change log for each change.
-- A held package has no report of its public API, because `api-report` reads only public packages.
+- The list decides what a release leaves out. `scripts/publish-ci.ts` skips each package that it names.
+- A held package has `"private": true` in its `package.json`, so npm refuses it from any computer. Only a package whose group is open for the first publish has no `private`.
+- Changesets still gives a held package a version and a change log for each change.
+- A private package has no report of its public API, because `api-report` reads only public packages.
 
-`node scripts/check-held-packages.ts` fails when a published package needs a held one, or when the list and a `package.json` do not agree. With `--npm`, it also fails when npm does not have a public package. The package check does both parts in CI and in the release workflow.
+`node scripts/check-held-packages.ts` fails when a published package needs a held one, or when the list and a `package.json` do not agree. It also fails when a package that waits for its first publish has no place in the order. With `--npm`, it also fails when npm does not have a released package. The package check does both parts in CI and in the release workflow.
+
+### The order of the first publishes
+
+`.changeset/first-publish-order.json` has the held packages in groups. One group is one sitting of the owner. Each place has its reason, and a package comes after each package that it needs. A group has 22 packages or fewer, because npm refuses new packages after approximately 25 in 24 hours.
+
+```sh
+node scripts/first-publish.ts             # Prints each group, its packages and their states
+node scripts/first-publish.ts --open 2    # Makes the group 2 ready for its sitting
+```
+
+npm refuses a package with `"private": true`, also in the sitting. So a group is opened in a pull request before its sitting:
+
+1. Start `node scripts/first-publish.ts --open <group>`. It removes `private` and writes the `workspace:^` ranges.
+2. Start the commands that it prints, and add an empty changeset (`pnpm changeset --empty`).
+3. Merge the pull request.
+
+The list of the held packages still names an open package, so no release publishes it. `scripts/first-publish.test.ts` starts the release plan over the real files and shows it. The package check packs, installs and imports an open package as a public one.
+
+### The sitting of a first publish
+
+Do a sitting soon after a release. Then npm has each version that the packages need. Start these lines in a terminal, in a clean clone:
+
+```sh
+git switch main && git pull --ff-only
+pnpm install --frozen-lockfile && pnpm build
+npm login
+node scripts/npm-bootstrap.ts --group 1 --publish --dry-run
+node scripts/npm-bootstrap.ts --group 1 --publish
+node scripts/npm-bootstrap.ts --group 1 --trust
+node scripts/first-publish.ts --release 1
+```
+
+What each line prints:
+
+1. **The dry run** sends nothing. It prints `Group 1: 22 packages`, the 22 names, and `Each package is open, and npm has each dependency.` Then it prints `would publish <name>@<version>` for each package, between the notices of npm. The last line is `22 would be published, 0 on npm already, 0 wait for --approve, 0 failed.`
+2. **The publish** asks for the 2FA in the browser. It prints `published <name>@<version>` for each package. The end is `22 published, 0 on npm already, 0 wait for --approve, 0 failed.` and the next command.
+3. **The trust** prints `npm trust github <name> --file release.yml --repo mark1russell7/client --allow-publish --yes` for each package, and npm asks for the 2FA. The end is `Each package trusts the release workflow.` A line `wait  <name>: not on npm yet` tells that npm does not show the package yet. Start the same line again after 10 minutes.
+4. **The release step** prints `back  <name>` for each package that npm has. It takes them off the list of the held packages, and it writes the day into the order. It also writes a changeset with a PATCH for each package.
+
+When `The group 1 is not ready. Nothing was published.` comes, correct each line below it. The usual cause is a dependency whose new version waits for a release.
+
+**The next release must come in 48 hours.** npm deletes a new trusted publisher that has no successful publish in 48 hours. A publish from the workflow needs a new version, so the changeset of line 4 is necessary:
+
+1. Commit the files of line 4 on a branch, and merge the pull request.
+2. Start `gh workflow run release.yml --repo mark1russell7/client`. It opens the pull request "Version the packages".
+3. Merge that pull request. The run of the merge publishes each package of the group with OIDC.
+4. Start `node scripts/npm-bootstrap.ts --group 1 --lock`. The packages then refuse tokens.
+
+If the 48 hours went by, start the line with `--trust` again, and then the release.
+
+**When npm gives HTTP 429,** the publish stops. It prints `npm refused it with HTTP 429, the limit of new packages of the account`, and the time of the next try. npm can show the 429 as a wrong 2FA code (EOTP). The packages before that line are on npm. Do these steps:
+
+1. Do not try again on the same day. Each try asks for the 2FA, and npm refuses it.
+2. Start the lines with `--trust` and `--release 1` for the packages that are on npm. The two lines skip the others.
+3. After the printed time, start the lines with `--publish`, `--trust` and `--release 1` again. Each line skips the packages that are ready.
+
+The second sitting is the same with the group 2, a day or more after the first one. Open the group 2 first.
 
 ### Hold a package
 
 1. Add `"private": true` to its `package.json`, and add its name to `.changeset/held-packages.json`.
-2. Start `node scripts/check-held-packages.ts --npm`. Hold each published package that it names, with the reason `needs-held`.
-3. Remove `test/api/public-api.txt` of each held package.
+2. A new package has the reason `first-publish`. Give it a place in `.changeset/first-publish-order.json`, with its reason, after each package that it needs. Start a new group when the last group has 22 packages. If the group is open, do not add `private`.
+3. Start `node scripts/check-held-packages.ts --npm`. Hold each published package that it names, with the reason `needs-held`.
+4. Remove `test/api/public-api.txt` of each held package.
 
-### Bring a package back
+### Bring one package back
 
-The first publish comes before the merge. Until npm has the package, the package check of the pull request fails.
+For a group, "The sitting of a first publish" has the lines. These steps are for one package that cannot wait for its group. Here the first publish comes before the merge. Until npm has the package, the package check of the pull request fails.
 
 1. Make a branch from `main`. Bring back the held dependencies of the package first, or in the same branch.
-2. Remove `"private": true` from its `package.json`, and remove its name from `.changeset/held-packages.json`. Change each `workspace:*` of its `dependencies` to `workspace:^`.
+2. Remove `"private": true` from its `package.json`, and remove its name from `.changeset/held-packages.json`. Write the day into its place of the order as `"published": "YYYY-MM-DD"`. Change each `workspace:*` of its `dependencies` to `workspace:^`.
 3. Start `node scripts/check-held-packages.ts`. It names each package that also can come back, and each dependency that is still held.
 4. Start `pnpm install` and `pnpm build`. Then start `pnpm exec api-report update packages/<folder>`, and commit the report.
 5. Give the package a changeset, and open the pull request.
