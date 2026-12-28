@@ -1,6 +1,6 @@
 # The numbers of the document store (CLI-96)
 
-Status: the record of a design from November 2026, with three runs of the arm of a burst on a warm pool. The store has form A as the option `sequence: "partition"`. The option `writesInFlight` bounds the writes in progress of each client. "Today" on this page is the store before those options. The stated limit stays 200 writes a second on one collection until a gate holds a higher rate.
+Status: the record of a design from November 2026, with three runs of the arm of a burst on a warm pool. The store has form A as the option `sequence: "partition"`. The option `writesInFlight` bounds the writes in progress of each client. The method `moveToPartitionSequence()` moves a stopped collection to form A. "Today" on this page is the store before those options. The stated limit stays 200 writes a second on one collection until a gate holds a higher rate.
 
 Each rate on this page comes from a runner with 4 cores, with MongoDB on the same runner. No rate is a limit of a larger machine.
 
@@ -45,7 +45,7 @@ A form that removes the queue must replace two things:
 | --- | --- | --- | --- |
 | Number | One counter document for each partition, in the transaction | One counter document, in its own step, with a list of pending numbers | A stamp from the cluster, or the token of a change stream |
 | Serial point between partitions | None | The counter document, for one step | None |
-| Round trips of one write | As today | 2 more | As today for a stamp, plus a stream for a token |
+| Commands of one write | 4, as today | 4, with 1 more step on the shared document and no commit | 4 for a stamp, 3 for a token plus a stream |
 | A stalled writer holds back | Its own partition | All partitions, up to the write lease of 60 s | The stamp does not wait for it, so the stamp breaks the rule |
 | Writes of one batch | One transaction | Not one transaction | One transaction |
 | What replaces the queue | The queue stays, for each partition | A step on one document does not conflict, so no queue is necessary | Not applicable |
@@ -63,7 +63,7 @@ A partition with many writes stays limited. Its counter is one document, as the 
 
 ### Form B
 
-The store has this path already, for a host with no transactions. It removes the hold on the counter, and it keeps one document that all tenants write. A write takes two more round trips, and each read of the watermark reads the list of pending numbers.
+The store has this path already, for a host with no transactions. It removes the hold on the counter, and it keeps one document that all tenants write. A write takes two steps on that document in place of one, and it has no commit. So it has 4 commands, as today. Each read of the watermark reads the list of pending numbers.
 
 A stalled writer stops the watermark of each tenant of the collection until its lease ends. Today a writer holds other writers for the time of one transaction. So form B makes the worst case of one tenant a cost for all tenants.
 
@@ -113,6 +113,30 @@ This form also has these faults:
 A stamp comes before the commit. A write with an older stamp can end after a reader passed that stamp, and the reader then misses it. The test shows this in fixed steps.
 
 The token of a change stream follows the order of the commits, so it holds the rule. But it changes the version for each caller, it needs a stream on the server, and it lasts only as long as the oplog window.
+
+### The cost, the order and a crash
+
+The test `write-cost.test.ts` counts the commands of one write on the paths of the store. Form B uses the path of a host with no transactions. The counts of form C come from its steps, and no test counts them.
+
+| | Today | A: a counter for each partition | B: a counter outside the transaction | C: the cluster time |
+| --- | --- | --- | --- | --- |
+| Commands of one write | 4: a find, the counter, the write, the commit | 4: the same commands on the counter of the partition | 4: a find, the counter, the write, the release of the number | A stamp has 4: a find, the read of the time, the write, the commit. A token has 3, plus one open stream for each server process |
+| Steps on a document that all tenants share | 1, until the commit | 0 | 2, each for one command | 0 |
+| Order between two writes of one collection | The order of the commits | The order of the commits inside a partition. No order across partitions | The order of the numbers. The version of a reader stops below the lowest pending number | A stamp has the order of the starts, not of the commits. A token has the order of the commits |
+| Order of two writes of one id | Kept | Kept | Not kept without the rule for each id. That rule works inside one process only | Not kept with no queue. Two writes conflict, and the one that tries again ends last |
+| A crash before the write | Nothing stays | Nothing stays | A pending number stays. It holds the version of the readers of all tenants until its lease of 60 s ends | Nothing stays |
+| A crash inside the write | The server aborts the open transaction. Until then the counter is held for all tenants | The server aborts the open transaction. Until then the counter is held for one partition | A batch can stay in part, and the pending number stays for its lease | The server aborts the open transaction. Until then only its own documents are held |
+| A crash after the write and before the reply | The write is complete, with its number | The same | The write is complete, and its number stays pending for its lease | The write is complete |
+
+The server ends an open transaction at the latest after `transactionLifetimeLimitSeconds`. The MongoDB manual gives a default of 60 s. No run of this page measures that time.
+
+A new collection starts with form A and has no move. All its stores have the option, because a store with the other sequence refuses it. The table below gives the release of each form for a collection with data. The column of form C is a design, and no run tests it:
+
+| | A: a counter for each partition | B: a counter outside the transaction | C: the cluster time |
+| --- | --- | --- | --- |
+| Rolling release | It loses reads with no sign: 21,421 of 30,135 for an old reader. So the design refuses it | It lost 0 of 18,020 with a new reader and 0 of 18,690 with an old reader | A version has a new type, so an old process cannot read it. No rolling release |
+| First move of a live collection | All processes stop. One call of `moveToPartitionSequence()` changes the counter in one step, and each partition gets a new epoch | No move. The numbers go on in the same document | All processes stop, and each reader takes a full read |
+| A process that stayed behind | A clear error at its next read or write | It works, because the numbers are the same | A version that it cannot read |
 
 ## The readings
 
@@ -238,7 +262,7 @@ The control lost writes, so the test can find a loss. A count of 0 is a result f
 **Form A, with an option of the store, on by choice for each collection.** The default stays one counter for each collection.
 
 - A collection that has no writes starts with a counter for each partition. It has no old reader, so its release has no step that can lose a read.
-- A store with the option refuses a collection with numbers on its counter of the collection. It gives a clear error. A move of a live collection is a stated step with all processes stopped. That step has its own item (CLI-104), with its own test and the date 2026-11-19.
+- A store with the option refuses a collection with numbers on its counter of the collection. It gives a clear error. A move of a live collection is a stated step with all processes stopped: `moveToPartitionSequence()`, with its tests in `sequence-move.test.ts`.
 - The plan below for a rolling move is not in this proposal. Its guard cannot protect an old reader: the run lost 21,421 writes in 30,135 replies with no sign.
 
 The reasons:
@@ -256,7 +280,58 @@ What it does not give:
 - A first load does not hold on each child. Form A holds 85 of 90 children on a warm pool and 29 of 36 on a cold pool. The missed children have no single cause yet. A host gets the warm figure only with `minPoolSize`, and the changeset of form A says this too.
 - No form holds 2,000 writes a second on these runners, the rate of the rung of 100,000 tenants.
 
+**The decision after the comparison: form A stays.** It has the 4 commands of today and no step on a shared document. It keeps the order of one id, and a crash holds one partition only. Form B has the better release, but it has two costs that a bound does not remove. A crash holds the version of the readers of all tenants for up to 60 s, and the one document sets the rate. Form C with a stamp breaks the rule. Form C with a token changes the version for each caller, and it holds only inside the oplog window.
+
+The release plan of form A is the stopped move. No plan of this page has a rolling release that can lose reads.
+
 **Overload.** All forms need a stated limit. A queue of a partition with no limit waits in memory, and a caller sees a long wait with no error. A write past a limit of waiting writes gets a clear error at once. The limit comes from an arm with a prediction first. A new error is a change that a caller can see, so it ships as its own MINOR. This part joins the design of the overload of change events (CLI-102).
+
+## The gate row
+
+The gate row holds two things for form A at 2 to 16 writes in flight:
+
+1. No transaction of the arm `partition` aborts.
+2. The arm `partition` completes the same share of its plan as the control of the same job. The limit is the noise floor of the control, which is 3 standard deviations over its children.
+
+The control writes the same load over 100 collections. The two arms share the runner, so this read gives an outcome on each CPU model. The rule is in `bench/partition-pairs.ts`. The frozen limits of the p99 in `bench/partition-limits.ts` stay beside it.
+
+### The sweep of the bound
+
+Ten runs changed the bound with 2 processes. The arm `partition` had 0 aborts at each bound from 1 to 16. All of the rates and times are medians:
+
+| Writes in flight | Aborts at `400-p2` | p99 at `400-p2`, median and worst | Aborts at `4000-p2` | `4000-p2`, partition and control | Partition to control | Runs |
+| ---:| ---:| --- | ---:| --- | ---:| --- |
+| 1 | 0 | 187.5 ms, 1,068.3 ms, fail | Not run | Not run | Not run | [42425214830](https://github.com/mark1russell7/client/actions/runs/42425214830) |
+| 2 | 0 | 8 ms, 13.9 ms | 0 | 966 w/s, 978 w/s | 0.988 | [42425233156](https://github.com/mark1russell7/client/actions/runs/42425233156), [42427971112](https://github.com/mark1russell7/client/actions/runs/42427971112) |
+| 4 | 0 | 15.3 ms, 502.7 ms | 0 | 1,147 w/s, 1,164 w/s | 0.985 | [42425251862](https://github.com/mark1russell7/client/actions/runs/42425251862), [42427992243](https://github.com/mark1russell7/client/actions/runs/42427992243) |
+| 8, the default | 0 | 10.5 ms, 225.4 ms | 0 | 1,266 w/s, 1,270 w/s | 0.997 | [42425271168](https://github.com/mark1russell7/client/actions/runs/42425271168), [42428012788](https://github.com/mark1russell7/client/actions/runs/42428012788) |
+| 16 | 0 | 8.7 ms, 20.9 ms | 0 | 1,288 w/s, 1,286 w/s | 1.002 | [42425318114](https://github.com/mark1russell7/client/actions/runs/42425318114), [42428031142](https://github.com/mark1russell7/client/actions/runs/42428031142) |
+| No bound | Not run | Not run | 857.5 | 639 w/s, 917 w/s | 0.697 | [42428048767](https://github.com/mark1russell7/client/actions/runs/42428048767) |
+
+The case `4000-p2` offers more than the runner can do, so its rates are the ceiling of the runner. At 2 to 16 writes in flight, form A is at most 1.5 % below the control. These runs came before the rule of the pair. So no noise floor was read for them, and this table gives no verdict on the 1.5 %.
+
+### The runs of the gate row
+
+Six runs read the gate row at the default bound, with 5 jobs of 3 rounds in each run. The arm `partition` had 0 aborts in all six runs, and each run gave a provisional pass:
+
+| Case | Runs | p99, median of each run |
+| --- | --- | --- |
+| `200-p2` | [43801712241](https://github.com/mark1russell7/client/actions/runs/43801712241), [43807855621](https://github.com/mark1russell7/client/actions/runs/43807855621), [43835758884](https://github.com/mark1russell7/client/actions/runs/43835758884) | 5.2 ms, 6 ms, 5.5 ms |
+| `200-p4` | [43804440102](https://github.com/mark1russell7/client/actions/runs/43804440102), [43815609910](https://github.com/mark1russell7/client/actions/runs/43815609910), [44166357934](https://github.com/mark1russell7/client/actions/runs/44166357934) | 6.4 ms, 6.3 ms, 244.9 ms |
+
+In the last run the control fails its own reading, so that run shows a slow runner. On EPYC 9V74, 7 of 9 jobs had a p99 of 141.8 ms to 435.6 ms. The other 2 jobs of that model had 4.1 ms and 5.5 ms. No run gives the cause.
+
+A limit of the p99 needs 5 jobs on one CPU model. The case `200-p2` has two such models, and the case `200-p4` has none. So the tree has no file `bench/partition-limits.json` yet. Without that file, the gate says "no read", and it does not say "block".
+
+### The prediction for the next runs
+
+The next runs read `200-p2` at 2 and 16 writes in flight, and both cases at the default bound:
+
+- **Aborts:** 0 at each bound. One abort proves this wrong.
+- **Share of the plan:** the arm `partition` is at most 0.005 below the control. A difference of more than the noise floor proves this wrong, and the gate then blocks.
+- **Noise floor:** at most 0.02 on a runner where the control passes. A floor over 0.05 gives no read, so the pair then decides nothing on that runner.
+
+The patch `notes/partition-gate-bounds.patch` adds the jobs of the two bounds to the gate row. It also adds a nightly run that grows the records of the limits.
 
 ## The rolling move of a live collection, not proposed
 

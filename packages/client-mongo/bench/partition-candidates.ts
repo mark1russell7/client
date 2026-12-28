@@ -38,7 +38,7 @@ writeFileSync(values.out, `${JSON.stringify({ measure: PARTITION_MEASURE, rule: 
 for (const fault of faults) console.log(`no read: ${fault}`);
 for (const candidate of candidates) {
   const limit = candidate.limit === null ? candidate.status : `${candidate.limit.toFixed(3)} ms (mean ${candidate.mean?.toFixed(3)}, sd ${candidate.sd?.toFixed(3)})`;
-  console.log(`${candidate.case} on ${candidate.model}: ${candidate.values.length} jobs, ${limit}`);
+  console.log(`${candidate.case} on ${candidate.model}: ${candidate.values.length} jobs, ${limit}, p99 ${candidate.values.join(", ")} ms`);
 }
 for (const change of changes?.changes ?? []) console.log(`${change.case} on ${change.model}: ${change.kind} (${change.from ?? "none"} to ${change.to ?? "none"})`);
 
