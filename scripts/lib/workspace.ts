@@ -144,3 +144,29 @@ export function changelogSection(dir: string, version: string): string {
   const end = lines.findIndex((line, index) => index > start && line.startsWith("## "));
   return lines.slice(start + 1, end === -1 ? undefined : end).join("\n").trim();
 }
+
+/**
+ * This function gives the copies of each package in an installed app: the names, each with the versions of its
+ * copies. It reads each real folder in `node_modules` and in the store `.pnpm`. A link is not a copy.
+ */
+export function installedCopies(app: string): Map<string, string[]> {
+  const copies = new Map<string, string[]>();
+  const read = (modules: string): void => {
+    if (!existsSync(modules)) return;
+    for (const entry of readdirSync(modules, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const path = join(modules, entry.name);
+      if (entry.name === ".pnpm") {
+        for (const one of readdirSync(path)) read(join(path, one, "node_modules"));
+      } else if (entry.name.startsWith("@")) {
+        read(path);
+      } else if (existsSync(join(path, "package.json"))) {
+        const { name, version } = JSON.parse(readFileSync(join(path, "package.json"), "utf8")) as Manifest;
+        if (name !== undefined && version !== undefined) copies.set(name, [...(copies.get(name) ?? []), version].sort());
+        read(join(path, "node_modules"));
+      }
+    }
+  };
+  read(join(app, "node_modules"));
+  return copies;
+}
