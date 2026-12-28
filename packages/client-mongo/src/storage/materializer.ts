@@ -63,8 +63,10 @@ import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
 import { BSON, ObjectId, type AnyBulkWriteOperation, type ChangeStream, type ClientSession, type Collection, type Db, type Document } from "mongodb";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { collectionChangeTopic, ms, optionalMs, realClock, writeLog, type Cancel, type Clock, type CollectionChangeEvent, type Duration, type LogFields, type Logger } from "@procedures/client";
+import { errorTypeOf } from "@procedures/client/observed";
 import { DEFAULT_STORED_FORM, DOCUMENT_STORAGE_FIELDS, MongoDocumentStorage, TOMBSTONE_FIELD, storageWriteTarget, type StorageWriteTarget, type StoredForm } from "./document-storage.js";
-import { PassSlots } from "./pass-slots.js";
+import { PassSlots, type NextView } from "./pass-slots.js";
+import { observePass, type ObservedPass } from "./pass-telemetry.js";
 import { scopePipeline } from "./pipeline-scope.js";
 import { poolShare } from "./pool-share.js";
 import type { StorageHintPublisher } from "./storage-hints.js";
@@ -517,6 +519,8 @@ export class ViewMaterializer {
   private readonly sources = new Map<string, SourceWatch>();
   /** The collections that changed since the last pass, for each partition. */
   private readonly dirty = new Map<string, Set<string>>();
+  /** The time of the first change of each partition in `dirty`: the start of the delay of its pass. */
+  private readonly dirtySince = new Map<string, number>();
   private readonly timers = new Map<string, Cancel>();
   /** The time of the last change of each partition with a timer: the end of the wait of the pass. */
   private readonly lastChange = new Map<string, number>();
@@ -676,7 +680,7 @@ export class ViewMaterializer {
     this.started = false;
     this.intake = true;
     this.db = await this.options.db();
-    this.passes = new PassSlots(passLimit(this.db));
+    this.passes = new PassSlots(passLimit(this.db), this.clock);
     // The stream of the views opens before the read of the views: a change between the two reaches both (roadmap O63)
     await this.watchViews();
     const count = await this.resync();
@@ -692,6 +696,7 @@ export class ViewMaterializer {
     this.timers.clear();
     this.lastChange.clear();
     this.dirty.clear();
+    this.dirtySince.clear();
   }
 
   /**
@@ -1139,7 +1144,10 @@ export class ViewMaterializer {
   private schedule(partition: string, collection: string): void {
     if (this.stopped || !this.intake) return;
     let dirty = this.dirty.get(partition);
-    if (!dirty) this.dirty.set(partition, (dirty = new Set()));
+    if (!dirty) {
+      this.dirty.set(partition, (dirty = new Set()));
+      this.dirtySince.set(partition, this.clock.now());
+    }
     dirty.add(collection);
     this.lastChange.set(partition, this.clock.now());
     if (!this.timers.has(partition)) this.waitForPass(partition, this.debounceMs);
@@ -1160,7 +1168,15 @@ export class ViewMaterializer {
       this.timers.delete(partition);
       this.lastChange.delete(partition);
       if (!this.intake) return;
-      void this.serial(partition, () => this.passes.run(partition, () => this.pass(partition))).catch((error: unknown) =>
+      void this.serial(partition, () =>
+        observePass(partition, (observed) =>
+          this.passes.run(
+            partition,
+            (next) => this.pass(partition, next, observed),
+            (kind, waitedMs) => observed.placed(kind, waitedMs)
+          )
+        )
+      ).catch((error: unknown) =>
         this.log("error", "The pass failed", { partition, error }, `the pass of ${partition} failed: ${String((error as Error)?.message ?? error)}`)
       );
     });
@@ -1221,23 +1237,38 @@ export class ViewMaterializer {
     });
   }
 
-  /** A pass of a partition: each active view whose sources changed, in the order of the dependencies. */
-  private async pass(partition: string): Promise<void> {
+  /**
+   * A pass of a partition: each active view whose sources changed, in the order of the dependencies. Before each view, `next`
+   * can give the place of the pass back and wait for a slow place. The work of the partition stays in `serial` during that wait, so the order
+   * of its runs does not change.
+   */
+  private async pass(partition: string, next: NextView, observed: ObservedPass): Promise<void> {
     const dirty = this.dirty.get(partition);
     if (!dirty || dirty.size === 0) return;
     // The pass takes the set: a change during the pass goes into a new set and a new pass
     this.dirty.delete(partition);
-    for (const view of this.order(partition).sorted) {
+    const since = this.dirtySince.get(partition) ?? this.clock.now();
+    this.dirtySince.delete(partition);
+    const isDue = (view: MaterializedView): boolean => {
       const running = this.running.get(this.keyOf(partition, view._id));
-      if (!running || running.state !== "active" || !view.collections.some((collection) => dirty.has(collection))) continue;
-      const { changed } = await this.runAndWriteStatus(view, partition);
+      return running?.view === view && running.state === "active" && view.collections.some((collection) => dirty.has(collection));
+    };
+    let failure: string | undefined;
+    for (const view of this.order(partition).sorted) {
+      if (!isDue(view)) continue;
+      await next();
+      // The view can go away or change during the wait for a place: then its own rebalance runs it
+      if (!isDue(view)) continue;
+      const { changed, failed } = await this.runAndWriteStatus(view, partition);
+      failure ??= failed;
       // A view whose result changed makes its target dirty: the views after it run in this pass
       if (changed) dirty.add(view.targetCollection);
     }
+    observed.ended(this.clock.now() - since, failure);
   }
 
-  /** This method runs a view, and writes its status. A failed view does not make its target dirty. */
-  private async runAndWriteStatus(view: MaterializedView, partition: string): Promise<{ changed: boolean }> {
+  /** This method runs a view, and writes its status. A failed view does not make its target dirty, and it gives the class of its failure. */
+  private async runAndWriteStatus(view: MaterializedView, partition: string): Promise<{ changed: boolean; failed?: string }> {
     try {
       const changed = await this.timed(view, partition);
       await this.writeStatus(view, partition, { state: "ok", at: Date.now() });
@@ -1252,7 +1283,7 @@ export class ViewMaterializer {
       const message = String((error as Error)?.message ?? error);
       this.log("error", "The view failed", { view: view._id, partition, error }, `${view._id}: ${message}`);
       await this.writeStatus(view, partition, { state: "errored", lastError: message, at: Date.now() });
-      return { changed: false };
+      return { changed: false, failed: errorTypeOf(error) };
     }
   }
 
