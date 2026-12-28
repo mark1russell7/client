@@ -179,7 +179,7 @@ export function heldTextWithout(text: string, names: readonly string[]): string 
 
 /** This function gives the text of the order with the day of the first publish for some packages. The file has one line for each place. */
 export function orderTextWith(text: string, names: readonly string[], day: string): string {
-  const changed = text.split("\n").map((line) => (names.some((name) => line.includes(`{ "name": ${JSON.stringify(name)},`)) ? line.replace(/ \}(,?)$/, `, "published": "${day}" }$1`) : line));
+  const changed = text.split("\n").map((line) => (names.some((name) => line.includes(`{ "name": ${JSON.stringify(name)},`)) ? line.replace(/ \}(,?)$/, (_end, comma: string) => `, "published": "${day}" }${comma}`) : line));
   return changed.join("\n");
 }
 

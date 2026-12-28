@@ -279,13 +279,13 @@ process.exit(1);
 `,
     { mode: 0o755 },
   );
-  const bootstrap = (...args: string[]) => {
+  const startGroup = (...args: string[]) => {
     writeFileSync(log, "");
     return start("npm-bootstrap.ts", args, { PATH: `${work}${delimiter}${process.env["PATH"]}` });
   };
 
   it("prints the count and the names, and stops with a plain text for a dependency that npm does not have", async () => {
-    const { code, stdout, stderr } = await bootstrap("--group", group, "--publish");
+    const { code, stdout, stderr } = await startGroup("--group", group, "--publish");
     assert.equal(code, 1);
     assert.equal(stdout, `Group ${group}: ${places.length} packages\n${places.map(({ name }, index) => `  ${index + 1}. ${name}\n`).join("")}`);
     assert.match(stderr, new RegExp(`The group ${group} is not ready\\. Nothing was published\\.`));
@@ -295,16 +295,16 @@ process.exit(1);
   });
 
   it("prints the trust of each package in the order of the group", async () => {
-    const { code, stdout } = await bootstrap("--group", group, "--trust", "--dry-run");
+    const { code, stdout } = await startGroup("--group", group, "--trust", "--dry-run");
     assert.equal(code, 0);
     assert.deepEqual([...stdout.matchAll(/^npm trust github (\S+) --file release\.yml /gm)].map(([, name]) => name), places.map(({ name }) => name));
   });
 
   it("refuses an unknown group, and a group together with --only", async () => {
-    const unknown = await bootstrap("--group", "nine", "--publish");
+    const unknown = await startGroup("--group", "nine", "--publish");
     assert.equal(unknown.code, 1);
     assert.match(unknown.stderr, /has no group nine\. Its groups: /);
-    assert.equal((await bootstrap("--group", group, "--only", "@procedures/client")).code, 2);
+    assert.equal((await startGroup("--group", group, "--only", "@procedures/client")).code, 2);
     assert.equal(readFileSync(log, "utf8"), "");
   });
 });
