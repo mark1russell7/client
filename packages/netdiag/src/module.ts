@@ -15,7 +15,7 @@ import { manifest as toolsManifest } from "./manifests/tools.js";
 import { createNetdiagProcedures, handWrittenProcedures, type NetdiagOptions } from "./procedures.js";
 
 export { type NetdiagOptions } from "./procedures.js";
-export { NETDIAG_DURATION, NETDIAG_FAILURE_EVENT, NETDIAG_PROBE_DURATION, NETDIAG_SCOPE, NETDIAG_VISIT_ATTRIBUTES } from "./telemetry.js";
+export { NETDIAG_CONTRACT_ERROR, NETDIAG_DURATION, NETDIAG_FAILURE_EVENT, NETDIAG_OUTCOME, NETDIAG_PROBE_DURATION, NETDIAG_SCOPE, NETDIAG_SEND_SPAN, NETDIAG_VISIT_ATTRIBUTES } from "./telemetry.js";
 
 /** The manifests of the procedures, one for each entry: the names, the schemas, the effects and each exemption with its reason. */
 export { manifest as netdiagManifest, toolsManifest as netdiagToolsManifest };

@@ -185,7 +185,7 @@ export function createNetdiagProcedures(options: NetdiagOptions = {}): readonly 
       effects: VISIT_EFFECTS,
     })
     .handler(({ target, references, gateway, resolver, grants, mtu, ...settings }: z.infer<typeof VisitInputSchema>, ctx): Promise<z.infer<typeof VisitOutputSchema>> =>
-      observed("netdiag.visitTarget", async (note) => {
+      observed("netdiag.visitTarget", ctx.signal, async (note) => {
         const input: VisitInput = { target, references, gateway, resolver, grants };
         const steps: z.infer<typeof VisitOutputSchema>["steps"] = [];
         const run = visitTarget(input, { ...settings, mtu: mtu as "auto" | "always" | "never", clock, tools, probes: probesOf(tools, options.probes ?? {}), signal: ctx.signal, wall: new Date().toISOString() });
@@ -203,7 +203,7 @@ export function createNetdiagProcedures(options: NetdiagOptions = {}): readonly 
     .output(AvailabilityOutputSchema)
     .meta({ description: "Tell which outside tools of the probes start on this computer, and the reason for each one that does not", output: "json", effects: TOOLS_EFFECTS })
     .handler(({ tools: names }: z.infer<typeof AvailabilityInputSchema>, ctx): Promise<z.infer<typeof AvailabilityOutputSchema>> =>
-      observed("netdiag.tools.availability", async () => {
+      observed("netdiag.tools.availability", ctx.signal, async () => {
         const context = { clock, signal: ctx.signal ?? new AbortController().signal };
         const found = [];
         for (const tool of names) {

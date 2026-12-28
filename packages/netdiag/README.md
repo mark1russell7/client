@@ -53,13 +53,15 @@ The package uses the API of OpenTelemetry. The host registers the SDK, and with 
 | --- | --- | --- |
 | Span | `netdiag.visitTarget`, `netdiag.tools.availability` | One call. A visit also has the count of its facts and its problems. |
 | Span | `probe <id>` | One probe, from the library: its id, its layer, its mode and its status. |
-| Histogram | `procedures.netdiag.duration` | The duration of each call, in seconds. |
+| Span | `send <id>` | The packets of one active probe. It has the kind CLIENT. |
+| Histogram | `procedures.netdiag.duration` | The duration of each call, in seconds, with its outcome: `ok`, `error` or `aborted`. |
 | Histogram | `procedures.netdiag.probe.duration` | The duration of each run of a probe, in seconds. |
 | Gauge | `netdiag.loss`, `netdiag.delay` and more | The estimates in the facts of a visit, from the library. |
 | Log record | `procedures.netdiag.failure` | The failure of a call or of a probe, with its class and the trace link. |
 
 - No signal has a host, an address or the text of an error, because they can be private.
 - A refusal of the scope, a tool that is not there and a stop by the caller are not failures. They give no log record.
+- A stop by the caller gives the outcome `aborted` to the call, and the status `aborted` to the point of the probe.
 - The module exports each name of this package as a constant, for example `NETDIAG_PROBE_DURATION`.
 
 ## Example
