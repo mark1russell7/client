@@ -44,9 +44,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
-import { archiveProblems, readArchive } from "./lib/archive.ts";
+import { archiveVerdict, readArchive } from "./lib/archive.ts";
 import { ORDER_FILE, readPublishOrder, sittingProblems } from "./lib/first-publish.ts";
 import { groupPackages, releasedPackages } from "./lib/held-packages.ts";
+import { REPO, trustsWorkflow, WORKFLOW } from "./lib/npm-trust.ts";
 import { gitDependencies, publicPackages, root, run, workspacePackages, type PublicPackage } from "./lib/workspace.ts";
 import { NEW_SCOPE, OLD_SCOPE, OLD_TO_NEW } from "./lib/old-names.ts";
 
@@ -71,9 +72,6 @@ const publishDirect = line.on("publish");
 const deprecateOld = line.on("deprecate-old");
 const otp = line.value("otp");
 const only = line.value("only")?.split(",").map((s) => s.trim());
-
-const REPO = "mark1russell7/client";
-const WORKFLOW = "release.yml";
 
 /** This function gives the packages of a group in the order of the file. It prints them, and it stops for an unknown group. */
 function packagesOf(group: string): PublicPackage[] {
@@ -150,23 +148,6 @@ function onNpm(name: string): boolean {
   } catch {
     return false;
   }
-}
-
-/**
- * This function tells if a package trusts the release workflow already. npm refuses a second
- * trust that the same workflow can match (HTTP 409). `npm trust list` needs no 2FA.
- */
-function trustsWorkflow(name: string): boolean {
-  // Two tries: on 2026-10-13 one request failed once, and the script asked for a trust that existed
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const text = run("npm", ["trust", "list", name, "--json"], root, true);
-      return text.includes(`"repository": "${REPO}"`) && text.includes(`"file": "${WORKFLOW}"`);
-    } catch {
-      // npm failed (also 404 for a package that npm does not have): try again
-    }
-  }
-  return false;
 }
 
 /** The version of a package on npm, or undefined when npm does not have it. */
@@ -379,7 +360,8 @@ try {
     run("pnpm", ["pack", "--pack-destination", out], pkg.path, true);
     const tgz = join(out, readdirSync(out).find((f) => f.endsWith(".tgz"))!);
     // npm keeps a version for good, so a wrong archive stops here
-    const wrong = archiveProblems(readArchive(tgz));
+    const { errors: wrong, warnings } = archiveVerdict(readArchive(tgz), !onNpm(pkg.name));
+    for (const warning of warnings) console.log(`warn  ${pkg.name}: ${warning}`);
     if (wrong.length > 0) {
       failed.push(pkg.name);
       console.error(`FAIL  ${pkg.name}: the archive is not correct, and the script did not send it.\n      ${wrong.join("\n      ")}`);

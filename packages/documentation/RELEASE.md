@@ -294,7 +294,7 @@ What each line prints:
 1. **The dry run** sends nothing. It prints `Group 1: 22 packages`, the 22 names, and `Each package is open, and npm has each dependency.` Then it prints `would publish <name>@<version>` for each package, between the notices of npm. The last line is `22 would be published, 0 on npm already, 0 wait for --approve, 0 failed.`
 2. **The publish** asks for the 2FA in the browser. It prints `published <name>@<version>` for each package. The end is `22 published, 0 on npm already, 0 wait for --approve, 0 failed.` and the next command.
 3. **The trust** prints `npm trust github <name> --file release.yml --repo mark1russell7/client --allow-publish --yes` for each package, and npm asks for the 2FA. The end is `Each package trusts the release workflow.` A line `wait  <name>: not on npm yet` tells that npm does not show the package yet. Start the same line again after 10 minutes.
-4. **The release step** prints `back  <name>` for each package that npm has. It takes them off the list of the held packages, and it writes the day into the order. It also writes a changeset with a PATCH for each package.
+4. **The release step** prints `back  <name>` for each package that npm has and that trusts the workflow. For each other package it prints `wait  <name>` with the cause. It takes them off the list of the held packages, and it writes the day into the order. It also writes a changeset with a PATCH for each package.
 
 When `The group 1 is not ready. Nothing was published.` comes, correct each line below it. The usual cause is a dependency whose new version waits for a release.
 
@@ -320,7 +320,7 @@ The second sitting is the same with the group 2, a day or more after the first o
 1. Add `"private": true` to its `package.json`, and add its name to `.changeset/held-packages.json`.
 2. A new package has the reason `first-publish`. Give it a place in `.changeset/first-publish-order.json`, with its reason, after each package that it needs. Start a new group when the last group has 22 packages. If the group is open, do not add `private`.
 3. Start `node scripts/check-held-packages.ts --npm`. Hold each published package that it names, with the reason `needs-held`.
-4. Remove `test/api/public-api.txt` of each held package.
+4. Remove `test/api/public-api.txt` of each held package that is private. A package of an open group keeps its report.
 
 ### Bring one package back
 

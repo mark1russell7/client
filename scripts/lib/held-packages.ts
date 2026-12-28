@@ -76,7 +76,7 @@ export function heldProblems({ manifests, ignore, held }: HeldInput): string[] {
     }
     for (const needed of neededBy(manifest)) {
       if (isHeld(name)) {
-        if (byName.get(needed)?.private === true) problems.push(`${name} is open for its first publish, but it needs ${needed}, which is private: npm cannot install it`);
+        if (held[name]?.reason === "first-publish" && byName.get(needed)?.private === true) problems.push(`${name} is open for its first publish, but it needs ${needed}, which is private: npm cannot install it`);
         continue;
       }
       if (byName.get(needed)?.private === true || isHeld(needed)) problems.push(`${name} is published, but it needs ${needed}, which no release publishes: npm cannot install it`);

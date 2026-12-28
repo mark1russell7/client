@@ -48,10 +48,11 @@ describe("heldProblems", () => {
   });
 
   it("fails for a public package that the list holds for another reason than its first publish", () => {
-    assert.deepEqual(heldProblems(withManifest("cli", { private: false })), [
-      'cli is held, but its package.json has no "private": true',
-      "cli is open for its first publish, but it needs fresh, which is private: npm cannot install it",
-    ]);
+    assert.deepEqual(heldProblems(withManifest("cli", { private: false })), ['cli is held, but its package.json has no "private": true']);
+  });
+
+  it("fails for a package that is open for its first publish and that needs a private one", () => {
+    assert.deepEqual(heldProblems({ ...withManifest("cli", { private: false }), held: { fresh: waits, cli: waits } }), ["cli is open for its first publish, but it needs fresh, which is private: npm cannot install it"]);
   });
 
   it("fails for a published package that needs a package that is open for its first publish", () => {

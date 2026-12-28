@@ -25,7 +25,7 @@ import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
 import { checkHeldPackages } from "./lib/held-check.ts";
 import { groupPackages, readHeldPackages } from "./lib/held-packages.ts";
-import { missingFiles, readArchive, strayFiles } from "./lib/archive.ts";
+import { archiveVerdict, readArchive } from "./lib/archive.ts";
 import { gitDependencies, installedCopies, publicPackages, root, run, type Manifest } from "./lib/workspace.ts";
 
 const line = readCommandLine(process.argv.slice(2), { switches: ["allow-git-deps", "no-install", "keep"] }, "node scripts/check-packages.ts [--allow-git-deps] [--no-install] [--keep]");
@@ -110,11 +110,9 @@ try {
     if (existsSync(index) && /["']\.\/register\.js["']/.test(readFileSync(index, "utf8"))) {
       fail(`${pkg.name}: src/index.ts imports ./register.js, so an import of the root registers procedures (scripts/check-side-effects.ts)`);
     }
-    for (const problem of missingFiles(files)) fail(`${pkg.name}: ${problem}`);
-    // A first publish starts clean. A released package had such files before this check, so it gets a warning
-    const stray = strayFiles(files);
-    if (Object.hasOwn(held, pkg.name)) for (const problem of stray) fail(`${pkg.name}: ${problem}`);
-    else if (stray.length > 0) console.log(`::warning title=Archives::${pkg.name}: ${stray[0]}${stray.length > 1 ? ` (and ${stray.length - 1} more)` : ""}`);
+    const { errors, warnings } = archiveVerdict(files, held[pkg.name]?.reason === "first-publish");
+    for (const problem of errors) fail(`${pkg.name}: ${problem}`);
+    if (warnings.length > 0) console.log(`::warning title=Archives::${pkg.name}: ${warnings[0]}${warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ""}`);
 
     // The tarball as npm and TypeScript read it
     try {

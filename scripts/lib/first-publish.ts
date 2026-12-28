@@ -145,14 +145,14 @@ export interface TakenBack {
   readonly published: readonly string[];
   /** The packages that needed them, and that need no held package now. They lose their flag `private`. */
   readonly freed: readonly string[];
-  /** The packages that npm still does not have. */
+  /** The packages that npm still does not have, or that have no trust. */
   readonly waiting: readonly string[];
 }
 
-/** This function tells which held packages come back, from the packages that npm has now. */
-export function takeBack(names: readonly string[], { manifests, held }: Pick<HeldInput, "manifests" | "held">, onNpm: ReadonlySet<string>): TakenBack {
+/** This function tells which held packages come back. `ready` has the packages that npm has now and that trust the release workflow. */
+export function takeBack(names: readonly string[], { manifests, held }: Pick<HeldInput, "manifests" | "held">, ready: ReadonlySet<string>): TakenBack {
   const waits = names.filter((name) => held[name]?.reason === "first-publish");
-  const gone = new Set(waits.filter((name) => onNpm.has(name)));
+  const gone = new Set(waits.filter((name) => ready.has(name)));
   const byName = new Map(manifests.map((manifest) => [manifest.name as string, manifest]));
   // A freed package can free the next one
   for (let count = -1; count !== gone.size; ) {

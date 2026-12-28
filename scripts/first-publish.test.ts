@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { gzipSync } from "node:zlib";
-import { archiveProblems, readArchive } from "./lib/archive.ts";
+import { archiveVerdict, readArchive } from "./lib/archive.ts";
 import { GROUP_SIZE, heldTextWithout, openManifest, orderProblems, orderTextWith, ORDER_FILE, readPublishOrder, releaseChangeset, sittingProblems, takeBack, type PublishOrder } from "./lib/first-publish.ts";
 import { HELD_FILE, readHeldInput, releasedOf, type HeldPackages } from "./lib/held-packages.ts";
 import { publicPackages, root, type Manifest } from "./lib/workspace.ts";
@@ -147,11 +147,11 @@ describe("the files before and after a sitting", () => {
   });
 });
 
-describe("archiveProblems", () => {
+describe("archiveVerdict", () => {
   const manifest = { name: "a", exports: { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" } }, bin: { a: "./dist/cli.js" } };
   const good = { "package.json": JSON.stringify(manifest), "LICENSE": "MIT", "README.md": "# a", "dist/index.js": "", "dist/index.d.ts": "", "dist/cli.js": "", "dist/index.js.map": '{"sources":["../src/index.ts"]}' };
-  const problems = (change: Record<string, string | undefined>): string[] =>
-    archiveProblems(new Map(Object.entries({ ...good, ...change }).filter((entry): entry is [string, string] => entry[1] !== undefined)));
+  const filesOf = (change: Record<string, string | undefined>) => new Map(Object.entries({ ...good, ...change }).filter((entry): entry is [string, string] => entry[1] !== undefined));
+  const problems = (change: Record<string, string | undefined>): readonly string[] => archiveVerdict(filesOf(change), true).errors;
 
   it("accepts built files with their types, a README and a license", () => {
     assert.deepEqual(problems({}), []);
@@ -186,15 +186,28 @@ describe("archiveProblems", () => {
     });
   }
 
+  it("fails for a source map that is not JSON, and reads the other files", () => {
+    assert.deepEqual(problems({ "dist/index.js.map": '{"sources":', "dist/a.test.js": "" }), ["the source map dist/index.js.map is not JSON", "the archive has the test file dist/a.test.js"]);
+  });
+
+  it("gives only a warning for a stray file of a package that npm has, and an error for a missing one", () => {
+    const files = filesOf({ "dist/a.test.js": "", LICENSE: undefined });
+    assert.deepEqual(archiveVerdict(files, false), { errors: ["the archive has no LICENSE"], warnings: ["the archive has the test file dist/a.test.js"] });
+    assert.deepEqual(archiveVerdict(files, true), { errors: ["the archive has no LICENSE", "the archive has the test file dist/a.test.js"], warnings: [] });
+  });
+
   it("reads the files of a .tgz", () => {
     const text = "# a";
     const header = Buffer.alloc(512);
     header.write("package/README.md", 0);
     header.write(text.length.toString(8).padStart(11, "0"), 124);
+    const folder = Buffer.alloc(512);
+    folder.write("package/dist/", 0);
+    folder.write("5", 156);
     const body = Buffer.alloc(512);
     body.write(text);
     const file = join(work, "a.tgz");
-    writeFileSync(file, gzipSync(Buffer.concat([header, body, Buffer.alloc(1024)])));
+    writeFileSync(file, gzipSync(Buffer.concat([folder, header, body, Buffer.alloc(1024)])));
     assert.deepEqual([...readArchive(file)], [["README.md", text]]);
   });
 });

@@ -3,9 +3,10 @@
 //   node scripts/first-publish.ts                    prints each group, its packages and their states
 //   node scripts/first-publish.ts --open <group>     makes a group ready for the sitting of the owner:
 //                                                    no `private`, and `workspace:^` ranges
-//   node scripts/first-publish.ts --release <group>  after the sitting: takes each package that npm has
-//                                                    now off .changeset/held-packages.json, and writes
-//                                                    the changeset of its next version
+//   node scripts/first-publish.ts --release <group>  after the sitting: takes each package that npm has,
+//                                                    and that trusts the workflow, off
+//                                                    .changeset/held-packages.json, and writes the
+//                                                    changeset of its next version
 //
 // The script changes only files. scripts/npm-bootstrap.ts does the publish and the trust.
 // packages/documentation/RELEASE.md, "The sitting of a first publish", has the lines in their order.
@@ -15,6 +16,7 @@ import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
 import { heldTextWithout, openManifest, orderTextWith, ORDER_FILE, readPublishOrder, releaseChangeset, takeBack } from "./lib/first-publish.ts";
 import { HELD_FILE, isOnNpm, readHeldInput } from "./lib/held-packages.ts";
+import { trustsWorkflow, WORKFLOW } from "./lib/npm-trust.ts";
 import { root, workspacePackages, type WorkspacePackage } from "./lib/workspace.ts";
 
 const line = readCommandLine(process.argv.slice(2), { values: ["open", "release"] }, "node scripts/first-publish.ts [--open <group> | --release <group>]");
@@ -59,11 +61,15 @@ if (opened !== undefined) {
   if (changed.length > 0) printNext(changed);
 } else if (released !== undefined) {
   const names = namesOf(released);
-  const answers = await Promise.all(names.map(async (name) => [name, await isOnNpm(name)] as const));
-  const { published, freed, waiting } = takeBack(names, input, new Set(answers.filter(([, has]) => has).map(([name]) => name)));
-  for (const name of waiting) console.log(`wait  ${name}: npm does not have it`);
+  const waits = names.filter((name) => Object.hasOwn(input.held, name));
+  const answers = await Promise.all(waits.map(async (name) => [name, await isOnNpm(name)] as const));
+  const onNpm = new Set(answers.filter(([, has]) => has).map(([name]) => name));
+  // A release that takes a package with no trusted publisher fails, after it published other packages
+  const ready = new Set([...onNpm].filter(trustsWorkflow));
+  const { published, freed, waiting } = takeBack(names, input, ready);
+  for (const name of waiting) console.log(`wait  ${name}: ${onNpm.has(name) ? `it does not trust ${WORKFLOW}. Start node scripts/npm-bootstrap.ts --group ${released} --trust` : "npm does not have it"}`);
   if (published.length === 0) {
-    console.log("npm has no held package of this group. Nothing changed.");
+    console.log("No held package of this group is on npm with its trust. Nothing changed.");
     process.exit(waiting.length > 0 ? 1 : 0);
   }
   const back = [...published, ...freed];

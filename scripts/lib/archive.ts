@@ -25,7 +25,8 @@ export function readArchive(tgz: string): ArchiveFiles {
     const prefix = field(345, 155);
     const name = prefix ? `${prefix}/${field(0, 100)}` : field(0, 100);
     const size = parseInt(field(124, 12).trim() || "0", 8);
-    files.set(name.replace(/^package\//, ""), data.subarray(at + 512, at + 512 + size).toString("utf8"));
+    // Only an entry of the type "file": a folder or a header of attributes is not a file of the package
+    if (/^0?$/.test(field(156, 1))) files.set(name.replace(/^package\//, ""), data.subarray(at + 512, at + 512 + size).toString("utf8"));
     at += 512 + Math.ceil(size / 512) * 512;
   }
   return files;
@@ -65,7 +66,14 @@ export function strayFiles(files: ArchiveFiles): string[] {
     if (TEST_FILE.test(path)) problems.push(`the archive has the test file ${path}`);
     if (!path.endsWith(".map")) continue;
     // A source map names its sources with paths from its own folder
-    const { sources = [], sourceRoot = "" } = JSON.parse(text) as { readonly sources?: readonly string[]; readonly sourceRoot?: string };
+    let map: { readonly sources?: readonly string[]; readonly sourceRoot?: string };
+    try {
+      map = JSON.parse(text) as typeof map;
+    } catch {
+      problems.push(`the source map ${path} is not JSON`);
+      continue;
+    }
+    const { sources = [], sourceRoot = "" } = map;
     const local = [sourceRoot, ...sources].filter((source) => /^(\/|[A-Za-z]:|file:)/.test(source));
     if (local.length > 0) problems.push(`the source map ${path} has a local path: ${local[0]}`);
     else if (LOCAL_PATH.test(text)) problems.push(`the source map ${path} has a local path: ${LOCAL_PATH.exec(text)?.[0]}`);
@@ -73,5 +81,17 @@ export function strayFiles(files: ArchiveFiles): string[] {
   return problems;
 }
 
-/** This function gives each problem of an archive. A first publish needs an archive with none. */
-export const archiveProblems = (files: ArchiveFiles): string[] => [...missingFiles(files), ...strayFiles(files)];
+/** What stops the publish of an archive, and what only gets a warning. */
+export interface ArchiveVerdict {
+  readonly errors: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+/**
+ * This function gives the verdict on an archive. A first publish starts clean, so each problem is an error. A
+ * package that npm has already had stray files before this check, so they are warnings there.
+ */
+export function archiveVerdict(files: ArchiveFiles, firstPublish: boolean): ArchiveVerdict {
+  const [missing, stray] = [missingFiles(files), strayFiles(files)];
+  return firstPublish ? { errors: [...missing, ...stray], warnings: [] } : { errors: missing, warnings: stray };
+}
