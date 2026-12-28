@@ -3,7 +3,7 @@
  * An import of this file registers nothing.
  *
  * - `people.workspaces.*`: `users`, `preview`, `explain`, `changes`, `propose`, `decide`, `archive`, `unarchive`, `grants`, `share`, `approve` and `unshare`.
- * - `people.projects.*`: `create`, `update`, `get`, `list`, `of-record`, `add`, `remove`, `merge`, `split`, `ledger`, `shares`, `share` and `unshare`.
+ * - `people.projects.*`: `create`, `update`, `get`, `list`, `of-record`, `add`, `remove`, `merge`, `split`, `move`, `move-member`, `preview-move`, `ledger`, `shares`, `share` and `unshare`.
  */
 
 import { ACCESS, RECORD_KINDS } from "@procedures/access/workspaces";
@@ -16,7 +16,7 @@ import { PROJECT_CALL_MAX, PROJECT_GOAL_MAX, PROJECT_NAME_MAX } from "./projects
 import { PROJECT_WHY_MAX } from "./projects/share.js";
 import type { WorkspaceEngine } from "./workspace-engine.js";
 import { JOIN_SIDES_MAX, TITLE_MAX } from "./workspaces/change.js";
-import { RECORD_ID_MAX, RECORD_WHY_MAX } from "./workspaces/record-grants.js";
+import { RECORD_ID_MAX, RECORD_WHY_MAX, VIEW_COLUMNS_MAX } from "./workspaces/record-grants.js";
 
 const READS: Effects = { reads: ["people"], writes: [], idempotent: true, destructive: false };
 const ADDS: Effects = { reads: ["people"], writes: ["people"], idempotent: false, destructive: false };
@@ -60,7 +60,13 @@ const Grant = z.strictObject({
   home: Workspace.describe("The workspace that owns the record"),
   grantee: Workspace.describe("The workspace that gets the record"),
 });
-const ShareRecord = Grant.extend({ access: Access, why: z.string().trim().min(1).max(RECORD_WHY_MAX) });
+const View = z
+  .strictObject({
+    columns: z.array(z.string().min(1).max(200)).min(1).max(VIEW_COLUMNS_MAX).optional().describe("The columns that the grantee reads. Absent: each column"),
+    rows: z.record(z.string(), z.unknown()).optional().describe("The filter of the rows in the filter language of the host. Absent: each row"),
+  })
+  .describe("The part of a table that the grant shares. Absent: the whole record");
+const ShareRecord = Grant.extend({ access: Access, view: View.optional(), why: z.string().trim().min(1).max(RECORD_WHY_MAX) });
 
 const Project = Id.describe("The id of a project, for example 20261214-031500-a1b2. The old id of a merged project is good too");
 const Ref = z.strictObject({ kind: Id.describe("The kind of the record, for example project"), ref: z.string().min(1).max(PROJECT_REF_MAX).describe("The id of the record in its kind") });
@@ -83,6 +89,9 @@ const Update = z.strictObject({
 const OneProject = z.strictObject({ project: Project });
 const ChangeMembers = z.strictObject({ project: Project, members: Members });
 const Merge = z.strictObject({ project: Project, into: Project.describe("The project that stays") });
+const Move = z.strictObject({ project: Project, workspace: Workspace.describe("The workspace that owns the project after the move") });
+const MoveMember = z.strictObject({ member: Ref, from: Project.describe("The project that the member leaves"), to: Project.describe("The project that the member joins") });
+const PreviewMove = z.union([Move, MoveMember]);
 const Ledger = z.strictObject({
   project: Project,
   limit: z.number().int().min(1).max(LEDGER_LIMIT_MAX).optional(),
@@ -135,6 +144,9 @@ export function projectProcedures(engine: ProjectEngine): AnyProcedure[] {
     procedure(area, "remove", "Take records out of a project. The records themselves stay", ChangeMembers, WRITES, (input, context) => engine.remove(context, input)),
     procedure(area, "merge", "Merge a project into another one. The old id opens the project that stays, and split undoes it", Merge, WRITES, (input, context) => engine.merge(context, input)),
     procedure(area, "split", "Take a merged project out of the other one again", OneProject, WRITES, (input, context) => engine.split(context, input.project)),
+    procedure(area, "move", "Move a project to another workspace. The answer has the call that takes the move back", Move, WRITES, (input, context) => engine.move(context, input)),
+    procedure(area, "move-member", "Move a record from one project to another one, in one step. The record itself stays", MoveMember, WRITES, (input, context) => engine.moveMember(context, input)),
+    procedure(area, "preview-move", "Show who gains and who loses a project by a move. Nothing changes", PreviewMove, READS, (input, context) => engine.previewMove(context, input)),
     procedure(area, "ledger", "List the changes of a project, the newest first", Ledger, READS, (input, context) => engine.ledger(context, input)),
     procedure(area, "shares", "Show the workspaces that a project is shared with", OneProject, READS, (input, context) => engine.shares(context, input.project)),
     procedure(area, "share", "Share the records of a project with another workspace. A second share adds only the new records", ShareProject, WRITES, (input, context) => engine.share(context, input)),

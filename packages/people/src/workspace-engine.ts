@@ -32,9 +32,9 @@ import {
 } from "./workspaces/change.js";
 import { explainPerson, explainRecord, grantGraph, GRANT_RULE, previewRoleChange, readerCut, roleRows, usersGrid, type GrantGraph, type PersonExplain, type RecordExplain, type RolePreview, type RoleRow, type UsersGrid } from "./workspaces/grid.js";
 import { parseModel } from "./workspaces/parse.js";
-import { addRecordGrant, approveRecordGrant, removeRecordGrant, type RecordGrantKey, type RecordGrantResult } from "./workspaces/record-grants.js";
+import { addRecordGrant, approveRecordGrant, removeRecordGrant, type RecordGrantKey, type RecordGrantRequest, type RecordGrantResult } from "./workspaces/record-grants.js";
 import { readable } from "./workspaces/rights.js";
-import { ownersOf, recordGrantsIn, spaceOf, type Access, type PendingModel, type RecordGrant } from "./workspaces/types.js";
+import { ownersOf, recordGrantsIn, spaceOf, type PendingModel, type RecordGrant } from "./workspaces/types.js";
 
 /** The caller of one call, as the host proves it. */
 export interface RecordsCaller {
@@ -332,8 +332,8 @@ export class WorkspaceEngine {
     });
   }
 
-  /** This function shares one record with another workspace. The grant waits for each owner of the home. */
-  share(context: ProcedureContext, input: RecordGrantKey & { readonly access: readonly Access[]; readonly why: string }): Promise<RecordGrantAnswer> {
+  /** This function shares one record, or a view of a table, with another workspace. The grant waits for each owner of the home. */
+  share(context: ProcedureContext, input: RecordGrantKey & Pick<RecordGrantRequest, "access" | "view" | "why">): Promise<RecordGrantAnswer> {
     return this.#grant("workspaces.share", context, input, (read, at) => addRecordGrant(read.model, { ...input, by: read.person, at }));
   }
 

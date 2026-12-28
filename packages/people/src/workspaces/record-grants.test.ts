@@ -1,7 +1,7 @@
 // The grants on one record: a share of one table, workflow, unit or file with another workspace, through the access engine.
 import { describe, expect, it } from "vitest";
 import { homeOfScope, recordGrantState, recordGrantWaitsFor, recordLists, recordScope, type RecordRef } from "@procedures/access/workspaces";
-import { addRecordGrant, applyWorkspaceChange, approveRecordGrant, canAccessRecord, canRead, canReadRecord, canWriteRecord, parseModel, recordGrantProblems, removeRecordGrant, sharedWith, type RecordGrant, type RecordGrantModel } from "./index.js";
+import { addRecordGrant, applyWorkspaceChange, approveRecordGrant, canAccessRecord, canRead, canReadRecord, canWriteRecord, parseModel, recordGrantProblems, removeRecordGrant, sharedWith, viewGrantsTo, VIEW_COLUMNS_MAX, wholeRecords, type RecordGrant, type RecordGrantModel } from "./index.js";
 
 const AT = "2026-12-20T09:00:00Z";
 const LATER = "2026-12-20T10:00:00Z";
@@ -198,5 +198,61 @@ describe("the record grants of a parsed model", () => {
     const after = applyWorkspaceChange(model, { kind: "remove", workspace: "sales", by: "di", at: LATER, why: "Gone." } as never) as RecordGrantModel;
     expect(after.recordGrants).toEqual([]);
     expect(recordGrantProblems(after)).toEqual([]);
+  });
+});
+
+describe("a grant of a view of a table", () => {
+  const VIEW = { columns: ["name"], rows: { count: 4 } };
+  const [whole] = shared(["read"]).recordGrants!;
+  const viewed: RecordGrantModel = { ...BASE, recordGrants: [{ ...whole!, view: VIEW }] };
+
+  it("never opens the whole table, for no person and for no automation", () => {
+    expect(canReadRecord(shared(["read"]), "ed", "tech", PARTS)).toBe(true);
+    for (const person of ["di", "ed", "fy", "gil"]) expect(canReadRecord(viewed, person, "tech", PARTS), person).toBe(false);
+    expect(canAccessRecord(shared(["read"]), "sales", "read", "tech", PARTS)).toBe(true);
+    expect(canAccessRecord(viewed, "sales", "read", "tech", PARTS)).toBe(false);
+    expect(sharedWith(viewed, "ed")).toEqual([]);
+    expect(canReadRecord(viewed, "cy", "tech", PARTS)).toBe(true);
+  });
+
+  it("is in the list of the views of each reader of the grantee, and of no other person", () => {
+    for (const person of ["di", "ed", "fy"]) expect(viewGrantsTo(viewed, person), person).toEqual(viewed.recordGrants);
+    for (const person of ["ann", "gil", undefined]) expect(viewGrantsTo(viewed, person), person ?? "anonymous").toEqual([]);
+    expect(viewGrantsTo(shared(["read"]), "ed")).toEqual([]);
+    expect(viewGrantsTo({ ...viewed, recordGrants: [{ ...whole!, view: VIEW, approvals: [] }] }, "ed")).toEqual([]);
+    expect(viewGrantsTo({ ...viewed, recordGrants: [{ ...whole!, view: VIEW, grantee: "tech" }] }, "ann")).toEqual([]);
+  });
+
+  it("leaves the model for the access engine, which has only the whole records", () => {
+    const both = { ...viewed, recordGrants: [...viewed.recordGrants!, { ...whole!, record: PRICES }] };
+    expect(wholeRecords(both).recordGrants).toEqual([both.recordGrants[1]]);
+    expect(wholeRecords(both)).toBe(wholeRecords(both));
+    expect(wholeRecords(BASE)).toBe(BASE);
+  });
+
+  it("comes with a new grant, and is only a view of a table, only to read, with 1 to 40 different columns", () => {
+    const request = { record: PARTS, home: "tech", grantee: "sales", access: ["read"] as const, why: "Names only.", by: "ann", at: AT };
+    expect(addRecordGrant(BASE, { ...request, view: VIEW })).toMatchObject({ ok: true, state: "active", grant: { view: VIEW } });
+    const problem = (parts: Partial<typeof request> | { readonly view: object } | object): string => {
+      const result = addRecordGrant(BASE, { ...request, view: VIEW, ...parts } as Parameters<typeof addRecordGrant>[1]);
+      return result.ok ? "a grant" : result.problem;
+    };
+    const columns = (count: number): string[] => Array.from({ length: count }, (_, index) => `c${index}`);
+    expect(problem({ access: ["read", "write"] })).toContain("a view is only to read");
+    expect(problem({ record: { kind: "file", id: "a" } })).toContain("only a table has a view");
+    expect(problem({ view: {} })).toContain("a view names its columns, a filter of its rows, or the two");
+    expect(problem({ view: { columns: [] } })).toContain("a view names 1 to 40 columns");
+    expect(problem({ view: { columns: columns(VIEW_COLUMNS_MAX + 1) } })).toContain("a view names 1 to 40 columns");
+    expect(problem({ view: { columns: columns(VIEW_COLUMNS_MAX) } })).toBe("a grant");
+    expect(problem({ view: { columns: ["name", "name"] } })).toContain("a view names a column two times");
+    expect(problem({ view: { rows: { count: 4 } } })).toBe("a grant");
+  });
+
+  it("goes away with a bad view in a stored model, because a grant with no view opens the whole table", () => {
+    const read = (view: unknown): ReturnType<typeof parseModel> => parseModel(JSON.parse(JSON.stringify({ ...BASE, recordGrants: [{ ...whole!, view }] })));
+    expect(read(VIEW).model?.recordGrants).toEqual(viewed.recordGrants);
+    for (const view of [null, "name", ["name"], { column: ["name"] }, { columns: "name" }, { columns: ["name", 4] }, { rows: "count" }, { columns: ["name"], rows: 4 }]) {
+      expect(read(view).problems.join(" "), JSON.stringify(view)).toContain('give "view" as { columns, rows }');
+    }
   });
 });

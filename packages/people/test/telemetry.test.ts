@@ -77,6 +77,22 @@ describe("the telemetry of an operation", () => {
     expect((await operations(capture)).map((span) => span.attributes[OUTCOME])).toEqual(["done", "unchanged"]);
   });
 
+  it("is one span and one count for each move, for its preview and for a move that is refused", async () => {
+    const capture = startSdk();
+    const host = club();
+    const project = await host.project("ann", "Beds", "garden", [note("plan")]);
+    const to = await host.project("ann", "Plot", "garden");
+    await host.call("ann", "projects.preview-move", { project, workspace: "shed" });
+    await host.call("ann", "projects.move", { project, workspace: "shed" });
+    await host.call("ann", "projects.move-member", { member: note("plan"), from: project, to });
+    await refusal(host.call("bo", "projects.move-member", { member: note("plan"), from: to, to: project }));
+    const outcomes = [["projects.preview-move", "done"], ["projects.move", "done"], ["projects.move-member", "done"], ["projects.move-member", "refused"]];
+    expect((await operations(capture)).slice(2).map((span) => [span.attributes[OPERATION], span.attributes[OUTCOME]])).toEqual(outcomes);
+    const counted = (await points(capture, PEOPLE_METRICS.operations)).map((attributes) => [attributes[OPERATION], attributes[OUTCOME]]);
+    expect(counted).toEqual(expect.arrayContaining(outcomes));
+    expect((await records(capture)).map((record) => [record.severityText, record.attributes[OPERATION]])).toEqual([["WARN", "projects.move-member"]]);
+  });
+
   it("gives the trace of its span to the event of the workspaces and to the commit of the projects", async () => {
     const capture = startSdk();
     const base = memoryProjectsStore();

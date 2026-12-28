@@ -315,7 +315,7 @@ export interface PersonExplain {
   readonly title: string;
   readonly rows: readonly PersonExplainRow[];
   /** The active record grants into a workspace that the person reads: one record of another workspace each. */
-  readonly shared: readonly { readonly home: string; readonly kind: string; readonly id: string; readonly access: readonly Access[]; readonly via: string }[];
+  readonly shared: readonly { readonly home: string; readonly kind: string; readonly id: string; readonly access: readonly Access[]; readonly view?: true; readonly via: string }[];
   /** The rule of the grants between workspaces, in one line: a grant gives a person no right. */
   readonly grantRule: string;
 }
@@ -351,7 +351,7 @@ export function explainPerson(model: RecordGrantModel, person: string): PersonEx
   const reads = readable(model, person);
   const shared = recordGrantsIn(model)
     .filter((grant) => reads.has(grant.grantee) && !reads.has(grant.home) && recordGrantState(model, grant) === "active")
-    .map((grant) => ({ home: grant.home, kind: grant.record.kind, id: grant.record.id, access: [...grant.access], via: grant.grantee }));
+    .map((grant) => ({ home: grant.home, kind: grant.record.kind, id: grant.record.id, access: [...grant.access], ...(grant.view === undefined ? {} : { view: true as const }), via: grant.grantee }));
   return { person, title: one.title, rows, shared, grantRule: GRANT_RULE };
 }
 
