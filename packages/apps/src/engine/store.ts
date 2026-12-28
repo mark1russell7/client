@@ -10,7 +10,7 @@
  */
 
 import type { Result } from "@mark1russell7/optional";
-import { decodeFields, decodeOptional, decoderOf, pathText, type Decoder } from "@mark1russell7/optional/read";
+import { decodeArray, decodeFields, decodeOptional, decoderOf, pathText, type Decoder } from "@mark1russell7/optional/read";
 import { readProposal, readVersion } from "@mark1russell7/coeval/versions";
 import { withinBudget, type BudgetClock } from "@procedures/client/observed";
 import { isAppChange, readAppDoc, type AppChange } from "../changes.js";
@@ -29,6 +29,18 @@ export interface AppLive {
   /** The person who made it live. */
   readonly by: string;
   /** The time of the publish. */
+  readonly at: string;
+}
+
+/** The bookmark of a version: a title that a person gave it. */
+export interface AppBookmark {
+  /** The number of the version. */
+  readonly version: number;
+  /** The title. */
+  readonly title: string;
+  /** The person who gave the title. */
+  readonly by: string;
+  /** The time of the title. */
   readonly at: string;
 }
 
@@ -62,6 +74,8 @@ export interface AppRecord {
   readonly was: number | null;
   /** The person and the time of a remove, or null. */
   readonly removed: { readonly by: string; readonly at: string } | null;
+  /** The bookmarks of the versions, one for each version at most. A record with no bookmark has no such field. */
+  readonly bookmarks?: readonly AppBookmark[];
 }
 
 /** One write of an app. The store writes all its documents, or none. */
@@ -155,7 +169,7 @@ const orNull = <T>(decoder: Decoder<T>): Decoder<T | null> => {
   };
 };
 
-const decodeRecord: Decoder<AppRecord> = decodeFields({
+const decodeRecord = decodeFields({
   workspace: text,
   name: text,
   seq: wholeFrom(1),
@@ -170,13 +184,15 @@ const decodeRecord: Decoder<AppRecord> = decodeFields({
   card: orNull(decodeFields({ title: text, icon: orNull(text), picture: orNull(text) })),
   was: orNull(wholeFrom(1)),
   removed: orNull(decodeFields({ by: person, at: time })),
+  bookmarks: decodeOptional(decodeArray(decodeFields({ version: wholeFrom(1), title: text, by: person, at: time }))),
 });
 
 /** This function gives the checked record of the data. Data with a bad field, or of a different app, gives an `AppStoreError`. */
 export function checkedRecord(data: unknown, workspace: string, name?: string): AppRecord {
   const read = decodeRecord(data);
   if (read.tag === "err") throw new AppStoreError(`The store gave a bad app record: ${pathText(read.error.path)}`);
-  const record = read.value;
+  const { bookmarks, ...fields } = read.value;
+  const record: AppRecord = bookmarks === undefined ? fields : { ...fields, bookmarks };
   if (record.workspace !== workspace || (name !== undefined && record.name !== name)) throw new AppStoreError("The store gave the record of a different app");
   if (record.manifest !== null && record.manifest.identity.name !== record.name) throw new AppStoreError("The store gave a bad app record: $.manifest.identity.name");
   return record;
