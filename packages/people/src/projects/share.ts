@@ -5,6 +5,7 @@
  * - The reason of each grant starts with the mark of the project (`projectMark`). So a removal finds the grants of the project, and it leaves each grant that a person made for one record.
  * - The rules are the ones of a record grant: the person writes the home of each record, and each owner of the home approves.
  * - A record that the person cannot share stays out, and the answer tells the reason. A second share adds only the new records.
+ * - A grant of a view does not open the record. Such a record counts as missing, and a share refuses it with the reason.
  */
 
 import { ACCESS, recordGrantState, type RecordRef } from "@procedures/access/workspaces";
@@ -17,6 +18,11 @@ export const PROJECT_WHY_MAX = 400;
 /** This function gives the mark of a project at the start of the reason of a grant. */
 export function projectMark(project: string): string {
   return `project ${project}: `;
+}
+
+/** This function tells if a grant opens the whole record of a key. A grant of a view does not. */
+function opensRecord(grant: RecordGrant, key: Pick<RecordGrant, "record" | "home" | "grantee">): boolean {
+  return grant.view === undefined && sameRecordGrant(grant, key);
 }
 
 /** This function gives the record grants that the shares of a project made. */
@@ -55,7 +61,7 @@ export function projectShareRows(model: RecordGrantModel, project: string, recor
     const own = grants.filter((grant) => grant.grantee === id);
     if (own.length === 0) return [];
     const active = own.filter((grant) => recordGrantState(model, grant) === "active").length;
-    const missing = records.filter(({ record, home }) => home !== id && !all.some((grant) => sameRecordGrant(grant, { record, home, grantee: id }))).length;
+    const missing = records.filter(({ record, home }) => home !== id && !all.some((grant) => opensRecord(grant, { record, home, grantee: id }))).length;
     return [{ id, title, access: ACCESS.filter((right) => own.every((grant) => grant.access.includes(right))), active, waiting: own.length - active, missing }];
   });
 }
@@ -92,8 +98,8 @@ export function shareProject(model: RecordGrantModel, { project, grantee, record
   const refused: ShareRefusal[] = [];
   for (const { record, home, title } of records) {
     const key = { record, home, grantee };
-    // The workspace reads its own record. A grant that exists stays as it is
-    if (home === grantee || recordGrants.some((grant) => sameRecordGrant(grant, key))) continue;
+    // The workspace reads its own record. A grant of the whole record stays as it is, and `addRecordGrant` refuses a record with a grant of a view
+    if (home === grantee || recordGrants.some((grant) => opensRecord(grant, key))) continue;
     const result = addRecordGrant({ ...model, recordGrants }, { ...key, access, why: `${projectMark(project)}${why}`, by, at });
     if (result.ok) {
       recordGrants = result.recordGrants;

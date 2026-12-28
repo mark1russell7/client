@@ -8,6 +8,8 @@
  *   It names one record, so it opens no other record of the home.
  * - A grant gives a right only when each owner of the home approved it (the owners of the target). Until then it waits, and gives no right.
  *   A new owner of the home makes each grant wait again, until that owner approves it.
+ * - A grant can share a view of a table: some columns, some rows, or the two. A grant with a view does not open the whole table.
+ *   `viewGrantsTo` gives such grants to the host, and the host reads the part of the table.
  * - Grants do not chain: a grant into the grantee gives no right on the shared record.
  * - The engine of access gives each decision (`Access` of `@procedures/access` with the workspace policy).
  *   The scope of a record is `record:<home>:<kind>:<id>`, and its parent is the scope of its home.
@@ -27,6 +29,7 @@ import {
   recordGrantState,
   recordLists,
   recordScope,
+  roleGives,
   workspaceAccess,
   workspaceById,
   workspaceLists,
@@ -37,13 +40,16 @@ import {
   type RecordRef,
 } from "@procedures/access/workspaces";
 import { archivedWords, isArchived } from "./archive.js";
-import { ownersOf, recordGrantsIn, textsOf, type Access, type GrantApproval, type RecordGrant, type RecordGrantModel } from "./types.js";
+import { ownersOf, recordGrantsIn, textsOf, type Access, type GrantApproval, type RecordGrant, type RecordGrantModel, type RecordView } from "./types.js";
 
 /** The longest id of a shared record. */
 export const RECORD_ID_MAX = 200;
 
 /** The longest reason of a record grant. */
 export const RECORD_WHY_MAX = 500;
+
+/** The most columns that a view names. */
+export const VIEW_COLUMNS_MAX = 40;
 
 // A record id is printable text with no control character. A file path can have "/" and ":".
 const RECORD_ID = /^[^\u0000-\u001f\u007f]+$/;
@@ -54,12 +60,25 @@ export function sameRecordGrant(a: Pick<RecordGrant, "record" | "home" | "grante
   return a.home === b.home && a.grantee === b.grantee && a.record.kind === b.record.kind && a.record.id === b.record.id;
 }
 
-/** This function tells if the subject has the right on one record of the workspace `home` under the model and its record grants. */
+const wholeIndex = new WeakMap<RecordGrantModel, RecordGrantModel>();
+
+/**
+ * This function gives the model with only the grants of whole records, once for each model.
+ * A grant with a view goes away, because an entry of the access lists opens the whole record. The access engine does not know a view.
+ */
+export function wholeRecords(model: RecordGrantModel): RecordGrantModel {
+  if (!recordGrantsIn(model).some((grant) => grant.view !== undefined)) return model;
+  let whole = wholeIndex.get(model);
+  if (whole === undefined) wholeIndex.set(model, (whole = { ...model, recordGrants: recordGrantsIn(model).filter((grant) => grant.view === undefined) }));
+  return whole;
+}
+
+/** This function tells if the subject has the right on one record of the workspace `home` under the model and its record grants. A grant with a view gives no right on the whole record. */
 export function canOnRecord(model: RecordGrantModel, right: Right, home: string, record: RecordRef, subject: AccessSubject): boolean {
   if (workspaceById(model, home) === undefined) return false;
   // A grant opens no write in a home that is in the archive.
   if (right !== "read" && isArchived(model, home)) return false;
-  return recordAccess.can(right, recordScope(home, record), subject, recordLists(model));
+  return recordAccess.can(right, recordScope(home, record), subject, recordLists(wholeRecords(model)));
 }
 
 /** This function tells if a person reads one record of the workspace `home`: through the home, or through an active record grant. */
@@ -88,6 +107,34 @@ export function sharedWith(model: RecordGrantModel, person: string | undefined, 
   );
 }
 
+/**
+ * This function gives the active view grants into a workspace where the person is a member with the right to read. The order is the order of the model.
+ * A grant into its own home, or with a workspace that is not in the model, gives nothing.
+ */
+export function viewGrantsTo(model: RecordGrantModel, person: string | undefined): RecordGrant[] {
+  if (person === undefined) return [];
+  return recordGrantsIn(model).filter(
+    (grant) =>
+      grant.view !== undefined &&
+      grant.home !== grant.grantee &&
+      grant.access.includes("read") &&
+      // An active grant has an owner in its home, so its home is in the model
+      recordGrantState(model, grant) === "active" &&
+      (workspaceById(model, grant.grantee)?.members.some((member) => member.person === person && roleGives(model, member.role, grant.grantee, "read")) ?? false),
+  );
+}
+
+/** This function gives the first problem of the form of a view, or undefined. The host checks the view against the columns of its table. */
+function viewFormProblem(grant: Pick<RecordGrant, "record" | "access" | "view">): string | undefined {
+  const { view } = grant;
+  if (view === undefined) return undefined;
+  if (grant.record.kind !== "table") return "only a table has a view. Share the whole record, or remove the view.";
+  if (grant.access.length !== 1 || grant.access[0] !== "read") return 'a view is only to read. Give the access "read", or share the whole table.';
+  if (view.columns === undefined && view.rows === undefined) return "a view names its columns, a filter of its rows, or the two. For the whole table, remove the view.";
+  if (view.columns !== undefined && (view.columns.length === 0 || view.columns.length > VIEW_COLUMNS_MAX)) return `a view names 1 to ${VIEW_COLUMNS_MAX} columns.`;
+  return new Set(view.columns).size === (view.columns?.length ?? 0) ? undefined : "a view names a column two times.";
+}
+
 /** This function gives each problem of the record grants of a model, one line each. An empty list means good record grants. A waiting grant is no problem. */
 export function recordGrantProblems(model: RecordGrantModel): string[] {
   const problems: string[] = [];
@@ -103,6 +150,8 @@ export function recordGrantProblems(model: RecordGrantModel): string[] {
     if (grant.access.length === 0) problems.push(`${name}: give at least one access (${ACCESS.join(", ")}), or remove the grant.`);
     for (const access of grant.access) if (!(ACCESS as readonly string[]).includes(access)) problems.push(`${name}: the access "${access}" is not ${ACCESS.join(" or ")}.`);
     if (new Set(grant.access).size !== grant.access.length) problems.push(`${name}: an access is there two times.`);
+    const view = viewFormProblem(grant);
+    if (view !== undefined) problems.push(`${name}: ${view}`);
     if (!ISO_TIME.test(grant.at)) problems.push(`${name}: give "at" as an ISO time in UTC.`);
     if (seen.some((one) => sameRecordGrant(one, grant))) problems.push(`${name}: the grant is there two times. Keep one grant for each record and grantee.`);
     seen.push(grant);
@@ -113,6 +162,15 @@ export function recordGrantProblems(model: RecordGrantModel): string[] {
 // =============================================================================
 // Parse
 // =============================================================================
+
+/** This function reads the view of a grant, or gives undefined for a value that is not a view. */
+function viewOf(value: unknown): RecordView | undefined {
+  if (!isRecord(value) || Object.keys(value).some((key) => key !== "columns" && key !== "rows")) return undefined;
+  const { columns, rows } = value;
+  const names = textsOf(columns);
+  if ((columns !== undefined && names === undefined) || (rows !== undefined && !isRecord(rows))) return undefined;
+  return { ...(names === undefined ? {} : { columns: names }), ...(rows === undefined ? {} : { rows }) };
+}
 
 /** This function reads one record grant of a value of unknown type. A field of a wrong type is a problem, not a default. */
 export function readRecordGrant(value: unknown, problems: string[], index: number): RecordGrant | undefined {
@@ -129,6 +187,9 @@ export function readRecordGrant(value: unknown, problems: string[], index: numbe
   if (kind === undefined || id === undefined || home === undefined || grantee === undefined || access === undefined || by === undefined || at === undefined) {
     return void problems.push(`${where}: give "record" as { kind, id }, "home", "grantee", "by" and "at" as texts, and "access" as a list of texts.`);
   }
+  const view = viewOf(value["view"]);
+  // A grant with a bad view goes away. With no view, the grant opens the whole record
+  if (value["view"] !== undefined && view === undefined) return void problems.push(`${where}: give "view" as { columns, rows }, with a list of texts and a filter.`);
   const why = value["why"];
   if (why !== undefined && readText(why) === undefined) problems.push(`${where}: give "why" as a text, or remove it.`);
   const rawApprovals = value["approvals"];
@@ -150,6 +211,7 @@ export function readRecordGrant(value: unknown, problems: string[], index: numbe
     home,
     grantee,
     access: access as Access[],
+    ...(view === undefined ? {} : { view }),
     ...(typeof why === "string" ? { why } : {}),
     by,
     at,
@@ -171,6 +233,8 @@ export interface RecordGrantKey {
 /** A request for a new record grant. `by` writes the record in its home. An owner of the home who asks also approves it. */
 export interface RecordGrantRequest extends RecordGrantKey {
   readonly access: readonly Access[];
+  /** The part of a table that the grant shares. With no view, the grant shares the whole record. */
+  readonly view?: RecordView | undefined;
   readonly why: string;
   readonly by: string;
   readonly at: string;
@@ -212,7 +276,7 @@ export function addRecordGrant(model: RecordGrantModel, request: RecordGrantRequ
   const why = request.why.trim();
   if (why === "" || why.length > RECORD_WHY_MAX) return refuse(`give the reason of the share in 1 to ${RECORD_WHY_MAX} characters.`);
   const approvals = ownersOf(model, request.home).includes(request.by) ? [{ person: request.by, at: request.at }] : [];
-  const grant: RecordGrant = { record: { kind: request.record.kind, id: request.record.id }, home: request.home, grantee: request.grantee, access: [...request.access], why, by: request.by, at: request.at, approvals };
+  const grant: RecordGrant = { record: { kind: request.record.kind, id: request.record.id }, home: request.home, grantee: request.grantee, access: [...request.access], ...(request.view === undefined ? {} : { view: request.view }), why, by: request.by, at: request.at, approvals };
   return checked(model, [...recordGrantsIn(model), grant], grant, recordGrantState(model, grant));
 }
 

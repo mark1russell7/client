@@ -6015,6 +6015,8 @@ export declare function lazySchema<S extends object>(build: () => S): S;
 export interface CliDescription {
     readonly args?: readonly string[] | undefined;
     readonly shorts?: Readonly<Record<string, string>> | undefined;
+    readonly aliases?: Readonly<Record<string, readonly string[]>> | undefined;
+    readonly separators?: Readonly<Record<string, string>> | undefined;
     readonly output?: string | undefined;
     readonly interactive?: boolean | undefined;
 }
