@@ -17,7 +17,7 @@ const good: HeldInput = {
     { name: "cli", private: true, dependencies: { fresh: "workspace:*" } },
     { name: "site", private: true, devDependencies: { fresh: "workspace:*" } },
   ],
-  fixed: ["core", "fresh", "cli"],
+  ignore: ["site"],
   held: { fresh: waits, cli: needs },
 };
 
@@ -25,7 +25,7 @@ const good: HeldInput = {
 const withManifest = (name: string, change: Manifest): HeldInput => ({ ...good, manifests: good.manifests.map((manifest) => (manifest.name === name ? { ...manifest, ...change } : manifest)) });
 
 describe("heldProblems", () => {
-  it("accepts a held package, a held package that needs it, and an app that is not in the group", () => {
+  it("accepts a held package, a held package that needs it, and an app that Changesets ignores", () => {
     assert.deepEqual(heldProblems(good), []);
   });
 
@@ -50,12 +50,12 @@ describe("heldProblems", () => {
     ]);
   });
 
-  it("fails for a private package of the group that the list does not name", () => {
-    assert.deepEqual(heldProblems({ ...good, held: { fresh: waits } }), ["cli is private and in the fixed group, but the list does not name it"]);
+  it("fails for a private package that the list does not name and that Changesets does not ignore", () => {
+    assert.deepEqual(heldProblems({ ...good, held: { fresh: waits } }), ["cli is private, but the list does not name it, and Changesets does not ignore it (.changeset/config.json)"]);
   });
 
-  it("fails for a held package outside the group, and for a name with no package", () => {
-    assert.match(heldProblems({ ...good, fixed: ["core", "fresh"] }).join(), /cli is held, but it is not in the fixed group/);
+  it("fails for a held package that Changesets ignores, and for a name with no package", () => {
+    assert.match(heldProblems({ ...good, ignore: ["site", "cli"] }).join(), /cli is held, but Changesets ignores it/);
     assert.match(heldProblems({ ...good, held: { ...good.held, gone: waits } }).join(), /gone is held, but no package/);
   });
 
@@ -106,7 +106,7 @@ describe("isOnNpm", () => {
 describe("this repository", () => {
   it("has a list that agrees with its packages", () => {
     const input = readHeldInput();
-    assert.ok(input.manifests.length > 0 && input.fixed.length > 0);
+    assert.ok(input.manifests.length > 0 && input.ignore.length > 0);
     assert.deepEqual(heldProblems(input), []);
   });
 });

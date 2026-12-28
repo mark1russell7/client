@@ -21,8 +21,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
-import { checkHeldPackages, groupPackages, readHeldInput } from "./lib/held-packages.ts";
-import { gitDependencies, publicPackages, readFromTarball, root, run, type Manifest } from "./lib/workspace.ts";
+import { checkHeldPackages, groupPackages } from "./lib/held-packages.ts";
+import { gitDependencies, installedCopies, publicPackages, readFromTarball, root, run, type Manifest } from "./lib/workspace.ts";
 
 const line = readCommandLine(process.argv.slice(2), { switches: ["allow-git-deps", "no-install", "keep"] }, "node scripts/check-packages.ts [--allow-git-deps] [--no-install] [--keep]");
 const allowGitDeps = line.on("allow-git-deps");
@@ -44,25 +44,14 @@ const outputOf = (error: unknown): string => {
 const work = mkdtempSync(join(tmpdir(), "client-pack-"));
 try {
   const packages = publicPackages();
-  // The public packages and the held ones
+  // The public packages and the held ones. Each one has a version of its own (scripts/release-plan.ts)
   const group = groupPackages();
-  const versions = new Set(group.map((p) => p.version));
-  if (versions.size !== 1) fail(`the packages of the group have more than one version: ${[...versions].join(", ")}`);
-
   // The held packages. A public package that npm does not have fails the job "publish" of a release,
   // after that job published the other packages.
   const heldCheck = await checkHeldPackages({ npm: true });
   for (const problem of heldCheck.problems) fail(problem);
   for (const warning of heldCheck.warnings) console.log(`::warning title=Held packages::${warning}`);
 
-  // Changesets gives the packages of the group one version: each one must be in the fixed group
-  const fixed = new Set(readHeldInput().fixed);
-  for (const pkg of group) {
-    if (!fixed.has(pkg.name)) fail(`${pkg.name} is not in the "fixed" group of .changeset/config.json`);
-  }
-  for (const name of fixed) {
-    if (!group.some((p) => p.name === name)) fail(`.changeset/config.json names ${name}, which is not a public or held package`);
-  }
   // Only the shell package starts a program: the import rule program-start-outside-shell holds the
   // imports of child_process. The analysis of imports does not read node_modules, so this step reads
   // the dependencies of each package (public or private) for the npm packages that start programs.
@@ -78,7 +67,7 @@ try {
     }
   }
 
-  console.log(`Packing ${packages.length} public packages and ${group.length - packages.length} held packages (version ${[...versions].join(", ")})`);
+  console.log(`Packing ${packages.length} public packages and ${group.length - packages.length} held packages`);
 
   const tarballs: string[] = [];
   for (const pkg of group) {
@@ -213,6 +202,13 @@ console.log(names.length + " packages import and register nothing, " + ${JSON.st
       else if (!existsSync(join(app, "node_modules", ...service.split("/")))) fail(`${pkg.name}: the install has no ${service} for its peer`);
       else console.log(`  ok   ${pkg.name} uses the one copy of ${service}`);
     }
+
+    // One copy of each package of this repository. Each package has a version of its own, and an app must have one
+    // client: the error classes of a second copy are different classes (scripts/one-copy.test.ts).
+    const copies = installedCopies(app);
+    const several = packages.filter((p) => copies.get(p.name)?.length !== 1);
+    for (const { name } of several) fail(`${name}: the install has ${copies.get(name)?.length ?? 0} copies (${copies.get(name)?.join(", ") ?? "none"}), and an app must have one`);
+    if (several.length === 0) console.log(`  ok   the app has one copy of each of the ${packages.length} packages, in ${new Set(packages.map((p) => p.version)).size} versions`);
 
     // The bins start
     for (const pkg of packages) {
