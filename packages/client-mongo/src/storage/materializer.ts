@@ -68,6 +68,7 @@ import { PassSlots } from "./pass-slots.js";
 import { scopePipeline } from "./pipeline-scope.js";
 import { poolShare } from "./pool-share.js";
 import type { StorageHintPublisher } from "./storage-hints.js";
+import { recordBroadcast } from "./view-telemetry.js";
 
 /** The fields of a storage that a row never keeps: its sequence number and its tombstone flag (roadmap CLI-77). */
 const ROW_DROPPED_FIELDS = ["_seq", TOMBSTONE_FIELD] as const;
@@ -444,8 +445,10 @@ interface SourceWatch {
   partitions: Map<string, Set<RunningView>>;
   /** The promise that resolves when the first stream is open on the server. After an end, the pass of the next stream catches up. */
   opened: Promise<void>;
-  /** True after the check of the way that a delete of this source finds its partition (roadmap CLI-98). */
-  routeChecked: boolean;
+  /** The state of the check of the way that a delete of this source finds its partition (roadmap CLI-98). */
+  routeCheck: "waits" | "runs" | "ended";
+  /** True after a warning that a delete of this source runs a pass in each partition. */
+  broadcastNamed: boolean;
 }
 
 /** A path without its positions in arrays (the segments of digits only): `lines.0.price` gives `lines.price`. */
@@ -917,22 +920,31 @@ export class ViewMaterializer {
    * - With a pre-image (a collection with `changeStreamPreAndPostImages`), each change also has the
    *   document before it: a delete, and an update that moves a document out of the partition.
    * - Without a pre-image, a delete, a replace and an update of the partition field (a top-level
-   *   field) can leave any partition: the change reaches each partition of the source. In a source
-   *   of `storageSources`, the handler then reads the partition from the id (`isOtherPartition`).
+   *   field) can leave any partition. In a source of `storageSources`, the rule reads the partition
+   *   from the document or its key (`partitionOfRule`): the change reaches that partition, and the
+   *   partition of the document after the change. With no answer of a rule, the change reaches each
+   *   partition of the source (`noteBroadcast`).
    * - The handler checks the fields of an update against `sourceFields` (`touchesNoField`).
    */
   private partitionsOfChange(change: Document, watch: SourceWatch): Iterable<string> {
     const field = this.partitionField;
     const type = change["operationType"];
     const before = change["fullDocumentBeforeChange"] as Document | null | undefined;
+    let ruled: string | undefined;
     if (before === null || before === undefined) {
       const description = (change["updateDescription"] ?? {}) as { updatedFields?: Document; removedFields?: string[] };
       const movable = type === "delete" || type === "replace" || (type === "update" && (Object.hasOwn(description.updatedFields ?? {}, field) || (description.removedFields ?? []).includes(field)));
-      if (movable) return watch.partitions.keys();
+      if (movable) {
+        ruled = this.partitionOfRule(change, watch.source);
+        if (ruled === undefined) {
+          this.noteBroadcast(type, watch);
+          return watch.partitions.keys();
+        }
+      }
     }
     const after = change["fullDocument"] as Document | null | undefined;
     const named = new Set<string>();
-    for (const value of [after?.[field], before?.[field]].flat()) if (typeof value === "string") named.add(value);
+    for (const value of [after?.[field], before?.[field], ruled].flat()) if (typeof value === "string") named.add(value);
     return named;
   }
 
@@ -952,37 +964,58 @@ export class ViewMaterializer {
   }
 
   /**
-   * True for a change without a pre-image (a delete, a replace, an update), in a source of
-   * `storageSources`, whose document names a storage partition that maps to another partition of
-   * the views. The document is `fullDocument`, else `fullDocumentBeforeChange`, else `documentKey`,
-   * and `partitionOf` of the form reads its storage partition. A document that is in the partition
-   * after the change, a document that does not tell its partition, a key (`documentKey`) that tells
-   * another storage partition than the document after the change (a move), a mapping that gives
-   * `undefined` and a function that fails do not tell another partition: false.
+   * The partition of the views that the rule of a source (`storageSources`) gives for a change with no
+   * pre-image: a delete, a replace or an update. The document is `fullDocument`, else `documentKey`,
+   * and `partitionOf` of the form reads its storage partition. The result is undefined, and the change
+   * then reaches each partition, in these cases:
+   *
+   * - The source has no rule, or the change has no document and no key.
+   * - The form or the mapping gives `undefined`, or one of them fails.
+   * - The key tells another storage partition than the document after the change: the document moved.
+   *
+   * The method asks the rule for the change, not for each partition of the source.
    */
-  private isOtherPartition(change: Document, source: string, partition: string): boolean {
+  private partitionOfRule(change: Document, source: string): string | undefined {
     const storageSource = this.storageSources.get(source);
-    if (!storageSource || change["fullDocumentBeforeChange"]) return false;
-    if (!["delete", "replace", "update"].includes(change["operationType"] as string)) return false;
     const after = change["fullDocument"] as Document | null | undefined;
-    if (after?.[this.partitionField] === partition) return false;
     const key = change["documentKey"] as Document | null | undefined;
-    const doc = (after ?? (change["fullDocumentBeforeChange"] as Document | null | undefined) ?? key) as Document | null | undefined;
-    if (!doc) return false;
-    let viewPartition: string | undefined;
+    const doc = after ?? key;
+    if (!storageSource || !doc) return undefined;
     try {
       const storagePartition = storageSource.form.partitionOf(doc);
-      if (typeof storagePartition !== "string") return false;
-      // A document whose key tells another partition than the document after the change can have moved out of this partition
+      if (typeof storagePartition !== "string") return undefined;
       if (after && key) {
         const before = storageSource.form.partitionOf(key);
-        if (before !== undefined && before !== storagePartition) return false;
+        if (before !== undefined && before !== storagePartition) return undefined;
       }
-      viewPartition = storageSource.viewPartitionOf(storagePartition);
+      const viewPartition = storageSource.viewPartitionOf(storagePartition);
+      return typeof viewPartition === "string" ? viewPartition : undefined;
     } catch {
-      return false;
+      return undefined;
     }
-    return typeof viewPartition === "string" && viewPartition !== partition;
+  }
+
+  /**
+   * This method records a change that reaches each partition of its source, and warns once about the
+   * first such delete of a source that the start check did not name. Two causes need it, because the
+   * start check cannot see them: a rule that reads no partition from the key of a delete, and a
+   * delete with no image in a source that has pre-images. During that check, a delete writes no line:
+   * the line of the check tells more, and a later delete writes a line when the check wrote none.
+   */
+  private noteBroadcast(operation: string, watch: SourceWatch): void {
+    const { source } = watch;
+    const partitions = watch.partitions.size;
+    if (partitions < 2) return;
+    recordBroadcast(source, operation, partitions);
+    if (operation !== "delete" || watch.broadcastNamed || watch.routeCheck === "runs" || !this.started) return;
+    watch.broadcastNamed = true;
+    const rule = this.storageSources.has(source);
+    this.log(
+      "warn",
+      "A delete told no partition: it runs a pass in each partition of its source",
+      { collection: source, partitions, rule },
+      `a delete in ${source} told no partition, so it runs a pass in each of its ${String(partitions)} partitions: ${rule ? "the rule in storageSources gives no partition for the key of the delete" : "the delete has no pre-image"}`
+    );
   }
 
   private isCurrent(running: RunningView): boolean {
@@ -999,7 +1032,7 @@ export class ViewMaterializer {
     for (const source of new Set(running.view.collections)) {
       let watch = this.sources.get(source);
       if (!watch) {
-        watch = { source, stream: undefined, partitions: new Map(), opened: Promise.resolve(), routeChecked: false };
+        watch = { source, stream: undefined, partitions: new Map(), opened: Promise.resolve(), routeCheck: "waits", broadcastNamed: false };
         this.sources.set(source, watch);
         watch.opened = this.openSource(watch);
       }
@@ -1021,17 +1054,21 @@ export class ViewMaterializer {
    */
   private async warnOfBroadcast(watch: SourceWatch): Promise<void> {
     const { source } = watch;
-    if (watch.routeChecked || watch.partitions.size < 2) return;
-    watch.routeChecked = true;
+    if (watch.routeCheck !== "waits" || watch.partitions.size < 2) return;
+    watch.routeCheck = "ended";
     if (this.storageSources.has(source) || !this.db) return;
+    watch.routeCheck = "runs";
     try {
       const [info] = await this.db.listCollections({ name: source }).toArray();
       const images = (info as { options?: { changeStreamPreAndPostImages?: { enabled?: boolean } } } | undefined)?.options?.changeStreamPreAndPostImages;
       if (images?.enabled === true) return;
     } catch {
       return;
+    } finally {
+      watch.routeCheck = "ended";
     }
     if (this.stopped) return;
+    watch.broadcastNamed = true;
     const partitions = watch.partitions.size;
     this.log(
       "warn",
@@ -1116,7 +1153,7 @@ export class ViewMaterializer {
     const { source } = watch;
     for (const partition of this.partitionsOfChange(change, watch)) {
       const views = watch.partitions.get(partition);
-      if (!views || this.isOtherPartition(change, source, partition)) continue;
+      if (!views) continue;
       for (const running of views) {
         if (this.touchesNoField(change, running.view.sourceFields?.[source])) continue;
         this.schedule(partition, source);
