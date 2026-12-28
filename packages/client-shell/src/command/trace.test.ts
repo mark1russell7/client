@@ -4,7 +4,7 @@
  * first line of the error output, with no known secret. The span holds no other argument. The child gets `TRACEPARENT` and `TRACESTATE` of the span.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { context, createTraceState, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace, TraceFlags, type Context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace";
@@ -14,9 +14,6 @@ import { ShellExecInputSchema, ShellRunInputSchema, ShellStreamInputSchema } fro
 import { runCommand } from "./run.js";
 import { streamCommand } from "./stream.js";
 import { COMMAND_SPAN_ATTRIBUTES, SHELL_TRACER_NAME, commandErrorType, executableName, traceEnv } from "./trace.js";
-
-// Each test starts real programs, and it reads the span, not the time. The first start of git on a Windows runner can take more than the 5 s of the default.
-vi.setConfig({ testTimeout: 30_000 });
 
 /** The secret of the fixture. No span may hold it. */
 const SECRET = "s3cr3t-fixture";
@@ -173,15 +170,18 @@ describe("the span of a command, with an SDK", () => {
 
   it("names the subcommand, and no other argument", async () => {
     await runCommand("git", { args: ["-C", process.cwd(), "-c", `x.token=${SECRET}`, "check-ref-format", "refs/heads/a"] });
-    await runCommand("git", { args: [SECRET] });
+    // For a word that is no command, git lists each of its programs to suggest one. On a Windows runner the first listing
+    // took 2 s, and the start of git 0.03 s. With it, this test took 1.5 s to more than 5 s. `never` keeps git from the listing.
+    const { stderr } = await runCommand("git", { args: ["-c", "help.autocorrect=never", "check-ref-formats", SECRET] });
+    expect(stderr.trim().split("\n")).toHaveLength(1); // A suggestion is more lines: git made the listing
     const [known, unknown] = await commandSpans();
     expect(known!.name).toBe("git check-ref-format");
     expect(known!.attributes[COMMAND_SPAN_ATTRIBUTES.executableName]).toBe("git");
     expect(known!.attributes[COMMAND_SPAN_ATTRIBUTES.operation]).toBe("check-ref-format");
-    // The word is no command of git, and git writes it to its error output. This word has the form of no secret, so it stays in the words
+    // The word is no command of git
     expect(unknown!.name).toBe("git");
     expect(unknown!.attributes[COMMAND_SPAN_ATTRIBUTES.operation]).toBeUndefined();
-    expect(exported(known!)).not.toContain(SECRET);
+    for (const span of [known!, unknown!]) expect(exported(span)).not.toContain(SECRET);
   });
 
   it("gives a failure the first line of its error output, with the known secrets removed", async () => {
