@@ -212,6 +212,8 @@ A session that installs and adds packages needs six tools: `pnpm.install`, `pnpm
 
 `tools.snapshot.txt` has the names of the 154 tools. `src/tools.test.ts` starts the real server over stdio and compares its tools with the file. It also examines that a `docker.*` tool cannot start a shell command. To change the tools, change `bundle-mcp` and `tools.snapshot.txt` in one commit. The [bundle-mcp README](../bundle-mcp/README.md) lists the tools and the reasons for the procedures that stay out.
 
+With `@procedures/bundle-assistant` in `MCP_BUNDLES`, the server has 93 more tools, and 75 of them are generated procedures of `geo`. The three files `assistant.*.snapshot.*` pin their names, hints and input schemas. `src/assistant-tools.test.ts` starts the server with the two bundles and compares the tools with these files. To accept an intended change, start this test with `UPDATE_TOOL_SCHEMAS=1`.
+
 ## The parity of the workflow builder
 
 Each operation of the workflow builder on a document is a tool. The list of the operations is data: `workflow.create`, one entry for each operation of the table `OPERATIONS` of `@mark1russell7/workflow`, `workflow.outputChoices` and `workflow.check`.

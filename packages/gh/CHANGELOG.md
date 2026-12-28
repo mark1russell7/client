@@ -1,5 +1,80 @@
 # @procedures/gh
 
+## 0.77.0
+
+### Patch Changes
+
+- 753989e: The `flush` of `fileEtagStore` prunes the folder only after a write. A process that only reads answers does not read the state of each file at its end. In a folder of 8,000 answers, that read was most of the time of a short command.
+- 06c78a4: `outsideCalls` of `@procedures/gh/calls` gets the option `judge`. It gives a failed call the error type, more attributes and the status message of the caller. With no `judge`, each span and each record is the same as before.
+- 06c78a4: Each commit of `readPullCommits` and `gh.pr.commits` gets `headline`, the first line of its message. The field is absent when the answer of GitHub has none.
+- Updated dependencies [ffefde2]
+- Updated dependencies [06c78a4]
+  - @procedures/shell@0.77.0
+  - @procedures/client@0.77.0
+  - @procedures/fs@0.77.0
+  - @procedures/http@0.77.0
+  - @procedures/json@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/client@0.76.6
+  - @procedures/fs@0.76.6
+  - @procedures/shell@0.76.6
+  - @procedures/http@0.76.6
+  - @procedures/json@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- 539495b: Add six entries: `/dispatch-group`, `/workflow-rules`, `/run-change`, `/head-minutes`, `/scheduled-runs` and `/cron-history`. Add the procedures `gh.workflow.group`, `gh.workflow.schedule`, `gh.workflow.faults`, `gh.run.change` and `gh.run.head-minutes`, and `isRepoRef` on `/states`.
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+- Updated dependencies [539495b]
+  - @procedures/fs@0.76.5
+  - @procedures/http@0.76.5
+  - @procedures/json@0.76.5
+  - @procedures/shell@0.76.5
+  - @procedures/client@0.76.5
+
+## 0.76.4
+
+### Patch Changes
+
+- 4bf7336: A failed read of GitHub tells if GitHub is away, and the procedure `gh.fault.kind` gives the kind of a failure text.
+  
+  - `READ_FAULT_KINDS` has the new kind `no-link`: the connection to GitHub failed.
+  - A fault has the new optional field `away`: true when a later read can pass with no change of the caller.
+  - The words `returned error: 5xx` of git and an answer that is cut have their kinds.
+  - `ReadFaultError.of` makes the error from the output of a failed command.
+- 694fe81: Six new procedures read the state of pull requests and runs. `gh.pr.verdict` gives the result of the checks as one word. `gh.pr.stacks` gives the stacks of the open pull requests, and `gh.pr.restack` plans the steps for the children of a parent. `gh.pr.hot-spots` ranks the files that many pull requests change. `gh.run.skips` finds the green runs that skipped a job. `gh.call.parse` reads the words of a `gh api` command.
+  
+  Their rules are pure functions in the new entries `/checks`, `/stack`, `/green-skips`, `/hot-spots` and `/api-words`. The entry `/run-reads` reads workflow runs through REST in the form of `gh --json`. The entry `/rate-hold` holds the reads of a process after a refusal for the rate. The entry `/states` has `pullFieldsQuery` and `isPullRef`.
+- 4bf7336: `gh.run.log` and `gh.run.tests` read a job log also with `gh` 2.107. That version refuses to print the color codes of a log.
+  
+  - When `gh` asks for the option `--allow-escape-sequences`, the procedures read the log again with it.
+  - The new entry `@procedures/gh/log-read` gives this read to a program that starts `gh` itself: `ghLogText`, `ghLogReader` and `ghLogAnswer`.
+- 4bf7336: A read of GitHub can start again after a fault of GitHub or of the link to it.
+  
+  - The new entry `@procedures/gh/retry` has `retryRead`. It starts a read again after a time limit, a 5xx status, no link or a cut answer.
+  - A 4xx status ends the read at once. A write gets one try, because GitHub can have done it before the fault.
+  - `gh.api` has the new option `tries`. The default is one try, as before.
+  - Each read has one span with the count of its tries. The metrics are `gh.read.tries` and `gh.read.duration`.
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/shell@0.76.4
+  - @procedures/client@0.76.4
+  - @procedures/fs@0.76.4
+  - @procedures/http@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

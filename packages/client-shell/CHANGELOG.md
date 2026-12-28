@@ -1,5 +1,55 @@
 # @procedures/shell
 
+## 0.77.0
+
+### Minor Changes
+
+- ffefde2: The span of a command tells more about a failure, and it still has no list of the arguments.
+  
+  - Its name is the program and its subcommand, for example `git push`. The subcommand comes from a closed list of each program.
+  - The status of a failed command has the first line of its error output, with the known secrets removed. The new option `secrets` of `runCommand` and `streamCommand` names more secrets.
+  - The new option `answerExitCodes` names the exit codes that are an answer. The span of such a command has no error. `shell.run`, `shell.exec` and `shell.stream` have the field too, and a tool of `defineCliTool()` gives it from its `answerExitCode`.
+  - The git commands of `@procedures/git` give their subcommand and their error output to the span. A conflict of `git merge-file` is an answer. The check of a shared checkout reads the command after `--config-env`, `--attr-source` and `--super-prefix`.
+  
+  To move: a query that filters on the span name `git` finds no span now. Filter on the attribute `process.executable.name`, which stays the same. An object that you make as a `CommandSpan` needs the new method `stderr`.
+
+### Patch Changes
+
+- 06c78a4: Add the procedure `shell.words`: the words of each call of one program in the text of a bash command. `@procedures/shell/estimate` gets its functions `programCalls` and `commandWords`. `maskQuotes` gives a text of the same length as the command, also for a comment. So an index of the masked text is an index of the command.
+- @procedures/client@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/client@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- 539495b: Add the procedure `shell.estimate`, the call form of `estimateStarts`. The `hasOwner` rule of `@procedures/shell/leftovers` also gets the cgroup of the sweep, so a runner in a job of a queue ends the processes of its own job.
+- Updated dependencies [d00f877]
+  - @procedures/client@0.76.5
+
+## 0.76.4
+
+### Patch Changes
+
+- 4bf7336: A "no" of git is an answer, and it gives no error in the telemetry.
+  
+  - `runCommand` has the new option `isAnswer`. It tells if an exit code that is not 0 is an answer of the program. Then the span has no error.
+  - The new entry `@procedures/git/ask` has `askGit`. It gives `yes` with the output, `no`, or `fault` with the cause.
+  - The predicates, for example `git.hasLocalCommits`, give no failed span for a branch with no upstream or a folder that is no checkout.
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/client@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

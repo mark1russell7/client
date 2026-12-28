@@ -6,6 +6,7 @@
  * - `versionGap` and `lagDays`: the gap of one version, as a SemVer step and in days.
  * - `depLags`, `repoLag` and `packageLags`: the lag of each dependency, of each repository and of each package.
  * - `lagSummary`: the numbers over all repositories, with the open update pull requests.
+ * - `updateKind`: the kind of an update pull request of the shared Renovate preset, from its title.
  */
 import { isRecord } from "@mark1russell7/optional/read";
 import { median } from "@mark1russell7/rigor-statistics";
@@ -182,6 +183,37 @@ export interface OpenUpdate {
   readonly mergeable: string;
 }
 
+/** The kind of an update pull request: its group in the shared Renovate preset of `mark1russell7/template`. */
+export type UpdateKind = "train" | "npm-patch" | "npm-minor" | "npm-dev-minor" | "npm-zero-minor" | "template-pins" | "actions" | "package-manager" | "major" | "onboarding" | "single";
+
+/** The kinds that the preset merges with no person. */
+export const AUTOMERGE_KINDS: readonly UpdateKind[] = ["npm-patch", "npm-dev-minor"];
+
+// The first rule that a title matches gives the kind. The preset names its groups, so a group has a fixed text.
+const UPDATE_KINDS: readonly (readonly [RegExp, UpdateKind])[] = [
+  [/release train update/, "train"],
+  [/configure renovate/, "onboarding"],
+  [/npm patch updates/, "npm-patch"],
+  [/npm 0\.x minor/, "npm-zero-minor"],
+  [/npm dev dependencies \(minor\)/, "npm-dev-minor"],
+  [/npm dependencies \(minor\)/, "npm-minor"],
+  [/template workflows/, "template-pins"],
+  [/update (?:dependency )?pnpm to v/, "package-manager"],
+  [/github actions \(major\)/, "major"],
+  [/github actions/, "actions"],
+  // A title with a bare major version, for example "to v7". A full version ("to v5.1.0") is one single update.
+  [/\bto v\d+(?![\d.]*\.\d)\b/, "major"],
+];
+
+/**
+ * This function gives the kind of an update pull request from its title. It reads the titles of the shared Renovate preset. A title of no
+ * group is `major` for a bare major version, and `single` for each other update. Give it to `lagSummary` as `kindOf`.
+ */
+export function updateKind(title: string): UpdateKind {
+  const text = title.toLowerCase();
+  return UPDATE_KINDS.find(([rule]) => rule.test(text))?.[1] ?? "single";
+}
+
 /** The numbers over all repositories. */
 export interface LagSummary {
   readonly repos: number;
@@ -206,7 +238,7 @@ export const STALE_DAYS = 7;
 
 /** The options of `lagSummary`. */
 export interface LagSummaryOptions {
-  /** This function gives the kind of an update from its title. Each update bot and each preset has its own titles. */
+  /** This function gives the kind of an update from its title. `updateKind` reads the titles of the shared preset. Each other update bot has its own titles. */
   readonly kindOf?: (title: string) => string;
   /** The count of days after which an open update is late. The default is `STALE_DAYS`. */
   readonly staleDays?: number;

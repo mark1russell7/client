@@ -1,5 +1,81 @@
 # @procedures/datastore
 
+## 0.77.0
+
+### Patch Changes
+
+- 4672d55: The Postgres adapter finds the tables of its store one time when it reads the definitions. Before, each part of that read looked through the catalogs of the whole database, so an open and a change of the catalog became slower with each other schema of the database.
+- 4672d55: The MySQL and MariaDB adapters make a new table with its indexes and its foreign keys in one statement. Before, each index and each key was a statement of its own, and these servers commit each definition. A new store of 18 tables now needs 20 definitions and not 52, so the first open is faster. A dialect record can ask for the same with the new field `wholeTables`. The tables, the names and the keys are the same as before.
+- Updated dependencies [d6b7ed1]
+- Updated dependencies [a1333fb]
+  - @procedures/eventlog@0.77.0
+  - @procedures/client@0.77.0
+  - @procedures/collections@0.77.0
+  - @procedures/fs@0.77.0
+  - @procedures/mongo@0.77.0
+  - @procedures/media@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- 8876a02: Add entries for a page that shows a store, and for the host of that page. They have plain functions with no `node:` import, and a size budget.
+  
+  - `@procedures/datastore/define` gives the part of a catalog that a reader sees, the names in a document, and the changes of a define form.
+  - `@procedures/datastore/query-text` gives the plan of a query in words. The answer of `datastore.explain` has them in `lines`, and `whole` names each table with no filter.
+  - `@procedures/datastore/time` has the pages of an event log and of a series, and a log with only the events that a reader sees.
+  - `keyDocuments` of `@procedures/datastore/contract` gives documents over the keys of an adapter. `KEY_DOCUMENT_LINES` has its capability lines.
+  - The procedures `datastore.catalog.part`, `datastore.document.toNames` and `datastore.document.toStored` do the same for a caller with no import. The rights of an app have them in `tables.read`.
+  - `@procedures/datastore/faults` has the reasons for which a store does not answer, in words for a person. The procedure `datastore.fault.list` gives them to each caller.
+  - `@procedures/datastore/frames` has the frames of the answers of a store: pages, large results, writes one after the other, and the bytes of a file. The procedure `datastore.catalog.tables` gives the tables that a query reads from the containers.
+- @procedures/client@0.76.6
+  - @procedures/collections@0.76.6
+  - @procedures/fs@0.76.6
+  - @procedures/mongo@0.76.6
+  - @procedures/eventlog@0.76.6
+  - @procedures/media@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- d00f877: `datastore.native.read` and `datastore.native.write` give a fault of the connection as a `StoreFault`, with its code, its next step and `retryable`. Before, each such fault came back as the answer `STORE_ERROR`, so a caller could not tell a cut connection from a wrong text.
+- d00f877: A table can be in a namespace. `TableRecord` and `add-table` have the optional field `namespace`, and `move-record` moves a table. The Postgres adapter keeps each namespace in a schema of its own, so `define-namespace` and `define-move` have the level `store`. A move keeps the rows, the indexes, the links and the trigger of the table, and it changes no name of a store that is there already. An older catalog, which does not have the namespace, moves the table back when it opens, so the rows stay. The other adapters of SQL keep each table in one place, as before.
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+- Updated dependencies [889ded1]
+  - @procedures/collections@0.76.5
+  - @procedures/eventlog@0.76.5
+  - @procedures/fs@0.76.5
+  - @procedures/media@0.76.5
+  - @procedures/mongo@0.76.5
+  - @procedures/client@0.76.5
+
+## 0.76.4
+
+### Patch Changes
+
+- 694fe81: The check of a cell of a row is the function `isCellOf` of `@mark1russell7/coeval/query`, and the local copy is gone. A row and a query thus have one rule for each type. A property test compares the columns that a formula reads with `nameProgram` of the same entry.
+- 4bf7336: The last two `setInterval` loops of the packages run on `loop()` of `@mark1russell7/service/loop`.
+  
+  - The statistics of `createCacheMiddleware` go on after an error of `onStats`. Before, the error ended the process.
+  - The key feed of a SQLite file goes on after a look that fails, and the next look tells the changes. Before, the error ended the process.
+  - Each round counts in the metrics `loop.rounds`, `loop.failures` and `loop.lateness`.
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/eventlog@0.76.4
+  - @procedures/client@0.76.4
+  - @procedures/collections@0.76.4
+  - @procedures/fs@0.76.4
+  - @procedures/mongo@0.76.4
+  - @procedures/media@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

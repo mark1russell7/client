@@ -219,6 +219,7 @@ export function etcdRecords(options: EtcdAdapterOptions, start: string): KeyReco
           void watch().catch((error: unknown) => {
             // The caller gets a fault before the first start. After it, `reject` does nothing.
             reject(error);
+            // no-raw-loop: the next watch after the end of a stream of the server (ends when the watch is a stream schedule of the loop core)
             if (next !== undefined && !end.signal.aborted) node.setTimeout(turn, RETRY_MS).unref();
           });
         turn();

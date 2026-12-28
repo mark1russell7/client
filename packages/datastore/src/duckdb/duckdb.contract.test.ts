@@ -55,7 +55,7 @@ afterAll(async () => {
 });
 
 describeAdapterContract("duckdbAdapter", { create: (catalog) => open(catalog, place()), table: tableOf("DuckDB") }, { describe: describe.runIf(live), it });
-describeServerStore("the DuckDB adapter", { live, place, open, checkedAt: "commit" });
+describeServerStore("the DuckDB adapter", { live, place, open, checkedAt: "core" });
 
 describe.runIf(live)("a real DuckDB", () => {
   let root = "";

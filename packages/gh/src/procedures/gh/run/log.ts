@@ -5,6 +5,7 @@
  */
 
 import type { ProcedureContext } from "@procedures/client";
+import { ghLogReader } from "../../../log-read.js";
 import { jobLogLines, jobLogSteps, outputLines } from "../../../job-log.js";
 import type { GhRunLogInput, GhRunLogOutput } from "../../../types.js";
 import { runGh } from "../shared.js";
@@ -18,7 +19,8 @@ const DEFAULT_LIMIT = 200;
  */
 export async function ghRunLog(input: GhRunLogInput, ctx: ProcedureContext): Promise<GhRunLogOutput> {
   const args = ["api", `repos/{owner}/{repo}/actions/jobs/${input.job}/logs`, "--method", "GET"];
-  const log = await runGh(args, input, ctx, input.repo === undefined ? undefined : { GH_REPO: input.repo });
+  const read = ghLogReader((all) => runGh([...all], input, ctx, input.repo === undefined ? undefined : { GH_REPO: input.repo }));
+  const log = await read(args);
   const lines = jobLogLines(log);
   const steps = jobLogSteps(lines);
   const { contains } = input;

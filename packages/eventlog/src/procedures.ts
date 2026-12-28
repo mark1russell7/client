@@ -3,13 +3,15 @@
  * registers the procedures. An import of this file registers nothing.
  *
  * - `append`, `read`, `follow`, `ack` and `positions` are the procedures of producers and consumers.
+ * - `lookup` gives the event of an id, the events of a trace or the last events of a type.
  * - `deadLetters` and `retry` show the dead letters and ask for one more delivery.
  * - `redact` and `sweep` remove data. Only an administrator uses them.
  *
  * The answers of `read` and `follow` have cursors and positions of the log. A host does not serve them to a guest.
  *
  * Each backend of the log has the same procedures. `eventOptionsProcedures` gives `eventlog.options.*`: the switches of
- * an event type for an editor. `replicaProcedures` gives `eventlog.replica.*`: the replica of a log on a second host.
+ * an event type for an editor. `thresholdProcedures` gives `eventlog.threshold.*`: the events of a telemetry query.
+ * `replicaProcedures` gives `eventlog.replica.*`: the replica of a log on a second host.
  */
 
 import { createProcedure, pathToMethod, type AnyProcedure, type Effects, type ProcedureContext } from "@procedures/client";
@@ -20,8 +22,10 @@ import { type EventBackend } from "./backend.js";
 import { type EventTypeEntry } from "./catalog.js";
 import { type Doorbell } from "./doorbell.js";
 import { followEvents, FollowError, type FollowItem } from "./follow-stream.js";
+import { LOOKUP_LIMIT, openLookup, type EventKey } from "./lookup.js";
 import { MAX_APPEND_EVENTS, MAX_READ_EVENTS, type Appender, type ReadRequest, type Topic } from "./log.js";
 import { SWITCHES, SWITCH_NAMES, SWITCH_RULES, decodeEventOptions, entryOptions, previewOptions, type OptionsPreview, type SwitchInfo, type SwitchName } from "./options.js";
+import { CROSSING_STATES, alertState, crossingLine, parseThresholdRule, thresholdCrossedFact, type ThresholdRule } from "./threshold.js";
 import { REPLICA_BATCH, type Replica, type ReplicaAnswer, type ReplicaBatch, type ReplicaPort } from "./replica.js";
 
 /** The rights of one caller. */
@@ -48,6 +52,9 @@ export interface EventlogProceduresOptions {
 const Id = z.string().min(1).max(200);
 const TopicSchema = z.object({ types: z.array(Id).max(100), workspaces: z.array(Id).max(1000).optional(), subjectPrefix: z.string().max(500).optional() });
 const ReadSchema = z.object({ topic: TopicSchema, cursor: z.string().max(200).optional(), limit: z.number().int().min(1).max(MAX_READ_EVENTS).optional() });
+const LookupSchema = z
+  .object({ event: Id.optional(), trace: z.string().regex(/^[0-9a-f]{32}$/u).optional(), type: Id.optional() })
+  .refine((input) => Object.values(input).filter((value) => value !== undefined).length === 1, "Give one of event, trace and type.");
 const ConsumerSchema = z.object({ consumer: Id });
 
 const READS: Effects = { reads: ["eventlog"], writes: [], idempotent: true, destructive: false };
@@ -76,6 +83,7 @@ function procedure<I>(name: string | readonly [group: string, name: string], des
 /** This function makes the procedures of one log. */
 export function eventlogProcedures(options: EventlogProceduresOptions): AnyProcedure[] {
   const { log, doorbell, callerOf, clock } = options;
+  const lookup = openLookup({ log, clock });
 
   /** This function needs the owner of a consumer, or an administrator. */
   const ownerOf = async (context: ProcedureContext, consumer: string): Promise<void> => {
@@ -104,6 +112,12 @@ export function eventlogProcedures(options: EventlogProceduresOptions): AnyProce
       const page = await log.read({ topic, cursor, limit, readable: (await callerOf(context)).readable });
       if (page.tag === "err") throw new ServerError("The log does not know the cursor.", page.error, false);
       return page.value;
+    }),
+    procedure("lookup", `Give the event of an id, the events of a trace or the last events of a type: at most ${LOOKUP_LIMIT}, the newest first`, LookupSchema, READS, async (key, context) => {
+      const caller = await callerOf(context);
+      // The index has the events of each workspace, so a caller of some workspaces cannot use it.
+      need(caller.admin === true || caller.readable === "all", "look up an event");
+      return lookup.find(key as EventKey);
     }),
     createProcedure()
       .path(["eventlog", "follow"])
@@ -204,6 +218,49 @@ export function eventOptionsProcedures(options: { readonly catalog: readonly Eve
         return { kind: "refused", problems: [{ switches: SWITCH_NAMES.filter((name) => name === path[0]), text: expected }] };
       },
     ),
+  ];
+}
+
+const Window = z.object({ name: z.string().min(1).max(8), burn: z.number() });
+const CrossingSchema = z.object({
+  query: z.object({ slo: Id, service: Id, alert: Id }),
+  direction: z.enum(["up", "down"]),
+  timeMs: z.number().int().min(0).max(8.64e15),
+  value: z.number(),
+  threshold: z.number(),
+  clearBelow: z.number(),
+  long: Window,
+  short: Window,
+  sample: z.object({ objective: z.number(), spent: z.number().nullable() }),
+});
+
+/**
+ * This function makes the procedures `eventlog.threshold.*`. They check a rule, and they give the lines of the crossings of
+ * one pass. They also give the state of the alerts and the facts of the events. They read no event and no telemetry, so each caller can use them.
+ */
+export function thresholdProcedures(): AnyProcedure[] {
+  const pure: Effects = { reads: [], writes: [], idempotent: true, destructive: false };
+  const ruleOf = (document: unknown): ThresholdRule => {
+    const { value, problems } = parseThresholdRule(document);
+    if (value === null) throw new ServerError(`The rule has a problem: ${problems.join(", ")}.`, "BAD_REQUEST", false);
+    return value;
+  };
+  return [
+    procedure(["threshold", "check"], "Examine the rule that makes events from the crossings of a telemetry query", z.object({ rule: z.unknown() }), pure, async ({ rule }) => parseThresholdRule(rule)),
+    procedure(
+      ["threshold", "lines"],
+      "Give the log lines of the crossings of one pass over the error budgets",
+      z.object({ rule: z.unknown(), crossings: z.array(CrossingSchema).max(1000), traceparent: z.string().max(100).optional() }),
+      pure,
+      async ({ rule, crossings, traceparent }) => {
+        const good = ruleOf(rule);
+        return { lines: crossings.map((crossing) => crossingLine(crossing, good, traceparent ?? null)) };
+      },
+    ),
+    procedure(["threshold", "state"], `Give the alerts that are on after the lines of a log of crossings. The states: ${CROSSING_STATES.join(", ")}`, z.object({ text: z.string().max(10_000_000) }), pure, async ({ text }) => alertState(text)),
+    procedure(["threshold", "facts"], "Give the fact of the event of each line. A line that is not a crossing gives null", z.object({ lines: z.array(z.unknown()).max(1000), source: Id }), pure, async ({ lines, source }) => ({
+      facts: lines.map((line) => thresholdCrossedFact(line, { source })),
+    })),
   ];
 }
 

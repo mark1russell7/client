@@ -41,9 +41,9 @@ const NAMED: readonly ColumnSpec[] = [["name", "text", true]];
 /** The columns of a part of a container. The container can be a table or a container, so the cell is a text and not a link. */
 const PART: readonly ColumnSpec[] = [["container", "text", true], ...NAMED];
 
-/** The columns of each table of the catalog. */
+/** The columns of each table of the catalog. A new column is the last one, because some stores can only add a column at the end. */
 const SPECS: Readonly<Record<CollectionName, readonly ColumnSpec[]>> = {
-  tables: [["name", "text", true], ["title", "text", true], ["kind", "text", true], ["stored", "text", true], ref("link", false, "links", "joinTables"), ["query", "json", false], ...COMMON],
+  tables: [["name", "text", true], ["title", "text", true], ["kind", "text", true], ["stored", "text", true], ref("link", false, "links", "joinTables"), ["query", "json", false], ...COMMON, ref("namespace", false, "namespaces", "tables")],
   columns: [
     ref("table", true, "tables", "columns"),
     ["name", "text", true],
@@ -172,8 +172,8 @@ function shapeRows<K extends ShapeCollection>(catalog: Catalog, collection: K): 
 export function catalogRows(catalog: Catalog): Readonly<Record<CatalogTableName, readonly CatalogRow[]>> {
   return {
     "catalog-tables": catalog.tables.map((record) => {
-      const { name, title, kind, stored, link, query } = record;
-      return rowOf(record, { name, title, kind, stored, link, query });
+      const { name, title, kind, stored, link, query, namespace } = record;
+      return rowOf(record, { name, title, kind, stored, link, query, namespace });
     }),
     "catalog-columns": catalog.columns.map((record) => {
       const { table, name, stored, type, order, required, link, side, result, program } = record;

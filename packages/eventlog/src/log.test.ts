@@ -126,6 +126,17 @@ describe("the append of the log", () => {
     expect(kinds(log.append([doc(3)], SITE))).toEqual(["added"]);
   });
 
+  it("counts the budget in UTF-8 bytes, not in the characters of the text", () => {
+    // Each cat is 2 characters of a JavaScript string and 4 bytes of UTF-8, so the title adds 400 characters and 800 bytes.
+    const event = doc(1, "example", "\u{1F408}".repeat(200));
+    const characters = JSON.stringify(event).length;
+    // The log adds its own fields to the event: less than 300 characters.
+    const full = makeLog({ dailyBytes: () => characters + 300 });
+    expect(kinds(full.log.append([event], SITE))).toEqual(["refused:BUDGET"]);
+    const wide = makeLog({ dailyBytes: () => characters + 400 + 300 });
+    expect(kinds(wide.log.append([event], SITE))).toEqual(["added"]);
+  });
+
   it("refuses more than the highest count of events, and a producer id that is not valid", () => {
     const { log } = makeLog();
     expect(() => log.append(Array.from({ length: MAX_APPEND_EVENTS + 1 }, () => doc(1)), SITE)).toThrow(RangeError);

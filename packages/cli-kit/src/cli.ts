@@ -23,7 +23,7 @@ import { askMissing, canAsk, missingFields, processTerminal, terminalAsker, type
 import { failureOf } from "./failure.js";
 import { fieldsOf, resultFieldsOf, type CLIMeta, type CommandLike } from "./fields.js";
 import { formatOutput, plainPrint, type OutputFormat, type Print } from "./format.js";
-import { generateHelp, groupHelp, rootHelp, validationMessage } from "./help.js";
+import { generateHelp, groupHelp, programHelp, validationMessage } from "./help.js";
 
 /** The global flags of each program of `createProcedureCli()`. The option `globals` adds more. */
 export const STANDARD_GLOBAL_FLAGS: readonly GlobalFlag[] = [
@@ -90,6 +90,18 @@ export interface ProcedureCliOptions {
    */
   procedures: CommandSource | (() => CommandSource | Promise<CommandSource>);
   /**
+   * The path of the command that starts when the command line names no command, for example
+   * `["plan"]`. In a program with only this command, no word names a command: each word is an
+   * argument, and `--help` shows the help of the command.
+   */
+  defaultCommand?: readonly string[] | undefined;
+  /**
+   * The exit code of a wrong command line: an unknown command or flag, or an invalid input. Many
+   * programs use 2, so a script can find a wrong call. The default is 1. An error of the command
+   * and a failed result always give 1.
+   */
+  usageExitCode?: number | undefined;
+  /**
    * The client that runs the commands. A function makes the client from the global flags, for
    * example from `--port`. Without a client, the commands run in this process on the procedures.
    */
@@ -113,7 +125,7 @@ export interface ProcedureCliOptions {
   readFile?: ((path: string) => string) | false | undefined;
   /**
    * The function that gets the problems of the parse as records, before the program prints their
-   * texts. A program can log them or write them as JSON. The run then ends with exit code 1.
+   * texts. A program can log them or write them as JSON. The run then ends with `usageExitCode`.
    */
   onProblems?: ((problems: readonly ParseProblem[], path: readonly string[]) => void) | undefined;
 }
@@ -133,7 +145,7 @@ export interface ProcedureCli {
   /**
    * This function starts one command line (without the program name) and gives the exit code.
    * The exit code is 1 for an unknown command, an invalid input, an error or a failed result.
-   * Else the exit code is 0.
+   * `usageExitCode` changes it for an unknown command and an invalid input. Else it is 0.
    */
   run(argv: readonly string[], options?: ProcedureCliRunOptions): Promise<number>;
 }
@@ -188,40 +200,46 @@ async function* itemsOf(client: CliClient, method: Method, payload: unknown, opt
  * ```
  */
 export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
-  const { name } = options;
+  const { name, defaultCommand } = options;
+  const usageExitCode = options.usageExitCode ?? 1;
   const globalFlags = mergeGlobals(options.globals ?? []);
   const readFile = options.readFile === false ? undefined : (options.readFile ?? ((path: string) => readFileSync(path, "utf8")));
 
   const run = async (argv: readonly string[], runOptions: ProcedureCliRunOptions = {}): Promise<number> => {
     const print = options.print ?? plainPrint();
     let code = 0;
-    const fail = (message: string, hint?: string): void => {
+    const fail = (message: string, hint?: string, exitCode = 1): void => {
       print.error(message);
       if (hint) print.info(hint);
-      code = 1;
+      code = exitCode;
     };
+    /** A wrong command line: the message, the hint and the exit code of the option. */
+    const failUsage = (message: string, hint?: string): void => fail(message, hint, usageExitCode);
 
     try {
       const source = typeof options.procedures === "function" ? await options.procedures() : options.procedures;
       const commands = commandsOf(source);
-      const parsed = parseCommandLine(argv, commands, { name, globals: globalFlags, readFile });
-      const { path, procedure, globals } = parsed;
-      const command = `${name} ${path.join(" ")}`;
+      const parsed = parseCommandLine(argv, commands, { name, globals: globalFlags, readFile, defaultCommand });
+      const { path, procedure, globals, defaulted } = parsed;
+      // The command as a person types it: the default command has no command word
+      const command = defaulted || path.length === 0 ? name : `${name} ${path.join(" ")}`;
+      // The help with the flags of the command. In a program with more commands, the plain --help lists the commands.
+      const helpCommand = defaulted && commands.length > 1 ? `${name} ${path.join(" ")}` : command;
 
       // An unknown command is the first problem to report
       if (path.length > 0 && !procedure) {
         const isGroup = findChildren(commands, path).length > 0;
         if (!isGroup || parsed.extraArguments.length > 0) {
           const words = [...path, ...parsed.extraArguments.slice(0, 1)];
-          fail(`Unknown command: ${name} ${words.join(" ")}`, `Run '${name} --help' for available commands.`);
+          failUsage(`Unknown command: ${name} ${words.join(" ")}`, `Run '${name} --help' for available commands.`);
           return code;
         }
       }
       if (parsed.errors.length > 0) {
         options.onProblems?.(parsed.problems, path);
         for (const error of parsed.errors) print.error(error);
-        print.info(`Run '${path.length > 0 ? `${command} --help` : `${name} --help`}' for the options.`);
-        return 1;
+        print.info(`Run '${helpCommand} --help' for the options.`);
+        return usageExitCode;
       }
 
       if (globals["version"] === true && options.version !== undefined) {
@@ -231,14 +249,14 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
 
       const formatOverride = globals["json"] === true ? "json" : globals["format"] === undefined ? undefined : String(globals["format"]);
       if (formatOverride !== undefined && !OUTPUT_FORMATS.includes(formatOverride as OutputFormat)) {
-        fail(`Invalid format: ${formatOverride}. Valid formats: ${OUTPUT_FORMATS.join(", ")}`);
+        failUsage(`Invalid format: ${formatOverride}. Valid formats: ${OUTPUT_FORMATS.join(", ")}`);
         return code;
       }
 
       // The help of the program, of a group or of a command
-      if (path.length === 0) {
+      if (path.length === 0 || (defaulted && globals["help"] === true)) {
         const title = `${name}${options.version !== undefined ? ` v${options.version}` : ""}${options.description ? ` - ${options.description}` : ""}`;
-        for (const line of rootHelp(commands, { name, title, footer: options.footer })) print.info(line);
+        for (const line of programHelp(commands, { name, title, footer: options.footer, globals: globalFlags, defaultCommand })) print.info(line);
         return 0;
       }
       if (globals["help"] === true || !procedure) {
@@ -260,10 +278,15 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
         let text = String(globals["data"]);
         if (text.startsWith("@") && !text.startsWith("@@") && text.length > 1) {
           if (!readFile) {
-            fail(`--data ${text}: this program reads no files`);
+            failUsage(`--data ${text}: this program reads no files`);
             return code;
           }
-          text = readFile(text.slice(1));
+          try {
+            text = readFile(text.slice(1));
+          } catch (error) {
+            failUsage(`--data: cannot read ${text.slice(1)}: ${errorMessage(error)}`);
+            return code;
+          }
         } else if (text.startsWith("@@")) {
           text = text.slice(1);
         }
@@ -271,11 +294,11 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
         try {
           data = JSON.parse(text);
         } catch (error) {
-          fail(`--data needs a JSON object: ${errorMessage(error)}`);
+          failUsage(`--data needs a JSON object: ${errorMessage(error)}`);
           return code;
         }
         if (!data || typeof data !== "object" || Array.isArray(data)) {
-          fail("--data needs a JSON object");
+          failUsage("--data needs a JSON object");
           return code;
         }
         input = { ...(data as Record<string, unknown>), ...input };
@@ -286,7 +309,8 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
       if (missing.length > 0 && canAsk(globals["no-input"] === true, meta, options.terminal ?? processTerminal())) {
         const asked = await askMissing(missing, input, options.ask ?? terminalAsker);
         if (!asked.ok) {
-          fail(asked.cancelled ? "Cancelled" : `Invalid input for ${command}:\n  ${asked.error}`);
+          if (asked.cancelled) fail("Cancelled");
+          else failUsage(`Invalid input for ${command}:\n  ${asked.error}`);
           return code;
         }
         input = asked.input;
@@ -300,14 +324,14 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
         try {
           validated = schema.parse(input);
         } catch (error) {
-          fail(`Invalid input for ${command}:\n  ${validationMessage(error)}`, `Run '${command} --help' for the options.`);
+          failUsage(`Invalid input for ${command}:\n  ${validationMessage(error)}`, `Run '${helpCommand} --help' for the options.`);
           return code;
         }
       } else {
         const stillMissing = missingFields(fieldsOf(procedure), input);
         if (stillMissing.length > 0) {
           const names = stillMissing.map((field) => `${field.name}: Required`).join("\n  ");
-          fail(`Invalid input for ${command}:\n  ${names}`, `Run '${command} --help' for the options.`);
+          failUsage(`Invalid input for ${command}:\n  ${names}`, `Run '${helpCommand} --help' for the options.`);
           return code;
         }
       }

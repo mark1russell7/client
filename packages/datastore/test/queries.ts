@@ -1,6 +1,6 @@
 /**
  * Random `query/1` documents over a catalog: each step of the language, each operator of a filter, each total and each
- * operation of a computed column. fast-check draws numbers, and `queryOf` makes the document from them. The order of a query with
+ * operation of a computed column, different rows only, and the sets of the rows of two queries. fast-check draws numbers, and `queryOf` makes the document from them. The order of a query with
  * a limit has no ties, because the order of ties is not a rule of the language.
  */
 
@@ -19,6 +19,12 @@ export interface QueryNumbers {
   readonly where: readonly number[];
   readonly group: "none" | "all" | "one" | "two";
   readonly having: boolean;
+  /** True: the result has each different row one time. */
+  readonly distinct: boolean;
+  /** The operation on the rows of the query and of a second query with its own filter. It has no effect on a query with a group. */
+  readonly set: "none" | "union" | "union-all" | "intersect" | "except";
+  /** The filter of the second query. */
+  readonly setWhere: readonly number[];
   readonly order: readonly number[];
   readonly limit: number;
   readonly picks: readonly number[];
@@ -33,6 +39,9 @@ export const queryNumbers: fc.Arbitrary<QueryNumbers> = fc.record({
   where: fc.array(fc.nat(9999), { maxLength: 3 }),
   group: fc.constantFrom("none", "none", "all", "one", "two"),
   having: fc.boolean(),
+  distinct: fc.nat(3).map((n) => n === 0),
+  set: fc.constantFrom("none", "none", "none", "none", "union", "union-all", "intersect", "except"),
+  setWhere: fc.array(fc.nat(9999), { maxLength: 2 }),
   order: fc.array(fc.nat(99), { maxLength: 2 }),
   limit: fc.nat(6),
   picks: fc.array(fc.nat(99), { minLength: 6, maxLength: 6 }),
@@ -118,8 +127,28 @@ export function queryOf(catalog: Catalog, numbers: QueryNumbers): object | undef
       ...(numbers.compute && { compute: [{ as: "twice", value: { op: "multiply", args: [{ column: "rows" }, { value: 2 }] } }] }),
       ...(numbers.having && { having: { rows: { $gte: 1 + (picks[4]! % 2) } } }),
     };
+    if (numbers.distinct) {
+      // Groups with the same counts give the same row, and the query keeps one of them.
+      const named = ["rows", "filled"];
+      return { ...base, group, select: named.map((column, index) => ({ column, as: `c${index}` })), distinct: true, ...ordered(named), ...limit };
+    }
     // The columns of the group together have no ties.
     return { ...base, group, ...(by.length > 0 && { ...ordered(by), ...limit }) };
+  }
+  if (numbers.distinct || numbers.set !== "none") {
+    // Few columns and no id, so rows can be equal. The order has each column of the result, so a tie is between equal rows.
+    const named = [...new Set([pick(columns, picks[2]!).path, pick(columns, picks[3]!).path])];
+    const select = named.map((column, index) => ({ column, as: `c${index}` }));
+    const { format: _format, where: _where, ...rows } = base;
+    const second = filterOf(columns, numbers.setWhere);
+    return {
+      ...base,
+      select,
+      ...(numbers.distinct && { distinct: true }),
+      ...(numbers.set !== "none" && { sets: [{ op: numbers.set, query: { ...rows, ...(second && { where: second }), select } }] }),
+      ...ordered(named),
+      ...limit,
+    };
   }
   const order = ordered([...numbers.order.map((n) => pick(columns, n).path), "a._id", ...(joined === undefined ? [] : ["b._id"])]);
   const select = [...new Set(["a._id", ...(joined === undefined ? [] : ["b._id"]), ...columns.map(({ path }) => path)])].map((column, index) => ({ column, as: `c${index}` }));

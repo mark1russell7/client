@@ -1,5 +1,59 @@
 # @procedures/pages
 
+## 0.77.0
+
+### Patch Changes
+
+- Updated dependencies [06c78a4]
+- Updated dependencies [4672d55]
+- Updated dependencies [4672d55]
+  - @procedures/access@0.77.0
+  - @procedures/datastore@0.77.0
+  - @procedures/client@0.77.0
+  - @procedures/media@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- Updated dependencies [8876a02]
+  - @procedures/access@0.76.6
+  - @procedures/datastore@0.76.6
+  - @procedures/client@0.76.6
+  - @procedures/media@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- Updated dependencies [539495b]
+- Updated dependencies [539495b]
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+- Updated dependencies [d00f877]
+- Updated dependencies [d00f877]
+  - @procedures/access@0.76.5
+  - @procedures/datastore@0.76.5
+  - @procedures/media@0.76.5
+  - @procedures/client@0.76.5
+
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [694fe81]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/datastore@0.76.4
+  - @procedures/client@0.76.4
+  - @procedures/access@0.76.4
+  - @procedures/media@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

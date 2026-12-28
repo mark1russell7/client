@@ -14,16 +14,20 @@
     "typecheck": "tsc -p tsconfig.scripts.json && pnpm -r run typecheck",
     "lint:ste": "ste-lint",
     "changeset": "changeset",
+    "release:plan": "node scripts/release-plan.ts",
+    "version:packages": "node scripts/release-plan.ts --carry && changeset version",
     "check:api": "api-report check",
     "check:packages": "node scripts/check-packages.ts",
     "check:boundaries": "depcruise --config .dependency-cruiser.ts packages/*/src",
-    "check:paths-and-writes": "node scripts/check-paths-and-writes.ts && pnpm check:command-lines && pnpm check:held-packages && pnpm check:live-tests && pnpm check:programs && pnpm check:mutation-lane",
+    "check:paths-and-writes": "node scripts/check-paths-and-writes.ts && pnpm check:command-lines && pnpm check:held-packages && pnpm check:release-plan && pnpm check:live-tests && pnpm check:programs && pnpm check:mutation-lane && pnpm check:gate-records",
     "check:command-lines": "node --test scripts/check-command-lines.test.ts && node scripts/check-command-lines.ts",
     "check:held-packages": "node --test scripts/check-held-packages.test.ts && node scripts/check-held-packages.ts",
+    "check:release-plan": "node --test scripts/release-plan.test.ts scripts/one-copy.test.ts && node scripts/release-plan.ts --check",
     "check:live-tests": "node --test scripts/live-server-tests.test.ts",
     "check:programs": "node --test scripts/programs.test.ts",
     "check:mutation-lane": "node --test scripts/mutation-lane.test.ts",
-    "check:conventions": "conventions check",
+    "check:gate-records": "node --test scripts/gate-records.test.ts",
+    "check:conventions": "node --test scripts/break-mark.test.ts && conventions check",
     "release-train:update": "node scripts/release-train-update.ts",
     "release:bootstrap": "node scripts/npm-bootstrap.ts"
   },
@@ -33,10 +37,12 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
     "@babel/parser": "^8.0.7",
+    "@changesets/assemble-release-plan": "^7.1.0",
     "@changesets/cli": "^3.0.3",
+    "@changesets/parse": "^1.1.0",
     "@mark1russell7/api-report": "^0.5.0",
     "@mark1russell7/boundaries": "^0.4.0",
-    "@mark1russell7/conventions": "^0.69.0",
+    "@mark1russell7/conventions": "^0.74.9",
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/rigor-bench": "^0.3.36",
     "@mark1russell7/rigor-generators": "^0.2.0",
@@ -64,8 +70,8 @@
         "reason": "the file is data that the wrap generator writes. It has the text location.hash only in the description of a function, and it reads no hash"
       },
       "no-console": {
-        "baseline": 51,
-        "reason": "28 calls are the documented default logger of the core, which has no dependency on a logger. 16 calls print the result of a command, and the printer hides a text with the form of a token. 7 calls are in the site"
+        "baseline": 19,
+        "reason": "16 calls print the result of a command, and the printer hides a text with the form of a token. 3 calls are in the site: 2 are the text of a sample program, and 1 shows the error of a page"
       },
       "no-local-paths": {
         "allow": [
@@ -76,17 +82,22 @@
         ],
         "reason": "these names are placeholders of examples and tests (client-snapshot README, ONBOARDING-2026-07, the tests of ios-backup and restic), not people"
       },
+      "no-raw-loop": {
+        "packages": [
+          "@procedures/client",
+          "@procedures/datastore"
+        ],
+        "reason": "the two libraries run background loops in the process of a host, so the rule examines them as it examines a server package"
+      },
+      "release-break-mark": {
+        "fixedGroup": true,
+        "reason": "Up to 0.77.0, one fixed group gave all packages a MINOR version together, so many MINOR sections have no change. Since then, scripts/release-plan.ts writes the mark into the section of a package that only follows a break of the client"
+      },
       "roadmap-parses": {
         "roadmaps": [
           "packages/documentation/ROADMAP-2026-10.md"
         ],
         "reason": "packages/site/scripts/gen-data.ts gives it to readStatusBoard of site-pages"
-      },
-      "setup-pnpm": {
-        "ignore": [
-          ".github/workflows/release.yml"
-        ],
-        "reason": "moves to the shared release build in #1066"
       },
       "source-main": {
         "main": "./dist/index.js",

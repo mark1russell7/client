@@ -1,5 +1,49 @@
 # @procedures/access
 
+## 0.77.0
+
+### Patch Changes
+
+- 06c78a4: Add the procedure `apps.checkInstructions` and its function `instructionsProblem`: the check of a text of instructions that has no manifest. It has the rule of the field `instructions` of `app/1`, and gives the problem in words. The family `apps` of `@procedures/access` has the new procedure as a read.
+- @procedures/client@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- 8876a02: Add entries for a page that shows a store, and for the host of that page. They have plain functions with no `node:` import, and a size budget.
+  
+  - `@procedures/datastore/define` gives the part of a catalog that a reader sees, the names in a document, and the changes of a define form.
+  - `@procedures/datastore/query-text` gives the plan of a query in words. The answer of `datastore.explain` has them in `lines`, and `whole` names each table with no filter.
+  - `@procedures/datastore/time` has the pages of an event log and of a series, and a log with only the events that a reader sees.
+  - `keyDocuments` of `@procedures/datastore/contract` gives documents over the keys of an adapter. `KEY_DOCUMENT_LINES` has its capability lines.
+  - The procedures `datastore.catalog.part`, `datastore.document.toNames` and `datastore.document.toStored` do the same for a caller with no import. The rights of an app have them in `tables.read`.
+  - `@procedures/datastore/faults` has the reasons for which a store does not answer, in words for a person. The procedure `datastore.fault.list` gives them to each caller.
+  - `@procedures/datastore/frames` has the frames of the answers of a store: pages, large results, writes one after the other, and the bytes of a file. The procedure `datastore.catalog.tables` gives the tables that a query reads from the containers.
+- @procedures/client@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- 539495b: Add the procedures `access.model.diff` (each decision that differs between two workspace models) and `access.flow.check` (the paths of data between two workspaces), and the function `decisionCount`.
+- 539495b: Add the procedure `apps.nextSteps`: two or three changes that a person can ask an agent for, from the manifest and the saved workflows, with no call of a model.
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- Updated dependencies [d00f877]
+  - @procedures/client@0.76.5
+
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/client@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

@@ -184,6 +184,8 @@ const changes = decisionDiff(decisionsOf(before), decisionsOf(after));
 
 - An empty list means that the two models decide the same.
 - To compare two versions of this package, give the entry of the other version as the second argument of `decisionsOf`.
+- The procedure `access.model.diff` takes `before` and `after`. It gives `same`, the changes and the count of the decisions of each model.
+- The count of the moves is the cube of the count of the workspaces. `decisionCount(model)` gives the count of all decisions. The procedure refuses a model with more than 500,000 decisions.
 
 ### Record scopes
 
@@ -233,7 +235,19 @@ pipelineMove(next, pipeline, "research", "product", ["research"]); // => { ok: t
 - `pipelinePlan` gives the workspaces and the grants that the model does not have. It chooses no person: the caller gives the members of each new workspace. A new workspace has a share of 0, so the sum of the shares does not change.
 - A move can name the `parent` of its join: the canonical join of its two stages. The plan gives the parent read and write on each stage, so a move and a move back can be two children of one join.
 
-The entry `@procedures/access/register` registers the procedures `access.pipeline.check`, `access.pipeline.plan` and `access.pipeline.move`. The entry `@procedures/access/module` gives them as a module and registers nothing. `access.pipeline.move` is the step of a workflow: a refused move is an error by default, so the workflow stops before it writes a record.
+### Procedures
+
+| Procedure | What it does |
+| --- | --- |
+| `access.model.diff` | Gives each right and each move of data that differs between two models. |
+| `access.flow.check` | Tells if data can move from one workspace into another, through which workspaces, and which people then see more. |
+| `access.pipeline.check` | Gives the problems of a model and of a pipeline, and the flow of each move. |
+| `access.pipeline.plan` | Gives the workspaces and the grants that a model needs for a pipeline. |
+| `access.pipeline.move` | Decides the move of one record into the next stage. |
+
+Each procedure is pure: the caller gives the model, and the procedure reads and writes no store. `access.model.diff` and `access.flow.check` refuse a model with a problem.
+
+The entry `@procedures/access/register` registers these procedures. The entry `@procedures/access/module` gives them as a module and registers nothing. `access.pipeline.move` is the step of a workflow: a refused move is an error by default, so the workflow stops before it writes a record.
 
 ## The rights of an app
 

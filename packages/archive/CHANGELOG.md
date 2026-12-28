@@ -1,5 +1,43 @@
 # @procedures/archive
 
+## 0.77.0
+
+### Patch Changes
+
+- @procedures/client@0.77.0
+  - @procedures/fs@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/client@0.76.6
+  - @procedures/fs@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+  - @procedures/fs@0.76.5
+  - @procedures/client@0.76.5
+
+## 0.76.4
+
+### Patch Changes
+
+- 694fe81: The list of a tar or tar.gz archive is `listTarEntries` of `@mark1russell7/files/archive`, and the local reader is gone. The list refuses an archive that two tar programs read in two ways. An error of one entry now names the entry. The limit of bytes of an extract also counts the extended headers of the archive, which hold long names.
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/client@0.76.4
+  - @procedures/fs@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

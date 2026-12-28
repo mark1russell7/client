@@ -11,6 +11,9 @@ inputs:
   artifact:
     description: The name of the artifact that takes the records.
     required: true
+  writes-in-flight:
+    description: The bound of the writes in flight of each writer. An empty value is the default of the store.
+    default: ""
 
 runs:
   using: composite
@@ -27,6 +30,7 @@ runs:
         MONGO_TEST_URL: mongodb://localhost:27017/?directConnection=true
         JOB: ${{ inputs.job }}
         CASE: ${{ inputs.case }}
+        TENANT_WRITES_IN_FLIGHT: ${{ inputs.writes-in-flight }}
       run: node --import tsx bench/tenant-partition-run.ts --job "$JOB" --rounds 3 --cap 90 --case "$CASE" --out "bench-out/job-$JOB-$CASE.json"
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: always()

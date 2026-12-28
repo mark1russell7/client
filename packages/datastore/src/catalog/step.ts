@@ -89,7 +89,7 @@ export const withRecords = <K extends CollectionName>(catalog: Catalog, collecti
 export const collectionOf = (catalog: Catalog, id: string): CollectionName | undefined => COLLECTION_NAMES.find((collection) => recordsIn(catalog, collection).some((record) => record.id === id));
 
 /** The records with a place in a store: the tables and the containers with no namespace have their names in one place. */
-export const storedInNamespace = (catalog: Catalog, namespace: string | undefined): { readonly stored: string }[] => [...(namespace === undefined ? catalog.tables : []), ...recordsIn(catalog, "containers").filter((container) => container.namespace === namespace)];
+export const storedInNamespace = (catalog: Catalog, namespace: string | undefined): { readonly stored: string }[] => [...catalog.tables.filter((table) => namespace === undefined || table.namespace === namespace), ...recordsIn(catalog, "containers").filter((container) => container.namespace === namespace)];
 
 /**
  * This function gives the ids of the parts of a record that `take` accepts, at each depth. A link has a join table and

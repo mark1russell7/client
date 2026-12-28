@@ -1,7 +1,7 @@
 /**
  * The span of a command: one span for each program that `runCommand` and `streamCommand` start,
- * with the program name, the process id and the exit code. The span never holds an argument. The
- * child gets `TRACEPARENT` and `TRACESTATE` of the span.
+ * with the program name, its subcommand, the process id and the exit code. The span of a failure has the
+ * first line of the error output, with no known secret. The span holds no other argument. The child gets `TRACEPARENT` and `TRACESTATE` of the span.
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -9,6 +9,8 @@ import { context, createTraceState, ROOT_CONTEXT, SpanKind, SpanStatusCode, trac
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { shellExec, shellRun, shellStream } from "../procedures/shell/index.js";
+import { ShellExecInputSchema, ShellRunInputSchema, ShellStreamInputSchema } from "../types.js";
 import { runCommand } from "./run.js";
 import { streamCommand } from "./stream.js";
 import { COMMAND_SPAN_ATTRIBUTES, SHELL_TRACER_NAME, commandErrorType, executableName, traceEnv } from "./trace.js";
@@ -129,15 +131,98 @@ describe("the span of a command, with an SDK", () => {
     expect(span!.attributes[COMMAND_SPAN_ATTRIBUTES.errorType]).toBe("3");
   });
 
+  it("gives an exit code that is an answer no error, and the result stays the same", async () => {
+    const seen: number[] = [];
+    const result = await runCommand(process.execPath, { args: argsOf(3), isAnswer: ({ exitCode }) => seen.push(exitCode) === 1 });
+    expect([result.exitCode, result.success, seen]).toEqual([3, false, [3]]);
+    const [span] = await commandSpans();
+    expect(span!.status.code).toBe(SpanStatusCode.UNSET);
+    expect(span!.attributes[COMMAND_SPAN_ATTRIBUTES.exitCode]).toBe(3);
+    expect(span!.attributes[COMMAND_SPAN_ATTRIBUTES.errorType]).toBeUndefined();
+  });
+
+  it("asks about an answer only for an exit code that is not 0, and a throw of the question is a fault", async () => {
+    let asked = 0;
+    const isAnswer = (): boolean => {
+      asked++;
+      throw new Error("no rule");
+    };
+    await runCommand(process.execPath, { args: argsOf(0), isAnswer });
+    await runCommand("no-such-program-of-the-trace-test", { isAnswer });
+    await runCommand(process.execPath, { args: ["-e", "setInterval(() => {}, 1000)"], timeout: 100, isAnswer });
+    expect(asked).toBe(0);
+    expect((await runCommand(process.execPath, { args: argsOf(3), isAnswer })).exitCode).toBe(3);
+    expect(asked).toBe(1);
+    expect((await commandSpans()).map((span) => span.attributes[COMMAND_SPAN_ATTRIBUTES.errorType])).toEqual([undefined, "ENOENT", "timeout", "3"]);
+  });
+
   it("gives a program that does not start the code of its start error, and no exit code", async () => {
     const result = await runCommand("no-such-program-of-the-trace-test", { args: [`--token=${SECRET}`] });
     expect(result.success).toBe(false);
     const [span] = await commandSpans();
     expect(span!.name).toBe("no-such-program-of-the-trace-test");
     expect(span!.attributes[COMMAND_SPAN_ATTRIBUTES.errorType]).toBe("ENOENT");
+    expect(span!.status.message).toBe("spawn no-such-program-of-the-trace-test ENOENT");
     expect(span!.attributes[COMMAND_SPAN_ATTRIBUTES.exitCode]).toBeUndefined();
     expect(span!.status.code).toBe(SpanStatusCode.ERROR);
     expect(exported(span!)).not.toContain(SECRET);
+  });
+
+  it("names the subcommand, and no other argument", async () => {
+    await runCommand("git", { args: ["-C", process.cwd(), "-c", `x.token=${SECRET}`, "check-ref-format", "refs/heads/a"] });
+    // For a word that is no command, git lists each of its programs to suggest one. On a Windows runner the first listing
+    // took 2 s, and the start of git 0.03 s. With it, this test took 1.5 s to more than 5 s. `never` keeps git from the listing.
+    const { stderr } = await runCommand("git", { args: ["-c", "help.autocorrect=never", "check-ref-formats", SECRET] });
+    expect(stderr.trim().split("\n")).toHaveLength(1); // A suggestion is more lines: git made the listing
+    const [known, unknown] = await commandSpans();
+    expect(known!.name).toBe("git check-ref-format");
+    expect(known!.attributes[COMMAND_SPAN_ATTRIBUTES.executableName]).toBe("git");
+    expect(known!.attributes[COMMAND_SPAN_ATTRIBUTES.operation]).toBe("check-ref-format");
+    // The word is no command of git
+    expect(unknown!.name).toBe("git");
+    expect(unknown!.attributes[COMMAND_SPAN_ATTRIBUTES.operation]).toBeUndefined();
+    for (const span of [known!, unknown!]) expect(exported(span)).not.toContain(SECRET);
+  });
+
+  it("gives a failure the first line of its error output, with the known secrets removed", async () => {
+    const script = `console.error("fatal: no login with " + process.argv.at(-1) + "\\nhint: more"); process.exit(128)`;
+    const args = ["-e", script, "--", "--token", SECRET];
+    expect((await runCommand(process.execPath, { args })).stderr).toContain(SECRET);
+    for await (const item of streamCommand(process.execPath, { args })) expect(item).toBeDefined();
+    const spans = await commandSpans();
+    expect(spans.map((span) => span.status)).toEqual(Array.from({ length: 2 }, () => ({ code: SpanStatusCode.ERROR, message: "fatal: no login with [secret]" })));
+    for (const span of spans) expect(exported(span)).not.toContain(SECRET);
+  });
+
+  it("gives a success with an error output no words", async () => {
+    await runCommand(process.execPath, { args: ["-e", "console.error('a warning')"] });
+    expect((await commandSpans())[0]!.status).toEqual({ code: SpanStatusCode.UNSET });
+  });
+
+  it("gives the exit codes of answerExitCodes no error, in a run and in a stream, and the result stays the same", async () => {
+    const run = (code: number) => runCommand(process.execPath, { args: argsOf(code), answerExitCodes: [1, 3] });
+    expect(await run(3)).toMatchObject({ exitCode: 3, success: false });
+    await run(4);
+    for (const code of [3, 4]) for await (const item of streamCommand(process.execPath, { args: argsOf(code), answerExitCodes: [1, 3] })) if (item.type === "exit") expect(item.exitCode).toBe(code);
+    // A time limit is a fault, also with the exit code that taskkill gives on Windows
+    await runCommand(process.execPath, { args: ["-e", "setInterval(() => {}, 1000)"], timeout: 100, answerExitCodes: [1] });
+    const spans = await commandSpans();
+    expect(spans.map((span) => [span.status.code, span.attributes[COMMAND_SPAN_ATTRIBUTES.errorType]])).toEqual([
+      [SpanStatusCode.UNSET, undefined],
+      [SpanStatusCode.ERROR, "4"],
+      [SpanStatusCode.UNSET, undefined],
+      [SpanStatusCode.ERROR, "4"],
+      [SpanStatusCode.ERROR, "timeout"],
+    ]);
+  });
+
+  it("takes the answer codes of the input of each procedure", async () => {
+    const line = `"${process.execPath}" -e "process.exit(3)"`;
+    await shellRun(ShellRunInputSchema.parse({ command: process.execPath, args: argsOf(3), answerExitCodes: [3] }));
+    await shellExec(ShellExecInputSchema.parse({ command: line, answerExitCodes: [3] }));
+    for await (const item of shellStream(ShellStreamInputSchema.parse({ command: process.execPath, args: argsOf(3), answerExitCodes: [3] }))) expect(item).toBeDefined();
+    const spans = await commandSpans();
+    expect(spans.map((span) => [span.attributes[COMMAND_SPAN_ATTRIBUTES.exitCode], span.status.code])).toEqual(Array.from({ length: 3 }, () => [3, SpanStatusCode.UNSET]));
   });
 
   it("makes one span for a stream, with its exit code and the trace variables", async () => {

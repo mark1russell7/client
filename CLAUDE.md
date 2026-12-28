@@ -27,9 +27,9 @@ Write all prose of this repository in the style of ASD-STE100 Simplified Technic
 
 Decision D13 sets these rules. The section "Releases of the server stack" of the contract gives the details.
 
-- An additive change ships as a PATCH of the client group.
-- Each breaking change is its own MINOR of the client group. Merge it alone.
-- Release the group after each break. The next break waits for that release.
+- Each package has a version of its own. An additive change ships as a PATCH of its package.
+- Each breaking change is its own MINOR of its package, and of each package whose public API it changes. Merge it alone.
+- Release after each break. The next break waits for that release.
 - One release before a break, mark each export or behavior that it moves or removes as `@deprecated`.
 - Give the break a `minor` changeset. In its text, write the migration steps for the site and each app.
 - Do not change `RELEASE.md`, `scripts/publish-ci.ts` or `.github/workflows/release.yml` for these rules.
@@ -45,7 +45,8 @@ Decision D13 sets these rules. The section "Releases of the server stack" of the
 
 ## Dependencies
 
-- A package uses another package of this repository with `workspace:*`.
+- A public package uses another package of this repository with `workspace:^` in `dependencies`. The published range is then a caret range.
+- A dev dependency and a private package use `workspace:*`.
 - A peer dependency on a package of this repository uses `workspace:^`.
 - The general packages are in other repositories, with the npm scope `@mark1russell7`: `cue`, `logger`, `splay`, `splay-react`, `docker-sqlite` and `docker-mongo`.
 - A package of this repository uses a general package with its npm version (for example `"@mark1russell7/cue": "^1.0.0"`). A `github:` specifier blocks the npm release.
@@ -69,7 +70,7 @@ Decision D13 sets these rules. The section "Releases of the server stack" of the
 
 - To make a package, start `node packages/mark/dist/cli.js lib new <name>`. Then start `pnpm install` and `pnpm build`.
 - The command makes `packages/<name>` with the `cue-config` files, `src/module.ts`, `src/register.ts` and the `client.procedures` field.
-- The command adds the package to the fixed group of `@procedures/client`, at the version of the group. A release before the merge changes that version: merge `main` and set the version again.
+- The package has a version of its own, and it starts at `0.1.0`.
 - `src/module.ts` holds the procedures as data. Only `src/register.ts`, the `./register` entry, registers them in the global registry.
 - An import of a package root or of `./module` must register nothing. `scripts/check-side-effects.ts` fails when one does.
 - A package that runs in a browser lists its browser entries in `client.browser` of its `package.json`.

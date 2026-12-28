@@ -28,6 +28,7 @@ import type { Message, Method, ResponseItem, Transport } from "../client/types.j
 import { backoffDelay } from "@mark1russell7/service/backoff";
 import { realClock, type Clock } from "../clock.js";
 import { toMs, type Duration } from "../duration.js";
+import { writeClientLog } from "../logger.js";
 
 /** The path of the procedure of a subscription. */
 export const EVENTS_SUBSCRIBE_PATH: readonly ["events", "subscribe"] = Object.freeze(["events", "subscribe"] as const);
@@ -727,7 +728,7 @@ function confirmTo(options: RemoteEventsOptions, topics: readonly string[]): voi
   try {
     options.onSubscribed?.(topics);
   } catch (error) {
-    console.error("[events] The onSubscribed handler failed:", error);
+    writeClientLog("error", "The onSubscribed handler failed", { error }, "[events] The onSubscribed handler failed:", error);
   }
 }
 
@@ -878,7 +879,7 @@ export function subscribeRemote<T = unknown>(
         try {
           await handler(event.data, event);
         } catch (error) {
-          console.error(`[events] The handler of ${event.topic} failed:`, error);
+          writeClientLog("error", "The handler of a topic failed", { topic: event.topic, error }, `[events] The handler of ${event.topic} failed:`, error);
         }
       }
     } finally {

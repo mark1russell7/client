@@ -1,10 +1,10 @@
-// The manifest of polite-crawler 0.7.14, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of polite-crawler 0.8.5, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "polite-crawler",
-  "version": "0.7.14",
+  "version": "0.8.5",
   "entry": "./html",
   "namespace": [
     "crawler",

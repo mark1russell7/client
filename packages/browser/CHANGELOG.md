@@ -1,5 +1,44 @@
 # @procedures/browser
 
+## 0.77.0
+
+### Patch Changes
+
+- Updated dependencies [ffefde2]
+- Updated dependencies [06c78a4]
+  - @procedures/shell@0.77.0
+  - @procedures/http@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/shell@0.76.6
+  - @procedures/http@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- 539495b: Add `watchNetwork`: the wait for a quiet network that does not count the streams of a page. The option `isStream` of `takeShots` uses it, so a page with an open stream does not take its whole time limit.
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- Updated dependencies [5a84abf]
+- Updated dependencies [539495b]
+  - @procedures/http@0.76.5
+  - @procedures/shell@0.76.5
+
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [4bf7336]
+  - @procedures/shell@0.76.4
+  - @procedures/http@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

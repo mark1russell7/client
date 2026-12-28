@@ -309,7 +309,7 @@ function newOrigin(): string {
   return random ? random.call((globalThis as unknown as { crypto: unknown }).crypto) : `live-${Date.now()}-${Math.random()}`;
 }
 
-const entrySchema = z.object({
+const entrySchema = () => z.object({
   key: z.string(),
   value: z.unknown(),
   by: z.string().optional(),
@@ -729,7 +729,7 @@ export class LiveState {
     return createProcedure()
       .path([...LIVE_SNAPSHOT_PATH])
       .input(z.object({ topic: topicSchema }))
-      .output(z.object({ entries: z.array(entrySchema).describe("The live values of the topic") }))
+      .output(z.object({ entries: z.array(entrySchema()).describe("The live values of the topic") }))
       .meta({
         description: "This procedure gives the live values of a topic. A new subscriber reads it after its subscription starts.",
         effects: { reads: ["events"], writes: [] },

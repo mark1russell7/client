@@ -33,6 +33,7 @@ describe("the procedures eventlog.*", () => {
     const { call } = setup({ readable: [] });
     for (const [name, input] of [
       ["append", { events: [] }],
+      ["lookup", { event: "e1" }],
       ["ack", { consumer: "indexer", cursor: "x" }],
       ["positions", {}],
       ["deadLetters", {}],
@@ -42,6 +43,17 @@ describe("the procedures eventlog.*", () => {
     ] as const) {
       await expect(call(name, input), name).rejects.toThrow(/cannot/u);
     }
+  });
+
+  it("looks up an event by its id, its trace and its type", async () => {
+    const { call } = setup({ readable: "all", appender: SITE });
+    const trace = "0af7651916cd43dd8448eb211c80319c";
+    await call("append", { events: [doc(1), { ...doc(2), traceparent: `00-${trace}-b7ad6b7169203331-01` }] });
+    const ids = async (input: unknown) => (await call<{ events: EventEnvelope[] }>("lookup", input)).events.map((event) => event.id);
+    expect(await ids({ event: doc(1).id })).toEqual([doc(1).id]);
+    expect(await ids({ trace })).toEqual([doc(2).id]);
+    expect(await ids({ type: ENTRY.type })).toEqual([doc(2).id, doc(1).id]);
+    for (const input of [{}, { event: "e1", trace }, { trace: "not a trace" }]) await expect(call("lookup", input)).rejects.toThrow();
   });
 
   it("redacts, lists and retries dead letters for an administrator", async () => {

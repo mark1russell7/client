@@ -94,6 +94,7 @@ export function eventLogLiveSource(options: EventLogLiveSourceOptions): LiveSour
     },
     async wait(position, ms, signal) {
       const end = clock.now() + ms;
+      // no-raw-loop: a wait of one caller with a time limit (ends when the event log has this wait)
       while (true) {
         // The count comes before the head, so a ring between the two is not lost.
         const seen = doorbell.count();

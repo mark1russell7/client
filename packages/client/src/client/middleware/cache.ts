@@ -9,9 +9,11 @@ import type { ClientRunner, ClientContext, ResponseItem, Metadata, Method, Typed
 import type { CacheContext } from "./contexts.js";
 import { LRUCache } from "@mark1russell7/collections";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
+import { loop, pollSchedule } from "@mark1russell7/service/loop";
 import { isDuration, optionalMs, toMs, type Duration } from "../../duration.js";
 import { overlapsResource } from "../../procedures/resources.js";
 import type { Effects } from "../../procedures/types.js";
+import { realClock } from "../../clock.js";
 import { TIMER_DEFAULTS } from "../../timers.js";
 import { methodName } from "../../server/method.js";
 import { abortedItem } from "./items.js";
@@ -280,7 +282,7 @@ export function createCacheMiddleware(options: CacheOptions): TypedClientMiddlew
 
   // Emit stats periodically if callback provided
   if (onStats) {
-    const statsTimer = setInterval(() => {
+    const report = (): void => {
       const total = stats.hits + stats.misses;
       const hitRate = total > 0 ? (stats.hits / total) * 100 : 0;
 
@@ -291,10 +293,11 @@ export function createCacheMiddleware(options: CacheOptions): TypedClientMiddlew
         evictions: stats.evictions,
         hitRate: Math.round(hitRate * 100) / 100, // Round to 2 decimal places
       });
-    }, statsInterval);
-    // Unref so the stats timer never keeps the process alive on its own (its lifecycle is tied
-    // to the client, not the event loop). See documentation/BUGS-2026-07.md (M4).
-    statsTimer.unref?.();
+    };
+    // The reports do not keep the process alive (`hold` is false): see documentation/BUGS-2026-07.md (M4). An error of
+    // `onStats` is a failed round of the loop, and the next report comes at its time. Before, it ended the process.
+    const interval = { value: Math.max(1, statsInterval), unit: "ms" } as const;
+    loop(pollSchedule({ interval, jitter: 0, timeout: interval }, { first: interval, hold: false }), report, { name: "client cache statistics", clock: realClock }).start();
   }
 
   const cacheable =

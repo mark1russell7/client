@@ -18,6 +18,7 @@ import { sqliteAdapter } from "../sqlite/index.js";
 import { DATASTORE_ATTRIBUTES, DATASTORE_SCOPE } from "../telemetry.js";
 import { CONTRACT_CATALOG } from "../testing/fixtures.js";
 import { HAS_AUTHORIZER } from "../../test/authorizer.js";
+import { faultyAdapter, STORE_SECRET } from "../../test/faulty-adapter.js";
 import { callIn, openStoreHost } from "../../test/open-store.js";
 import type { NativeWriteOutput } from "./procedure-schemas.js";
 
@@ -148,6 +149,26 @@ describe("the procedures of the special parts of a store", () => {
     const broken = garden({ record: () => Promise.reject(new Error("the log is full")) }).store;
     await expect(callIn(openStoreHost(() => broken), "datastore.native.read", { store: "garden", text: "SELECT 1" })).rejects.toBeDefined();
     await broken.close();
+  });
+
+  it.runIf(HAS_AUTHORIZER)("give a fault of the connection with its code and the next step, and not as an error of the text", async () => {
+    let cut = false;
+    const adapter = faultyAdapter(sqliteAdapter({ catalog: CONTRACT_CATALOG }), (run) => (cut ? Promise.reject(Object.assign(new Error(`read ECONNRESET ${STORE_SECRET}`), { code: "ECONNRESET" })) : run()));
+    const runs: NativeRun[] = [];
+    const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter, native: { writes: true, record: (run) => void runs.push(run) } });
+    const call = <T = unknown>(name: string, input: object): Promise<T> => callIn<T>(openStoreHost(() => store), `datastore.native.${name}`, { store: "garden", ...input });
+    const { confirm } = await call<{ confirm: string }>("write", { text: "DELETE FROM \"s-people\"" });
+    cut = true;
+    const read = await rejects(() => call("read", { text: "SELECT 1" }), "a read");
+    expect(read).toMatchObject({ code: "STORE_CUT", retryable: true, message: expect.stringContaining("Nothing changed. Try again.") });
+    const write = await rejects(() => call("write", { text: "DELETE FROM \"s-people\"", confirm }), "a write");
+    expect(write).toMatchObject({ code: "STORE_CUT", retryable: false, message: expect.stringContaining("It is not known if the store has the change") });
+    expect(`${String(read)}${String(write)}`).not.toContain(STORE_SECRET);
+    // The record of each run has the code of the fault, so a person finds the write with the unknown effect.
+    expect(runs.map(({ mode, outcome, error }) => [mode, outcome, error])).toEqual([["read", "error", "STORE_CUT"], ["write", "started", undefined], ["write", "error", "STORE_CUT"]]);
+    cut = false;
+    expect(await call("read", { text: "SELECT 1 AS n" })).toEqual({ ok: true, rows: [{ n: 1 }], more: false });
+    await store.close();
   });
 });
 

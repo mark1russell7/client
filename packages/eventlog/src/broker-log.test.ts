@@ -24,10 +24,11 @@ import {
   type EventEnvelope,
   type EventTypeEntry,
 } from "./index.js";
-import { connectNats, connectRedis } from "./brokers.js";
+import { connectKafka, connectNats, connectRedis } from "./brokers.js";
 import { BROKER_TARGETS, type BrokerTarget } from "../test/broker-targets.js";
 import { DAY_MS, SITE, START, doc } from "../test/logs.js";
 import { startFakeNats, startFakeRedis } from "../test/fake-brokers.js";
+import { startFakeKafka } from "../test/fake-kafka.js";
 import { ENTRY, entryInput, valueOf } from "../test/samples.js";
 
 const SHORT: EventTypeEntry = { ...ENTRY, retention: { maxAgeDays: 1 } };
@@ -460,6 +461,7 @@ describe("the connection of a broker", () => {
   const cases = [
     ["nats", connectNats, startFakeNats],
     ["redis", connectRedis, startFakeRedis],
+    ["kafka", connectKafka, startFakeKafka],
   ] as const;
 
   it.each(cases)("%s gives an error with a code for a login, a name and an address that are not good", async (_, connect, start) => {
@@ -489,7 +491,7 @@ describe("the connection of a broker", () => {
     for (const socket of server.sockets) socket.destroy();
     await expect(cut).rejects.toMatchObject({ code: "DISCONNECTED" });
     expect(await topic.last("a")).toEqual({ position: 1, key: "a", body: "1" });
-    if (start === startFakeRedis) {
+    if (start !== startFakeNats) {
       silent = true;
       await expect(topic.head()).rejects.toMatchObject({ code: "TIMEOUT" });
       silent = false;

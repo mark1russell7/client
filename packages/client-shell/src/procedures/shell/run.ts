@@ -27,6 +27,7 @@ export async function shellRun(
     env: input.env,
     timeout: input.timeout,
     input: input.stdin,
+    answerExitCodes: input.answerExitCodes,
     signal: ctx?.signal,
     maxOutputBytes: MAX_OUTPUT_BYTES,
     encoding: input.encoding as BufferEncoding,

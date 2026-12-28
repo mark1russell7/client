@@ -7,6 +7,7 @@
  * | `sqlite:<path>` | One SQLite file |
  * | `nats://[user:password@]host[:4222]/<log>` | NATS JetStream |
  * | `redis://[user:password@]host[:6379]/<log>` | Redis Streams |
+ * | `kafka://[user:password@]host[:9092]/<log>` | Kafka |
  *
  * This module uses the network and the files of Node.js.
  */
@@ -15,6 +16,7 @@ import { openDatabase } from "@mark1russell7/sqlite";
 import { type EventBackend } from "./backend.js";
 import { type Broker } from "./broker.js";
 import { openBrokerLog } from "./broker-log.js";
+import { connectKafka } from "./brokers/kafka.js";
 import { connectNats } from "./brokers/nats.js";
 import { connectRedis } from "./brokers/redis.js";
 import { type BrokerAddress } from "./brokers/wire.js";
@@ -23,6 +25,7 @@ import { openLog } from "./log.js";
 import { openMemoryLog, type MemoryLogOptions } from "./memory-log.js";
 import { countRing } from "./telemetry.js";
 
+export { connectKafka, KAFKA_PORT } from "./brokers/kafka.js";
 export { connectNats, NATS_PORT } from "./brokers/nats.js";
 export { connectRedis, REDIS_PORT } from "./brokers/redis.js";
 export { BrokerError, DEFAULT_TIMEOUT_MS, type BrokerAddress, type BrokerErrorCode } from "./brokers/wire.js";
@@ -47,6 +50,7 @@ export interface OpenEventBackend {
 const CONNECT: ReadonlyMap<string, (address: BrokerAddress) => Promise<Broker>> = new Map([
   ["nats:", connectNats],
   ["redis:", connectRedis],
+  ["kafka:", connectKafka],
 ]);
 
 /** This function reads the address of a broker. */
@@ -77,7 +81,7 @@ export async function openEventBackend(options: EventBackendOptions): Promise<Op
   }
   const url = URL.canParse(address) ? new URL(address) : undefined;
   const connect = CONNECT.get(url?.protocol ?? "");
-  if (url === undefined || connect === undefined) throw new Error("The address of an event log starts with memory:, sqlite:, nats:// or redis://.");
+  if (url === undefined || connect === undefined) throw new Error("The address of an event log starts with memory:, sqlite:, nats://, redis:// or kafka://.");
   const broker = await connect(brokerAddress(url, timeoutMs));
   try {
     return { log: await openBrokerLog({ ...shared, allowWeaker, onAppend, broker }), doorbell, close: () => broker.close() };

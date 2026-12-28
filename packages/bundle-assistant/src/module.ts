@@ -19,7 +19,7 @@
  *   megabytes of features for one box, which is too large for a tool result.
  * - `geo.addressPoint` reads the Census Geocoder for scripts. `geo.geocode` already gives the point of an address to a tool call.
  * - `mail.headers` reads a private mailbox.
- * - Each generated procedure of `geo` (`geoManifest`) with a field that has no description
+ * - Each generated procedure of each entry of `geo` with a field that has no description
  *   (`proceduresWithoutText` of `@procedures/compiler`). A tool shows the description of each field
  *   to the model, and the home gives these descriptions in its doc comments. When the home gives
  *   the text of each field of a procedure, the procedure becomes a tool. Each generated procedure
@@ -45,7 +45,7 @@ import { proceduresWithoutText } from "@procedures/compiler";
 import { createHostFetch } from "@procedures/http";
 import icsModule, { createIcsModule } from "@procedures/ics/module";
 import mailModule from "@procedures/mail/module";
-import geoModule, { createGeoModule, geoManifest } from "@procedures/geo/module";
+import geoModule, { createGeoModule, geoAdmin1Manifest, geoFipsManifest, geoManifest, geoProjectionManifest, geoShapefileManifest } from "@procedures/geo/module";
 import { SOIL_DATA_ACCESS_HOST } from "@procedures/geo";
 import weatherModule from "@procedures/weather/module";
 import exifModule from "@procedures/exif/module";
@@ -81,7 +81,7 @@ export const mcpNamespaces: readonly string[] = ["exif", "geo", "ics", "mail", "
 
 /**
  * The procedures of those namespaces that are not tools (see the comment of this file). The
- * generated procedures of `geo` with a field that has no description come from `geoManifest`.
+ * generated procedures of `geo` with a field that has no description come from the manifest of each entry.
  * Thus a new function of the home with no text is not a tool.
  */
 export const mcpExclude: readonly string[] = [
@@ -95,7 +95,7 @@ export const mcpExclude: readonly string[] = [
   "geo.parseGeometry",
   "geo.parseGeoJson",
   "geo.lineReference",
-  ...proceduresWithoutText(geoManifest),
+  ...[geoManifest, geoAdmin1Manifest, geoFipsManifest, geoProjectionManifest, geoShapefileManifest].flatMap(proceduresWithoutText),
 ];
 
 /**

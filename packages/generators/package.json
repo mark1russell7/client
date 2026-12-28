@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/generators",
-  "version": "0.76.3",
+  "version": "0.77.0",
   "description": "The functions of @mark1russell7/rigor-generators as procedures, made from its types: seeds, hashes, canonical JSON, draws and designs as typed calls, MCP tools and CLI commands.",
   "keywords": [
     "random",
@@ -70,8 +70,8 @@
   },
   "dependencies": {
     "@mark1russell7/rigor-generators": "^0.2.12",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*"
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

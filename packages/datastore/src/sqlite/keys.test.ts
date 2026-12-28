@@ -102,6 +102,23 @@ describe("the keys of a SQLite file", () => {
     for (const one of [keys, others, db, other]) one.close();
   });
 
+  it("have a feed that goes on after a look that fails", async () => {
+    const path = join(folder, "faults.db");
+    const [db, other] = [openDatabase(path), openDatabase(path)];
+    const [keys, others] = [sqliteKeys(db, { now: Date.now }), sqliteKeys(other, { now: Date.now })];
+    const seen: string[] = [];
+    await keys.records("ctr-a").observe!(({ type, name }) => void seen.push(`${type} ${name}`));
+    await others.records("ctr-a").write("a", "1", {});
+    // The look finds a write of a different connection, and it cannot read the table.
+    other.exec(`ALTER TABLE ${KEYS_TABLE} RENAME TO away`);
+    await wait(3 * POLL_MS);
+    expect(seen).toEqual([]);
+    other.exec(`ALTER TABLE away RENAME TO ${KEYS_TABLE}`);
+    await wait(3 * POLL_MS);
+    expect(seen).toEqual(["set a"]);
+    for (const one of [keys, others, db, other]) one.close();
+  });
+
   it("leave the file as it was after a start that fails", () => {
     const path = join(folder, "broken.db");
     const db = openDatabase(path);

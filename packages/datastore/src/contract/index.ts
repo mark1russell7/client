@@ -79,6 +79,7 @@ export {
   type MappingRecords,
 } from "../document/mapping.js";
 export { documentOfRows, MappedRowsError, rowsOfDocument, type AsideReason, type AsideValue, type DocumentRows, type MappedRows } from "../document/table-rows.js";
+export { KEY_DOCUMENT_LINES, keyDocuments } from "../document/keys.js";
 export { mappedDocuments, type MappedDocuments } from "../document/mapped.js";
 export {
   DOCUMENT_CELLS,

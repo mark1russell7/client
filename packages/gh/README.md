@@ -17,6 +17,7 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.pr.list` | The pull requests of a repository: state, author, base, head, search, limit | reads |
 | `gh.pr.view` | One pull request | reads |
 | `gh.pr.ref` | Read the ref of a pull request from a text, and write it in each form. It does not run `gh` | none |
+| `gh.fault.kind` | Tell why a `gh` or `git` command did not read from GitHub, and if GitHub is away: code, stdout, stderr. It does not run `gh` | none |
 | `gh.pr.checks` | The checks of a pull request | reads |
 | `gh.pr.commits` | The newest commits of a pull request, with the count of parents and the committer time of each one | reads |
 | `gh.pr.verdict` | The result of the checks of a pull request as one word, from the newest run of each check: pr | reads |
@@ -35,7 +36,12 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.run.tests` | The time of each test file of a run, from the logs of its jobs: run, name | reads |
 | `gh.run.merged` | The open runs that test a commit of a merged pull request: pr | reads |
 | `gh.run.skips` | The green runs of a workflow that skipped a job, and the longest streak: workflow, branch, limit | reads |
+| `gh.run.head-minutes` | The job minutes of the pull request runs of a workflow, by the fate of their head: repo, workflow, from, to | reads |
+| `gh.run.change` | The pull request and the start of the diff that a run of GitHub Actions examines: cwd, live. It does not run `gh` | reads `env`, `fs` |
 | `gh.workflow.run` | Start a workflow run: workflow, ref, inputs | writes |
+| `gh.workflow.group` | The runs that a start of a workflow cancels or waits for: workflow, ref, inputs. It starts no run | reads |
+| `gh.workflow.schedule` | The cron lines of a workflow, the periods that GitHub dropped, and the problem of its newest runs: workflow, days | reads |
+| `gh.workflow.faults` | The faults of a workflow file that cost minutes or let a gate pass by skip: text, rules. It does not run `gh` | none |
 | `gh.release.list` | The releases of a repository | reads |
 | `gh.release.view` | The release of a tag, or the latest release | reads |
 | `gh.issue.list` | The issues: state, label, author, search, limit | reads |
@@ -88,9 +94,11 @@ These entries register no procedures. A tool uses them when it starts `gh` itsel
 | Entry | What it gives |
 |---|---|
 | `@procedures/gh/release-runs` | `releaseRunArgs` gives the arguments of `gh`. `releaseReadOf` reads the result: the waiting runs, no such workflow, or no read. |
+| `@procedures/gh/log-read` | `ghLogText`, `ghLogReader` and `ghLogAnswer` read a job log. When `gh` asks for the option `--allow-escape-sequences`, they read the log again with it. |
 | `@procedures/gh/test-log` | `testFilesOfLog` gives the test files of a log with their times. `testFileOfLine` reads one line. |
-| `@procedures/gh/read-fault` | `commandFault` and `answerFault` tell the kind of a fault: a time limit, a rate limit, a 5xx status, a 4xx status or a cut answer. |
-| `@procedures/gh/calls` | `outsideCalls` gives each call a client span, a point of a histogram and a WARN record for a failure. `describeGh` names a call of `gh` with no number and no commit. |
+| `@procedures/gh/read-fault` | `commandFault` and `answerFault` tell the kind of a fault: a time limit, a rate limit, a 5xx status, a 4xx status, no link or a cut answer. The field `away` tells that GitHub or the link is away. |
+| `@procedures/gh/retry` | `retryRead` does a read again after a time limit, a 5xx status, no link or a cut answer. `isReadCall` tells if a call of `gh` only reads. |
+| `@procedures/gh/calls` | `outsideCalls` gives each call a client span, a point of a histogram and a WARN record for a failure. Its option `judge` gives a failed call the error type, the attributes and the message of the caller. `describeGh` names a call of `gh` with no number and no commit. |
 
 - An answer that does not read is not "no run waits". The procedure throws, and `releaseHold(null)` gives a reason to hold.
 
@@ -103,6 +111,9 @@ These entries register no procedures. A tool uses them when it starts `gh` itsel
 - `gh api` has no `--repo` option. The procedure gives `repo` to `gh` as `GH_REPO`. Then `gh` replaces `{owner}` and `{repo}` in the endpoint.
 - The output is `{ data }`, the parsed JSON. An empty response (HTTP 204) gives `null`.
 - With `paginate: true`, the pages of an array become one array. The pages of an object become an array of the pages.
+- With `tries: 4`, a read starts again after a time limit, a 5xx status, no link or a cut answer. The default is one try.
+- A 4xx status is an answer, so it ends the call at once. A write gets one try: after a 504, GitHub can have done it.
+- The waits are 1 s, 2 s and 4 s, less a random part. The span attribute `gh.tries`, the metrics `gh.read.tries` and `gh.read.duration` and one WARN record for each new try show them.
 - The method is an input, and `PUT` or `DELETE` can replace or remove data. Thus `gh.api` declares `writes: ["network"]` and keeps the default: destructive.
 
 ### The REST client
@@ -342,7 +353,7 @@ The entry `@procedures/gh/states` reads the states of many pull requests or file
 - `pullStatesQuery(pulls)` gives the text of a query and the key of each alias. One query reads many repositories.
 - `pullStatesOf(answer, keys)` gives `merged`, `open`, `closed` or `missing` for each pull request. With no data in the answer, each state is `null`.
 - `pullFieldsQuery(pulls, fields)` asks for the fields that you name, with the same aliases. `isPullRef(pull)` tells if GitHub can have such a pull request.
-- `pullCommitsQuery(pulls, last)` and `pullCommitsOf(answer, keys)` read the newest commits of each pull request: the id, the count of parents, the committer time and the author.
+- `pullCommitsQuery(pulls, last)` and `pullCommitsOf(answer, keys)` read the newest commits of each pull request. Each one has its id, first line, count of parents, committer time and author.
 - `readPullCommits(pulls, send, last)` does the two steps in batches. `send` is your transport: it sends one query and gives the parsed answer.
 - `newestCommit(commits, { merges: false })` gives the commit with the latest committer time that is not a merge commit.
 - `fileStatesQuery(files)` and `fileStatesOf(answer, keys)` tell if the default branch has each path.
@@ -405,6 +416,36 @@ const { steps } = await client.exec(["gh", "pr", "restack"], { repo: "owner/name
 - The plan of `gh.pr.restack` has a rebase only after the merge of the parent. Before that, the old commits of the parent are still in the branch.
 - `gh.pr.hot-spots` reads at most 500 pull requests, and more is an error. GitHub gives 100 files for each pull request. The field `cut` names each one that can have more.
 - A green run can have a skipped job, because GitHub counts a skipped job as a success. `gh.run.skips` finds these runs, with one read of the jobs for each run.
+### Workflow files, their groups and their schedules
+
+| Entry | What it gives |
+|---|---|
+| `@procedures/gh/dispatch-group` | `dispatchGroups` tells which runs a start cancels or waits for. It takes the expression reader of `@mark1russell7/conventions`. |
+| `@procedures/gh/workflow-rules` | `pathFilterFaults`, `lockFilterFaults` and `paidRunFaults` read the text of a workflow. `filterMatches` reads the path patterns of GitHub. |
+| `@procedures/gh/scheduled-runs` | `cronTimes` gives the times of cron lines. `schedulePeriods` and `dropRecord` count the periods that GitHub dropped. `scheduleProblem` reads the newest runs. |
+| `@procedures/gh/cron-history` | `cronVersions` reads the cron lines of many files at each time of the past. `cronSlots` gives the times of each version. |
+| `@procedures/gh/head-minutes` | `headMinutes` counts the minutes of the cancelled runs, and of the green runs on a head that a later push replaced. |
+| `@procedures/gh/run-change` | `changeOfRun` gives the pull request and the start of the diff of a run. `liveBodyOf` reads the body that the pull request has at this time. |
+
+```typescript
+import { filterMatches, lockFilterFaults } from "@procedures/gh/workflow-rules";
+import { parseYaml } from "@procedures/json";
+
+const faults = lockFilterFaults(text, parseYaml);
+const starts = filterMatches(["packages/**", "!**/*.md"], "packages/gh/src/rest.ts");
+```
+
+- `gh.workflow.group` reads the group with `@mark1russell7/conventions`. That package is an optional peer dependency, so install it for this procedure.
+- The verdict `unknown` tells that the group depends on an input. The API of GitHub does not give the inputs of a run.
+- A newer run replaces a run that waits, and its inputs are then lost. The field `waitFirst` names the run to wait for.
+- `gh.workflow.schedule` counts from the last change of the cron lines. A period from before that change is not a dropped run.
+- GitHub can start a scheduled run late. A period counts as dropped only after a time of grace.
+- `gh.run.change` fails when a read fails, so a gate does not pass a change that it did not examine.
+- With `live`, it reads the body with `GH_TOKEN` or `GITHUB_TOKEN`. The request goes only to the host of `GITHUB_API_URL`.
+- Each decision of `gh.run.change` is one log record and one point of the counter `gh.run.change.decisions`. The record does not have the body.
+
+### Limits of the checks and the runs
+
 - `runRead` gives `null` for each option that REST does not have. The caller then uses `gh`.
 - `rateHold` waits at most 75 minutes in total. Then the caller gets the refusal. The option `budgetMs` changes this limit.
 

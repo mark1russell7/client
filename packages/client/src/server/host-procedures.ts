@@ -11,6 +11,7 @@
 
 import * as z from "zod";
 import { createProcedure } from "../procedures/define.js";
+import { lazySchema } from "../procedures/lazy-schema.js";
 import { PURE_EFFECTS } from "../procedures/effects.js";
 import type { AnyProcedure } from "../procedures/types.js";
 import type { MetricsInterceptor } from "../procedures/interceptors.js";
@@ -30,22 +31,22 @@ export interface HostSource {
   readonly metrics?: MetricsInterceptor | undefined;
 }
 
-const healthOutput = z.object({
+const healthOutput = lazySchema(() => z.object({
   status: z.enum(["ok", "stopping"]).describe("ok, or stopping while the host waits for its calls in flight"),
   uptimeMs: z.number().describe("The time since the start of the host, in milliseconds"),
   procedures: z.number().describe("The number of procedures that the host serves"),
   callsInFlight: z.number().describe("The calls that run now, streams included"),
   peerId: z.string().describe("The id of the host"),
-});
+}));
 
-const infoOutput = z.object({
+const infoOutput = lazySchema(() => z.object({
   peerId: z.string().describe("The id of the host"),
   startedAt: z.string().describe("The start time of the host (ISO 8601)"),
   endpoints: z.array(z.object({ type: z.string(), address: z.string() })).describe("The network endpoints of the host"),
   runtime: z.string().describe("The runtime of the host, for example node 24.1.0"),
-});
+}));
 
-const metricsOutput = z.object({
+const metricsOutput = lazySchema(() => z.object({
   procedures: z
     .record(
       z.string(),
@@ -70,7 +71,10 @@ const metricsOutput = z.object({
       }),
     )
     .describe("The calls, the errors and the time of each procedure since the start, by key"),
-});
+}));
+
+/** The input of each procedure of a host: no field. */
+const noInput = lazySchema(() => z.object({}));
 
 /** The runtime of this process: its name and version. */
 function runtimeOf(): string {
@@ -84,7 +88,7 @@ function runtimeOf(): string {
 export function hostProcedures(source: HostSource): AnyProcedure[] {
   const health = createProcedure()
     .path(["host", "health"])
-    .input(z.object({}))
+    .input(noInput)
     .output(healthOutput)
     .meta({ description: "The health of the host: its state, its uptime and its calls in flight", effects: PURE_EFFECTS })
     .handler(async () => {
@@ -102,7 +106,7 @@ export function hostProcedures(source: HostSource): AnyProcedure[] {
 
   const info = createProcedure()
     .path(["host", "info"])
-    .input(z.object({}))
+    .input(noInput)
     .output(infoOutput)
     .meta({ description: "The identity of the host: its id, its start time, its endpoints and its runtime", effects: PURE_EFFECTS })
     .handler(async () => ({
@@ -115,7 +119,7 @@ export function hostProcedures(source: HostSource): AnyProcedure[] {
 
   const metrics = createProcedure()
     .path(["host", "metrics"])
-    .input(z.object({}))
+    .input(noInput)
     .output(metricsOutput)
     .meta({ description: "The calls, the errors and the time of each procedure since the start of the host", effects: PURE_EFFECTS })
     .handler(async () => ({ procedures: source.metrics?.snapshot() ?? {} }))

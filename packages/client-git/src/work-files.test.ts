@@ -237,6 +237,26 @@ describe("git.mergeFile", () => {
     expect(git(repos.repo, "status", "--porcelain")).toBe("");
   });
 
+  it("gives the span of git its subcommand, no error for a conflict, and the words of a failure, in the async and the sync form", async () => {
+    const [ours, theirs] = [LINES.replace("4", "ours"), LINES.replace("4", "theirs")];
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      await merge({ ours, theirs });
+      expect(mergeTextsSync(repos.base, Buffer.from(ours), Buffer.from(LINES), Buffer.from(theirs))).toBeUndefined();
+      expect(runGitSync(repos.base, ["merge-file", "none-1", "none-2", "none-3"]).exitCode).toBeGreaterThan(127);
+      const spans = (await capture.spans()).filter((span) => span.name === "git merge-file");
+      expect(spans.map((span) => [span.attributes["process.exit.code"], span.status])).toEqual([
+        [1, { code: SpanStatusCode.UNSET }],
+        [1, { code: SpanStatusCode.UNSET }],
+        [expect.any(Number), { code: SpanStatusCode.ERROR, message: expect.stringContaining("none-1") }],
+      ]);
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
+  });
+
   it("does not read a failure of git as a conflict", () => {
     expect([0, 1, 127, 128, 255, -1, null].map(mergeFileOutcome)).toEqual(["merged", "conflict", "conflict", "failed", "failed", "failed", "failed"]);
   });

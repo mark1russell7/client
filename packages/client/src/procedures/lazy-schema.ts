@@ -13,6 +13,11 @@
 /** The function that gives the built schema of each lazy schema. */
 const builders = new WeakMap<object, () => object>();
 
+/** This function tells if a value is a lazy schema. It is not a use of the schema, so it builds nothing. */
+export function isLazySchema(schema: unknown): boolean {
+  return typeof schema === "object" && schema !== null && builders.has(schema);
+}
+
 /**
  * This function gives the schema that a lazy schema stands for, and builds it when no use built it.
  * It gives each other value unchanged. Give the result to a library that uses the identity of a

@@ -77,6 +77,8 @@ function dialectOf({ system, collation, json, typeName, longPart, ...texts }: Pr
     idDefinition: "VARCHAR(255) NOT NULL PRIMARY KEY",
     place: { column: "_seq", definition: "BIGINT NOT NULL AUTO_INCREMENT UNIQUE" },
     tableOptions: ` ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE ${collation}`,
+    // Each definition commits, so a new table takes its indexes and its keys with it.
+    wholeTables: true,
     // A name has at most 64 characters, and a change of a type adds `:new` to a name.
     nameBytes: 60,
     parameters: 1000,

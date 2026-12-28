@@ -256,6 +256,7 @@ function registryOf(seen: Seen): ProcedureRegistry {
         .output(z.number())
         .handler(async function* () {
           try {
+            // no-raw-loop: the items of a test stream, which the reader stops (ends when the test has a clock)
             for (let n = 1; ; n++) {
               yield n;
               await new Promise((resolve) => setTimeout(resolve, 5));
@@ -332,6 +333,7 @@ async function itemsOf(stream: AsyncIterable<unknown>): Promise<unknown[]> {
 
 async function waitFor(check: () => boolean, what: string, limit = 3000): Promise<void> {
   const end = Date.now() + limit;
+  // no-raw-loop: a wait of a test with a time limit (ends when the test has a clock)
   while (!check()) {
     if (Date.now() > end) throw new Error(`waitFor: ${what}`);
     await new Promise((resolve) => setTimeout(resolve, 5));

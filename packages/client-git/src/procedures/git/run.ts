@@ -26,6 +26,8 @@ export interface GitRunOptions extends GitContext {
   timeout?: number | undefined;
   /** Environment variables to add for git (for example `GIT_EDITOR`). */
   env?: Record<string, string> | undefined;
+  /** This function tells if an exit code that is not 0 is an answer of git, and no fault. Then the span of git has no error. */
+  isAnswer?: ((result: { readonly exitCode: number; readonly stderr: string }) => boolean) | undefined;
 }
 
 /** A git command that ended with an exit code other than 0. */
@@ -74,7 +76,7 @@ export interface GitTryResult {
  * `success` and `exitCode`. For example, `git merge-base --is-ancestor a b` gives 1 for "no", and that is no fault.
  *
  * The rules of a root and of a capability apply as for `git()`: a refused command still throws, because it is a rule and no
- * result of git. A command of a call runs in a span of `runCommand` (name `git`, attribute `process.exit.code`).
+ * result of git. A command of a call runs in a span of `runCommand` (name `git <subcommand>`, attribute `process.exit.code`).
  *
  * @example
  * ```ts
@@ -96,6 +98,7 @@ export async function gitTry(args: string[], options: GitRunOptions = {}): Promi
     env: command.env,
     timeout: options.timeout,
     maxOutputBytes: GIT_MAX_BUFFER,
+    isAnswer: options.isAnswer,
   });
   return {
     exitCode: result.exitCode,

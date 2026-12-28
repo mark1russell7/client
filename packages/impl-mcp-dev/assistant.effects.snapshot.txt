@@ -1,0 +1,93 @@
+exif.read: read only
+geo.archivedAlerts: read only, open world
+geo.areaSquareMeters: read only
+geo.bboxCenter: read only
+geo.bboxContains: read only
+geo.bboxGrowKm: read only
+geo.bboxGrowMeters: read only
+geo.bboxIntersects: read only
+geo.bboxOfGeoJson: read only
+geo.bboxOfPoints: read only
+geo.beamRatio: read only
+geo.bufferKm: read only
+geo.bufferMeters: read only
+geo.centralAngleRadians: read only
+geo.circleKm: read only
+geo.circleMeters: read only
+geo.commonAreaSquareMeters: read only
+geo.compassPoint: read only
+geo.decodeGeohash: read only
+geo.densify: read only
+geo.destinationKm: read only
+geo.destinationMeters: read only
+geo.distance: read only
+geo.distanceBetweenGeometriesKm: read only
+geo.distanceBetweenGeometriesMeters: read only
+geo.distanceKm: read only
+geo.distanceMeters: read only
+geo.distanceToGeometryKm: read only
+geo.distanceToGeometryMeters: read only
+geo.earthquakes: read only, open world
+geo.followsRightHandRule: read only
+geo.fromGeoJsonBBox: read only
+geo.fromPosition: read only
+geo.fromUnitVector: read only
+geo.geocode: read only, open world
+geo.geodesicDirect: read only
+geo.geodesicInverse: read only
+geo.geohash: read only
+geo.geohashNeighbor: read only
+geo.geohashNeighbors: read only
+geo.geohashesInBBox: read only
+geo.gridRegion: read only
+geo.groupsWithinKm: read only
+geo.horizonAngle: read only
+geo.horizonAt: read only
+geo.horizonShade: read only
+geo.initialBearing: read only
+geo.intermediatePoint: read only
+geo.joinLines: read only
+geo.latLon: read only
+geo.lengthNearLines: read only
+geo.lineOfSight: read only
+geo.locatePoint: read only
+geo.nearestNode: read only
+geo.nearestOnLine: read only
+geo.normalizeLon: read only
+geo.overlapAreaSquareMeters: read only
+geo.places: read only, open world
+geo.planeFit: read only
+geo.pointAlongLine: read only
+geo.polygonIntersectsBBox: read only
+geo.polygonsIntersect: read only
+geo.rewind: read only
+geo.ringWinding: read only
+geo.roadGraph: read only
+geo.route: read only, open world
+geo.routeLine: read only
+geo.routeSteps: read only
+geo.simplifyLines: read only
+geo.simplifyRegions: read only
+geo.slopeAspect: read only
+geo.snapToRoad: read only
+geo.soilAtPoint: read only, open world
+geo.solarAtPoint: read only, open world
+geo.sunDay: read only
+geo.sunPath: read only
+geo.sunPosition: read only
+geo.table: read only, open world
+geo.toGeoJsonBBox: read only
+geo.toPosition: read only
+geo.toUnitVector: read only
+geo.trip: read only, open world
+geo.usState: read only
+geo.usStateBox: read only
+geo.usStatesNear: read only
+geo.viewshed: read only
+geo.wayAccess: read only
+geo.weatherAlerts: read only, open world
+ics.occurrences: read only
+ics.parse: read only
+ics.write: read only
+mail.parse: read only
+weather.forecast: read only, open world

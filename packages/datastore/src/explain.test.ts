@@ -61,7 +61,9 @@ describe("datastore.explain", () => {
     const answer = await explain({ store: "memory", query: QUERY });
     const own = await memory.explain(QUERY);
     expect(own).toMatchObject({ ok: true, steps: [{ step: "from", by: "core" }, { step: "where", by: "core", capability: "filter" }, { step: "select", by: "core" }] });
-    expect(answer).toEqual({ ...own, system: "memory" });
+    expect(answer).toEqual({ ...own, system: "memory", lines: expect.any(Array), whole: [] });
+    expect((answer as { lines: { words: string }[] }).lines.map(({ words }) => words)).toEqual([`Read the rows of ${SECRET}`, "Keep the rows that match the filter", "Give each column"]);
+    expect(await explain({ store: "memory", query: { ...QUERY, where: {} } })).toMatchObject({ whole: [SECRET] });
     expect(JSON.parse(JSON.stringify(answer))).toEqual(answer);
   });
 

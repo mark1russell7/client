@@ -14,6 +14,7 @@ import { StorageListeners } from "@procedures/collections";
 import type { CapabilityId, CapabilityLine } from "../contract/capabilities.js";
 import type { EntryChange } from "../contract/key-space.js";
 import type { KeyRecords, NamedText, StoredText } from "../key/family.js";
+import { startLooks } from "../key/looks.js";
 import type { Clock } from "../key/memory.js";
 import { contractLine } from "../sql/capabilities.js";
 import { quotedName } from "../sql/dialect.js";
@@ -40,12 +41,6 @@ const DELETED_FOR = 24 * 60 * 60 * 1000;
 
 /** The time in milliseconds between two looks for the writes of a different connection. */
 export const POLL_MS = 250;
-
-/** A timer that does not keep the process alive after `unref`. The types of this package have no global of a host. */
-interface Timer {
-  unref(): void;
-}
-const timers = globalThis as unknown as { setInterval(run: () => void, ms: number): Timer; clearInterval(timer: Timer | undefined): void };
 
 /** The options of `sqliteKeys`. */
 export interface SqliteKeysOptions {
@@ -86,10 +81,10 @@ export function sqliteKeys(db: ReturnType<typeof openDatabase>, { now }: SqliteK
   /** The number of the last change that the feeds told, and the count of the writes of other connections at that time. */
   let told = 0;
   let seen: unknown;
-  let timer: Timer | undefined;
+  let stopLooks: (() => void) | undefined;
   /** This function tells each change after the last one, of this connection and of the others. */
   const tell = (): void => {
-    if (timer === undefined) return;
+    if (stopLooks === undefined) return;
     for (const { seq, container, name, gone } of since.all(told) as unknown as { seq: number; container: string; name: string; gone: number }[]) {
       // A listener can write, and then the call of that write told the later changes.
       if (seq <= told) continue;
@@ -97,21 +92,20 @@ export function sqliteKeys(db: ReturnType<typeof openDatabase>, { now }: SqliteK
       feeds.get(container)?.emit({ type: gone === 1 ? "delete" : "set", name });
     }
   };
-  const stopLooks = (): void => {
-    timers.clearInterval(timer);
-    timer = undefined;
+  const endLooks = (): void => {
+    stopLooks?.();
+    stopLooks = undefined;
   };
-  /** This function starts the looks for the writes of other connections. The timer does not keep the process alive. */
-  const startLooks = (): void => {
-    if (timer !== undefined) return;
+  /** This function starts the looks for the writes of other connections. They do not keep the process alive. */
+  const beginLooks = (): void => {
+    if (stopLooks !== undefined) return;
     told = (last.get(KEYS_TABLE) as { seq: number }).seq;
     seen = outside.get()!["data_version"];
-    timer = timers.setInterval(() => {
+    stopLooks = startLooks("datastore key feed", POLL_MS, () => {
       const version = outside.get()!["data_version"];
       if (version !== seen) tell();
       seen = version;
-    }, POLL_MS);
-    timer.unref();
+    });
   };
 
   return {
@@ -140,19 +134,19 @@ export function sqliteKeys(db: ReturnType<typeof openDatabase>, { now }: SqliteK
         return found;
       },
       observe: async (listener) => {
-        startLooks();
+        beginLooks();
         const listeners = feeds.get(container) ?? new StorageListeners<EntryChange>();
         feeds.set(container, listeners);
         const stop = listeners.add(listener);
         return () => {
           stop();
-          if ([...feeds.values()].every(({ size }) => size === 0)) stopLooks();
+          if ([...feeds.values()].every(({ size }) => size === 0)) endLooks();
         };
       },
     }),
     close: () => {
       for (const listeners of feeds.values()) listeners.clear();
-      stopLooks();
+      endLooks();
     },
   };
 }

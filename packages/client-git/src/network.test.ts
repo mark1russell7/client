@@ -135,7 +135,9 @@ describe("the span of the sync form", () => {
     expect(runNetworkGitSync({ root: repos.repo, args: ["fetch", "origin", "none"] }).ok).toBe(false);
     const [span] = await capture.spans();
     expect(span?.attributes["error.type"]).toBeDefined();
-    // A path and a branch name do not go to a span
+    expect(span?.name).toBe("git fetch");
+    expect(span?.status.message).toMatch(/^fatal: .*none/);
+    // The path of the folder does not go to an attribute
     expect(JSON.stringify(span?.attributes)).not.toContain(repos.base);
   });
 });

@@ -5,6 +5,7 @@
  * These return true/false based on git repository state.
  */
 
+import { ASK_ENV, isGitAnswer } from "../../ask.js";
 import { git, GitError, type GitContext } from "./run.js";
 
 export interface GitPredicateInput {
@@ -19,11 +20,11 @@ export interface GitPredicateOutput {
 
 /**
  * The output of a git command, or null when git fails (for example outside a repository).
- * An aborted signal still throws.
+ * An aborted signal still throws. A "no" of git, for example a branch with no upstream, gives its span no error.
  */
 async function gitOrNull(args: string[], cwd: string | undefined, ctx: GitContext): Promise<string | null> {
   try {
-    return (await git(args, { cwd, signal: ctx.signal })).trim();
+    return (await git(args, { cwd, signal: ctx.signal, env: { ...ASK_ENV }, isAnswer: isGitAnswer })).trim();
   } catch (error) {
     if (error instanceof GitError) return null;
     throw error;

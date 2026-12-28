@@ -11,12 +11,15 @@ import { shellWhich } from "./procedures/shell/which.js";
 import { shellStream } from "./procedures/shell/stream.js";
 import { shellLockRead } from "./procedures/shell/lock/read.js";
 import { readCommandLine } from "./command/parse.js";
+import { estimateStarts, programCalls } from "./estimate.js";
 import {
   ShellRunInputSchema,
   ShellExecInputSchema,
   ShellWhichInputSchema,
   ShellStreamInputSchema,
   ShellParseInputSchema,
+  ShellEstimateInputSchema,
+  ShellWordsInputSchema,
   ShellLockReadInputSchema,
   type ShellRunInput,
   type ShellRunOutput,
@@ -26,12 +29,18 @@ import {
   type ShellWhichOutput,
   type ShellParseInput,
   type ShellParseOutput,
+  type ShellEstimateInput,
+  type ShellWordsInput,
+  type ShellWordsOutput,
+  type ShellEstimateOutput,
   type ShellLockReadInput,
   type ShellLockReadOutput,
   ShellRunOutputSchema,
   ShellExecOutputSchema,
   ShellWhichOutputSchema,
   ShellParseOutputSchema,
+  ShellEstimateOutputSchema,
+  ShellWordsOutputSchema,
   ShellLockReadOutputSchema,
   ShellStreamItemSchema,
 } from "./types.js";
@@ -131,6 +140,38 @@ const shellParseProcedure = createProcedure()
   .handler(async (input: ShellParseInput): Promise<ShellParseOutput> => readCommandLine(input.command))
   .build();
 
+const shellEstimateProcedure = createProcedure()
+  .path(["shell", "estimate"])
+  .input(ShellEstimateInputSchema)
+  .output(ShellEstimateOutputSchema)
+  .meta({
+    description: "Estimate the process starts of a bash command from its text, before it runs",
+    args: ["command"],
+    shorts: {},
+    output: "json",
+    // A calculation on the text: no program starts and no file is read
+    effects: { reads: [], writes: [] },
+    fsRoot: {},
+  })
+  .handler(async (input: ShellEstimateInput): Promise<ShellEstimateOutput> => estimateStarts(input.command))
+  .build();
+
+const shellWordsProcedure = createProcedure()
+  .path(["shell", "words"])
+  .input(ShellWordsInputSchema)
+  .output(ShellWordsOutputSchema)
+  .meta({
+    description: "Read the words of each call of one program in the text of a bash command, before it runs",
+    args: ["command", "program"],
+    shorts: {},
+    output: "json",
+    // A calculation on the text: no program starts and no file is read
+    effects: { reads: [], writes: [] },
+    fsRoot: {},
+  })
+  .handler(async (input: ShellWordsInput): Promise<ShellWordsOutput> => ({ calls: programCalls(input.command, input.program) }))
+  .build();
+
 const shellLockReadProcedure = createProcedure()
   .path(["shell", "lock", "read"])
   .input(ShellLockReadInputSchema)
@@ -152,6 +193,8 @@ const shellPackage: PackageDefinition = definePackage("@procedures/shell", [
     shellWhichProcedure,
     shellStreamProcedure,
     shellParseProcedure,
+    shellEstimateProcedure,
+    shellWordsProcedure,
     shellLockReadProcedure,
   ]);
 

@@ -1,23 +1,10 @@
 /** The tests of the light entry of a live query: what it loads, and a reader that uses nothing else. */
 
-import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
 import { describe, expect, it } from "vitest";
 import * as contract from "../contract/index.js";
 import { liveOpening, memoryLiveSource } from "../contract/live/source.js";
+import { loadsOf } from "../../test/bundles.js";
 import * as live from "./index.js";
-
-const PACKAGE = fileURLToPath(new URL("../..", import.meta.url));
-
-/** This function gives the files and the packages that an entry loads in a browser. Each package stays outside of the bundle. */
-async function loadsOf(entry: string): Promise<{ readonly files: string[]; readonly packages: string[] }> {
-  const { metafile } = await build({ absWorkingDir: PACKAGE, entryPoints: [entry], bundle: true, write: false, metafile: true, platform: "browser", format: "esm", packages: "external" });
-  const [output] = Object.values(metafile.outputs);
-  return {
-    files: Object.keys(metafile.inputs).sort(),
-    packages: [...new Set(output!.imports.filter(({ external }) => external === true).map(({ path }) => path))].sort(),
-  };
-}
 
 describe("the entry ./live", () => {
   it("loads the apply rule only, and no package", async () => {

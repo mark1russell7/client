@@ -168,10 +168,10 @@ function clearedError(topic: string): Error {
   return Object.assign(new Error(`The host cleared the topic "${topic}", so the subscription ends`), { code: "TOPIC_CLEARED", retryable: false });
 }
 
-const topicSchema = z.string().min(1).max(MAX_TOPIC_LENGTH);
+const topicSchema = () => z.string().min(1).max(MAX_TOPIC_LENGTH);
 
 const subscribeInput = lazySchema(() => z.object({
-  topics: z.array(topicSchema).min(1).max(MAX_SUBSCRIPTION_TOPICS).describe("The topics of the subscription"),
+  topics: z.array(topicSchema()).min(1).max(MAX_SUBSCRIPTION_TOPICS).describe("The topics of the subscription"),
 }));
 
 const eventItemSchema = lazySchema(() => z.discriminatedUnion("type", [
@@ -517,7 +517,7 @@ export class EventPublisher {
       ? new LiveState(options.live, {
           bus: this.bus,
           clock: options.clock,
-          topicSchema,
+          topicSchema: topicSchema(),
           admit: (topic, ctx) => this.admitTopic(topic, ctx),
         })
       : undefined;

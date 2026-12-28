@@ -255,6 +255,23 @@ async function hook(req, res) {
 }
 ```
 
+### The copy of a session
+
+When a person copies a session of Claude Code, the copy gets a new session id. A host that keeps the owner of each session id then does not know the copy. The entry `@procedures/peer/session-copy` finds the owner with plain functions. It starts no program.
+
+```typescript
+import { copyCandidates, copyCommand, copyFactsIn, copyVerdict } from "@procedures/peer/session-copy";
+
+const candidates = copyCandidates(records, { home: "/home/someone", session });
+const { stdout } = await run(copyCommand({ home: "/home/someone", session, candidates }));
+const { outcome, candidate } = copyVerdict(session, candidates, copyFactsIn(stdout));
+```
+
+- The command reads only ids, counts and folders. No text of a transcript is in its output.
+- `copyCommand` throws for a word that needs a quote in a shell. With `ssh: true`, the script has its quotes, because ssh joins the words.
+- A line of a live session that does not parse fails the read: that session can be the old one.
+- The procedures `session.copy.command` and `session.copy.verdict` give the same answers over each transport.
+
 ### Creating a Server Peer
 
 `createPeer()` is for a process that has no service of its own: a test, or a host that a procedure starts (`server.create`). The peer builds a host with `createProcedureHost()`, declares its parts in a service of its own, and starts `run()` of `@mark1russell7/service` on a process port that installs no signal handler and never ends the process. `stop()` asks that lifecycle for its shutdown. A process that has a service of its own uses `createProcedureHost()` and `host.declare(svc)` in place of a peer.
@@ -680,6 +697,39 @@ Generate procedure manifests in various formats.
 ### `_discovery.announce`
 
 Internal procedure for exchanging procedure manifests (used by connection system).
+
+### `session.copy.command`
+
+This procedure gives the records that can own a new session of Claude Code, and the command that reads the facts of its computer. It starts no program. The answer has no command when no record is a candidate.
+
+**Input:**
+```typescript
+{
+  home: string,                // The home folder of the user of the sessions
+  session: string,             // The id of the new session
+  records: { owner: string, session?: string, previous?: string, folder?: string }[],
+  ssh?: boolean                // True for a command that ssh sends. Default: false
+}
+```
+
+**Output:** `{ candidates: { owner, before, folder }[], command?: string[] }`
+
+### `session.copy.verdict`
+
+This procedure gives the outcome from the output of that command.
+
+**Input:** `{ session: string, candidates: { owner, before, folder }[], output: string }`
+
+**Output:** `{ outcome, candidate? }`
+
+| Outcome | The state |
+| --- | --- |
+| `followed` | The new session is a copy of the session of one record. The host can give it the owner. |
+| `old-live` | It is a copy, but the old session is live too. A person decides. |
+| `two-owners` | Two records agree. A person decides. |
+| `no-copy` | Its transcript shares no message with the transcript of a candidate. |
+| `other-folder` | Its folder is not the folder of a candidate. |
+| `not-live` | No live session has the new id. |
 
 ## Types
 

@@ -1,5 +1,37 @@
 # @procedures/crawler
 
+## 0.77.0
+
+### Patch Changes
+
+- @procedures/client@0.77.0
+  - @procedures/compiler@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/client@0.76.6
+  - @procedures/compiler@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+  - @procedures/compiler@0.76.5
+  - @procedures/client@0.76.5
+
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/client@0.76.4
+  - @procedures/compiler@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

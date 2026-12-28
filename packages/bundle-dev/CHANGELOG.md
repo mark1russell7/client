@@ -1,5 +1,79 @@
 # @procedures/bundle-dev
 
+## 0.77.0
+
+### Patch Changes
+
+- Updated dependencies [ffefde2]
+- Updated dependencies [06c78a4]
+  - @procedures/shell@0.77.0
+  - @procedures/git@0.77.0
+  - @procedures/cli-run@0.77.0
+  - @procedures/lib@0.77.0
+  - @procedures/pnpm@0.77.0
+  - @procedures/client@0.77.0
+  - @procedures/dag@0.77.0
+  - @procedures/fs@0.77.0
+  - @procedures/procedure@0.77.0
+  - @procedures/compiler@0.77.0
+
+## 0.76.6
+
+### Patch Changes
+
+- @procedures/client@0.76.6
+  - @procedures/cli-run@0.76.6
+  - @procedures/dag@0.76.6
+  - @procedures/fs@0.76.6
+  - @procedures/git@0.76.6
+  - @procedures/lib@0.76.6
+  - @procedures/pnpm@0.76.6
+  - @procedures/procedure@0.76.6
+  - @procedures/shell@0.76.6
+  - @procedures/compiler@0.76.6
+
+## 0.76.5
+
+### Patch Changes
+
+- 5a84abf: The range of each package of this repository in `dependencies` is a caret range (`^`), and not one exact version. An app that installs two packages of this repository can then get one copy of a shared package.
+  
+  `lib.new` gives a new package the caret range too, and `lib.audit` tells the correct link for each kind of dependency.
+  
+  A replacement text comes from a function, so a value with a pattern such as `$&` stays as it is.
+- Updated dependencies [5a84abf]
+- Updated dependencies [d00f877]
+- Updated dependencies [539495b]
+- Updated dependencies [539495b]
+  - @procedures/cli-run@0.76.5
+  - @procedures/compiler@0.76.5
+  - @procedures/dag@0.76.5
+  - @procedures/fs@0.76.5
+  - @procedures/git@0.76.5
+  - @procedures/lib@0.76.5
+  - @procedures/pnpm@0.76.5
+  - @procedures/procedure@0.76.5
+  - @procedures/shell@0.76.5
+  - @procedures/client@0.76.5
+
+## 0.76.4
+
+### Patch Changes
+
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+- Updated dependencies [4bf7336]
+  - @procedures/shell@0.76.4
+  - @procedures/git@0.76.4
+  - @procedures/client@0.76.4
+  - @procedures/cli-run@0.76.4
+  - @procedures/lib@0.76.4
+  - @procedures/pnpm@0.76.4
+  - @procedures/dag@0.76.4
+  - @procedures/fs@0.76.4
+  - @procedures/procedure@0.76.4
+  - @procedures/compiler@0.76.4
+
 ## 0.76.3
 
 ### Patch Changes

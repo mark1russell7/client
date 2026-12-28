@@ -53,6 +53,8 @@ describe("the adapter", () => {
     expect(adapter.capabilities).toBe(capabilities);
     const tables = queries.filter((sql) => sql.startsWith("CREATE TABLE"));
     expect(tables.length).toBeGreaterThan(CONTRACT_CATALOG.tables.length);
+    // The server commits each definition, so an open has few more of them than tables. A statement for each index and each key made 52.
+    expect(queries.filter((sql) => /^(?:CREATE|ALTER)/.test(sql)).length - tables.length).toBeLessThan(4);
     for (const sql of tables) expect(sql).toContain(`COLLATE ${collation}`);
     // The definitions are behind the lock of the database, and there is no transaction around them.
     expect(queries[1]).toMatch(/^SELECT GET_LOCK/);
@@ -144,7 +146,7 @@ describe("the databases of the tests with a real server", () => {
         };
       },
     };
-    const databases = mysqlDatabases(slow);
+    const databases = mysqlDatabases(slow, []);
     const opened = ["first", "second"].map((program) => databases.make("garden").then(() => steps.push(program)));
     // The server is slow, so a program that does not wait gets its turn here.
     await new Promise((resolve) => void setImmediate(resolve));
@@ -153,6 +155,24 @@ describe("the databases of the tests with a real server", () => {
     expect(steps).toEqual(["CREATE DATABASE `garden`", "first", "second"]);
     await databases.drop();
     expect(queries).toEqual(["CREATE DATABASE `garden`", "DROP DATABASE `garden`"]);
+  });
+
+  it("sends the first statements before the first database, and an error of one of them stops nothing", async () => {
+    const steps: string[] = [];
+    const { pool } = fakePool();
+    const server: MysqlPool = {
+      getConnection: async () => ({
+        ...(await pool.getConnection()),
+        query: async (sql) => {
+          steps.push(sql);
+          if (sql === "SET bad") throw new Error("the server does not know it");
+          return [[], []];
+        },
+      }),
+    };
+    const databases = mysqlDatabases(server, ["SET good", "SET bad"]);
+    await databases.make("garden");
+    expect(steps).toEqual(["SET good", "SET bad", "CREATE DATABASE `garden`"]);
   });
 });
 

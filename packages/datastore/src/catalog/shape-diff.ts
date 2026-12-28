@@ -75,6 +75,7 @@ const FIELD_WORDS: Readonly<Record<string, string>> = {
 /** This function gives the word and the name of a record of any collection, for example `the key "email" of "people"`. */
 export function recordText(catalog: Catalog, id: string): string {
   const collection = collectionOf(catalog, id);
+  if (collection === "tables") return `the table ${containerName(catalog, id)}`;
   if (!isShapeCollection(collection)) return `the record "${id}"`;
   const record = (recordsIn(catalog, collection) as readonly AnyRecord[]).find((one) => one.id === id)!;
   return `the ${SHAPE_COLLECTIONS[collection]} "${record.name}"${"container" in record && record.container !== undefined ? ` of ${containerName(catalog, record.container)}` : ""}`;

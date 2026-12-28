@@ -44,6 +44,7 @@ describeCallTelemetry(
     cases: [
       { path: ["npm", "view"], input: { package: SECRET }, commands: ["npm"], secret: SECRET, output: (output) => expect(output).toMatchObject({ success: true }) },
       { path: ["npm", "view"], input: { package: [SECRET] }, error: "VALIDATION_ERROR", secret: SECRET },
+      { path: ["npm", "lag"], input: { repo: SECRET, lock: {}, facts: {} }, commands: [], secret: SECRET, output: (output) => expect(output).toMatchObject({ deps: 0 }) },
     ],
   },
 );

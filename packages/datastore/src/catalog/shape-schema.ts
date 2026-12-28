@@ -148,7 +148,7 @@ export function shapeChangeSchemas(stamp: z.ZodType): ShapeChangeSchemas {
     z.discriminatedUnion("collection", editable.map((collection) => z.strictObject({ op: z.literal("edit-record"), collection: z.literal(collection), record: id(collection, "The id of the record"), set: editSchema(collection).describe("The new values. The value null removes a field"), ...stampOption(stamp) })) as unknown as Variants),
     z.strictObject({
       op: z.literal("move-record"),
-      record: z.string().regex(/^(ctr|fld)-[a-z0-9]{10}$/).describe("The id of the container or of the field"),
+      record: z.string().regex(/^(tbl|ctr|fld)-[a-z0-9]{10}$/).describe("The id of the table, of the container or of the field"),
       to: z.string().regex(/^(nsp|fld)-[a-z0-9]{10}$/).nullable().optional().describe("The id of the new namespace or of the new parent. The value null is the first level"),
       order: z.number().optional().describe("The new place of a field in its parent"),
       ...stampOption(stamp),

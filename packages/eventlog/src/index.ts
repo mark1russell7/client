@@ -169,7 +169,30 @@ export {
   type DocumentFactOptions,
   type DocumentWrite,
 } from "./documents.js";
+export {
+  CROSSING_STATES,
+  SLO_QUERY_PREFIX,
+  THRESHOLD_CROSSED,
+  THRESHOLD_CROSSED_KEY,
+  THRESHOLD_CROSSED_SCHEMA,
+  THRESHOLD_CROSSED_VERSION,
+  THRESHOLD_PROCEDURE,
+  alertState,
+  crossingLine,
+  crossingLineOf,
+  parseThresholdRule,
+  thresholdCrossedEntry,
+  thresholdCrossedFact,
+  type AlertCrossing,
+  type AlertState,
+  type CrossingLine,
+  type CrossingState,
+  type ThresholdCrossedEntryOptions,
+  type ThresholdRule,
+  type ThresholdRuleCheck,
+} from "./threshold.js";
 export { CURSOR_PRUNED, followStep, type FollowRequest, type FollowStep } from "./follow.js";
+export { LOOKUP_LIMIT, LOOKUP_TRACES, openLookup, type EventKey, type EventLookup, type LookupAnswer, type LookupOptions } from "./lookup.js";
 export { createDoorbell, type Doorbell, type WaitOptions } from "./doorbell.js";
 export { FOLLOW_BACKSTOP_MS, FOLLOW_JOIN_MS, FOLLOW_SLOW_MS, FollowError, followEvents, type FollowItem, type FollowOptions } from "./follow-stream.js";
 export { DEFAULT_TRIES, consumeStep, type ConsumeOptions, type ConsumeReport } from "./consume.js";

@@ -6,14 +6,17 @@
  *   `ALTER TABLE`. Each other difference copies the table to a new table.
  * - The other ways compare the types of the columns with the types that the store names. They need no table of the adapter.
  * - The name of an index, a key or a trigger changes with its text. Thus the plan compares the names only.
+ * - A table whose namespace changes moves to the schema of the new one before each other step. Its indexes, keys and triggers go with it.
  * - The plan makes each new object before it drops an old one. A failure then leaves the old objects in place.
+ * - In a dialect with `wholeTables`, the text of a new table has its indexes and each key whose table is there. The other keys of a new table
+ *   are one statement, because a store with no rollback commits each statement.
  */
 
-import { kindOf, quotedName, tableName, type SqlDialect, type SqlKind, type SqlObject } from "./dialect.js";
+import { firstName, kindOf, quotedName, tableName, type SqlDialect, type SqlKind, type SqlObject } from "./dialect.js";
 import { featurePlan, readFeatureState, undoUnits } from "./features/plan.js";
 import type { FeatureUnit } from "./features/units.js";
 import { define, read, write, type SqlProgram, type SqlRecord, type SqlStatement } from "./program.js";
-import { cellColumns, type SqlSchema, type SqlTable } from "./tables.js";
+import { cellColumns, type SqlIndex, type SqlSchema, type SqlTable } from "./tables.js";
 
 /** The table of the adapter that keeps the SQL text of each table that it made. Only a dialect with the way `copy` has it. */
 export const META_TABLE = "_datastore_tables";
@@ -24,6 +27,8 @@ export interface SqlState {
   readonly tables: ReadonlyMap<string, ReadonlyMap<string, string>>;
   /** The names of the objects of the adapter by table. An object of the store with no table has the owner `""`. */
   readonly objects: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The schema of each table. Only a dialect with namespaces has it. */
+  readonly places?: ReadonlyMap<string, string>;
   /** The text of each table that the adapter made, and its columns. */
   readonly known: ReadonlyMap<string, { readonly ddl: string; readonly columns: readonly string[] }>;
 }
@@ -47,15 +52,17 @@ export const metaTable = (dialect: SqlDialect): SqlStatement => define(`CREATE T
 export function* readState(dialect: SqlDialect): SqlProgram<SqlState> {
   const tables = new Map<string, Map<string, string>>();
   const objects = new Map<string, Set<string>>();
+  const places = new Map<string, string>();
   const { rows } = yield read(dialect.state);
   for (const { kind, owner, name, type } of rows) {
     const table = String(owner);
     if (String(kind) === "column") tables.set(table, (tables.get(table) ?? new Map<string, string>()).set(String(name), String(type).toLowerCase()));
+    else if (String(kind) === "place") places.set(table, String(name));
     else if (table === "" || OWN_NAME.test(String(name))) objects.set(table, (objects.get(table) ?? new Set<string>()).add(String(name)));
   }
   let made: readonly SqlRecord[] = [];
   if (dialect.retype === "copy") ({ rows: made } = yield read(`SELECT stored, ddl, columns FROM ${tableName(dialect, META_TABLE)}`));
-  return { tables, objects, known: new Map(made.map(({ stored, ddl, columns }) => [String(stored), { ddl: String(ddl), columns: JSON.parse(String(columns)) as string[] }])) };
+  return { tables, objects, places, known: new Map(made.map(({ stored, ddl, columns }) => [String(stored), { ddl: String(ddl), columns: JSON.parse(String(columns)) as string[] }])) };
 }
 
 /** The name of a table or a column that a change makes before it drops the old one. */
@@ -156,7 +163,16 @@ function dropObject(dialect: SqlDialect, stored: string, name: string): SqlState
   const table = tableName(dialect, stored);
   if (name.startsWith("fk:")) return define(`ALTER TABLE ${table} DROP ${dialect.dropKey} ${quotedName(dialect, name)}`);
   if (name.startsWith("feed:")) return define(`DROP TRIGGER ${quotedName(dialect, name)} ON ${table}`);
-  return define(dialect.dropIndex(table, name));
+  return define(dialect.dropIndex(table, name, stored));
+}
+
+/** This function gives the statements that move each table to the schema of its namespace. The rows stay in place. */
+function moveSteps(dialect: SqlDialect, stored: readonly string[], { places }: SqlState): SqlStatement[] {
+  return stored.flatMap((name) => {
+    const [now, next] = [places?.get(name), dialect.schemas?.get(name) ?? dialect.schema];
+    if (now === undefined || next === undefined || now === next) return [];
+    return [define(`ALTER TABLE ${firstName({ quote: dialect.quote, schema: now }, name)} SET SCHEMA ${quotedName(dialect, next)}`)];
+  });
 }
 
 /** This function gives the objects of a table, or of the store, that are not there yet. */
@@ -166,29 +182,61 @@ const missing = (wanted: readonly Pick<SqlObject, "name" | "sql">[], have: Reado
 const DROP_ORDER = ["feed:", "fk:", "ux:", "ix:"];
 const dropPlace = (name: string): number => DROP_ORDER.findIndex((prefix) => name.startsWith(prefix));
 
-/** This function gives the statements that make a store follow the tables of a catalog. A store that follows them already gives no step. */
-export function definitionPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState): DefinitionPlan {
+/** A plan in two parts. The statements of `moves` make the objects of the store and move the tables. Each other step names a table in its new schema, so it goes after them. */
+interface PlacedPlan extends DefinitionPlan {
+  readonly moves: readonly SqlStatement[];
+}
+
+/**
+ * This function gives the text of a new table with its indexes and its keys. `ready` tells if a table is there before this one. A key to a
+ * later table goes into `later`.
+ */
+function wholeTable(dialect: SqlDialect, table: SqlTable, ready: (stored: string) => boolean): { readonly plan: TablePlan; readonly have: ReadonlySet<string>; readonly later: readonly SqlStatement[] } {
+  const isReady = ({ target }: SqlIndex): boolean => target === undefined || target === table.stored || ready(target);
+  const parts = [...table.indexes, ...table.keys].filter(({ part }) => part !== undefined);
+  const later = parts.filter((part) => !isReady(part)).map(({ part }) => `ADD ${part}`);
+  return {
+    plan: { steps: [define(table.createAs(table.stored, parts.filter(isReady).map(({ part }) => part!)))] },
+    have: new Set(parts.map(({ name }) => name)),
+    later: later.length === 0 ? [] : [define(`ALTER TABLE ${tableName(dialect, table.stored)} ${later.join(", ")}`)],
+  };
+}
+
+/** This function gives the two parts of the statements that make a store follow the tables of a catalog. */
+function placedPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState): PlacedPlan {
+  const made = new Set(state.tables.keys());
   const plans = [...tables.values()].map((table) => {
+    if (dialect.wholeTables === true && dialect.retype !== "copy" && !made.has(table.stored)) {
+      const { plan, have, later } = wholeTable(dialect, table, (stored) => made.has(stored));
+      made.add(table.stored);
+      return { table, plan, first: [], have, later, last: [] };
+    }
     const plan = dialect.retype === "copy" ? copyPlan(dialect, table, state) : alterPlan(dialect, table, state);
     const wanted = new Set([...table.indexes, ...table.keys, ...table.triggers].map(({ name }) => name));
     const have = [...(state.objects.get(table.stored) ?? [])].sort((a, b) => dropPlace(a) - dropPlace(b));
     const drops = (names: readonly string[]): SqlStatement[] => names.map((name) => dropObject(dialect, table.stored, name));
     // A copy drops the old table with its indexes. A new type can change the text of an index, so each one goes first.
-    if (plan.renews === true) return { table, plan, first: plan.copies === true ? [] : drops(have), have: new Set<string>(), last: [] };
-    return { table, plan, first: [], have: new Set(have), last: drops(have.filter((name) => !wanted.has(name))) };
+    if (plan.renews === true) return { table, plan, first: plan.copies === true ? [] : drops(have), have: new Set<string>(), later: [], last: [] };
+    return { table, plan, first: [], have: new Set(have), later: [], last: drops(have.filter((name) => !wanted.has(name))) };
   });
   return {
     copies: plans.some(({ plan }) => plan.copies === true),
     changes: plans.some(({ table, plan }) => plan.steps.length > 0 && state.tables.has(table.stored)),
+    moves: [...missing(dialect.objects, state.objects.get("")), ...moveSteps(dialect, [...tables.keys()], state)],
     steps: [
-      ...missing(dialect.objects, state.objects.get("")),
       ...plans.flatMap(({ first, plan }) => [...first, ...plan.steps]),
       ...plans.flatMap(({ table, have }) => missing(table.indexes, have)),
       // Each table is there now, so a key can point to it.
-      ...plans.flatMap(({ table, have }) => missing([...table.keys, ...table.triggers], have)),
+      ...plans.flatMap(({ table, have, later }) => [...later, ...missing([...table.keys, ...table.triggers], have)]),
       ...plans.flatMap(({ last }) => last),
     ],
   };
+}
+
+/** This function gives the statements that make a store follow the tables of a catalog. A store that follows them already gives no step. */
+export function definitionPlan(dialect: SqlDialect, schema: SqlSchema, state: SqlState): DefinitionPlan {
+  const { moves, steps, copies, changes } = placedPlan(dialect, schema, state);
+  return { copies, changes, steps: [...moves, ...steps] };
 }
 
 /** The statements of a change with its features, and the state before it. */
@@ -201,9 +249,10 @@ export interface FollowPlan extends Omit<DefinitionPlan, "changes"> {
 export function* followPlan(dialect: SqlDialect, schema: SqlSchema): SqlProgram<FollowPlan> {
   const state = yield* readState(dialect);
   const features = yield* readFeatureState(dialect, schema, state.tables);
-  const { steps, copies, changes } = definitionPlan(dialect, schema, state);
+  const { moves, steps, copies, changes } = placedPlan(dialect, schema, state);
   const { first, last } = featurePlan(dialect, schema.features, features, changes);
-  return { state, units: features.units, copies, steps: [...first, ...steps, ...last] };
+  // The drop of a feature names its table in the new schema, so the table is there first.
+  return { state, units: features.units, copies, steps: [...moves, ...first, ...steps, ...last] };
 }
 
 /** This function reads a store after a change that failed, and gives the statements that put the old definitions back. The store has no rollback. */
