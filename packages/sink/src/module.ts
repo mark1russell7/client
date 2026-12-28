@@ -33,6 +33,7 @@ import { sinkMetrics } from "./procedures/sink/metrics.js";
 import { sinkNames } from "./procedures/sink/names.js";
 import { sinkPoints } from "./procedures/sink/points.js";
 import { sinkFlame } from "./procedures/sink/flame.js";
+import { sinkFlameSpans } from "./procedures/sink/flame-spans.js";
 import { sinkProfiles } from "./procedures/sink/profiles.js";
 import { sinkPromql } from "./procedures/sink/promql.js";
 import { sinkTraceql } from "./procedures/sink/traceql.js";
@@ -71,6 +72,8 @@ import {
   SinkProfilesOutputSchema,
   SinkFlameInputSchema,
   SinkFlameOutputSchema,
+  SinkFlameSpansInputSchema,
+  SinkFlameSpansOutputSchema,
   SinkLogsInputSchema,
   SinkLogsOutputSchema,
   SinkLogsPageInputSchema,
@@ -117,6 +120,8 @@ import {
   type SinkProfilesOutput,
   type SinkFlameInput,
   type SinkFlameOutput,
+  type SinkFlameSpansInput,
+  type SinkFlameSpansOutput,
   type SinkLogsInput,
   type SinkLogsOutput,
   type SinkLogsPageInput,
@@ -561,6 +566,20 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     .handler(async (input: SinkFlameInput, ctx?: ProcedureContext): Promise<SinkFlameOutput> => sinkFlame(input, context(ctx)))
     .build();
 
+  const flameSpans = createProcedure()
+    .path(["sink", "flameSpans"])
+    .input(SinkFlameSpansInputSchema)
+    .output(SinkFlameSpansOutputSchema)
+    .meta({
+      description:
+        "Give the spans of one function of the flame graph of a window from the OTLP sink: the spans that the samples of the function name, or the spans that ran at the time of its profiles when no sample has a span",
+      args: ["name"],
+      output: "json",
+      effects: SINK_EFFECTS,
+    })
+    .handler(async (input: SinkFlameSpansInput, ctx?: ProcedureContext): Promise<SinkFlameSpansOutput> => sinkFlameSpans(input, context(ctx)))
+    .build();
+
   const alerts = createProcedure()
     .path(["sink", "alerts"])
     .input(SinkAlertsInputSchema)
@@ -770,6 +789,7 @@ export function createSinkProcedures(options: SinkProceduresOptions = {}): AnyPr
     serviceGraph,
     profiles,
     flame,
+    flameSpans,
     chartEvents,
     coverage,
     coverageFloors,

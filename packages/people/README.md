@@ -60,12 +60,16 @@ With no field `projects`, the module has only the procedures of the workspaces. 
 | `people.workspaces.changes` | lists the proposed and the decided changes |
 | `people.workspaces.propose` | proposes a new workspace, a join, a role or a removal |
 | `people.workspaces.decide` | approves or rejects a change |
+| `people.workspaces.nest` | makes the full join above a narrow join, which a proposal cannot do |
 | `people.workspaces.archive`, `unarchive` | closes a workspace to writes, or opens it again |
 | `people.workspaces.grants`, `share`, `approve`, `unshare` | lists, adds, approves and removes the grant of one record |
 | `people.projects.create`, `update` | makes a project, or changes its name, its goal or its main member |
 | `people.projects.get`, `list`, `of-record` | reads one project, all projects, or the projects of one record |
 | `people.projects.add`, `remove` | adds records to a project, or takes them out. The records themselves stay |
 | `people.projects.merge`, `split` | merges a project into another one, or takes it out again |
+| `people.projects.move` | moves a project to another workspace. The members keep their own workspaces |
+| `people.projects.move-member` | moves a record from one project to another one, in one commit |
+| `people.projects.preview-move` | shows who gains and who loses a project by a move, with no write |
 | `people.projects.ledger` | lists the changes of a project |
 | `people.projects.shares`, `share`, `unshare` | shares the records of a project with another workspace |
 
@@ -76,6 +80,12 @@ With no field `projects`, the module has only the procedures of the workspaces. 
 - A caller who does not read a thing gets the answer of no thing. A member that the caller does not read is not in the answer.
 - The old id of a merged project opens the project that stands.
 - A personal record joins only a project that no other person reads.
+- A move needs the right to write in the two places. Its answer has the call that takes the move back, when the rules let it back.
+- A nest needs an owner of each side and the approval of each other owner. The proof of the host gives these approvals.
+- The change of a nest names its child, so a proof covers it. A person who does not read the child does not see its name.
+- A move does not hide a project from its maker or from a reader of a joined project.
+- A grant can share a view of a table: some columns, some rows, or the two. Such a grant does not open the whole table.
+- `viewGrantsTo` gives the grants of a view. The host reads the part of the table.
 - One bad record refuses the whole call, and the store gets nothing.
 - A refusal has a code: `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VALIDATION_ERROR` or `VERSION_CONFLICT`.
 

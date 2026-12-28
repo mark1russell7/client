@@ -218,13 +218,22 @@ const PLATFORM_TIMER: BudgetClock = {
 
 /**
  * This function gives the result of `run` when it ends within `budgetMs` milliseconds. After that time it gives the error
- * of `late`, and a later result is lost. It does not stop the work of `run`.
+ * of `late`, and a later result is lost.
+ *
+ * `run` gets a signal that aborts with the same error after that time. A `run` that does not read the signal goes on.
+ * The parameter `outer` is the signal of the caller: its abort also aborts the signal of `run`.
  */
-export function withinBudget<T>(run: () => T | Promise<T>, budgetMs: number, late: () => Error, clock: BudgetClock = PLATFORM_TIMER): Promise<T> {
+export function withinBudget<T>(run: (signal: AbortSignal) => T | Promise<T>, budgetMs: number, late: () => Error, clock: BudgetClock = PLATFORM_TIMER, outer?: AbortSignal): Promise<T> {
+  const budget = new AbortController();
+  const signal = outer === undefined ? budget.signal : AbortSignal.any([outer, budget.signal]);
   return new Promise<T>((resolve, reject) => {
-    const stop = clock.after(budgetMs, () => reject(late()));
+    const stop = clock.after(budgetMs, () => {
+      const error = late();
+      budget.abort(error);
+      reject(error);
+    });
     Promise.resolve()
-      .then(run)
+      .then(() => run(signal))
       .then(
         (value) => {
           stop();

@@ -46,7 +46,11 @@ import {
   type SinkTraceqlOutput,
   MAX_FLAME_TYPE,
   ProfileViewSchema,
+  MAX_FUNCTION_TEXT,
+  SPAN_ID_INPUT,
   SinkFlameOutputSchema,
+  SinkFlameSpansOutputSchema,
+  type SinkFlameSpansOutput,
   type SinkFlameOutput,
   type SinkProfilesOutput,
   BudgetViewSchema,
@@ -127,6 +131,7 @@ export const SINK_ROUTES = {
   serviceGraph: "/api/service-graph",
   profiles: "/api/profiles",
   flame: "/api/flame",
+  flameSpans: "/api/flame/spans",
   chartEvents: "/api/chart-events",
   coverage: "/api/coverage",
   coverageFloors: "/api/coverage/floors",
@@ -165,6 +170,7 @@ export const SINK_ROUTE_NAMES: readonly SinkRoute[] = [
   "serviceGraph",
   "profiles",
   "flame",
+  "flameSpans",
   "chartEvents",
   "coverage",
   "coverageFloors",
@@ -240,6 +246,7 @@ export const SINK_ROUTE_SINCE: { readonly [path in SinkPath]: string } = {
   "/api/logs/page": "0.4.20",
   "/api/traces/page": "0.4.20",
   "/api/trace/stitched": "0.6.0",
+  "/api/flame/spans": "0.6.0",
 };
 
 /** The steps that upgrade the sink: the install of the newest version, then a restart of the service of the sink */
@@ -281,6 +288,7 @@ export const SINK_PARAMS: { readonly [route in SinkRoute]: readonly string[] } =
   serviceGraph: WINDOW_PARAMS,
   profiles: WINDOW_PARAMS,
   flame: [...WINDOW_PARAMS, "type", "unit"],
+  flameSpans: [...WINDOW_PARAMS, "type", "unit", "name", "file", "trace", "span"],
   chartEvents: [...WINDOW_PARAMS, "name", "notes", "tags", "matchAny"],
   coverage: [...WINDOW_PARAMS, "keys"],
   coverageFloors: [],
@@ -360,6 +368,17 @@ export type SinkQuery =
     }
   | { readonly route: "flame"; readonly window?: SinkWindow | undefined; readonly type?: string | undefined; readonly unit?: string | undefined }
   | {
+      readonly route: "flameSpans";
+      readonly window?: SinkWindow | undefined;
+      readonly type?: string | undefined;
+      readonly unit?: string | undefined;
+      /** The name of the function, as the flame graph gives it */
+      readonly name: string;
+      readonly file?: string | undefined;
+      readonly trace?: string | undefined;
+      readonly span?: string | undefined;
+    }
+  | {
       readonly route: "chartEvents";
       readonly window?: SinkWindow | undefined;
       /** The patterns of the event names. The request sends them in one parameter, with a comma between two patterns. */
@@ -409,6 +428,7 @@ export interface SinkAnswers {
   readonly serviceGraph: SinkServiceGraphOutput;
   readonly profiles: SinkProfilesOutput;
   readonly flame: SinkFlameOutput;
+  readonly flameSpans: SinkFlameSpansOutput;
   readonly chartEvents: SinkChartEventsOutput;
   readonly coverage: SinkCoverageOutput;
   readonly coverageFloors: SinkCoverageFloorsOutput;
@@ -520,6 +540,9 @@ const isLogs = (query: SinkQuery): query is Extract<SinkQuery, { readonly route:
 /** This function tells if a query is a search of the traces: each trace at once, or one page. */
 const isTraces = (query: SinkQuery): query is Extract<SinkQuery, { readonly route: "traces" | "tracesPage" }> => query.route === "traces" || query.route === "tracesPage";
 
+/** This function tells if a query reads the profiles by a type and a unit: the flame graph, or the spans of one function. */
+const isFlame = (query: SinkQuery): query is Extract<SinkQuery, { readonly route: "flame" | "flameSpans" }> => query.route === "flame" || query.route === "flameSpans";
+
 /** This function gives the problem of the cursor of a page. */
 function cursorProblems(cursor: string | undefined, pattern: RegExp): string[] {
   return cursor === undefined || pattern.test(cursor) ? [] : ["cursor must be the field next of the page before"];
@@ -555,11 +578,12 @@ function paramProblems(query: SinkQuery): string[] {
   if (query.route === "logql") problems.push(...logqlProblems(query.query, query.step, query.window ?? {}));
   if (query.route === "promql" || query.route === "exemplars") problems.push(...promqlProblems(query.query, query.step, query.time, query.window ?? {}));
   if (query.route === "traceql") problems.push(...traceqlProblems(query.query, query.spans, query.hidden));
-  if (query.route === "flame") {
+  if (isFlame(query)) {
     for (const [field, text] of [["type", query.type], ["unit", query.unit]] as const) {
       if (text !== undefined && (text === "" || text.length > MAX_FLAME_TYPE)) problems.push(`${field} must have 1 to ${MAX_FLAME_TYPE} characters`);
     }
   }
+  if (query.route === "flameSpans") problems.push(...functionProblems(query));
   if (query.route === "serviceGraph") {
     const { since, until } = query.window ?? {};
     // The sink also measures a window with no end, up to the time of the query. This check needs both ends.
@@ -569,6 +593,16 @@ function paramProblems(query: SinkQuery): string[] {
   }
   if (query.route === "chartEvents") problems.push(...chartEventProblems(query.names, query.tags));
   if (query.route === "coverage" && query.keys !== undefined) problems.push(...coverageKeyProblems(query.keys));
+  return problems;
+}
+
+/** This function gives the problems of the function of a read of its spans, with the rules of the sink. */
+function functionProblems(query: Extract<SinkQuery, { readonly route: "flameSpans" }>): string[] {
+  const problems: string[] = [];
+  if (query.name === "" || query.name.length > MAX_FUNCTION_TEXT) problems.push(`name must have 1 to ${MAX_FUNCTION_TEXT} characters`);
+  if (query.file !== undefined && query.file.length > MAX_FUNCTION_TEXT) problems.push(`file must have ${MAX_FUNCTION_TEXT} characters at most`);
+  if (query.trace !== undefined && !TRACE_ID_INPUT.test(query.trace)) problems.push("trace must be a trace id of 32 hex digits");
+  if (query.span !== undefined && !SPAN_ID_INPUT.test(query.span)) problems.push("span must be a span id of 16 hex digits");
   return problems;
 }
 
@@ -692,7 +726,7 @@ function baseOf(baseUrl: string): string {
  * the tags of a read of the events of the charts. It examines the keys of a read of the coverage, and a TraceQL query,
  * its span count and its hidden services.
  *
- * It also examines the hidden services of a stitched trace. The default base URL is `DEFAULT_SINK_URL`.
+ * It examines the function of a read of the spans of a flame graph. It also examines the hidden services of a stitched trace. The default base URL is `DEFAULT_SINK_URL`.
  */
 export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL): SinkRequest {
   const params = new URLSearchParams();
@@ -731,8 +765,14 @@ export function sinkRequest(query: SinkQuery, baseUrl: string = DEFAULT_SINK_URL
     if (query.route === "traceql") params.set("query", query.query);
     if (query.route === "traceql" && query.spans !== undefined) params.set("spans", String(query.spans));
     if (query.route === "traceql" && query.hidden !== undefined && query.hidden.length > 0) params.set("hidden", query.hidden.join(","));
-    if (query.route === "flame" && query.type !== undefined) params.set("type", query.type);
-    if (query.route === "flame" && query.unit !== undefined) params.set("unit", query.unit);
+    if (isFlame(query) && query.type !== undefined) params.set("type", query.type);
+    if (isFlame(query) && query.unit !== undefined) params.set("unit", query.unit);
+    if (query.route === "flameSpans") {
+      params.set("name", query.name);
+      if (query.file !== undefined) params.set("file", query.file);
+      if (query.trace !== undefined) params.set("trace", query.trace.toLowerCase());
+      if (query.span !== undefined) params.set("span", query.span.toLowerCase());
+    }
     if (query.route === "chartEvents") {
       if (query.names !== undefined && query.names.length > 0) params.set("name", query.names.join(","));
       if (query.notes !== undefined) params.set("notes", String(query.notes));
@@ -776,6 +816,7 @@ const READERS: { readonly [R in SinkRoute]: (body: unknown) => SinkAnswers[R] } 
   serviceGraph: (body) => SinkServiceGraphOutputSchema.parse(body),
   profiles: (body) => ({ profiles: z.array(ProfileViewSchema).parse(body) }),
   flame: (body) => SinkFlameOutputSchema.parse(body),
+  flameSpans: (body) => SinkFlameSpansOutputSchema.parse(body),
   chartEvents: (body) => SinkChartEventsOutputSchema.parse(body),
   coverage: (body) => ({ coverage: z.array(CoverageRowViewSchema).parse(body) }),
   coverageFloors: (body) => SinkCoverageFloorsOutputSchema.parse(body),

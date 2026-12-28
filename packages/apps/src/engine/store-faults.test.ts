@@ -11,6 +11,7 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import { Client, createRegistry, PortTransport } from "@procedures/client";
 import { ProcedureServer } from "@procedures/client/server";
 import { STOCK, titled } from "../../test/apps.js";
+import { HEALTH, HOST_PROCEDURES } from "../../test/code-samples.js";
 import { captureOfFile, textOfSignals } from "../../test/capture.js";
 import { memoryAppStore, MODEL, NOW, testHost } from "../../test/engine.js";
 import { faultyAppStore, STORE_SECRET } from "../../test/faulty-store.js";
@@ -137,6 +138,9 @@ describe("the faults of the store of the apps", () => {
     const host = testHost({ storeBudgetMs: BUDGET_MS, workspaces: never });
     await expect(host.call("list", {})).rejects.toMatchObject({ code: "STORE_TIMEOUT", retryable: true, message: expect.stringContaining("(workspaces)") });
     await expect(testHost({ storeBudgetMs: BUDGET_MS, folders: never }).call("read", { name: "stock" })).rejects.toMatchObject({ code: "STORE_TIMEOUT", message: expect.stringContaining("(folders)") });
+    const slow = testHost({ storeBudgetMs: BUDGET_MS, facts: never, folders: () => [HEALTH], code: { open: HOST_PROCEDURES, load: never } });
+    await expect(slow.call("preview", { manifest: STOCK })).rejects.toMatchObject({ code: "STORE_TIMEOUT", message: expect.stringContaining("(facts)") });
+    await expect(slow.call("call", { name: "health", operation: "health.read" })).rejects.toMatchObject({ code: "STORE_TIMEOUT", message: expect.stringContaining("(code)") });
   });
 
   it("gives an answer or an error record for each plan, and an app that agrees with its versions (seeded property)", async () => {

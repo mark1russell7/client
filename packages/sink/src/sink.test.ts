@@ -21,41 +21,6 @@ import { DEFAULT_SINK_URL } from "./types.js";
 import { CHART_ANSWER } from "../test/chart-events.js";
 import { CARDINALITY, COVERAGE, COVERAGE_GATE, EXEMPLARS, RETIRED } from "../test/coverage.js";
 
-/** The query routes of the sink, as `QUERY_ROUTES` of `@mark1russell7/otel-sink` names them */
-const SINK_QUERY_ROUTES = [
-  "GET /api/slowest",
-  "GET /api/errors",
-  "GET /api/services",
-  "GET /api/trace",
-  "GET /api/trace/stitched",
-  "GET /api/events",
-  "GET /api/points",
-  "GET /api/stats",
-  "GET /api/metrics",
-  "GET /api/slo",
-  "GET /api/alerts",
-  "GET /api/logs",
-  "GET /api/logs/page",
-  "GET /api/links",
-  "GET /api/traces",
-  "GET /api/traces/page",
-  "GET /api/names",
-  "GET /api/logql",
-  "GET /api/promql",
-  "GET /api/traceql",
-  "GET /api/trace-shape",
-  "GET /api/trace-shape/ratchet",
-  "GET /api/service-graph",
-  "GET /api/profiles",
-  "GET /api/flame",
-  "GET /api/chart-events",
-  "GET /api/coverage",
-  "GET /api/coverage/floors",
-  "GET /api/cardinality",
-  "GET /api/exemplars",
-  "GET /api/trace-shape/retired",
-] as const;
-
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
 
 const span = {
@@ -344,6 +309,18 @@ const stitched = {
   truncated: true,
 };
 
+/** The spans of a function: one span that a sample names */
+const flameSpans = {
+  name: "render",
+  file: "src/render.ts",
+  profiles: 1,
+  read: 1,
+  precision: "exact",
+  linked: 0.75,
+  windowMs: 10_000,
+  spans: [{ ...span, overlapMs: 812.5, total: 20_000_000 }],
+};
+
 /** The body of the sink for each route */
 const BODIES: { readonly [route in SinkRoute]: unknown } = {
   slowest: [span],
@@ -371,6 +348,7 @@ const BODIES: { readonly [route in SinkRoute]: unknown } = {
   serviceGraph,
   profiles: [profileRow],
   flame: flameGraph,
+  flameSpans,
   chartEvents: CHART_ANSWER,
   coverage: COVERAGE,
   coverageFloors: COVERAGE_GATE,
@@ -398,6 +376,7 @@ function fullQuery(route: SinkRoute): SinkQuery {
   if (route === "coverage") return { route, window, keys: ["app.workspace.id", "trace_id"] };
   if (route === "traceql") return { route, window, query: TRACEQL, spans: 5, hidden: ["payments", "billing"] };
   if (route === "flame") return { route, window, type: "cpu", unit: "nanoseconds" };
+  if (route === "flameSpans") return { route, window, type: "cpu", unit: "nanoseconds", name: "render", file: "src/render.ts", trace: TRACE, span: span.spanId };
   if (route === "chartEvents") return { route, window, names: ["deploy.*", "ci.run"], notes: false, tags: ["prod", "shop"], matchAny: true };
   return { route, window };
 }
@@ -525,6 +504,17 @@ describe("sinkRequest", () => {
     expect(() => sinkRequest({ route: "flame", type: "" })).toThrow(/type must have 1 to 100 characters/);
     expect(() => sinkRequest({ route: "flame", unit: "x".repeat(101) })).toThrow(/unit must have 1 to 100 characters/);
     expect(() => sinkRequest({ route: "flame", type: "x".repeat(100), unit: "bytes" })).not.toThrow();
+    expect(() => sinkRequest({ route: "flameSpans", name: "" })).toThrow(/name must have 1 to 1000 characters/);
+    expect(() => sinkRequest({ route: "flameSpans", name: "x".repeat(1001) })).toThrow(/name must have 1 to 1000 characters/);
+    expect(() => sinkRequest({ route: "flameSpans", name: "render", file: "x".repeat(1001) })).toThrow(/file must have 1000 characters at most/);
+    expect(() => sinkRequest({ route: "flameSpans", name: "render", trace: "xyz" })).toThrow(/trace must be a trace id of 32 hex digits/);
+    expect(() => sinkRequest({ route: "flameSpans", name: "render", span: TRACE })).toThrow(/span must be a span id of 16 hex digits/);
+    expect(() => sinkRequest({ route: "flameSpans", name: "render", unit: "" })).toThrow(/unit must have 1 to 100 characters/);
+    // A function with no known file has an empty file in the flame graph, so the request sends an empty file too.
+    expect(sinkRequest({ route: "flameSpans", name: "x".repeat(1000), file: "" }).url).toMatch(/\?name=x{1000}&file=$/);
+    expect(sinkRequest({ route: "flameSpans", name: "render", trace: TRACE.toUpperCase(), span: "B7AD6B7169203331" }).url).toBe(
+      `http://127.0.0.1:4328/api/flame/spans?name=render&trace=${TRACE}&span=b7ad6b7169203331`,
+    );
     expect(() => sinkRequest({ route: "serviceGraph", window: { since: 0, until: 86_400_001 } })).toThrow(/at most 24 hours/);
     expect(() => sinkRequest({ route: "serviceGraph", window: { since: 0, until: 86_400_000 } })).not.toThrow();
     expect(() => sinkRequest({ route: "serviceGraph", window: { limit: 0 } })).toThrow(SinkInputError);
@@ -543,15 +533,13 @@ describe("sinkRequest", () => {
   });
 
   // The probe of a class of bug: a parameter of the sink API that the builder does not pass
-  it("covers each query route of the sink, and passes each parameter of each route", () => {
-    expect(SINK_ROUTE_NAMES.map((route) => `GET ${SINK_ROUTES[route]}`)).toEqual([...SINK_QUERY_ROUTES]);
-    for (const name of SINK_QUERY_ROUTES) {
-      const route = SINK_ROUTE_NAMES.find((candidate) => `GET ${SINK_ROUTES[candidate]}` === name);
-      expect(route, name).toBeDefined();
-      const url = new URL(sinkRequest(fullQuery(route!)).url);
-      expect(url.pathname, name).toBe(name.slice("GET ".length));
-      expect([...url.searchParams.keys()].sort(), name).toEqual([...SINK_PARAMS[route!]].sort());
-      for (const param of SINK_PARAMS[route!]) expect(url.searchParams.get(param), `${name} ${param}`).not.toBe("");
+  // `routes-parity.test.ts` compares the routes with the list of the sink.
+  it("passes each parameter of each route", () => {
+    for (const route of SINK_ROUTE_NAMES) {
+      const url = new URL(sinkRequest(fullQuery(route)).url);
+      expect(url.pathname, route).toBe(SINK_ROUTES[route]);
+      expect([...url.searchParams.keys()].sort(), route).toEqual([...SINK_PARAMS[route]].sort());
+      for (const param of SINK_PARAMS[route]) expect(url.searchParams.get(param), `${route} ${param}`).not.toBe("");
     }
   });
 });
@@ -636,6 +624,14 @@ describe("readSinkAnswer", () => {
     const badChild = { ...flameGraph, root: { ...flameGraph.root, children: [{ name: "x", file: "", self: 1, total: "1", children: [] }] } };
     expect(() => readSinkAnswer("flame", 200, JSON.stringify(badChild))).toThrow(SinkAnswerError);
     expect(() => readSinkAnswer("flame", 200, JSON.stringify({ ...flameGraph, root: undefined }))).toThrow(SinkAnswerError);
+  });
+
+  it("reads the spans of a function by samples and by time, and refuses a list with a bad precision or a bad span", () => {
+    expect(readSinkAnswer("flameSpans", 200, JSON.stringify(flameSpans))).toEqual(flameSpans);
+    const byTime = { ...flameSpans, file: null, precision: "window", linked: 0, spans: [{ ...span, overlapMs: 3, total: null }] };
+    expect(readSinkAnswer("flameSpans", 200, JSON.stringify(byTime))).toEqual(byTime);
+    expect(() => readSinkAnswer("flameSpans", 200, JSON.stringify({ ...flameSpans, precision: "near" }))).toThrow(SinkAnswerError);
+    expect(() => readSinkAnswer("flameSpans", 200, JSON.stringify({ ...flameSpans, spans: [span] }))).toThrow(SinkAnswerError);
   });
 
   it("reads the series of a range and an instant PromQL query, and refuses the answer of a log query", () => {
@@ -831,6 +827,7 @@ describe("the procedures", () => {
     expect(await call(["sink", "traceql"], { query: TRACEQL, since: 0, spans: 10, hidden: ["payments"] })).toEqual(traceqlAnswer);
     expect(await call(["sink", "profiles"], { service: "shop", limit: 5 })).toEqual({ profiles: [profileRow] });
     expect(await call(["sink", "flame"], { since: 0, until: 600_000, type: "cpu" })).toEqual(flameGraph);
+    expect(await call(["sink", "flameSpans"], { since: 0, type: "cpu", name: "render", file: "src/render.ts", trace: TRACE })).toEqual(flameSpans);
     expect(await call(["sink", "traceShapeRatchet"], {})).toEqual(shapeRecord);
     expect(await call(["sink", "chartEvents"], { since: 5, names: ["deploy.*", "ci.run"], tags: ["prod"], notes: false })).toEqual(CHART_ANSWER);
     expect(await call(["sink", "alerts"], {})).toEqual(alerts);
@@ -858,6 +855,7 @@ describe("the procedures", () => {
       "http://127.0.0.1:4328/api/traceql?since=0&query=%7B+resource.service.name+%3D+%22shop%22+%26%26+status+%3D+error+%7D+%7C+select%28span.http.route%29&spans=10&hidden=payments",
       "http://127.0.0.1:4328/api/profiles?limit=5&service=shop",
       "http://127.0.0.1:4328/api/flame?since=0&until=600000&type=cpu",
+      `http://127.0.0.1:4328/api/flame/spans?since=0&type=cpu&name=render&file=src%2Frender.ts&trace=${TRACE}`,
       "http://127.0.0.1:4328/api/trace-shape/ratchet",
       "http://127.0.0.1:4328/api/chart-events?since=5&name=deploy.*%2Cci.run&notes=false&tags=prod",
       "http://127.0.0.1:4328/api/alerts",
@@ -889,6 +887,9 @@ describe("the procedures", () => {
     await expect(call(["sink", "traceql"], { query: TRACEQL, hidden: [""] })).rejects.toThrow();
     await expect(call(["sink", "flame"], { type: "" })).rejects.toThrow();
     await expect(call(["sink", "flame"], { unit: "x".repeat(101) })).rejects.toThrow();
+    await expect(call(["sink", "flameSpans"], {})).rejects.toThrow();
+    await expect(call(["sink", "flameSpans"], { name: "render", trace: "not-a-trace" })).rejects.toThrow(/32 hex digits/);
+    await expect(call(["sink", "flameSpans"], { name: "render", span: "not-a-span" })).rejects.toThrow(/16 hex digits/);
     await expect(call(["sink", "serviceGraph"], { since: 0, until: 86_400_001 })).rejects.toThrow(/at most 24 hours/);
     await expect(call(["sink", "chartEvents"], { names: ["a,b"] })).rejects.toThrow();
     await expect(call(["sink", "chartEvents"], { names: ["a*b"] })).rejects.toThrow();

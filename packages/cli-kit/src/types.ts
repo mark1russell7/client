@@ -22,6 +22,10 @@ export interface CommandMetaInput {
   args?: string[] | undefined;
   /** The short letter of a field, for example `{ all: "a" }` for `-a`. */
   shorts?: Record<string, string> | undefined;
+  /** More long names of the flag of a field, for example `{ allowFields: ["allow-field"] }`. */
+  aliases?: Record<string, string[]> | undefined;
+  /** The text between the items of an array field in one flag value, for example `{ only: "," }`. */
+  separators?: Record<string, string> | undefined;
   /** The output format of the command. */
   output?: "text" | "json" | "table" | "streaming" | undefined;
 }
@@ -30,6 +34,8 @@ export const CommandMetaInputSchema: z.ZodType<CommandMetaInput> = z.object({
   description: z.string().optional().describe("The text of the command in the help"),
   args: z.array(z.string()).optional().describe("The fields that take the arguments, in order. A last array field takes the rest."),
   shorts: z.record(z.string(), z.string().length(1)).optional().describe("The short letter of a field, for example { all: \"a\" } for -a"),
+  aliases: z.record(z.string(), z.array(z.string().min(1))).optional().describe("More long names of the flag of a field, for example { allowFields: [\"allow-field\"] }"),
+  separators: z.record(z.string(), z.string().min(1)).optional().describe("The text between the items of an array field in one flag value, for example { only: \",\" } for --only=a,b"),
   output: z.enum(["text", "json", "table", "streaming"]).optional().describe("The output format of the command"),
 });
 
@@ -91,6 +97,10 @@ export interface CliParseInput {
   name?: string | undefined;
   /** More global flags. The standard flags of a program are always there. */
   globals?: GlobalFlagInput[] | undefined;
+  /** The path of the command that starts when the command line names no command. */
+  defaultCommand?: string[] | undefined;
+  /** True gives a problem for a text that is not in the list of its enum. The default is false. */
+  checkValues?: boolean | undefined;
 }
 
 export const CliParseInputSchema: z.ZodType<CliParseInput> = z.object({
@@ -98,6 +108,8 @@ export const CliParseInputSchema: z.ZodType<CliParseInput> = z.object({
   commands: z.array(CommandDescriptionSchema).describe("The commands of the program"),
   name: z.string().optional().describe("The name of the program, for the messages. The default is cli."),
   globals: z.array(GlobalFlagInputSchema).optional().describe("More global flags. The standard flags of a program are always there."),
+  defaultCommand: z.array(z.string()).min(1).optional().describe("The path of the command that starts when the command line names no command"),
+  checkValues: z.boolean().optional().describe("True gives a problem for a text that is not in the list of its enum. The default is false."),
 });
 
 /** One problem of a parse in the output of `cli.parse`: a code, the flag, the field and the text. */
@@ -125,6 +137,8 @@ export interface CliParseOutput {
   path: string[];
   /** True when a command has the path. */
   found: boolean;
+  /** True when the command line names no command, and the path is the `defaultCommand`. */
+  defaulted?: boolean | undefined;
   /** The input of the command, converted by the field types. The schema did not validate it yet. */
   input: Record<string, unknown>;
   /** The global flags: true for a flag, a text for a flag with a value. */
@@ -140,6 +154,7 @@ export interface CliParseOutput {
 export const CliParseOutputSchema: z.ZodType<CliParseOutput> = z.object({
   path: z.array(z.string()),
   found: z.boolean(),
+  defaulted: z.boolean().optional(),
   input: z.record(z.string(), z.unknown()),
   globals: z.record(z.string(), z.union([z.string(), z.boolean()])),
   extraArguments: z.array(z.string()),
@@ -167,6 +182,8 @@ export interface CliHelpInput {
   footer?: string[] | undefined;
   /** More global flags. The standard flags of a program are always there. */
   globals?: GlobalFlagInput[] | undefined;
+  /** The path of the command that starts when the command line names no command. */
+  defaultCommand?: string[] | undefined;
 }
 
 export const CliHelpInputSchema: z.ZodType<CliHelpInput> = z.object({
@@ -177,6 +194,7 @@ export const CliHelpInputSchema: z.ZodType<CliHelpInput> = z.object({
   description: z.string().optional().describe("The text after the name in the first line of the help of the program"),
   footer: z.array(z.string()).optional().describe("The lines after the list of the commands"),
   globals: z.array(GlobalFlagInputSchema).optional().describe("More global flags. The standard flags of a program are always there."),
+  defaultCommand: z.array(z.string()).min(1).optional().describe("The path of the command that starts when the command line names no command"),
 });
 
 /** The output of `cli.help`. */
@@ -208,6 +226,8 @@ export interface CliArgvInput {
   positional?: boolean | undefined;
   /** More arguments after the positional fields, as they are. */
   extraArguments?: string[] | undefined;
+  /** False leaves out the path, for a program whose default command is this one. The default is true. */
+  path?: boolean | undefined;
 }
 
 export const CliArgvInputSchema: z.ZodType<CliArgvInput> = z.object({
@@ -216,6 +236,7 @@ export const CliArgvInputSchema: z.ZodType<CliArgvInput> = z.object({
   readsFiles: z.boolean().optional().describe("True when the program reads a value @<file> as a file. The default is true."),
   positional: z.boolean().optional().describe("True gives the fields of meta.args as arguments. The default is true."),
   extraArguments: z.array(z.string()).optional().describe("More arguments after the positional fields, as they are"),
+  path: z.boolean().optional().describe("False leaves out the path, for a program whose default command is this one. The default is true."),
 });
 
 /** The output of `cli.argv`. */
