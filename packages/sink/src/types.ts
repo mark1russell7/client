@@ -62,6 +62,12 @@ export const HIDDEN_SERVICE: RegExp = /^[^,]+$/;
 /** The most characters of the type and of the unit of the values of a flame graph */
 export const MAX_FLAME_TYPE = 100;
 
+/** The most characters of the name and of the file of a function in the input of `sink.flameSpans` */
+export const MAX_FUNCTION_TEXT = 1000;
+
+/** The pattern of a span id: 16 hex digits, in lowercase or in uppercase */
+export const SPAN_ID_INPUT: RegExp = /^[0-9a-fA-F]{16}$/;
+
 /** The signals of `sink.names` */
 export const NAME_SIGNALS = ["metrics", "spans", "events"] as const;
 
@@ -472,6 +478,37 @@ export interface SinkFlameOutput {
   readonly root: FlameNode;
 }
 
+/** A span in the answer of `sink.flameSpans` */
+export interface FlameSpanView extends SpanView {
+  /** The time that the span shares with the profiles of the function, in milliseconds */
+  readonly overlapMs: number;
+  /** The sum of the values of the samples of the function that ran in the span. A list by time window has null. */
+  readonly total: number | null;
+}
+
+/** The output of `sink.flameSpans`: the spans of a function of the flame graph */
+export interface SinkFlameSpansOutput {
+  /** The name of the function */
+  readonly name: string;
+  /** The file of the query, or null when the query has none */
+  readonly file: string | null;
+  /** The count of the profiles of the window that have the function */
+  readonly profiles: number;
+  /** The count of the profiles that the list reads, the newest first */
+  readonly read: number;
+  /**
+   * `exact`: the samples of the function name their spans. A query with `trace` or `span` always gives `exact`, also with
+   * no span. `window`: the spans were active at the time of the profiles.
+   */
+  readonly precision: "exact" | "window";
+  /** The part of the values of the function that has a span id, from 0 to 1 */
+  readonly linked: number;
+  /** The length of the longest profile that the list reads, in milliseconds */
+  readonly windowMs: number;
+  /** An exact list has the largest `total` first. A list by time window has the longest overlap first. */
+  readonly spans: readonly FlameSpanView[];
+}
+
 /** The output of `sink.names`: the names of a signal in the window, in the order of the names */
 export interface SinkNamesOutput {
   readonly names: readonly NameView[];
@@ -723,6 +760,18 @@ export interface SinkFlameInput extends SinkWindowInput {
   readonly unit?: string | undefined;
 }
 
+/** The input of `sink.flameSpans`: the window, the type and the unit of a flame graph, and one of its functions */
+export interface SinkFlameSpansInput extends SinkFlameInput {
+  /** The name of the function, as the flame graph gives it, from 1 to `MAX_FUNCTION_TEXT` characters */
+  readonly name: string;
+  /** The file of the function, as the flame graph gives it. With no file, each function with the name counts. */
+  readonly file?: string | undefined;
+  /** Only the samples of this trace, as 32 hex digits */
+  readonly trace?: string | undefined;
+  /** Only the samples of this span, as 16 hex digits */
+  readonly span?: string | undefined;
+}
+
 /** The input of `sink.names`: a window and a signal */
 export interface SinkNamesInput extends SinkWindowInput {
   /** The signal of the names: metrics, spans or events */
@@ -934,6 +983,16 @@ export const SinkFlameInputSchema: z.ZodType<SinkFlameInput, Given<SinkFlameInpu
   unit: flameText("unit", "nanoseconds"),
 });
 
+export const SinkFlameSpansInputSchema: z.ZodType<SinkFlameSpansInput, Given<SinkFlameSpansInput>> = z.object({
+  ...windowShape,
+  type: flameText("type", "cpu"),
+  unit: flameText("unit", "nanoseconds"),
+  name: z.string().min(1).max(MAX_FUNCTION_TEXT).describe(`The name of the function, as the flame graph gives it, from 1 to ${MAX_FUNCTION_TEXT} characters`),
+  file: z.string().max(MAX_FUNCTION_TEXT).optional().describe("The file of the function, as the flame graph gives it (default: each function with the name)"),
+  trace: z.string().regex(TRACE_ID_INPUT, "The trace must be a trace id of 32 hex digits").optional().describe("Only the samples of this trace: 32 hex digits (default: each sample)"),
+  span: z.string().regex(SPAN_ID_INPUT, "The span must be a span id of 16 hex digits").optional().describe("Only the samples of this span: 16 hex digits (default: each sample)"),
+});
+
 export const SinkNamesInputSchema: z.ZodType<SinkNamesInput, Given<SinkNamesInput>> = z.object({
   ...windowShape,
   of: z.enum(NAME_SIGNALS).describe("The signal of the names: metrics, spans or events"),
@@ -947,7 +1006,7 @@ export const SinkTraceShapeRatchetInputSchema: z.ZodType<SinkTraceShapeRatchetIn
 
 const attributes = z.record(z.string(), z.unknown());
 
-const span: z.ZodType<SpanView> = z.object({
+const spanFields = {
   traceId: z.string(),
   spanId: z.string(),
   parentId: z.string().nullable(),
@@ -958,7 +1017,8 @@ const span: z.ZodType<SpanView> = z.object({
   durationMs: z.number(),
   status: z.number(),
   attributes,
-});
+};
+const span: z.ZodType<SpanView> = z.object(spanFields);
 
 const logFields = {
   timeMs: z.number(),
@@ -1209,6 +1269,21 @@ export const SinkFlameOutputSchema: z.ZodType<SinkFlameOutput> = z.object({
   sampleUnit: z.string().describe("The unit of the values, for example nanoseconds"),
   profiles: z.number().describe("The count of the profiles of the window with the type and the unit"),
   root: flameNode.describe("The root (all) of the graph: each node has its function, its file, its self and total values and its children"),
+});
+export const FlameSpanViewSchema: z.ZodType<FlameSpanView> = z.object({
+  ...spanFields,
+  overlapMs: z.number(),
+  total: z.number().nullable(),
+});
+export const SinkFlameSpansOutputSchema: z.ZodType<SinkFlameSpansOutput> = z.object({
+  name: z.string().describe("The name of the function"),
+  file: z.string().nullable().describe("The file of the query, or null when the query has none"),
+  profiles: z.number().describe("The count of the profiles of the window that have the function"),
+  read: z.number().describe("The count of the profiles that the list reads, the newest first"),
+  precision: z.enum(["exact", "window"]).describe("exact: the samples of the function name their spans, and a query with trace or span is always exact; window: the spans were active at the time of the profiles"),
+  linked: z.number().describe("The part of the values of the function that has a span id, from 0 to 1"),
+  windowMs: z.number().describe("The length of the longest profile that the list reads, in milliseconds"),
+  spans: z.array(FlameSpanViewSchema).describe("The spans of the function: the largest total first for exact, the longest overlap first for window"),
 });
 export const SinkSloOutputSchema: z.ZodType<SinkSloOutput> = z.object({
   budgets: z.array(budgetView).describe("The error budget of each SLO of the sink, with its burn rates"),
