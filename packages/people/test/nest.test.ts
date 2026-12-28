@@ -29,9 +29,9 @@ describe("the nest of a narrow join", () => {
   it("writes the full join, the parent and the approved change in one commit, and keeps each stored field", async () => {
     const one = host(BY_DI, { ...NARROW, note: "keep", workspaces: NARROW.workspaces.map((space) => ({ ...space, color: "green" })) });
     const answer = await nest(one, "ann");
-    expect(answer).toMatchObject({ applied: true, change: { kind: "join", workspace: "atlas", sides: ["garden", "shed"], state: "approved", decision: { verdict: "approve", by: "ann" } } });
+    expect(answer).toMatchObject({ applied: true, change: { kind: "join", workspace: "atlas", child: "porter", sides: ["garden", "shed"], state: "approved", decision: { verdict: "approve", by: "ann" } } });
     expect(one.asked).toHaveLength(1);
-    expect(one.asked[0]).toMatchObject({ person: "ann", verdict: "approve", proof: "key", change: { kind: "join", workspace: "atlas" } });
+    expect(one.asked[0]).toMatchObject({ person: "ann", verdict: "approve", proof: "key", change: { kind: "join", workspace: "atlas", child: "porter" } });
 
     const { model, changes } = await one.store.read();
     expect(changes).toHaveLength(1);
@@ -99,5 +99,18 @@ describe("the record of a decision", () => {
     const hidden = await refusal(back("di", change.id));
     expect(hidden).toBe(`NOT_FOUND: unknown change "${change.id}".`);
     expect((await back("ann", change.id)).change.reverts).toBe(change.id);
+    // Each other change does not take the act back: another role, person, workspace or kind
+    for (const other of [{ role: "owner" }, { person: "gus" }, { workspace: "shed" }, { kind: "make", workspace: "lab", title: "Lab", person: undefined, role: undefined }]) {
+      expect(await refusal(one.call("ann", "workspaces.propose", { ...demote, role: "member", reverts: change.id, ...other }))).toBe(`CONFLICT: this change does not take the change "${change.id}" back.`);
+    }
+  });
+
+  it("takes a new workspace back with its removal only", async () => {
+    const one = host({ ok: true }, MODEL);
+    const { change } = await one.call<ChangeAnswer>("ann", "workspaces.propose", { kind: "make", workspace: "lab", title: "Lab", why: "A place for tests." });
+    await one.call("ann", "workspaces.decide", { change: change.id, verdict: "approve" });
+    const back = (workspace: string): Promise<ChangeAnswer> => one.call("ann", "workspaces.propose", { kind: "remove", workspace, why: "A mistake.", reverts: change.id });
+    expect(await refusal(back("nook"))).toBe(`CONFLICT: this change does not take the change "${change.id}" back.`);
+    expect((await back("lab")).change).toMatchObject({ kind: "remove", workspace: "lab", reverts: change.id });
   });
 });

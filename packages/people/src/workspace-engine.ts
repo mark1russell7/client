@@ -318,7 +318,7 @@ export class WorkspaceEngine {
     return this.#writes("workspaces.propose", context, async (read) => {
       const at = this.#iso();
       const reads = this.#parents(read);
-      if (input.reverts !== undefined) this.#checkReverts(read, input.reverts);
+      if (input.reverts !== undefined) this.#checkReverts(read, input, input.reverts);
       const result = proposeWorkspaceChange(read.model, { ...input, why: input.why.trim(), id: this.#changeId(read, at), by: read.person, at }, reads);
       if (!result.ok) throw new PeopleRefusedError("rule", result.problem);
       const version = await this.#commit(read, { change: result.change, event: { type: "change.proposed", workspace: result.change.workspace, subject: result.change.id, actor: read.person, at } });
@@ -378,7 +378,7 @@ export class WorkspaceEngine {
       // The time and the id are not a part of the content, so the same nest does not ask for a second proof after a stale commit
       const content = JSON.stringify([input.child, sides]);
       if (proven?.content !== content) {
-        const change: WorkspaceChange = { id: this.#changeId(read, at), kind: "join", workspace: input.parent, title: input.title.trim(), sides, access: ACCESS, by: person, at, why: input.why.trim() };
+        const change: WorkspaceChange = { id: this.#changeId(read, at), kind: "join", workspace: input.parent, child: input.child, title: input.title.trim(), sides, access: ACCESS, by: person, at, why: input.why.trim() };
         proven = { content, change, proof: await this.#prove({ person, verdict: "approve", change, proof: input.proof, context }) };
       }
       const { proof } = proven;
@@ -457,11 +457,19 @@ export class WorkspaceEngine {
     return proof;
   }
 
-  /** This function checks the change that a proposal reverts. The caller sees it, and it is approved. */
-  #checkReverts(read: WorkspacesRead, id: string): void {
+  /**
+   * This function checks the change that a proposal reverts. The caller sees it, it is approved, and the proposal takes it back:
+   * a new workspace or a join goes away, and a member gets the role of before.
+   */
+  #checkReverts(read: WorkspacesRead, input: ProposeInput, id: string): void {
     const old = read.changes.find((change) => change.id === id);
     if (old === undefined || !this.#sees(read, old)) throw new PeopleRefusedError("unknown", `unknown change "${id}".`);
     if (workspaceChangeState(old) !== "approved") throw new PeopleRefusedError("rule", `the change "${id}" is not approved, so nothing reverts it.`);
+    const before = old.decision?.before;
+    const back =
+      old.workspace === input.workspace &&
+      (old.kind === "member" ? input.kind === "member" && old.person === input.person && (before === undefined || before === input.role) : old.kind !== "remove" && input.kind === "remove");
+    if (!back) throw new PeopleRefusedError("rule", `this change does not take the change "${id}" back.`);
   }
 
   #decides({ model, person }: WorkspacesRead): boolean {

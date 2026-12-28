@@ -4,7 +4,7 @@ import { context, SpanStatusCode, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { afterEach, describe, expect, it } from "vitest";
 import { HOST_SPAN, memoryProjectsStore, memoryWorkspacesStore, OPERATION_SPAN, PEOPLE_ATTRIBUTES, PEOPLE_METRICS, PEOPLE_SCOPE, type ProjectsCommit, type ProjectsStore, type WorkspacesStore } from "../src/index.js";
-import { club, MODEL, note, refusal } from "./host.js";
+import { club, MODEL, NOW, note, refusal } from "./host.js";
 
 const { operation: OPERATION, outcome: OUTCOME, host: HOST, dropped: DROPPED, errorType: ERROR_TYPE } = PEOPLE_ATTRIBUTES;
 const MAKE = { kind: "make", workspace: "pond", title: "Pond", why: "A place for the fish." };
@@ -91,6 +91,25 @@ describe("the telemetry of an operation", () => {
     const counted = (await points(capture, PEOPLE_METRICS.operations)).map((attributes) => [attributes[OPERATION], attributes[OUTCOME]]);
     expect(counted).toEqual(expect.arrayContaining(outcomes));
     expect((await records(capture)).map((record) => [record.severityText, record.attributes[OPERATION]])).toEqual([["WARN", "projects.move-member"]]);
+  });
+
+  it("is one span and one count for a nest and for a nest that is refused, and the event has the trace", async () => {
+    const capture = startSdk();
+    const at = new Date(NOW).toISOString();
+    const grants = ["shed", "garden"].map((to) => ({ from: "porter", to, access: ["read"], why: "a", approvals: (to === "shed" ? ["ann", "di"] : ["ann"]).map((person) => ({ person, at })) }));
+    const model = { ...MODEL, workspaces: [...MODEL.workspaces, { id: "porter", title: "Porter", members: [{ person: "ann", role: "owner" }], budget: { share: 0 } }], grants };
+    const host = club({ model, workspaces: { proveDecision: () => ({ ok: true, approvals: [{ person: "di", at }] }) } });
+    const input = { child: "porter", parent: "atlas", title: "Atlas", why: "The full join." };
+    await refusal(host.call("di", "workspaces.nest", input));
+    await host.call("ann", "workspaces.nest", input);
+    const spans = await operations(capture);
+    const outcomes = [["workspaces.nest", "refused"], ["workspaces.nest", "done"]];
+    expect(spans.map((span) => [span.attributes[OPERATION], span.attributes[OUTCOME]])).toEqual(outcomes);
+    const counted = (await points(capture, PEOPLE_METRICS.operations)).map((attributes) => [attributes[OPERATION], attributes[OUTCOME]]);
+    expect(counted).toEqual(expect.arrayContaining(outcomes));
+    expect((await records(capture)).map((record) => [record.severityText, record.attributes[OPERATION]])).toEqual([["WARN", "workspaces.nest"]]);
+    const { traceId, spanId } = spans[1]!.spanContext();
+    expect(host.store.events().map((event) => event.traceparent)).toEqual([`00-${traceId}-${spanId}-01`]);
   });
 
   it("gives the trace of its span to the event of the workspaces and to the commit of the projects", async () => {

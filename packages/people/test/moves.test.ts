@@ -208,6 +208,32 @@ describe("the call that takes a move back", () => {
     expect(await refusal(move(next, "ann", beds, "garden"))).toMatch(/the person who made it does not read that workspace/u);
   });
 
+  it("is absent for a member that the rules do not let back", async () => {
+    // Bo has a personal note in a project of Nook. Then gus reads Nook, and only bo reads Den
+    const den = { id: "den", title: "Den", members: [{ person: "bo", role: "owner" as const }], budget: { share: 0 } };
+    const early: PendingModel = { ...MODEL, workspaces: [...MODEL.workspaces, den] };
+    const late: PendingModel = { ...early, workspaces: early.workspaces.map((one) => (one.id === "nook" ? { ...one, members: [...one.members, { person: "gus", role: "reader" as const }] } : one)) };
+    const projects = memoryProjectsStore();
+    const mine = await club({ projects, model: early }).project("bo", "Mine", "nook", [note("diary")]);
+    const next = club({ projects, model: late });
+    const other = await next.project("bo", "Other", "den");
+    const moved = await moveMember(next, "bo", note("diary"), mine, other);
+    expect(moved).toMatchObject({ changed: 1 });
+    expect(moved).not.toHaveProperty("undo");
+    expect(await refusal(moveMember(next, "bo", note("diary"), other, mine))).toMatch(/^CONFLICT: .*it is personal/u);
+  });
+
+  it("is absent when only an add into the root can give the member back to a merged project", async () => {
+    const host = club();
+    const main = await host.project("bo", "Main", "garden");
+    const part = await host.project("bo", "Part", "garden", [note("plan")]);
+    const other = await host.project("bo", "Other", "garden", [note("plan")]);
+    await host.call("bo", "projects.merge", { project: part, into: main });
+    const moved = await moveMember(host, "bo", note("plan"), main, other);
+    expect(moved).toMatchObject({ changed: 1 });
+    expect(moved).not.toHaveProperty("undo");
+  });
+
   it("puts a member back into the merged project that had it, so a split gives it back", async () => {
     const host = club();
     const main = await host.project("bo", "Main", "garden");

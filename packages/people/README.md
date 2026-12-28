@@ -82,6 +82,7 @@ With no field `projects`, the module has only the procedures of the workspaces. 
 - A personal record joins only a project that no other person reads.
 - A move needs the right to write in the two places. Its answer has the call that takes the move back, when the rules let it back.
 - A nest needs an owner of each side and the approval of each other owner. The proof of the host gives these approvals.
+- The change of a nest names its child, so a proof covers it. A person who does not read the child does not see its name.
 - A move does not hide a project from its maker or from a reader of a joined project.
 - A grant can share a view of a table: some columns, some rows, or the two. Such a grant does not open the whole table.
 - `viewGrantsTo` gives the grants of a view. The host reads the part of the table.

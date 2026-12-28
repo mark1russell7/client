@@ -128,6 +128,12 @@ describe("a parent that the proposer does not read", () => {
     expect(withoutHiddenParent(rest as WorkspaceChange, NONE)).toBe(rest);
     // A document with a bad parent fails closed.
     expect(withoutHiddenParent({ id: "x", parent: ["atlas"] }, () => true)).toEqual({ id: "x" });
+    expect(withoutHiddenParent({ id: "x", parent: "atlas", child: "porter" }, (id) => id === "atlas")).toEqual({ id: "x", parent: "atlas" });
+    // Only an approved join names a child
+    const nested = { id: "c1", kind: "join", workspace: "atlas", child: "porter", sides: ["north", "south"], by: "ann", at: AT, why: "w" };
+    const approve = { verdict: "approve", by: "ann", at: AT };
+    expect(parseWorkspaceChange({ ...nested, decision: approve })).toMatchObject({ child: "porter" });
+    for (const bad of [nested, { ...nested, decision: { ...approve, verdict: "reject", why: "no" } }, { ...nested, kind: "make", decision: approve }, { ...nested, child: 4, decision: approve }]) expect(parseWorkspaceChange(bad)).toBeUndefined();
   });
 
   it("refuses a given parent that the proposer does not read as a parent that does not exist", () => {

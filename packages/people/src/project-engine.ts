@@ -782,14 +782,28 @@ export class ProjectEngine {
     const target = group.find((one) => one.id === input.to && view.writes(one)) ?? root;
     const joined = joins ? this.#join(view, target.id, [member], at) : { added: [], entries: [] };
     const source = removed?.[0]?.project ?? from.root.id;
+    // The add of an undo writes to the root, so it cannot give the member back to a merged project
+    const undo: MoveUndo | undefined = joins
+      ? { procedure: "people.projects.move-member", input: { member, from: root.id, to: source } }
+      : source === from.root.id ? { procedure: "people.projects.add", input: { project: source, members: [member] } } : undefined;
+    const back = undefined !== undo && (await this.#canAdd(view, member, from.root));
     return {
       project,
       preview: { changed: 1, gains: [], losses: [], ...(blind === undefined ? {} : { blind }) },
       write: { projects, removed, added: joined.added, entries: [...entries, ...joined.entries] },
-      undo: joins
-        ? { procedure: "people.projects.move-member", input: { member, from: root.id, to: source } }
-        : { procedure: "people.projects.add", input: { project: from.root.id, members: [member] } },
+      ...(back ? { undo } : {}),
     };
+  }
+
+  /** This function tells if the rules of an add let a member into a project. */
+  async #canAdd(view: ProjectsView, member: ProjectRef, project: Project): Promise<boolean> {
+    try {
+      await this.#checkAdd(view, [member], project.workspaceId, project.id);
+      return true;
+    } catch (error) {
+      if (error instanceof PeopleRefusedError) return false;
+      throw error;
+    }
   }
 
   /** This function writes a plan in one commit. A plan with no change writes nothing. */
