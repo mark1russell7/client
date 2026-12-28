@@ -331,7 +331,7 @@ The next runs read `200-p2` at 2 and 16 writes in flight, and both cases at the 
 - **Share of the plan:** the arm `partition` is at most 0.005 below the control. A difference of more than the noise floor proves this wrong, and the gate then blocks.
 - **Noise floor:** at most 0.02 on a runner where the control passes. A floor over 0.05 gives no read, so the pair then decides nothing on that runner.
 
-The gate row in CI also has one job at each of the bounds 2 and 16. The workflow `partition-baseline.yml` runs each night. It grows the records of the limits and shows the candidates.
+The gate row in CI also has one job at each of the bounds 2 and 16. The workflow `partition-baseline.yml` runs each night. It grows the records of the limits and shows the candidates. A runner has one of about six CPU models by chance. To get the first limits in one run, start the workflow by hand with `jobs` = 40.
 
 ## The rolling move of a live collection, not proposed
 

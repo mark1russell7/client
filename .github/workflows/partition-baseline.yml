@@ -4,10 +4,17 @@ name: Partition baseline
 # packages/client-mongo/bench/partition-limits.json: a CPU model gets a limit from 5 jobs. This workflow
 # changes no limit. The job candidates reads the records of the last 60 runs on main and shows the limit of
 # each CPU model that has 5 jobs. A person starts bench/partition-candidates.ts with --freeze and commits the file.
+# A runner has one of about six CPU models by chance, so one job a night needs months for the first limits. A person
+# can start a run with more jobs for each case: about 40 give each frequent CPU model its 5 jobs.
 on:
   schedule:
     - cron: "2 3 * * *"
   workflow_dispatch:
+    inputs:
+      jobs:
+        description: The number of jobs for each case, from 1 to 60
+        type: number
+        default: 1
 
 permissions:
   contents: read
@@ -17,14 +24,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    name: The numbers of the jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      numbers: ${{ steps.numbers.outputs.numbers }}
+    steps:
+      - id: numbers
+        shell: bash
+        env:
+          JOBS: ${{ inputs.jobs || 1 }}
+        run: |
+          if ! [[ "$JOBS" =~ ^[0-9]+$ ]] || (( JOBS < 1 || JOBS > 60 )); then
+            echo "::error::The number of jobs is from 1 to 60, not $JOBS."
+            exit 1
+          fi
+          echo "numbers=$(jq -nc --argjson jobs "$JOBS" '[range(1; $jobs + 1) | if . < 10 then "0\(.)" else tostring end]')" >> "$GITHUB_OUTPUT"
+
   job:
-    name: The partition store, ${{ matrix.case }}
+    name: The partition store, ${{ matrix.case }} (${{ matrix.number }})
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 1
+      # Each job has a machine of its own, so the jobs do not change the times of each other
+      max-parallel: 8
       matrix:
+        number: ${{ fromJSON(needs.plan.outputs.numbers) }}
         # The cases of PARTITION_GATE_CASES in bench/partition-limits.ts
         case: ["200-p2", "200-p4"]
     steps:
@@ -33,9 +61,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/partition-gate-job
         with:
-          job: ${{ github.run_number }}
+          job: ${{ github.run_number }}${{ matrix.number }}
           case: ${{ matrix.case }}
-          artifact: partition-baseline-${{ matrix.case }}
+          artifact: partition-baseline-${{ matrix.case }}-${{ matrix.number }}
 
   candidates:
     name: The candidate limits
