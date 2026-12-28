@@ -28,6 +28,8 @@ These rules give the next version of a package:
 
 **A break of a package that is not the client.** The author names two groups of packages in the changeset with the type `minor`: the package, and each package whose public API the break changes. An example is a package that exports a type of the changed package. Changesets gives a PATCH to the other dependents.
 
+An app that also needs the broken package itself must raise its range of it. Until then, a PATCH of a dependent brings the new line, and the app has two copies of the broken package. The app still has one client, so its error classes are the same. A class of the broken package can be a part of the public API of a dependent. Name such a dependent with `minor`.
+
 **A break of the client.** An app must have one copy of the client, because its error classes and its context have the identity of one copy. A dependent with a PATCH brings the new client into an app with old ranges, and then the app has two clients. So each package that reaches the client also starts a new line. Then an app keeps its old client until it raises all its ranges. The author names only the client. The command below adds the other packages.
 
 ```sh
@@ -49,7 +51,7 @@ Always make a version commit with `pnpm version:packages`. It adds three changes
 | 0.76.0 | 124 | 124 | The client had a break. Without it, the breaks of the other packages give 16 |
 | 0.77.0 | 124 | 1 | One package had a break, and 28 of the 81 public packages have a release |
 
-`scripts/lib/release-plan.ts` has the rules, and `scripts/one-copy.test.ts` installs an app to show that it has one client.
+`scripts/lib/release-plan.ts` has the rules. `scripts/release-plan.test.ts` starts the real `changeset version` on a small workspace, and `scripts/one-copy.test.ts` installs an app to show that it has one client.
 
 ## The package check
 

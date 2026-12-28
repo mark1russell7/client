@@ -15,7 +15,7 @@
 //    publish (release.yml), and its GitHub release is the latest one.
 
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { assembleReleasePlan } from "@changesets/assemble-release-plan";
 import { parseChangesetFile } from "@changesets/parse";
@@ -292,6 +292,27 @@ export function filesOnDisk(root: string): Files {
     }
   }
   return files;
+}
+
+/** The text of each changeset: it goes into the change log of each package that the changeset names. */
+const TEXTS: Readonly<Record<Carry["id"], string>> = {
+  [CARRY.line]: `This version has breaking changes only through \`${CLIENT}\`: it needs the new version of it. Raise all the \`@procedures\` packages of an app together. Then the app has one copy of the client.`,
+  [CARRY.bundle]: "The one-file build has the new code of the packages in it.",
+  [CARRY.release]: "This release has changes of other packages only.",
+};
+
+const changesetText = ({ id, missing }: Carry): string => `---\n${missing.map(({ name, type }) => `"${name}": ${type}\n`).join("")}---\n\n${TEXTS[id]}\n`;
+
+/** This function writes the changesets of the rules for `changeset version`. It gives the state without them. */
+export function writeCarry(root: string): PlanState {
+  const ids: ReadonlySet<string> = new Set(Object.values(CARRY));
+  const state = stateOf(filesOnDisk(root));
+  const own = { ...state, changesets: state.changesets.filter(({ id }) => !ids.has(id)) };
+  const file = (id: string): string => join(root, ".changeset", `${id}.md`);
+  // The files of an earlier start are old when the changesets changed since then
+  for (const id of ids) rmSync(file(id), { force: true });
+  for (const carry of carryOf(own)) writeFileSync(file(carry.id), changesetText(carry));
+  return own;
 }
 
 /** This function reads the files of a commit. One git process gives the text of them all. */

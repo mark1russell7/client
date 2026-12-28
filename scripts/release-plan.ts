@@ -9,22 +9,13 @@
 //   node scripts/release-plan.ts --record <commit>
 //                                           Writes the data of a past release to scripts/release-plans/, for the tests.
 
-import { rmSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
-import { CARRY, CLIENT, carryOf, filesOfCommit, filesOnDisk, planOf, settingsProblems, startsLine, stateOf, versionProblems, withCarry, type Carry, type PlanState } from "./lib/release-plan.ts";
+import { CLIENT, carryOf, filesOfCommit, filesOnDisk, planOf, settingsProblems, startsLine, stateOf, versionProblems, withCarry, writeCarry, type PlanState } from "./lib/release-plan.ts";
 import { root } from "./lib/workspace.ts";
 
 const line = readCommandLine(process.argv.slice(2), { values: ["record"], switches: ["check", "carry"] }, "node scripts/release-plan.ts [--check] [--carry] [--record <version commit>]");
-
-/** The text of each changeset: it goes into the change log of each package that the changeset names. */
-const TEXTS: Readonly<Record<Carry["id"], string>> = {
-  [CARRY.line]: `This version has breaking changes only through \`${CLIENT}\`: it needs the new version of it. Raise all the \`@procedures\` packages of an app together. Then the app has one copy of the client.`,
-  [CARRY.bundle]: "The one-file build has the new code of the packages in it.",
-  [CARRY.release]: "This release has changes of other packages only.",
-};
-
-const changesetText = ({ id, missing }: Carry): string => `---\n${missing.map(({ name, type }) => `"${name}": ${type}\n`).join("")}---\n\n${TEXTS[id]}\n`;
 
 /** This function writes the data of a release: the state before its version commit, and its new versions. */
 function record(commit: string): void {
@@ -55,15 +46,7 @@ if (commit !== undefined) {
   record(commit);
 } else {
   const state = stateOf(filesOnDisk(root));
-  if (line.on("carry")) {
-    const ids: ReadonlySet<string> = new Set(Object.values(CARRY));
-    const own = { ...state, changesets: state.changesets.filter(({ id }) => !ids.has(id)) };
-    for (const id of ids) rmSync(join(root, ".changeset", `${id}.md`), { force: true });
-    for (const carry of carryOf(own)) writeFileSync(join(root, ".changeset", `${carry.id}.md`), changesetText(carry));
-    print(own);
-  } else {
-    print(state);
-  }
+  print(line.on("carry") ? writeCarry(root) : state);
   if (line.on("check")) {
     const problems = [...settingsProblems(state), ...versionProblems(stateOf(filesOfCommit(root, "HEAD^")), state)];
     if (problems.length > 0) {

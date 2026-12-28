@@ -166,6 +166,15 @@ for (const manager of ["npm", "pnpm"] as const) {
       assert.deepEqual(same, all);
     });
 
+    it("has one client, but two copies of a broken package, when it keeps the old range of that package", async () => {
+      const next = release(packages, SHELL, withCarry);
+      const { versions, same } = await install("old-range-of-shell", [packages, next], rangesOf(packages));
+      // The patch of git needs the new line of the shell. The errors are of the one client in both copies.
+      assert.deepEqual([...(versions[SHELL] ?? [])].sort(), ["0.77.0", "0.78.0"]);
+      assert.deepEqual([versions[CLIENT], versions[GIT]], [["0.77.1"], ["0.77.1"]]);
+      assert.deepEqual(same, all);
+    });
+
     it("gets a second client, and a second error class, when the dependents of a broken client get only a patch", async () => {
       const next = release(packages, CLIENT, (state) => state);
       const { versions, same } = await install("no-rule", [packages, next], rangesOf(packages));

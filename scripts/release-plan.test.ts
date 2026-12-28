@@ -6,11 +6,14 @@
 // others. The tests give the plan of the same changesets with the group and with a version for each package.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { random, type Random } from "@mark1russell7/rigor-generators";
-import { CARRY, CLIENT, carryOf, dependentsOf, filesOnDisk, lineOf, planOf, settingsProblems, startsLine, stateOf, versionProblems, withCarry, type PlanChangeset, type PlanPackage, type PlanState } from "./lib/release-plan.ts";
+import { CARRY, CLIENT, carryOf, dependentsOf, filesOnDisk, lineOf, planOf, settingsProblems, startsLine, stateOf, versionProblems, withCarry, writeCarry, type PlanChangeset, type PlanPackage, type PlanState } from "./lib/release-plan.ts";
 import { root } from "./lib/workspace.ts";
 
 interface PastRelease extends PlanState {
@@ -207,6 +210,61 @@ describe("versionProblems", () => {
     const late = { id: "late", releases: [{ name: "text", type: "minor" as const }] };
     const after = released(withCarry(before));
     assert.deepEqual(versionProblems({ ...before, changesets: [...before.changesets, late] }, { ...after, changesets: [late], packages: [...after.packages, pkg("new", { version: "0.1.0" })] }), []);
+  });
+});
+
+describe("`changeset version` with the changesets of the rules", () => {
+  // The real command with the settings of this repository, because the plan has its own copy of some settings
+  const require = createRequire(join(root, "package.json"));
+  const cli = require.resolve("@changesets/cli/package.json");
+  const { bin } = JSON.parse(readFileSync(cli, "utf8")) as { readonly bin: { readonly changeset: string } };
+  const settings = JSON.parse(readFileSync(join(root, ".changeset", "config.json"), "utf8")) as Record<string, unknown>;
+
+  /** This function writes the small workspace with one changeset, and gives the state before and after the command. */
+  function versionCommit(state: PlanState, carry: boolean): { readonly before: PlanState; readonly after: PlanState; readonly log: string } {
+    const folder = mkdtempSync(join(tmpdir(), "release-plan-"));
+    const write = (path: string, text: string): void => {
+      mkdirSync(dirname(join(folder, path)), { recursive: true });
+      writeFileSync(join(folder, path), text);
+    };
+    try {
+      write("package.json", JSON.stringify({ name: "small", private: true }));
+      write("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
+      write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
+      write(".changeset/config.json", JSON.stringify({ ...settings, ignore: state.ignore, changelog: require.resolve("@changesets/cli/changelog") }));
+      for (const { bundle, ...one } of state.packages) write(`packages/${one.name.replace("@procedures/", "")}/package.json`, JSON.stringify({ ...one, ...(bundle === true ? { client: { bundle: {} } } : {}) }));
+      for (const { id, releases } of state.changesets) write(`.changeset/${id}.md`, `---\n${releases.map(({ name, type }) => `"${name}": ${type}\n`).join("")}---\n\nA change.\n`);
+      // The files of an earlier start do not stay
+      write(`.changeset/${CARRY.line}.md`, '---\n"text": minor\n---\n\nOld.\n');
+      if (carry) writeCarry(folder);
+      else rmSync(join(folder, ".changeset", `${CARRY.line}.md`));
+      const before = stateOf(filesOnDisk(folder));
+      execFileSync(process.execPath, [join(dirname(cli), bin.changeset), "version"], { cwd: folder, stdio: "pipe" });
+      const log = join(folder, "packages", "hub", "CHANGELOG.md");
+      return { before, after: stateOf(filesOnDisk(folder)), log: existsSync(log) ? readFileSync(log, "utf8") : "" };
+    } finally {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+    }
+  }
+
+  for (const [type, name] of [["minor", CLIENT], ["minor", "git"], ["patch", "text"]] as const) {
+    it(`gives the versions of the plan for a ${type} of ${name}`, () => {
+      const state = changed(type, name);
+      const { before, after } = versionCommit(state, true);
+      const expected = released(withCarry(state));
+      assert.deepEqual(Object.fromEntries(after.packages.map((one) => [one.name, one.version])), Object.fromEntries(expected.packages.map((one) => [one.name, one.version]).sort()));
+      assert.deepEqual(after.changesets, [], "the command removes each changeset");
+      assert.deepEqual(versionProblems({ ...before, changesets: state.changesets }, after), []);
+    });
+  }
+
+  it("writes the reason of a new line into the change log of a dependent", () => {
+    assert.match(versionCommit(changed("minor", CLIENT), true).log, /## 0\.6\.0[^]*breaking changes only through `@procedures\/client`/);
+  });
+
+  it("without the rules, the check finds the version commit", () => {
+    const { before, after } = versionCommit(changed("minor", CLIENT), false);
+    assert.ok(versionProblems(before, after).length > 0);
   });
 });
 
