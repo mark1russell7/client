@@ -171,6 +171,27 @@ describe("the span of a command, with an SDK", () => {
     expect(exported(span!)).not.toContain(SECRET);
   });
 
+  // A measurement for one run: the next commit takes it out
+  it("MEASURE git", async () => {
+    const known = ["check-ref-format", "refs/heads/a"];
+    const cases: [string, string[]][] = [
+      ["known 1", known],
+      ["known 2", known],
+      ["unknown 1", [SECRET]],
+      ["unknown 2", [SECRET]],
+      ["unknown 3", [SECRET]],
+      ["never 1", ["-c", "help.autocorrect=never", SECRET]],
+      ["never 2", ["-c", "help.autocorrect=never", SECRET]],
+    ];
+    const lines: string[] = [];
+    for (const [name, args] of cases) {
+      const start = performance.now();
+      await runCommand("git", { args });
+      lines.push(`MEASURE ${name}: ${Math.round(performance.now() - start)} ms`);
+    }
+    (await import("node:fs")).writeSync(1, `\n${lines.join("\n")}\n`);
+  });
+
   it("names the subcommand, and no other argument", async () => {
     await runCommand("git", { args: ["-C", process.cwd(), "-c", `x.token=${SECRET}`, "check-ref-format", "refs/heads/a"] });
     await runCommand("git", { args: [SECRET] });
