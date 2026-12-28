@@ -13,6 +13,7 @@ import { backoffBand, backoffDelay } from "@mark1russell7/service/backoff";
 import { CONFLICT_BACKOFF, ViewMaterializer, identityPartition, viewFilter, type MaterializedView, type ViewPartitionOf, type ViewStorageSource } from "./materializer.js";
 import { DEFAULT_STORED_FORM, type StoredForm } from "./document-storage.js";
 import { scopePipeline } from "./pipeline-scope.js";
+import { PASS_ARMS, type PassArm } from "../../test/pass-arms.js";
 
 const url = process.env["MONGO_TEST_URL"];
 let client: MongoClient | undefined;
@@ -1095,14 +1096,26 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     }
   }, POOL_USE_TIMEOUT_MS);
 
-  it("ends the pass of a normal partition while the passes of slow partitions wait", async (context) => {
-    if (!replicaSet) return context.skip?.("change streams need a replica set");
-    const SLOW_MS = 1_200;
+  /** The parts of `slowRunsBefore`: the slow partitions, the views of each, the time of one run, and the form of the places. */
+  interface SlowSet {
+    readonly partitions: number;
+    readonly views: number;
+    readonly runMs: number;
+    /** The form of the places. Without a form, the test uses the places of the package. */
+    readonly arm?: PassArm;
+  }
+
+  /**
+   * This function gives the count of the slow runs that end before the pass of a normal partition ends. All slow partitions change
+   * first. A pool of 6 gives 2 places, and 1 of them is a slow place. The count does not depend on the speed of the server, because each run sleeps.
+   */
+  async function slowRunsBefore({ partitions, views: viewsOfEach, runMs, arm }: SlowSet): Promise<{ before: number; logs: string[] }> {
     const name = newDb().databaseName;
     const db = client!.db(name);
-    const slow = Array.from({ length: 5 }, (_, index) => `slow${index}`);
+    const slow = Array.from({ length: partitions }, (_, index) => `slow${index}`);
     await partitionedViews(db, [...slow, "normal"]);
-    // A pool of 6 gives 2 places, so the slow partitions have 1
+    const more = slow.flatMap((partition) => Array.from({ length: viewsOfEach - 1 }, (_, index) => sumsView({ _id: `view-${partition}-${index}`, _part: partition, targetCollection: `sums${index}` })));
+    if (more.length > 0) await db.collection("_aggregations").insertMany(more as never[]);
     const own = new MongoClient(url!, { maxPoolSize: 6 });
     await own.connect();
     const logs: string[] = [];
@@ -1113,7 +1126,7 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
       // The sleep runs on the server after the filter of the partition, so the pass holds its place as a large collection does
       scope: (pipeline, partition, view, match) => {
         const [filter, ...rest] = scopePipeline(pipeline, { match, collections: view.collections });
-        const slept = { $function: { body: `function() { sleep(${SLOW_MS}); return 1; }`, args: [], lang: "js" } };
+        const slept = { $function: { body: `function() { sleep(${runMs}); return 1; }`, args: [], lang: "js" } };
         return partition === "normal" ? [filter!, ...rest] : [filter!, { $limit: 1 }, { $match: { $expr: { $eq: [slept, 1] } } }, ...rest];
       },
     });
@@ -1122,22 +1135,36 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     try {
       // The start runs each view, so the materializer knows the slow ones
       await views.start();
-      expect(logs.filter((line) => line.includes("wait for a slow place"))).toHaveLength(slow.length);
+      if (arm) views["passes"] = PASS_ARMS[arm](2, realClock) as (typeof views)["passes"];
       sent = Date.now();
       await db.collection("items").insertMany(slow.map((partition) => ({ _part: partition, kind: "a", n: 10 })));
       // The passes of the slow partitions are in their queue before the change of the normal one
       await new Promise((resolve) => setTimeout(resolve, 300));
       await db.collection("items").insertOne({ _part: "normal", kind: "a", n: 10 });
       await eventually(async () => expect(await totalOf(db, "normal")).toBe(11));
-      // With no slow places, 4 slow passes or more end before the normal one starts
-      expect(await slowRuns()).toBeLessThanOrEqual(2);
-      // Each slow pass still runs
-      await eventually(async () => expect(await slowRuns()).toBe(slow.length));
+      const before = await slowRuns();
+      // Each slow view still runs
+      await eventually(async () => expect(await slowRuns()).toBe(partitions * viewsOfEach));
+      return { before, logs };
     } finally {
       await views.stop();
       await own.close();
     }
-  }, POOL_USE_TIMEOUT_MS);
+  }
+
+  // The limit is a count of slow runs, and each run sleeps, so the limit does not depend on the speed of the server.
+  // The form `fault` is the places with no rule for this set: it must break the limit, or the test does not see the fault
+  it.for<SlowSet & { name: string; most: number; fault: PassArm; faultLeast: number; noted: number }>([
+    { name: "5 partitions with one slow view", partitions: 5, views: 1, runMs: 1_200, most: 2, fault: "one-queue", faultLeast: 4, noted: 5 },
+    // 4 passes of 4 short views on 2 places. A normal place comes back after two views, so the normal pass waits for less than half of the runs
+    { name: "4 partitions with 4 short views", partitions: 4, views: 4, runMs: 700, most: 10, fault: "slow-places", faultLeast: 12, noted: 0 },
+  ])("ends the pass of a normal partition before most runs of $name, and the places with no such rule do not", { timeout: POOL_USE_TIMEOUT_MS }, async ({ most, fault, faultLeast, noted, name: _name, ...set }, context) => {
+    if (!replicaSet) return context.skip?.("change streams need a replica set");
+    const now = await slowRunsBefore(set);
+    expect(now.logs.filter((line) => line.includes("wait for a slow place"))).toHaveLength(noted);
+    expect(now.before).toBeLessThanOrEqual(most);
+    expect((await slowRunsBefore({ ...set, arm: fault })).before).toBeGreaterThanOrEqual(faultLeast);
+  });
 
   it("moves the wait of a pass with each change, and makes no timer for each change (CLI-92)", async (context) => {
     if (!replicaSet) return context.skip?.("change streams need a replica set");
