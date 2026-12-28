@@ -294,7 +294,7 @@ Each request to the sink is one client span `{method} {url.template}`, for examp
 
 Each request also gives one value of the histogram `http.client.request.duration`, in seconds, with the same attributes.
 
-A failed request gives one log record of severity `WARN` with the body `A request to the sink failed`. It has the attributes of the span and the trace link of the span. A good request gives no record. The record goes to the logger provider that the program registers.
+A failed request gives one log record of severity `WARN` with the body `A request to the sink failed`. It has the attributes of the span and the trace link of the span. A good request and a request that the caller cancels give no record. The record goes to the logger provider that the program registers.
 
 The span, the metric and the log record hold no value of the input and no query string.
 

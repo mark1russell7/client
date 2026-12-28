@@ -15,7 +15,7 @@ import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry, invokePath, outputValue, tracingInterceptor } from "@procedures/client";
-import { SINK_INSTRUMENTATION, SINK_REQUEST_DURATION, SINK_REQUEST_FAILED, type SinkFetch } from "./call.js";
+import { SINK_INSTRUMENTATION, SINK_REQUEST_DURATION, SINK_REQUEST_FAILED, sendToSink, type SinkFetch } from "./call.js";
 import { createSinkModule } from "./module.js";
 
 /** A part of each text of the input. It has letters, so no duration of a point has it by chance. */
@@ -288,6 +288,22 @@ describe("the telemetry of the procedures of the sink routes of 12-21", () => {
     const reads = CASES.map(({ route }) => route).filter((route) => (QUERY_ROUTES as readonly string[]).includes(route));
     // A new read route of the sink is in neither list, so this test fails until the route has a case.
     expect([...reads, ...OTHER_READS].sort()).toEqual([...QUERY_ROUTES].sort());
+  });
+
+  it("gives no log record when the caller cancels the request", async () => {
+    const caller = new AbortController();
+    const request = { method: "GET" as const, url: "http://127.0.0.1:4328/api/links", template: "/api/links", headers: {} };
+    const sent = sendToSink(
+      (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason as Error))),
+      request,
+      { baseUrl: "http://127.0.0.1:4328", timeoutMs: 60_000, signal: caller.signal },
+    );
+    caller.abort();
+    await expect(sent).rejects.toThrow(/did not answer: the request failed/);
+
+    const clients = (await capture.spans()).filter((span) => span.kind === SpanKind.CLIENT);
+    expect(clients.map((span) => span.status.code)).toEqual([SpanStatusCode.ERROR]);
+    expect(await ownRecords()).toEqual([]);
   });
 
   for (const one of CASES) {

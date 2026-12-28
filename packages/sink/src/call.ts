@@ -153,6 +153,7 @@ export async function sendToSink(
   return tracer.startActiveSpan(`${request.method} ${request.template}`, { kind: SpanKind.CLIENT, attributes }, async (span) => {
     const started = performance.now();
     let errorType: string | undefined;
+    let cancelled = false;
     let status: number | undefined;
     try {
       const headers: Record<string, string> = { ...request.headers };
@@ -171,6 +172,7 @@ export async function sendToSink(
         }
         // A fetch can put the time-out into an error of its own, as `defaultSinkWriteFetch()` does. The signal tells it.
         errorType = limit.aborted || (error as { name?: string }).name === "TimeoutError" ? "timeout" : "request_failed";
+        cancelled = errorType === "request_failed" && options.signal?.aborted === true;
         const reason = errorType === "timeout" ? `no answer in ${options.timeoutMs} ms` : "the request failed";
         throw new Error(`The sink at ${options.baseUrl} did not answer: ${reason}. Is the sink started?`, { cause: error });
       }
@@ -189,8 +191,9 @@ export async function sendToSink(
       if (errorType !== undefined) {
         span.setAttribute("error.type", errorType);
         span.setStatus({ code: SpanStatusCode.ERROR });
+        // A cancel of the caller is no failure of the sink, so it gives no record.
         // Each record asks for a new logger, so it goes to the logger provider that the program has at this time.
-        diagnostics(SINK_INSTRUMENTATION).warn(SINK_REQUEST_FAILED, outcome);
+        if (!cancelled) diagnostics(SINK_INSTRUMENTATION).warn(SINK_REQUEST_FAILED, outcome);
       }
       durationHistogram().record((performance.now() - started) / 1000, outcome);
       span.end();
