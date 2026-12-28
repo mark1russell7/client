@@ -458,8 +458,8 @@ export class WorkspaceEngine {
   }
 
   /**
-   * This function checks the change that a proposal reverts. The caller sees it, it is approved, and the proposal takes it back:
-   * a new workspace or a join goes away, and a member gets the role of before.
+   * This function checks the change that a proposal reverts. The caller sees it, it is approved, and the proposal takes it back.
+   * Thus a new workspace or a join goes away, and a member gets the role of before.
    */
   #checkReverts(read: WorkspacesRead, input: ProposeInput, id: string): void {
     const old = read.changes.find((change) => change.id === id);
