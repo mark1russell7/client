@@ -39,7 +39,7 @@ const TRANSPORTS = ["^packages/client/src/adapters/", "^packages/client-mcp/src/
  * wire of each face, so a transport can import them.
  */
 const SERVER = [
-  "^packages/client/src/server/(procedure-server|server|host-policy|host-procedures|limits|index)\.ts$",
+  "^packages/client/src/server/(procedure-server|server-engine|server|host-policy|host-procedures|limits|index)\.ts$",
   "^packages/client/dist/server/",
   "^packages/client-mcp/src/(host|face)\.ts$",
   "^packages/(server|client-server)/",
