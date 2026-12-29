@@ -55,7 +55,7 @@ import type {
 } from "./call-types.js";
 import { buildResponse, flattenRoute, toMiddlewareContext } from "./call-types.js";
 import { RouteResolver, type ResolvedRoute, type RouteResolutionResult } from "./route-resolver.js";
-import { BatchExecutor, type ExecutionContext } from "./batch-executor.js";
+import type { BatchExecutor, ExecutionContext } from "./batch-executor.js";
 import type { ProcedureRegistry } from "../procedures/registry.js";
 import type { EventBus } from "../events/types.js";
 import type { EventTransport, RemoteEvent, RemoteEventHandler, RemoteEventsOptions, SubscribeOptions, Subscription } from "../events/remote.js";
@@ -207,6 +207,19 @@ function callerOf(options: ExecOptions): CallerContext {
   if (options.metadata) caller.metadata = options.metadata;
   if (options.handles) caller.handles = options.handles;
   return caller;
+}
+
+/** This function gives the stream of a route that starts after a load. A failed load is the error of the stream. */
+function streamAfter<TRoute extends Route>(started: Promise<StreamingCallResponse<TRoute>>): StreamingCallResponse<TRoute> {
+  const complete = started.then((response) => response.complete);
+  // A caller that reads only the results gets the load error there: the promise is not an unhandled rejection
+  complete.catch(() => undefined);
+  return {
+    results: (async function* () {
+      yield* (await started).results;
+    })(),
+    complete,
+  };
 }
 
 /**
@@ -1200,7 +1213,6 @@ export class Client<TContext = {}> {
     // A lazy registry loads the packages of the paths first: the resolver reads only what has loaded (roadmap O93)
     if (this.procedureRegistry.lazy) await this.loadRoutePaths(request.route);
     const resolver = this.getRouteResolver();
-    const executor = this.getBatchExecutor();
 
     // Resolve routes to procedures
     const resolution = resolver.resolve(request.route);
@@ -1214,6 +1226,7 @@ export class Client<TContext = {}> {
 
     // Execute routes
     const batchConfig = request.batch ?? { strategy: "all" };
+    const executor = this.batchExecutor ?? (await this.loadBatchExecutor());
     const result = await executor.executeBatch<TRoute>(
       resolution.resolved,
       context,
@@ -1238,16 +1251,7 @@ export class Client<TContext = {}> {
     // A lazy registry without each path of the route: the stream starts after the packages loaded (roadmap O93)
     const registry = this.procedureRegistry;
     if (registry.lazy && flattenRoute(request.route).some((entry) => !registry.has(entry.path))) {
-      const started = this.loadRoutePaths(request.route).then(() => this.routeStreamLoaded(request));
-      const complete = started.then((response) => response.complete);
-      // A caller that reads only the results gets the load error there: the promise is not an unhandled rejection
-      complete.catch(() => undefined);
-      return {
-        results: (async function* () {
-          yield* (await started).results;
-        })(),
-        complete,
-      };
+      return streamAfter(this.loadRoutePaths(request.route).then(() => this.routeStreamLoaded(request)));
     }
     return this.routeStreamLoaded(request);
   }
@@ -1265,8 +1269,6 @@ export class Client<TContext = {}> {
   /** This function starts the stream of a route whose procedures the registry has. */
   private routeStreamLoaded<TRoute extends Route>(request: CallRequest<TRoute>): StreamingCallResponse<TRoute> {
     const resolver = this.getRouteResolver();
-    const executor = this.getBatchExecutor();
-
     const resolution = resolver.resolve(request.route);
 
     if (!resolution.success) {
@@ -1286,11 +1288,10 @@ export class Client<TContext = {}> {
     const context = this.createExecutionContext(request, resolution.resolved.length);
     const streamConfig = request.batch ?? { strategy: "stream" };
 
-    return executor.getStreamingResponse<TRoute>(
-      resolution.resolved,
-      context,
-      streamConfig
-    );
+    const start = (executor: BatchExecutor): StreamingCallResponse<TRoute> =>
+      executor.getStreamingResponse<TRoute>(resolution.resolved, context, streamConfig);
+    // The first route of a client loads the executor
+    return this.batchExecutor ? start(this.batchExecutor) : streamAfter(this.loadBatchExecutor().then(start));
   }
 
   /**
@@ -1330,14 +1331,10 @@ export class Client<TContext = {}> {
     return this.routeResolver;
   }
 
-  /**
-   * Get the batch executor (lazy initialization).
-   */
-  private getBatchExecutor(): BatchExecutor {
-    if (!this.batchExecutor) {
-      this.batchExecutor = new BatchExecutor(this.executeProcedure.bind(this));
-    }
-    return this.batchExecutor;
+  /** This function makes the batch executor. Its code loads with the first route, so a client with no route has none. */
+  private async loadBatchExecutor(): Promise<BatchExecutor> {
+    const { BatchExecutor } = await import("./batch-executor.js");
+    return (this.batchExecutor ??= new BatchExecutor(this.executeProcedure.bind(this)));
   }
 
   /**
