@@ -172,6 +172,21 @@ describe("the pace and a refusal of the host policy", () => {
     expect(clock.now()).toBe(before);
   });
 
+  it("stops an examination that waits, at the abort of the call", async () => {
+    // The check of createHostFetch() can look a host up again after a wait. The signal of the call ends that wait.
+    const { pace } = testPace();
+    const send = vi.fn(async () => Promise.reject(new Error("no request")));
+    const check = (_url: string, init?: { readonly signal?: AbortSignal | undefined }) =>
+      new Promise<void>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason as Error), { once: true }));
+    const caller = new AbortController();
+    const call = ogc({ fetch: Object.assign(send, { check }), pace, signal: caller.signal });
+    expect((await settledWithoutTime(call)).done).toBe(false);
+    const reason = new Error("the caller went away");
+    caller.abort(reason);
+    expect(await settledWithoutTime(call)).toEqual({ done: true, error: reason });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("refuses a method that the fetch does not send before the pace", async () => {
     const { clock, pace } = testPace();
     const open = openFetch();

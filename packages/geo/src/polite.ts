@@ -43,9 +43,9 @@ export type GeoFetch = ((
 ) => Promise<GeoFetchResponse>) & {
   /**
    * This method examines a URL with the host policy of the fetch, and sends nothing. It throws the
-   * refusal that the fetch throws, and nothing for each other fault.
+   * refusal that the fetch throws, and nothing for each other fault. The signal of the call stops an examination that waits.
    */
-  readonly check?: ((url: string, init?: { readonly method?: "GET" | "POST" | undefined }) => Promise<void>) | undefined;
+  readonly check?: ((url: string, init?: { readonly method?: "GET" | "POST" | undefined; readonly signal?: AbortSignal | undefined }) => Promise<void>) | undefined;
 };
 
 /** The User-Agent of the transport. Each exchange of this package sends its own User-Agent, from the input. */
@@ -193,7 +193,7 @@ export async function geoSend(context: MapDataContext, request: GeoRequest): Pro
   // A refused request takes no turn of the host: the checks come before the pace
   const methodError = methodRefusal(exchange.method, readOnlyPost);
   if (methodError !== undefined) throw methodError;
-  await context.fetch.check?.(exchange.url, { method: exchange.method === "POST" ? "POST" : "GET" });
+  await context.fetch.check?.(exchange.url, { method: exchange.method === "POST" ? "POST" : "GET", signal: context.signal });
   const transport = geoTransport(fetch, request.timeoutMs, readOnlyPost);
   const host = new URL(exchange.url).host;
   try {

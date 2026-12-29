@@ -720,6 +720,7 @@ export type GeoFetch = ((url: string, init: {
 }) => Promise<GeoFetchResponse>) & {
     readonly check?: ((url: string, init?: {
         readonly method?: "GET" | "POST" | undefined;
+        readonly signal?: AbortSignal | undefined;
     }) => Promise<void>) | undefined;
 };
 
