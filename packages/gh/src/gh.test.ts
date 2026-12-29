@@ -207,10 +207,10 @@ describe("gh.workflow.run, gh.run.download and gh.api", () => {
   it("read the mergeable state again until GitHub has it, and give unknown after the last read", async () => {
     const none = { stdout: '{"state":"open","mergeable":null}' };
     const { calls, call } = fake([none, { stdout: '{"state":"open","mergeable":false,"merge_commit_sha":"tm1","head":{"sha":"sha7"}}' }, none, none, { exitCode: 1, stderr: "gh: Not Found (HTTP 404)" }]);
-    expect(await call("gh.pr.mergeable", { pr: 7, repo: "o/n", waitMs: 0 })).toEqual({ pr: 7, state: "conflict", head: "sha7", testMerge: "tm1", reads: 2, at: [0, expect.any(Number)] });
+    expect(await call("gh.pr.mergeable", { pr: 7, repo: "o/n", waitMs: 0 })).toEqual({ pr: 7, state: "conflict", head: "sha7", testMerge: "tm1", reads: 2, at: [expect.any(Number), expect.any(Number)] });
     expect(calls[0]!.args).toEqual(["api", "repos/{owner}/{repo}/pulls/7", "--method", "GET"]);
     expect(calls[0]!.env).toEqual({ GH_REPO: "o/n" });
-    expect(await call("gh.pr.mergeable", { pr: 7, reads: 2, waitMs: 0 })).toEqual({ pr: 7, state: "unknown", head: null, testMerge: null, reads: 2, at: [0, expect.any(Number)] });
+    expect(await call("gh.pr.mergeable", { pr: 7, reads: 2, waitMs: 0 })).toEqual({ pr: 7, state: "unknown", head: null, testMerge: null, reads: 2, at: [expect.any(Number), expect.any(Number)] });
     // A pull request that does not exist is an error at the first read, not a late answer
     await expect(call("gh.pr.mergeable", { pr: 8, waitMs: 0 })).rejects.toThrow("HTTP 404");
     expect(calls).toHaveLength(5);
@@ -224,10 +224,10 @@ describe("gh.workflow.run, gh.run.download and gh.api", () => {
       state: "found",
       pulls: [{ number: 9, state: "closed", mergedAt: "2026-12-01T10:00:00Z", base: "main", url: "https://x/9" }],
       reads: 2,
-      at: [0, expect.any(Number)],
+      at: [expect.any(Number), expect.any(Number)],
     });
     expect(calls[0]!.args).toEqual(["api", "repos/{owner}/{repo}/commits/abc1234/pulls", "--method", "GET"]);
-    expect(await call("gh.commit.pulls", { sha: "abc1234", reads: 1 })).toEqual({ sha: "abc1234", state: "unknown", pulls: [], reads: 1, at: [0] });
+    expect(await call("gh.commit.pulls", { sha: "abc1234", reads: 1 })).toEqual({ sha: "abc1234", state: "unknown", pulls: [], reads: 1, at: [expect.any(Number)] });
     await expect(call("gh.commit.pulls", { sha: "--hostname" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     expect(calls).toHaveLength(3);
   });

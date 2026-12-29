@@ -95,7 +95,8 @@ const late = {
   ...common,
   reads: z.number().int().min(1).max(60).optional().describe("The most reads (default 5)"),
   waitMs: z.number().int().min(0).max(600_000).optional().describe("The wait between two reads, in milliseconds (default 10000)"),
-  limitMs: z.number().int().min(0).max(3_600_000).optional().describe("The most time from the first read to the last one, in milliseconds (default no limit)"),
+  limitMs: z.number().int().min(0).max(3_600_000).optional().describe("The most time from the event to the last read, in milliseconds (default no limit)"),
+  ageMs: z.number().int().min(0).optional().describe("The time from the event to this call, in milliseconds (default 0): a caller that reads one time in each of its rounds gives it with limitMs"),
   incidents: z.boolean().optional().describe("Read the incidents of GitHub from its status page when GitHub gave no answer (default false)"),
 };
 /** The input of a read of an account: it names no repository. */

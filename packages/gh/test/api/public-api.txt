@@ -534,6 +534,54 @@ readRollup: dist/rollup.d.ts#readRollup
 readRollupState: dist/rollup.d.ts#readRollupState
 rollupPageRequest: dist/rollup.d.ts#rollupPageRequest
 
+## ./late-reads (dist/late-reads.d.ts): names
+
+CommitAddress: dist/late-reads.d.ts#CommitAddress
+CommitPull: dist/late-reads.d.ts#CommitPull
+CommitPullsRead: dist/late-reads.d.ts#CommitPullsRead
+HeadCheck: dist/late-reads.d.ts#HeadCheck
+HeadChecksRead: dist/late-reads.d.ts#HeadChecksRead
+LATE_READ_DEFAULTS: dist/late-reads.d.ts#LATE_READ_DEFAULTS
+LATE_READ_METRIC: dist/late-reads.d.ts#LATE_READ_METRIC
+LATE_READ_SCOPE: dist/late-reads.d.ts#LATE_READ_SCOPE
+LateEnd: dist/late-reads.d.ts#LateEnd
+LateGet: dist/late-reads.d.ts#LateGet
+LateRead: dist/late-reads.d.ts#LateRead
+LateReadIo: dist/late-reads.d.ts#LateReadIo
+LateReadPolicy: dist/late-reads.d.ts#LateReadPolicy
+LateReads: dist/late-reads.d.ts#LateReads
+MergeableRead: dist/late-reads.d.ts#MergeableRead
+MergeableState: dist/late-reads.d.ts#MergeableState
+PullAddress: dist/late-reads.d.ts#PullAddress
+PushRun: dist/late-reads.d.ts#PushRun
+PushRunFilter: dist/late-reads.d.ts#PushRunFilter
+PushRunRead: dist/late-reads.d.ts#PushRunRead
+lateRead: dist/late-reads.d.ts#lateRead
+readCommitPulls: dist/late-reads.d.ts#readCommitPulls
+readHeadChecks: dist/late-reads.d.ts#readHeadChecks
+readMergeable: dist/late-reads.d.ts#readMergeable
+readPushRun: dist/late-reads.d.ts#readPushRun
+
+## ./incidents (dist/incidents.d.ts): names
+
+INCIDENTS_METRIC: dist/incidents.d.ts#INCIDENTS_METRIC
+INCIDENTS_SCOPE: dist/incidents.d.ts#INCIDENTS_SCOPE
+INCIDENT_RULE: dist/incidents.d.ts#INCIDENT_RULE
+Incident: dist/incidents.d.ts#Incident
+IncidentRule: dist/incidents.d.ts#IncidentRule
+IncidentSource: dist/incidents.d.ts#IncidentSource
+IncidentsOptions: dist/incidents.d.ts#IncidentsOptions
+IncidentsRequest: dist/incidents.d.ts#IncidentsRequest
+IncidentsSend: dist/incidents.d.ts#IncidentsSend
+LATE_FACT_INCIDENT_RULE: dist/incidents.d.ts#LATE_FACT_INCIDENT_RULE
+extractIncidents: dist/incidents.d.ts#extractIncidents
+httpIncidentsSend: dist/incidents.d.ts#httpIncidentsSend
+incidentAt: dist/incidents.d.ts#incidentAt
+incidentLookup: dist/incidents.d.ts#incidentLookup
+incidentsRequest: dist/incidents.d.ts#incidentsRequest
+openIncident: dist/incidents.d.ts#openIncident
+readIncidents: dist/incidents.d.ts#readIncidents
+
 ## ./stack (dist/stack.d.ts): names
 
 ChildStep: dist/stack.d.ts#ChildStep
@@ -3221,6 +3269,7 @@ export interface GhLateReadInput extends GhCommonInput {
     reads?: number | undefined;
     waitMs?: number | undefined;
     limitMs?: number | undefined;
+    ageMs?: number | undefined;
     incidents?: boolean | undefined;
 }
 

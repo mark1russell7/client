@@ -107,6 +107,16 @@
       "import": "./dist/rollup.js",
       "default": "./dist/rollup.js"
     },
+    "./late-reads": {
+      "types": "./dist/late-reads.d.ts",
+      "import": "./dist/late-reads.js",
+      "default": "./dist/late-reads.js"
+    },
+    "./incidents": {
+      "types": "./dist/incidents.d.ts",
+      "import": "./dist/incidents.js",
+      "default": "./dist/incidents.js"
+    },
     "./stack": {
       "types": "./dist/stack.d.ts",
       "import": "./dist/stack.js",

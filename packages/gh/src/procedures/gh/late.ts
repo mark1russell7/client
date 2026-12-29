@@ -25,6 +25,7 @@ export function lateIoOf(input: GhLateReadInput, ctx: ProcedureContext): LateRea
   return {
     clock: realClock,
     signal: ctx.signal,
+    ageMs: input.ageMs,
     incident: input.incidents === true ? () => openIncident(httpIncidentsSend, { rule: LATE_FACT_INCIDENT_RULE, signal: ctx.signal }) : undefined,
     get: async (path) => ({ ok: true, data: parseGhApiOutput(await runGh(["api", path, "--method", "GET"], input, ctx, env)) }),
   };

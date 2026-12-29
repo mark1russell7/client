@@ -23,6 +23,8 @@ The late reads tell why GitHub gave no answer:
 
 - **Breaking for a check of each state:** `MergeableState`, the state of `CommitPullsRead`, `gh.pr.mergeable` and `gh.commit.pulls` have the new values `not-yet` and `incident`. A caller gets them only with the new options `limitMs` and `incident` (the input `incidents` of a procedure).
 - `lateRead` gives its `state`, and `at`: the time of each read. `limitMs` is a time limit, and `ageMs` is the time from the event for a caller that reads one time in each round.
+- The new entry points `@procedures/gh/late-reads` and `@procedures/gh/incidents` have the functions with no procedure. The late procedures have the inputs `limitMs`, `ageMs` and `incidents`.
+- `urlTemplate` puts `{sha}` in place of a short SHA after `commits`, so a metric names no commit.
 - `readHeadChecks` and `readPushRun` are late reads of the checks and of the run of a commit. Their procedures are `gh.commit.checks` and `gh.commit.run`.
 - `readIncidents`, `openIncident`, `incidentAt` and `incidentLookup` read the incidents of GitHub from its status page. The procedure is `gh.status.incidents`.
 - The metrics are `gh.late.duration` and `gh.incidents.reads`.

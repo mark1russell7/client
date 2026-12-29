@@ -48,7 +48,7 @@ describe("the late reads as procedures", () => {
   it("gh.commit.checks reads an empty list again", async () => {
     answers = [json({ check_runs: [] }), json({ check_runs: [{ name: "test", status: "queued", conclusion: null }] })];
     const { output, points } = await call(["gh", "commit", "checks"], late);
-    expect(output).toMatchObject({ sha: SHA, state: "found", checks: [{ name: "test", status: "queued", conclusion: null, url: null }], reads: 2, at: [0, expect.any(Number)] });
+    expect(output).toMatchObject({ sha: SHA, state: "found", checks: [{ name: "test", status: "queued", conclusion: null, url: null }], reads: 2, at: [expect.any(Number), expect.any(Number)] });
     expect(points.find((point) => point.name === LATE_READ_METRIC)?.attributes).toEqual({ "gh.fact": "check of a head", "gh.outcome": "found" });
   });
 
@@ -79,6 +79,20 @@ describe("the late reads as procedures", () => {
     expect((await call(["gh", "commit", "pulls"], { ...late, limitMs: 3_600_000 })).output).toMatchObject({ state: "not-yet", pulls: [], reads: 2 });
   });
 
+  it("count the time limit from the event of a caller that reads one time in each of its rounds", async () => {
+    status({ incidents: [OPEN] });
+    const round = { ...late, reads: 1, limitMs: 600_000, incidents: true };
+    expect((await call(["gh", "commit", "checks"], { ...round, ageMs: 60_000 })).output).toMatchObject({ state: "not-yet" });
+    expect((await call(["gh", "commit", "checks"], { ...round, ageMs: 600_000 })).output).toMatchObject({ state: "incident", incident: { name: OPEN.name } });
+    status({ incidents: [] });
+    expect((await call(["gh", "commit", "checks"], { ...round, ageMs: 600_000 })).output).toMatchObject({ state: "unknown" });
+  });
+
+  it("name the list of a short SHA by its template in the metric", async () => {
+    const { points } = await call(["gh", "commit", "checks"], { ...late, sha: "abc1234" });
+    expect(points.find((point) => point.name === "gh.list.reads")?.attributes).toMatchObject({ "gh.list": "/repos/{owner}/{repo}/commits/{sha}/check-runs" });
+  });
+
   it("gh.status.incidents gives the incidents and the one of now, and an error for no list", async () => {
     status({ incidents: [OPEN, { ...OPEN, name: "Incident with Copilot" }] });
     const { output } = await call(["gh", "status", "incidents"], {});
@@ -94,13 +108,18 @@ describeCallTelemetry(
   { describe, it, beforeAll, afterAll, expect },
   {
     name: "the late reads of @procedures/gh",
-    registry,
+    registry: () => {
+      status({ incidents: [] });
+      return registry();
+    },
     registerContext: register,
     capture: captureTelemetry(),
     cases: [
       { path: ["gh", "commit", "checks"], input: late },
       { path: ["gh", "commit", "run"], input: late },
+      { path: ["gh", "commit", "pulls"], input: late },
       { path: ["gh", "pr", "mergeable"], input: { repo, pr: 7, reads: 1 } },
+      { path: ["gh", "status", "incidents"], input: {} },
     ],
   },
 );

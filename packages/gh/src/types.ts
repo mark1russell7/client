@@ -555,8 +555,10 @@ export interface GhLateReadInput extends GhCommonInput {
   reads?: number | undefined;
   /** The wait between two reads, in milliseconds (default 10,000) */
   waitMs?: number | undefined;
-  /** The most time from the first read to the last one, in milliseconds (default no limit) */
+  /** The most time from the event to the last read, in milliseconds (default no limit) */
   limitMs?: number | undefined;
+  /** The time from the event to this call, in milliseconds (default 0). A caller that reads one time in each of its rounds gives it with `limitMs` */
+  ageMs?: number | undefined;
   /** True reads the incidents of GitHub from its status page when GitHub gave no answer (default false) */
   incidents?: boolean | undefined;
 }
@@ -571,7 +573,7 @@ export interface GhLateIncident {
 export interface GhLateReadOutput {
   /** The reads that the procedure made */
   reads: number;
-  /** The start of each read, in milliseconds from the first read */
+  /** The start of each read, in milliseconds from the event. With no `ageMs`, the event is the start of the call */
   at: number[];
   /** The incident of the state `incident` */
   incident?: GhLateIncident | undefined;

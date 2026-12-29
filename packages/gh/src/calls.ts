@@ -49,6 +49,8 @@ export function urlTemplate(path: string): string {
     if (parts[0] === "orgs" && i === 1) return "{org}";
     if (parts[0] === "users" && i === 1) return "{username}";
     if (/^[0-9a-f]{40}$/i.test(part)) return "{sha}";
+    // A commit can also be a short SHA or a SHA-256. Only the place after "commits" tells it from a name.
+    if (parts[i - 1] === "commits" && /^[0-9a-f]{7,64}$/i.test(part)) return "{sha}";
     if (part.includes("...")) return "{basehead}";
     if (/^\d+$/.test(part)) return "{number}";
     return part;

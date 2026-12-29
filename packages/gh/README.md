@@ -28,8 +28,8 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.pr.mergeable` | The mergeable state of a pull request, read again until GitHub has it: pr, reads, waitMs | reads |
 | `gh.commit.pulls` | The pull requests of a commit, read again until GitHub lists one: sha, reads, waitMs | reads |
 | `gh.commit.rollup` | The state of all the checks of a commit, also of more than 100 checks: repo, sha | reads |
-| `gh.commit.checks` | The check runs of a commit, read again until GitHub lists one: sha, reads, waitMs, limitMs, incidents | reads |
-| `gh.commit.run` | The newest workflow run of a commit for an event, read again until GitHub lists one: sha, workflow, event, reads, waitMs, limitMs, incidents | reads |
+| `gh.commit.checks` | The check runs of a commit, read again until GitHub lists one: sha, reads, waitMs, limitMs, ageMs, incidents | reads |
+| `gh.commit.run` | The newest workflow run of a commit for an event, read again until GitHub lists one: sha, workflow, event, reads, waitMs, limitMs, ageMs, incidents | reads |
 | `gh.status.incidents` | The recent incidents of GitHub from its status page, and the incident at this time: services | reads |
 | `gh.account.login` | The login of the user of the token | reads |
 | `gh.account.repos` | All the repositories of the user of the token, of an organization or of a user: organization, user, visibility, mostPages | reads |
@@ -328,7 +328,7 @@ Each result has the count of the reads and the time of each read. When GitHub gi
 None of these states is a no. Do not use `unknown` as a conflict, as a green head or as a commit with no pull request.
 
 - The policy has the count of the reads, the backoff and the time limit `limitMs`. The default is 5 reads with 10 seconds between them and no limit.
-- A caller that reads one time in each of its rounds gives one read, a limit and `ageMs`. The value `ageMs` is the time from the event to this call.
+- A caller that reads one time in each of its rounds gives one read, a limit and `ageMs`. The value `ageMs` is the time from the event to this call. The procedures have the input `ageMs` too.
 - A merged or closed pull request gives `closed` at the first read, because GitHub computes no state for it.
 - The loop is `retry` of `@mark1russell7/service` on the clock of the caller, so a test has no real wait.
 - The metric `gh.late.duration` has the time of each late read by its fact and its outcome. A fact that did not come writes a WARN record.
@@ -438,6 +438,8 @@ These entries hold the rules of the procedures above. They have pure functions o
 |---|---|
 | `@procedures/gh/checks` | `checkVerdict` gives one word for a list of checks. `latestChecks` removes the older runs of the same check. `effectiveRollupState` gives the state of a head from its GraphQL rollup. |
 | `@procedures/gh/rollup` | `readRollupState` gives the state of a commit from all the pages of its checks. `rollupPageRequest` and `extractRollupPage` are the request and the answer of one page. The caller gives the send of a GraphQL request. |
+| `@procedures/gh/late-reads` | `lateRead` reads a fact again until GitHub gives it, or tells why there is none. `readMergeable`, `readCommitPulls`, `readHeadChecks` and `readPushRun` are its reads. |
+| `@procedures/gh/incidents` | `readIncidents` and `openIncident` read the incidents of GitHub. `incidentLookup` reads them one time, at its first use. The caller gives the send of the request. |
 | `@procedures/gh/stack` | `stackTrees` puts the open pull requests in trees. `retargetPlan` gives the steps for the children of a parent. `openPrListArgs` and `parentViewArgs` give the arguments of `gh`. |
 | `@procedures/gh/green-skips` | `greenSkipOf` finds the skipped jobs of a green run. `countGreenSkips` and `longestSkipStreak` count them over many runs. |
 | `@procedures/gh/hot-spots` | `rankHotSpots` ranks the files that many pull requests change. `prCommitsOf` reads the log of git in `PR_LOG_FORMAT`. |

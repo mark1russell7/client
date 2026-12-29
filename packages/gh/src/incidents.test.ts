@@ -118,9 +118,18 @@ describe("readIncidents", () => {
   });
 
   it("throws the reason of the signal, and does not count a stopped read as a fault of GitHub", async () => {
+    const before = (await capture.logRecords()).length;
     const stopped = new AbortController();
     stopped.abort(new Error("the caller stopped"));
     await expect(readIncidents(async () => page(), { signal: stopped.signal })).rejects.toThrow("the caller stopped");
+    // The signal can also stop a request that is on its way. Then the request fails, and that is no fault of GitHub.
+    const late = new AbortController();
+    const send = () => {
+      late.abort(new Error("the caller stopped later"));
+      return Promise.reject(new TypeError("fetch failed"));
+    };
+    await expect(readIncidents(send, { signal: late.signal })).rejects.toThrow("the caller stopped later");
+    expect(await capture.logRecords()).toHaveLength(before);
   });
 
   it("gives the incident of this time", async () => {
