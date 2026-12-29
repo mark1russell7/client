@@ -1,18 +1,24 @@
 /**
- * The readers of this package on recorded answers of GitHub. Another test file gives each reader a small made-up answer.
+ * Readers of this package on recorded answers of GitHub and git. Another test file gives each reader a small made-up answer.
  * This file shows that the reader and the real form of the answer agree.
  *
+ * Some answers have no recording, because no public answer exists. They are the billing use, the budgets and a refusal for the rate.
+ *
  * The answers of `recorded-answers.json` come from public repositories. Three cuts were made in them. The answer `open` has three
- * open pull requests of the list. The answer `pull` has the fields that the reader takes. The answer `replaced` has the checks of one workflow.
+ * open pull requests of the list. The answer `pull` has the fields that the reader takes.
+ * The answer `replaced` has the checks of one workflow.
  */
 import { readFileSync } from "node:fs";
+import { evaluateExpression, parseWorkflow } from "@mark1russell7/conventions";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { checkVerdict, effectiveRollupState, latestChecks, rollupState, type RollupCheck, type StateRollup } from "./checks.js";
 import { cronSlots, versionsFromAnswer, type VersionsAnswer } from "./cron-history.js";
+import { dispatchGroups, workflowGroups } from "./dispatch-group.js";
 import { greenSkipOf, type SkipJob } from "./green-skips.js";
-import { headMinutes, readHeads } from "./head-minutes.js";
+import { fateOf, headMinutes, readHeads } from "./head-minutes.js";
+import { prCommitsOf, rankHotSpots } from "./hot-spots.js";
 import { isRateRefusal, rateWaitMs, type RestReply } from "./rest.js";
 import { readEvent, runPullOf } from "./run-change.js";
 import { readRuns, runRead } from "./run-reads.js";
@@ -31,6 +37,7 @@ interface Recorded {
   readonly heads: { readonly repo: string; readonly workflow: string; readonly from: string; readonly to: string; readonly answers: readonly { readonly data: Readonly<Record<string, unknown>> }[] };
   readonly pull: { readonly answer: { readonly number: number; readonly body: string } };
   readonly headers: Readonly<Record<string, string>>;
+  readonly log: { readonly answer: string };
 }
 interface PullNode {
   readonly commits: { readonly nodes: readonly { readonly commit: { readonly statusCheckRollup: StateRollup | null } }[] };
@@ -130,7 +137,14 @@ describe("the recorded runs", () => {
       to,
     );
     expect(queries).toHaveLength(answers.length);
-    expect(runs.map((run) => [run.pull, run.conclusion, run.jobs.length])).toEqual([[210, "SUCCESS", 9], [209, "SUCCESS", 9], [209, "SUCCESS", 9], [209, "SUCCESS", 9]]);
+    // The two sums below are equal, so the fate of each run has its own check.
+    const lastHeads = new Map(pulls.map((pull) => [pull.number, pull.lastHead]));
+    expect(runs.map((run) => [run.pull, run.createdAt, run.jobs.length, fateOf(run, lastHeads.get(run.pull) ?? "")])).toEqual([
+      [210, "2026-12-28T12:39:20Z", 9, "last"],
+      [209, "2026-12-28T13:26:24Z", 9, "last"],
+      [209, "2026-12-28T12:35:27Z", 9, "replaced"],
+      [209, "2026-12-28T12:55:07Z", 9, "replaced"],
+    ]);
     const { fates, ...rest } = headMinutes(pulls, runs, Date.parse(from), Date.parse(to));
     expect(fates.replaced).toEqual({ runs: 2, minutes: 14, weekMinutes: 688 });
     expect(fates.last).toEqual({ runs: 2, minutes: 14, weekMinutes: 688 });
@@ -156,13 +170,34 @@ describe("the recorded history of a schedule", () => {
     });
   });
 
-  it("counts the time of each slot by the line that was on main then", () => {
+  it("gives no slot to a window with no Monday, and then the slot of the new line", () => {
     const file = versions["mark1russell7/optional security.yml"];
     if (file === undefined || "error" in file) throw new Error("the recorded file is no read");
-    // The window has no Monday, so it has no slot. The next Monday has the slot of the new line only.
     expect(cronSlots(file.versions, Date.parse(from), Date.parse(to))).toEqual([]);
     const slots = cronSlots(file.versions, Date.parse(from), Date.parse("2026-11-10T00:00:00Z"));
     expect(slots.map((slot) => new Date(slot.at).toISOString())).toEqual(["2026-11-09T05:42:00.000Z"]);
+  });
+});
+
+describe("a recorded workflow file", () => {
+  it("gives the group of the file, and a dispatch on main waits behind a push on main", () => {
+    const { data } = RECORDED.cron.answer as { readonly data: { readonly k0: { readonly defaultBranchRef: { readonly target: { readonly within: { readonly nodes: readonly { readonly file: { readonly object: { readonly text: string } } }[] } } } } } };
+    const text = data.k0.defaultBranchRef.target.within.nodes[0]?.file.object.text ?? "";
+    const { concurrency, jobGroups } = workflowGroups(parseWorkflow("security.yml", text));
+    expect(concurrency).toEqual({ group: "security-${{ github.ref }}", cancelInProgress: "${{ github.event_name == 'pull_request' }}" });
+    expect(jobGroups).toEqual([]);
+    const { dispatchVerdict } = dispatchGroups(evaluateExpression);
+    const run = { id: 1, url: "", status: "in_progress", branch: "main", sha: "a".repeat(40) };
+    expect(dispatchVerdict(concurrency, { ref: "main", sha: null }, [{ ...run, event: "push" }]).kind).toBe("waits");
+    expect(dispatchVerdict(concurrency, { ref: "main", sha: null }, [{ ...run, event: "pull_request" }]).kind).toBe("free");
+  });
+});
+
+describe("the recorded log of git", () => {
+  it("gives the files of each squash merge, and ranks the file of the most pull requests first", () => {
+    const commits = prCommitsOf(RECORDED.log.answer);
+    expect(commits.map((commit) => [commit.pr, commit.files.length])).toEqual([[1203, 2], [1199, 7], [1198, 2], [1196, 2], [1193, 2], [1189, 29]]);
+    expect(rankHotSpots(commits, [], { top: 2 }).map((row) => [row.file, row.prs])).toEqual([["packages/gh/package.json", 4], ["packages/gh/CHANGELOG.md", 3]]);
   });
 });
 
