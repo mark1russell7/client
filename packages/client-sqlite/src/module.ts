@@ -5,7 +5,8 @@
  *
  * The module has the database and logging procedures: sqlite.query, sqlite.execute,
  * sqlite.tables, sqlite.schema, sqlite.transaction, sqlite.migrate, sqlite.backup, logs.store
- * and logs.query. Version 0.4.0 renamed the namespace db to sqlite, and 0.6.0 removed the old names.
+ * and logs.query. sqlite.startCheckpointWorker gives a worker of checkpoints as a handle, and
+ * sqlite.checkpointWorker.* take it. Version 0.4.0 renamed the namespace db to sqlite, and 0.6.0 removed the old names.
  * This file is referenced by package.json's client.procedures field.
  *
  * The module also has the generated procedures of the functions of `@mark1russell7/sqlite`, for
@@ -31,6 +32,7 @@ import {
   type LogLevel,
 } from "./types.js";
 import { dbTables, dbSchema, dbTransaction, dbMigrate, dbBackup } from "./procedures/db/index.js";
+import { checkpointWorkerProcedures } from "./procedures/db/checkpoint-worker.js";
 import {
   countStatements,
   databasePath,
@@ -598,7 +600,7 @@ export const sqliteHomeProcedures: readonly AnyProcedure[] = [...sqliteHomeModul
 // The generated procedures use handles, so the package requires the module of handle.list and handle.close
 const sqlitePackage: PackageDefinition = definePackage(
   "@procedures/sqlite",
-  [...sqliteProcedures, logsStoreProcedure, logsQueryProcedure, ...sqliteHomeProcedures],
+  [...sqliteProcedures, ...checkpointWorkerProcedures, logsStoreProcedure, logsQueryProcedure, ...sqliteHomeProcedures],
   sqliteHomeModule.requires,
 );
 

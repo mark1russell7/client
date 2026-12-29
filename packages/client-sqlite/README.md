@@ -17,10 +17,11 @@ SQLite database operations via client procedures. Execute queries and store stru
 - **Default log database**: Pre-configured logging at `~/logs/cli/cli.db`
 - **A collection storage**: `SqliteStorage` keeps a collection in a SQLite table, with a change log
 
-The package has 33 procedures. Its register entry (`import "@procedures/sqlite/register"`) registers them:
+The package has 42 procedures. Its register entry (`import "@procedures/sqlite/register"`) registers them:
 - **Database**: `sqlite.query`, `sqlite.execute`, `sqlite.tables`, `sqlite.schema`, `sqlite.transaction`, `sqlite.migrate`, `sqlite.backup`
+- **Checkpoints on a thread**: `sqlite.startCheckpointWorker`, `sqlite.checkpointWorker.pause`, `sqlite.checkpointWorker.resume`, `sqlite.checkpointWorker.round`, `sqlite.checkpointWorker.startLog`
 - **Logs**: `logs.store`, `logs.query`
-- **Generated**: 24 procedures from the functions of `@mark1russell7/sqlite`. Most of them take a database handle. The section [The generated procedures](#the-generated-procedures) gives them.
+- **Generated**: 28 procedures from the functions of `@mark1russell7/sqlite`. Most of them take a database handle. The section [The generated procedures](#the-generated-procedures) gives them.
 
 The register entry also registers `handle.list` and `handle.close` of `@procedures/client`.
 
@@ -513,6 +514,41 @@ const { logs } = await client.exec(
 );
 ```
 
+## The worker of checkpoints
+
+A long checkpoint on the main thread stops each other piece of work of the process. `sqlite.startCheckpointWorker` starts a thread that copies the WAL files into their database files, and it gives the handle of the thread.
+
+- The input has `files`, `folders` or the two, with one path or more. `everyMs` is the time between two rounds of the timer. `behindPages` and `slowMs` are the limits that give a log record.
+- After the start, turn the automatic checkpoint off with `sqlite.setAutocheckpoint` and 0 pages, for each connection that writes. With no such call, a commit still does its checkpoint on the main thread.
+- A thread that ends with no stop gives an ERROR log record, and each later call with its handle fails with the word `ended`. Then turn the automatic checkpoint of each connection on again, because no worker makes the WAL file small.
+- `sqlite.checkpointWorker.pause` stops the timer rounds, for example during a backup. A round in progress ends first. Each pause needs one `sqlite.checkpointWorker.resume`. A pause has no time limit, so put the resume in a `finally` block.
+- `sqlite.checkpointWorker.round` does one round now, also in a pause. It gives the outcome of each file with a WAL file: `copied` or `fault`.
+- `sqlite.checkpointWorker.startLog` starts the log of each WAL file again after a full copy.
+- `handle.close` stops the thread, and the end of the handle scope stops it too. Thus the procedures are for a scope that stays open, for example a program with a `HandleScope` of its own.
+- Under the root of a host, each path of `files` and `folders` is in the root.
+- The MCP server does not show these procedures as tools.
+
+```ts
+const handles = new HandleScope();
+const worker = await outputValue(await invokePath(["sqlite", "startCheckpointWorker"], { files: ["./app.db"] }, { registry, handles }));
+const db = await outputValue(await invokePath(["sqlite", "openDatabase"], { path: "./app.db" }, { registry, handles }));
+await invokePath(["sqlite", "setAutocheckpoint"], { db, pages: 0 }, { registry, handles });
+const { outcomes } = await outputValue(await invokePath(["sqlite", "checkpointWorker", "round"], { worker }, { registry, handles }));
+await handles.end(); // This stops the thread.
+```
+
+### The telemetry of the worker
+
+Each pause, each round and each log start gives three signals through the global providers of OpenTelemetry:
+
+- **A span**, for example `checkpoint round`. Its parent is the span of the call. Each file of a round has a span `checkpoint round file` below it, with the times of the thread. Thus one trace shows the caller and the thread.
+- **A duration metric**, `sqlite.checkpoint.request.duration`, with the operation `pause`, `round` or `start-log`.
+- **A log record** in the span. A request that fails gives an ERROR record.
+
+The start and each resume have a span, the duration metric `procedures.sqlite.checkpoint_worker.duration` and an ERROR record for a failure.
+
+A change of a file gives a log record too: its WAL file is behind, it is small again, a checkpoint was slow, or a checkpoint failed. A thread that ends with no stop gives an ERROR record. The signals have the name of a file, with no folder. The message of a fault can hold a path, so only the caller gets it.
+
 ## The generated procedures
 
 The package has a procedure for each function of `@mark1russell7/sqlite` with JSON inputs and a JSON output. These are 17 of the 35 functions of its root entry. The generator of `@procedures/compiler` makes them from the types of the library. Thus a procedure cannot drift from its function.
@@ -565,7 +601,7 @@ await handles.end(); // This closes the database.
 - An input is not JSON, for example a connection of a different engine (`sqlJsConnection`, `wasmConnection`).
 - The output is an object with methods, for example the log of `openEventLog`.
 
-The procedures `sqlite.transaction` and `sqlite.migrate` above do the work of two of these functions.
+The procedures `sqlite.transaction` and `sqlite.migrate` above do the work of two of these functions. The procedure `sqlite.startCheckpointWorker` calls a third one. The section [The worker of checkpoints](#the-worker-of-checkpoints) gives it.
 
 A `Date` has a JSON form: a text in ISO 8601, for example `"2026-12-21T10:00:00Z"`. So `sqlite.quarantine` takes its option `now` as such a text. A host with a root refuses this procedure, because the option `folder` can name a folder outside the root.
 

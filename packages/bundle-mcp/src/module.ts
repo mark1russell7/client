@@ -128,7 +128,8 @@ export const mcpNamespaces: readonly string[] = [
  *   changes one setting of an open connection. They stay out until a separate change adds them to the
  *   pins of the tool list. `sqlite.checkDatabases`, `sqlite.databaseFacts` and `sqlite.databaseNames` read the
  *   databases of a folder, and `sqlite.copyDatabases` writes copies of them, as `sqlite.backup` does. They stay out
- *   for the same reason. The other generated procedures of `@mark1russell7/sqlite` are tools;
+ *   for the same reason. The other generated procedures of `@mark1russell7/sqlite` are tools.
+ *   `sqlite.startCheckpointWorker` starts a thread, so it and `sqlite.checkpointWorker.*` stay out, as `vitest.watch` does;
  * - `procedure.store`, `load`, `sync`, `remote` and `register` are in `@procedures/store`
  *   (roadmap 3.2). The bundle does not import that package, so the MCP server does not have them.
  *   The names stay here: if a host adds the package, they stay out of the tools. They work only on
@@ -180,6 +181,11 @@ export const mcpExclude: readonly string[] = [
   "sqlite.copyDatabases",
   "sqlite.databaseFacts",
   "sqlite.databaseNames",
+  "sqlite.startCheckpointWorker",
+  "sqlite.checkpointWorker.pause",
+  "sqlite.checkpointWorker.resume",
+  "sqlite.checkpointWorker.round",
+  "sqlite.checkpointWorker.startLog",
   "mongo.collections.moveSequence",
   "mongo.documents.bulk",
   "mongo.watch",
