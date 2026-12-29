@@ -12,10 +12,37 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import * as home from "@mark1russell7/collections/graph";
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
+import { exportsModule, type ExportsManifest } from "@procedures/compiler";
 import { rationalModule } from "@procedures/rational";
 import { collectionsGraphManifest, collectionsGraphModule } from "./module.js";
 
-const registry = createRegistry(collectionsGraphModule, rationalModule);
+/** The edges of the fixture: the cycles 0-1-2 and 3-3, and the node 4 on no cycle. */
+const NEXT: Readonly<Record<number, readonly number[]>> = { 0: [1, 4], 1: [2], 2: [0], 3: [3], 4: [] };
+/** The successors of a node of the fixture: a pure function. */
+const next = ({ node }: { readonly node: number }): readonly number[] => NEXT[node] ?? [];
+/** A manifest with one pure procedure, `fixture.next`. A sub-program of a cycle search calls it. */
+const fixtureManifest: ExportsManifest = {
+  format: "procedures-exports/1",
+  package: "fixture",
+  version: "0.0.0",
+  entry: ".",
+  namespace: ["fixture"],
+  $defs: {},
+  procedures: [
+    {
+      name: "next",
+      path: ["fixture", "next"],
+      params: ["node"],
+      input: { type: "object", properties: { node: { type: "number" } }, required: ["node"], additionalProperties: false },
+      output: { type: "array", items: { type: "number" } },
+      effects: { reads: [], writes: [] },
+    },
+  ],
+  exempt: [],
+  others: { classes: [], values: 0, types: 0 },
+};
+
+const registry = createRegistry(collectionsGraphModule, rationalModule, exportsModule(fixtureManifest, { next: (node: number) => next({ node }) }, { name: "fixture" }));
 const call = async <T>(name: string, input: unknown): Promise<T> =>
   (await outputValue(await invokePath(["collections", "graph", name], input, { registry }), ["collections", "graph", name])) as T;
 
@@ -182,9 +209,19 @@ describe("@procedures/collections-graph", () => {
     expect(await call("stopOrder", { input: { cost, windows } })).toEqual(asJson(home.stopOrder({ cost, windows: [null, { open: 0, close: Infinity }, { open: 0, close: 6 }, null] })));
   });
 
+  it("gives the cycles of a directed graph whose successors are a sub-program", async () => {
+    const successors = { $proc: ["fixture", "next"], input: { node: { $ref: "node" } }, $when: "$never" };
+    const nodes = [0, 1, 2, 3, 4];
+    const cycles = home.directedCycles(nodes, (node) => next({ node }));
+    expect(cycles.map(({ path }) => path).sort()).toEqual([[0, 1, 2, 0], [3, 3]]);
+    expect(await call("directedCycles", { nodes, successors })).toEqual(asJson(cycles));
+    for (const start of nodes) expect(await call("cycleThrough", { start, successors })).toEqual(asJson(home.cycleThrough(start, (node) => next({ node }))));
+    expect(await call("cycleThrough", { start: 4, successors })).toBeNull();
+  });
+
   it("has a procedure with no effect for each function of the entry", () => {
     expect(collectionsGraphManifest.entry).toBe("./graph");
-    expect(collectionsGraphManifest.procedures).toHaveLength(17);
+    expect(collectionsGraphManifest.procedures).toHaveLength(19);
     for (const procedure of collectionsGraphManifest.procedures) {
       expect(procedure.path.slice(0, 2)).toEqual(["collections", "graph"]);
       expect(procedure.effects).toEqual({ reads: [], writes: [] });

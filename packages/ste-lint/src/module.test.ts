@@ -53,6 +53,14 @@ describe("@procedures/ste-lint", () => {
     );
   });
 
+  it("gives the voice of a text", async () => {
+    const text = "The daemon starts the job. The job is started by the daemon. Start the job.";
+    const voice = home.textVoice(text);
+    expect(await call("textVoice", { text })).toEqual(asJson(voice));
+    // The value tells a passive sentence from an active one, so it changes with the text
+    expect(voice).not.toEqual(home.textVoice("The daemon starts the job."));
+  });
+
   it("reads the configuration of a folder", async () => {
     writeFileSync(join(folder, home.CONFIG_FILE_NAME), JSON.stringify({ rules: { semicolon: "off" } }));
     const config = await call<home.ResolvedConfig>("loadConfig", { options: { cwd: folder } });
@@ -81,8 +89,8 @@ describe("@procedures/ste-lint", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure: 16 procedures, 3 exemptions", () => {
-    expect(steLintModule.procedures).toHaveLength(16);
+  it("keeps each procedure: 17 procedures, 3 exemptions", () => {
+    expect(steLintModule.procedures).toHaveLength(17);
     expect(steLintManifest.exempt.map(({ name }) => name).sort()).toEqual(["buildLexicon", "getRule", "runCli"]);
     for (const procedure of steLintManifest.procedures) expect(procedure.path.slice(0, 1)).toEqual(["steLint"]);
   });

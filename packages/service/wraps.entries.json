@@ -1,6 +1,10 @@
 {
   "homes": {
     "@mark1russell7/service": {
+      "./authority-sqlite": {
+        "kind": "object-output",
+        "reason": "sqliteAuthorityLog takes an open connection and gives a log with methods. parseAuthorityEvent gives back the same value, or it throws."
+      },
       "./backoff": {
         "kind": "root-entry",
         "reason": "The root entry has its 4 functions, and the procedures `service.*` cover them."
@@ -17,9 +21,17 @@
         "kind": "object-output",
         "reason": "Each function gives a voter, a holder or a disk with methods, for the life of its process."
       },
+      "./elected-sqlite": {
+        "kind": "object-output",
+        "reason": "Each function takes an open connection and gives the disk of a voter with methods, for the life of its process."
+      },
       "./fallback": {
         "kind": "callback",
         "reason": "The one function `fallback` needs the function `next`, which gives the next path to try."
+      },
+      "./file-log": {
+        "kind": "object-output",
+        "reason": "The one function `fileLog` gives a target of log lines with methods."
       },
       "./graph": {
         "kind": "root-entry",
@@ -40,6 +52,10 @@
       "./otel": {
         "kind": "object-output",
         "reason": "The recorders are functions, and the readers of the trace give the state of the process of their caller. The entry also needs the optional package @mark1russell7/otel-ts."
+      },
+      "./read-keep": {
+        "kind": "callback",
+        "reason": "The one function `readKeep` needs the function that reads the value, and it gives a keep with methods."
       },
       "./removal": {
         "kind": "object-output",

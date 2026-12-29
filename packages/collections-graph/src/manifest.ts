@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/collections 0.13.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/collections 0.13.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/collections",
-  "version": "0.13.3",
+  "version": "0.13.6",
   "entry": "./graph",
   "namespace": [
     "collections",
@@ -409,6 +409,25 @@ export const manifest: ExportsManifest = {
             "path"
           ]
         }
+      ]
+    },
+    "DirectedCycle_Id": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {},
+          "description": "Each node of the strongly connected component, in the order of the list of nodes."
+        },
+        "path": {
+          "type": "array",
+          "items": {},
+          "description": "A shortest cycle through the first node of `nodes`. Its first item and its last item are that node."
+        }
+      },
+      "required": [
+        "nodes",
+        "path"
       ]
     },
     "HittingSetChoice_T": {
@@ -2856,6 +2875,83 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "cycleThrough",
+      "path": [
+        "collections",
+        "graph",
+        "cycleThrough"
+      ],
+      "description": "This function gives a shortest cycle through the node `start` of a directed graph. The result is `undefined` when `start` is on no cycle.",
+      "params": [
+        "start",
+        "successors"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "description": "The node that the cycle goes through."
+          },
+          "successors": {
+            "type": "object",
+            "description": "The function that gives the nodes that an edge from a node reaches.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "node"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            }
+          }
+        },
+        "required": [
+          "start",
+          "successors"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {}
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "generics": [
+        "Id"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "cyclicComponents",
       "path": [
         "collections",
@@ -2927,6 +3023,81 @@ export const manifest: ExportsManifest = {
           "type": "boolean"
         }
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "directedCycles",
+      "path": [
+        "collections",
+        "graph",
+        "directedCycles"
+      ],
+      "description": "This function gives the cycles of a directed graph: one for each strongly connected component that has a cycle. Use it to tell a person which tasks wait on each other, and on which way.",
+      "params": [
+        "nodes",
+        "successors"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {},
+            "x-procedures-codec": "iterable",
+            "description": "The nodes. Their order gives the order of the search, and the order in each component."
+          },
+          "successors": {
+            "type": "object",
+            "description": "The function that gives the nodes that an edge from a node reaches.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "node"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {
+                "type": "array",
+                "items": {},
+                "x-procedures-codec": "iterable"
+              }
+            }
+          }
+        },
+        "required": [
+          "nodes",
+          "successors"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DirectedCycle_Id"
+        }
+      },
+      "generics": [
+        "Id"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -3869,6 +4040,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 2,
-    "types": 36
+    "types": 37
   }
 };

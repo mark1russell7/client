@@ -365,6 +365,10 @@
       "startProbe": {
         "kind": "callback",
         "reason": "It needs a function in its input: `parts.log: (line: string) => void`."
+      },
+      "watchRounds": {
+        "kind": "object-output",
+        "reason": "The result has the function round, which runs the work of the caller."
       }
     },
     "@mark1russell7/service/loop": {

@@ -97,6 +97,10 @@
         "kind": "object-output",
         "reason": "It gives a layer: a function of next, a map with methods."
       },
+      "lruMemo": {
+        "kind": "object-output",
+        "reason": "It gives a function with a memory of its own, which forgets the oldest result."
+      },
       "nCopies": {
         "kind": "object-output",
         "reason": "It gives an immutable list of n copies: an object with the method set."

@@ -5,6 +5,18 @@
         "kind": "object-output",
         "reason": "The one function `uniformDouble` gives an arbitrary of fast-check, an object with methods."
       },
+      "./clock-shift": {
+        "kind": "object-output",
+        "reason": "The entry moves the clocks of its own process, and shiftClocks gives the function that puts them back. The other functions only read and write the setting of that move."
+      },
+      "./clock-shift/setup": {
+        "kind": "object-output",
+        "reason": "The entry is a setup file of a test runner. It exports no function."
+      },
+      "./document": {
+        "kind": "object-output",
+        "reason": "openTestPage gives a page with elements and methods, and appendMarkup changes an element of that page."
+      },
       "./fakes": {
         "kind": "object-output",
         "reason": "The one function `createFakeEventTarget` gives an event target with methods."
@@ -25,6 +37,10 @@
         "kind": "object-output",
         "reason": "Each function gives a running peer with functions, which the test stops."
       },
+      "./indexed-db": {
+        "kind": "object-output",
+        "reason": "fakeIndexedDb gives a database with methods, and fakeLocks gives the locks of a tab. A key of compareKeys can be a Date, which JSON cannot carry."
+      },
       "./metamorphic": {
         "kind": "callback",
         "reason": "Each function takes or gives a relation, and a relation holds the function that changes an input."
@@ -33,13 +49,25 @@
         "kind": "callback",
         "reason": "Each function takes a step or a list of steps, and a step holds the function that it runs."
       },
+      "./network-quiet": {
+        "kind": "object-output",
+        "reason": "The one function `watchNetwork` takes a page of a browser and gives a watch with methods."
+      },
       "./otel": {
         "kind": "object-output",
         "reason": "Each function gives or takes the capture of the telemetry of its own process, an object with methods."
       },
+      "./otel-active": {
+        "kind": "object-output",
+        "reason": "The one function `startCapture` gives the capture of the telemetry of its own process, an object with methods."
+      },
       "./otlp": {
         "kind": "object-output",
         "reason": "The one function `startOtlpCollector` gives a running collector with methods, which the test stops."
+      },
+      "./program-faults": {
+        "kind": "callback",
+        "reason": "The one function `faultedProgram` needs the function that answers each call, and it gives a function."
       },
       "./propagation": {
         "kind": "callback",
@@ -52,6 +80,14 @@
       "./property-limit/setup": {
         "kind": "object-output",
         "reason": "The entry is a setup file of Vitest. It exports no function."
+      },
+      "./run-guards": {
+        "kind": "object-output",
+        "reason": "The functions change or count the work of their own process: its fetch, its flushes and its environment. They give objects with methods."
+      },
+      "./screen": {
+        "kind": "object-output",
+        "reason": "expectScreenWidth takes a page of a browser. The other function, screenWidthFaults, only gives the texts of the widths that the test read from that page."
       },
       "./stop-point": {
         "kind": "object-output",

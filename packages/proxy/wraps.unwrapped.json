@@ -21,6 +21,10 @@
         "kind": "object-output",
         "reason": "The result is two framers with the method push."
       },
+      "resetSocket": {
+        "kind": "object-input",
+        "reason": "Its input is a socket of Node.js, an object with methods."
+      },
       "startFaultProxy": {
         "kind": "object-output",
         "reason": "The result is a proxy with the method close. It also needs framers, a function that makes the framers of each connection."

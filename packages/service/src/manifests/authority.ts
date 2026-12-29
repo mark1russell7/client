@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/service 0.15.2, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/service 0.15.7, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/service",
-  "version": "0.15.2",
+  "version": "0.15.7",
   "entry": "./authority",
   "namespace": [
     "service",
@@ -83,6 +83,158 @@ export const manifest: ExportsManifest = {
             "at"
           ]
         }
+      ]
+    },
+    "AuthorityEvent": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ClaimEvent"
+        },
+        {
+          "$ref": "#/$defs/EpochEvent"
+        },
+        {
+          "$ref": "#/$defs/GrantEvent"
+        },
+        {
+          "$ref": "#/$defs/VotersEvent"
+        }
+      ]
+    },
+    "ClaimEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "claim",
+            "release"
+          ]
+        },
+        "lease": {
+          "type": "string",
+          "description": "This value is the lease of the arbiter."
+        },
+        "epoch": {
+          "type": "number"
+        },
+        "writer": {
+          "type": "string"
+        },
+        "job": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "at",
+        "type",
+        "lease",
+        "epoch",
+        "writer",
+        "job",
+        "owner"
+      ]
+    },
+    "EpochEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "type": {
+          "const": "epoch"
+        },
+        "lease": {
+          "type": "string",
+          "description": "This value is the lease of the arbiter."
+        },
+        "epoch": {
+          "type": "number"
+        },
+        "writer": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/EpochReason"
+        }
+      },
+      "required": [
+        "id",
+        "at",
+        "type",
+        "lease",
+        "epoch",
+        "writer",
+        "reason"
+      ]
+    },
+    "EpochReason": {
+      "enum": [
+        "elected",
+        "promote",
+        "restart",
+        "start"
+      ]
+    },
+    "GrantEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "type": {
+          "const": "grant"
+        },
+        "lease": {
+          "type": "string",
+          "description": "This value is the lease of the arbiter."
+        },
+        "epoch": {
+          "type": "number"
+        },
+        "writer": {
+          "type": "string"
+        },
+        "split": {
+          "type": "string",
+          "description": "This value is the lease that the grant splits: the lease of the arbiter, or a lease of its inline domain."
+        },
+        "child": {
+          "type": "string"
+        },
+        "size": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "at",
+        "type",
+        "lease",
+        "epoch",
+        "writer",
+        "split",
+        "child",
+        "size"
       ]
     },
     "Lease": {
@@ -241,6 +393,46 @@ export const manifest: ExportsManifest = {
         "lease",
         "depth"
       ]
+    },
+    "VotersEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "type": {
+          "const": "voters"
+        },
+        "lease": {
+          "type": "string",
+          "description": "This value is the lease of the arbiter."
+        },
+        "epoch": {
+          "type": "number"
+        },
+        "writer": {
+          "type": "string"
+        },
+        "voters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "This list is all the voters after the change."
+        }
+      },
+      "required": [
+        "id",
+        "at",
+        "type",
+        "lease",
+        "epoch",
+        "writer",
+        "voters"
+      ]
     }
   },
   "procedures": [
@@ -384,6 +576,63 @@ export const manifest: ExportsManifest = {
           "$ref": "#/$defs/LeaseFinding"
         }
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "liveEvents",
+      "path": [
+        "service",
+        "authority",
+        "liveEvents"
+      ],
+      "description": "This function gives the events of a log that still have an effect on the state of an arbiter, in the same order. For each lease they are the last epoch, the last change of the voters and the claim of each job that has an owner. For each child, it is the last grant of each lease that split it. The state from these events is the state from all the events.",
+      "params": [
+        "entries"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "event": {
+                  "$ref": "#/$defs/AuthorityEvent"
+                }
+              },
+              "required": [
+                "event"
+              ]
+            },
+            "x-procedures-codec": "iterable"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "event": {
+              "$ref": "#/$defs/AuthorityEvent"
+            }
+          },
+          "required": [
+            "event"
+          ]
+        }
+      },
+      "generics": [
+        "T"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -703,6 +952,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 8,
-    "types": 27
+    "types": 28
   }
 };

@@ -168,6 +168,43 @@
           "writes": [],
           "idempotent": true
         }
+      },
+      "checkDatabases": {
+        "fsRoot": {
+          "paths": [
+            "folder"
+          ]
+        }
+      },
+      "databaseNames": {
+        "fsRoot": {
+          "paths": [
+            "folder"
+          ]
+        }
+      },
+      "databaseFacts": {
+        "fsRoot": {
+          "refuse": "Its input name is joined to the folder, so a name with .. names a file that a root cannot confine."
+        }
+      },
+      "copyDatabases": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "destructive": false,
+          "idempotent": false
+        },
+        "fsRoot": {
+          "paths": [
+            "from",
+            "to"
+          ]
+        }
       }
     }
   },
