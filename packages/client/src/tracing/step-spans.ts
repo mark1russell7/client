@@ -8,6 +8,7 @@
  */
 import { context, SpanKind, trace, type Attributes, type Context } from "@opentelemetry/api";
 import { pathToKey } from "../procedures/types.js";
+import { linked } from "./linked-context.js";
 import { endApiSpan, startApiSpan } from "./otel.js";
 
 /** The names of the step spans: one for each kind of composed procedure. */
@@ -51,7 +52,7 @@ export function startStepSpan(name: string, parent: Context | undefined, attribu
   if (span === undefined) return NO_SPAN(parent);
   let ended = false;
   return {
-    trace: trace.setSpan(from, span),
+    trace: trace.setSpan(linked(from), span),
     end(error?: unknown): void {
       if (ended) return;
       ended = true;

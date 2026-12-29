@@ -26,6 +26,7 @@ import {
   type Kind,
   type Machine,
   type Namespace,
+  type Plan,
   type Resolution,
   type Result,
   type RunInput,
@@ -37,6 +38,7 @@ import {
   context as kernelContext,
   isEnvelope,
   ok,
+  planner,
   prepare,
   resolve as kernelResolve,
   walk,
@@ -645,16 +647,25 @@ function desugarRef(value: AnyProcedureRef, walk: Walk, synthesized = false): Ou
   if (raw) {
     // The steps of an implicit chain are the array of the program itself
     const at = synthesized ? (key: string) => (key === "steps" ? walk.pointer : walk.settings.pointer(walk.pointer, key)) : undefined;
-    return { doc: makeDoc(callType(ref.path), rawValue(ref, walk.settings, origin.pointer, at), origin, headerName(ref.$name)) };
+    return { doc: rawCallDoc(ref, origin, walk.settings, headerName(ref.$name), at) };
   }
   return { doc: callDoc(ref, desugarValue(ref.input, inputWalk(false)), origin, walk.settings, headerName(ref.$name)) };
 }
 
 /** This function makes the document of a call that gets its input hydrated. An input with a plan is not in the document. */
 function callDoc(ref: { readonly path: ProcedurePath; readonly input: unknown }, input: Out, origin: DocumentOrigin, settings: Settings, name: string | undefined): ProgramDocument {
-  const plan = settings.plans && !("data" in input) ? planOf(input) : undefined;
+  const plan = !settings.plans || ref.input === undefined ? undefined : "data" in input ? lit(input.data) : planOf(input);
   if (plan !== undefined) return makeDoc(callType(ref.path), null, { ...origin, plan }, name);
   return makeDoc(callType(ref.path), inputValue(ref.input, input), origin, name);
+}
+
+/**
+ * This function makes the document of a call of a procedure that takes its input raw. In a run, the input is the plan of
+ * the document. The registry decides again at the time of the call, and a call that is not raw then gets the same input.
+ */
+function rawCallDoc(ref: { readonly path: ProcedurePath; readonly input: unknown }, origin: DocumentOrigin, settings: Settings, name: string | undefined, inputPointer?: (key: string) => string): ProgramDocument {
+  if (!settings.plans) return makeDoc(callType(ref.path), rawValue(ref, settings, origin.pointer, inputPointer), origin, name);
+  return makeDoc(callType(ref.path), null, ref.input === undefined ? origin : { ...origin, plan: lit(ref.input) }, name);
 }
 
 /**
@@ -731,7 +742,7 @@ function desugarOperand(value: unknown, settings: Settings, pointer: string): Ou
 function operandCall(value: AnyProcedureRef, settings: Settings, pointer: string, name?: string): ProgramDocument {
   const ref = normalizeRef(value);
   const origin: DocumentOrigin = { source: value, pointer, scoped: settings.scoped, call: ref };
-  if (settings.rawInput(ref.path)) return makeDoc(callType(ref.path), rawValue(ref, settings, pointer), origin, name);
+  if (settings.rawInput(ref.path)) return rawCallDoc(ref, origin, settings, name);
   const inputPointer = settings.pointer(pointer, "input");
   return callDoc(ref, desugarValue(ref.input, rootWalk(settings, inputPointer)), origin, settings, name);
 }
@@ -863,6 +874,13 @@ interface CallFrame {
   readonly extra: Readonly<Record<string, unknown>>;
   /** With `passThrough`, the result of the step before: the input of a step without input. */
   readonly passed?: { readonly value: unknown } | undefined;
+  /** The document of the call, when the plan of the run is a shared plan (`SHARED_CHAIN`). */
+  readonly doc?: ProgramDocument | undefined;
+}
+
+/** The root `self` of a run of a shared plan: the document of this run. */
+interface SharedFrame {
+  readonly shared: ProgramDocument;
 }
 
 /** The payload of the effect of a call. */
@@ -916,6 +934,12 @@ const NO_HOPS = { hops: false } as const;
 
 function frameOf(self: unknown): CallFrame | undefined {
   return typeof self === "object" && self !== null && "position" in self ? (self as CallFrame) : undefined;
+}
+
+/** The document of this run: the document of the frame for a shared plan, else the document of the plan. */
+function documentOf(input: RunInput): object {
+  const { self } = input.context;
+  return typeof self === "object" && self !== null && "shared" in self ? (self as SharedFrame).shared : input.doc;
 }
 
 /** The context of the parts of a document: the parts get no frame. */
@@ -1005,7 +1029,7 @@ function conditionTruth(condition: unknown): boolean {
 
 /** The source of a document: the input of a control-flow procedure (the raw input that its handler got). */
 function sourceOf(input: RunInput): Record<string, unknown> {
-  const source = originOf(input.doc)?.source;
+  const source = originOf(documentOf(input))?.source;
   return isPlainObject(source) ? source : {};
 }
 
@@ -1036,8 +1060,8 @@ function operandsOf(input: RunInput): Operands {
 }
 
 /** The context of an operand: an operand call gets a call frame, another operand no frame. */
-function operandContext(context: Context, names: Readonly<Record<string, unknown>>, source: unknown, extra: Readonly<Record<string, unknown>>, passed?: { readonly value: unknown }): Context {
-  const self: CallFrame | null = isAnyProcedureRef(source) ? { position: "operand", extra, ...(passed ? { passed } : {}) } : null;
+function operandContext(context: Context, names: Readonly<Record<string, unknown>>, source: unknown, extra: Readonly<Record<string, unknown>>, passed?: { readonly value: unknown }, doc?: ProgramDocument): Context {
+  const self: CallFrame | null = isAnyProcedureRef(source) ? { position: "operand", extra, passed, doc } : null;
   return { ...context, names, self };
 }
 
@@ -1060,11 +1084,13 @@ export function programMachine(host: ProgramHost): Machine {
   const parallel = host.parallel === true;
 
   function* call(input: RunInput): Steps {
-    const { doc, context, parts } = input;
+    const { context, parts } = input;
+    const called = frameOf(context.self);
+    const doc = called?.doc ?? input.doc;
     const origin = plannedOriginOf(doc);
     const source = origin?.source ?? { $proc: input.typePath[0] === "procs" ? input.typePath.slice(1) : input.typePath, input: doc.value ?? undefined };
     const ref = origin?.call ?? normalizeRef(source as AnyProcedureRef);
-    const frame = origin?.synthesized ? undefined : frameOf(context.self);
+    const frame = origin?.synthesized ? undefined : called;
     const position: CallPosition = frame?.position ?? "nested";
     const raw = host.rawInput(ref.path);
     let value: unknown;
@@ -1108,7 +1134,11 @@ export function programMachine(host: ProgramHost): Machine {
   function* chain(input: RunInput): Steps {
     const source = sourceOf(input);
     const operands = operandsOf(input);
-    const steps = operands.list("steps");
+    const doc = documentOf(input);
+    // A shared plan has one part: it runs each step, and the frame of the step gives its document
+    const shared = doc === input.doc ? undefined : stepsOf(doc as ProgramDocument);
+    const steps = shared ?? operands.list("steps");
+    const part = shared && operands.list("steps")[0];
     const sourceSteps = Array.isArray(source["steps"]) ? (source["steps"] as unknown[]) : [];
     const extra = parentContext(source);
     const passThrough = Boolean(source["passThrough"]);
@@ -1127,7 +1157,8 @@ export function programMachine(host: ProgramHost): Machine {
       const span = startStepSpan(STEP_SPAN_NAMES.chain, traceOf(input.context), stepAttributes(index, name, call?.path));
       let result: Result | undefined;
       try {
-        result = yield* operands.run(step, withStep(operandContext(input.context, names, stepSource, extra, passThrough && call?.input === undefined ? { value: passed } : undefined), span));
+        const frame = operandContext(input.context, names, stepSource, extra, passThrough && call?.input === undefined ? { value: passed } : undefined, shared && (step as ProgramDocument));
+        result = yield* operands.run(part ?? step, withStep(frame, span));
       } finally {
         span.end(stepError(result));
       }
@@ -1139,7 +1170,7 @@ export function programMachine(host: ProgramHost): Machine {
       passed = result.value;
       results.push(result.value);
       // The observer of this run (`RunControlOptions.onStep`) gets the result of each step
-      STEP_OBSERVERS.get(input.doc)?.(index, result.value);
+      STEP_OBSERVERS.get(doc)?.(index, result.value);
     }
     return ok({ results, final: results[results.length - 1] });
   }
@@ -1366,6 +1397,39 @@ function machineFor(rawInput: (path: ProcedurePath) => boolean, parallel: boolea
   return machine;
 }
 
+/**
+ * The document of each `client.chain` whose steps are all calls with the value null (`isPlannedCall`). The kernel
+ * compiles it one time for each machine: `planner` of coeval keeps the plan of a document object. The plan holds no data
+ * of a caller. The context of a run gives the document, the steps and the names of that run (`SharedFrame`), thus two
+ * runs never share a value.
+ */
+const SHARED_CHAIN: ProgramDocument = { type: ["client", "chain"], value: { steps: [{ type: ["procs", "step"], value: null }] }, own: { eval: "program.chain" } };
+
+/** The plan caches of coeval, one for each machine. Only the documents of this module go in, thus a cache has one entry at most. */
+const PLANNERS = new WeakMap<Machine, (doc: unknown) => Plan>();
+
+/** This function gives the plan of `SHARED_CHAIN` from the plan cache of coeval. */
+function sharedChainPlan(machine: Machine): Plan {
+  let plans = PLANNERS.get(machine);
+  if (!plans) PLANNERS.set(machine, (plans = planner(machine)));
+  return plans(SHARED_CHAIN);
+}
+
+/** The step documents of a chain document. */
+function stepsOf(doc: ProgramDocument): readonly ProgramDocument[] {
+  return (doc.value as { readonly steps: readonly ProgramDocument[] }).steps;
+}
+
+/** True for the document of a call that holds nothing to compile: its input is in its plan, or it has no input. */
+function isPlannedCall(doc: ProgramDocument): boolean {
+  return doc.value === null && ORIGINS.get(doc)?.call !== undefined;
+}
+
+/** True for a document that `SHARED_CHAIN` can run: a chain of planned calls. The value `initialInput` is an operand with a document of its own. */
+function isSharedChain(doc: ProgramDocument): boolean {
+  return doc.own?.["eval"] === "program.chain" && !Object.hasOwn(doc.value as object, "initialInput") && stepsOf(doc).every(isPlannedCall);
+}
+
 /** The options of a run of a document. */
 export interface RunDocumentOptions {
   /** The function that does a call. */
@@ -1403,8 +1467,10 @@ export async function runDocument(doc: ProgramDocument, options: RunDocumentOpti
     // A call of a step starts in the trace context of the step span: it is a child of that span
     return hostCall(payload.trace === undefined ? start : () => otelContext.with(payload.trace!, start));
   };
-  const ctx = contextOf(options.scope, options.self);
-  const result = await prepare(machine, doc).run(ctx, { perform });
+  const shared = isSharedChain(doc);
+  const plan = shared ? sharedChainPlan(machine) : prepare(machine, doc);
+  const ctx = contextOf(options.scope, shared ? ({ shared: doc } satisfies SharedFrame) : options.self);
+  const result = await plan.run(ctx, { perform });
   if (!result.ok) throw thrownValue(result.error);
   return result.value;
 }

@@ -16,6 +16,7 @@ import { TRACEPARENT_METADATA_KEY, formatTraceparent, newSpanId, newTraceId, par
 import { context as otelContext, isSpanContextValid, SpanKind, trace, type Context, type Span } from "@opentelemetry/api";
 import { recordCallTree, recordDeadlineHit, recordRefusal, recordServedCall } from "../tracing/call-metrics.js";
 import { endApiSpan, hasApiTracer, recordCallSpan, remoteParent, rpcAttributes, startApiSpan } from "../tracing/otel.js";
+import { linked } from "../tracing/linked-context.js";
 import { startHostSpan } from "../tracing/call-edge.js";
 
 // =============================================================================
@@ -285,12 +286,12 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     // trace of the parent: it is the parent of the nested call.
     const active = parentApi === undefined ? undefined : trace.getSpan(otelContext.active());
     const handlerSpan = parentApi !== undefined && active !== undefined && active !== parentApi && active.spanContext().traceId === parentApi.spanContext().traceId;
-    const apiParent = !api ? otelContext.active() : parentApi === undefined ? remoteParent(invocation.metadata) : handlerSpan ? otelContext.active() : trace.setSpan(otelContext.active(), parentApi);
+    const apiParent = !api ? otelContext.active() : parentApi === undefined ? remoteParent(invocation.metadata) : handlerSpan ? otelContext.active() : trace.setSpan(linked(otelContext.active()), parentApi);
     // The span has the attributes of the RPC semantic conventions: the system and the method
     // A call of the host can be a link or a junction: then its span is the root of a new trace
     const host = api && !invocation.parent ? startHostSpan(key, apiParent, invocation.metadata) : undefined;
     const apiSpan = host ? host.span : api ? startApiSpan(key, SpanKind.INTERNAL, apiParent, rpcAttributes(key)) : undefined;
-    const apiContext = apiSpan === undefined ? undefined : trace.setSpan(apiParent, apiSpan);
+    const apiContext = apiSpan === undefined ? undefined : trace.setSpan(linked(apiParent), apiSpan);
     // A failure of the call goes to the log after the span ended: the host keeps this context for it
     if (apiContext !== undefined && !invocation.parent) recordCallSpan(apiContext);
     const apiParentSpan = apiSpan === undefined || host?.root ? undefined : trace.getSpanContext(apiParent);

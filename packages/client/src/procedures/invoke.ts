@@ -631,65 +631,74 @@ function openCallScope(outer: Scope, invocation: Invocation): Scope {
 
 /** The run of an admitted call. With the scope of a request, it runs in a scope of its own until its end. */
 function runAdmitted<TOutput>(invocation: Invocation, options: InvokeOptions): Promise<ProcedureOutput<TOutput>> {
-  if (options.scope === undefined) return runHandler<TOutput>(invocation, options);
-  const scope = openCallScope(options.scope, invocation);
-  return releasedAfter(runHandler<TOutput>(invocation, { ...options, scope }), () => endScope(scope));
+  if (options.scope === undefined) return runHandler<TOutput>(invocation, options, undefined);
+  return runHandler<TOutput>(invocation, options, openCallScope(options.scope, invocation));
 }
 
-/** The steps of an admitted call: the validation, the context, the handler and the output. */
-async function runHandler<TOutput>(invocation: Invocation, options: InvokeOptions): Promise<ProcedureOutput<TOutput>> {
-  const { procedure, path, input } = invocation;
-  const handler = procedure.handler!;
-  let data: unknown = input;
-  if (!options.inputValidated) {
-    // A synchronous schema gives its result at once, so the handler starts before an await
-    let parsed = validateSchema(procedure.input, input);
-    if (parsed instanceof Promise) parsed = await parsed;
-    if (!parsed.ok) {
-      throw new InvocationError(
-        "VALIDATION_ERROR",
-        `Input validation failed for ${pathToKey(path)}: ${parsed.message}`,
-        path,
-      );
+/**
+ * The steps of an admitted call: the validation, the context, the handler and the output. The scope of the call closes at
+ * the value, at the error, or at the end of the stream.
+ */
+async function runHandler<TOutput>(invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): Promise<ProcedureOutput<TOutput>> {
+  let streams = false;
+  try {
+    const { procedure, path, input } = invocation;
+    const handler = procedure.handler!;
+    let data: unknown = input;
+    if (!options.inputValidated) {
+      // A synchronous schema gives its result at once, so the handler starts before an await
+      let parsed = validateSchema(procedure.input, input);
+      if (parsed instanceof Promise) parsed = await parsed;
+      if (!parsed.ok) {
+        throw new InvocationError(
+          "VALIDATION_ERROR",
+          `Input validation failed for ${pathToKey(path)}: ${parsed.message}`,
+          path,
+        );
+      }
+      // A parse makes a new object, without the hidden scope of a raw input (`withScope()`). The
+      // scope goes onto the parsed data, so a runner with a Zod schema can read the names of the
+      // caller (docs review DOC-10: before, each runner needed its own workaround).
+      data = parsed.value === input ? input : withScope(parsed.value, scopeOf(input));
     }
-    // A parse makes a new object, without the hidden scope of a raw input (`withScope()`). The
-    // scope goes onto the parsed data, so a runner with a Zod schema can read the names of the
-    // caller (docs review DOC-10: before, each runner needed its own workaround).
-    data = parsed.value === input ? input : withScope(parsed.value, scopeOf(input));
-  }
 
-  // A procedure that declares a read or a write of the registry sees each procedure of a lazy
-  // registry (roadmap O93). An eager registry does not wait here.
-  const registry = options.registry;
-  if (registry?.lazy && usesRegistry(procedure)) await registry.loadAll();
+    // A procedure that declares a read or a write of the registry sees each procedure of a lazy
+    // registry (roadmap O93). An eager registry does not wait here.
+    const registry = options.registry;
+    if (registry?.lazy && usesRegistry(procedure)) await registry.loadAll();
 
-  // The handler starts here, before the first await (the site's trace depends on it)
-  const run = (): unknown => handler(data, contextOf(procedure, options, invocation, invocation));
-  const start = (): unknown => (invocation.depth === 0 ? timedHandler(path, run) : run());
-  // With a scope, it is the active scope of the handler: a client of the service reads it there
-  const active = options.scope === undefined ? otelContext.active() : withActiveScope(otelContext.active(), options.scope);
-  const result: unknown = await (options.scope === undefined ? start() : otelContext.with(active, start));
-  // The output filter examines only what leaves the host
-  const admit = invocation.depth === 0 ? options.admitItem : undefined;
-  if (isAsyncIterable(result)) {
-    // The reader takes the items after this call returned, in its own context. Thus each step of the
-    // handler runs in the context of its call, as the handler of a single value does.
-    const steps = stepsIn(active, result);
-    // A reader that closes the stream before its first item closes the result of the handler too
-    const items = closableUnread(validatedItems(procedure, steps, invocation.signal), steps);
-    return {
-      kind: "stream",
-      items: (admit ? closableUnread(admittedItems(items, admit, invocation), items) : items) as AsyncGenerator<TOutput, void, undefined>,
-    };
+    // The handler starts here, before the first await (the site's trace depends on it)
+    const run = (): unknown => handler(data, contextOf(procedure, options, invocation, invocation, scope));
+    const start = (): unknown => (invocation.depth === 0 ? timedHandler(path, run) : run());
+    // With a scope, it is the active scope of the handler: a client of the service reads it there
+    const active = scope === undefined ? otelContext.active() : withActiveScope(otelContext.active(), scope);
+    const result: unknown = await (scope === undefined ? start() : otelContext.with(active, start));
+    // The output filter examines only what leaves the host
+    const admit = invocation.depth === 0 ? options.admitItem : undefined;
+    if (isAsyncIterable(result)) {
+      // The reader takes the items after this call returned, in its own context. Thus each step of the
+      // handler runs in the context of its call, as the handler of a single value does.
+      const steps = stepsIn(active, result);
+      // A reader that closes the stream before its first item closes the result of the handler too
+      const items = closableUnread(validatedItems(procedure, steps, invocation.signal), steps);
+      const admitted = (admit ? closableUnread(admittedItems(items, admit, invocation), items) : items) as AsyncGenerator<TOutput, void, undefined>;
+      if (scope === undefined) return { kind: "stream", items: admitted };
+      const stream: ProcedureOutput<TOutput> = { kind: "stream", items: releasedAtEnd(admitted, () => endScope(scope)) };
+      streams = true;
+      return stream;
+    }
+    // The mark of the untrusted fields goes with the value, also into the output of a caller
+    let valid = validateOutput(procedure, result);
+    if (valid instanceof Promise) valid = await valid;
+    const value = markUntrusted(valid, untrustedFieldsOf(procedure));
+    if (admit && !(await admit(value, invocation))) {
+      throw new InvocationError("FORBIDDEN", `The clearance of the call does not permit the output of ${pathToKey(path)}`, path, "clearance");
+    }
+    return { kind: "value", value: value as TOutput };
+  } finally {
+    // The scope of a stream closes at the end of the stream
+    if (scope !== undefined && !streams) endScope(scope);
   }
-  // The mark of the untrusted fields goes with the value, also into the output of a caller
-  let valid = validateOutput(procedure, result);
-  if (valid instanceof Promise) valid = await valid;
-  const value = markUntrusted(valid, untrustedFieldsOf(procedure));
-  if (admit && !(await admit(value, invocation))) {
-    throw new InvocationError("FORBIDDEN", `The clearance of the call does not permit the output of ${pathToKey(path)}`, path, "clearance");
-  }
-  return { kind: "value", value: value as TOutput };
 }
 
 /**
@@ -788,7 +797,7 @@ export function createProcedureContext(
   options: InvokeOptions = {},
   invocation?: Invocation,
 ): ProcedureContext {
-  return contextOf(procedure, options, options, invocation);
+  return contextOf(procedure, options, options, invocation, options.scope);
 }
 
 /** The parts of a call that an interceptor can change. */
@@ -798,7 +807,7 @@ type CallParts = Pick<InvokeOptions, "signal" | "metadata" | "capability">;
  * The context of a procedure, with the signal, the metadata and the capability of `parts`. Most handlers call no other
  * procedure, so the options of the nested calls are made at the first nested call.
  */
-function contextOf(procedure: AnyProcedure, options: InvokeOptions, parts: CallParts, invocation: Invocation | undefined): ProcedureContext {
+function contextOf(procedure: AnyProcedure, options: InvokeOptions, parts: CallParts, invocation: Invocation | undefined, scope: Scope | undefined): ProcedureContext {
   const { signal, metadata, capability } = parts;
   // Every context has a bus. With a signal, the waits of the handler on the bus end when the
   // invocation aborts, so a stream handler that waits on ctx.bus.stream() can finish. (Before,
@@ -812,7 +821,7 @@ function contextOf(procedure: AnyProcedure, options: InvokeOptions, parts: CallP
     let nested: InvokeOptions | undefined;
     // The flag inputValidated is a fact about the input of this call, so each nested call
     // validates its own input
-    client = registryClient(procedure, () => (nested ??= { ...options, signal, metadata, capability, bus, inputValidated: undefined, parent: invocation ?? options.parent }));
+    client = registryClient(procedure, () => (nested ??= { ...options, scope, signal, metadata, capability, bus, inputValidated: undefined, parent: invocation ?? options.parent }));
   }
   const context: ProcedureContext = {
     metadata: metadata ?? {},
@@ -824,7 +833,7 @@ function contextOf(procedure: AnyProcedure, options: InvokeOptions, parts: CallP
     resources: invocation && options.resources ? options.resources(invocation) : (EMPTY_RESOURCES as ResourcesOf),
   };
   if (signal) context.signal = signal;
-  if (options.scope) context.scope = options.scope;
+  if (scope) context.scope = scope;
   if (options.expose) context.expose = options.expose;
   if (options.repository) context.repository = options.repository;
   if (options.onRef) context.onRef = options.onRef;
