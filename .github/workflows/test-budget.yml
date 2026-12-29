@@ -1,0 +1,84 @@
+name: Test budget
+
+# The two forms of the test step on one runner: one budget of workers for the step (`pnpm test`), and a
+# pool for all the cores in each package (the form before the budget, 3 workers on a runner with 4 cores).
+# A form gains only when its tests are shorter and the step is not slower, so each job reports both times.
+#
+# The two forms run in one job, thus on one processor. The order changes with the number of the job, because
+# the second form finds a warm disk cache. The first line of each form names the cores and the processor.
+#
+# The workflow only reports: only a dispatch starts it, and no ruleset needs its checks.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "The runs, as a JSON list. A comparison needs 5 runs or more"
+        required: false
+        default: "[1,2,3,4,5,6]"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-budget-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    name: Test budget run ${{ matrix.run }}
+    runs-on: ubuntu-latest
+    # One install, one build and two times the test step
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        run: ${{ fromJSON(inputs.runs || '[1,2,3,4,5,6]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/setup-cue@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          version: "0.15.1"
+          sha256: 516fa080c1af12578ff76a4165cc7bf14ad9bbe5d9724a0c07553860d038885e
+      - name: Install the workspace
+        uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        with:
+          args: --frozen-lockfile
+      - run: pnpm build
+      - name: The two forms, in an order that changes with the run
+        shell: bash
+        env:
+          RUN: ${{ matrix.run }}
+        run: |
+          out="$RUNNER_TEMP/test-budget"
+          mkdir -p "$out"
+          if [ $((RUN % 2)) = 0 ]; then forms="pool budget"; else forms="budget pool"; fi
+          echo "| Run | Form | Seconds of the step | Status | Processor |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- | --- | --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          for form in $forms; do
+            start=$(date +%s)
+            status=0
+            if [ "$form" = pool ]; then
+              VITEST_MAX_WORKERS=3 pnpm test > "$out/$form.log" 2>&1 || status=$?
+            else
+              pnpm test > "$out/$form.log" 2>&1 || status=$?
+            fi
+            seconds=$(( $(date +%s) - start ))
+            # A form that fails is a result: the table has its status, and the log names the test
+            processor=$(grep -m1 "cores of" "$out/$form.log" || echo "no line")
+            echo "| $RUN | $form | $seconds | $status | $processor |" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-budget-${{ matrix.run }}
+          path: ${{ runner.temp }}/test-budget
+          retention-days: 30
