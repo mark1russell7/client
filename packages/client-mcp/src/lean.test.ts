@@ -117,7 +117,8 @@ describe("runLeanServer", () => {
   });
 });
 
-describe("the install of the lean server", () => {
+// The mutation tests run in a copy of this one package, so the other packages are not next to it
+describe.skipIf(process.env["STRYKER_MUTATOR_WORKER"] !== undefined)("the install of the lean server", () => {
   const packages = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
   const manifest = (folder: string): { bin?: Record<string, string>; dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string>; peerDependenciesMeta?: Record<string, { optional?: boolean }> } =>
     JSON.parse(readFileSync(join(packages, folder, "package.json"), "utf8")) as { dependencies?: Record<string, string> };

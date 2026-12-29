@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_BOUND, PAIR_BOUNDS, boundOf, partitionPairs, planShareOf, type PairRow } from "./partition-pairs.js";
 
@@ -86,7 +87,7 @@ describe("partitionPairs", () => {
   });
 
   it("has the default bound of the store", () => {
-    const source = readFileSync(new URL("../src/storage/document-storage.ts", import.meta.url), "utf8");
+    const source = readFileSync(join(import.meta.dirname, "../src/storage/document-storage.ts"), "utf8");
     expect(/DEFAULT_WRITES_IN_FLIGHT(?:: number)? = (\d+)/.exec(source)?.[1]).toBe(String(DEFAULT_BOUND));
     expect(boundOf({})).toBe(DEFAULT_BOUND);
   });
