@@ -213,7 +213,7 @@
     "./dist/register.js"
   ],
   "devDependencies": {
-    "@mark1russell7/conventions": "^0.69.1",
+    "@mark1russell7/conventions": "^0.74.20",
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/rigor-testkit": "^0.3.0",

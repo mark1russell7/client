@@ -136,6 +136,6 @@
     "zod": "^4.6.5"
   },
   "peerDependencies": {
-    "@mark1russell7/service": "^0.15.8"
+    "@mark1russell7/service": "^0.15.1"
   }
 }
