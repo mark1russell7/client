@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(workflowModule)`, or with `
 
 ## Operations of the builder
 
-An agent has each operation that a person has in the builder. The MCP tool of an operation has the name of its procedure. The function `builderOperations()` gives this list as data.
+A person in a builder and an agent have the same operations of this table. A host can have more operations of its own. The MCP tool of an operation has the name of its procedure. The function `builderOperations()` gives this list as data.
 
 | A person in the builder | Procedure and MCP tool | Where it works |
 | --- | --- | --- |
