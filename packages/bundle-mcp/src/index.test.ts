@@ -148,5 +148,6 @@ describe("bundle-mcp", () => {
     expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.clearDatabase", "sqlite.snapshot", "sqlite.ensureProjection", "sqlite.quarantine"]));
     // The pins of impl-mcp-dev do not have them yet
     expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.checkIntegrityInBackground", "sqlite.hasNoopCheckpoint", "sqlite.setAutocheckpoint", "sqlite.statementFacts"]));
+    expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.checkDatabases", "sqlite.copyDatabases", "sqlite.databaseFacts", "sqlite.databaseNames"]));
   });
 });

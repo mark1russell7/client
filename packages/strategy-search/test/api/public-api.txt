@@ -1,0 +1,73 @@
+# The public API of @procedures/strategy-search
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+type EvolveStreamItem: dist/stream.d.ts#EvolveStreamItem
+type GreedyStreamItem: dist/stream.d.ts#GreedyStreamItem
+type SweepStreamItem: dist/stream.d.ts#SweepStreamItem
+registerStrategySearchProcedures: dist/module.d.ts#registerStrategySearchProcedures
+strategySearchManifest: dist/manifest.d.ts#manifest
+strategySearchModule: dist/module.d.ts#strategySearchModule
+
+## ./module (dist/module.d.ts): names
+
+type EvolveStreamItem: dist/stream.d.ts#EvolveStreamItem
+type GreedyStreamItem: dist/stream.d.ts#GreedyStreamItem
+type SweepStreamItem: dist/stream.d.ts#SweepStreamItem
+default: dist/module.d.ts#strategySearchModule
+registerStrategySearchProcedures: dist/module.d.ts#registerStrategySearchProcedures
+strategySearchManifest: dist/manifest.d.ts#manifest
+strategySearchModule: dist/module.d.ts#strategySearchModule
+
+## ./register (dist/register.d.ts): names
+
+type EvolveStreamItem: dist/stream.d.ts#EvolveStreamItem
+type GreedyStreamItem: dist/stream.d.ts#GreedyStreamItem
+type SweepStreamItem: dist/stream.d.ts#SweepStreamItem
+registerStrategySearchProcedures: dist/module.d.ts#registerStrategySearchProcedures
+strategySearchManifest: dist/manifest.d.ts#manifest
+strategySearchModule: dist/module.d.ts#strategySearchModule
+
+## Declarations
+
+### dist/manifest.d.ts#manifest
+export declare const manifest: ExportsManifest;
+
+### dist/module.d.ts#registerStrategySearchProcedures
+export declare function registerStrategySearchProcedures(registry?: ProcedureRegistry): void;
+
+### dist/module.d.ts#strategySearchModule
+export declare const strategySearchModule: ProcedureModule;
+
+### dist/stream.d.ts#EvolveStreamItem
+export type EvolveStreamItem = {
+    readonly kind: "row";
+    readonly row: home.EvolveRow;
+    readonly config: home.FrontEntry["config"];
+} | {
+    readonly kind: "end";
+    readonly run: Omit<home.EvolveRun, "rows" | "configs">;
+};
+
+### dist/stream.d.ts#GreedyStreamItem
+export type GreedyStreamItem = {
+    readonly kind: "pick";
+    readonly pick: home.GreedyPick<home.GreedyCost>;
+} | {
+    readonly kind: "end";
+    readonly run: Omit<home.GreedyRun<home.GreedyCost>, "picks">;
+};
+
+### dist/stream.d.ts#SweepStreamItem
+export type SweepStreamItem = {
+    readonly kind: "row";
+    readonly row: home.EvaluationRow;
+    readonly config: home.FrontEntry["config"];
+} | {
+    readonly kind: "end";
+    readonly run: Omit<home.SweepRun, "rows" | "configs">;
+};

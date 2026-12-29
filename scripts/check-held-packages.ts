@@ -2,16 +2,17 @@
 // publishes now. scripts/lib/held-packages.ts tells why a package is held.
 //
 //   node scripts/check-held-packages.ts          the list, the manifests and the ignored packages agree,
-//                                                and no published package needs a held one
-//   node scripts/check-held-packages.ts --npm    also: npm has each public package
+//                                                no published package needs a held one, and each
+//                                                package that waits for its first publish has a place
+//   node scripts/check-held-packages.ts --npm    also: npm has each released package
 //
-// With --npm, a public package that npm does not have is an error: the release publishes the others,
+// With --npm, a released package that npm does not have is an error: the release publishes the others,
 // and then its job "publish" fails. A held package that npm has now is only a warning, because its
 // first publish comes before the merge that takes it off the list. scripts/check-packages.ts does
 // both parts, in CI and before each release.
 
 import { readCommandLine } from "./lib/command-line.ts";
-import { checkHeldPackages } from "./lib/held-packages.ts";
+import { checkHeldPackages } from "./lib/held-check.ts";
 
 const line = readCommandLine(process.argv.slice(2), { switches: ["npm"] }, "node scripts/check-held-packages.ts [--npm]");
 const { problems, warnings, held } = await checkHeldPackages({ npm: line.on("npm") });
