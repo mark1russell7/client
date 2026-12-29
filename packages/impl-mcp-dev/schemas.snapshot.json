@@ -2628,6 +2628,26 @@
         "description": "Use frozen lockfile (--frozen-lockfile)",
         "type": "boolean"
       },
+      "noFrozen": {
+        "description": "Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile)",
+        "type": "boolean"
+      },
+      "offline": {
+        "description": "Read the packages from the store only, and fail for a package that is not there (--offline)",
+        "type": "boolean"
+      },
+      "preferOffline": {
+        "description": "Ask the registry only for the data that the store does not have (--prefer-offline)",
+        "type": "boolean"
+      },
+      "ignoreScripts": {
+        "description": "Start no lifecycle script (--ignore-scripts)",
+        "type": "boolean"
+      },
+      "lockfileOnly": {
+        "description": "Write the lockfile, and change no node_modules (--lockfile-only)",
+        "type": "boolean"
+      },
       "filter": {
         "description": "Run in the workspace packages that these pnpm selectors match, for example @scope/app or ./packages/** (--filter)",
         "type": "array",
@@ -4399,12 +4419,52 @@
           "default",
           "verbose",
           "json",
-          "junit"
+          "junit",
+          "dot"
         ]
       },
       "passWithNoTests": {
         "description": "Succeed when no test file matches",
         "type": "boolean"
+      },
+      "maxWorkers": {
+        "description": "The most workers, as a count or a part of the processors, for example 2 or 50% (--maxWorkers)",
+        "type": "string",
+        "pattern": "^[1-9]\\d*%?$"
+      },
+      "config": {
+        "description": "The path of the vitest configuration file (--config)",
+        "type": "string",
+        "minLength": 1
+      },
+      "root": {
+        "description": "The root folder of vitest, when it is not the folder of the project (--root)",
+        "type": "string",
+        "minLength": 1
+      },
+      "dir": {
+        "description": "The folder in which vitest looks for test files (--dir)",
+        "type": "string",
+        "minLength": 1
+      },
+      "projects": {
+        "description": "The projects of the vitest workspace to run (--project)",
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "testNamePattern": {
+        "description": "Run only the tests with a full name that matches this regular expression (--testNamePattern)",
+        "type": "string",
+        "minLength": 1
+      },
+      "bail": {
+        "description": "Stop the run after this number of failed tests. With no value, there is no limit (--bail)",
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991
       }
     }
   },
