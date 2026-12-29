@@ -88,7 +88,7 @@ The excess of a call of `chain-200` was 6,782,791 bytes before. After the repair
 
 The largest rest is in other packages: the spans of the OpenTelemetry SDK, the effect records of coeval, and the scopes of `@mark1russell7/service`.
 
-`nested-call-cost.test.ts` holds the bytes of a step in a new process, with the optimizing compilers off. Its numbers are higher than the numbers of a host. Ten runs gave 29,767 to 29,904 bytes a step, and the limit is 31,300 bytes. Without the shared plan, a step has 34,279 bytes or more.
+`nested-call-cost.test.ts` holds the bytes of a step in a new process, with the optimizing compilers off. Its numbers are higher than the numbers of a host. Ten runs on that computer gave 29,767 to 29,904 bytes a step. Ten runs in CI gave 29,796 to 29,940 bytes. The limit is 31,300 bytes. Without the shared plan, a step has 34,279 bytes or more.
 
 ## The causes that stay
 

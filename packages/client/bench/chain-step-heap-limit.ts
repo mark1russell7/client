@@ -9,7 +9,7 @@ export const CHAIN_HEAP_STEPS = { many: 200, few: 1 } as const;
 
 /**
  * The most bytes of one more step. The limit comes from ten processes of this tree, on Node.js 26.15.0: they gave 29,767 to
- * 29,904 bytes. The limit is the most of them plus ten times their spread (137 bytes), rounded up.
+ * 29,904 bytes. Ten processes on a runner of CI gave 29,796 to 29,940 bytes. The limit is the most of them plus ten times their spread (137 bytes), rounded up.
  *
  * The chain without its shared plan (`SHARED_CHAIN` of `program.ts`) gave 34,279 to 34,374 bytes, thus the gate sees it.
  * The tree before the shared plan gave 43,403 to 43,620 bytes.
