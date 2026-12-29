@@ -9,7 +9,7 @@ import { defineProcedure } from "./define.js";
 import { outputSchema } from "./core/schemas.js";
 import { InvocationError, invokePath, outputValue, type InvokeOptions } from "./invoke.js";
 import { withScope, type ProcedureRefJson, type RefScope } from "./ref.js";
-import { scopeOfNames } from "./program.js";
+import { desugarControlValue, runDocument, scopeOfNames, type ProgramDocument } from "./program.js";
 import { ProcedureRegistry } from "./registry.js";
 
 /** The documents that the plan cache of coeval got, in the order of the calls. */
@@ -100,6 +100,21 @@ describe("the shared plan of client.chain", () => {
   it("gives the result of an empty chain and of a chain with passThrough", async () => {
     expect(await chain({ steps: [] })).toEqual({ results: [], final: undefined });
     expect((await chain({ steps: [same(7), call("test.later")], passThrough: true })).final).toBe(7);
+  });
+
+  it("does not run a chain with an array of calls as a step: the array is a chain of its own", async () => {
+    const array = [call("client.add", { a: 1, b: 2 }), call("client.add", { a: last, b: 3 })];
+    expect(await chain({ steps: [array] })).toEqual({ results: [{ results: [3, 6], final: 6 }], final: { results: [3, 6], final: 6 } });
+    expect((await chain({ steps: [same(1), array, call("client.add", { a: { $ref: "$last.final" }, b: 4 })] })).final).toBe(10);
+    expect(cached.length).toBeLessThanOrEqual(2);
+  });
+
+  it("does not run a chain document without its input: the plan reads the steps from the input", async () => {
+    const value = desugarControlValue("chain", { steps: [call("a.b"), call("c.d", undefined)] }, { scoped: true });
+    const paths: string[] = [];
+    await runDocument({ type: ["client", "chain"], value, own: { eval: "program.chain" } } as ProgramDocument, { executor: async (path) => void paths.push(path.join(".")) as never });
+    expect(paths).toEqual(["a.b", "c.d"]);
+    expect(cached).toEqual([]);
   });
 
   it("does not run the chains with other operands: a value step, a nested call and an initial input", async () => {

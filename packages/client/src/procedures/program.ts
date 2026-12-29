@@ -1439,14 +1439,22 @@ function stepsOf(doc: ProgramDocument): readonly ProgramDocument[] {
   return (doc.value as { readonly steps: readonly ProgramDocument[] }).steps;
 }
 
-/** True for the document of a call that holds nothing to compile: its input is in its plan, or it has no input. */
+/**
+ * True for the document of a call that holds nothing to compile: its input is in its plan, or it has no input. An array of
+ * calls (an implicit chain) is not one: it is no call of the program, so its runner gets no frame with its document.
+ */
 function isPlannedCall(doc: ProgramDocument): boolean {
-  return doc.value === null && ORIGINS.get(doc)?.call !== undefined;
+  if (doc.value !== null) return false;
+  const origin = ORIGINS.get(doc);
+  return origin?.call !== undefined && !origin.synthesized;
 }
 
-/** True for a document that `SHARED_CHAIN` can run: a chain of planned calls. The value `initialInput` is an operand with a document of its own. */
+/**
+ * True for a document that `SHARED_CHAIN` can run: a chain of planned calls, with an origin. The runner reads the source of
+ * each step from the origin. The value `initialInput` is an operand with a document of its own.
+ */
 function isSharedChain(doc: ProgramDocument): boolean {
-  return doc.own?.["eval"] === "program.chain" && !Object.hasOwn(doc.value as object, "initialInput") && stepsOf(doc).every(isPlannedCall);
+  return doc.own?.["eval"] === "program.chain" && ORIGINS.has(doc) && !Object.hasOwn(doc.value as object, "initialInput") && stepsOf(doc).every(isPlannedCall);
 }
 
 /** The options of a run of a document. */
