@@ -4,8 +4,8 @@
  */
 
 import { compileSqlite, type QueryField } from "@mark1russell7/coeval/query";
+import { openDatabase } from "@mark1russell7/sqlite";
 import * as filters from "@procedures/client/query";
-import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { CORPUS, CORPUS_ROWS, corpusResults } from "../../test/query-corpus.js";
 import { onePool, secondAdapter, secondDialect } from "../../test/second-dialect.js";
@@ -60,7 +60,7 @@ describe("the SQL text of a query", () => {
   it("finds the rows of $in and of a comparison in an index, in the dialect of SQLite", async () => {
     const [plan] = Object.values(await plansOf());
     const id = "people._id";
-    const db = new DatabaseSync(":memory:");
+    const db = openDatabase(":memory:");
     const { collection, columns } = plan!.tables["people"]!;
     db.exec(`CREATE TABLE ${tableName(SQLITE_DIALECT, collection)} (${[`"${ID_COLUMN}" TEXT PRIMARY KEY`, ...Object.values(columns).map(({ stored }) => `"${stored}"`)].join(", ")})`);
     const stepsOf = (condition: object): unknown[] => {
