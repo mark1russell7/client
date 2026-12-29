@@ -7,7 +7,7 @@
  * - A setting that names a hidden field goes too. So the part of a correct catalog is a correct catalog.
  */
 
-import { programReads, queryReads } from "../catalog/reads.js";
+import { readsOfProgram, readsOfQuery } from "@mark1russell7/coeval/query";
 import { isLive, type Catalog, type ColumnRecord, type TableRecord } from "../catalog/records.js";
 import { refsOf } from "../catalog/shape-refs.js";
 import { recordsIn, SHAPE_COLLECTION_NAMES, type ContainerRecord, type FieldRecord, type ShapeCollection, type ShapeRecords } from "../catalog/shapes.js";
@@ -40,8 +40,8 @@ function needsOf(catalog: Catalog): Needs {
   // A link needs each column that holds it, and its join table.
   const parts = Map.groupBy([...tables, ...columns].filter(({ link }) => link !== undefined), ({ link }) => link!);
   return new Map<string, readonly string[]>([
-    ...tables.map(({ id, query, link }) => [id, [...(link === undefined ? [] : [link]), ...(query === undefined ? [] : idsOf(queryReads(query)))]] as const),
-    ...columns.map(({ id, table, link, program }) => [id, [table, ...(link === undefined ? [] : [link]), ...(program === undefined ? [] : idsOf(programReads(program)))]] as const),
+    ...tables.map(({ id, query, link }) => [id, [...(link === undefined ? [] : [link]), ...(query === undefined ? [] : idsOf(readsOfQuery(query)))]] as const),
+    ...columns.map(({ id, table, link, program }) => [id, [table, ...(link === undefined ? [] : [link]), ...(program === undefined ? [] : idsOf(readsOfProgram(program)))]] as const),
     ...catalog.links.filter(isLive).map(({ id, left, right }) => [id, [left.table, right.table, ...idsOf(parts.get(id) ?? [])]] as const),
     ...SHAPE_COLLECTION_NAMES.filter((one) => one !== "containers" && one !== "namespaces" && one !== "features").flatMap((collection) => liveIn(catalog, collection).map((record) => [record.id, idsOf(refsOf(collection, record))] as const)),
     ...liveContainers(catalog).map(({ id }) => [id, []] as const),
