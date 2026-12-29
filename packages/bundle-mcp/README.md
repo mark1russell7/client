@@ -19,6 +19,7 @@ npm install @procedures/bundle-mcp
   - `mongo.watch` is a stream without an end. `mongo.documents.bulk` and `sqlite.transaction` change data in bulk. `mongo.collections.moveSequence` is a step of an operator with all processes stopped. `sqlite.migrate` and `sqlite.backup` change or copy the database file.
   - `sqlite.clearDatabase` drops each table of a database. `sqlite.snapshot` replaces the file at its path. `sqlite.ensureProjection` drops the tables of a projection with an old version.
   - `sqlite.listRecoveries`, `sqlite.sqliteFault`, `sqlite.checkDatabases`, `sqlite.databaseFacts` and `sqlite.databaseNames` only read, and `sqlite.copyDatabases` writes copies of databases. They stay out until a separate change adds them to the pins of the tool list.
+  - `sqlite.startCheckpointWorker` starts a thread that lives longer than a tool call. The procedures `sqlite.checkpointWorker.*` work on that thread only.
   - `procedure.store`, `procedure.load`, `procedure.sync`, `procedure.remote` and `procedure.register` need a procedure store, and the MCP server has none.
   - `pnpm.run` and `pnpm.exec` start any script of a package and any program of the dependencies. `pnpm.link` changes the links of a project, also the global links.
   - `pnpm.pack` writes a tarball and starts the pack scripts of the package. `pnpm.update` changes many versions of the lockfile in one call.
