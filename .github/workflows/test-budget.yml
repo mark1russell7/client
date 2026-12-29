@@ -54,6 +54,7 @@ jobs:
           args: --frozen-lockfile
       - run: pnpm build
       - name: The two forms, in an order that changes with the run
+        shell: bash
         env:
           RUN: ${{ matrix.run }}
         run: |
