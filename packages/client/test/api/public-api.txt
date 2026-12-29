@@ -284,7 +284,7 @@ PURE_EFFECTS: dist/procedures/effects.d.ts#PURE_EFFECTS
 type PackageDefinition: dist/procedures/module.d.ts#PackageDefinition
 type PartitionInput: dist/procedures/collection/partition.d.ts#PartitionInput
 type PartitionResolver: dist/procedures/collection/partition.d.ts#PartitionResolver
-type PartitionsHandle: dist/server/procedure-server.d.ts#PartitionsHandle
+type PartitionsHandle: dist/server/server-engine.d.ts#PartitionsHandle
 type PeerAddress: dist/client/peer-module.d.ts#PeerAddress
 type PeerModuleOptions: dist/client/peer-module.d.ts#PeerModuleOptions
 type PermittedEffects: dist/procedures/types.d.ts#PermittedEffects
@@ -334,7 +334,7 @@ RUNS_REFS_TAG: dist/procedures/ref.d.ts#RUNS_REFS_TAG
 type RefExecutor: dist/procedures/ref.d.ts#RefExecutor
 type RefScope: dist/procedures/ref.d.ts#RefScope
 type Register: dist/procedures/types.d.ts#Register
-type RegisterProcedureOptions: dist/server/procedure-server.d.ts#RegisterProcedureOptions
+type RegisterProcedureOptions: dist/server/server-engine.d.ts#RegisterProcedureOptions
 type RegistrationOptions: dist/procedures/types.d.ts#RegistrationOptions
 RegistryError: dist/procedures/registry.d.ts#RegistryError
 type RegistryEventType: dist/procedures/types.d.ts#RegistryEventType
@@ -387,9 +387,12 @@ Server: dist/server/server.d.ts#Server
 type ServerAddress: dist/client/types.d.ts#ServerAddress
 type ServerContext: dist/server/types.d.ts#ServerContext
 type ServerDebugReport: dist/server/types.d.ts#ServerDebugReport
+ServerEngine: dist/server/server-engine.d.ts#ServerEngine
+type ServerEngineOptions: dist/server/server-engine.d.ts#ServerEngineOptions
 ServerError: dist/server/types.d.ts#ServerError
 type ServerErrorContext: dist/server/server.d.ts#ServerErrorContext
 type ServerErrorPolicy: dist/server/error-policy.d.ts#ServerErrorPolicy
+type ServerEvents: dist/server/server-engine.d.ts#ServerEvents
 type ServerHandler: dist/server/types.d.ts#ServerHandler
 type ServerMiddleware: dist/server/types.d.ts#ServerMiddleware
 type ServerOptions: dist/server/server.d.ts#ServerOptions
@@ -403,17 +406,17 @@ type StandardSchemaV1: dist/procedures/schema.d.ts#StandardSchemaV1
 type Status: dist/client/types.d.ts#Status
 type StepObserver: dist/procedures/program.d.ts#StepObserver
 type StepResultInfo: dist/procedures/ref.d.ts#StepResultInfo
-type StopOptions: dist/server/procedure-server.d.ts#StopOptions
-type StopParts: dist/server/procedure-server.d.ts#StopParts
+type StopOptions: dist/server/server-engine.d.ts#StopOptions
+type StopParts: dist/server/server-engine.d.ts#StopParts
 type StorageBatchWriteOptions: dist/procedures/collection/storage.d.ts#StorageBatchWriteOptions
 type StorageChangeBatch: dist/procedures/collection/storage.d.ts#StorageChangeBatch
 type StorageChangeEvent: dist/procedures/collection/storage.d.ts#StorageChangeEvent
 type StorageChanges: dist/procedures/collection/storage.d.ts#StorageChanges
 type StorageClearChange: dist/procedures/collection/storage.d.ts#StorageClearChange
-type StorageConfig: dist/server/procedure-server.d.ts#StorageConfig
+type StorageConfig: dist/server/server-engine.d.ts#StorageConfig
 type StorageDeleteChange: dist/procedures/collection/storage.d.ts#StorageDeleteChange
 type StorageFieldOperators: dist/procedures/collection/query.d.ts#StorageFieldOperators
-type StorageHandle: dist/server/procedure-server.d.ts#StorageHandle
+type StorageHandle: dist/server/server-engine.d.ts#StorageHandle
 type StorageItemWriteOptions: dist/procedures/collection/storage.d.ts#StorageItemWriteOptions
 type StorageMetadata: dist/procedures/collection/storage.d.ts#StorageMetadata
 type StorageObserver: dist/procedures/collection/storage.d.ts#StorageObserver
@@ -456,7 +459,7 @@ type UntrustedSource: dist/procedures/untrusted.d.ts#UntrustedSource
 type UntrustedText: dist/procedures/untrusted.d.ts#UntrustedText
 type UntrustedValue: dist/procedures/untrusted.d.ts#UntrustedValue
 type UrlStrategy: dist/adapters/http/shared/strategies.d.ts#UrlStrategy
-type UseStorageOptions: dist/server/procedure-server.d.ts#UseStorageOptions
+type UseStorageOptions: dist/server/server-engine.d.ts#UseStorageOptions
 VERSION_CONFLICTS_METADATA_KEY: dist/procedures/collection/precondition.d.ts#VERSION_CONFLICTS_METADATA_KEY
 type VersionConflict: dist/procedures/collection/precondition.d.ts#VersionConflict
 VersionConflictError: dist/procedures/collection/precondition.d.ts#VersionConflictError
@@ -750,7 +753,7 @@ timeoutInterceptor: dist/procedures/interceptors.d.ts#timeoutInterceptor
 toEnvelopeProgram: dist/procedures/envelope.d.ts#toEnvelopeProgram
 toJson: dist/procedures/ref.d.ts#toJson
 toMs: dist/duration.d.ts#toMs
-tokenMatches: dist/server/procedure-server.d.ts#tokenMatches
+tokenMatches: dist/server/server-engine.d.ts#tokenMatches
 toolHintOverrideOf: dist/procedures/hints.d.ts#toolHintOverrideOf
 toolHintOverrideRefusal: dist/procedures/hints.d.ts#toolHintOverrideRefusal
 toolHints: dist/procedures/capability.d.ts#toolHints
@@ -1059,7 +1062,7 @@ PURE_EFFECTS: dist/procedures/effects.d.ts#PURE_EFFECTS
 type PackageDefinition: dist/procedures/module.d.ts#PackageDefinition
 type PartitionInput: dist/procedures/collection/partition.d.ts#PartitionInput
 type PartitionResolver: dist/procedures/collection/partition.d.ts#PartitionResolver
-type PartitionsHandle: dist/server/procedure-server.d.ts#PartitionsHandle
+type PartitionsHandle: dist/server/server-engine.d.ts#PartitionsHandle
 type PeerAddress: dist/client/peer-module.d.ts#PeerAddress
 type PeerModuleOptions: dist/client/peer-module.d.ts#PeerModuleOptions
 type PermittedEffects: dist/procedures/types.d.ts#PermittedEffects
@@ -1109,7 +1112,7 @@ RUNS_REFS_TAG: dist/procedures/ref.d.ts#RUNS_REFS_TAG
 type RefExecutor: dist/procedures/ref.d.ts#RefExecutor
 type RefScope: dist/procedures/ref.d.ts#RefScope
 type Register: dist/procedures/types.d.ts#Register
-type RegisterProcedureOptions: dist/server/procedure-server.d.ts#RegisterProcedureOptions
+type RegisterProcedureOptions: dist/server/server-engine.d.ts#RegisterProcedureOptions
 type RegistrationOptions: dist/procedures/types.d.ts#RegistrationOptions
 RegistryError: dist/procedures/registry.d.ts#RegistryError
 type RegistryEventType: dist/procedures/types.d.ts#RegistryEventType
@@ -1161,9 +1164,12 @@ Server: dist/server/server.d.ts#Server
 type ServerAddress: dist/client/types.d.ts#ServerAddress
 type ServerContext: dist/server/types.d.ts#ServerContext
 type ServerDebugReport: dist/server/types.d.ts#ServerDebugReport
+ServerEngine: dist/server/server-engine.d.ts#ServerEngine
+type ServerEngineOptions: dist/server/server-engine.d.ts#ServerEngineOptions
 ServerError: dist/server/types.d.ts#ServerError
 type ServerErrorContext: dist/server/server.d.ts#ServerErrorContext
 type ServerErrorPolicy: dist/server/error-policy.d.ts#ServerErrorPolicy
+type ServerEvents: dist/server/server-engine.d.ts#ServerEvents
 type ServerHandler: dist/server/types.d.ts#ServerHandler
 type ServerMiddleware: dist/server/types.d.ts#ServerMiddleware
 type ServerOptions: dist/server/server.d.ts#ServerOptions
@@ -1177,17 +1183,17 @@ type StandardSchemaV1: dist/procedures/schema.d.ts#StandardSchemaV1
 type Status: dist/client/types.d.ts#Status
 type StepObserver: dist/procedures/program.d.ts#StepObserver
 type StepResultInfo: dist/procedures/ref.d.ts#StepResultInfo
-type StopOptions: dist/server/procedure-server.d.ts#StopOptions
-type StopParts: dist/server/procedure-server.d.ts#StopParts
+type StopOptions: dist/server/server-engine.d.ts#StopOptions
+type StopParts: dist/server/server-engine.d.ts#StopParts
 type StorageBatchWriteOptions: dist/procedures/collection/storage.d.ts#StorageBatchWriteOptions
 type StorageChangeBatch: dist/procedures/collection/storage.d.ts#StorageChangeBatch
 type StorageChangeEvent: dist/procedures/collection/storage.d.ts#StorageChangeEvent
 type StorageChanges: dist/procedures/collection/storage.d.ts#StorageChanges
 type StorageClearChange: dist/procedures/collection/storage.d.ts#StorageClearChange
-type StorageConfig: dist/server/procedure-server.d.ts#StorageConfig
+type StorageConfig: dist/server/server-engine.d.ts#StorageConfig
 type StorageDeleteChange: dist/procedures/collection/storage.d.ts#StorageDeleteChange
 type StorageFieldOperators: dist/procedures/collection/query.d.ts#StorageFieldOperators
-type StorageHandle: dist/server/procedure-server.d.ts#StorageHandle
+type StorageHandle: dist/server/server-engine.d.ts#StorageHandle
 type StorageItemWriteOptions: dist/procedures/collection/storage.d.ts#StorageItemWriteOptions
 type StorageMetadata: dist/procedures/collection/storage.d.ts#StorageMetadata
 type StorageObserver: dist/procedures/collection/storage.d.ts#StorageObserver
@@ -1230,7 +1236,7 @@ type UntrustedSource: dist/procedures/untrusted.d.ts#UntrustedSource
 type UntrustedText: dist/procedures/untrusted.d.ts#UntrustedText
 type UntrustedValue: dist/procedures/untrusted.d.ts#UntrustedValue
 type UrlStrategy: dist/adapters/http/shared/strategies.d.ts#UrlStrategy
-type UseStorageOptions: dist/server/procedure-server.d.ts#UseStorageOptions
+type UseStorageOptions: dist/server/server-engine.d.ts#UseStorageOptions
 VERSION_CONFLICTS_METADATA_KEY: dist/procedures/collection/precondition.d.ts#VERSION_CONFLICTS_METADATA_KEY
 type VersionConflict: dist/procedures/collection/precondition.d.ts#VersionConflict
 VersionConflictError: dist/procedures/collection/precondition.d.ts#VersionConflictError
@@ -1517,7 +1523,7 @@ timeoutInterceptor: dist/procedures/interceptors.d.ts#timeoutInterceptor
 toEnvelopeProgram: dist/procedures/envelope.d.ts#toEnvelopeProgram
 toJson: dist/procedures/ref.d.ts#toJson
 toMs: dist/duration.d.ts#toMs
-tokenMatches: dist/server/procedure-server.d.ts#tokenMatches
+tokenMatches: dist/server/server-engine.d.ts#tokenMatches
 toolHintOverrideOf: dist/procedures/hints.d.ts#toolHintOverrideOf
 toolHintOverrideRefusal: dist/procedures/hints.d.ts#toolHintOverrideRefusal
 toolHints: dist/procedures/capability.d.ts#toolHints
@@ -2305,12 +2311,12 @@ type ErrorCall: dist/server/error-policy.d.ts#ErrorCall
 type ExposedError: dist/server/error-policy.d.ts#ExposedError
 HIDDEN_ERROR_MESSAGE: dist/server/error-policy.d.ts#HIDDEN_ERROR_MESSAGE
 HandlerNotFoundError: dist/server/types.d.ts#HandlerNotFoundError
-type PartitionsHandle: dist/server/procedure-server.d.ts#PartitionsHandle
+type PartitionsHandle: dist/server/server-engine.d.ts#PartitionsHandle
 type Principal: dist/server/types.d.ts#Principal
 type PrincipalOf: dist/server/types.d.ts#PrincipalOf
 ProcedureServer: dist/server/procedure-server.d.ts#ProcedureServer
 type ProcedureServerOptions: dist/server/procedure-server.d.ts#ProcedureServerOptions
-type RegisterProcedureOptions: dist/server/procedure-server.d.ts#RegisterProcedureOptions
+type RegisterProcedureOptions: dist/server/server-engine.d.ts#RegisterProcedureOptions
 type RequestConnection: dist/server/types.d.ts#RequestConnection
 type RequestHandler: dist/server/types.d.ts#RequestHandler
 type RequestIdentity: dist/server/types.d.ts#RequestIdentity
@@ -2319,8 +2325,11 @@ STREAM_METADATA_KEY: dist/server/stream-metadata.d.ts#STREAM_METADATA_KEY
 Server: dist/server/server.d.ts#Server
 type ServerContext: dist/server/types.d.ts#ServerContext
 type ServerDebugReport: dist/server/types.d.ts#ServerDebugReport
+ServerEngine: dist/server/server-engine.d.ts#ServerEngine
+type ServerEngineOptions: dist/server/server-engine.d.ts#ServerEngineOptions
 ServerError: dist/server/types.d.ts#ServerError
 type ServerErrorPolicy: dist/server/error-policy.d.ts#ServerErrorPolicy
+type ServerEvents: dist/server/server-engine.d.ts#ServerEvents
 type ServerHandler: dist/server/types.d.ts#ServerHandler
 type ServerMiddleware: dist/server/types.d.ts#ServerMiddleware
 type ServerOptions: dist/server/server.d.ts#ServerOptions
@@ -2328,11 +2337,11 @@ type ServerRequest: dist/server/types.d.ts#ServerRequest
 type ServerResponse: dist/server/types.d.ts#ServerResponse
 type ServerRunner: dist/server/types.d.ts#ServerRunner
 type ServerTransport: dist/server/types.d.ts#ServerTransport
-type StopOptions: dist/server/procedure-server.d.ts#StopOptions
-type StopParts: dist/server/procedure-server.d.ts#StopParts
-type StorageConfig: dist/server/procedure-server.d.ts#StorageConfig
-type StorageHandle: dist/server/procedure-server.d.ts#StorageHandle
-type UseStorageOptions: dist/server/procedure-server.d.ts#UseStorageOptions
+type StopOptions: dist/server/server-engine.d.ts#StopOptions
+type StopParts: dist/server/server-engine.d.ts#StopParts
+type StorageConfig: dist/server/server-engine.d.ts#StorageConfig
+type StorageHandle: dist/server/server-engine.d.ts#StorageHandle
+type UseStorageOptions: dist/server/server-engine.d.ts#UseStorageOptions
 createProcedureServer: dist/server/procedure-server.d.ts#createProcedureServer
 decodeSegment: dist/procedures/segments.d.ts#decodeSegment
 defaultServerUrlStrategy: dist/adapters/http/server/strategies.d.ts#defaultServerUrlStrategy
@@ -7293,134 +7302,20 @@ export declare function methodToPath(method: Pick<Method, "service" | "operation
 ### dist/server/method.d.ts#pathToMethod
 export declare function pathToMethod(path: readonly string[]): Method;
 
-### dist/server/procedure-server.d.ts#PartitionsHandle
-export interface PartitionsHandle {
-    readonly name: string;
-    readonly collections: readonly string[];
-    readonly partitions: CollectionPartitions<unknown>;
-    connect(signal: AbortSignal): Promise<void> | void;
-    close(): Promise<void>;
-}
-
 ### dist/server/procedure-server.d.ts#ProcedureServer
-export declare class ProcedureServer extends Server implements RepositoryProvider, StopParts {
+export declare class ProcedureServer extends ServerEngine {
     readonly publisher: EventPublisher | undefined;
-    readonly ambientCredentials: AmbientCredentials | undefined;
     constructor(options?: ProcedureServerOptions);
-    getStorage<T>(collection: string): CollectionStorage<T>;
-    hasCollection(collection: string): boolean;
-    getPartitionStorage<T>(collection: string, partition: string): CollectionStorage<T>;
-    hasPartitions(collection: string): boolean;
-    resolvePartition(collection: string, ctx: ProcedureContext, requested: string | undefined): string | undefined | null | Promise<string | undefined | null>;
-    usePartitions<T>(name: string, partitions: CollectionPartitions<T>): this;
-    useStorage<T>(name: string, storage: CollectionStorage<T>): this;
-    useStorage<T>(name: string, storage: CollectionStorage<T>, options: UseStorageOptions): Promise<this>;
-    useStorages(storages: Record<string, CollectionStorage<unknown>>): this;
-    getCollectionNames(): string[];
-    registerProcedure(procedure: AnyProcedure, options?: RegisterProcedureOptions): void;
-    registerProcedures(procedures: AnyProcedure[], options?: RegisterProcedureOptions): void;
-    registerModule(module: ProcedureModule, options?: RegisterProcedureOptions): void;
-    registerFromRegistry(): void;
-    protected findHandler(method: Method, request?: ServerRequest<unknown>): ServerHandler | null;
-    protected findLateHandler(method: Method, request: ServerRequest<unknown>): Promise<ServerHandler | null> | null;
-    get callsInFlight(): number;
-    get stopping(): boolean;
-    admits(credentials: Credentials): Promise<boolean>;
-    identify(credentials: Credentials): Promise<Principal | undefined>;
-    admission(credentials: Credentials): Promise<Admission>;
-    protected contextOfCall(request: ServerRequest<unknown>): Context;
     registerCollectionProcedures(collectionName: string, options?: CollectionProceduresOptions): void;
-    get procedureCount(): number;
-    loadAll(): Promise<void>;
-    getRegistry(): ProcedureRegistry;
-    hasProcedure(path: ProcedurePath): boolean;
-    procedureOf(method: Method): AnyProcedure | undefined;
-    isRepeatableCall(method: Method): boolean;
-    limiters(): readonly KeyedLimiter[];
-    publish<T>(topic: string, data: T): void;
-    closeStorages(): Promise<void>;
-    storageHandles(): StorageHandle[];
-    partitionHandles(): PartitionsHandle[];
-    start(): Promise<void>;
-    stopIntake(): void;
-    drain(deadline: number, signal: AbortSignal): Promise<void>;
-    inFlight(): number;
-    close(): Promise<void>;
-    stop(options?: StopOptions): Promise<void>;
 }
 
 ### dist/server/procedure-server.d.ts#ProcedureServerOptions
-export interface ProcedureServerOptions extends ServerOptions {
-    registry?: ProcedureRegistry;
-    autoRegister?: boolean;
-    collections?: Record<string, CollectionStorage<unknown>>;
-    clock?: Clock | undefined;
-    expose?: ((path: ProcedurePath) => boolean) | undefined;
-    exposeTo?: ((principal: Principal | undefined) => ((path: ProcedurePath) => boolean) | undefined) | undefined;
-    strictCalls?: boolean | undefined;
-    maxDepth?: number | undefined;
-    interceptors?: readonly Interceptor[] | undefined;
-    capability?: Capability | ((request: ServerRequest<unknown>) => Capability | undefined) | undefined;
-    clearanceOrder?: ClearanceOrder | undefined;
-    resources?: ((invocation: Invocation) => ResourcesOf) | undefined;
-    admitItem?: AdmitItem | undefined;
-    idempotency?: IdempotencyOptions | false | undefined;
-    token?: string | undefined;
-    trustBaggage?: ((request: ServerRequest<unknown>) => boolean) | undefined;
-    authenticate?: ((request: ServerRequest<unknown>) => Principal | undefined | Promise<Principal | undefined>) | undefined;
-    principalOf?: PrincipalOf | undefined;
-    ambientCredentials?: AmbientCredentials | false | undefined;
+export interface ProcedureServerOptions extends Omit<ServerEngineOptions, "events"> {
     events?: EventPublisherOptions | EventPublisher | undefined;
-    debug?: boolean | ((report: ServerDebugReport) => void) | undefined;
-    limits?: readonly CallLimit[] | undefined;
-    limitStores?: Readonly<Record<string, LimiterStore>> | undefined;
-}
-
-### dist/server/procedure-server.d.ts#RegisterProcedureOptions
-export interface RegisterProcedureOptions {
-    alwaysOn?: boolean | undefined;
-}
-
-### dist/server/procedure-server.d.ts#StopOptions
-export interface StopOptions {
-    grace?: Duration | undefined;
-}
-
-### dist/server/procedure-server.d.ts#StopParts
-export interface StopParts {
-    stopIntake(): Promise<void> | void;
-    drain(deadline: number, signal: AbortSignal): Promise<void> | void;
-    inFlight(): number;
-    close(): Promise<void> | void;
-}
-
-### dist/server/procedure-server.d.ts#StorageConfig
-export interface StorageConfig<T = unknown> {
-    storage: CollectionStorage<T>;
-    name: string;
-}
-
-### dist/server/procedure-server.d.ts#StorageHandle
-export interface StorageHandle {
-    readonly name: string;
-    readonly collections: readonly string[];
-    readonly storage: CollectionStorage<unknown>;
-    connect(signal: AbortSignal): Promise<void> | void;
-    close(): Promise<void>;
-}
-
-### dist/server/procedure-server.d.ts#UseStorageOptions
-export interface UseStorageOptions {
-    drain?: boolean | undefined;
-    close?: boolean | undefined;
-    grace?: Duration | undefined;
 }
 
 ### dist/server/procedure-server.d.ts#createProcedureServer
 export declare function createProcedureServer(options?: ProcedureServerOptions): ProcedureServer;
-
-### dist/server/procedure-server.d.ts#tokenMatches
-export declare function tokenMatches(expected: string, presented: string | undefined): boolean;
 
 ### dist/server/request-auth.d.ts#LOCAL_CREDENTIALS
 export declare const LOCAL_CREDENTIALS: Credentials;
@@ -7454,6 +7349,141 @@ export declare function requestCredentials(request: {
 
 ### dist/server/request-auth.d.ts#withoutSecretHeaders
 export declare function withoutSecretHeaders(headers: Record<string, unknown>, secret?: Iterable<string>): Record<string, string>;
+
+### dist/server/server-engine.d.ts#PartitionsHandle
+export interface PartitionsHandle {
+    readonly name: string;
+    readonly collections: readonly string[];
+    readonly partitions: CollectionPartitions<unknown>;
+    connect(signal: AbortSignal): Promise<void> | void;
+    close(): Promise<void>;
+}
+
+### dist/server/server-engine.d.ts#RegisterProcedureOptions
+export interface RegisterProcedureOptions {
+    alwaysOn?: boolean | undefined;
+}
+
+### dist/server/server-engine.d.ts#ServerEngine
+export declare class ServerEngine extends Server implements RepositoryProvider, StopParts {
+    readonly publisher: ServerEvents | undefined;
+    readonly ambientCredentials: AmbientCredentials | undefined;
+    constructor(options?: ServerEngineOptions);
+    getStorage<T>(collection: string): CollectionStorage<T>;
+    hasCollection(collection: string): boolean;
+    getPartitionStorage<T>(collection: string, partition: string): CollectionStorage<T>;
+    hasPartitions(collection: string): boolean;
+    resolvePartition(collection: string, ctx: ProcedureContext, requested: string | undefined): string | undefined | null | Promise<string | undefined | null>;
+    usePartitions<T>(name: string, partitions: CollectionPartitions<T>): this;
+    useStorage<T>(name: string, storage: CollectionStorage<T>): this;
+    useStorage<T>(name: string, storage: CollectionStorage<T>, options: UseStorageOptions): Promise<this>;
+    useStorages(storages: Record<string, CollectionStorage<unknown>>): this;
+    getCollectionNames(): string[];
+    registerProcedure(procedure: AnyProcedure, options?: RegisterProcedureOptions): void;
+    registerProcedures(procedures: AnyProcedure[], options?: RegisterProcedureOptions): void;
+    registerModule(module: ProcedureModule, options?: RegisterProcedureOptions): void;
+    registerFromRegistry(): void;
+    protected findHandler(method: Method, request?: ServerRequest<unknown>): ServerHandler | null;
+    protected findLateHandler(method: Method, request: ServerRequest<unknown>): Promise<ServerHandler | null> | null;
+    get callsInFlight(): number;
+    get stopping(): boolean;
+    admits(credentials: Credentials): Promise<boolean>;
+    identify(credentials: Credentials): Promise<Principal | undefined>;
+    admission(credentials: Credentials): Promise<Admission>;
+    protected contextOfCall(request: ServerRequest<unknown>): Context;
+    get procedureCount(): number;
+    loadAll(): Promise<void>;
+    getRegistry(): ProcedureRegistry;
+    hasProcedure(path: ProcedurePath): boolean;
+    procedureOf(method: Method): AnyProcedure | undefined;
+    isRepeatableCall(method: Method): boolean;
+    limiters(): readonly KeyedLimiter[];
+    publish<T>(topic: string, data: T): void;
+    closeStorages(): Promise<void>;
+    storageHandles(): StorageHandle[];
+    partitionHandles(): PartitionsHandle[];
+    start(): Promise<void>;
+    stopIntake(): void;
+    drain(deadline: number, signal: AbortSignal): Promise<void>;
+    inFlight(): number;
+    close(): Promise<void>;
+    stop(options?: StopOptions): Promise<void>;
+}
+
+### dist/server/server-engine.d.ts#ServerEngineOptions
+export interface ServerEngineOptions extends ServerOptions {
+    registry?: ProcedureRegistry;
+    autoRegister?: boolean;
+    collections?: Record<string, CollectionStorage<unknown>>;
+    clock?: Clock | undefined;
+    expose?: ((path: ProcedurePath) => boolean) | undefined;
+    exposeTo?: ((principal: Principal | undefined) => ((path: ProcedurePath) => boolean) | undefined) | undefined;
+    strictCalls?: boolean | undefined;
+    maxDepth?: number | undefined;
+    interceptors?: readonly Interceptor[] | undefined;
+    capability?: Capability | ((request: ServerRequest<unknown>) => Capability | undefined) | undefined;
+    clearanceOrder?: ClearanceOrder | undefined;
+    resources?: ((invocation: Invocation) => ResourcesOf) | undefined;
+    admitItem?: AdmitItem | undefined;
+    idempotency?: IdempotencyOptions | false | undefined;
+    token?: string | undefined;
+    trustBaggage?: ((request: ServerRequest<unknown>) => boolean) | undefined;
+    authenticate?: ((request: ServerRequest<unknown>) => Principal | undefined | Promise<Principal | undefined>) | undefined;
+    principalOf?: PrincipalOf | undefined;
+    ambientCredentials?: AmbientCredentials | false | undefined;
+    events?: ServerEvents | undefined;
+    debug?: boolean | ((report: ServerDebugReport) => void) | undefined;
+    limits?: readonly CallLimit[] | undefined;
+    limitStores?: Readonly<Record<string, LimiterStore>> | undefined;
+}
+
+### dist/server/server-engine.d.ts#ServerEvents
+export interface ServerEvents {
+    readonly bus: EventBus;
+    readonly procedure: AnyProcedure;
+    readonly live?: {
+        readonly procedures: readonly AnyProcedure[];
+    } | undefined;
+    end(): void;
+}
+
+### dist/server/server-engine.d.ts#StopOptions
+export interface StopOptions {
+    grace?: Duration | undefined;
+}
+
+### dist/server/server-engine.d.ts#StopParts
+export interface StopParts {
+    stopIntake(): Promise<void> | void;
+    drain(deadline: number, signal: AbortSignal): Promise<void> | void;
+    inFlight(): number;
+    close(): Promise<void> | void;
+}
+
+### dist/server/server-engine.d.ts#StorageConfig
+export interface StorageConfig<T = unknown> {
+    storage: CollectionStorage<T>;
+    name: string;
+}
+
+### dist/server/server-engine.d.ts#StorageHandle
+export interface StorageHandle {
+    readonly name: string;
+    readonly collections: readonly string[];
+    readonly storage: CollectionStorage<unknown>;
+    connect(signal: AbortSignal): Promise<void> | void;
+    close(): Promise<void>;
+}
+
+### dist/server/server-engine.d.ts#UseStorageOptions
+export interface UseStorageOptions {
+    drain?: boolean | undefined;
+    close?: boolean | undefined;
+    grace?: Duration | undefined;
+}
+
+### dist/server/server-engine.d.ts#tokenMatches
+export declare function tokenMatches(expected: string, presented: string | undefined): boolean;
 
 ### dist/server/server.d.ts#Server
 export declare class Server {

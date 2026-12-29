@@ -18,7 +18,8 @@ import { createProcedure } from "../procedures/define.js";
 import { createRegistry } from "../procedures/module.js";
 import type { ProcedureRegistry } from "../procedures/registry.js";
 import type { CollectionStorage } from "../procedures/collection/storage.js";
-import { ProcedureServer, type StopParts } from "./procedure-server.js";
+import { ProcedureServer } from "./procedure-server.js";
+import type { StopParts } from "./server-engine.js";
 import { pathToMethod } from "./method.js";
 import type { ServerRequest, ServerResponse, ServerTransport } from "./types.js";
 

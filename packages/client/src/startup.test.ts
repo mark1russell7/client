@@ -8,6 +8,10 @@
  *
  * The same walk examines the server engine. The engine does not reach the texts of the error codes,
  * so a bundle of the engine does not get them (roadmap O95).
+ *
+ * The engine also does not reach the publisher of the remote events or the collection procedures
+ * (roadmap O121). Two checks keep it so: the walk of the imports, and a bundle of a small server
+ * from the browser entry after esbuild removes the unused code.
  */
 
 import { readFileSync } from "node:fs";
@@ -73,9 +77,48 @@ describe("the start of @procedures/client (O50)", () => {
 });
 
 describe("the server engine (O95)", () => {
-  it.each(["src/server/procedure-server.ts", "src/procedures/interceptors.ts"])("%s does not reach the texts of the error codes", async (entry) => {
+  it.each(["src/server/server-engine.ts", "src/server/procedure-server.ts", "src/procedures/interceptors.ts"])("%s does not reach the texts of the error codes", async (entry) => {
     const { sources } = await staticImports(entry);
     expect([...sources], "the check follows the imports to the known codes").toContain("src/client/errors/known-codes.ts");
     expect([...sources].filter((file) => /client\/errors\/(http-errors|registry)\.ts$/.test(file))).toEqual([]);
+  });
+});
+
+/** This function gives the files with code in the bundle of a small server: the class comes from the browser entry. */
+async function serverBundle(server: "ServerEngine" | "ProcedureServer"): Promise<string[]> {
+  const contents = `import { ${server}, ProcedureRegistry } from "./src/browser.ts";
+export const server = new ${server}({ registry: new ProcedureRegistry(), autoRegister: true });`;
+  const { metafile } = await build({ absWorkingDir: PACKAGE, stdin: { contents, resolveDir: PACKAGE, loader: "ts" }, bundle: true, write: false, metafile: true, platform: "browser", format: "esm", packages: "external", logLevel: "silent" });
+  const [output] = Object.values(metafile.outputs);
+  return Object.entries(output!.inputs).filter(([, { bytesInOutput }]) => bytesInOutput > 0).map(([file]) => file);
+}
+
+/** The modules of the two folders that each call uses: the bus, its types, and the precondition of a call. */
+const EACH_SERVER = new Set(["src/events/bus.ts", "src/events/types.ts", "src/procedures/collection/precondition.ts"]);
+
+/** This function keeps the files of the remote events and of the collection procedures that only some servers use. */
+function optionalParts(files: Iterable<string>): string[] {
+  return [...files].filter((file) => /^src\/(events|procedures\/collection)\//.test(file) && !EACH_SERVER.has(file)).sort();
+}
+
+describe("a server with no remote events (O121)", () => {
+  it("the engine imports no module of the events other than the bus, and no collection procedure", async () => {
+    const { sources } = await staticImports("src/server/server-engine.ts");
+    expect([...sources], "the check follows the imports to the bus").toContain("src/events/bus.ts");
+    expect(optionalParts(sources)).toEqual([]);
+  });
+
+  it("the bundle of a small server from the browser entry has none of them", async () => {
+    const files = await serverBundle("ServerEngine");
+    expect(files, "the bundle has the engine").toContain("src/server/server-engine.ts");
+    expect(files, "the bundle has the bus").toContain("src/events/bus.ts");
+    expect(optionalParts(files)).toEqual([]);
+  });
+
+  it("the same checks find them in ProcedureServer, which takes the options of a publisher", async () => {
+    const expected = ["publisher", "live-state", "remote", "recheck", "rows"].map((name) => `src/events/${name}.ts`);
+    const { sources } = await staticImports("src/server/procedure-server.ts");
+    expect(optionalParts(sources)).toEqual(expect.arrayContaining(expected));
+    expect(optionalParts(await serverBundle("ProcedureServer"))).toEqual(expect.arrayContaining(expected));
   });
 });
