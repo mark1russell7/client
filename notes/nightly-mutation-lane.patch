@@ -1,7 +1,16 @@
 diff --git a/.github/workflows/nightly.yml b/.github/workflows/nightly.yml
-index 0fabe1e34..b6b21187f 100644
+index 0fabe1e34..967a413ed 100644
 --- a/.github/workflows/nightly.yml
 +++ b/.github/workflows/nightly.yml
+@@ -18,7 +18,7 @@ on:
+         required: false
+         default: "[1]"
+       selections:
+-        description: "The selections of the job lane, for example compiler.wraps shell (empty: each selection of mutation.json)"
++        description: "The selections of the job lane, for example cli-kit shell.all.1 (empty: each selection of mutation.json)"
+         required: false
+         default: ""
+ 
 @@ -67,19 +67,17 @@ jobs:
            path: packages/client/reports/mutation
            retention-days: 30
@@ -29,7 +38,7 @@ index 0fabe1e34..b6b21187f 100644
 +  # Each part takes 20 minutes or less by the cost maps of mutation-costs.json. New cost maps come
 +  # from the reports of a night: `node scripts/mutation-nights.ts clock`. The run stops a part
 +  # after 110 minutes. scripts/mutation-lane.test.ts holds these rules on each pull request.
-+  # The estimate of the whole lane is 18 hours, so the jobs after it start in the evening.
++  # The estimate of the whole lane is 19 hours, so the jobs after it start late in the day.
    # The tests of these packages import the build of other packages of this repository. Thus the
    # input build builds each package and the packages that it imports before Stryker starts.
    lane:

@@ -25,7 +25,7 @@
     "check:release-plan": "node --test scripts/release-plan.test.ts scripts/one-copy.test.ts && node scripts/release-plan.ts --check",
     "check:live-tests": "node --test scripts/live-server-tests.test.ts",
     "check:programs": "node --test scripts/programs.test.ts",
-    "check:mutation-lane": "node --test scripts/mutation-lane.test.ts",
+    "check:mutation-lane": "node --test scripts/mutation-lane.test.ts scripts/mutation-nights.test.ts",
     "check:gate-records": "node --test scripts/gate-records.test.ts",
     "check:conventions": "node --test scripts/break-mark.test.ts && conventions check",
     "release-train:update": "node scripts/release-train-update.ts",
