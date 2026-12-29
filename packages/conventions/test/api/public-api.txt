@@ -1,0 +1,47 @@
+# The public API of @procedures/conventions
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+conventionsManifest: .:conventionsManifest#manifest
+conventionsModule: .#conventionsModule
+conventionsPermissionsManifest: .:conventionsPermissionsManifest#manifest
+conventionsWorkspaceManifest: .:conventionsWorkspaceManifest#manifest
+registerConventionsProcedures: .#registerConventionsProcedures
+
+## ./module (dist/module.d.ts): names
+
+conventionsManifest: .:conventionsManifest#manifest
+conventionsModule: .#conventionsModule
+conventionsPermissionsManifest: .:conventionsPermissionsManifest#manifest
+conventionsWorkspaceManifest: .:conventionsWorkspaceManifest#manifest
+default: .#conventionsModule
+registerConventionsProcedures: .#registerConventionsProcedures
+
+## ./register (dist/register.d.ts): names
+
+conventionsManifest: .:conventionsManifest#manifest
+conventionsModule: .#conventionsModule
+conventionsPermissionsManifest: .:conventionsPermissionsManifest#manifest
+conventionsWorkspaceManifest: .:conventionsWorkspaceManifest#manifest
+registerConventionsProcedures: .#registerConventionsProcedures
+
+## Declarations
+
+### .#conventionsModule
+export declare const conventionsModule: ProcedureModule;
+
+### .#registerConventionsProcedures
+export declare function registerConventionsProcedures(registry?: ProcedureRegistry): void;
+
+### .:conventionsManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:conventionsPermissionsManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:conventionsWorkspaceManifest#manifest
+export declare const manifest: ExportsManifest;

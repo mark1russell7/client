@@ -1,10 +1,10 @@
-// The manifest of polite-crawler 0.7.14, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of polite-crawler 0.8.8, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "polite-crawler",
-  "version": "0.7.14",
+  "version": "0.8.8",
   "entry": "./api",
   "namespace": [
     "crawler",
@@ -540,7 +540,7 @@ export const manifest: ExportsManifest = {
         "api",
         "isApiError"
       ],
-      "description": "This function tells if a value is an error of `polite-crawler/api`: an `ApiError`, or a `QuotaError`, which extends it. The error can come from this copy of the package or from another copy, of this version or of an earlier one. `instanceof` is false across two copies, so the function also accepts an `Error` with one of their names. Thus it also accepts an error of a different library with one of these names. Use it on the errors of a call through `polite-crawler/api`.",
+      "description": "This function tells if a value is an error of `polite-crawler/api`: an `ApiError`, or a `QuotaError` or a `BodyLimitError`, which extend it. The error can come from this copy of the package or from another copy, of this version or of an earlier one. `instanceof` is false across two copies, so the function also accepts an `Error` with one of their names. Thus it also accepts an error of a different library with one of these names. Use it on the errors of a call through `polite-crawler/api`.",
       "params": [
         "value"
       ],
@@ -1016,6 +1016,11 @@ export const manifest: ExportsManifest = {
   ],
   "exempt": [
     {
+      "name": "checkLink",
+      "reason": "input-not-json",
+      "detail": "pace.scheduler: an object with the method run"
+    },
+    {
       "name": "fetchTransport",
       "reason": "output-not-json",
       "detail": "the function that it gives: signal: AbortSignal"
@@ -1104,9 +1109,10 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [
       "ApiError",
+      "BodyLimitError",
       "QuotaError"
     ],
-    "values": 8,
-    "types": 55
+    "values": 10,
+    "types": 59
   }
 };

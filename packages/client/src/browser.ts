@@ -87,7 +87,10 @@ export type { ServerOptions, ServerErrorContext } from "./server/server.js";
 // The error policy of a server: what an error tells the caller (roadmap CLI-80)
 export type { ServerErrorPolicy, ExposedError, ErrorCall } from "./server/error-policy.js";
 export { exposeError, lastResortError, HIDDEN_ERROR_MESSAGE, DEFAULT_KEPT_METADATA } from "./server/error-policy.js";
-export { ProcedureServer, createProcedureServer, tokenMatches } from "./server/procedure-server.js";
+export { ProcedureServer, createProcedureServer } from "./server/procedure-server.js";
+// The engine of the server, for a bundle with no remote events and no collection procedures
+export { ServerEngine, tokenMatches } from "./server/server-engine.js";
+export type { ServerEngineOptions, ServerEvents } from "./server/server-engine.js";
 // The logger port of the server side, in the shape of the Logger of the runner (CLI-87)
 export { CONSOLE_LOGGER, writeLog } from "./logger.js";
 export { DIAGNOSTIC_SCOPE, LOG_ATTRIBUTE_PREFIX, logAttributes } from "./diagnostics.js";
@@ -104,9 +107,10 @@ export type { RequestCredentialsOptions } from "./server/request-auth.js";
 // The procedures of a host: host.health, host.info, host.metrics (roadmap R19)
 export { hostProcedures } from "./server/host-procedures.js";
 export type { HostSource } from "./server/host-procedures.js";
-export type { ProcedureServerOptions, RegisterProcedureOptions, StorageConfig, StopOptions, UseStorageOptions } from "./server/procedure-server.js";
+export type { ProcedureServerOptions } from "./server/procedure-server.js";
+export type { RegisterProcedureOptions, StorageConfig, StopOptions, UseStorageOptions } from "./server/server-engine.js";
 // The stop parts of the server and its storages as dependencies, in the shape of the runner (CLI-5)
-export type { PartitionsHandle, StopParts, StorageHandle } from "./server/procedure-server.js";
+export type { PartitionsHandle, StopParts, StorageHandle } from "./server/server-engine.js";
 // The limits of the calls: keyed limiters of @mark1russell7/service/limiter in the admission path (CLI-40)
 export type { CallLimit, CallLimitCovers, CallLimitKey, CallLimitKeyPart, LimitedCall } from "./server/limits.js";
 export {

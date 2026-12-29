@@ -1,0 +1,109 @@
+# The public API of @procedures/ps
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+MAX_PIDS: .#MAX_PIDS
+PS: .#PS
+PS_COLUMNS: .#PS_COLUMNS
+PsColumns: .#PsColumns
+PsListOutput: .#PsListOutput
+PsOutputError: .#PsOutputError
+PsProceduresOptions: .#PsProceduresOptions
+PsProcess: .#PsProcess
+createPsModule: .#createPsModule
+createPsProcedures: .#createPsProcedures
+elapsedSeconds: .#elapsedSeconds
+parsePsColumns: .#parsePsColumns
+parsePsCommands: .#parsePsCommands
+psArgs: .#psArgs
+psModule: .#psModule
+psProcedures: .#psProcedures
+registerPsProcedures: .#registerPsProcedures
+
+## ./module (dist/module.d.ts): names
+
+createPsModule: .#createPsModule
+default: .#psModule
+psModule: .#psModule
+registerPsProcedures: .#registerPsProcedures
+
+## ./register (dist/register.d.ts): names
+
+createPsModule: .#createPsModule
+psModule: .#psModule
+registerPsProcedures: .#registerPsProcedures
+
+## Declarations
+
+### .#MAX_PIDS
+export declare const MAX_PIDS = 1000;
+
+### .#PS
+export declare const PS: ProgramSpec;
+
+### .#PS_COLUMNS
+export declare const PS_COLUMNS: readonly string[];
+
+### .#PsColumns
+export interface PsColumns {
+    pid: number;
+    ppid: number;
+    pgid: number;
+    uid: number;
+    state: string;
+    rssBytes: number;
+    elapsedSeconds: number;
+    name: string;
+}
+
+### .#PsListOutput
+export interface PsListOutput {
+    processes: PsProcess[];
+}
+
+### .#PsOutputError
+export declare class PsOutputError extends Error {
+    readonly code: "PS_OUTPUT";
+    readonly name: string;
+}
+
+### .#PsProceduresOptions
+export interface PsProceduresOptions extends FindProgramOptions {
+    readonly executable?: string | undefined;
+}
+
+### .#PsProcess
+export interface PsProcess extends PsColumns {
+    commandLine?: string;
+}
+
+### .#createPsModule
+export declare function createPsModule(options?: PsProceduresOptions): ProcedureModule;
+
+### .#createPsProcedures
+export declare function createPsProcedures(options?: PsProceduresOptions): AnyProcedure[];
+
+### .#elapsedSeconds
+export declare function elapsedSeconds(text: string): number | undefined;
+
+### .#parsePsColumns
+export declare function parsePsColumns(stdout: string): PsColumns[];
+
+### .#parsePsCommands
+export declare function parsePsCommands(stdout: string): Map<number, string>;
+
+### .#psArgs
+export declare function psArgs(columns: readonly string[], pids?: readonly number[]): string[];
+
+### .#psModule
+export declare const psModule: ProcedureModule;
+
+### .#psProcedures
+export declare const psProcedures: AnyProcedure[];
+
+### .#registerPsProcedures
+export declare const registerPsProcedures: PackageDefinition["register"];

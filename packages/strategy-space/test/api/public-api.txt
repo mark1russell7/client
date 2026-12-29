@@ -1,0 +1,35 @@
+# The public API of @procedures/strategy-space
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+registerStrategySpaceProcedures: .#registerStrategySpaceProcedures
+strategySpaceManifest: .:strategySpaceManifest#manifest
+strategySpaceModule: .#strategySpaceModule
+
+## ./module (dist/module.d.ts): names
+
+default: .#strategySpaceModule
+registerStrategySpaceProcedures: .#registerStrategySpaceProcedures
+strategySpaceManifest: .:strategySpaceManifest#manifest
+strategySpaceModule: .#strategySpaceModule
+
+## ./register (dist/register.d.ts): names
+
+registerStrategySpaceProcedures: .#registerStrategySpaceProcedures
+strategySpaceManifest: .:strategySpaceManifest#manifest
+strategySpaceModule: .#strategySpaceModule
+
+## Declarations
+
+### .#registerStrategySpaceProcedures
+export declare function registerStrategySpaceProcedures(registry?: ProcedureRegistry): void;
+
+### .#strategySpaceModule
+export declare const strategySpaceModule: ProcedureModule;
+
+### .:strategySpaceManifest#manifest
+export declare const manifest: ExportsManifest;

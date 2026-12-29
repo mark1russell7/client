@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/service 0.15.2, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/service 0.15.7, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/service",
-  "version": "0.15.2",
+  "version": "0.15.7",
   "entry": "./liveness",
   "namespace": [
     "service",
@@ -315,6 +315,54 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "roundLine",
+      "path": [
+        "service",
+        "liveness",
+        "roundLine"
+      ],
+      "description": "This function gives the line of a round that passed its limit.",
+      "params": [
+        "name",
+        "startedAt",
+        "limitMs",
+        "pid"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "x-procedures-codec": "date"
+          },
+          "limitMs": {
+            "type": "number"
+          },
+          "pid": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "startedAt",
+          "limitMs",
+          "pid"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "startLine",
       "path": [
         "service",
@@ -422,11 +470,16 @@ export const manifest: ExportsManifest = {
       "name": "startProbe",
       "reason": "function-parameter",
       "detail": "parts.log: (line: string) => void"
+    },
+    {
+      "name": "watchRounds",
+      "reason": "output-not-json",
+      "detail": "round: <T>(work: () => T | PromiseLike<T>) => Promise<T>"
     }
   ],
   "others": {
     "classes": [],
-    "values": 3,
-    "types": 9
+    "values": 4,
+    "types": 11
   }
 };

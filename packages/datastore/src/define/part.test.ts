@@ -75,6 +75,22 @@ describe("readablePart", () => {
     expect(recordsIn(readablePart(broken, all), "keys")).toEqual([first]);
   });
 
+  it("removes a view that reads a hidden column in a query of its sets", () => {
+    const table = (order: number, own: string, more: object = {}) => ({ id: own, name: own, stored: `s_${own}`, order, ...more });
+    const [notes, old, view] = ["tbl-notes", "tbl-old", "tbl-view"];
+    const column = (name: string, owner: string) => ({ id: name, table: owner, name, stored: `s_${name}`, type: "text", order: 1 });
+    const rows = (from: string, one: string) => ({ from: { table: from }, select: [{ column: `${from}.${one}`, as: "text" }] });
+    const catalog = {
+      workspace: "one",
+      tables: [table(1, notes), table(2, old), table(3, view, { kind: "view", query: { format: "query/1", ...rows(notes, "col-a"), sets: [{ op: "union", query: rows(old, "col-b") }] } })],
+      columns: [column("col-a", notes), column("col-b", old)],
+      links: [],
+    } as unknown as Catalog;
+    const tablesOf = (reads: CatalogReads): string[] => readablePart(catalog, reads).tables.map((one) => one.id);
+    expect(tablesOf(all)).toEqual([notes, old, view]);
+    expect(tablesOf(hides("col-b"))).toEqual([notes, old]);
+  });
+
   it("gives a correct catalog of live records that names no hidden record, for each catalog and each reader", () => {
     let views = 0;
     fc.assert(

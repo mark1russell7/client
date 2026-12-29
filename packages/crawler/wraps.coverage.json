@@ -6,7 +6,7 @@
   },
   "polite-crawler/api": {
     "procedures": 14,
-    "functions": 31,
+    "functions": 32,
     "undescribed": 0
   },
   "polite-crawler/classify": {

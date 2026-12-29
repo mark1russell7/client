@@ -27,7 +27,10 @@ const measure = (config: { readonly stages: Readonly<Record<string, { readonly o
   return { breaks: option === "none" ? ["fast"] : [], values: { cost: COST[option] ?? 0, time: TIME[option] ?? 0 } };
 };
 
-/** A manifest with one pure procedure, `fixture.measure`. A sub-program of a sweep calls it. */
+/** The cell of a halving of the fixture: a pure function of the candidate and the input. A shorter id has a smaller loss. */
+const lossOf = (id: string, input: number): home.HalvingCell => ({ loss: id.length + input / 10, hash: `${id}-${input}` });
+
+/** A manifest with two pure procedures. A sub-program of a sweep calls `fixture.measure`, and one of a halving calls `fixture.cell`. */
 const fixtureManifest: ExportsManifest = {
   format: "procedures-exports/1",
   package: "fixture",
@@ -48,12 +51,20 @@ const fixtureManifest: ExportsManifest = {
       },
       effects: { reads: [], writes: [] },
     },
+    {
+      name: "cell",
+      path: ["fixture", "cell"],
+      params: ["id", "input"],
+      input: { type: "object", properties: { id: { type: "string" }, input: { type: "number" } }, required: ["id", "input"], additionalProperties: false },
+      output: { type: "object", properties: { loss: { type: "number" }, hash: { type: "string" } }, required: ["loss", "hash"] },
+      effects: { reads: [], writes: [] },
+    },
   ],
   exempt: [],
   others: { classes: [], values: 0, types: 0 },
 };
 
-const registry = createRegistry(strategySearchModule, exportsModule(fixtureManifest, { measure }, { name: "fixture" }));
+const registry = createRegistry(strategySearchModule, exportsModule(fixtureManifest, { measure, cell: lossOf }, { name: "fixture" }));
 const call = async <T>(name: string, input: unknown): Promise<T> =>
   (await outputValue(await invokePath(["strategy", "search", name], input, { registry }), ["strategy", "search", name])) as T;
 
@@ -110,6 +121,44 @@ describe("the generated procedures of @mark1russell7/strategy-search", () => {
     expect(front.map((entry) => entry.config.stages["order"]?.option).sort()).toEqual(["asc", "desc"]);
   });
 
+  it("grows a tree of attempts, with the value of the home at each step", async () => {
+    const choice = { strategy: "asc", seed: 7 };
+    const started = home.startAttempt([], choice);
+    expect(await call("startAttempt", { attempts: [], choice })).toEqual(started);
+    const first = started[0]!.id;
+    const result = { state: "s1", values: { cost: 1 } };
+    const ended = home.endAttempt(started, first, result);
+    expect(await call("endAttempt", { attempts: started, id: first, result })).toEqual(ended);
+    const forked = home.forkAttempt(ended, first, { strategy: "desc" });
+    expect(await call("forkAttempt", { attempts: ended, parent: first, choice: { strategy: "desc" } })).toEqual(forked);
+    const last = forked[1]!.id;
+    expect((await call<home.Attempt[]>("attemptPath", { attempts: forked, id: last })).map(({ id }) => id)).toEqual([first, last]);
+    expect((await call<home.Attempt[]>("attemptLeaves", { attempts: forked })).map(({ id }) => id)).toEqual([last]);
+    expect(await call("attemptProblems", { attempts: forked })).toEqual([]);
+    // A fork before its parent is a problem
+    const turned = [...forked].reverse();
+    expect(home.attemptProblems(turned)).not.toEqual([]);
+    expect(await call("attemptProblems", { attempts: turned })).toEqual(home.attemptProblems(turned));
+    // An open attempt has no last state to continue from
+    await expect(call("forkAttempt", { attempts: started, parent: first, choice })).rejects.toThrow();
+  });
+
+  it("plans the rungs of a halving and ranks its cells, with the values of the home", async () => {
+    const schedule = { rungs: [1, 2, 4], eta: 2, keep: 1 };
+    expect(await call("halvingProblems", { arg0: schedule, inputs: 4 })).toEqual([]);
+    expect(await call("halvingProblems", { arg0: schedule, inputs: 3 })).toEqual(home.halvingProblems(schedule, 3));
+    expect(home.halvingProblems(schedule, 3)).not.toEqual([]);
+    expect(await call("liveCounts", { n: 8, arg1: schedule })).toEqual(home.liveCounts(8, schedule));
+    expect(await call("survivalBound", { n: 8, schedule, gap: 3 })).toBe(home.survivalBound(8, schedule, 3));
+    const rows = [{ id: "a", cells: [{ loss: 2, hash: "x" }] }, { id: "b", cells: [{ loss: 1, hash: "y" }] }, { id: "c", cells: [{ loss: 1, hash: "y" }] }];
+    expect(await call("rankCells", { rows })).toEqual(home.rankCells(rows));
+    // Each cell is a sub-program that gets the id of the candidate and the index of the input
+    const cell = { $proc: ["fixture", "cell"], input: { id: { $ref: "id" }, input: { $ref: "input" } }, $when: "$never" };
+    const run = await call<home.HalvingRun>("halve", { arg0: { ids: ["aaa", "b", "cc"], cell, schedule } });
+    expect(run).toEqual(home.halve({ ids: ["aaa", "b", "cc"], cell: lossOf, schedule }));
+    expect(run.live.map(({ id }) => id)).toEqual(["b"]);
+  });
+
   it("refuses an input that is not in the schema", async () => {
     await expect(call("dominates", { a: [1], b: ["2"], goals: ["min"] })).rejects.toThrow();
     await expect(call("paretoRanks", { points: [[1]], goals: ["least"] })).rejects.toThrow();
@@ -119,7 +168,30 @@ describe("the generated procedures of @mark1russell7/strategy-search", () => {
   it("has a procedure with no effect for each function of the home, and no exemption", () => {
     const names = strategySearchManifest.procedures.map((procedure) => procedure.name).sort();
     expect(names).toEqual(
-      ["crowdingDistances", "dominates", "evolve", "evolveProblems", "frontOf", "greedy", "greedyProblems", "isRead", "objectiveProblems", "paretoRanks", "sweep"].sort(),
+      [
+        "attemptLeaves",
+        "attemptPath",
+        "attemptProblems",
+        "crowdingDistances",
+        "dominates",
+        "endAttempt",
+        "evolve",
+        "evolveProblems",
+        "forkAttempt",
+        "frontOf",
+        "greedy",
+        "greedyProblems",
+        "halve",
+        "halvingProblems",
+        "isRead",
+        "liveCounts",
+        "objectiveProblems",
+        "paretoRanks",
+        "rankCells",
+        "startAttempt",
+        "survivalBound",
+        "sweep",
+      ],
     );
     for (const procedure of strategySearchManifest.procedures) expect(procedure.effects).toEqual({ reads: [], writes: [] });
     expect(strategySearchManifest.exempt).toEqual([]);

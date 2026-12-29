@@ -387,9 +387,12 @@ Server: .#Server
 type ServerAddress: .#ServerAddress
 type ServerContext: .#ServerContext
 type ServerDebugReport: .#ServerDebugReport
+ServerEngine: .#ServerEngine
+type ServerEngineOptions: .#ServerEngineOptions
 ServerError: .#ServerError
 type ServerErrorContext: .#ServerErrorContext
 type ServerErrorPolicy: .#ServerErrorPolicy
+type ServerEvents: .#ServerEvents
 type ServerHandler: .#ServerHandler
 type ServerMiddleware: .#ServerMiddleware
 type ServerOptions: .#ServerOptions
@@ -1161,9 +1164,12 @@ Server: .#Server
 type ServerAddress: .#ServerAddress
 type ServerContext: .#ServerContext
 type ServerDebugReport: .#ServerDebugReport
+ServerEngine: .#ServerEngine
+type ServerEngineOptions: .#ServerEngineOptions
 ServerError: .#ServerError
 type ServerErrorContext: .#ServerErrorContext
 type ServerErrorPolicy: .#ServerErrorPolicy
+type ServerEvents: .#ServerEvents
 type ServerHandler: .#ServerHandler
 type ServerMiddleware: .#ServerMiddleware
 type ServerOptions: .#ServerOptions
@@ -2319,8 +2325,11 @@ STREAM_METADATA_KEY: .#STREAM_METADATA_KEY
 Server: .#Server
 type ServerContext: .#ServerContext
 type ServerDebugReport: .#ServerDebugReport
+ServerEngine: .#ServerEngine
+type ServerEngineOptions: .#ServerEngineOptions
 ServerError: .#ServerError
 type ServerErrorPolicy: .#ServerErrorPolicy
+type ServerEvents: .#ServerEvents
 type ServerHandler: .#ServerHandler
 type ServerMiddleware: .#ServerMiddleware
 type ServerOptions: .#ServerOptions
@@ -4623,77 +4632,15 @@ export interface ProcedureSearchOutput {
 }
 
 ### .#ProcedureServer
-export declare class ProcedureServer extends Server implements RepositoryProvider, StopParts {
+export declare class ProcedureServer extends ServerEngine {
     readonly publisher: EventPublisher | undefined;
-    readonly ambientCredentials: AmbientCredentials | undefined;
     constructor(options?: ProcedureServerOptions);
-    getStorage<T>(collection: string): CollectionStorage<T>;
-    hasCollection(collection: string): boolean;
-    getPartitionStorage<T>(collection: string, partition: string): CollectionStorage<T>;
-    hasPartitions(collection: string): boolean;
-    resolvePartition(collection: string, ctx: ProcedureContext, requested: string | undefined): string | undefined | null | Promise<string | undefined | null>;
-    usePartitions<T>(name: string, partitions: CollectionPartitions<T>): this;
-    useStorage<T>(name: string, storage: CollectionStorage<T>): this;
-    useStorage<T>(name: string, storage: CollectionStorage<T>, options: UseStorageOptions): Promise<this>;
-    useStorages(storages: Record<string, CollectionStorage<unknown>>): this;
-    getCollectionNames(): string[];
-    registerProcedure(procedure: AnyProcedure, options?: RegisterProcedureOptions): void;
-    registerProcedures(procedures: AnyProcedure[], options?: RegisterProcedureOptions): void;
-    registerModule(module: ProcedureModule, options?: RegisterProcedureOptions): void;
-    registerFromRegistry(): void;
-    protected findHandler(method: Method, request?: ServerRequest<unknown>): ServerHandler | null;
-    protected findLateHandler(method: Method, request: ServerRequest<unknown>): Promise<ServerHandler | null> | null;
-    get callsInFlight(): number;
-    get stopping(): boolean;
-    admits(credentials: Credentials): Promise<boolean>;
-    identify(credentials: Credentials): Promise<Principal | undefined>;
-    admission(credentials: Credentials): Promise<Admission>;
-    protected contextOfCall(request: ServerRequest<unknown>): Context;
     registerCollectionProcedures(collectionName: string, options?: CollectionProceduresOptions): void;
-    get procedureCount(): number;
-    loadAll(): Promise<void>;
-    getRegistry(): ProcedureRegistry;
-    hasProcedure(path: ProcedurePath): boolean;
-    procedureOf(method: Method): AnyProcedure | undefined;
-    isRepeatableCall(method: Method): boolean;
-    limiters(): readonly KeyedLimiter[];
-    publish<T>(topic: string, data: T): void;
-    closeStorages(): Promise<void>;
-    storageHandles(): StorageHandle[];
-    partitionHandles(): PartitionsHandle[];
-    start(): Promise<void>;
-    stopIntake(): void;
-    drain(deadline: number, signal: AbortSignal): Promise<void>;
-    inFlight(): number;
-    close(): Promise<void>;
-    stop(options?: StopOptions): Promise<void>;
 }
 
 ### .#ProcedureServerOptions
-export interface ProcedureServerOptions extends ServerOptions {
-    registry?: ProcedureRegistry;
-    autoRegister?: boolean;
-    collections?: Record<string, CollectionStorage<unknown>>;
-    clock?: Clock | undefined;
-    expose?: ((path: ProcedurePath) => boolean) | undefined;
-    exposeTo?: ((principal: Principal | undefined) => ((path: ProcedurePath) => boolean) | undefined) | undefined;
-    strictCalls?: boolean | undefined;
-    maxDepth?: number | undefined;
-    interceptors?: readonly Interceptor[] | undefined;
-    capability?: Capability | ((request: ServerRequest<unknown>) => Capability | undefined) | undefined;
-    clearanceOrder?: ClearanceOrder | undefined;
-    resources?: ((invocation: Invocation) => ResourcesOf) | undefined;
-    admitItem?: AdmitItem | undefined;
-    idempotency?: IdempotencyOptions | false | undefined;
-    token?: string | undefined;
-    trustBaggage?: ((request: ServerRequest<unknown>) => boolean) | undefined;
-    authenticate?: ((request: ServerRequest<unknown>) => Principal | undefined | Promise<Principal | undefined>) | undefined;
-    principalOf?: PrincipalOf | undefined;
-    ambientCredentials?: AmbientCredentials | false | undefined;
+export interface ProcedureServerOptions extends Omit<ServerEngineOptions, "events"> {
     events?: EventPublisherOptions | EventPublisher | undefined;
-    debug?: boolean | ((report: ServerDebugReport) => void) | undefined;
-    limits?: readonly CallLimit[] | undefined;
-    limitStores?: Readonly<Record<string, LimiterStore>> | undefined;
 }
 
 ### .#ProcedureStub
@@ -5096,6 +5043,79 @@ export interface ServerDebugReport {
     readonly detail?: Readonly<Record<string, unknown>> | undefined;
 }
 
+### .#ServerEngine
+export declare class ServerEngine extends Server implements RepositoryProvider, StopParts {
+    readonly publisher: ServerEvents | undefined;
+    readonly ambientCredentials: AmbientCredentials | undefined;
+    constructor(options?: ServerEngineOptions);
+    getStorage<T>(collection: string): CollectionStorage<T>;
+    hasCollection(collection: string): boolean;
+    getPartitionStorage<T>(collection: string, partition: string): CollectionStorage<T>;
+    hasPartitions(collection: string): boolean;
+    resolvePartition(collection: string, ctx: ProcedureContext, requested: string | undefined): string | undefined | null | Promise<string | undefined | null>;
+    usePartitions<T>(name: string, partitions: CollectionPartitions<T>): this;
+    useStorage<T>(name: string, storage: CollectionStorage<T>): this;
+    useStorage<T>(name: string, storage: CollectionStorage<T>, options: UseStorageOptions): Promise<this>;
+    useStorages(storages: Record<string, CollectionStorage<unknown>>): this;
+    getCollectionNames(): string[];
+    registerProcedure(procedure: AnyProcedure, options?: RegisterProcedureOptions): void;
+    registerProcedures(procedures: AnyProcedure[], options?: RegisterProcedureOptions): void;
+    registerModule(module: ProcedureModule, options?: RegisterProcedureOptions): void;
+    registerFromRegistry(): void;
+    protected findHandler(method: Method, request?: ServerRequest<unknown>): ServerHandler | null;
+    protected findLateHandler(method: Method, request: ServerRequest<unknown>): Promise<ServerHandler | null> | null;
+    get callsInFlight(): number;
+    get stopping(): boolean;
+    admits(credentials: Credentials): Promise<boolean>;
+    identify(credentials: Credentials): Promise<Principal | undefined>;
+    admission(credentials: Credentials): Promise<Admission>;
+    protected contextOfCall(request: ServerRequest<unknown>): Context;
+    get procedureCount(): number;
+    loadAll(): Promise<void>;
+    getRegistry(): ProcedureRegistry;
+    hasProcedure(path: ProcedurePath): boolean;
+    procedureOf(method: Method): AnyProcedure | undefined;
+    isRepeatableCall(method: Method): boolean;
+    limiters(): readonly KeyedLimiter[];
+    publish<T>(topic: string, data: T): void;
+    closeStorages(): Promise<void>;
+    storageHandles(): StorageHandle[];
+    partitionHandles(): PartitionsHandle[];
+    start(): Promise<void>;
+    stopIntake(): void;
+    drain(deadline: number, signal: AbortSignal): Promise<void>;
+    inFlight(): number;
+    close(): Promise<void>;
+    stop(options?: StopOptions): Promise<void>;
+}
+
+### .#ServerEngineOptions
+export interface ServerEngineOptions extends ServerOptions {
+    registry?: ProcedureRegistry;
+    autoRegister?: boolean;
+    collections?: Record<string, CollectionStorage<unknown>>;
+    clock?: Clock | undefined;
+    expose?: ((path: ProcedurePath) => boolean) | undefined;
+    exposeTo?: ((principal: Principal | undefined) => ((path: ProcedurePath) => boolean) | undefined) | undefined;
+    strictCalls?: boolean | undefined;
+    maxDepth?: number | undefined;
+    interceptors?: readonly Interceptor[] | undefined;
+    capability?: Capability | ((request: ServerRequest<unknown>) => Capability | undefined) | undefined;
+    clearanceOrder?: ClearanceOrder | undefined;
+    resources?: ((invocation: Invocation) => ResourcesOf) | undefined;
+    admitItem?: AdmitItem | undefined;
+    idempotency?: IdempotencyOptions | false | undefined;
+    token?: string | undefined;
+    trustBaggage?: ((request: ServerRequest<unknown>) => boolean) | undefined;
+    authenticate?: ((request: ServerRequest<unknown>) => Principal | undefined | Promise<Principal | undefined>) | undefined;
+    principalOf?: PrincipalOf | undefined;
+    ambientCredentials?: AmbientCredentials | false | undefined;
+    events?: ServerEvents | undefined;
+    debug?: boolean | ((report: ServerDebugReport) => void) | undefined;
+    limits?: readonly CallLimit[] | undefined;
+    limitStores?: Readonly<Record<string, LimiterStore>> | undefined;
+}
+
 ### .#ServerError
 export declare class ServerError extends Error {
     readonly code: string;
@@ -5114,6 +5134,16 @@ export interface ServerErrorPolicy {
     readonly codes?: readonly string[] | undefined;
     readonly keepMetadata?: readonly string[] | undefined;
     readonly map?: ((error: unknown, call: ErrorCall) => ExposedError | undefined) | undefined;
+}
+
+### .#ServerEvents
+export interface ServerEvents {
+    readonly bus: EventBus;
+    readonly procedure: AnyProcedure;
+    readonly live?: {
+        readonly procedures: readonly AnyProcedure[];
+    } | undefined;
+    end(): void;
 }
 
 ### .#ServerHandler

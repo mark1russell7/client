@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/netdiag",
   "version": "0.77.0",
-  "private": true,
   "description": "The functions of @mark1russell7/netdiag as procedures, made from its types: the cause of a network fault from typed facts, the next probe, the scope of a probe, and a visit of a target that you name, as typed calls, MCP tools and CLI commands.",
   "keywords": [
     "network",
@@ -76,9 +75,9 @@
     "@mark1russell7/algebra": "^0.9.18",
     "@mark1russell7/netdiag": "^0.13.7",
     "@opentelemetry/api": "^1.9.0",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

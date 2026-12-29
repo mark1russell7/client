@@ -1,0 +1,53 @@
+# The public API of @procedures/coeval
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+coevalLayersManifest: .:coevalLayersManifest#manifest
+coevalManifest: .:coevalManifest#manifest
+coevalModule: .#coevalModule
+coevalQueryManifest: .:coevalQueryManifest#manifest
+coevalVersionsManifest: .:coevalVersionsManifest#manifest
+registerCoevalProcedures: .#registerCoevalProcedures
+
+## ./module (dist/module.d.ts): names
+
+coevalLayersManifest: .:coevalLayersManifest#manifest
+coevalManifest: .:coevalManifest#manifest
+coevalModule: .#coevalModule
+coevalQueryManifest: .:coevalQueryManifest#manifest
+coevalVersionsManifest: .:coevalVersionsManifest#manifest
+default: .#coevalModule
+registerCoevalProcedures: .#registerCoevalProcedures
+
+## ./register (dist/register.d.ts): names
+
+coevalLayersManifest: .:coevalLayersManifest#manifest
+coevalManifest: .:coevalManifest#manifest
+coevalModule: .#coevalModule
+coevalQueryManifest: .:coevalQueryManifest#manifest
+coevalVersionsManifest: .:coevalVersionsManifest#manifest
+registerCoevalProcedures: .#registerCoevalProcedures
+
+## Declarations
+
+### .#coevalModule
+export declare const coevalModule: ProcedureModule;
+
+### .#registerCoevalProcedures
+export declare function registerCoevalProcedures(registry?: ProcedureRegistry): void;
+
+### .:coevalLayersManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:coevalManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:coevalQueryManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:coevalVersionsManifest#manifest
+export declare const manifest: ExportsManifest;

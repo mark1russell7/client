@@ -1,0 +1,65 @@
+# The public API of @procedures/bench
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+benchBandwidthManifest: .:benchBandwidthManifest#manifest
+benchCodeStampManifest: .:benchCodeStampManifest#manifest
+benchComputeManifest: .:benchComputeManifest#manifest
+benchFreshManifest: .:benchFreshManifest#manifest
+benchManifest: .:benchManifest#manifest
+benchModule: .#benchModule
+benchStampGateManifest: .:benchStampGateManifest#manifest
+registerBenchProcedures: .#registerBenchProcedures
+
+## ./module (dist/module.d.ts): names
+
+benchBandwidthManifest: .:benchBandwidthManifest#manifest
+benchCodeStampManifest: .:benchCodeStampManifest#manifest
+benchComputeManifest: .:benchComputeManifest#manifest
+benchFreshManifest: .:benchFreshManifest#manifest
+benchManifest: .:benchManifest#manifest
+benchModule: .#benchModule
+benchStampGateManifest: .:benchStampGateManifest#manifest
+default: .#benchModule
+registerBenchProcedures: .#registerBenchProcedures
+
+## ./register (dist/register.d.ts): names
+
+benchBandwidthManifest: .:benchBandwidthManifest#manifest
+benchCodeStampManifest: .:benchCodeStampManifest#manifest
+benchComputeManifest: .:benchComputeManifest#manifest
+benchFreshManifest: .:benchFreshManifest#manifest
+benchManifest: .:benchManifest#manifest
+benchModule: .#benchModule
+benchStampGateManifest: .:benchStampGateManifest#manifest
+registerBenchProcedures: .#registerBenchProcedures
+
+## Declarations
+
+### .#benchModule
+export declare const benchModule: ProcedureModule;
+
+### .#registerBenchProcedures
+export declare function registerBenchProcedures(registry?: ProcedureRegistry): void;
+
+### .:benchBandwidthManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:benchCodeStampManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:benchComputeManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:benchFreshManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:benchManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:benchStampGateManifest#manifest
+export declare const manifest: ExportsManifest;

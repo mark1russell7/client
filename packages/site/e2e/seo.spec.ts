@@ -43,8 +43,9 @@ const SCRIPT_BUDGET = 180 * 1024;
  * The scripts of the Web Workers (the runtime that runs a program, the journey of a call). They
  * load off the main thread when a program runs, so they have a budget of their own. Before, they
  * counted in the page only when they loaded before the end of the measure (a matter of timing).
+ * The journey uses `ServerEngine`, which has no remote events and no collection procedures (roadmap O121).
  */
-const WORKER_BUDGET = 128 * 1024;
+const WORKER_BUDGET = 112 * 1024;
 
 /** This function opens a page and waits until the live app replaced the HTML of the build. */
 async function open(page: Page, path: string): Promise<void> {

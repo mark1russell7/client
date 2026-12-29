@@ -37,7 +37,7 @@ describe("the procedures of the entries", () => {
 
   it("cover each entry of the home, with a manifest or a decision", () => {
     const decided = Object.entries(decisions.homes[HOME]);
-    expect(decided.length + Object.keys(testkitEntryManifests).length).toBe(31);
+    expect(decided.length + Object.keys(testkitEntryManifests).length).toBe(40);
     for (const [entry, { kind }] of decided) expect(["callback", "object-output"], entry).toContain(kind);
   });
 

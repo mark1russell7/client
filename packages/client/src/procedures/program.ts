@@ -26,6 +26,7 @@ import {
   type Kind,
   type Machine,
   type Namespace,
+  type Resolution,
   type Result,
   type RunInput,
   type RunPart,
@@ -37,6 +38,7 @@ import {
   isEnvelope,
   ok,
   prepare,
+  resolve as kernelResolve,
   walk,
 } from "@mark1russell7/coeval";
 import { errorMessage } from "@mark1russell7/text";
@@ -246,7 +248,15 @@ export interface DocumentOrigin {
   readonly call?: { readonly path: ProcedurePath; readonly input: unknown; readonly $name?: string | undefined } | undefined;
 }
 
-const ORIGINS = new WeakMap<object, DocumentOrigin>();
+/**
+ * The value of a call document whose input has a fill plan (`FillPlan`). The runner of the call fills the
+ * input, so the kernel gets no part of it and compiles nothing for it.
+ */
+interface PlannedOrigin extends DocumentOrigin {
+  readonly plan?: FillPlan | undefined;
+}
+
+const ORIGINS = new WeakMap<object, PlannedOrigin>();
 
 /**
  * This function gives the document at a place of a run document, for example the place of an issue
@@ -267,10 +277,14 @@ export function documentAt(doc: unknown, place: readonly Key[]): unknown {
 
 /** This function gives the origin of a document that the desugarer made, or undefined. */
 export function originOf(doc: unknown): DocumentOrigin | undefined {
+  return plannedOriginOf(doc);
+}
+
+function plannedOriginOf(doc: unknown): PlannedOrigin | undefined {
   return typeof doc === "object" && doc !== null ? ORIGINS.get(doc) : undefined;
 }
 
-function makeDoc(type: Json, value: unknown, origin?: DocumentOrigin, name?: string): ProgramDocument {
+function makeDoc(type: Json, value: unknown, origin?: PlannedOrigin, name?: string): ProgramDocument {
   const doc: ProgramDocument = name === undefined ? { type, value } : { type, value, name };
   if (origin) ORIGINS.set(doc, origin);
   return doc;
@@ -292,6 +306,57 @@ function headerName(name: unknown): string | undefined {
 /** This function gives the pointer of a child (RFC 6901). */
 function childPointer(pointer: string, key: string | number): string {
   return `${pointer}/${String(key).replace(/~/g, "~0").replace(/\//g, "~1")}`;
+}
+
+// =============================================================================
+// Fill plans: a value that holds only references and literals
+// =============================================================================
+
+/** An array or an object that holds references or literals. */
+interface FillNode {
+  /** The array or the object, with a document in the place of each reference and of each literal. */
+  readonly template: unknown;
+  /** The places to fill, in the order of the value. */
+  readonly places: ReadonlyArray<{ readonly key: string | number; readonly plan: FillPlan }>;
+}
+
+/**
+ * The plan of a value whose only documents are references and literals. Such a value starts no call, so it
+ * needs no run of the kernel: `fillOf()` reads each reference with the resolver of the kernel. A
+ * value with a call, an error or a record document has no plan, and the kernel runs it.
+ *
+ * Most hydrations have only references. A run of the kernel for them made three times the function calls.
+ */
+type FillPlan = ProgramDocument | FillNode;
+
+/** This function reads the path of a reference in the names of the context, as `resolve` of the kernel does. */
+type ReadPath = (path: readonly unknown[]) => Resolution;
+
+/** This function gives the value of a plan. Each use makes new arrays and objects, because `fn` of a map uses one plan many times. */
+function fillOf(plan: FillPlan, read: ReadPath): unknown {
+  if ("type" in plan) return plan.type === "ref" ? valueOfRef(plan, read(plan.value as readonly unknown[])) : plan.value;
+  // The copy has each key of the template as an own property, so an assignment is right also for "__proto__"
+  const filled = (Array.isArray(plan.template) ? plan.template.slice() : { ...(plan.template as object) }) as Record<string | number, unknown>;
+  for (const place of plan.places) filled[place.key] = fillOf(place.plan, read);
+  return filled;
+}
+
+/** The plan of a value that the desugarer read, or undefined for a value that the kernel runs. */
+function planOf(out: Out): FillPlan | undefined {
+  if ("template" in out) return out.plan;
+  if ("data" in out) return out.shaped ? lit(out.data) : undefined;
+  return out.doc.type === "ref" || out.doc.type === "lit" ? out.doc : undefined;
+}
+
+/** The value of a reference: what its path reached. A name that no scope has is an error. */
+function valueOfRef(doc: { readonly value: unknown }, found: Resolution): unknown {
+  if (found.ok) return found.thing;
+  // A missing field is undefined (PROGRAM-FORMAT section 4)
+  if (found.code === "#N/A") return undefined;
+  const origin = originOf(doc);
+  // In the input of a deferred call, the runner can bind the name later
+  if (origin?.deferred) return origin.source;
+  throw unknownName(origin?.source, doc.value as readonly unknown[]);
 }
 
 // =============================================================================
@@ -321,6 +386,8 @@ interface Settings {
   readonly maxDepth: number;
   readonly scoped: boolean;
   readonly expand: boolean;
+  /** True for a run: a value that holds only references and literals gets a fill plan. The documents for a reader have no plan. */
+  readonly plans: boolean;
   /** The raw inputs that the desugarer expands now: an input that contains itself stays data. */
   readonly expanding: Set<object>;
   /** The pointer of a child. A run needs no pointers, so only a check (`expand`) makes them. */
@@ -329,13 +396,14 @@ interface Settings {
 
 const NO_POINTER = (): string => "";
 
-function settingsOf(options: DesugarOptions): Settings {
+function settingsOf(options: DesugarOptions, plans = false): Settings {
   return {
     rawInput: options.rawInput ?? isControlFlowPath,
     contextStack: options.contextStack ?? [],
     maxDepth: options.maxDepth ?? 10,
     scoped: options.scoped ?? false,
     expand: options.expand ?? false,
+    plans,
     expanding: new Set(),
     pointer: options.expand ? childPointer : NO_POINTER,
   };
@@ -374,7 +442,11 @@ interface Walk {
  */
 type Out =
   | { readonly doc: ProgramDocument }
-  | { readonly template: unknown }
+  | {
+      readonly template: unknown;
+      /** The plan of the template, when its only documents are references and literals (`Settings.plans`). */
+      readonly plan?: FillNode | undefined;
+    }
   | {
       readonly data: unknown;
       /** True when the data holds an object with the shape of an envelope: in a document, it must be a literal. */
@@ -500,10 +572,25 @@ function combine(original: object, keys: readonly string[] | undefined, walk: Wa
     const out = outs[index]!;
     return out === PRIMITIVE ? source[keys ? keys[index]! : index] : form(out);
   };
-  if (!keys) return { template: Array.from(outs, (_, index) => itemAt(index, embed)) };
+  const plan = (template: unknown): FillNode | undefined => {
+    if (!walk.settings.plans) return undefined;
+    const places: Array<FillNode["places"][number]> = [];
+    for (let index = 0; index < length; index += 1) {
+      const out = outs[index]!;
+      if ("data" in out && !out.shaped) continue;
+      const of = planOf(out);
+      if (of === undefined) return undefined;
+      places.push({ key: keys ? keys[index]! : index, plan: of });
+    }
+    return { template, places };
+  };
+  if (!keys) {
+    const list = Array.from(outs, (_, index) => itemAt(index, embed));
+    return { template: list, plan: plan(list) };
+  }
   const template: Record<string, unknown> = {};
   keys.forEach((key, index) => setOwn(template, key, itemAt(index, embed)));
-  if (!isEnvelope(template)) return { template };
+  if (!isEnvelope(template)) return { template, plan: plan(template) };
   // An object with the shape of an envelope is a record document: each field is one part
   const record: Record<string, unknown> = {};
   keys.forEach((key, index) => setOwn(record, key, itemAt(index, embedPart)));
@@ -560,8 +647,14 @@ function desugarRef(value: AnyProcedureRef, walk: Walk, synthesized = false): Ou
     const at = synthesized ? (key: string) => (key === "steps" ? walk.pointer : walk.settings.pointer(walk.pointer, key)) : undefined;
     return { doc: makeDoc(callType(ref.path), rawValue(ref, walk.settings, origin.pointer, at), origin, headerName(ref.$name)) };
   }
-  const input = desugarValue(ref.input, inputWalk(false));
-  return { doc: makeDoc(callType(ref.path), inputValue(ref.input, input), origin, headerName(ref.$name)) };
+  return { doc: callDoc(ref, desugarValue(ref.input, inputWalk(false)), origin, walk.settings, headerName(ref.$name)) };
+}
+
+/** This function makes the document of a call that gets its input hydrated. An input with a plan is not in the document. */
+function callDoc(ref: { readonly path: ProcedurePath; readonly input: unknown }, input: Out, origin: DocumentOrigin, settings: Settings, name: string | undefined): ProgramDocument {
+  const plan = settings.plans && !("data" in input) ? planOf(input) : undefined;
+  if (plan !== undefined) return makeDoc(callType(ref.path), null, { ...origin, plan }, name);
+  return makeDoc(callType(ref.path), inputValue(ref.input, input), origin, name);
 }
 
 /**
@@ -640,7 +733,7 @@ function operandCall(value: AnyProcedureRef, settings: Settings, pointer: string
   const origin: DocumentOrigin = { source: value, pointer, scoped: settings.scoped, call: ref };
   if (settings.rawInput(ref.path)) return makeDoc(callType(ref.path), rawValue(ref, settings, pointer), origin, name);
   const inputPointer = settings.pointer(pointer, "input");
-  return makeDoc(callType(ref.path), inputValue(ref.input, desugarValue(ref.input, rootWalk(settings, inputPointer))), origin, name);
+  return callDoc(ref, desugarValue(ref.input, rootWalk(settings, inputPointer)), origin, settings, name);
 }
 
 /** The items of `client.map` and `client.reduce`: an array gives each item as its own hydration. */
@@ -659,7 +752,10 @@ function itemsOperand(items: unknown, settings: Settings, pointer: string): unkn
  * the operands that the procedure gives names: the steps of a chain, `catch` and `fn`.
  */
 export function desugarControlValue(name: string, input: unknown, options: DesugarOptions = {}): Record<string, unknown> | undefined {
-  const settings = settingsOf(options);
+  return controlValueOf(name, input, settingsOf(options));
+}
+
+function controlValueOf(name: string, input: unknown, settings: Settings): Record<string, unknown> | undefined {
   return controlValue(name, input, settings, (key) => settings.pointer("", key));
 }
 
@@ -729,7 +825,11 @@ function controlValue(name: string, input: unknown, settings: Settings, at: (key
 /** This function desugars a value of a hydration: the root of `hydrateInput()`. Data gives undefined. */
 export function desugarInput(input: unknown, options: DesugarOptions = {}): ProgramDocument | undefined {
   const out = desugarValue(input, rootWalk(settingsOf(options), ""));
-  if ("data" in out) return undefined;
+  return "data" in out ? undefined : docOf(out);
+}
+
+/** The document of a value that is not data: a template becomes a document of the kind `program.data`. */
+function docOf(out: Exclude<Out, { readonly data: unknown }>): ProgramDocument {
   return "doc" in out ? out.doc : makeDoc(["program", "data"], out.template);
 }
 
@@ -739,7 +839,11 @@ export function desugarInput(input: unknown, options: DesugarOptions = {}): Prog
  * hydration.
  */
 export function desugarProgram(program: AnyProcedureRef, options: DesugarOptions = {}): ProgramDocument {
-  return operandCall(program, settingsOf(options), "", headerName(normalizeRef(program).$name));
+  return programDoc(program, settingsOf(options));
+}
+
+function programDoc(program: AnyProcedureRef, settings: Settings): ProgramDocument {
+  return operandCall(program, settings, "", headerName(normalizeRef(program).$name));
 }
 
 // =============================================================================
@@ -807,6 +911,8 @@ export interface ProgramHost {
 
 const ROOT_FRAME: CallFrame = { position: "root", extra: {} };
 const NO_EXTRA: Readonly<Record<string, unknown>> = {};
+/** A reference reads its path with no record of its steps. */
+const NO_HOPS = { hops: false } as const;
 
 function frameOf(self: unknown): CallFrame | undefined {
   return typeof self === "object" && self !== null && "position" in self ? (self as CallFrame) : undefined;
@@ -955,7 +1061,7 @@ export function programMachine(host: ProgramHost): Machine {
 
   function* call(input: RunInput): Steps {
     const { doc, context, parts } = input;
-    const origin = originOf(doc);
+    const origin = plannedOriginOf(doc);
     const source = origin?.source ?? { $proc: input.typePath[0] === "procs" ? input.typePath.slice(1) : input.typePath, input: doc.value ?? undefined };
     const ref = origin?.call ?? normalizeRef(source as AnyProcedureRef);
     const frame = origin?.synthesized ? undefined : frameOf(context.self);
@@ -967,6 +1073,8 @@ export function programMachine(host: ProgramHost): Machine {
       value = raw ? { [LITERAL_KEY]: frame.passed.value } : frame.passed.value;
     } else if (raw) {
       value = ref.input;
+    } else if (origin?.plan !== undefined) {
+      value = fillOf(origin.plan, (path) => input.resolve(path, NO_HOPS));
     } else if (ref.input !== undefined) {
       const done = yield* evaluateParts(parts, partContext(context), input.all, parallel);
       if ("failure" in done) return done.failure;
@@ -1177,16 +1285,7 @@ export function programMachine(host: ProgramHost): Machine {
       "program.fail": ({ doc }) => {
         throw new Error(String(doc.value));
       },
-      "program.ref": ({ doc, resolve }) => {
-        const found = resolve(doc.value as readonly unknown[], { hops: false });
-        if (found.ok) return ok(found.thing);
-        // A missing field is undefined (PROGRAM-FORMAT section 4)
-        if (found.code === "#N/A") return ok(undefined);
-        const origin = originOf(doc);
-        // In the input of a deferred call, the runner can bind the name later
-        if (origin?.deferred) return ok(origin.source);
-        throw unknownName(origin?.source, doc.value as readonly unknown[]);
-      },
+      "program.ref": ({ doc, resolve }) => ok(valueOfRef(doc, resolve(doc.value as readonly unknown[], NO_HOPS))),
     },
     runners: {
       "program.call": call,
@@ -1283,6 +1382,11 @@ export interface RunDocumentOptions {
   readonly parallel?: boolean | undefined;
 }
 
+/** The kernel context of a run. */
+function contextOf(scope: RefScope | undefined, self?: unknown): Context {
+  return kernelContext({ names: namesOfScope(scope), self: self ?? null });
+}
+
 /**
  * This function runs a document on the kernel (`prepare(...).run(...)`). Each call is an effect:
  * the host does it with the executor. A failed run throws the error of the host (the cause of the
@@ -1299,7 +1403,7 @@ export async function runDocument(doc: ProgramDocument, options: RunDocumentOpti
     // A call of a step starts in the trace context of the step span: it is a child of that span
     return hostCall(payload.trace === undefined ? start : () => otelContext.with(payload.trace!, start));
   };
-  const ctx = kernelContext({ names: namesOfScope(options.scope), self: options.self ?? null });
+  const ctx = contextOf(options.scope, options.self);
   const result = await prepare(machine, doc).run(ctx, { perform });
   if (!result.ok) throw thrownValue(result.error);
   return result.value;
@@ -1330,14 +1434,19 @@ export async function runDocument(doc: ProgramDocument, options: RunDocumentOpti
  * @returns The hydrated input with executed procedure refs replaced by their results
  */
 export async function hydrateInput<T>(input: T, executor: RefExecutor, options: HydrateOptions = {}): Promise<T> {
-  const doc = desugarInput(input, {
-    rawInput: options.rawInput,
-    contextStack: options.contextStack,
-    maxDepth: options.maxDepth,
-    scoped: options.scope !== undefined,
-  });
-  if (!doc) return input;
-  return (await runDocument(doc, {
+  const settings = settingsOf(
+    { rawInput: options.rawInput, contextStack: options.contextStack, maxDepth: options.maxDepth, scoped: options.scope !== undefined },
+    true,
+  );
+  const out = desugarValue(input, rootWalk(settings, ""));
+  if ("data" in out) return input;
+  const plan = planOf(out);
+  if (plan !== undefined) {
+    const machine = machineFor(settings.rawInput, options.parallel === true);
+    const ctx = contextOf(options.scope);
+    return fillOf(plan, (path) => kernelResolve(machine, ctx, path, NO_HOPS)) as T;
+  }
+  return (await runDocument(docOf(out), {
     executor,
     rawInput: options.rawInput,
     onRef: options.onRef,
@@ -1385,7 +1494,7 @@ export interface RunProgramOptions extends RunDocumentOptions {}
  * `client.exec()` and the body of a procedure that `procedure.define` made use it (docs review DOC-3).
  */
 export function runProgram(program: AnyProcedureRef, options: RunProgramOptions): Promise<unknown> {
-  const doc = desugarProgram(program, { rawInput: options.rawInput, scoped: options.scope !== undefined });
+  const doc = programDoc(program, settingsOf({ rawInput: options.rawInput, scoped: options.scope !== undefined }, true));
   return runDocument(doc, { ...options, self: ROOT_FRAME });
 }
 
@@ -1425,11 +1534,10 @@ export interface RunOperandOptions extends RunDocumentOptions {
  * the parent context. Another value is a new hydration.
  */
 export async function runOperand(value: unknown, options: RunOperandOptions): Promise<unknown> {
-  const out = desugarOperand(value, settingsOf({ rawInput: options.rawInput, scoped: options.scope !== undefined }), "");
+  const out = desugarOperand(value, settingsOf({ rawInput: options.rawInput, scoped: options.scope !== undefined }, true), "");
   if ("data" in out) return out.data;
   const frame: CallFrame = { position: "operand", extra: options.extra ?? NO_EXTRA };
-  const doc = "doc" in out ? out.doc : makeDoc(["program", "data"], out.template);
-  return runDocument(doc, { ...options, self: isAnyProcedureRef(value) ? frame : null });
+  return runDocument(docOf(out), { ...options, self: isAnyProcedureRef(value) ? frame : null });
 }
 
 /**
@@ -1456,7 +1564,7 @@ const STEP_OBSERVERS = new WeakMap<object, StepObserver>();
  * gives the names of the caller.
  */
 export async function runControl(name: string, input: unknown, options: RunControlOptions): Promise<unknown> {
-  const value = desugarControlValue(name, input, { rawInput: options.rawInput, scoped: options.scope !== undefined });
+  const value = controlValueOf(name, input, settingsOf({ rawInput: options.rawInput, scoped: options.scope !== undefined }, true));
   if (value === undefined) throw new TypeError(`client.${name}: the input does not have the shape of the procedure`);
   const doc = controlDocument(name, value, input, options.scope !== undefined);
   if (options.onStep) STEP_OBSERVERS.set(doc, options.onStep);

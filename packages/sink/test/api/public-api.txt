@@ -928,6 +928,7 @@ export interface PointView {
     readonly attributes: Attributes;
     readonly value: number | null;
     readonly histogram: HistogramView | null;
+    readonly resource?: Attributes | null | undefined;
 }
 
 ### .#PointViewSchema

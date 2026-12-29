@@ -148,5 +148,10 @@ describe("bundle-mcp", () => {
     expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.clearDatabase", "sqlite.snapshot", "sqlite.ensureProjection", "sqlite.quarantine"]));
     // The pins of impl-mcp-dev do not have them yet
     expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.checkIntegrityInBackground", "sqlite.hasNoopCheckpoint", "sqlite.setAutocheckpoint", "sqlite.statementFacts"]));
+    expect(mcpExclude).toEqual(expect.arrayContaining(["sqlite.checkDatabases", "sqlite.copyDatabases", "sqlite.databaseFacts", "sqlite.databaseNames"]));
+    // The five procedures of the thread of checkpoints are in the registry, and no tool comes from them
+    const checkpoints = [["sqlite", "startCheckpointWorker"], ...["pause", "resume", "round", "startLog"].map((name) => ["sqlite", "checkpointWorker", name])];
+    for (const path of checkpoints) expect(PROCEDURE_REGISTRY.get(path)?.handler, path.join(".")).toBeDefined();
+    expect(mcpExclude).toEqual(expect.arrayContaining(checkpoints.map((path) => path.join("."))));
   });
 });

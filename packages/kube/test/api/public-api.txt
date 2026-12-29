@@ -1,0 +1,321 @@
+# The public API of @procedures/kube
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+AppliedRecord: .#AppliedRecord
+ClusterNameSchema: .#ClusterNameSchema
+ConnectionOptions: .#ConnectionOptions
+CreateClusterOptions: .#CreateClusterOptions
+EventRecord: .#EventRecord
+GetOptions: .#GetOptions
+ImageSchema: .#ImageSchema
+KIND: .#KIND
+KUBECTL: .#KUBECTL
+KindSchema: .#KindSchema
+KubeObject: .#KubeObject
+KubeOutputError: .#KubeOutputError
+KubeProceduresOptions: .#KubeProceduresOptions
+LogsOptions: .#LogsOptions
+MarksSchema: .#MarksSchema
+NameSchema: .#NameSchema
+NodeRecord: .#NodeRecord
+PodRecord: .#PodRecord
+SelectorSchema: .#SelectorSchema
+ServiceRecord: .#ServiceRecord
+TargetOptions: .#TargetOptions
+WorkloadRecord: .#WorkloadRecord
+applyArgs: .#applyArgs
+connectionArgs: .#connectionArgs
+createClusterArgs: .#createClusterArgs
+createKubeModule: .#createKubeModule
+createKubeProcedures: .#createKubeProcedures
+deleteArgs: .#deleteArgs
+drainArgs: .#drainArgs
+eventRecord: .#eventRecord
+getArgs: .#getArgs
+kubeModule: .#kubeModule
+kubeProcedures: .#kubeProcedures
+logsArgs: .#logsArgs
+markArgs: .#markArgs
+nodeRecord: .#nodeRecord
+parseApplied: .#parseApplied
+parseClusters: .#parseClusters
+parseKindVersion: .#parseKindVersion
+parseKubectlVersion: .#parseKubectlVersion
+parseNames: .#parseNames
+parseObjects: .#parseObjects
+podRecord: .#podRecord
+registerKubeProcedures: .#registerKubeProcedures
+serviceRecord: .#serviceRecord
+targetArgs: .#targetArgs
+waitArgs: .#waitArgs
+workloadRecord: .#workloadRecord
+
+## ./module (dist/module.d.ts): names
+
+createKubeModule: .#createKubeModule
+default: .#kubeModule
+kubeModule: .#kubeModule
+registerKubeProcedures: .#registerKubeProcedures
+
+## ./register (dist/register.d.ts): names
+
+createKubeModule: .#createKubeModule
+kubeModule: .#kubeModule
+registerKubeProcedures: .#registerKubeProcedures
+
+## Declarations
+
+### .#AppliedRecord
+export interface AppliedRecord {
+    object: string;
+    action: "created" | "configured" | "unchanged" | "serverside-applied";
+}
+
+### .#ClusterNameSchema
+export declare const ClusterNameSchema: z.ZodString;
+
+### .#ConnectionOptions
+export interface ConnectionOptions {
+    readonly kubeconfig?: string | undefined;
+    readonly context?: string | undefined;
+    readonly namespace?: string | undefined;
+}
+
+### .#CreateClusterOptions
+export interface CreateClusterOptions {
+    readonly name: string;
+    readonly image?: string | undefined;
+    readonly config: boolean;
+    readonly waitSeconds: number;
+    readonly kubeconfig?: string | undefined;
+}
+
+### .#EventRecord
+export interface EventRecord {
+    namespace: string;
+    type: string;
+    reason: string;
+    message: string;
+    count: number;
+    object: {
+        kind: string;
+        name: string;
+    };
+    last?: string;
+}
+
+### .#GetOptions
+export interface GetOptions extends TargetOptions {
+    readonly allNamespaces?: boolean | undefined;
+    readonly fieldSelector?: string | undefined;
+}
+
+### .#ImageSchema
+export declare const ImageSchema: z.ZodString;
+
+### .#KIND
+export declare const KIND: ProgramSpec;
+
+### .#KUBECTL
+export declare const KUBECTL: ProgramSpec;
+
+### .#KindSchema
+export declare const KindSchema: z.ZodString;
+
+### .#KubeObject
+export type KubeObject = Record<string, unknown>;
+
+### .#KubeOutputError
+export declare class KubeOutputError extends Error {
+    readonly code: "KUBE_OUTPUT";
+    readonly name: string;
+}
+
+### .#KubeProceduresOptions
+export interface KubeProceduresOptions extends FindProgramOptions {
+    readonly kubectl?: string | undefined;
+    readonly kind?: string | undefined;
+    readonly kubeconfig?: string | undefined;
+    readonly contexts?: readonly string[] | undefined;
+}
+
+### .#LogsOptions
+export interface LogsOptions {
+    readonly kind: string;
+    readonly name?: string | undefined;
+    readonly selector?: string | undefined;
+    readonly container?: string | undefined;
+    readonly tail: number;
+    readonly sinceSeconds?: number | undefined;
+    readonly previous?: boolean | undefined;
+    readonly timestamps?: boolean | undefined;
+}
+
+### .#MarksSchema
+export declare const MarksSchema: z.ZodRecord<z.ZodString, z.ZodNullable<z.ZodString>>;
+
+### .#NameSchema
+export declare const NameSchema: z.ZodString;
+
+### .#NodeRecord
+export interface NodeRecord {
+    name: string;
+    ready: boolean;
+    schedulable: boolean;
+    roles: string[];
+    version?: string;
+    internalIp?: string;
+    problems: string[];
+    created?: string;
+}
+
+### .#PodRecord
+export interface PodRecord {
+    namespace: string;
+    name: string;
+    phase: string;
+    node?: string;
+    ip?: string;
+    containers: number;
+    ready: number;
+    restarts: number;
+    waiting?: string;
+    owner?: {
+        kind: string;
+        name: string;
+    };
+    created?: string;
+}
+
+### .#SelectorSchema
+export declare const SelectorSchema: z.ZodString;
+
+### .#ServiceRecord
+export interface ServiceRecord {
+    namespace: string;
+    name: string;
+    type: string;
+    clusterIp?: string;
+    external: string[];
+    ports: {
+        name?: string;
+        port: number;
+        protocol: string;
+        nodePort?: number;
+    }[];
+    selector: Record<string, string>;
+    created?: string;
+}
+
+### .#TargetOptions
+export interface TargetOptions {
+    readonly kind: string;
+    readonly name?: string | undefined;
+    readonly selector?: string | undefined;
+}
+
+### .#WorkloadRecord
+export interface WorkloadRecord {
+    kind: string;
+    namespace: string;
+    name: string;
+    desired: number;
+    ready: number;
+    updated: number;
+    available: number;
+    images: string[];
+    created?: string;
+}
+
+### .#applyArgs
+export declare function applyArgs(dryRun: boolean): string[];
+
+### .#connectionArgs
+export declare function connectionArgs({ kubeconfig, context, namespace }: ConnectionOptions): string[];
+
+### .#createClusterArgs
+export declare function createClusterArgs({ name, image, config, waitSeconds, kubeconfig }: CreateClusterOptions): string[];
+
+### .#createKubeModule
+export declare function createKubeModule(options?: KubeProceduresOptions): ProcedureModule;
+
+### .#createKubeProcedures
+export declare function createKubeProcedures(options?: KubeProceduresOptions): AnyProcedure[];
+
+### .#deleteArgs
+export declare function deleteArgs(target: TargetOptions, options: {
+    wait: boolean;
+    timeoutSeconds: number;
+}): string[];
+
+### .#drainArgs
+export declare function drainArgs(node: string, options: {
+    deleteEmptyDirData: boolean;
+    podSelector?: string | undefined;
+    timeoutSeconds: number;
+}): string[];
+
+### .#eventRecord
+export declare function eventRecord(object: KubeObject): EventRecord;
+
+### .#getArgs
+export declare function getArgs({ kind, name, selector, allNamespaces, fieldSelector }: GetOptions): string[];
+
+### .#kubeModule
+export declare const kubeModule: ProcedureModule;
+
+### .#kubeProcedures
+export declare const kubeProcedures: AnyProcedure[];
+
+### .#logsArgs
+export declare function logsArgs({ kind, name, selector, container, tail, sinceSeconds, previous, timestamps }: LogsOptions): string[];
+
+### .#markArgs
+export declare function markArgs(verb: "label" | "annotate", target: TargetOptions, values: Readonly<Record<string, string | null>>): string[];
+
+### .#nodeRecord
+export declare function nodeRecord(object: KubeObject): NodeRecord;
+
+### .#parseApplied
+export declare function parseApplied(stdout: string): AppliedRecord[];
+
+### .#parseClusters
+export declare function parseClusters(stdout: string): string[];
+
+### .#parseKindVersion
+export declare function parseKindVersion(stdout: string): string | undefined;
+
+### .#parseKubectlVersion
+export declare function parseKubectlVersion(stdout: string): {
+    client: string;
+    server?: string;
+};
+
+### .#parseNames
+export declare function parseNames(stdout: string): string[];
+
+### .#parseObjects
+export declare function parseObjects(stdout: string): KubeObject[];
+
+### .#podRecord
+export declare function podRecord(object: KubeObject): PodRecord;
+
+### .#registerKubeProcedures
+export declare const registerKubeProcedures: PackageDefinition["register"];
+
+### .#serviceRecord
+export declare function serviceRecord(object: KubeObject): ServiceRecord;
+
+### .#targetArgs
+export declare function targetArgs({ kind, name, selector }: TargetOptions): string[];
+
+### .#waitArgs
+export declare function waitArgs(target: TargetOptions, condition: string, timeoutSeconds: number): string[];
+
+### .#workloadRecord
+export declare function workloadRecord(object: KubeObject): WorkloadRecord;

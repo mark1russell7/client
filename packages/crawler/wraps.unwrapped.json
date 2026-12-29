@@ -248,6 +248,10 @@
       }
     },
     "polite-crawler/api": {
+      "checkLink": {
+        "kind": "object-input",
+        "reason": "The input holds an object with the method run, in the field `pace.scheduler`. JSON cannot carry it."
+      },
       "fetchTransport": {
         "kind": "object-output",
         "reason": "The result holds `the function that it gives: signal: AbortSignal`. JSON cannot carry it."

@@ -161,7 +161,7 @@ The CI names below are the jobs and the steps of `.github/workflows/ci.yml`.
 
 - **Rule.** Each write to a storage collection goes through the write path of `MongoDocumentStorage`. The `_seq` comes from the allocation of the storage, and the storage fields are those of `DOCUMENT_STORAGE_FIELDS`. A delete writes a `_tomb` tombstone, and a prune raises the floor of the partition. The change-stream watcher adopts a raw write. From 0.37.0, a view writes as the storage does when its target has the storage form (CLI-81, pull request #230).
 - **Reason.** `changes(since)` and the change hints are then exact. A client that syncs gets each write one time and in sequence.
-- **Guard.** The CI job "MongoDB (the storage contract)", on a single server and on a replica set. The rule "write" of the step "Check the paths, topics and storage writes" (`pnpm check:paths-and-writes`, CLI-84). A call of a write method of the MongoDB driver (`insertOne`, `updateMany`, `bulkWrite`, `findOneAndUpdate` and the others) fails the step, except in the files of `WRITE_FILES` of the script. These files are the storage, the materializer, `MongoStorage`, the procedures `mongo.documents.*`, the document containers of `@procedures/datastore` and the storage of SignalDB. Each file has its reason in the script.
+- **Guard.** The CI job "MongoDB (the storage contract, both topologies)", on a single server and on a replica set. A pull request starts it when an input changes (`scripts/job-plan.ts`), and each push to `main` starts it. The rule "write" of the step "Check the paths, topics and storage writes" (`pnpm check:paths-and-writes`, CLI-84). A call of a write method of the MongoDB driver (`insertOne`, `updateMany`, `bulkWrite`, `findOneAndUpdate` and the others) fails the step, except in the files of `WRITE_FILES` of the script. These files are the storage, the materializer, `MongoStorage`, the procedures `mongo.documents.*`, the document containers of `@procedures/datastore` and the storage of SignalDB. Each file has its reason in the script.
 
 ### I6. Rights
 
@@ -206,7 +206,7 @@ The CI names below are the jobs and the steps of `.github/workflows/ci.yml`.
 
 - **Rule.** Each page of the site stays within its size budget, after gzip.
 - **Reason.** A change in the core can pull code into the main bundle of each page. Example: the budget found that the error policy of CLI-80 went into the main bundle.
-- **Guard.** The tests "the budgets" in `packages/site/e2e/seo.spec.ts`, in the CI job "Site / Site check". The budgets are 256 kB for a page, 180 kB for its scripts and 128 kB for the scripts of a Web Worker.
+- **Guard.** The tests "the budgets" in `packages/site/e2e/seo.spec.ts`, in the CI job "Site / Site check". The budgets are 256 kB for a page, 180 kB for its scripts and 112 kB for the scripts of a Web Worker.
 
 ### I11. Versioning
 

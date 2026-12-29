@@ -109,6 +109,21 @@ interface PnpmInstallInput {
   /** Use frozen lockfile (--frozen-lockfile) */
   frozen?: boolean;
 
+  /** Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile) */
+  noFrozen?: boolean;
+
+  /** Read the packages from the store only, and fail for a package that is not there (--offline) */
+  offline?: boolean;
+
+  /** Ask the registry only for the data that the store does not have (--prefer-offline) */
+  preferOffline?: boolean;
+
+  /** Start no lifecycle script (--ignore-scripts) */
+  ignoreScripts?: boolean;
+
+  /** Write the lockfile, and change no node_modules (--lockfile-only) */
+  lockfileOnly?: boolean;
+
   /** Working directory */
   cwd?: string;
 

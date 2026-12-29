@@ -155,7 +155,10 @@ describe("federatedCredential", () => {
       const spans = await capture.spans();
       expect(spans.map((span) => [span.name, span.kind, span.attributes])).toEqual([
         ["llm.token.exchange", SpanKind.CLIENT, { "server.address": "api.anthropic.com", "error.type": "API_ERROR" }],
+        // The token store of polite-crawler has its own span for each grant
+        ["polite_crawler.token", SpanKind.INTERNAL, { "polite_crawler.token.reason": "first", "error.type": "API_ERROR" }],
         ["llm.token.exchange", SpanKind.CLIENT, { "server.address": "api.anthropic.com" }],
+        ["polite_crawler.token", SpanKind.INTERNAL, { "polite_crawler.token.reason": "first", "polite_crawler.token.life_ms": expect.any(Number) }],
       ]);
       const points = (await capture.metricPoints()).filter((point) => point.name === "llm.token.exchange.duration");
       expect(points).toHaveLength(2);

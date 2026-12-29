@@ -154,6 +154,17 @@
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/manifest.ts", "!src/manifests/**"],
       "gate": 71
     },
+    "sink": {
+      "dir": "packages/sink",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "stryker": { "ignoreStatic": true },
+      "gate": 87
+    },
+    "optional-read": {
+      "dir": "packages/optional-read",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/manifest.ts"],
+      "gate": 97
+    },
     "copilot": {
       "dir": "packages/copilot",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],

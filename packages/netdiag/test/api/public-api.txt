@@ -1,0 +1,108 @@
+# The public API of @procedures/netdiag
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+NETDIAG_CONTRACT_ERROR: .#NETDIAG_CONTRACT_ERROR
+NETDIAG_DURATION: .#NETDIAG_DURATION
+NETDIAG_FAILURE_EVENT: .#NETDIAG_FAILURE_EVENT
+NETDIAG_OUTCOME: .#NETDIAG_OUTCOME
+NETDIAG_PROBE_DURATION: .#NETDIAG_PROBE_DURATION
+NETDIAG_SCOPE: .#NETDIAG_SCOPE
+NETDIAG_SEND_SPAN: .#NETDIAG_SEND_SPAN
+NETDIAG_VISIT_ATTRIBUTES: .#NETDIAG_VISIT_ATTRIBUTES
+type NetdiagOptions: .#NetdiagOptions
+createNetdiagModule: .#createNetdiagModule
+netdiagManifest: .:netdiagManifest#manifest
+netdiagModule: .#netdiagModule
+netdiagToolsManifest: .:netdiagToolsManifest#manifest
+registerNetdiagProcedures: .#registerNetdiagProcedures
+
+## ./module (dist/module.d.ts): names
+
+NETDIAG_CONTRACT_ERROR: .#NETDIAG_CONTRACT_ERROR
+NETDIAG_DURATION: .#NETDIAG_DURATION
+NETDIAG_FAILURE_EVENT: .#NETDIAG_FAILURE_EVENT
+NETDIAG_OUTCOME: .#NETDIAG_OUTCOME
+NETDIAG_PROBE_DURATION: .#NETDIAG_PROBE_DURATION
+NETDIAG_SCOPE: .#NETDIAG_SCOPE
+NETDIAG_SEND_SPAN: .#NETDIAG_SEND_SPAN
+NETDIAG_VISIT_ATTRIBUTES: .#NETDIAG_VISIT_ATTRIBUTES
+type NetdiagOptions: .#NetdiagOptions
+createNetdiagModule: .#createNetdiagModule
+default: .#netdiagModule
+netdiagManifest: .:netdiagManifest#manifest
+netdiagModule: .#netdiagModule
+netdiagToolsManifest: .:netdiagToolsManifest#manifest
+registerNetdiagProcedures: .#registerNetdiagProcedures
+
+## ./register (dist/register.d.ts): names
+
+NETDIAG_CONTRACT_ERROR: .#NETDIAG_CONTRACT_ERROR
+NETDIAG_DURATION: .#NETDIAG_DURATION
+NETDIAG_FAILURE_EVENT: .#NETDIAG_FAILURE_EVENT
+NETDIAG_OUTCOME: .#NETDIAG_OUTCOME
+NETDIAG_PROBE_DURATION: .#NETDIAG_PROBE_DURATION
+NETDIAG_SCOPE: .#NETDIAG_SCOPE
+NETDIAG_SEND_SPAN: .#NETDIAG_SEND_SPAN
+NETDIAG_VISIT_ATTRIBUTES: .#NETDIAG_VISIT_ATTRIBUTES
+type NetdiagOptions: .#NetdiagOptions
+createNetdiagModule: .#createNetdiagModule
+netdiagManifest: .:netdiagManifest#manifest
+netdiagModule: .#netdiagModule
+netdiagToolsManifest: .:netdiagToolsManifest#manifest
+registerNetdiagProcedures: .#registerNetdiagProcedures
+
+## Declarations
+
+### .#NETDIAG_CONTRACT_ERROR
+export declare const NETDIAG_CONTRACT_ERROR = "probe_contract";
+
+### .#NETDIAG_DURATION
+export declare const NETDIAG_DURATION = "procedures.netdiag.duration";
+
+### .#NETDIAG_FAILURE_EVENT
+export declare const NETDIAG_FAILURE_EVENT = "procedures.netdiag.failure";
+
+### .#NETDIAG_OUTCOME
+export declare const NETDIAG_OUTCOME = "procedures.netdiag.outcome";
+
+### .#NETDIAG_PROBE_DURATION
+export declare const NETDIAG_PROBE_DURATION = "procedures.netdiag.probe.duration";
+
+### .#NETDIAG_SCOPE
+export declare const NETDIAG_SCOPE = "@procedures/netdiag";
+
+### .#NETDIAG_SEND_SPAN
+export declare const NETDIAG_SEND_SPAN = "send";
+
+### .#NETDIAG_VISIT_ATTRIBUTES
+export declare const NETDIAG_VISIT_ATTRIBUTES: {
+    readonly facts: "procedures.netdiag.visit.facts";
+    readonly problems: "procedures.netdiag.visit.problems";
+};
+
+### .#NetdiagOptions
+export interface NetdiagOptions {
+    readonly tools?: ToolHost | undefined;
+    readonly clock?: Clock | undefined;
+    readonly probes?: Partial<VisitProbes> | undefined;
+}
+
+### .#createNetdiagModule
+export declare function createNetdiagModule(options?: NetdiagOptions): ProcedureModule;
+
+### .#netdiagModule
+export declare const netdiagModule: ProcedureModule;
+
+### .#registerNetdiagProcedures
+export declare function registerNetdiagProcedures(registry?: ProcedureRegistry): void;
+
+### .:netdiagManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:netdiagToolsManifest#manifest
+export declare const manifest: ExportsManifest;

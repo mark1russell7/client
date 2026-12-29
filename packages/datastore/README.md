@@ -175,7 +175,7 @@ const second = { version: 2, changes };
 
 replayAt(algebra, [first, second], 2); // the catalog at version 2
 changeWords(algebra, catalog, changes); // ['Rename the column "name" of "plants" to "species"']
-decide(algebra, catalog, { changes }, [0]); // the catalog with the kept changes, and the changes of the next version
+decide(algebra, { version: 1, doc: catalog }, { base: 1, changes }, [0]); // the catalog with the kept changes, and the changes of the next version
 ```
 
 The order of the records in a collection has no meaning, and a replay can give a different order.
@@ -607,6 +607,7 @@ The planner reads the capability list of the store, and it splits a query. The s
 - The core does each later step over the rows of the store, on 10,000 rows at most. More rows stop the query, and `stopped` is `rows`.
 - When the core does later steps, the plan has `maxRows`. A store can stop at one row more.
 - A step with the level `none` refuses the query before a read. The refusal has the capability and the words of its line.
+- The plan reads the document and the queries of its `sets`. It has no step for `with`, `windows`, `unwind` and an inner query, and it does not refuse a step in them. The core does these parts, and the rows are correct.
 - No store gets `distinct`, `sets`, a `right` or `full` join, a `median` or a `percentile`. The core does each step of such a query, on 10,000 rows of its tables at most.
 - The list of the parts for a store is closed. Thus a part of a newer coeval also goes to the core, and no store leaves it out.
 - A `select` has 100 columns at most. When the core reads more columns than that, the core does each step.

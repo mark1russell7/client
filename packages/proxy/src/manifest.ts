@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-proxy 0.5.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-proxy 0.5.5, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-proxy",
-  "version": "0.5.3",
+  "version": "0.5.5",
   "entry": ".",
   "namespace": [
     "proxy"
@@ -474,6 +474,11 @@ export const manifest: ExportsManifest = {
       "name": "httpFramers",
       "reason": "output-not-json",
       "detail": "up: an object with the method push"
+    },
+    {
+      "name": "resetSocket",
+      "reason": "overlay",
+      "detail": "Its input is a socket of Node.js, and no procedure opens one."
     },
     {
       "name": "startFaultProxy",

@@ -132,6 +132,11 @@ export interface PointView {
   readonly value: number | null;
   /** The count and the buckets of a histogram, or null for a sum or a gauge */
   readonly histogram: HistogramView | null;
+  /**
+   * The attributes of the resource of the point, for example `host.name`. They tell apart the points of two computers.
+   * The value is null for a point that a sink before 0.4.10 stored. An older sink gives no resource.
+   */
+  readonly resource?: Attributes | null | undefined;
 }
 
 /** The error budget of one SLO at the time of the query */
@@ -1046,6 +1051,7 @@ const point: z.ZodType<PointView> = z.object({
   attributes,
   value: z.number().nullable(),
   histogram: histogram.nullable(),
+  resource: attributes.nullable().optional(),
 });
 
 const budgetView: z.ZodType<BudgetView> = z.object({

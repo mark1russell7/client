@@ -41,14 +41,25 @@ GITHUB_API_URL: .#GITHUB_API_URL
 GITHUB_API_VERSION: .#GITHUB_API_VERSION
 GITHUB_POINTS: .#GITHUB_POINTS
 GITHUB_POINTS_PER_MINUTE: .#GITHUB_POINTS_PER_MINUTE
+GhAccountLoginInput: .#GhAccountLoginInput
+GhAccountLoginOutput: .#GhAccountLoginOutput
+GhAccountRepo: .#GhAccountRepo
+GhAccountReposInput: .#GhAccountReposInput
+GhAccountReposOutput: .#GhAccountReposOutput
 GhApiFieldValue: .#GhApiFieldValue
 GhApiInput: .#GhApiInput
 GhApiMethod: .#GhApiMethod
 GhApiOutput: .#GhApiOutput
 GhCallParseInput: .#GhCallParseInput
 GhCallParseOutput: .#GhCallParseOutput
+GhCommitChecksInput: .#GhCommitChecksInput
+GhCommitChecksOutput: .#GhCommitChecksOutput
 GhCommitPullsInput: .#GhCommitPullsInput
 GhCommitPullsOutput: .#GhCommitPullsOutput
+GhCommitRollupInput: .#GhCommitRollupInput
+GhCommitRollupOutput: .#GhCommitRollupOutput
+GhCommitRunInput: .#GhCommitRunInput
+GhCommitRunOutput: .#GhCommitRunOutput
 GhCommonInput: .#GhCommonInput
 GhCreatedOutput: .#GhCreatedOutput
 GhFaultKindInput: .#GhFaultKindInput
@@ -63,7 +74,9 @@ GhIssueListOutput: .#GhIssueListOutput
 GhIssueViewInput: .#GhIssueViewInput
 GhIssueViewOutput: .#GhIssueViewOutput
 GhItemOutput: .#GhItemOutput
+GhLateIncident: .#GhLateIncident
 GhLateReadInput: .#GhLateReadInput
+GhLateReadOutput: .#GhLateReadOutput
 GhListOutput: .#GhListOutput
 GhLogAnswer: .#GhLogAnswer
 GhPrChecksInput: .#GhPrChecksInput
@@ -101,6 +114,7 @@ GhRunHeadMinutesInput: .#GhRunHeadMinutesInput
 GhRunHeadMinutesOutput: .#GhRunHeadMinutesOutput
 GhRunListInput: .#GhRunListInput
 GhRunListOutput: .#GhRunListOutput
+GhRunLogError: .#GhRunLogError
 GhRunLogInput: .#GhRunLogInput
 GhRunLogLine: .#GhRunLogLine
 GhRunLogOutput: .#GhRunLogOutput
@@ -119,6 +133,8 @@ GhRunViewInput: .#GhRunViewInput
 GhRunViewOutput: .#GhRunViewOutput
 GhRunWaitingInput: .#GhRunWaitingInput
 GhRunWaitingOutput: .#GhRunWaitingOutput
+GhStatusIncidentsInput: .#GhStatusIncidentsInput
+GhStatusIncidentsOutput: .#GhStatusIncidentsOutput
 GhWorkflowFaultsInput: .#GhWorkflowFaultsInput
 GhWorkflowFaultsOutput: .#GhWorkflowFaultsOutput
 GhWorkflowGroupInput: .#GhWorkflowGroupInput
@@ -128,20 +144,45 @@ GhWorkflowRunInput: .#GhWorkflowRunInput
 GhWorkflowRunOutput: .#GhWorkflowRunOutput
 GhWorkflowScheduleInput: .#GhWorkflowScheduleInput
 GhWorkflowScheduleOutput: .#GhWorkflowScheduleOutput
+HeadCheck: .#HeadCheck
+HeadChecksRead: .#HeadChecksRead
+INCIDENTS_METRIC: .#INCIDENTS_METRIC
+INCIDENTS_SCOPE: .#INCIDENTS_SCOPE
+INCIDENT_RULE: .#INCIDENT_RULE
 INSTALLATION_TOKEN_MAX_REPOSITORIES: .#INSTALLATION_TOKEN_MAX_REPOSITORIES
+Incident: .#Incident
+IncidentRule: .#IncidentRule
+IncidentSource: .#IncidentSource
+IncidentsOptions: .#IncidentsOptions
+IncidentsRequest: .#IncidentsRequest
+IncidentsSend: .#IncidentsSend
 InstallationToken: .#InstallationToken
 InstallationTokenInput: .#InstallationTokenInput
+JOB_LOG_ERROR_RULE: .#JOB_LOG_ERROR_RULE
+JobLogError: .#JobLogError
+JobLogErrorRule: .#JobLogErrorRule
 JobLogGroup: .#JobLogGroup
 JobLogLine: .#JobLogLine
+JobLogLineReader: .#JobLogLineReader
+JobLogRead: .#JobLogRead
 JobLogStep: .#JobLogStep
+LATE_FACT_INCIDENT_RULE: .#LATE_FACT_INCIDENT_RULE
 LATE_READ_DEFAULTS: .#LATE_READ_DEFAULTS
+LATE_READ_METRIC: .#LATE_READ_METRIC
+LATE_READ_SCOPE: .#LATE_READ_SCOPE
 LONGEST_RATE_WAIT_MS: .#LONGEST_RATE_WAIT_MS
+LateEnd: .#LateEnd
 LateGet: .#LateGet
+LateRead: .#LateRead
 LateReadIo: .#LateReadIo
 LateReadPolicy: .#LateReadPolicy
+LateReads: .#LateReads
+ListPage: .#ListPage
 LoggedTestFile: .#LoggedTestFile
 MergeableRead: .#MergeableRead
 MergeableState: .#MergeableState
+PAGES_METRIC: .#PAGES_METRIC
+PAGES_SCOPE: .#PAGES_SCOPE
 PULL_COMMITS_MAX: .#PULL_COMMITS_MAX
 PULL_REF_FORMS: .#PULL_REF_FORMS
 PullAddress: .#PullAddress
@@ -151,6 +192,9 @@ PullRef: .#PullRef
 PullRefForm: .#PullRefForm
 PullState: .#PullState
 PullTextRef: .#PullTextRef
+PushRun: .#PushRun
+PushRunFilter: .#PushRunFilter
+PushRunRead: .#PushRunRead
 RATE_WAIT_MS: .#RATE_WAIT_MS
 REST_MOST_PAGES: .#REST_MOST_PAGES
 REST_PAGE_SIZE: .#REST_PAGE_SIZE
@@ -164,11 +208,14 @@ RestClient: .#RestClient
 RestClientOptions: .#RestClientOptions
 RestClientState: .#RestClientState
 RestExchange: .#RestExchange
+RestList: .#RestList
+RestListQuery: .#RestListQuery
 RestMethod: .#RestMethod
 RestPagesOptions: .#RestPagesOptions
 RestRateError: .#RestRateError
 RestReply: .#RestReply
 RestRequest: .#RestRequest
+RestRequester: .#RestRequester
 RestTransport: .#RestTransport
 RetryPolicy: .#RetryPolicy
 RetryReadOptions: .#RetryReadOptions
@@ -190,10 +237,13 @@ commitPlaceOfRefusal: .#commitPlaceOfRefusal
 comparePath: .#comparePath
 createInstallationToken: .#createInstallationToken
 createRestClient: .#createRestClient
+extractAccountRepositories: .#extractAccountRepositories
 extractBillingUsage: .#extractBillingUsage
+extractIncidents: .#extractIncidents
 extractInstallationId: .#extractInstallationId
 extractInstallationToken: .#extractInstallationToken
 extractOrganizationBudgets: .#extractOrganizationBudgets
+extractRestPage: .#extractRestPage
 extractViewerLogin: .#extractViewerLogin
 faultOfError: .#faultOfError
 fileKey: .#fileKey
@@ -208,21 +258,28 @@ ghLogReader: .#ghLogReader
 ghLogText: .#ghLogText
 ghModule: .#ghModule
 ghTimeZoneEnv: .#ghTimeZoneEnv
+httpIncidentsSend: .#httpIncidentsSend
 httpTransport: .#httpTransport
 inBatches: .#inBatches
+incidentAt: .#incidentAt
+incidentLookup: .#incidentLookup
+incidentsRequest: .#incidentsRequest
 installationTokenGood: .#installationTokenGood
 installationTokenRequest: .#installationTokenRequest
 isPullRef: .#isPullRef
 isRateRefusal: .#isRateRefusal
 isReadCall: .#isReadCall
 isRepoRef: .#isRepoRef
+jobLogErrors: .#jobLogErrors
 jobLogGroups: .#jobLogGroups
+jobLogLineReader: .#jobLogLineReader
 jobLogLines: .#jobLogLines
 jobLogSteps: .#jobLogSteps
 lateRead: .#lateRead
 logLineText: .#logLineText
 netAmountByProduct: .#netAmountByProduct
 newestCommit: .#newestCommit
+openIncident: .#openIncident
 organizationBudgetsRequest: .#organizationBudgetsRequest
 outputLines: .#outputLines
 parsePullRef: .#parsePullRef
@@ -237,14 +294,20 @@ readAccountRepositories: .#readAccountRepositories
 readBehindMerge: .#readBehindMerge
 readBillingUsage: .#readBillingUsage
 readCommitPulls: .#readCommitPulls
+readHeadChecks: .#readHeadChecks
+readIncidents: .#readIncidents
+readJobLog: .#readJobLog
 readMergeable: .#readMergeable
 readOrganizationBudgets: .#readOrganizationBudgets
+readPages: .#readPages
 readPullCommits: .#readPullCommits
+readPushRun: .#readPushRun
 readRestPages: .#readRestPages
 readViewerLogin: .#readViewerLogin
 registerGhProcedures: .#registerGhProcedures
 repositoryInstallationRequest: .#repositoryInstallationRequest
 restBehindMergeGet: .#restBehindMergeGet
+restPageRequest: .#restPageRequest
 retryRead: .#retryRead
 stampOf: .#stampOf
 testFileOfLine: .#testFileOfLine
@@ -291,15 +354,23 @@ readPullCommits: .#readPullCommits
 
 ## ./job-log (dist/job-log.d.ts): names
 
+JOB_LOG_ERROR_RULE: .#JOB_LOG_ERROR_RULE
+JobLogError: .#JobLogError
+JobLogErrorRule: .#JobLogErrorRule
 JobLogGroup: .#JobLogGroup
 JobLogLine: .#JobLogLine
+JobLogLineReader: .#JobLogLineReader
+JobLogRead: .#JobLogRead
 JobLogStep: .#JobLogStep
 firstOutput: .#firstOutput
+jobLogErrors: .#jobLogErrors
 jobLogGroups: .#jobLogGroups
+jobLogLineReader: .#jobLogLineReader
 jobLogLines: .#jobLogLines
 jobLogSteps: .#jobLogSteps
 logLineText: .#logLineText
 outputLines: .#outputLines
+readJobLog: .#readJobLog
 stampOf: .#stampOf
 
 ## ./log-read (dist/log-read.d.ts): names
@@ -445,10 +516,71 @@ StateRollup: ./checks#StateRollup
 checkName: ./checks#checkName
 checkVerdict: ./checks#checkVerdict
 effectiveRollupState: ./checks#effectiveRollupState
+isRedRollup: ./checks#isRedRollup
 latestChecks: ./checks#latestChecks
 newestResults: ./checks#newestResults
 newestState: ./checks#newestState
 rollupState: ./checks#rollupState
+
+## ./rollup (dist/rollup.d.ts): names
+
+CommitRef: ./rollup#CommitRef
+GraphqlRequest: ./rollup#GraphqlRequest
+GraphqlSend: ./rollup#GraphqlSend
+ROLLUP_MOST_PAGES: ./rollup#ROLLUP_MOST_PAGES
+RollupOptions: ./rollup#RollupOptions
+extractRollupPage: ./rollup#extractRollupPage
+readRollup: ./rollup#readRollup
+readRollupState: ./rollup#readRollupState
+rollupPageRequest: ./rollup#rollupPageRequest
+
+## ./late-reads (dist/late-reads.d.ts): names
+
+CommitAddress: .#CommitAddress
+CommitPull: .#CommitPull
+CommitPullsRead: .#CommitPullsRead
+HeadCheck: .#HeadCheck
+HeadChecksRead: .#HeadChecksRead
+LATE_READ_DEFAULTS: .#LATE_READ_DEFAULTS
+LATE_READ_METRIC: .#LATE_READ_METRIC
+LATE_READ_SCOPE: .#LATE_READ_SCOPE
+LateEnd: .#LateEnd
+LateGet: .#LateGet
+LateRead: .#LateRead
+LateReadIo: .#LateReadIo
+LateReadPolicy: .#LateReadPolicy
+LateReads: .#LateReads
+MergeableRead: .#MergeableRead
+MergeableState: .#MergeableState
+PullAddress: .#PullAddress
+PushRun: .#PushRun
+PushRunFilter: .#PushRunFilter
+PushRunRead: .#PushRunRead
+lateRead: .#lateRead
+readCommitPulls: .#readCommitPulls
+readHeadChecks: .#readHeadChecks
+readMergeable: .#readMergeable
+readPushRun: .#readPushRun
+
+## ./incidents (dist/incidents.d.ts): names
+
+INCIDENTS_METRIC: .#INCIDENTS_METRIC
+INCIDENTS_SCOPE: .#INCIDENTS_SCOPE
+INCIDENT_RULE: .#INCIDENT_RULE
+Incident: .#Incident
+IncidentRule: .#IncidentRule
+IncidentSource: .#IncidentSource
+IncidentsOptions: .#IncidentsOptions
+IncidentsRequest: .#IncidentsRequest
+IncidentsSend: .#IncidentsSend
+LATE_FACT_INCIDENT_RULE: .#LATE_FACT_INCIDENT_RULE
+extractIncidents: .#extractIncidents
+httpIncidentsSend: .#httpIncidentsSend
+incidentAt: .#incidentAt
+incidentLookup: .#incidentLookup
+incidentsRequest: .#incidentsRequest
+openIncident: .#openIncident
+readIncidents: .#readIncidents
 
 ## ./stack (dist/stack.d.ts): names
 
@@ -824,10 +956,10 @@ export interface CommitPull {
 }
 
 ### .#CommitPullsRead
-export interface CommitPullsRead {
-    readonly state: "found" | "unknown";
+export interface CommitPullsRead extends LateReads {
+    readonly state: "found" | LateEnd["state"];
     readonly pulls: readonly CommitPull[];
-    readonly reads: number;
+    readonly incident?: Incident | undefined;
 }
 
 ### .#FileRef
@@ -859,6 +991,37 @@ export declare const GITHUB_POINTS: {
 
 ### .#GITHUB_POINTS_PER_MINUTE
 export declare const GITHUB_POINTS_PER_MINUTE: number;
+
+### .#GhAccountLoginInput
+export type GhAccountLoginInput = Omit<GhCommonInput, "repo">;
+
+### .#GhAccountLoginOutput
+export interface GhAccountLoginOutput {
+    login: string;
+}
+
+### .#GhAccountRepo
+export interface GhAccountRepo {
+    name: string;
+    fullName: string;
+    private: boolean;
+    archived: boolean;
+    disabled: boolean;
+}
+
+### .#GhAccountReposInput
+export interface GhAccountReposInput extends Omit<GhCommonInput, "repo"> {
+    organization?: string | undefined;
+    user?: string | undefined;
+    visibility?: "all" | "public" | "private" | undefined;
+    mostPages?: number | undefined;
+}
+
+### .#GhAccountReposOutput
+export interface GhAccountReposOutput {
+    repositories: GhAccountRepo[];
+    total: number;
+}
 
 ### .#GhApiFieldValue
 export type GhApiFieldValue = string | number | boolean | null;
@@ -899,17 +1062,57 @@ export interface GhCallParseOutput {
     input?: string | undefined;
 }
 
+### .#GhCommitChecksInput
+export interface GhCommitChecksInput extends GhLateReadInput {
+    sha: string;
+}
+
+### .#GhCommitChecksOutput
+export interface GhCommitChecksOutput extends GhLateReadOutput {
+    sha: string;
+    state: HeadChecksRead["state"];
+    checks: HeadCheck[];
+}
+
 ### .#GhCommitPullsInput
 export interface GhCommitPullsInput extends GhLateReadInput {
     sha: string;
 }
 
 ### .#GhCommitPullsOutput
-export interface GhCommitPullsOutput {
+export interface GhCommitPullsOutput extends GhLateReadOutput {
     sha: string;
     state: CommitPullsRead["state"];
     pulls: CommitPull[];
-    reads: number;
+}
+
+### .#GhCommitRollupInput
+export interface GhCommitRollupInput extends GhCommonInput {
+    repo: string;
+    sha: string;
+}
+
+### .#GhCommitRollupOutput
+export interface GhCommitRollupOutput {
+    sha: string;
+    state: string;
+    github: string | null;
+    failed: string[];
+    total: number;
+}
+
+### .#GhCommitRunInput
+export interface GhCommitRunInput extends GhLateReadInput {
+    sha: string;
+    workflow?: string | undefined;
+    event?: string | undefined;
+}
+
+### .#GhCommitRunOutput
+export interface GhCommitRunOutput extends GhLateReadOutput {
+    sha: string;
+    state: PushRunRead["state"];
+    run: PushRun | null;
 }
 
 ### .#GhCommonInput
@@ -994,10 +1197,27 @@ export interface GhItemOutput {
     item: Record<string, unknown>;
 }
 
+### .#GhLateIncident
+export interface GhLateIncident {
+    name: string;
+    url: string;
+    open: boolean;
+}
+
 ### .#GhLateReadInput
 export interface GhLateReadInput extends GhCommonInput {
     reads?: number | undefined;
     waitMs?: number | undefined;
+    limitMs?: number | undefined;
+    ageMs?: number | undefined;
+    incidents?: boolean | undefined;
+}
+
+### .#GhLateReadOutput
+export interface GhLateReadOutput {
+    reads: number;
+    at: number[];
+    incident?: GhLateIncident | undefined;
 }
 
 ### .#GhListOutput
@@ -1084,8 +1304,11 @@ export interface GhPrMergeableInput extends GhLateReadInput {
 }
 
 ### .#GhPrMergeableOutput
-export interface GhPrMergeableOutput extends MergeableRead {
+export interface GhPrMergeableOutput extends GhLateReadOutput {
     pr: number;
+    state: MergeableRead["state"];
+    head: string | null;
+    testMerge: string | null;
 }
 
 ### .#GhPrRefInput
@@ -1243,6 +1466,11 @@ export interface GhRunListInput extends GhCommonInput {
 ### .#GhRunListOutput
 export type GhRunListOutput = GhListOutput;
 
+### .#GhRunLogError
+export interface GhRunLogError extends GhRunLogLine {
+    marked: boolean;
+}
+
 ### .#GhRunLogInput
 export interface GhRunLogInput extends GhCommonInput {
     job: number;
@@ -1261,6 +1489,8 @@ export interface GhRunLogLine {
 export interface GhRunLogOutput {
     job: number;
     steps: GhRunLogStep[];
+    errors: GhRunLogError[];
+    errorTotal: number;
     lines: GhRunLogLine[];
     total: number;
 }
@@ -1374,6 +1604,17 @@ export interface GhRunWaitingOutput {
     hold?: string;
 }
 
+### .#GhStatusIncidentsInput
+export interface GhStatusIncidentsInput {
+    services?: string[] | undefined;
+}
+
+### .#GhStatusIncidentsOutput
+export interface GhStatusIncidentsOutput {
+    incidents: Incident[];
+    current: Incident | null;
+}
+
 ### .#GhWorkflowFaultsInput
 export interface GhWorkflowFaultsInput {
     text: string;
@@ -1463,8 +1704,70 @@ export interface GhWorkflowScheduleOutput {
     } | undefined;
 }
 
+### .#HeadCheck
+export interface HeadCheck {
+    readonly name: string;
+    readonly status: string;
+    readonly conclusion: string | null;
+    readonly url: string | null;
+}
+
+### .#HeadChecksRead
+export interface HeadChecksRead extends LateReads {
+    readonly state: "found" | LateEnd["state"];
+    readonly checks: readonly HeadCheck[];
+    readonly incident?: Incident | undefined;
+}
+
+### .#INCIDENTS_METRIC
+export declare const INCIDENTS_METRIC = "gh.incidents.reads";
+
+### .#INCIDENTS_SCOPE
+export declare const INCIDENTS_SCOPE = "@procedures/gh";
+
+### .#INCIDENT_RULE
+export declare const INCIDENT_RULE: IncidentRule;
+
 ### .#INSTALLATION_TOKEN_MAX_REPOSITORIES
 export declare const INSTALLATION_TOKEN_MAX_REPOSITORIES = 500;
+
+### .#Incident
+export interface Incident {
+    readonly name: string;
+    readonly start: number;
+    readonly end: number;
+    readonly url: string;
+    readonly open: boolean;
+}
+
+### .#IncidentRule
+export interface IncidentRule {
+    readonly services: readonly string[];
+    readonly beforeMs: number;
+    readonly afterMs: number;
+}
+
+### .#IncidentSource
+export type IncidentSource = readonly Incident[] | (() => Promise<readonly Incident[] | undefined>);
+
+### .#IncidentsOptions
+export interface IncidentsOptions {
+    readonly rule?: IncidentRule | undefined;
+    readonly now?: (() => number) | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### .#IncidentsRequest
+export interface IncidentsRequest {
+    readonly method: "GET";
+    readonly url: string;
+}
+
+### .#IncidentsSend
+export type IncidentsSend = (request: IncidentsRequest, signal?: AbortSignal) => Promise<{
+    readonly status: number;
+    readonly body: unknown;
+}>;
 
 ### .#InstallationToken
 export interface InstallationToken {
@@ -1479,6 +1782,22 @@ export interface InstallationTokenInput {
     readonly installationId: number;
     readonly repositories: readonly string[];
     readonly permissions: Readonly<Record<string, AppPermissionAccess>>;
+}
+
+### .#JOB_LOG_ERROR_RULE
+export declare const JOB_LOG_ERROR_RULE: JobLogErrorRule;
+
+### .#JobLogError
+export interface JobLogError extends JobLogLine {
+    readonly step: number;
+    readonly marked: boolean;
+}
+
+### .#JobLogErrorRule
+export interface JobLogErrorRule {
+    readonly error: RegExp;
+    readonly noise: RegExp;
+    readonly most: number;
 }
 
 ### .#JobLogGroup
@@ -1496,6 +1815,20 @@ export interface JobLogLine {
     readonly text: string;
 }
 
+### .#JobLogLineReader
+export interface JobLogLineReader {
+    push(chunk: string | Uint8Array): JobLogLine[];
+    end(): JobLogLine[];
+}
+
+### .#JobLogRead
+export interface JobLogRead {
+    readonly lines: number;
+    readonly groups: JobLogGroup[];
+    readonly steps: JobLogStep[];
+    readonly errors: JobLogError[];
+}
+
 ### .#JobLogStep
 export interface JobLogStep {
     readonly title: string;
@@ -1506,11 +1839,28 @@ export interface JobLogStep {
     readonly seconds: number | null;
 }
 
+### .#LATE_FACT_INCIDENT_RULE
+export declare const LATE_FACT_INCIDENT_RULE: IncidentRule;
+
 ### .#LATE_READ_DEFAULTS
 export declare const LATE_READ_DEFAULTS: LateReadPolicy;
 
+### .#LATE_READ_METRIC
+export declare const LATE_READ_METRIC = "gh.late.duration";
+
+### .#LATE_READ_SCOPE
+export declare const LATE_READ_SCOPE = "@procedures/gh";
+
 ### .#LONGEST_RATE_WAIT_MS
 export declare const LONGEST_RATE_WAIT_MS: number;
+
+### .#LateEnd
+export type LateEnd = {
+    readonly state: "not-yet" | "unknown";
+} | {
+    readonly state: "incident";
+    readonly incident: Incident;
+};
 
 ### .#LateGet
 export type LateGet = (path: string) => Promise<{
@@ -1518,17 +1868,41 @@ export type LateGet = (path: string) => Promise<{
     readonly data: unknown;
 }>;
 
+### .#LateRead
+export type LateRead<T> = LateReads & (({
+    readonly state: "found";
+} & {
+    readonly value: T;
+}) | (LateEnd & {
+    readonly value: undefined;
+}));
+
 ### .#LateReadIo
 export interface LateReadIo {
     readonly get: LateGet;
     readonly clock: Clock;
     readonly signal?: AbortSignal | undefined;
+    readonly incident?: (() => Promise<Incident | undefined>) | undefined;
+    readonly ageMs?: number | undefined;
 }
 
 ### .#LateReadPolicy
 export interface LateReadPolicy {
     readonly reads: number;
     readonly backoff: Backoff;
+    readonly limitMs?: number | undefined;
+}
+
+### .#LateReads
+export interface LateReads {
+    readonly reads: number;
+    readonly at: readonly number[];
+}
+
+### .#ListPage
+export interface ListPage<T, C> {
+    readonly items: readonly T[];
+    readonly next?: C | undefined;
 }
 
 ### .#LoggedTestFile
@@ -1540,15 +1914,21 @@ export interface LoggedTestFile {
 }
 
 ### .#MergeableRead
-export interface MergeableRead {
+export interface MergeableRead extends LateReads {
     readonly state: MergeableState;
     readonly head: string | null;
     readonly testMerge: string | null;
-    readonly reads: number;
+    readonly incident?: Incident | undefined;
 }
 
 ### .#MergeableState
-export type MergeableState = "mergeable" | "conflict" | "closed" | "unknown";
+export type MergeableState = "mergeable" | "conflict" | "closed" | LateEnd["state"];
+
+### .#PAGES_METRIC
+export declare const PAGES_METRIC = "gh.list.reads";
+
+### .#PAGES_SCOPE
+export declare const PAGES_SCOPE = "@procedures/gh";
 
 ### .#PULL_COMMITS_MAX
 export declare const PULL_COMMITS_MAX = 100;
@@ -1596,6 +1976,31 @@ export type PullState = "merged" | "open" | "closed" | "missing" | null;
 export interface PullTextRef {
     readonly repo?: string;
     readonly number: number;
+}
+
+### .#PushRun
+export interface PushRun {
+    readonly id: number;
+    readonly attempt: number;
+    readonly status: string;
+    readonly conclusion: string | null;
+    readonly event: string;
+    readonly path: string | null;
+    readonly createdAt: string;
+    readonly url: string | null;
+}
+
+### .#PushRunFilter
+export interface PushRunFilter {
+    readonly workflow?: string | undefined;
+    readonly event?: string | undefined;
+}
+
+### .#PushRunRead
+export interface PushRunRead extends LateReads {
+    readonly state: "found" | LateEnd["state"];
+    readonly run: PushRun | null;
+    readonly incident?: Incident | undefined;
 }
 
 ### .#RATE_WAIT_MS
@@ -1685,13 +2090,22 @@ export interface RestExchange {
     readonly body: unknown;
 }
 
+### .#RestList
+export interface RestList extends RestListQuery {
+    readonly path: string;
+}
+
+### .#RestListQuery
+export interface RestListQuery {
+    readonly query?: Readonly<Record<string, string>> | undefined;
+    readonly key?: string | undefined;
+}
+
 ### .#RestMethod
 export type RestMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 ### .#RestPagesOptions
-export interface RestPagesOptions {
-    readonly query?: Readonly<Record<string, string>> | undefined;
-    readonly key?: string | undefined;
+export interface RestPagesOptions extends RestListQuery {
     readonly mostPages?: number | undefined;
 }
 
@@ -1716,6 +2130,9 @@ export interface RestRequest {
     readonly query?: Readonly<Record<string, string>> | undefined;
     readonly body?: unknown;
 }
+
+### .#RestRequester
+export type RestRequester = Pick<RestClient, "request">;
 
 ### .#RestTransport
 export type RestTransport = (exchange: RestExchange, signal: AbortSignal) => Promise<RestReply>;
@@ -1795,8 +2212,14 @@ export declare function createInstallationToken(client: RestClient, input: Insta
 ### .#createRestClient
 export declare function createRestClient(options: RestClientOptions): RestClient;
 
+### .#extractAccountRepositories
+export declare function extractAccountRepositories(items: readonly unknown[]): readonly AccountRepository[] | undefined;
+
 ### .#extractBillingUsage
 export declare function extractBillingUsage(answer: RestAnswer): readonly BillingUsageItem[] | undefined;
+
+### .#extractIncidents
+export declare function extractIncidents(body: unknown, now: number, rule?: IncidentRule): readonly Incident[] | undefined;
 
 ### .#extractInstallationId
 export declare function extractInstallationId(answer: RestAnswer): number | undefined;
@@ -1806,6 +2229,9 @@ export declare function extractInstallationToken(answer: RestAnswer): Installati
 
 ### .#extractOrganizationBudgets
 export declare function extractOrganizationBudgets(answer: RestAnswer): readonly BillingBudget[] | undefined;
+
+### .#extractRestPage
+export declare function extractRestPage(answer: RestAnswer, list: RestList, page: number): ListPage<unknown, number> | undefined;
 
 ### .#extractViewerLogin
 export declare function extractViewerLogin(answer: RestAnswer): string | undefined;
@@ -1852,11 +2278,23 @@ export declare const ghModule: ProcedureModule;
 ### .#ghTimeZoneEnv
 export declare function ghTimeZoneEnv(env?: Readonly<ChildEnv>, platform?: string): Record<string, string>;
 
+### .#httpIncidentsSend
+export declare const httpIncidentsSend: IncidentsSend;
+
 ### .#httpTransport
 export declare const httpTransport: RestTransport;
 
 ### .#inBatches
 export declare function inBatches<T>(list: readonly T[], size?: number): T[][];
+
+### .#incidentAt
+export declare function incidentAt(incidents: readonly Incident[], at: number, rule?: IncidentRule): Incident | undefined;
+
+### .#incidentLookup
+export declare function incidentLookup(source: IncidentSource, rule?: IncidentRule): (at: number) => Promise<Incident | undefined>;
+
+### .#incidentsRequest
+export declare function incidentsRequest(): IncidentsRequest;
 
 ### .#installationTokenGood
 export declare function installationTokenGood(token: Pick<InstallationToken, "expiresAt">, nowMs: number, marginMs?: number): boolean;
@@ -1876,8 +2314,14 @@ export declare function isReadCall(args: readonly string[]): boolean;
 ### .#isRepoRef
 export declare function isRepoRef(repo: string): boolean;
 
+### .#jobLogErrors
+export declare function jobLogErrors(lines: readonly JobLogLine[], rule?: Partial<JobLogErrorRule>): JobLogError[];
+
 ### .#jobLogGroups
 export declare function jobLogGroups(lines: readonly JobLogLine[]): JobLogGroup[];
+
+### .#jobLogLineReader
+export declare function jobLogLineReader(): JobLogLineReader;
 
 ### .#jobLogLines
 export declare function jobLogLines(log: string): JobLogLine[];
@@ -1886,10 +2330,7 @@ export declare function jobLogLines(log: string): JobLogLine[];
 export declare function jobLogSteps(lines: readonly JobLogLine[]): JobLogStep[];
 
 ### .#lateRead
-export declare function lateRead<T>(policy: LateReadPolicy, io: Omit<LateReadIo, "get">, read: () => Promise<T | undefined>): Promise<{
-    readonly value: T | undefined;
-    readonly reads: number;
-}>;
+export declare function lateRead<T>(policy: LateReadPolicy, io: Omit<LateReadIo, "get">, read: () => Promise<T | undefined>, fact?: string): Promise<LateRead<T>>;
 
 ### .#logLineText
 export declare function logLineText(line: string): string;
@@ -1901,6 +2342,9 @@ export declare function netAmountByProduct(items: readonly BillingUsageItem[]): 
 export declare function newestCommit(commits: readonly PullCommit[], options?: {
     readonly merges?: boolean;
 }): PullCommit | undefined;
+
+### .#openIncident
+export declare function openIncident(send: IncidentsSend, options?: IncidentsOptions): Promise<Incident | undefined>;
 
 ### .#organizationBudgetsRequest
 export declare function organizationBudgetsRequest(organization: string): RestRequest;
@@ -1933,7 +2377,7 @@ export declare function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery;
 export declare function rateWaitMs(reply: RestReply, strikes: number): number;
 
 ### .#readAccountRepositories
-export declare function readAccountRepositories(client: RestClient, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined>;
+export declare function readAccountRepositories(client: RestRequester, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined>;
 
 ### .#readBehindMerge
 export declare function readBehindMerge(policy: BehindMergePolicy, io: BehindMergeIo, t: BehindMergeTarget): Promise<BehindMergeVerdict>;
@@ -1944,20 +2388,35 @@ export declare function readBillingUsage(client: RestClient, account: BillingAcc
 ### .#readCommitPulls
 export declare function readCommitPulls(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<CommitPullsRead>;
 
+### .#readHeadChecks
+export declare function readHeadChecks(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<HeadChecksRead>;
+
+### .#readIncidents
+export declare function readIncidents(send: IncidentsSend, options?: IncidentsOptions): Promise<readonly Incident[] | undefined>;
+
+### .#readJobLog
+export declare function readJobLog(chunks: Iterable<string | Uint8Array> | AsyncIterable<string | Uint8Array>, rule?: Partial<JobLogErrorRule>): Promise<JobLogRead>;
+
 ### .#readMergeable
 export declare function readMergeable(policy: LateReadPolicy, io: LateReadIo, pull: PullAddress): Promise<MergeableRead>;
 
 ### .#readOrganizationBudgets
 export declare function readOrganizationBudgets(client: RestClient, organization: string, signal: AbortSignal): Promise<readonly BillingBudget[] | undefined>;
 
+### .#readPages
+export declare function readPages<T, C>(list: string, first: C, mostPages: number, read: (page: C) => Promise<ListPage<T, C> | undefined>): Promise<readonly T[] | undefined>;
+
 ### .#readPullCommits
 export declare function readPullCommits(pulls: readonly PullRef[], send: (query: string) => Promise<unknown>, last?: number): Promise<Map<string, PullCommits | "missing" | null>>;
 
+### .#readPushRun
+export declare function readPushRun(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress, filter?: PushRunFilter): Promise<PushRunRead>;
+
 ### .#readRestPages
-export declare function readRestPages(client: RestClient, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined>;
+export declare function readRestPages(client: RestRequester, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined>;
 
 ### .#readViewerLogin
-export declare function readViewerLogin(client: RestClient, signal: AbortSignal): Promise<string | undefined>;
+export declare function readViewerLogin(client: RestRequester, signal: AbortSignal): Promise<string | undefined>;
 
 ### .#registerGhProcedures
 export declare const registerGhProcedures: PackageDefinition["register"];
@@ -1967,6 +2426,9 @@ export declare function repositoryInstallationRequest(owner: string, repository:
 
 ### .#restBehindMergeGet
 export declare function restBehindMergeGet(client: RestClient, signal: AbortSignal): BehindMergeGet;
+
+### .#restPageRequest
+export declare function restPageRequest(list: RestList, page: number): RestRequest;
 
 ### .#retryRead
 export declare function retryRead<T>(args: readonly string[], read: (attempt: number) => Promise<T>, options?: RetryReadOptions): Promise<T>;
@@ -2138,6 +2600,10 @@ export interface StateRollup {
     state: string;
     contexts: {
         totalCount?: number;
+        pageInfo?: {
+            hasNextPage: boolean;
+            endCursor: string | null;
+        };
         nodes: RollupContext[];
     };
 }
@@ -2150,6 +2616,9 @@ export declare function checkVerdict(rollup: unknown): CheckVerdict;
 
 ### ./checks#effectiveRollupState
 export declare function effectiveRollupState(roll: StateRollup | null | undefined): string | null;
+
+### ./checks#isRedRollup
+export declare function isRedRollup(state: string): boolean;
 
 ### ./checks#latestChecks
 export declare function latestChecks<C extends RollupCheck>(checks: readonly C[]): C[];
@@ -2936,6 +3405,45 @@ export declare function releaseRunArgs(repo: string, workflow?: string): string[
 
 ### ./release-runs#waitingReleases
 export declare function waitingReleases(out: string): string[] | null;
+
+### ./rollup#CommitRef
+export interface CommitRef {
+    readonly repo: string;
+    readonly sha: string;
+}
+
+### ./rollup#GraphqlRequest
+export interface GraphqlRequest {
+    readonly query: string;
+    readonly variables: Readonly<Record<string, string>>;
+}
+
+### ./rollup#GraphqlSend
+export type GraphqlSend = (request: GraphqlRequest) => Promise<unknown>;
+
+### ./rollup#ROLLUP_MOST_PAGES
+export declare const ROLLUP_MOST_PAGES = 20;
+
+### ./rollup#RollupOptions
+export interface RollupOptions {
+    readonly first?: StateRollup | null | undefined;
+    readonly mostPages?: number | undefined;
+}
+
+### ./rollup#extractRollupPage
+export declare function extractRollupPage(body: unknown): {
+    readonly roll: StateRollup | null;
+    readonly next: string | undefined;
+} | undefined;
+
+### ./rollup#readRollup
+export declare function readRollup(send: GraphqlSend, ref: CommitRef, options?: RollupOptions): Promise<StateRollup | null | undefined>;
+
+### ./rollup#readRollupState
+export declare function readRollupState(send: GraphqlSend, ref: CommitRef, options?: RollupOptions): Promise<string | null | undefined>;
+
+### ./rollup#rollupPageRequest
+export declare function rollupPageRequest(ref: CommitRef, after?: string): GraphqlRequest;
 
 ### ./run-change#BodyRead
 export interface BodyRead {

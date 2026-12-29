@@ -1,0 +1,189 @@
+# The public API of @procedures/linux-net
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+ChainRecord: .#ChainRecord
+ChainSchema: .#ChainSchema
+ContainerSchema: .#ContainerSchema
+DOCKER: .#DOCKER
+DeviceSchema: .#DeviceSchema
+IP6TABLES: .#IP6TABLES
+IPTABLES: .#IPTABLES
+LinuxNetProceduresOptions: .#LinuxNetProceduresOptions
+Netem: .#Netem
+NetemSchema: .#NetemSchema
+QdiscRecord: .#QdiscRecord
+Rule: .#Rule
+RuleRecord: .#RuleRecord
+RuleSchema: .#RuleSchema
+TC: .#TC
+TableRecord: .#TableRecord
+Tbf: .#Tbf
+TbfSchema: .#TbfSchema
+createLinuxNetModule: .#createLinuxNetModule
+createLinuxNetProcedures: .#createLinuxNetProcedures
+linuxNetModule: .#linuxNetModule
+linuxNetProcedures: .#linuxNetProcedures
+netemArgs: .#netemArgs
+parseQdiscs: .#parseQdiscs
+parseTable: .#parseTable
+registerLinuxNetProcedures: .#registerLinuxNetProcedures
+ruleArgs: .#ruleArgs
+tbfArgs: .#tbfArgs
+
+## ./module (dist/module.d.ts): names
+
+createLinuxNetModule: .#createLinuxNetModule
+default: .#linuxNetModule
+linuxNetModule: .#linuxNetModule
+registerLinuxNetProcedures: .#registerLinuxNetProcedures
+
+## ./register (dist/register.d.ts): names
+
+createLinuxNetModule: .#createLinuxNetModule
+linuxNetModule: .#linuxNetModule
+registerLinuxNetProcedures: .#registerLinuxNetProcedures
+
+## Declarations
+
+### .#ChainRecord
+export interface ChainRecord {
+    readonly name: string;
+    readonly policy?: string | undefined;
+}
+
+### .#ChainSchema
+export declare const ChainSchema: z.ZodString;
+
+### .#ContainerSchema
+export declare const ContainerSchema: z.ZodString;
+
+### .#DOCKER
+export declare const DOCKER: ProgramSpec;
+
+### .#DeviceSchema
+export declare const DeviceSchema: z.ZodString;
+
+### .#IP6TABLES
+export declare const IP6TABLES: ProgramSpec;
+
+### .#IPTABLES
+export declare const IPTABLES: ProgramSpec;
+
+### .#LinuxNetProceduresOptions
+export interface LinuxNetProceduresOptions extends FindProgramOptions {
+    readonly host?: boolean | undefined;
+    readonly containers?: readonly string[] | undefined;
+    readonly docker?: string | undefined;
+    readonly tc?: string | undefined;
+    readonly iptables?: string | undefined;
+    readonly ip6tables?: string | undefined;
+}
+
+### .#Netem
+export interface Netem {
+    readonly delayMs?: number | undefined;
+    readonly jitterMs?: number | undefined;
+    readonly lossPercent?: number | undefined;
+    readonly duplicatePercent?: number | undefined;
+    readonly corruptPercent?: number | undefined;
+    readonly reorderPercent?: number | undefined;
+    readonly rateBits?: number | undefined;
+    readonly limit?: number | undefined;
+}
+
+### .#NetemSchema
+export declare const NetemSchema: z.ZodType<Netem>;
+
+### .#QdiscRecord
+export interface QdiscRecord {
+    readonly kind: string;
+    readonly device?: string | undefined;
+    readonly handle?: string | undefined;
+    readonly parent?: string | undefined;
+    readonly root: boolean;
+    readonly options: Readonly<Record<string, unknown>>;
+    readonly packets: number;
+    readonly bytes: number;
+    readonly drops: number;
+    readonly queued: number;
+}
+
+### .#Rule
+export interface Rule {
+    readonly chain: string;
+    readonly protocol?: "tcp" | "udp" | "icmp" | undefined;
+    readonly source?: string | undefined;
+    readonly destination?: string | undefined;
+    readonly sourcePort?: number | undefined;
+    readonly destinationPort?: number | undefined;
+    readonly inDevice?: string | undefined;
+    readonly outDevice?: string | undefined;
+    readonly states?: readonly ("NEW" | "ESTABLISHED" | "RELATED" | "INVALID")[] | undefined;
+    readonly percent?: number | undefined;
+    readonly jump: string;
+    readonly rejectWith?: string | undefined;
+}
+
+### .#RuleRecord
+export interface RuleRecord {
+    readonly chain: string;
+    readonly rule: string;
+}
+
+### .#RuleSchema
+export declare const RuleSchema: z.ZodType<Rule>;
+
+### .#TC
+export declare const TC: ProgramSpec;
+
+### .#TableRecord
+export interface TableRecord {
+    readonly chains: ChainRecord[];
+    readonly rules: RuleRecord[];
+}
+
+### .#Tbf
+export interface Tbf {
+    readonly rateBits: number;
+    readonly burstBytes: number;
+    readonly latencyMs?: number | undefined;
+    readonly limitBytes?: number | undefined;
+}
+
+### .#TbfSchema
+export declare const TbfSchema: z.ZodType<Tbf>;
+
+### .#createLinuxNetModule
+export declare function createLinuxNetModule(options?: LinuxNetProceduresOptions): ProcedureModule;
+
+### .#createLinuxNetProcedures
+export declare function createLinuxNetProcedures(options?: LinuxNetProceduresOptions): AnyProcedure[];
+
+### .#linuxNetModule
+export declare const linuxNetModule: ProcedureModule;
+
+### .#linuxNetProcedures
+export declare const linuxNetProcedures: AnyProcedure[];
+
+### .#netemArgs
+export declare function netemArgs(netem: Netem): string[];
+
+### .#parseQdiscs
+export declare function parseQdiscs(stdout: string): QdiscRecord[];
+
+### .#parseTable
+export declare function parseTable(stdout: string): TableRecord;
+
+### .#registerLinuxNetProcedures
+export declare const registerLinuxNetProcedures: PackageDefinition["register"];
+
+### .#ruleArgs
+export declare function ruleArgs(rule: Rule): string[];
+
+### .#tbfArgs
+export declare function tbfArgs(tbf: Tbf): string[];

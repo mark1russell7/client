@@ -204,10 +204,10 @@ export const ChartsCheckOutputSchema: z.ZodType<ChartsCheckOutput> = typed(
 // charts.propose
 
 /** The kinds of a field. The type makes the compiler refuse a list that misses a kind of splay. */
-const FIELD_KINDS: Readonly<Record<FieldKind, FieldKind>> = { number: "number", text: "text", key: "key", time: "time", point: "point" };
+const FIELD_KINDS: Readonly<Record<FieldKind, FieldKind>> = { number: "number", text: "text", key: "key", time: "time", point: "point", json: "json" };
 
 /** The roles of a field. The type makes the compiler refuse a list that misses a role of splay. */
-const FIELD_ROLES: Readonly<Record<FieldRole, FieldRole>> = { measure: "measure", dimension: "dimension", time: "time", id: "id", ref: "ref", position: "position", label: "label" };
+const FIELD_ROLES: Readonly<Record<FieldRole, FieldRole>> = { measure: "measure", dimension: "dimension", time: "time", id: "id", ref: "ref", position: "position", label: "label", content: "content" };
 
 /** A name: a text with a character that is not a space. */
 const NAME = z.string().regex(/\S/);

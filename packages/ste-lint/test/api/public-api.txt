@@ -1,0 +1,35 @@
+# The public API of @procedures/ste-lint
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+registerSteLintProcedures: .#registerSteLintProcedures
+steLintManifest: .:steLintManifest#manifest
+steLintModule: .#steLintModule
+
+## ./module (dist/module.d.ts): names
+
+default: .#steLintModule
+registerSteLintProcedures: .#registerSteLintProcedures
+steLintManifest: .:steLintManifest#manifest
+steLintModule: .#steLintModule
+
+## ./register (dist/register.d.ts): names
+
+registerSteLintProcedures: .#registerSteLintProcedures
+steLintManifest: .:steLintManifest#manifest
+steLintModule: .#steLintModule
+
+## Declarations
+
+### .#registerSteLintProcedures
+export declare function registerSteLintProcedures(registry?: ProcedureRegistry): void;
+
+### .#steLintModule
+export declare const steLintModule: ProcedureModule;
+
+### .:steLintManifest#manifest
+export declare const manifest: ExportsManifest;

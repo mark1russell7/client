@@ -1,0 +1,47 @@
+# The public API of @procedures/market
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+marketManifest: .:marketManifest#manifest
+marketModule: .#marketModule
+marketPlanManifest: .:marketPlanManifest#manifest
+marketSuppliesManifest: .:marketSuppliesManifest#manifest
+registerMarketProcedures: .#registerMarketProcedures
+
+## ./module (dist/module.d.ts): names
+
+default: .#marketModule
+marketManifest: .:marketManifest#manifest
+marketModule: .#marketModule
+marketPlanManifest: .:marketPlanManifest#manifest
+marketSuppliesManifest: .:marketSuppliesManifest#manifest
+registerMarketProcedures: .#registerMarketProcedures
+
+## ./register (dist/register.d.ts): names
+
+marketManifest: .:marketManifest#manifest
+marketModule: .#marketModule
+marketPlanManifest: .:marketPlanManifest#manifest
+marketSuppliesManifest: .:marketSuppliesManifest#manifest
+registerMarketProcedures: .#registerMarketProcedures
+
+## Declarations
+
+### .#marketModule
+export declare const marketModule: ProcedureModule;
+
+### .#registerMarketProcedures
+export declare function registerMarketProcedures(registry?: ProcedureRegistry): void;
+
+### .:marketManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:marketPlanManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:marketSuppliesManifest#manifest
+export declare const manifest: ExportsManifest;

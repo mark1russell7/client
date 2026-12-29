@@ -1,0 +1,71 @@
+# The public API of @procedures/site-pages
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+registerSitePagesProcedures: .#registerSitePagesProcedures
+sitePagesChromeManifest: .:sitePagesChromeManifest#manifest
+sitePagesConfigManifest: .:sitePagesConfigManifest#manifest
+sitePagesExplorerManifest: .:sitePagesExplorerManifest#manifest
+sitePagesManifest: .:sitePagesManifest#manifest
+sitePagesModule: .#sitePagesModule
+sitePagesOfflineManifest: .:sitePagesOfflineManifest#manifest
+sitePagesReactManifest: .:sitePagesReactManifest#manifest
+sitePagesViteManifest: .:sitePagesViteManifest#manifest
+
+## ./module (dist/module.d.ts): names
+
+default: .#sitePagesModule
+registerSitePagesProcedures: .#registerSitePagesProcedures
+sitePagesChromeManifest: .:sitePagesChromeManifest#manifest
+sitePagesConfigManifest: .:sitePagesConfigManifest#manifest
+sitePagesExplorerManifest: .:sitePagesExplorerManifest#manifest
+sitePagesManifest: .:sitePagesManifest#manifest
+sitePagesModule: .#sitePagesModule
+sitePagesOfflineManifest: .:sitePagesOfflineManifest#manifest
+sitePagesReactManifest: .:sitePagesReactManifest#manifest
+sitePagesViteManifest: .:sitePagesViteManifest#manifest
+
+## ./register (dist/register.d.ts): names
+
+registerSitePagesProcedures: .#registerSitePagesProcedures
+sitePagesChromeManifest: .:sitePagesChromeManifest#manifest
+sitePagesConfigManifest: .:sitePagesConfigManifest#manifest
+sitePagesExplorerManifest: .:sitePagesExplorerManifest#manifest
+sitePagesManifest: .:sitePagesManifest#manifest
+sitePagesModule: .#sitePagesModule
+sitePagesOfflineManifest: .:sitePagesOfflineManifest#manifest
+sitePagesReactManifest: .:sitePagesReactManifest#manifest
+sitePagesViteManifest: .:sitePagesViteManifest#manifest
+
+## Declarations
+
+### .#registerSitePagesProcedures
+export declare function registerSitePagesProcedures(registry?: ProcedureRegistry): void;
+
+### .#sitePagesModule
+export declare const sitePagesModule: ProcedureModule;
+
+### .:sitePagesChromeManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesConfigManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesExplorerManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesOfflineManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesReactManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesViteManifest#manifest
+export declare const manifest: ExportsManifest;

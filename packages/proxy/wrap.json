@@ -9,6 +9,11 @@
     "effects": {
       "reads": [],
       "writes": []
+    },
+    "functions": {
+      "resetSocket": {
+        "exempt": "Its input is a socket of Node.js, and no procedure opens one."
+      }
     }
   }
 }

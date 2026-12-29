@@ -1,0 +1,1654 @@
+# The public API of @procedures/people
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+ChangeAnswer: .#ChangeAnswer
+ChangeRow: .#ChangeRow
+ChangesAnswer: .#ChangesAnswer
+type CommitResult: .#CommitResult
+CreateProjectInput: .#CreateProjectInput
+DecideInput: .#DecideInput
+DecisionProof: .#DecisionProof
+DecisionRequest: .#DecisionRequest
+type EngineOptions: .#EngineOptions
+ExplainAnswer: .#ExplainAnswer
+GrantStep: .#GrantStep
+HOST_SPAN: .#HOST_SPAN
+HostOperation: .#HostOperation
+LEDGER_LIMIT: .#LEDGER_LIMIT
+LEDGER_LIMIT_MAX: .#LEDGER_LIMIT_MAX
+LedgerAnswer: .#LedgerAnswer
+LedgerInput: .#LedgerInput
+MemberFacts: .#MemberFacts
+MemberSource: .#MemberSource
+MemberView: .#MemberView
+MemoryWorkspacesStore: .#MemoryWorkspacesStore
+MoveAnswer: .#MoveAnswer
+MoveMemberInput: .#MoveMemberInput
+MovePreview: .#MovePreview
+MoveProjectInput: .#MoveProjectInput
+MoveUndo: .#MoveUndo
+NestInput: .#NestInput
+OPERATION_SPAN: .#OPERATION_SPAN
+PEOPLE_ATTRIBUTES: .#PEOPLE_ATTRIBUTES
+PEOPLE_METRICS: .#PEOPLE_METRICS
+PEOPLE_SCOPE: .#PEOPLE_SCOPE
+PeopleHostError: .#PeopleHostError
+type PeopleRecordsOptions: .#PeopleRecordsOptions
+PeopleRefusal: .#PeopleRefusal
+PeopleRefusedError: .#PeopleRefusedError
+ProjectAnswer: .#ProjectAnswer
+ProjectEngine: .#ProjectEngine
+ProjectEngineOptions: .#ProjectEngineOptions
+ProjectSummary: .#ProjectSummary
+ProjectView: .#ProjectView
+type ProjectsCommit: .#ProjectsCommit
+type ProjectsSnapshot: .#ProjectsSnapshot
+type ProjectsStore: .#ProjectsStore
+ProposeInput: .#ProposeInput
+RecordGrantAnswer: .#RecordGrantAnswer
+RecordGrantRow: .#RecordGrantRow
+RecordsCaller: .#RecordsCaller
+ShareAnswer: .#ShareAnswer
+SharesAnswer: .#SharesAnswer
+UpdateProjectInput: .#UpdateProjectInput
+UsersAnswer: .#UsersAnswer
+WorkspaceEngine: .#WorkspaceEngine
+WorkspaceEngineOptions: .#WorkspaceEngineOptions
+WorkspaceName: .#WorkspaceName
+type WorkspacesCommit: .#WorkspacesCommit
+type WorkspacesEvent: .#WorkspacesEvent
+WorkspacesRead: .#WorkspacesRead
+type WorkspacesSnapshot: .#WorkspacesSnapshot
+type WorkspacesStore: .#WorkspacesStore
+createPeopleRecordsModule: .#createPeopleRecordsModule
+documentAfter: .#documentAfter
+memoryProjectsStore: .#memoryProjectsStore
+memoryWorkspacesStore: .#memoryWorkspacesStore
+ownsFallback: .#ownsFallback
+peopleModule: .#peopleModule
+personalProblem: .#personalProblem
+projectProcedures: .#projectProcedures
+workspaceProcedures: .#workspaceProcedures
+
+## ./workspaces (dist/workspaces/index.d.ts): names
+
+ALL: @procedures/access/workspaces#ALL (external)
+type Access: ./workspaces#Access
+type AccessDecision: @procedures/access/workspaces#AccessDecision (external)
+ArchiveRequest: ./workspaces#ArchiveRequest
+ArchiveResult: ./workspaces#ArchiveResult
+CHANGE_KINDS: ./workspaces#CHANGE_KINDS
+ChangeDelegate: ./workspaces#ChangeDelegate
+EXPORT_FORMAT: ./workspaces#EXPORT_FORMAT
+ExportEnd: ./workspaces#ExportEnd
+ExportFolder: ./workspaces#ExportFolder
+ExportHeader: ./workspaces#ExportHeader
+ExportLine: ./workspaces#ExportLine
+ExportRead: ./workspaces#ExportRead
+ExportRecord: ./workspaces#ExportRecord
+type FlowCheck: @procedures/access/workspaces#FlowCheck (external)
+type FlowRow: @procedures/access/workspaces#FlowRow (external)
+GRANT_RULE: ./workspaces#GRANT_RULE
+type Grant: ./workspaces#Grant
+type GrantApproval: ./workspaces#GrantApproval
+GrantEdge: ./workspaces#GrantEdge
+GrantGraph: ./workspaces#GrantGraph
+GrantNode: ./workspaces#GrantNode
+ISO: ./workspaces#ISO
+JOIN_SIDES_MAX: ./workspaces#JOIN_SIDES_MAX
+type JoinNestPlan: ./workspaces#JoinNestPlan
+type JoinNestRequest: ./workspaces#JoinNestRequest
+type LinkTarget: @procedures/access/workspaces#LinkTarget (external)
+type LinkView: @procedures/access/workspaces#LinkView (external)
+MEMBER_CHANGE_ROLES: ./workspaces#MEMBER_CHANGE_ROLES
+MemberChangeRole: ./workspaces#MemberChangeRole
+PRIVATE_ITEM: @procedures/access/workspaces#PRIVATE_ITEM (external)
+type ParsedModel: ./workspaces#ParsedModel
+type PendingGrant: ./workspaces#PendingGrant
+type PendingModel: ./workspaces#PendingModel
+PersonExplain: ./workspaces#PersonExplain
+PersonExplainRow: ./workspaces#PersonExplainRow
+type PickResult: @procedures/access/workspaces#PickResult (external)
+RECORD_ID_MAX: ./workspaces#RECORD_ID_MAX
+RECORD_WHY_MAX: ./workspaces#RECORD_WHY_MAX
+ReadsWorkspace: ./workspaces#ReadsWorkspace
+RecordExplain: ./workspaces#RecordExplain
+type RecordGrant: ./workspaces#RecordGrant
+RecordGrantAct: ./workspaces#RecordGrantAct
+RecordGrantKey: ./workspaces#RecordGrantKey
+type RecordGrantModel: ./workspaces#RecordGrantModel
+RecordGrantRequest: ./workspaces#RecordGrantRequest
+RecordGrantResult: ./workspaces#RecordGrantResult
+RecordReader: ./workspaces#RecordReader
+type RecordView: ./workspaces#RecordView
+RightChange: ./workspaces#RightChange
+RolePreview: ./workspaces#RolePreview
+RolePreviewInput: ./workspaces#RolePreviewInput
+RoleRight: ./workspaces#RoleRight
+RoleRow: ./workspaces#RoleRow
+TITLE_MAX: ./workspaces#TITLE_MAX
+UserCell: ./workspaces#UserCell
+UserColumn: ./workspaces#UserColumn
+UserRow: ./workspaces#UserRow
+UsersGrid: ./workspaces#UsersGrid
+VIEW_COLUMNS_MAX: ./workspaces#VIEW_COLUMNS_MAX
+WORKSPACE_RIGHT_NAMES: ./workspaces#WORKSPACE_RIGHT_NAMES
+type Workspace: ./workspaces#Workspace
+type WorkspaceArchive: ./workspaces#WorkspaceArchive
+WorkspaceChange: ./workspaces#WorkspaceChange
+WorkspaceChangeKind: ./workspaces#WorkspaceChangeKind
+WorkspaceChangeRequest: ./workspaces#WorkspaceChangeRequest
+WorkspaceChangeResult: ./workspaces#WorkspaceChangeResult
+WorkspaceChangeState: ./workspaces#WorkspaceChangeState
+WorkspaceDecision: ./workspaces#WorkspaceDecision
+type WorkspaceModel: ./workspaces#WorkspaceModel
+WorkspaceVerdict: ./workspaces#WorkspaceVerdict
+type WriteChoice: @procedures/access/workspaces#WriteChoice (external)
+addRecordGrant: ./workspaces#addRecordGrant
+adminsOf: ./workspaces#adminsOf
+applyWorkspaceChange: ./workspaces#applyWorkspaceChange
+approveRecordGrant: ./workspaces#approveRecordGrant
+archiveWorkspace: ./workspaces#archiveWorkspace
+archivedIn: ./workspaces#archivedIn
+archivedWords: ./workspaces#archivedWords
+canAccess: ./workspaces#canAccess
+canAccessRecord: ./workspaces#canAccessRecord
+canFlow: ./workspaces#canFlow
+canOnRecord: ./workspaces#canOnRecord
+canRead: @procedures/access/workspaces#canRead (external)
+canReadDoc: @procedures/access/workspaces#canReadDoc (external)
+canReadRecord: ./workspaces#canReadRecord
+canWrite: ./workspaces#canWrite
+canWriteDoc: ./workspaces#canWriteDoc
+canWriteRecord: ./workspaces#canWriteRecord
+canonicalJoinOf: ./workspaces#canonicalJoinOf
+decideWorkspaceChange: ./workspaces#decideWorkspaceChange
+explainPerson: ./workspaces#explainPerson
+explainRecord: ./workspaces#explainRecord
+exportLineText: ./workspaces#exportLineText
+flowPaths: ./workspaces#flowPaths
+flowTable: ./workspaces#flowTable
+grantApprovalGaps: ./workspaces#grantApprovalGaps
+grantGraph: ./workspaces#grantGraph
+isArchived: ./workspaces#isArchived
+isRoleId: ./workspaces#isRoleId
+isSharedWorkspace: ./workspaces#isSharedWorkspace
+linkView: @procedures/access/workspaces#linkView (external)
+memberChangeRoles: ./workspaces#memberChangeRoles
+memberships: @procedures/access/workspaces#memberships (external)
+mixedLabels: @procedures/access/workspaces#mixedLabels (external)
+ownerProblem: ./workspaces#ownerProblem
+parseModel: ./workspaces#parseModel
+parseWorkspaceChange: ./workspaces#parseWorkspaceChange
+pendingJoinProblems: ./workspaces#pendingJoinProblems
+pendingOf: ./workspaces#pendingOf
+pendingProblems: ./workspaces#pendingProblems
+personalOf: ./workspaces#personalOf
+pickWorkspace: ./workspaces#pickWorkspace
+planJoinNest: ./workspaces#planJoinNest
+previewRoleChange: ./workspaces#previewRoleChange
+proposeWorkspaceChange: ./workspaces#proposeWorkspaceChange
+reach: ./workspaces#reach
+readExport: ./workspaces#readExport
+readRecordGrant: ./workspaces#readRecordGrant
+readable: @procedures/access/workspaces#readable (external)
+readerCut: ./workspaces#readerCut
+readersOf: @procedures/access/workspaces#readersOf (external)
+recordGrantProblems: ./workspaces#recordGrantProblems
+removeRecordGrant: ./workspaces#removeRecordGrant
+removedOf: ./workspaces#removedOf
+removedProblems: ./workspaces#removedProblems
+roleRows: ./workspaces#roleRows
+sameRecordGrant: ./workspaces#sameRecordGrant
+selectionOf: @procedures/access/workspaces#selectionOf (external)
+sharedWith: ./workspaces#sharedWith
+unarchiveWorkspace: ./workspaces#unarchiveWorkspace
+usersGrid: ./workspaces#usersGrid
+viewGrantsTo: ./workspaces#viewGrantsTo
+wholeRecords: ./workspaces#wholeRecords
+withPending: ./workspaces#withPending
+withoutHiddenParent: ./workspaces#withoutHiddenParent
+workspaceChangeProblems: ./workspaces#workspaceChangeProblems
+workspaceChangeState: ./workspaces#workspaceChangeState
+writable: ./workspaces#writable
+writeChoices: ./workspaces#writeChoices
+
+## ./projects (dist/projects/index.d.ts): names
+
+FoldedProject: ./projects#FoldedProject
+LEDGER_CHANGES: ./projects#LEDGER_CHANGES
+LEDGER_KINDS: ./projects#LEDGER_KINDS
+LEDGER_TEXT_MAX: ./projects#LEDGER_TEXT_MAX
+LedgerChange: ./projects#LedgerChange
+LedgerEntry: ./projects#LedgerEntry
+LedgerFact: ./projects#LedgerFact
+LedgerKind: ./projects#LedgerKind
+MemberCount: ./projects#MemberCount
+MemberKind: ./projects#MemberKind
+PROJECT_CALL_MAX: ./projects#PROJECT_CALL_MAX
+PROJECT_GOAL_MAX: ./projects#PROJECT_GOAL_MAX
+PROJECT_ID: ./projects#PROJECT_ID
+PROJECT_KIND: ./projects#PROJECT_KIND
+PROJECT_MEMBER_KIND: ./projects#PROJECT_MEMBER_KIND
+PROJECT_NAME_MAX: ./projects#PROJECT_NAME_MAX
+PROJECT_REF_MAX: ./projects#PROJECT_REF_MAX
+PROJECT_WHY_MAX: ./projects#PROJECT_WHY_MAX
+Project: ./projects#Project
+ProjectEdge: ./projects#ProjectEdge
+ProjectJoin: ./projects#ProjectJoin
+ProjectMember: ./projects#ProjectMember
+ProjectMembership: ./projects#ProjectMembership
+ProjectRef: ./projects#ProjectRef
+ProjectShareRow: ./projects#ProjectShareRow
+ShareRefusal: ./projects#ShareRefusal
+ShareRequest: ./projects#ShareRequest
+ShareResult: ./projects#ShareResult
+Shareable: ./projects#Shareable
+UnshareRequest: ./projects#UnshareRequest
+foldProject: ./projects#foldProject
+foldProjects: ./projects#foldProjects
+isMemberRef: ./projects#isMemberRef
+ledgerEntryOf: ./projects#ledgerEntryOf
+ledgerText: ./projects#ledgerText
+ledgerWords: ./projects#ledgerWords
+memberCounts: ./projects#memberCounts
+memberFacts: ./projects#memberFacts
+membershipId: ./projects#membershipId
+membershipOf: ./projects#membershipOf
+orderMemberships: ./projects#orderMemberships
+projectCycle: ./projects#projectCycle
+projectGrants: ./projects#projectGrants
+projectGroups: ./projects#projectGroups
+projectMark: ./projects#projectMark
+projectOf: ./projects#projectOf
+projectShareRows: ./projects#projectShareRows
+refOf: ./projects#refOf
+rootProject: ./projects#rootProject
+sameMember: ./projects#sameMember
+shareProject: ./projects#shareProject
+uniqueRefs: ./projects#uniqueRefs
+unshareProject: ./projects#unshareProject
+withMembers: ./projects#withMembers
+withoutMembers: ./projects#withoutMembers
+
+## ./module (dist/module.d.ts): names
+
+PeopleRecordsOptions: .#PeopleRecordsOptions
+createPeopleRecordsModule: .#createPeopleRecordsModule
+default: .#peopleModule
+peopleModule: .#peopleModule
+
+## Declarations
+
+### .#ChangeAnswer
+export interface ChangeAnswer {
+    readonly change: ChangeRow;
+    readonly applied: boolean;
+    readonly version: string;
+}
+
+### .#ChangeRow
+export interface ChangeRow extends WorkspaceChange {
+    readonly state: WorkspaceChangeState;
+}
+
+### .#ChangesAnswer
+export interface ChangesAnswer {
+    readonly changes: readonly ChangeRow[];
+    readonly removed: readonly string[];
+    readonly decider: boolean;
+}
+
+### .#CommitResult
+export type CommitResult = {
+    readonly ok: true;
+    readonly version: string;
+} | {
+    readonly ok: false;
+    readonly reason: "stale";
+};
+
+### .#CreateProjectInput
+export interface CreateProjectInput {
+    readonly name: string;
+    readonly workspace?: string | undefined;
+    readonly goal?: string | undefined;
+    readonly members?: readonly ProjectRef[] | undefined;
+    readonly main?: ProjectRef | undefined;
+}
+
+### .#DecideInput
+export interface DecideInput {
+    readonly change: string;
+    readonly verdict: WorkspaceVerdict;
+    readonly why?: string | undefined;
+    readonly proof?: unknown;
+}
+
+### .#DecisionProof
+export type DecisionProof = {
+    readonly ok: true;
+    readonly record?: unknown;
+    readonly under?: ChangeDelegate | undefined;
+    readonly approvals?: readonly GrantApproval[] | undefined;
+} | {
+    readonly ok: false;
+    readonly problem: string;
+};
+
+### .#DecisionRequest
+export interface DecisionRequest {
+    readonly person: string;
+    readonly verdict: WorkspaceVerdict;
+    readonly change: WorkspaceChange;
+    readonly proof?: unknown;
+    readonly context: ProcedureContext;
+}
+
+### .#EngineOptions
+export interface EngineOptions {
+    readonly now?: (() => number) | undefined;
+    readonly random?: (() => string) | undefined;
+}
+
+### .#ExplainAnswer
+export type ExplainAnswer = {
+    readonly kind: "person";
+    readonly person: PersonExplain;
+} | {
+    readonly kind: "record";
+    readonly record: RecordExplain;
+};
+
+### .#GrantStep
+export interface GrantStep<T> {
+    readonly value: T;
+    readonly recordGrants?: readonly RecordGrant[] | undefined;
+    readonly event: Pick<WorkspacesEvent, "workspace" | "subject">;
+}
+
+### .#HOST_SPAN
+export declare const HOST_SPAN = "people.host";
+
+### .#HostOperation
+export type HostOperation = "caller" | "proof" | "placed" | "workspaces.read" | "workspaces.commit" | "projects.read" | "projects.commit" | "projects.ledger" | "member.facts";
+
+### .#LEDGER_LIMIT
+export declare const LEDGER_LIMIT = 100;
+
+### .#LEDGER_LIMIT_MAX
+export declare const LEDGER_LIMIT_MAX = 500;
+
+### .#LedgerAnswer
+export interface LedgerAnswer {
+    readonly entries: readonly LedgerEntry[];
+    readonly more: boolean;
+}
+
+### .#LedgerInput
+export interface LedgerInput {
+    readonly project: string;
+    readonly limit?: number | undefined;
+    readonly before?: string | undefined;
+    readonly kind?: LedgerKind | undefined;
+}
+
+### .#MemberFacts
+export interface MemberFacts {
+    readonly title: string;
+    readonly url?: string | undefined;
+    readonly workspaces: readonly string[];
+    readonly personal?: string | undefined;
+}
+
+### .#MemberSource
+export interface MemberSource extends MemberKind {
+    facts(refs: readonly string[], context: ProcedureContext): ReadonlyMap<string, MemberFacts> | Promise<ReadonlyMap<string, MemberFacts>>;
+    readonly grant?: ((ref: string, facts: MemberFacts) => RecordRef | undefined) | undefined;
+}
+
+### .#MemberView
+export interface MemberView extends ProjectMember {
+    readonly title: string;
+    readonly url?: string | undefined;
+}
+
+### .#MemoryWorkspacesStore
+export interface MemoryWorkspacesStore extends WorkspacesStore {
+    events(): readonly WorkspacesEvent[];
+}
+
+### .#MoveAnswer
+export interface MoveAnswer extends ProjectAnswer {
+    readonly undo?: MoveUndo | undefined;
+}
+
+### .#MoveMemberInput
+export interface MoveMemberInput {
+    readonly member: ProjectRef;
+    readonly from: string;
+    readonly to: string;
+}
+
+### .#MovePreview
+export interface MovePreview {
+    readonly changed: number;
+    readonly gains: readonly string[];
+    readonly losses: readonly string[];
+    readonly blind?: readonly string[] | undefined;
+}
+
+### .#MoveProjectInput
+export interface MoveProjectInput {
+    readonly project: string;
+    readonly workspace: string;
+}
+
+### .#MoveUndo
+export interface MoveUndo {
+    readonly procedure: string;
+    readonly input: MoveProjectInput | MoveMemberInput | {
+        readonly project: string;
+        readonly members: readonly ProjectRef[];
+    };
+}
+
+### .#NestInput
+export interface NestInput extends Omit<JoinNestRequest, "approvals"> {
+    readonly proof?: unknown;
+}
+
+### .#OPERATION_SPAN
+export declare const OPERATION_SPAN = "people.operation";
+
+### .#PEOPLE_ATTRIBUTES
+export declare const PEOPLE_ATTRIBUTES: {
+    readonly operation: "procedures.people.operation.name";
+    readonly outcome: "procedures.people.operation.outcome";
+    readonly host: "procedures.people.host.name";
+    readonly dropped: "procedures.people.dropped";
+    readonly errorType: "error.type";
+};
+
+### .#PEOPLE_METRICS
+export declare const PEOPLE_METRICS: {
+    readonly operations: "procedures.people.operations";
+    readonly operationDuration: "procedures.people.operation.duration";
+    readonly hostDuration: "procedures.people.host.duration";
+    readonly retries: "procedures.people.retries";
+};
+
+### .#PEOPLE_SCOPE
+export declare const PEOPLE_SCOPE = "@procedures/people";
+
+### .#PeopleHostError
+export declare class PeopleHostError extends ServerError {
+    readonly operation: HostOperation;
+    constructor(operation: HostOperation, code: "STORE_FAILED" | "BAD_STORE", cause?: unknown);
+}
+
+### .#PeopleRecordsOptions
+export interface PeopleRecordsOptions {
+    readonly workspaces: WorkspaceEngineOptions;
+    readonly projects?: Omit<ProjectEngineOptions, "workspaces"> | undefined;
+}
+
+### .#PeopleRefusal
+export type PeopleRefusal = "caller" | "unknown" | "right" | "rule" | "input" | "stale";
+
+### .#PeopleRefusedError
+export declare class PeopleRefusedError extends ServerError {
+    readonly refusal: PeopleRefusal;
+    constructor(refusal: PeopleRefusal, why: string);
+}
+
+### .#ProjectAnswer
+export interface ProjectAnswer {
+    readonly project: ProjectView;
+    readonly changed: number;
+}
+
+### .#ProjectEngine
+export declare class ProjectEngine {
+    constructor(options: ProjectEngineOptions);
+    create(context: ProcedureContext, input: CreateProjectInput): Promise<ProjectAnswer>;
+    update(context: ProcedureContext, input: UpdateProjectInput): Promise<ProjectAnswer>;
+    get(context: ProcedureContext, id: string): Promise<{
+        readonly project: ProjectView;
+    }>;
+    list(context: ProcedureContext): Promise<{
+        readonly projects: readonly ProjectSummary[];
+    }>;
+    ofRecord(context: ProcedureContext, input: ProjectRef): Promise<{
+        readonly projects: readonly ProjectSummary[];
+    }>;
+    add(context: ProcedureContext, input: {
+        readonly project: string;
+        readonly members: readonly ProjectRef[];
+    }): Promise<ProjectAnswer>;
+    remove(context: ProcedureContext, input: {
+        readonly project: string;
+        readonly members: readonly ProjectRef[];
+    }): Promise<ProjectAnswer>;
+    move(context: ProcedureContext, input: MoveProjectInput): Promise<MoveAnswer>;
+    moveMember(context: ProcedureContext, input: MoveMemberInput): Promise<MoveAnswer>;
+    previewMove(context: ProcedureContext, input: MoveProjectInput | MoveMemberInput): Promise<MovePreview>;
+    merge(context: ProcedureContext, input: {
+        readonly project: string;
+        readonly into: string;
+    }): Promise<ProjectAnswer>;
+    split(context: ProcedureContext, id: string): Promise<ProjectAnswer>;
+    ledger(context: ProcedureContext, input: LedgerInput): Promise<LedgerAnswer>;
+    shares(context: ProcedureContext, id: string): Promise<SharesAnswer>;
+    share(context: ProcedureContext, input: {
+        readonly project: string;
+        readonly workspace: string;
+        readonly access: readonly Access[];
+        readonly why: string;
+    }): Promise<ShareAnswer>;
+    unshare(context: ProcedureContext, input: {
+        readonly project: string;
+        readonly workspace: string;
+    }): Promise<ShareAnswer>;
+}
+
+### .#ProjectEngineOptions
+export interface ProjectEngineOptions extends EngineOptions {
+    readonly store: ProjectsStore;
+    readonly workspaces: WorkspaceEngine;
+    readonly kinds: readonly MemberSource[];
+}
+
+### .#ProjectSummary
+export type ProjectSummary = Omit<ProjectView, "members">;
+
+### .#ProjectView
+export interface ProjectView {
+    readonly id: string;
+    readonly name: string;
+    readonly workspace: string;
+    readonly goal?: string | undefined;
+    readonly main?: ProjectRef | undefined;
+    readonly members: readonly MemberView[];
+    readonly counts: readonly MemberCount[];
+    readonly joined: readonly ProjectJoin[];
+    readonly by: string;
+    readonly at: string;
+    readonly writes: boolean;
+}
+
+### .#ProjectsCommit
+export interface ProjectsCommit {
+    readonly expected: string;
+    readonly projects: readonly Readonly<Record<string, unknown>>[];
+    readonly added: readonly ProjectMembership[];
+    readonly removed: readonly ProjectMembership[];
+    readonly entries: readonly LedgerEntry[];
+    readonly traceparent?: string | undefined;
+}
+
+### .#ProjectsSnapshot
+export interface ProjectsSnapshot {
+    readonly version: string;
+    readonly projects: readonly unknown[];
+    readonly members: readonly unknown[];
+}
+
+### .#ProjectsStore
+export interface ProjectsStore {
+    read(): ProjectsSnapshot | Promise<ProjectsSnapshot>;
+    commit(write: ProjectsCommit): CommitResult | Promise<CommitResult>;
+    ledger(projects: readonly string[]): readonly unknown[] | Promise<readonly unknown[]>;
+}
+
+### .#ProposeInput
+export type ProposeInput = Omit<WorkspaceChangeRequest, "id" | "by" | "at">;
+
+### .#RecordGrantAnswer
+export interface RecordGrantAnswer {
+    readonly grant: RecordGrant;
+    readonly state: RecordGrantState | "removed";
+    readonly version: string;
+}
+
+### .#RecordGrantRow
+export interface RecordGrantRow extends RecordGrant {
+    readonly state: RecordGrantState;
+}
+
+### .#RecordsCaller
+export interface RecordsCaller {
+    readonly person?: string | undefined;
+}
+
+### .#ShareAnswer
+export interface ShareAnswer {
+    readonly project: string;
+    readonly workspace: string;
+    readonly changed: number;
+    readonly refused: readonly ShareRefusal[];
+}
+
+### .#SharesAnswer
+export interface SharesAnswer {
+    readonly project: string;
+    readonly home: WorkspaceName;
+    readonly workspaces: readonly ProjectShareRow[];
+    readonly targets: readonly WorkspaceName[];
+    readonly records: number;
+    readonly outside: readonly {
+        readonly title: string;
+        readonly count: number;
+    }[];
+    readonly writes: boolean;
+}
+
+### .#UpdateProjectInput
+export interface UpdateProjectInput {
+    readonly project: string;
+    readonly name?: string | undefined;
+    readonly goal?: string | undefined;
+    readonly main?: ProjectRef | null | undefined;
+}
+
+### .#UsersAnswer
+export interface UsersAnswer {
+    readonly person: string;
+    readonly grid: UsersGrid;
+    readonly roles: readonly RoleRow[];
+    readonly graph: GrantGraph;
+    readonly grantRule: string;
+    readonly warnings: readonly string[];
+}
+
+### .#WorkspaceEngine
+export declare class WorkspaceEngine {
+    constructor(options: WorkspaceEngineOptions);
+    read(context: ProcedureContext): Promise<WorkspacesRead>;
+    users(context: ProcedureContext): Promise<UsersAnswer>;
+    preview(context: ProcedureContext, input: {
+        readonly workspace: string;
+        readonly person: string;
+        readonly role: MemberChangeRole;
+    }): Promise<RolePreview>;
+    explain(context: ProcedureContext, input: {
+        readonly person?: string | undefined;
+        readonly labels?: readonly string[] | undefined;
+    }): Promise<ExplainAnswer>;
+    changes(context: ProcedureContext): Promise<ChangesAnswer>;
+    propose(context: ProcedureContext, input: ProposeInput): Promise<ChangeAnswer>;
+    decide(context: ProcedureContext, input: DecideInput): Promise<ChangeAnswer>;
+    nest(context: ProcedureContext, input: NestInput): Promise<ChangeAnswer>;
+    archive(context: ProcedureContext, workspace: string): Promise<{
+        readonly workspace: string;
+        readonly archived: boolean;
+        readonly version: string;
+    }>;
+    unarchive(context: ProcedureContext, workspace: string): Promise<{
+        readonly workspace: string;
+        readonly archived: boolean;
+        readonly version: string;
+    }>;
+    grants(context: ProcedureContext): Promise<{
+        readonly grants: readonly RecordGrantRow[];
+    }>;
+    share(context: ProcedureContext, input: RecordGrantKey & Pick<RecordGrantRequest, "access" | "view" | "why">): Promise<RecordGrantAnswer>;
+    approve(context: ProcedureContext, input: RecordGrantKey): Promise<RecordGrantAnswer>;
+    unshare(context: ProcedureContext, input: RecordGrantKey): Promise<RecordGrantAnswer>;
+    changeGrants<T>(operation: string, context: ProcedureContext, step: (read: WorkspacesRead, at: string) => Promise<GrantStep<T>>): Promise<Outcome<T>>;
+}
+
+### .#WorkspaceEngineOptions
+export interface WorkspaceEngineOptions extends EngineOptions {
+    readonly store: WorkspacesStore;
+    readonly callerOf: (context: ProcedureContext) => RecordsCaller | Promise<RecordsCaller>;
+    readonly proveDecision: (request: DecisionRequest) => DecisionProof | Promise<DecisionProof>;
+    readonly isDecider?: ((model: PendingModel, person: string) => boolean) | undefined;
+    readonly placed?: (() => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>) | undefined;
+}
+
+### .#WorkspaceName
+export interface WorkspaceName {
+    readonly id: string;
+    readonly title: string;
+}
+
+### .#WorkspacesCommit
+export interface WorkspacesCommit {
+    readonly expected: string;
+    readonly model?: Readonly<Record<string, unknown>> | undefined;
+    readonly change?: WorkspaceChange | undefined;
+    readonly proof?: unknown;
+    readonly event: WorkspacesEvent;
+}
+
+### .#WorkspacesEvent
+export interface WorkspacesEvent {
+    readonly type: "change.proposed" | "change.approved" | "change.rejected" | "workspace.archived" | "workspace.unarchived" | "record-grants.changed";
+    readonly workspace: string;
+    readonly actor: string;
+    readonly at: string;
+    readonly subject?: string | undefined;
+    readonly traceparent?: string | undefined;
+}
+
+### .#WorkspacesRead
+export interface WorkspacesRead {
+    readonly version: string;
+    readonly model: PendingModel;
+    readonly document: Readonly<Record<string, unknown>>;
+    readonly person: string;
+    readonly changes: readonly WorkspaceChange[];
+}
+
+### .#WorkspacesSnapshot
+export interface WorkspacesSnapshot {
+    readonly version: string;
+    readonly model: unknown;
+    readonly changes: readonly unknown[];
+}
+
+### .#WorkspacesStore
+export interface WorkspacesStore {
+    read(): WorkspacesSnapshot | Promise<WorkspacesSnapshot>;
+    commit(write: WorkspacesCommit): CommitResult | Promise<CommitResult>;
+}
+
+### .#createPeopleRecordsModule
+export declare function createPeopleRecordsModule(options: PeopleRecordsOptions): ProcedureModule;
+
+### .#documentAfter
+export declare function documentAfter(document: Readonly<Record<string, unknown>>, change: WorkspaceChangeRequest): Record<string, unknown>;
+
+### .#memoryProjectsStore
+export declare function memoryProjectsStore(): ProjectsStore;
+
+### .#memoryWorkspacesStore
+export declare function memoryWorkspacesStore(model: unknown): MemoryWorkspacesStore;
+
+### .#ownsFallback
+export declare function ownsFallback(model: PendingModel, person: string): boolean;
+
+### .#peopleModule
+export declare const peopleModule: ProcedureModule;
+
+### .#personalProblem
+export declare function personalProblem(model: WorkspaceModel, facts: Pick<MemberFacts, "personal">, workspace: string): string | undefined;
+
+### .#projectProcedures
+export declare function projectProcedures(engine: ProjectEngine): AnyProcedure[];
+
+### .#workspaceProcedures
+export declare function workspaceProcedures(engine: WorkspaceEngine): AnyProcedure[];
+
+### ./projects#FoldedProject
+export interface FoldedProject extends Project {
+    readonly joined?: readonly ProjectJoin[] | undefined;
+}
+
+### ./projects#LEDGER_CHANGES
+export declare const LEDGER_CHANGES: readonly ["made", "changed", "moved", "added", "removed", "merged", "split"];
+
+### ./projects#LEDGER_KINDS
+export declare const LEDGER_KINDS: readonly ["project", "member", "merge"];
+
+### ./projects#LEDGER_TEXT_MAX
+export declare const LEDGER_TEXT_MAX = 280;
+
+### ./projects#LedgerChange
+export type LedgerChange = (typeof LEDGER_CHANGES)[number];
+
+### ./projects#LedgerEntry
+export interface LedgerEntry extends LedgerFact {
+    readonly id: string;
+    readonly project: string;
+    readonly at: string;
+}
+
+### ./projects#LedgerFact
+export interface LedgerFact {
+    readonly kind: LedgerKind;
+    readonly change: LedgerChange;
+    readonly ref: string;
+    readonly text: string;
+    readonly by: string;
+    readonly member?: string | undefined;
+    readonly into?: string | undefined;
+}
+
+### ./projects#LedgerKind
+export type LedgerKind = (typeof LEDGER_KINDS)[number];
+
+### ./projects#MemberCount
+export interface MemberCount {
+    readonly kind: string;
+    readonly title: string;
+    readonly count: number;
+}
+
+### ./projects#MemberKind
+export interface MemberKind {
+    readonly kind: string;
+    readonly title: string;
+    readonly group: string;
+    readonly isRef?: ((ref: string) => boolean) | undefined;
+}
+
+### ./projects#PROJECT_CALL_MAX
+export declare const PROJECT_CALL_MAX = 200;
+
+### ./projects#PROJECT_GOAL_MAX
+export declare const PROJECT_GOAL_MAX = 1000;
+
+### ./projects#PROJECT_ID
+export declare const PROJECT_ID: RegExp;
+
+### ./projects#PROJECT_KIND
+export declare const PROJECT_KIND = "project";
+
+### ./projects#PROJECT_MEMBER_KIND
+export declare const PROJECT_MEMBER_KIND: MemberKind;
+
+### ./projects#PROJECT_NAME_MAX
+export declare const PROJECT_NAME_MAX = 80;
+
+### ./projects#PROJECT_REF_MAX
+export declare const PROJECT_REF_MAX = 200;
+
+### ./projects#PROJECT_WHY_MAX
+export declare const PROJECT_WHY_MAX = 400;
+
+### ./projects#Project
+export interface Project {
+    readonly id: string;
+    readonly name: string;
+    readonly workspaceId: string;
+    readonly members: readonly ProjectMember[];
+    readonly goal?: string | undefined;
+    readonly main?: ProjectRef | undefined;
+    readonly mergedInto?: string | undefined;
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./projects#ProjectEdge
+export interface ProjectEdge {
+    readonly from: string;
+    readonly to: string;
+}
+
+### ./projects#ProjectJoin
+export interface ProjectJoin {
+    readonly id: string;
+    readonly name: string;
+    readonly into: string;
+}
+
+### ./projects#ProjectMember
+export interface ProjectMember extends ProjectRef {
+    readonly at: string;
+    readonly by: string;
+}
+
+### ./projects#ProjectMembership
+export interface ProjectMembership {
+    readonly project: string;
+    readonly kind: string;
+    readonly ref: string;
+    readonly by: string;
+    readonly at: string;
+    readonly n: number;
+}
+
+### ./projects#ProjectRef
+export interface ProjectRef {
+    readonly kind: string;
+    readonly ref: string;
+}
+
+### ./projects#ProjectShareRow
+export interface ProjectShareRow {
+    readonly id: string;
+    readonly title: string;
+    readonly access: readonly Access[];
+    readonly active: number;
+    readonly waiting: number;
+    readonly missing: number;
+}
+
+### ./projects#ShareRefusal
+export interface ShareRefusal {
+    readonly title: string;
+    readonly problem: string;
+}
+
+### ./projects#ShareRequest
+export interface ShareRequest {
+    readonly project: string;
+    readonly grantee: string;
+    readonly records: readonly Shareable[];
+    readonly access: readonly Access[];
+    readonly why: string;
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./projects#ShareResult
+export interface ShareResult {
+    readonly recordGrants: readonly RecordGrant[];
+    readonly changed: number;
+    readonly refused: readonly ShareRefusal[];
+}
+
+### ./projects#Shareable
+export interface Shareable {
+    readonly record: RecordRef;
+    readonly home: string;
+    readonly title: string;
+}
+
+### ./projects#UnshareRequest
+export interface UnshareRequest {
+    readonly project: string;
+    readonly grantee: string;
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./projects#foldProject
+export declare function foldProject(group: readonly [Project, ...Project[]]): FoldedProject;
+
+### ./projects#foldProjects
+export declare function foldProjects(projects: readonly Project[]): FoldedProject[];
+
+### ./projects#isMemberRef
+export declare function isMemberRef(kinds: readonly MemberKind[], kind: string, ref: string): boolean;
+
+### ./projects#ledgerEntryOf
+export declare function ledgerEntryOf(value: unknown): LedgerEntry | undefined;
+
+### ./projects#ledgerText
+export declare function ledgerText(text: string): string;
+
+### ./projects#ledgerWords
+export declare function ledgerWords({ kind, change }: Pick<LedgerFact, "kind" | "change">): string;
+
+### ./projects#memberCounts
+export declare function memberCounts(kinds: readonly MemberKind[], members: Iterable<{
+    readonly kind: string;
+}>): MemberCount[];
+
+### ./projects#memberFacts
+export declare function memberFacts(before: Pick<Project, "members">, after: Pick<Project, "members">, by: string, textFor: (member: ProjectMember) => string): LedgerFact[];
+
+### ./projects#membershipId
+export declare function membershipId(project: string, kind: string, ref: string): string;
+
+### ./projects#membershipOf
+export declare function membershipOf(value: unknown): ProjectMembership | undefined;
+
+### ./projects#orderMemberships
+export declare function orderMemberships<T extends Pick<ProjectMembership, "n" | "at" | "kind" | "ref">>(rows: readonly T[]): T[];
+
+### ./projects#projectCycle
+export declare function projectCycle(edges: Iterable<ProjectEdge>, through?: string): readonly string[] | undefined;
+
+### ./projects#projectGrants
+export declare function projectGrants(model: RecordGrantModel, project: string): RecordGrant[];
+
+### ./projects#projectGroups
+export declare function projectGroups<T extends Pick<Project, "id" | "mergedInto">>(projects: readonly T[]): Map<string, [T, ...T[]]>;
+
+### ./projects#projectMark
+export declare function projectMark(project: string): string;
+
+### ./projects#projectOf
+export declare function projectOf(value: unknown): Project | undefined;
+
+### ./projects#projectShareRows
+export declare function projectShareRows(model: RecordGrantModel, project: string, records: readonly Shareable[]): ProjectShareRow[];
+
+### ./projects#refOf
+export declare function refOf(value: unknown): ProjectRef | undefined;
+
+### ./projects#rootProject
+export declare function rootProject<T extends Pick<Project, "id" | "mergedInto">>(project: T, byId: ReadonlyMap<string, T>): T;
+
+### ./projects#sameMember
+export declare function sameMember(a: ProjectRef, b: ProjectRef): boolean;
+
+### ./projects#shareProject
+export declare function shareProject(model: RecordGrantModel, { project, grantee, records, access, why, by, at }: ShareRequest): ShareResult;
+
+### ./projects#uniqueRefs
+export declare function uniqueRefs(refs: readonly ProjectRef[]): ProjectRef[];
+
+### ./projects#unshareProject
+export declare function unshareProject(model: RecordGrantModel, { project, grantee, by, at }: UnshareRequest): ShareResult;
+
+### ./projects#withMembers
+export declare function withMembers<T extends Project>(project: T, added: readonly ProjectRef[], by: string, at: string): T;
+
+### ./projects#withoutMembers
+export declare function withoutMembers<T extends Project>(project: T, removed: readonly ProjectRef[]): T;
+
+### ./workspaces#Access
+export type Access = GrantAccess;
+
+### ./workspaces#ArchiveRequest
+export interface ArchiveRequest {
+    readonly workspace: string;
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./workspaces#ArchiveResult
+export type ArchiveResult = {
+    readonly ok: true;
+    readonly workspaces: readonly Workspace[];
+} | {
+    readonly ok: false;
+    readonly problem: string;
+};
+
+### ./workspaces#CHANGE_KINDS
+export declare const CHANGE_KINDS: readonly WorkspaceChangeKind[];
+
+### ./workspaces#ChangeDelegate
+export interface ChangeDelegate {
+    readonly grant: string;
+    readonly agent: string;
+    readonly session?: string | undefined;
+}
+
+### ./workspaces#EXPORT_FORMAT
+export declare const EXPORT_FORMAT = "workspace-export/1";
+
+### ./workspaces#ExportEnd
+export interface ExportEnd {
+    readonly line: "end";
+    readonly folders: number;
+    readonly records: number;
+}
+
+### ./workspaces#ExportFolder
+export interface ExportFolder {
+    readonly line: "folder";
+    readonly folder: string;
+    readonly settings: unknown;
+}
+
+### ./workspaces#ExportHeader
+export interface ExportHeader {
+    readonly line: "workspace";
+    readonly format: typeof EXPORT_FORMAT;
+    readonly workspace: Workspace;
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./workspaces#ExportLine
+export type ExportLine = ExportHeader | ExportFolder | ExportRecord | ExportEnd;
+
+### ./workspaces#ExportRead
+export type ExportRead = {
+    readonly ok: true;
+    readonly header: ExportHeader;
+    readonly folders: readonly ExportFolder[];
+    readonly records: readonly ExportRecord[];
+} | {
+    readonly ok: false;
+    readonly problems: readonly string[];
+};
+
+### ./workspaces#ExportRecord
+export interface ExportRecord {
+    readonly line: "record";
+    readonly folder: string;
+    readonly path: string;
+    readonly kind?: string;
+    readonly data: unknown;
+}
+
+### ./workspaces#GRANT_RULE
+export declare const GRANT_RULE = "A grant between workspaces gives a person no right. Only an automation that runs as a workspace uses it.";
+
+### ./workspaces#Grant
+export interface Grant extends EngineGrant {
+    readonly approvals?: readonly GrantApproval[] | undefined;
+}
+
+### ./workspaces#GrantApproval
+export type GrantApproval = RecordGrantApproval;
+
+### ./workspaces#GrantEdge
+export interface GrantEdge {
+    readonly from: string;
+    readonly to: string;
+    readonly access: readonly Access[];
+    readonly state: "active" | "pending";
+    readonly why: string | null;
+    readonly waitsFor: readonly string[];
+}
+
+### ./workspaces#GrantGraph
+export interface GrantGraph {
+    readonly nodes: readonly GrantNode[];
+    readonly edges: readonly GrantEdge[];
+    readonly recordGrants: number;
+}
+
+### ./workspaces#GrantNode
+export interface GrantNode {
+    readonly id: string;
+    readonly title: string;
+    readonly in: number;
+    readonly out: number;
+}
+
+### ./workspaces#ISO
+export declare const ISO: RegExp;
+
+### ./workspaces#JOIN_SIDES_MAX
+export declare const JOIN_SIDES_MAX = 12;
+
+### ./workspaces#JoinNestPlan
+export type JoinNestPlan = {
+    readonly ok: true;
+    readonly model: PendingModel;
+    readonly missing: readonly {
+        readonly from: string;
+        readonly to: string;
+        readonly owner: string;
+    }[];
+} | {
+    readonly ok: false;
+    readonly problems: readonly string[];
+};
+
+### ./workspaces#JoinNestRequest
+export interface JoinNestRequest {
+    readonly child: string;
+    readonly parent: string;
+    readonly title: string;
+    readonly why: string;
+    readonly approvals: readonly GrantApproval[];
+}
+
+### ./workspaces#MEMBER_CHANGE_ROLES
+export declare const MEMBER_CHANGE_ROLES: readonly MemberChangeRole[];
+
+### ./workspaces#MemberChangeRole
+export type MemberChangeRole = MemberRole | "none";
+
+### ./workspaces#ParsedModel
+export interface ParsedModel {
+    readonly model: PendingModel | undefined;
+    readonly problems: readonly string[];
+}
+
+### ./workspaces#PendingGrant
+export interface PendingGrant {
+    readonly from: string;
+    readonly to: string;
+    readonly access: readonly Access[];
+    readonly why?: string | undefined;
+    readonly change?: string | undefined;
+}
+
+### ./workspaces#PendingModel
+export interface PendingModel extends RecordGrantModel {
+    readonly pending?: readonly PendingGrant[] | undefined;
+    readonly removed?: readonly string[] | undefined;
+}
+
+### ./workspaces#PersonExplain
+export interface PersonExplain {
+    readonly person: string;
+    readonly title: string;
+    readonly rows: readonly PersonExplainRow[];
+    readonly shared: readonly {
+        readonly home: string;
+        readonly kind: string;
+        readonly id: string;
+        readonly access: readonly Access[];
+        readonly view?: true;
+        readonly via: string;
+    }[];
+    readonly grantRule: string;
+}
+
+### ./workspaces#PersonExplainRow
+export interface PersonExplainRow {
+    readonly workspace: string;
+    readonly title: string;
+    readonly role: MemberRole | null;
+    readonly read: boolean;
+    readonly write: boolean;
+    readonly why: string;
+}
+
+### ./workspaces#RECORD_ID_MAX
+export declare const RECORD_ID_MAX = 200;
+
+### ./workspaces#RECORD_WHY_MAX
+export declare const RECORD_WHY_MAX = 500;
+
+### ./workspaces#ReadsWorkspace
+export type ReadsWorkspace = (workspace: string) => boolean;
+
+### ./workspaces#RecordExplain
+export interface RecordExplain {
+    readonly labels: readonly string[];
+    readonly readers: readonly RecordReader[];
+    readonly unknown: readonly string[];
+}
+
+### ./workspaces#RecordGrant
+export interface RecordGrant extends EngineRecordGrant {
+    readonly access: readonly Access[];
+    readonly view?: RecordView | undefined;
+}
+
+### ./workspaces#RecordGrantAct
+export interface RecordGrantAct extends RecordGrantKey {
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./workspaces#RecordGrantKey
+export interface RecordGrantKey {
+    readonly record: RecordRef;
+    readonly home: string;
+    readonly grantee: string;
+}
+
+### ./workspaces#RecordGrantModel
+export interface RecordGrantModel extends WorkspaceModel {
+    readonly recordGrants?: readonly RecordGrant[] | undefined;
+}
+
+### ./workspaces#RecordGrantRequest
+export interface RecordGrantRequest extends RecordGrantKey {
+    readonly access: readonly Access[];
+    readonly view?: RecordView | undefined;
+    readonly why: string;
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./workspaces#RecordGrantResult
+export type RecordGrantResult = {
+    readonly ok: true;
+    readonly recordGrants: readonly RecordGrant[];
+    readonly grant: RecordGrant;
+    readonly state: RecordGrantState | "removed";
+} | {
+    readonly ok: false;
+    readonly problem: string;
+};
+
+### ./workspaces#RecordReader
+export interface RecordReader {
+    readonly person: string;
+    readonly title: string;
+    readonly read: boolean;
+    readonly write: boolean;
+    readonly why: string;
+}
+
+### ./workspaces#RecordView
+export interface RecordView {
+    readonly columns?: readonly string[] | undefined;
+    readonly rows?: Readonly<Record<string, unknown>> | undefined;
+}
+
+### ./workspaces#RightChange
+export interface RightChange {
+    readonly workspace: string;
+    readonly access: Access;
+}
+
+### ./workspaces#RolePreview
+export interface RolePreview {
+    readonly ok: boolean;
+    readonly problems: readonly string[];
+    readonly notes: readonly string[];
+    readonly before: MemberChangeRole;
+    readonly after: MemberChangeRole;
+    readonly gains: readonly RightChange[];
+    readonly losses: readonly RightChange[];
+    readonly owners: readonly string[];
+    readonly readersBefore: readonly string[];
+    readonly readersAfter: readonly string[];
+}
+
+### ./workspaces#RolePreviewInput
+export interface RolePreviewInput {
+    readonly workspace: string;
+    readonly person: string;
+    readonly role: MemberChangeRole;
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./workspaces#RoleRight
+export interface RoleRight {
+    readonly right: string;
+    readonly on: boolean;
+    readonly via: "own" | "implied" | null;
+    readonly from: string | null;
+}
+
+### ./workspaces#RoleRow
+export interface RoleRow {
+    readonly role: MemberRole;
+    readonly title: string;
+    readonly rights: readonly RoleRight[];
+    readonly builtIn: boolean;
+    readonly workspaces: readonly string[] | null;
+}
+
+### ./workspaces#TITLE_MAX
+export declare const TITLE_MAX = 80;
+
+### ./workspaces#UserCell
+export interface UserCell {
+    readonly workspace: string;
+    readonly role: MemberRole | null;
+    readonly read: boolean;
+    readonly write: boolean;
+}
+
+### ./workspaces#UserColumn
+export interface UserColumn {
+    readonly id: string;
+    readonly title: string;
+    readonly owners: readonly string[];
+    readonly members: number;
+    readonly personal: string | null;
+    readonly fallback: boolean;
+}
+
+### ./workspaces#UserRow
+export interface UserRow {
+    readonly person: string;
+    readonly title: string;
+    readonly cells: readonly UserCell[];
+    readonly reads: number;
+    readonly writes: number;
+    readonly owns: number;
+}
+
+### ./workspaces#UsersGrid
+export interface UsersGrid {
+    readonly columns: readonly UserColumn[];
+    readonly rows: readonly UserRow[];
+}
+
+### ./workspaces#VIEW_COLUMNS_MAX
+export declare const VIEW_COLUMNS_MAX = 40;
+
+### ./workspaces#WORKSPACE_RIGHT_NAMES
+export declare const WORKSPACE_RIGHT_NAMES: readonly string[];
+
+### ./workspaces#Workspace
+export interface Workspace extends EngineWorkspace {
+    readonly archived?: WorkspaceArchive | undefined;
+}
+
+### ./workspaces#WorkspaceArchive
+export interface WorkspaceArchive {
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./workspaces#WorkspaceChange
+export interface WorkspaceChange extends WorkspaceChangeRequest {
+    readonly decision?: WorkspaceDecision | undefined;
+}
+
+### ./workspaces#WorkspaceChangeKind
+export type WorkspaceChangeKind = "make" | "join" | "member" | "remove";
+
+### ./workspaces#WorkspaceChangeRequest
+export interface WorkspaceChangeRequest {
+    readonly id: string;
+    readonly kind: WorkspaceChangeKind;
+    readonly workspace: string;
+    readonly person?: string | undefined;
+    readonly role?: MemberChangeRole | undefined;
+    readonly title?: string | undefined;
+    readonly sides?: readonly string[] | undefined;
+    readonly access?: readonly Access[] | undefined;
+    readonly parent?: string | undefined;
+    readonly read?: readonly string[] | undefined;
+    readonly write?: readonly string[] | undefined;
+    readonly child?: string | undefined;
+    readonly reverts?: string | undefined;
+    readonly by: string;
+    readonly at: string;
+    readonly why: string;
+}
+
+### ./workspaces#WorkspaceChangeResult
+export type WorkspaceChangeResult = {
+    readonly ok: true;
+    readonly change: WorkspaceChange;
+    readonly state: WorkspaceChangeState;
+    readonly model?: PendingModel | undefined;
+} | {
+    readonly ok: false;
+    readonly problem: string;
+};
+
+### ./workspaces#WorkspaceChangeState
+export type WorkspaceChangeState = "open" | "approved" | "rejected";
+
+### ./workspaces#WorkspaceDecision
+export interface WorkspaceDecision {
+    readonly verdict: WorkspaceVerdict;
+    readonly by: string;
+    readonly at: string;
+    readonly why?: string | undefined;
+    readonly under?: ChangeDelegate | undefined;
+    readonly before?: MemberChangeRole | undefined;
+}
+
+### ./workspaces#WorkspaceModel
+export interface WorkspaceModel extends EngineModel {
+    readonly workspaces: readonly Workspace[];
+    readonly grants: readonly Grant[];
+    readonly placed?: Readonly<Record<string, string>> | undefined;
+}
+
+### ./workspaces#WorkspaceVerdict
+export type WorkspaceVerdict = "approve" | "reject";
+
+### ./workspaces#addRecordGrant
+export declare function addRecordGrant(model: RecordGrantModel, request: RecordGrantRequest): RecordGrantResult;
+
+### ./workspaces#adminsOf
+export declare function adminsOf(model: WorkspaceModel, workspaces: readonly [string, ...string[]]): string[];
+
+### ./workspaces#applyWorkspaceChange
+export declare function applyWorkspaceChange(model: PendingModel, change: WorkspaceChangeRequest): PendingModel;
+
+### ./workspaces#approveRecordGrant
+export declare function approveRecordGrant(model: RecordGrantModel, act: RecordGrantAct): RecordGrantResult;
+
+### ./workspaces#archiveWorkspace
+export declare function archiveWorkspace(model: WorkspaceModel, request: ArchiveRequest): ArchiveResult;
+
+### ./workspaces#archivedIn
+export declare function archivedIn(model: WorkspaceModel): ReadonlySet<string>;
+
+### ./workspaces#archivedWords
+export declare function archivedWords(workspace: string): string;
+
+### ./workspaces#canAccess
+export declare function canAccess(model: WorkspaceModel, from: string, access: Access, target: string): AccessDecision;
+
+### ./workspaces#canAccessRecord
+export declare function canAccessRecord(model: RecordGrantModel, from: string, access: Access, home: string, record: RecordRef): boolean;
+
+### ./workspaces#canFlow
+export declare function canFlow(model: WorkspaceModel, via: string, source: string, target: string): FlowCheck;
+
+### ./workspaces#canOnRecord
+export declare function canOnRecord(model: RecordGrantModel, right: Right, home: string, record: RecordRef, subject: AccessSubject): boolean;
+
+### ./workspaces#canReadRecord
+export declare function canReadRecord(model: RecordGrantModel, person: string | undefined, home: string, record: RecordRef): boolean;
+
+### ./workspaces#canWrite
+export declare function canWrite(model: WorkspaceModel, person: string | undefined, label: string): boolean;
+
+### ./workspaces#canWriteDoc
+export declare function canWriteDoc(model: WorkspaceModel, person: string | undefined, folder: string, doc: string): boolean;
+
+### ./workspaces#canWriteRecord
+export declare function canWriteRecord(model: RecordGrantModel, person: string | undefined, home: string, record: RecordRef): boolean;
+
+### ./workspaces#canonicalJoinOf
+export declare function canonicalJoinOf(model: PendingModel, sides: readonly string[]): string | undefined;
+
+### ./workspaces#decideWorkspaceChange
+export declare function decideWorkspaceChange(model: PendingModel, change: WorkspaceChange, decision: WorkspaceDecision): WorkspaceChangeResult;
+
+### ./workspaces#explainPerson
+export declare function explainPerson(model: RecordGrantModel, person: string): PersonExplain | undefined;
+
+### ./workspaces#explainRecord
+export declare function explainRecord(model: WorkspaceModel, labels: readonly string[]): RecordExplain;
+
+### ./workspaces#exportLineText
+export declare function exportLineText(line: ExportLine): string;
+
+### ./workspaces#flowPaths
+export declare function flowPaths(model: WorkspaceModel, source: string, target: string): readonly FlowCheck[];
+
+### ./workspaces#flowTable
+export declare function flowTable(model: WorkspaceModel): FlowRow[];
+
+### ./workspaces#grantApprovalGaps
+export declare function grantApprovalGaps(model: WorkspaceModel): string[];
+
+### ./workspaces#grantGraph
+export declare function grantGraph(model: PendingModel): GrantGraph;
+
+### ./workspaces#isArchived
+export declare function isArchived(model: WorkspaceModel, workspace: string): boolean;
+
+### ./workspaces#isRoleId
+export declare function isRoleId(role: string): boolean;
+
+### ./workspaces#isSharedWorkspace
+export declare function isSharedWorkspace(model: WorkspaceModel, workspace: string): boolean;
+
+### ./workspaces#memberChangeRoles
+export declare function memberChangeRoles(model: WorkspaceModel): readonly MemberChangeRole[];
+
+### ./workspaces#ownerProblem
+export declare function ownerProblem(model: WorkspaceModel, workspace: string, person: string): string | undefined;
+
+### ./workspaces#parseModel
+export declare function parseModel(value: unknown): ParsedModel;
+
+### ./workspaces#parseWorkspaceChange
+export declare function parseWorkspaceChange(value: unknown, isRole?: (role: string) => boolean): WorkspaceChange | undefined;
+
+### ./workspaces#pendingJoinProblems
+export declare function pendingJoinProblems(model: PendingModel): string[];
+
+### ./workspaces#pendingOf
+export declare function pendingOf(model: PendingModel): readonly PendingGrant[];
+
+### ./workspaces#pendingProblems
+export declare function pendingProblems(model: PendingModel): string[];
+
+### ./workspaces#personalOf
+export declare function personalOf(model: WorkspaceModel, workspace: string): string | null;
+
+### ./workspaces#pickWorkspace
+export declare function pickWorkspace(model: WorkspaceModel, person: string | undefined, pick?: string, selected?: string): PickResult;
+
+### ./workspaces#planJoinNest
+export declare function planJoinNest(model: PendingModel, request: JoinNestRequest): JoinNestPlan;
+
+### ./workspaces#previewRoleChange
+export declare function previewRoleChange(model: PendingModel, input: RolePreviewInput): RolePreview;
+
+### ./workspaces#proposeWorkspaceChange
+export declare function proposeWorkspaceChange(model: PendingModel, request: WorkspaceChangeRequest, reads?: ReadsWorkspace): WorkspaceChangeResult;
+
+### ./workspaces#reach
+export declare function reach(model: WorkspaceModel, from: string): ReturnType<typeof engine.reach>;
+
+### ./workspaces#readExport
+export declare function readExport(text: string): ExportRead;
+
+### ./workspaces#readRecordGrant
+export declare function readRecordGrant(value: unknown, problems: string[], index: number): RecordGrant | undefined;
+
+### ./workspaces#readerCut
+export declare function readerCut<M extends PendingModel & RecordGrantModel>(model: M, reader: string): M;
+
+### ./workspaces#recordGrantProblems
+export declare function recordGrantProblems(model: RecordGrantModel): string[];
+
+### ./workspaces#removeRecordGrant
+export declare function removeRecordGrant(model: RecordGrantModel, act: RecordGrantAct): RecordGrantResult;
+
+### ./workspaces#removedOf
+export declare function removedOf(model: PendingModel): readonly string[];
+
+### ./workspaces#removedProblems
+export declare function removedProblems(model: PendingModel): string[];
+
+### ./workspaces#roleRows
+export declare function roleRows(model?: WorkspaceModel): readonly RoleRow[];
+
+### ./workspaces#sameRecordGrant
+export declare function sameRecordGrant(a: Pick<RecordGrant, "record" | "home" | "grantee">, b: Pick<RecordGrant, "record" | "home" | "grantee">): boolean;
+
+### ./workspaces#sharedWith
+export declare function sharedWith(model: RecordGrantModel, person: string | undefined, kind?: RecordKind): RecordGrant[];
+
+### ./workspaces#unarchiveWorkspace
+export declare function unarchiveWorkspace(model: WorkspaceModel, request: ArchiveRequest): ArchiveResult;
+
+### ./workspaces#usersGrid
+export declare function usersGrid(model: WorkspaceModel): UsersGrid;
+
+### ./workspaces#viewGrantsTo
+export declare function viewGrantsTo(model: RecordGrantModel, person: string | undefined): RecordGrant[];
+
+### ./workspaces#wholeRecords
+export declare function wholeRecords(model: RecordGrantModel): RecordGrantModel;
+
+### ./workspaces#withPending
+export declare function withPending(model: PendingModel): WorkspaceModel;
+
+### ./workspaces#withoutHiddenParent
+export declare function withoutHiddenParent<T extends {
+    readonly parent?: unknown;
+    readonly child?: unknown;
+}>(change: T, reads: ReadsWorkspace): T;
+
+### ./workspaces#workspaceChangeProblems
+export declare function workspaceChangeProblems(model: PendingModel, change: WorkspaceChangeRequest, reads?: ReadsWorkspace): string[];
+
+### ./workspaces#workspaceChangeState
+export declare function workspaceChangeState(change: WorkspaceChange): WorkspaceChangeState;
+
+### ./workspaces#writable
+export declare function writable(model: WorkspaceModel, person: string | undefined): ReadonlySet<string>;
+
+### ./workspaces#writeChoices
+export declare function writeChoices(model: WorkspaceModel, person: string | undefined, selected?: string): WriteChoice;

@@ -1,0 +1,320 @@
+A change for mark1russell7/template, made against its commit 1413580. Apply it after the release of @procedures/gh that has
+the entry ./late-reads with the state of a late read (0.78.0, from the change note one-reader-of-a-job-log).
+
+The script scripts/workflows/verified-tree.ts runs with no install, so it cannot import a package. It takes lateRead of
+@procedures/gh from a bundle in .github/actions/bundles, as the actions take site-pages.mjs. GitHub lists the pull request
+of a commit some seconds after the merge. Before, the script took an empty list for "no pull request", and the release
+started all its gates again. Now it reads an empty list again, 5 times in all, with 10 seconds between the reads. A list
+that stays empty gives the reason no-read-late-pull. A commit with no pull request then waits 40 seconds for its answer.
+
+The patch changes one workflow file: reusable-release-tree.yml also gets the file late-reads.mjs in its sparse checkout.
+
+The patch does not have the two files that a build makes, and not the lockfile:
+
+  git apply verified-tree-late-read.patch
+  pnpm install
+  pnpm build:actions     # writes late-reads.mjs and late-reads.d.mts
+  node --test scripts/workflows/verified-tree.test.ts scripts/workflows/job-plan.test.ts .github/actions/bundles.test.ts
+
+diff --git a/.github/workflows/reusable-release-tree.yml b/.github/workflows/reusable-release-tree.yml
+index e5dc8b3..d2ab059 100644
+--- a/.github/workflows/reusable-release-tree.yml
++++ b/.github/workflows/reusable-release-tree.yml
+@@ -56,6 +56,7 @@ jobs:
+           sparse-checkout: |
+             scripts/workflows/verified-tree.ts
+             scripts/workflows/rest.ts
++            .github/actions/bundles/late-reads.mjs
+           sparse-checkout-cone-mode: false
+           persist-credentials: false
+       # The script is TypeScript with only the built-in modules of Node.js: no install, only type stripping
+diff --git a/CI.md b/CI.md
+index 3083da1..6a6a99e 100644
+--- a/CI.md
++++ b/CI.md
+@@ -983,7 +983,9 @@ node scripts/workflows/verified-tree.ts [--sha <commit>] [--workflow <file>] [--
+ | `--job`, one time for each job that must pass | The lines of `REQUIRED_JOBS`, else `CI OK` |
+ | The token | `GH_TOKEN`, else `GITHUB_TOKEN` |
+ 
+-`reusable-release-tree.yml` gets the script from the template commit of the workflow, so a repository needs no copy. Its inputs are `workflow` (default `ci.yml`) and `jobs` (default `CI OK`, one name on each line). Its outputs are `verified` and `reason`. The caller job gives it `actions: read`, `contents: read`, `issues: read` and `pull-requests: read`. The timeline of a pull request is an issue endpoint.
++`reusable-release-tree.yml` gets the script and its bundle `.github/actions/bundles/late-reads.mjs` from the template commit of the workflow. Thus a repository needs no copy and no install. Its inputs are `workflow` (default `ci.yml`) and `jobs` (default `CI OK`, one name on each line). Its outputs are `verified` and `reason`. The caller job gives it `actions: read`, `contents: read`, `issues: read` and `pull-requests: read`. The timeline of a pull request is an issue endpoint.
++
++The bundle has `lateRead` of `@procedures/gh`. GitHub lists the pull request of a commit some seconds after the merge. The script reads an empty list again, 5 times in all, with 10 seconds between the reads. A list that stays empty gives the reason `no-read-late-pull`.
+ 
+ The script writes `verified=true` or `verified=false`, and `reason=<code>`, to `GITHUB_OUTPUT`. It writes one line to the step summary and the same line to stdout. The exit code is 0 for a yes and for a no. A no is not an error. Then the caller starts the full checks.
+ 
+diff --git a/packages/conventions/package.json b/packages/conventions/package.json
+index fac2745..8223210 100644
+--- a/packages/conventions/package.json
++++ b/packages/conventions/package.json
+@@ -141,6 +141,7 @@
+     "@opentelemetry/sdk-metrics": "^3.1.2",
+     "@opentelemetry/sdk-trace": "^3.1.2",
+     "@procedures/client": "^0.77.0",
++    "@procedures/gh": "^0.78.0",
+     "@types/node": "^26.6.4",
+     "@vitest/coverage-v8": "^5.0.3",
+     "fast-check": "^4.11.0",
+diff --git a/packages/conventions/src/late-reads-bundle.ts b/packages/conventions/src/late-reads-bundle.ts
+new file mode 100644
+index 0000000..a24403f
+--- /dev/null
++++ b/packages/conventions/src/late-reads-bundle.ts
+@@ -0,0 +1,6 @@
++/**
++ * The entry of the bundle `late-reads.mjs` of the shared actions: the late read of `@procedures/gh` and its clock.
++ * `scripts/workflows/verified-tree.ts` imports the bundle, because it starts with no install.
++ */
++export { type Clock, realClock } from "@mark1russell7/service/clock";
++export { LATE_READ_DEFAULTS, lateRead } from "@procedures/gh/late-reads";
+diff --git a/packages/conventions/tsdown.actions.config.ts b/packages/conventions/tsdown.actions.config.ts
+index f5fcd1c..05e15e8 100644
+--- a/packages/conventions/tsdown.actions.config.ts
++++ b/packages/conventions/tsdown.actions.config.ts
+@@ -49,6 +49,8 @@ export default [
+   bundle("select", "src/select-main.ts", ["@mark1russell7/collections", "@mark1russell7/files", "yaml"], { define: { "console.warn": "process.emitWarning" } }),
+   bundle("private-names", "src/private-names-main.ts", ["@mark1russell7/files", "@mark1russell7/text"]),
+   bundle("files", "src/files-bundle.ts", ["@mark1russell7/files"], { outDir: "changeset-check", types: true }),
++  // A library: scripts/workflows/verified-tree.ts imports it. The API of OpenTelemetry does nothing with no SDK
++  bundle("late-reads", "src/late-reads-bundle.ts", ["@mark1russell7/algebra", "@mark1russell7/optional", "@mark1russell7/service", "@opentelemetry/api", "@procedures/gh"], { types: true }),
+   // The bin site-pages. The bundle has the text of scroll-cue.css, because its folder has no styles.
+   bundle("site-pages", "../site-pages/src/cli.ts", ["@mark1russell7/files", "@mark1russell7/text"], {
+     from: "site-pages",
+diff --git a/scripts/workflows/job-plan.test.ts b/scripts/workflows/job-plan.test.ts
+index 13cf073..33b6017 100644
+--- a/scripts/workflows/job-plan.test.ts
++++ b/scripts/workflows/job-plan.test.ts
+@@ -118,12 +118,14 @@ describe("the plan of actions-test.yml", () => {
+       ".github/actions/coverage/coverage.ts": ["cue-ci", "coverage-deadline"],
+       ".github/workflows/reusable-rigs.yml": ["rigs"],
+       // The actions start the bundle of site-pages, not its source. The check check:actions fails when a change of the source has no new bundle
+-      ".github/actions/bundles/site-pages.mjs": ["cue-ci", "data-stamps", "pages", "pages-check"],
++      // The workflow of release-tree names a file of the folder of the bundles, so the plan gives it the whole folder
++      ".github/actions/bundles/site-pages.mjs": ["cue-ci", "data-stamps", "pages", "pages-check", "release-tree", "release-tree-check"],
+       "packages/site-pages/src/render/html.ts": [],
+       "packages/site-pages/src/config/site-config.ts": ["pages", "pages-check"],
+       ".github/actions/clock-forward/clock.ts": ["clock-forward"],
+       ".github/workflows/reusable-stamp.yml": ["stamp-runner", "stamp-runner-artifact"],
+       "scripts/workflows/verified-tree.ts": ["release-tree", "release-tree-check"],
++      ".github/actions/bundles/late-reads.mjs": ["cue-ci", "pages", "pages-check", "release-tree", "release-tree-check"],
+       "scripts/release/dispatch.ts": ["release-build", "release-publish", "release-version-mode", "release-tag"],
+       "pnpm-lock.yaml": ["cue-ci", "coverage-deadline", "pages", "pages-check", "lockfile", "clock-forward", "stamp-runner", "stamp-runner-artifact", "release-build", "release-publish", "release-version-mode", "release-build-publish-mode", "release-publish-mode-check", "release-tag", "release-check"],
+     };
+diff --git a/scripts/workflows/verified-tree.test.ts b/scripts/workflows/verified-tree.test.ts
+index 0b947ef..c6e0c2c 100644
+--- a/scripts/workflows/verified-tree.test.ts
++++ b/scripts/workflows/verified-tree.test.ts
+@@ -23,6 +23,7 @@ import {
+   timeOf,
+   verify,
+ } from "./verified-tree.ts";
++import type { Clock } from "../../.github/actions/bundles/late-reads.mjs";
+ import type { ApiResponse, Fetch } from "./rest.ts";
+ 
+ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+@@ -225,6 +226,22 @@ function fakeFetch(w: World): { fetcher: Fetch; requests: { url: string; method:
+   return { fetcher, requests };
+ }
+ 
++/** A clock whose waits end at once. It keeps the length of each wait. */
++function fakeClock(): Clock & { waits: number[] } {
++  const waits: number[] = [];
++  let now = 0;
++  return {
++    waits,
++    now: () => now,
++    after(ms, run) {
++      waits.push(ms);
++      now += ms;
++      queueMicrotask(run);
++      return () => undefined;
++    },
++  };
++}
++
+ /** The inputs of a run on the commit C, with fields that the test changes. */
+ const input = (over: Partial<Facts> = {}): Facts => ({ repository: repo, sha: C, workflow: "ci.yml", required: DEFAULT_JOBS, ...over });
+ 
+@@ -232,9 +249,47 @@ const input = (over: Partial<Facts> = {}): Facts => ({ repository: repo, sha: C,
+ async function verdictOf(change: (w: World) => void, over: Partial<Facts> = {}): Promise<Verdict> {
+   const w = world();
+   change(w);
+-  return verify(fakeApi(w), input(over));
++  return verify(fakeApi(w), input(over), fakeClock());
+ }
+ 
++describe("verified tree: the list of the pull requests of a commit comes late", () => {
++  /** This function gives an API whose list of the pull requests is empty for the first reads. */
++  const lateApi = (empty: number): Api & { calls: string[] } => {
++    const w = world();
++    const pulls = w.pulls;
++    w.pulls = [];
++    const api = fakeApi(w);
++    let reads = 0;
++    return {
++      calls: api.calls,
++      async get(path) {
++        if (kindOf(path.split("?")[0] ?? "") === "pulls" && ++reads > empty) w.pulls = pulls;
++        return api.get(path);
++      },
++    };
++  };
++
++  it("reads again until GitHub lists the pull request, so a late list is not a no", async () => {
++    const clock = fakeClock();
++    assert.deepEqual(await verify(lateApi(2), input(), clock), { verified: true, reason: "passed", head: H, run: RUN });
++    assert.deepEqual(clock.waits, [10_000, 10_000]);
++  });
++
++  it("gives a no read after the last read, with a reason of its own", async () => {
++    const api = lateApi(99);
++    assert.deepEqual(await verify(api, input(), fakeClock()), { verified: false, reason: "no-read-late-pull", head: null, run: null });
++    assert.equal(api.calls.filter((path) => path.includes("/pulls")).length, 5);
++  });
++
++  it("stops at once at a read that fails", async () => {
++    const w = world();
++    w.fail.pulls = 500;
++    const clock = fakeClock();
++    assert.equal((await verify(fakeApi(w), input(), clock)).reason, "no-read-pulls");
++    assert.deepEqual(clock.waits, []);
++  });
++});
++
+ describe("verified tree: the rules", () => {
+   it("gives yes when each rule holds, and reads each fact one time, in the order of the rules", async () => {
+     const w = world();
+@@ -309,7 +364,7 @@ describe("verified tree: the rules", () => {
+     { name: "a merge commit of a head that is behind the first parent", change: (w) => ((w.commit = commitBody(C, { parents: [{ sha: P }, { sha: H }] })), (w.compare = { status: "diverged", ahead_by: 2, behind_by: 3, merge_base_commit: { sha: "e".repeat(40) } })), reason: "head-behind-parent" },
+     { name: "a commit with three parents", change: (w) => (w.commit = commitBody(C, { parents: [{ sha: P }, { sha: H }, { sha: OTHER }] })), reason: "parent-count" },
+     { name: "a commit with no parent", change: (w) => (w.commit = commitBody(C, { parents: [] })), reason: "parent-count" },
+-    { name: "no pull request", change: (w) => (w.pulls = []), reason: "no-pull" },
++    { name: "no pull request", change: (w) => (w.pulls = []), reason: "no-read-late-pull" },
+     { name: "only an open pull request", change: (w) => (w.pulls = [pullBody({ state: "open", merged_at: null, merge_commit_sha: C })]), reason: "no-pull" },
+     { name: "a merged pull request with a different merge commit", change: (w) => (w.pulls = [pullBody({ merge_commit_sha: "9".repeat(40) })]), reason: "no-pull" },
+     { name: "two merged pull requests", change: (w) => void w.pulls.push(pullBody({ number: 6 })), reason: "many-pulls" },
+@@ -808,11 +863,20 @@ describe("verified tree: the files", () => {
+     assert.deepEqual(DEFAULT_JOBS, [GATE]);
+   });
+ 
+-  it("the script imports only node: built-ins and rest.ts, which imports nothing, so it runs with no install", () => {
++  it("the script imports only node: built-ins, rest.ts, which imports nothing, and a bundle, so it runs with no install", () => {
+     const source = readFileSync(join(root, "scripts/workflows/verified-tree.ts"), "utf8");
+     const imports = [...source.matchAll(/^import\b[^;]*?from "([^"]+)";$/gms)].map((match) => match[1] ?? "");
+     assert.ok(imports.length > 0);
+-    for (const specifier of imports) assert.match(specifier, /^node:|^\.\/rest\.ts$/);
++    for (const specifier of imports) assert.match(specifier, /^node:|^\.\/rest\.ts$|^\.\.\/\.\.\/\.github\/actions\/bundles\/late-reads\.mjs$/);
+     assert.doesNotMatch(source, /\bimport\(/);
+   });
++
++  it("the workflow gets each file that the script imports", () => {
++    const source = readFileSync(join(root, "scripts/workflows/verified-tree.ts"), "utf8");
++    const workflow = readFileSync(join(root, ".github/workflows/reusable-release-tree.yml"), "utf8");
++    const sparse = (/sparse-checkout: \|\n((?: {12}\S+\n)+)/.exec(workflow)?.[1] ?? "").trim().split(/\s+/);
++    const files = [...source.matchAll(/ from "(\.[^"]+)";$/gm)].map((match) => join("scripts/workflows", match[1] ?? "").replaceAll("\\", "/"));
++    assert.equal(files.length, 2);
++    for (const file of files) assert.ok(sparse.includes(file), `reusable-release-tree.yml does not get ${file}`);
++  });
+ });
+diff --git a/scripts/workflows/verified-tree.ts b/scripts/workflows/verified-tree.ts
+index 8a7e471..c5b0d6c 100644
+--- a/scripts/workflows/verified-tree.ts
++++ b/scripts/workflows/verified-tree.ts
+@@ -74,6 +74,7 @@
+ import { appendFileSync, realpathSync } from "node:fs";
+ import { fileURLToPath } from "node:url";
+ import { parseArgs } from "node:util";
++import { type Clock, LATE_READ_DEFAULTS, lateRead, realClock } from "../../.github/actions/bundles/late-reads.mjs";
+ import { type ApiResponse, type Fetch, githubCall } from "./rest.ts";
+ 
+ /** The pattern of a full commit sha. Each sha passes it before it goes into a URL or an output. */
+@@ -112,6 +113,7 @@ export type Reason =
+   | "no-read-input"
+   | "no-read-commit"
+   | "no-read-pulls"
++  | "no-read-late-pull"
+   | "no-read-repo"
+   | "no-read-head-pulls"
+   | "no-read-head"
+@@ -148,6 +150,7 @@ export const REASONS: Readonly<Record<Reason, string>> = {
+   "no-read-input": "An input is missing or not valid.",
+   "no-read-commit": "The script cannot read the commit.",
+   "no-read-pulls": "The script cannot read the pull requests of the commit.",
++  "no-read-late-pull": "GitHub listed no pull request of the commit in each read. The list can be late, or the commit has none.",
+   "no-read-repo": "The script cannot read the default branch.",
+   "no-read-head-pulls": "The script cannot read the pull requests of the head branch.",
+   "no-read-head": "The script cannot read the head commit of the pull request.",
+@@ -691,10 +694,23 @@ export async function readCommit(api: Api, repository: string, sha: string, reas
+   return orNoRead(commit !== null && commit.sha === sha ? commit : null, reason);
+ }
+ 
+-/** This function reads the pull requests of a commit, page by page. */
+-export async function readPulls(api: Api, repository: string, sha: string): Promise<Read<readonly PullFact[]>> {
++/**
++ * This function reads the pull requests of a commit, page by page. GitHub makes this list some seconds after the merge, so an
++ * empty list is no answer: the function reads again, with the waits of `lateRead`. A list that stays empty is a no read,
++ * not the fact that the commit has no pull request. A failed or malformed read stops at once.
++ */
++export async function readPulls(api: Api, repository: string, sha: string, clock: Clock = realClock): Promise<Read<readonly PullFact[]>> {
+   if (!SHA.test(sha)) return { noRead: "no-read-pulls" };
+-  return orNoRead(parseAll(await readList(api, `repos/${repository}/commits/${sha}/pulls`, null), parsePull), "no-read-pulls");
++  const got = await lateRead(
++    LATE_READ_DEFAULTS,
++    { clock },
++    async () => {
++      const pulls = parseAll(await readList(api, `repos/${repository}/commits/${sha}/pulls`, null), parsePull);
++      return pulls?.length === 0 ? undefined : { pulls };
++    },
++    "pull request of a commit",
++  );
++  return got.state === "found" ? orNoRead(got.value.pulls, "no-read-pulls") : { noRead: "no-read-late-pull" };
+ }
+ 
+ /** This function reads the default branch of the repository. */
+@@ -754,13 +770,13 @@ export async function readJobs(api: Api, repository: string, run: number): Promi
+ }
+ 
+ /** This function reads the fact that decide() needs, and gives the facts with it. */
+-async function gather(api: Api, facts: Facts, need: Need): Promise<Facts> {
++async function gather(api: Api, facts: Facts, need: Need, clock: Clock): Promise<Facts> {
+   const repository = facts.repository;
+   switch (need.fact) {
+     case "commit":
+       return { ...facts, commit: await readCommit(api, repository, need.sha, "no-read-commit") };
+     case "pulls":
+-      return { ...facts, pulls: await readPulls(api, repository, need.sha) };
++      return { ...facts, pulls: await readPulls(api, repository, need.sha, clock) };
+     case "repo":
+       return { ...facts, repo: await readRepo(api, repository) };
+     case "head":
+@@ -784,12 +800,12 @@ async function gather(api: Api, facts: Facts, need: Need): Promise<Facts> {
+ const FACTS = 10;
+ 
+ /** This function reads the facts that decide() asks for, one at a time, and gives the verdict. */
+-export async function verify(api: Api, input: Facts): Promise<Verdict> {
++export async function verify(api: Api, input: Facts, clock: Clock = realClock): Promise<Verdict> {
+   let facts = input;
+   for (let reads = 0; reads <= FACTS; reads += 1) {
+     const step = decide(facts);
+     if (step.kind === "verdict") return step.verdict;
+-    facts = await gather(api, facts, step.need);
++    facts = await gather(api, facts, step.need, clock);
+   }
+   throw new Error(`decide() asked for more than ${String(FACTS)} facts`);
+ }
+@@ -867,13 +883,13 @@ export function readInput(argv: readonly string[], env: NodeJS.ProcessEnv): Inpu
+  * This function operates the step: it reads the inputs, decides, and writes the outputs, the summary and the line on
+  * stdout. It gives 0 for a yes and for a no. A write to GITHUB_OUTPUT or GITHUB_STEP_SUMMARY that fails throws.
+  */
+-export async function main(argv: readonly string[] = process.argv.slice(2), env: NodeJS.ProcessEnv = process.env, fetcher: Fetch = fetch, log: (line: string) => void = console.log): Promise<number> {
++export async function main(argv: readonly string[] = process.argv.slice(2), env: NodeJS.ProcessEnv = process.env, fetcher: Fetch = fetch, log: (line: string) => void = console.log, clock: Clock = realClock): Promise<number> {
+   const input = readInput(argv, env);
+   let verdict = noVerdict("no-read-input");
+   if (input !== null) {
+     const api = githubApi(fetcher, { api: input.api, token: env["GH_TOKEN"] || env["GITHUB_TOKEN"] || "" });
+     try {
+-      verdict = await verify(api, input.facts);
++      verdict = await verify(api, input.facts, clock);
+     } catch {
+       verdict = noVerdict("no-read-error");
+     }

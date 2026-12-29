@@ -1,15 +1,17 @@
 /**
  * The properties of the search of a catalog of tools, with seeds from
- * rigor-generators. The words of the catalogs are not stop words, plurals or synonyms. No word is
- * the start of another word. Thus each score is the BM25 score of the home
- * (`@mark1russell7/text/bm25`) over the weighted fields. The weighted fields are the name 3 times,
- * the tags 2 times and the description 1 time.
+ * rigor-generators. Each score is the BM25 score of the home (`@mark1russell7/text/bm25`) over the
+ * weighted fields. The weighted fields are the name 3 times, the tags 2 times and the description
+ * 1 time.
+ *
+ * The words of `VOCABULARY` are not stop words, plurals or synonyms, and no word is the start of
+ * another word. The words of `FRAGMENTS` and `RELATED` have synonyms, a phrase and starts of words.
  */
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { seedOf } from "@mark1russell7/rigor-generators";
-import { bm25Index, bm25Rank } from "@mark1russell7/text/bm25";
+import { bm25Index, bm25Rank, bm25RankTerms, type Bm25Term } from "@mark1russell7/text/bm25";
 import { searchDocuments, type SearchDocument } from "./search.js";
 
 const SEED = seedOf("tool-search");
@@ -44,6 +46,41 @@ const documentOf = (fields: Fields, at: number): SearchDocument => ({
   description: fields.description.join(" "),
 });
 
+/** This function gives the term of a word of a query: the word at weight 1 and its synonyms at 0.5. */
+const termOf = (exact: string | undefined, ...synonyms: string[]): Bm25Term => [
+  ...(exact === undefined ? [] : [{ word: exact }]),
+  ...synonyms.map((synonym) => ({ word: synonym, weight: 0.5 })),
+];
+
+/**
+ * The parts of a query with their terms: the terms of the words, and then the term of the phrase.
+ * A synonym that no document has adds nothing, so this table does not have `simultaneous`.
+ */
+const FRAGMENTS = {
+  remove: { words: [termOf("remove", "delete", "erase", "drop", "rm", "unlink", "destroy")], phrase: [] },
+  copy: { words: [termOf("copy", "duplicate", "clone")], phrase: [] },
+  sort: { words: [termOf("sort", "order")], phrase: [] },
+  boot: { words: [termOf("boot")], phrase: [] },
+  bo: { words: [termOf("bo")], phrase: [] },
+  "same time": { words: [termOf("same"), termOf("time")], phrase: [termOf(undefined, "parallel", "concurrent", "concurrently")] },
+} as const satisfies Record<string, { readonly words: readonly Bm25Term[]; readonly phrase: readonly Bm25Term[] }>;
+
+/** The words of the documents: words of the queries, their synonyms, and longer words that start with one of them */
+const RELATED = [
+  "remove", "remover", "delete", "deleted", "drop", "dropdown", "rm", "rmdir", "copy", "copying", "clone", "sort", "sorted", "order", "ordered",
+  "boot", "bootstrap", "same", "time", "timer", "parallel", "concurrent", "concurrently", "alpha", "bravo",
+] as const;
+
+const related = fc.constantFrom(...RELATED);
+
+const relatedArbitrary: fc.Arbitrary<Fields> = fc.record({
+  name: fc.array(related, { minLength: 1, maxLength: 3 }),
+  tags: fc.array(related, { maxLength: 2 }),
+  description: fc.array(related, { maxLength: 8 }),
+});
+
+const fragmentsArbitrary = fc.uniqueArray(fc.constantFrom(...(Object.keys(FRAGMENTS) as (keyof typeof FRAGMENTS)[])), { minLength: 1, maxLength: 3 });
+
 const repeat = (words: readonly string[], times: number): string[] => words.flatMap((one) => Array.from({ length: times }, () => one));
 
 describe("the search of a catalog, as properties", () => {
@@ -56,6 +93,22 @@ describe("the search of a catalog, as properties", () => {
         for (const hit of result.hits) expect(hit.score).toBe(expected.get(hit.name));
       }),
       { seed: SEED, numRuns: RUNS },
+    );
+  });
+
+  it("gives each score as the score of the home, with synonyms, a phrase and starts of words", () => {
+    fc.assert(
+      fc.property(fc.array(relatedArbitrary, { maxLength: 25 }), fragmentsArbitrary, (catalog, fragments) => {
+        const index = bm25Index(catalog.map((fields) => [...repeat(fields.name, 3), ...repeat(fields.tags, 2), ...fields.description]));
+        const terms = [...fragments.flatMap((one) => FRAGMENTS[one].words), ...fragments.flatMap((one) => FRAGMENTS[one].phrase)];
+        const expected = bm25RankTerms(index, terms, { prefix: { weight: 0.5, min: 3 } })
+          .filter(({ score }) => score > 0)
+          .map(({ index: at, score }) => ({ name: documentOf(catalog[at]!, at).name, score: Math.round(score * 1000) / 1000 }));
+        const { hits } = searchDocuments(catalog.map(documentOf), fragments.join(" "), { limit: 100 });
+        const byName = (a: { name: string }, b: { name: string }): number => (a.name < b.name ? -1 : 1);
+        expect(hits.map(({ name, score }) => ({ name, score })).sort(byName)).toEqual(expected.sort(byName));
+      }),
+      { seed: seedOf("tool-search/terms"), numRuns: 500 },
     );
   });
 

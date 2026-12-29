@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/package-id",
   "version": "0.77.0",
-  "private": true,
   "description": "The functions of @mark1russell7/package-id as procedures, made from its types: package URLs, version ranges and version order.",
   "keywords": [
     "package-id",
@@ -69,8 +68,8 @@
   },
   "dependencies": {
     "@mark1russell7/package-id": "^0.1.4",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*"
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

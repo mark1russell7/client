@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/service 0.15.2, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/service 0.15.7, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/service",
-  "version": "0.15.2",
+  "version": "0.15.7",
   "entry": "./graph-runner",
   "namespace": [
     "service",
@@ -84,6 +84,53 @@ export const manifest: ExportsManifest = {
         "soft"
       ]
     },
+    "GraphDifference": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "These nodes are only in the old graph. They stop."
+        },
+        "came": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "These nodes are only in the new graph. They start."
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "These nodes have another type, another config, other settings of the runner or other dependencies. They start again."
+        },
+        "dependents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "These nodes did not change, but they need a node of `changed` through hard edges. They start again."
+        },
+        "kept": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "These nodes keep their work."
+        }
+      },
+      "required": [
+        "left",
+        "came",
+        "changed",
+        "dependents",
+        "kept"
+      ]
+    },
     "JsonSchema": {
       "anyOf": [
         {
@@ -149,6 +196,24 @@ export const manifest: ExportsManifest = {
         "check",
         "since",
         "path"
+      ]
+    },
+    "NodeReference": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "edge": {
+          "enum": [
+            "after",
+            "hard",
+            "soft"
+          ]
+        }
+      },
+      "required": [
+        "ref"
       ]
     },
     "NodeRestart": {
@@ -352,6 +417,55 @@ export const manifest: ExportsManifest = {
         "dependents",
         "one"
       ]
+    },
+    "ServiceNode": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "This id is unique in the service. Other nodes name it."
+        },
+        "type": {
+          "type": "string"
+        },
+        "dependencies": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/NodeReference"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/NodeReference"
+                  }
+                ]
+              }
+            }
+          ],
+          "description": "These are the nodes that it depends on. Without a declaration, it depends on none."
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "additionalProperties": {}
     }
   },
   "procedures": [
@@ -475,6 +589,65 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {},
         "additionalProperties": {}
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "graphDifference",
+      "path": [
+        "service",
+        "graphRunner",
+        "graphDifference"
+      ],
+      "description": "This function gives the difference of a list of nodes and the plan of a new graph. `to` has the records of the new graph. The lists of the old graph have its sequence, and the other lists have the sequence of the new plan.",
+      "params": [
+        "from",
+        "to",
+        "plan"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ServiceNode"
+            }
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ServiceNode"
+            }
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/PlannedNode"
+                },
+                "description": "The nodes, in the sequence of the layers."
+              }
+            },
+            "required": [
+              "nodes"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "plan"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/GraphDifference"
       },
       "effects": {
         "reads": [],
@@ -715,6 +888,6 @@ export const manifest: ExportsManifest = {
       "NodeError"
     ],
     "values": 10,
-    "types": 60
+    "types": 63
   }
 };
