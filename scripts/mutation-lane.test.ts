@@ -1,47 +1,83 @@
 /**
  * The nightly lane of the mutation tests runs one time a day, so a wrong lane file costs a night. This test reads the lane
- * file on each pull request. It holds that each package has a gate, and that each source file of a package with parts is in
- * one part. Each test file starts for one selection, or it has a reason in `notRead` and is on the disk.
+ * file on each pull request. It holds these rules:
+ *
+ * - Each package has a lane, or a reason in `noLane` of `mutation-gaps.json`.
+ * - Each lane has a gate, or its name is in `noGate` of that file. A gate comes from the scores of the nightly runs, and
+ *   `node scripts/mutation-nights.ts floors` gives it. Thus a new lane has no gate before its first two nights.
+ * - Each source file of a package with parts is in one part.
+ * - Each test file starts for one selection, or it has a reason in `notRead` and is on the disk.
+ * - A part takes 20 minutes or less, and the lane has 256 selections or fewer. That is the limit of one matrix.
  *
  * A mutant outside a function starts each of the 4,071 tests of the datastore, and such mutants took 87 % of the planned
  * time. Thus the datastore has `ignoreStatic`, as `@procedures/client` has.
  *
- * The job stops a part after 110 minutes. The nightly run of 2026-12-25 stopped five parts of the datastore. From the share
- * that they ended, they need 106 to 366 minutes. Thus `cuts` divides four of them by the cost maps of `mutation-costs.json`,
- * and it also divides the wrap generator, which took 107 minutes. The tool cuts a file only after a function of the top level,
- * and `openDatastore` is one function of 744 lines. Thus five parts, `open-*`, take line ranges of its file. A range can go
- * through a changed function, and the only loss is a mutant that crosses the line. The plan of 2026-12-25 gives the ranges
- * 311, 277, 334, 241 and 238 planned minutes. That is 48 minutes or less at 7 planned minutes for each minute, and 67 at 5.
+ * The time of a part is the time of the clock in the nightly run of 2026-12-29, and not the planned time. In that run, a
+ * minute of the clock did 1.3 to 28 planned minutes. `node scripts/mutation-nights.ts clock` reads the time of each mutant
+ * from the reports of a run, and `rigor-mutation costs` writes the cost maps from it. Thus `planPerClock` is 1. The cost
+ * map of a package that had no lane then is an estimate: 0.2 seconds for each mutant, and 1/8 of its planned time. After
+ * a nightly run with that package, write its map from the clock.
  *
- * A minute of the clock did 5 to 13 planned minutes in the parts of that run. `planPerClock` is 7, near the lower end.
- * The runner changes the time of a part by a factor of 1.8. The part `rows` had the same 1,784 mutants in two nightly runs.
- * In run 52044757871, its tests took 126 s with no mutant, and its job took 74 minutes. In run 52210136220, they took 223 s,
- * and the job stopped after 110 minutes. Thus a part of over 60 minutes on a fast runner can stop on a slow one.
- *
- * In those two runs and run 51884194252, five selections took 91 to 111 minutes. They are `rows`, `shapes` and `documents.2`
- * of the datastore, `core` of the compiler and the package `apps`. Thus each of them has more parts.
- *
- * After a large change of a part, make its plan again with `rigor-mutation config <part> --plan`, and write the cost maps
- * with `rigor-mutation costs`. The numbers of a plan come from the times of the tests on one computer.
+ * The tool cuts a file only after a function of the top level, and some functions take more than 20 minutes. An example is
+ * `openDatastore`, a function of 744 lines. Thus `parts` divides such files by line ranges. A range can go through a changed
+ * function, and the only loss is a mutant that crosses the end of a range. The runner changes the time of a part by a
+ * factor of 1.8, so a part can take 36 minutes on the slowest runner. The run stops a part after 110 minutes.
  */
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { posix } from "node:path";
+import { matchesGlob, posix, resolve } from "node:path";
 import { describe, it } from "node:test";
-import { changedFiles, packageRuns, parseLane, partErrors, relatedTestFiles, select } from "@mark1russell7/rigor-mutation";
+import { pathToFileURL } from "node:url";
+import { changedFiles, packageRuns, parseLane, partErrors, relatedTestFiles, runSelections, select } from "@mark1russell7/rigor-mutation";
 import { trackedFiles, type TrackedFile } from "./lib/tracked-files.ts";
 
 type Lane = ReturnType<typeof parseLane>;
+
+/** The packages with no lane and the lanes with no gate: `mutation-gaps.json`. */
+interface Gaps {
+  /** Each group has one reason. With `maxLines`, a package that grows over that count of code lines needs a lane. */
+  readonly noLane: readonly { readonly reason: string; readonly maxLines?: number; readonly packages: readonly string[] }[];
+  /** The lanes that wait for the scores of the nightly runs. */
+  readonly noGate: { readonly reason: string; readonly lanes: readonly string[] };
+}
+
+const laneOfDisk = (): Lane => parseLane(JSON.parse(readFileSync("mutation.json", "utf8")));
+const gapsOfDisk = (): Gaps => JSON.parse(readFileSync("mutation-gaps.json", "utf8")) as Gaps;
+
+const NO_LOGIC = /\.(?:test|spec)\.[cm]?tsx?$|^src\/(?:index|register|manifest)\.ts$|^src\/manifests\//;
+
+/** This function gives the count of the code lines of a package: no empty line, comment, test, index file or generated manifest. */
+function codeLines(dir: string, files: readonly TrackedFile[]): number {
+  return files
+    .filter(({ path }) => path.startsWith(`${dir}/src/`) && !NO_LOGIC.test(path.slice(dir.length + 1)))
+    .reduce((sum, { text }) => sum + text.split("\n").filter((line) => !/^\s*(?:$|\/\/|\/?\*)/.test(line)).length, 0);
+}
+
+/** This function gives each package with no lane and no reason, and each reason that is not true now. */
+function laneGaps(lane: Lane, gaps: Gaps, dirs: readonly string[], linesOf: (dir: string) => number): string[] {
+  const lanes = new Set(Object.values(lane.packages).map(({ dir }) => dir));
+  const reasons = gaps.noLane.flatMap(({ maxLines, packages }) => packages.map((dir) => ({ dir, maxLines })));
+  const known = new Set(reasons.map(({ dir }) => dir));
+  return [
+    ...dirs.filter((dir) => !lanes.has(dir) && !known.has(dir)).map((dir) => `${dir}: it has no lane in mutation.json, and noLane does not give the reason`),
+    ...reasons.flatMap(({ dir, maxLines }) => [
+      ...(dirs.includes(dir) ? [] : [`${dir}: noLane names it, and it is not a package`]),
+      ...(lanes.has(dir) ? [`${dir}: noLane names it, and it has a lane`] : []),
+      ...(maxLines !== undefined && linesOf(dir) > maxLines ? [`${dir}: it has ${linesOf(dir)} code lines, and the reason in noLane holds for ${maxLines}. Give it a lane.`] : []),
+    ]),
+    ...gaps.noGate.lanes.filter((name) => lane.packages[name] === undefined || lane.packages[name].gate !== undefined).map((name) => `${name}: noGate names it, and it is not a lane with no gate`),
+  ];
+}
 
 /**
  * This function gives each problem of a lane file. The function `filesOf` gives the source files of a folder, from that folder.
  * The function `linesOf` gives the count of the lines of a file, so a line after the last range of a file is a problem too.
  */
-function problemsOf(lane: Lane, filesOf: (dir: string) => readonly string[], exists: (path: string) => boolean, linesOf?: (path: string) => number): string[] {
+function problemsOf(lane: Lane, filesOf: (dir: string) => readonly string[], exists: (path: string) => boolean, linesOf?: (path: string) => number, noGate: readonly string[] = []): string[] {
   return Object.entries(lane.packages).flatMap(([name, { dir, gate, gateOver, notRead = {} }]) => [
-    ...(gate === undefined ? [`${name}: it has no gate, so no score fails`] : []),
+    ...(gate === undefined && !noGate.includes(name) ? [`${name}: it has no gate, so no score fails`] : []),
     // With no "gateOver", one weak part fails the package. Each package of this lane reads its parts together.
     ...(packageRuns(lane, name).length > 1 && gateOver !== "package" ? [`${name}: its gate does not read the parts together`] : []),
     ...partErrors(lane, name, filesOf(dir), linesOf && ((file) => linesOf(`${dir}/${file}`))),
@@ -81,8 +117,9 @@ const TEST_FILE = /\.(?:test|spec)\.[cm]?tsx?$/;
  * - No selection of the package starts the test file, because the file loads no mutated file.
  * - The tool expects the test file in the report of a selection, and Vitest does not start it. The tool follows the
  *   address of a file, `new URL("./page.ts", import.meta.url)`, and the related mode of Vitest follows only imports.
+ *   The Vitest config of the lane can also leave the file out (`includes`).
  */
-function unreadTests(lane: Lane, files: readonly TrackedFile[]): string[] {
+function unreadTests(lane: Lane, files: readonly TrackedFile[], includes: (name: string, file: string) => boolean = () => true): string[] {
   return Object.entries(lane.packages).flatMap(([name, { dir, notRead = {}, stryker }]) => {
     // With `related: false`, the run starts each test file
     if ((stryker?.["vitest"] as { readonly related?: boolean } | undefined)?.related === false) return [];
@@ -99,21 +136,68 @@ function unreadTests(lane: Lane, files: readonly TrackedFile[]): string[] {
       .filter((file) => TEST_FILE.test(file) && notRead[file] === undefined)
       .flatMap((file) => {
         const lost = runs.filter(({ expected, started }) => expected.includes(file) && !started.has(file)).map(({ run }) => run);
+        if (!includes(name, file) && runs.some(({ expected }) => expected.includes(file))) return [`${dir}/${file}: the Vitest config of ${name} does not start it, and "notRead" does not give the reason`];
         if (lost.length > 0) return [`${dir}/${file}: ${lost.join(", ")} expects it for the address of a file, and Vitest does not start it. Use join(import.meta.dirname, ...)`];
         return runs.some(({ started }) => started.has(file)) ? [] : [`${dir}/${file}: no selection of ${name} starts it, and "notRead" does not give the reason`];
       });
   });
 }
 
+interface VitestConfig {
+  readonly default: { readonly test?: { readonly include?: readonly string[]; readonly exclude?: readonly string[] } };
+}
+
+/** This function reads the test files of the Vitest config of each lane. A package with no config starts each test file. */
+async function includedTests(lane: Lane): Promise<(name: string, file: string) => boolean> {
+  const configs = new Map<string, VitestConfig["default"]["test"]>();
+  for (const [name, { dir, vitestConfig = "vitest.config.ts" }] of Object.entries(lane.packages)) {
+    const path = `${dir}/${vitestConfig}`;
+    if (existsSync(path)) configs.set(name, ((await import(pathToFileURL(resolve(path)).href)) as VitestConfig).default.test);
+  }
+  return (name, file) => {
+    const { include, exclude = [] } = configs.get(name) ?? {};
+    return (include?.some((glob) => matchesGlob(file, glob)) ?? true) && !exclude.some((glob) => matchesGlob(file, glob));
+  };
+}
+
 describe("the lane file of the mutation tests", () => {
+  it("has a lane or a reason for each package", () => {
+    const files = trackedFiles("packages/*.ts", "packages/*.tsx");
+    const dirs = trackedFiles("packages/*/package.json").map(({ path }) => posix.dirname(path)).filter((dir) => dir.split("/").length === 2);
+    assert.ok(dirs.length > 100, `${dirs.length} packages`);
+    assert.deepEqual(laneGaps(laneOfDisk(), gapsOfDisk(), dirs, (dir) => codeLines(dir, files)), []);
+  });
+
+  it("shows a package with no lane and no reason, and a reason that is not true now", () => {
+    const lane = parseLane({ packages: { one: { dir: "packages/one", mutate: ["src/**/*.ts"], gate: 80 }, two: { dir: "packages/two", mutate: ["src/**/*.ts"] } } });
+    const dirs = ["packages/one", "packages/two", "packages/wrap", "packages/new"];
+    const gaps = (packages: readonly string[], lanes: readonly string[]): Gaps => ({ noLane: [{ reason: "a wrap", maxLines: 40, packages }], noGate: { reason: "new", lanes } });
+    const files: TrackedFile[] = [
+      { path: "packages/wrap/src/module.ts", text: "/**\n * A wrap.\n */\n\nexport const a = 1;\n// A note\nexport const b = 2;\n" },
+      { path: "packages/wrap/src/module.test.ts", text: "test();\n" },
+      { path: "packages/wrap/src/manifest.ts", text: "export const manifest = {};\n" },
+    ];
+    assert.equal(codeLines("packages/wrap", files), 2);
+    assert.deepEqual(laneGaps(lane, gaps(["packages/wrap", "packages/new"], ["two"]), dirs, () => 40), []);
+    assert.deepEqual(laneGaps(lane, gaps(["packages/wrap"], ["two"]), dirs, () => 40), ["packages/new: it has no lane in mutation.json, and noLane does not give the reason"]);
+    const problems = laneGaps(lane, gaps(["packages/wrap", "packages/new", "packages/one", "packages/lost"], ["one", "three"]), dirs, (dir) => (dir === "packages/wrap" ? 41 : 0));
+    assert.equal(problems.length, 5, problems.join("\n"));
+    assert.match(problems.join("\n"), /wrap: it has 41 code lines[\s\S]*one: noLane names it, and it has a lane[\s\S]*lost: noLane names it, and it is not a package[\s\S]*one: noGate[\s\S]*three: noGate/);
+  });
+
+  it("has no more selections than one matrix of GitHub Actions can have", () => {
+    const { length } = runSelections(laneOfDisk());
+    assert.ok(length <= 256, `${length} selections. Join parts of a package, or raise targetMinutes.`);
+  });
+
   it("has no address of a folder that the tool reads as an import of the index file", () => {
-    const lane = parseLane(JSON.parse(readFileSync("mutation.json", "utf8")));
+    const lane = laneOfDisk();
     assert.deepEqual([...new Set(folderAddresses(lane, trackedFiles("packages/*.ts"), existsSync))], []);
   });
 
-  it("starts each test file that has no reason in notRead, and expects no other one", () => {
-    const lane = parseLane(JSON.parse(readFileSync("mutation.json", "utf8")));
-    assert.deepEqual(unreadTests(lane, trackedFiles("packages/*.ts", "packages/*.tsx")), []);
+  it("starts each test file that has no reason in notRead, and expects no other one", async () => {
+    const lane = laneOfDisk();
+    assert.deepEqual(unreadTests(lane, trackedFiles("packages/*.ts", "packages/*.tsx"), await includedTests(lane)), []);
   });
 
   it("shows a test file that no selection starts, and one that a selection expects only for the address of a file", () => {
@@ -132,6 +216,9 @@ describe("the lane file of the mutation tests", () => {
     // The one selection of the package has both files, and the import of a.ts starts the test
     assert.deepEqual(unreadTests(laneOf({}), files), [lost]);
     assert.deepEqual(unreadTests(laneOf({ notRead: { "src/text.test.ts": "it reads only text" } }), files), []);
+    // The Vitest config of the lane leaves the test out
+    const noPage = (_name: string, file: string): boolean => file !== "src/page.test.ts";
+    assert.match(unreadTests(laneOf({ notRead: { "src/text.test.ts": "it reads only text" } }), files, noPage).join("\n"), /page\.test\.ts: the Vitest config of one does not start it/);
     // The part b expects the test for the address of the page, and Vitest starts it only for the part a
     const problems = unreadTests(laneOf({ gateOver: "package", parts: { a: ["src/a.ts"], b: ["src/b.ts"] } }), files);
     assert.equal(problems.length, 2, problems.join("\n"));
@@ -159,14 +246,14 @@ describe("the lane file of the mutation tests", () => {
     const paths = files.map(({ path }) => path);
     const lines = new Map(files.map(({ path, text }) => [path, text.split("\n").length]));
     const filesOf = (dir: string): string[] => paths.filter((path) => path.startsWith(`${dir}/`)).map((path) => path.slice(dir.length + 1));
-    assert.deepEqual(problemsOf(parseLane(JSON.parse(readFileSync("mutation.json", "utf8"))), filesOf, existsSync, (path) => lines.get(path) ?? 0), []);
+    assert.deepEqual(problemsOf(laneOfDisk(), filesOf, existsSync, (path) => lines.get(path) ?? 0, gapsOfDisk().noGate.lanes), []);
   });
 
   it("holds each part of a cut under the target of the lane, under its cost map", () => {
     const { status, stdout, stderr } = spawnSync(process.execPath, ["node_modules/@mark1russell7/rigor-mutation/build/cli.js", "cost-check"], { encoding: "utf8" });
     assert.equal(status, 0, stdout + stderr);
     // With no cut in the lane, the check reads nothing. Thus the test names one part of each cut package.
-    assert.match(stdout, /compiler\.generate\.1:[\s\S]*datastore\.catalog\.1:/);
+    assert.match(stdout, /compiler\.all\.1:[\s\S]*datastore\.all\.1:/);
   });
 
   it("shows a line that no range of a cut file has", () => {
