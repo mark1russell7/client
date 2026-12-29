@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "The jobs to run, for example mutation,lane,windows (empty: all of them but coverage)"
+        description: "The jobs to run, for example mutation,lane,windows (empty: all of them but coverage and repeat)"
         required: false
         default: ""
       runs:
@@ -19,6 +19,10 @@ on:
         default: "[1]"
       selections:
         description: "The selections of the job lane, for example compiler.wraps shell (empty: each selection of mutation.json)"
+        required: false
+        default: ""
+      test_files:
+        description: "The test files of the job repeat, with spaces between them: only=repeat runs each one twenty times on Windows"
         required: false
         default: ""
 
@@ -318,8 +322,50 @@ jobs:
       # One package at a time: the root script starts 4 packages at once, each vitest starts about
       # 3 workers, and the runner has 4 cores. Under that load a different test timed out at 5 s in
       # 3 runs: the nights of 11-30 and 12-02 and a dispatch (browser, media, sqlite). The step took 4 to 6 min.
-      - run: pnpm -r --workspace-concurrency=1 run test
+      # With no --no-bail, the first red package hid each package after it
+      - run: pnpm -r --no-bail --workspace-concurrency=1 run test
       - run: pnpm --filter @procedures/mark test:e2e
+
+  # The proof of a repair: each test file of the input `test_files` runs twenty times on Windows, each time in a new
+  # process. One red run makes the job red. The summary has the count of each file. Only a dispatch with only=repeat starts it.
+  repeat:
+    name: Twenty runs of a test file on Windows
+    if: ${{ contains(inputs.only, 'repeat') }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - run: pnpm build
+      - name: Run each file twenty times
+        env:
+          TEST_FILES: ${{ inputs.test_files }}
+        run: |
+          read -r -a files <<< "$TEST_FILES"
+          if [ "${#files[@]}" -eq 0 ]; then echo "::error::The input test_files names no file"; exit 1; fi
+          printf '| Test file | Green | Red |\n| --- | --- | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+          total=0
+          for file in "${files[@]}"; do
+            if [[ ! "$file" =~ ^packages/[a-z0-9-]+/[A-Za-z0-9_./-]+[.]test[.]tsx?$ || ! -f "$file" ]]; then echo "::error::No test file of a package has the path of an item of test_files"; exit 1; fi
+            package="$(cut -d/ -f1-2 <<< "$file")"
+            red=0
+            for try in {1..20}; do
+              if ! (cd "$package" && pnpm exec vitest run "${file#"$package"/}") > "$RUNNER_TEMP/try.log" 2>&1; then
+                red=$((red + 1))
+                echo "::group::$file: run $try is red"; cat "$RUNNER_TEMP/try.log"; echo "::endgroup::"
+              fi
+            done
+            printf '| `%s` | %d | %d |\n' "$file" $((20 - red)) "$red" | tee -a "$GITHUB_STEP_SUMMARY"
+            total=$((total + red))
+          done
+          if [ "$total" -ne 0 ]; then exit 1; fi
 
   # The coverage check of the CI workflow, once for each item of the input `runs` (roadmap O85).
   # The runs show the spread of the coverage, and the floors of the packages come from
