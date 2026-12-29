@@ -36,6 +36,10 @@
  *   engine, in the lists of the compiled code that depends on each shape. It ends after
  *   approximately 200,000 calls, and a soak of 10 minutes sends approximately 180,000. `bench/http-heap-arm.ts`
  *   shows it with two heap snapshots, and `bench/http-heap.test.ts` is the gate of the objects.
+ * - The limit of the second half of HTTP stays 0.4 MB. Six nightly runs from 12-19 to 12-28 gave 0.05 to 0.32 MB, and the
+ *   rule gives 0.6 MB for them. A soak of 10 minutes stops before the growth ends, so a lower limit has no support.
+ *   The nightly run of 350,000 calls has the stricter gate: after 200,000 calls, the heap grows by less than
+ *   `TAIL_BYTES_PER_CALL` for each call.
  */
 
 import { describe, it, expect } from "vitest";
@@ -90,7 +94,7 @@ const LIMITS = {
   http: {
     // The leak in MB, from the warm-up to the end. 0.58 + (0.58 - 0.5) = 0.66, so 0.7 (O99).
     leakMb: gateLimit([0.5, 0.51, 0.53, 0.53, 0.58], "ceiling", 0.1),
-    // The growth of the second half in MB. 0.25 + (0.25 - 0.18) = 0.32, so 0.4 (O99). The engine makes this growth (O114)..
+    // The growth of the second half in MB. 0.25 + (0.25 - 0.18) = 0.32, so 0.4 (O99). The engine makes this growth.
     secondHalfMb: gateLimit([0.21, 0.2, 0.24, 0.18, 0.25], "ceiling", 0.1),
     // The calls. 175003 - (187858 - 175003) = 162148, so 162000 (O85: 116000).
     calls: gateLimit([177_093, 187_858, 175_583, 187_641, 175_003], "floor", 1000),
