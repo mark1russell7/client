@@ -133,15 +133,15 @@ describe("versions and proposals", () => {
   it("keeps some changes of a proposal, on a head that is newer than the base", () => {
     expect(readProposal<SchemaChange>(proposal, contract)).toEqual({ tag: "ok", value: proposal });
     const head = apply(CONTRACT_CATALOG, [{ op: "drop-link", link: "lnk-teams00000" }]);
-    const decided = decide(contract, head, proposal, [1, 2]);
-    expect(decided).toMatchObject({ tag: "ok", value: { decisions: ["dropped", "kept", "kept"] } });
+    const decided = decide(contract, { version: 2, doc: head }, proposal, [1, 2], CONTRACT_CATALOG);
+    expect(decided).toMatchObject({ tag: "ok", value: { decisions: ["dropped", "kept", "kept"], rebased: { base: 1, head: 2 } } });
     if (decided.tag === "err") return;
     expect(decided.value.doc).toEqual(apply(head, changes.slice(1)));
     expect(apply(head, decided.value.changes)).toEqual(decided.value.doc);
   });
 
   it("changes nothing when a kept change needs a dropped one, or the head does not have the record", () => {
-    expect(decide(contract, CONTRACT_CATALOG, proposal, [2])).toMatchObject({ tag: "err", error: { kind: "misfit", problems: [{ code: "NO_RECORD", change: 0 }] } });
+    expect(decide(contract, { version: 1, doc: CONTRACT_CATALOG }, proposal, [2])).toMatchObject({ tag: "err", error: { kind: "misfit", problems: [{ code: "NO_RECORD", change: 0 }] } });
   });
 
   it("refuses a version and a proposal with a change of a wrong form", () => {
