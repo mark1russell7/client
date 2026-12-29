@@ -6,6 +6,9 @@
  * - Over the quiet time: the p95 of a query over its quiet p95, for the same pool and for another client of the server. At a
  *   short round trip, the work of the server sets both, and each client pays it.
  *
+ * The gain of the limit compares the arm with no limit and the arm `after` in the same job, for the same pool, for the other
+ * client and for the time of the burst.
+ *
  * The quiet p95 is the median of the arm `before` in the same job and case. That arm reads one item at a time.
  */
 
@@ -82,6 +85,56 @@ export function objectiveRows(counts: readonly ReadCount[]): ObjectiveRow[] {
         holds: ratio <= OBJECTIVE_ROUND_TRIPS,
       };
     });
+}
+
+/** The arm with no useful limit: a share of 100 reads at one time, the whole pool. */
+export const NO_LIMIT_ARM = "share100";
+
+/** The count of jobs that a verdict on the gain needs. With 5 jobs, one direction in each job has a chance of 1 in 16 with no effect. */
+export const GAIN_JOBS = 5;
+
+/** A ratio over the jobs of a run: the median, the lowest job and the highest job. */
+export interface JobRatio {
+  readonly median: number;
+  readonly lowest: number;
+  readonly highest: number;
+}
+
+/** The gain of the limit of change reads in one case: a value of the arm with no limit over the value of the arm `after`, in each job. */
+export interface LimitGainRow {
+  readonly case: string;
+  readonly jobs: number;
+  /** The p95 of a query of the same pool. */
+  readonly samePool: JobRatio;
+  /** The p95 of a query of another client of the server. */
+  readonly otherClient: JobRatio;
+  /** The time of the burst. A value under 1 tells that the limit makes the burst slower. */
+  readonly burst: JobRatio;
+  /** The effect of the limit on the other client: `helps` or `hurts` when each of `GAIN_JOBS` jobs or more agrees, else `no read`. */
+  readonly otherVerdict: "helps" | "hurts" | "no read";
+}
+
+/** This function gives the gain of the limit in each case that has both arms in one job. The two arms of a ratio come from one computer. */
+export function limitGainRows(counts: readonly ReadCount[]): LimitGainRow[] {
+  return [...new Set(counts.map((row) => row.case))].sort().flatMap((name) => {
+    const arm = (job: string, wanted: string): ReadCount[] => counts.filter((row) => row.case === name && row.job === job && row.arm === wanted);
+    const jobs = [...new Set(counts.map((row) => row.job))].filter((job) => arm(job, NO_LIMIT_ARM).length > 0 && arm(job, "after").length > 0);
+    if (jobs.length === 0) return [];
+    const over = (measure: "probeP95Ms" | "otherP95Ms" | "burstMs"): JobRatio => {
+      const ratios = jobs.map((job) => median(arm(job, NO_LIMIT_ARM).map((row) => row[measure])) / median(arm(job, "after").map((row) => row[measure])));
+      return { median: round(median(ratios), 2), lowest: round(Math.min(...ratios), 2), highest: round(Math.max(...ratios), 2) };
+    };
+    const otherClient = over("otherP95Ms");
+    const enough = jobs.length >= GAIN_JOBS;
+    const otherVerdict = enough && otherClient.lowest > 1 ? "helps" : enough && otherClient.highest < 1 ? "hurts" : "no read";
+    return [{ case: name, jobs: jobs.length, samePool: over("probeP95Ms"), otherClient, burst: over("burstMs"), otherVerdict }];
+  });
+}
+
+/** This function gives the line of a gain for the log of a run. */
+export function limitGainLine(row: LimitGainRow): string {
+  const text = (ratio: JobRatio): string => `${String(ratio.median)} (${String(ratio.lowest)} to ${String(ratio.highest)})`;
+  return `gain of the limit ${row.case}, ${String(row.jobs)} jobs: same pool ${text(row.samePool)}, other client ${text(row.otherClient)}, burst time ${text(row.burst)}, other client ${row.otherVerdict}`;
 }
 
 /** This function gives the cases of the gate record: the p95 of the arm `after` in round trips, and the objective. No row gives no case, thus a no read. */

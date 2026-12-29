@@ -883,6 +883,16 @@ const totals = await db.collection("orderTotals").find(viewFilter(view)).toArray
 - A delete has no document in its change event. It reaches only the views of its partition when its pre-image tells the partition (a collection with `changeStreamPreAndPostImages`). Without a pre-image, a delete, a replace and an update of the partition field reach the views of each partition.
 - In a source of `storageSources` (a collection of a `MongoDocumentStorage`), `partitionOf` of its stored form reads the storage partition of such a change from its document (for a delete, only `documentKey`). The function of that source gives the partition of the views (`identityPartition` when the two are the same). A source is that function (the default form), or `{ form: storage.form, viewPartitionOf }` for another form. Else the change reaches the views of each partition.
 - With pre-images, an update that moves a document to another partition also reaches the views of its old partition.
+- A delete that tells no partition costs one pass for each partition of its source. The burst timer joins a burst of deletes into one pass for each partition. The table gives the count of the passes of the deletes in one partition, not their time. The test `materializer-delete-route.test.ts` holds these counts. The suite `delete` of `stream-cost.yml` measures the time.
+
+  | The source has | At 1 partition | At 100 partitions | At 1,000 partitions |
+  | --- | --- | --- | --- |
+  | a pre-image, or a rule that reads the key | 1 | 1 | 1 |
+  | neither | 1 | 100 | 1,000 |
+
+- The materializer warns once about each such source, with the count of its partitions. At the start, it names a source with no pre-images and no rule. At the first such delete, it names a rule that reads no partition from the key, or a delete with no image. For example, a form that reads the partition from a field gives no partition for a key.
+- The histogram `procedures.mongo.views.broadcast.partitions` has one point for each change that reaches each partition. Its attributes are the collection and the operation.
+- The materializer does not guess the partition of such a delete. A wrong guess leaves a row in a view that no later change repairs. A map in memory from each id to its partition is empty after a start, and it grows with the documents. Pre-images change the collection of the host and add a write to each change, so the host turns them on.
 - `sourceFields` gives the fields of each source, as paths with dots. An update starts a pass when it changes one of them (at the field, under it or above it), or the partition field. The positions in arrays do not count: `lines.0.price` is `lines.price`. The partition field is a top-level field.
 - The stop has the parts of a transport of a service: `stopIntake()`, `drain(deadline, signal)`, `inFlight()` and `close()`. `stop()` does the four. A host composes them with no adapter.
 - The option `clock` gives the clock of the timers, for example a fake clock in a test. The timers do not keep a process alive.
