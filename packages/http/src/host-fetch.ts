@@ -106,6 +106,12 @@ export interface HostFetchResponse {
   json(): Promise<unknown>;
 }
 
+/** The options of one check of a `HostFetch`. */
+export interface HostFetchCheckInit extends Pick<HostFetchInit, "method" | "signal"> {
+  /** The time limit of the request, in milliseconds. The new lookups after a loopback answer end before it. The default is no limit of the caller. */
+  readonly timeoutMs?: number | undefined;
+}
+
 /**
  * This function examines a URL and a method with the host policy of a `HostFetch`, and sends no
  * request. It throws the `FORBIDDEN` refusal that the fetch throws. For each other fault, for
@@ -114,7 +120,7 @@ export interface HostFetchResponse {
  * A caller with a pace examines a URL before it takes a turn of the host. Thus a refusal does not wait for a turn, and the host gets no rest.
  * The new lookups after a loopback answer are a part of the check. The signal of `init` stops them, and the check then throws its reason.
  */
-export type HostFetchCheck = (url: string, init?: Pick<HostFetchInit, "method" | "signal">) => Promise<void>;
+export type HostFetchCheck = (url: string, init?: HostFetchCheckInit) => Promise<void>;
 
 /**
  * A `fetch` for GET and HEAD requests, and for a POST that only reads, through the host policy. The
@@ -157,7 +163,7 @@ export function createHostFetch(options: HostFetchOptions = {}): HostFetch & { r
       throw hostNotAllowed(REQUEST_PATH, `the host ${bareHostname(target)}:${portOf(target)} takes no POST: it is not in readOnlyPost of createHostFetch`);
     }
     try {
-      await checkHost(settings.policy, target, REQUEST_PATH, "the URL", { signal: init.signal });
+      await checkHost(settings.policy, target, REQUEST_PATH, "the URL", { signal: init.signal, remainingMs: init.timeoutMs });
     } catch (error) {
       if (init.signal?.aborted) throw init.signal.reason;
       if (isHostNotAllowed(error)) throw error;

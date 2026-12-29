@@ -78,7 +78,7 @@ const registry = createRegistry(createHttpModule({ allow: ["localhost:11434", "1
 | `maxRequestBytes` | The largest body of a request. The default is 10 MiB. |
 | `maxResponseBytes` | The largest body of a response, and the maximum of each input. The default is 10 MiB. |
 | `resolve` | The resolver of host names. The default is `dns.lookup`. A test gives its own resolver. |
-| `loopbackWaitMs` | The longest time of the new lookups after a loopback answer. The default and the maximum is 30,000 ms. With 0, the check looks up one time. |
+| `loopbackWaitMs` | The longest time of the new lookups after a loopback answer. The default and the maximum is 30,000 ms. With 0, the check looks up one time, and writes no telemetry of the lookups. |
 | `clock`, `random` | The clock and the random part of the waits between these lookups. A test gives a fake clock. |
 
 ### Rules

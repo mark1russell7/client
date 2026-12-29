@@ -257,10 +257,10 @@ export async function checkHost(policy: HostPolicy, url: URL, procedure: Procedu
   let answer = await lookUp();
   let lookups = 1;
   let elapsedMs = 0;
-  if (answer.loopback && policy.publicHosts && isPublicName(hostname)) {
+  const { loopbackWaitMs: limitMs = MAX_LOOPBACK_WAIT_MS, clock, random } = policy;
+  if (answer.loopback && limitMs > 0 && policy.publicHosts && isPublicName(hostname)) {
     // Only this path needs the retry and its telemetry
     const { lookUpAgain } = await import("./lookup-again.js");
-    const { loopbackWaitMs: limitMs = MAX_LOOPBACK_WAIT_MS, clock, random } = policy;
     ({ answer, lookups, elapsedMs } = await lookUpAgain({ hostname, first: answer, lookUp, limitMs, clock, random, ...options }));
   }
   if (!answer.usable) {

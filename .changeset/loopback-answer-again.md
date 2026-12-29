@@ -9,5 +9,5 @@ A call of a public host survives a loopback answer of the resolver. On some mach
 - The waits are 1, 2, 4 and then 8 seconds, less a random part. The whole time is at most 30 seconds, and it ends before the time limit of the call. The signal of the call stops it.
 - The refusal names the host, its addresses, the resolver and the count of the lookups.
 - The counter `http.host.lookups` counts these lookups by outcome. The active span gets the event `http.host.lookup` for each one, and each loopback answer writes a WARN log record.
-- `createHttpModule()`, `createHostFetch()` and `createHostPolicy()` have the new options `loopbackWaitMs`, `clock` and `random`. With `loopbackWaitMs: 0`, the check looks up one time, as before. The policy proxy always does this.
-- `checkHost()` takes a signal and the time that the call has left. The member `check` of `createHostFetch()` takes a signal, and `geoSend` of `@procedures/geo` gives it the signal of the call.
+- `createHttpModule()`, `createHostFetch()` and `createHostPolicy()` have the new options `loopbackWaitMs`, `clock` and `random`. With `loopbackWaitMs: 0`, the check looks up one time and writes no telemetry, as before. The policy proxy always does this.
+- `checkHost()` takes a signal and the time that the call has left. The member `check` of `createHostFetch()` takes a signal and a time limit (`HostFetchCheckInit`). `geoSend` of `@procedures/geo` gives it the signal and the time limit of the request.

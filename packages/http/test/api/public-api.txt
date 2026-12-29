@@ -20,6 +20,7 @@ type HeaderSource: .#HeaderSource
 type HostCheckOptions: .#HostCheckOptions
 type HostFetch: .#HostFetch
 type HostFetchCheck: .#HostFetchCheck
+type HostFetchCheckInit: .#HostFetchCheckInit
 type HostFetchInit: .#HostFetchInit
 type HostFetchOptions: .#HostFetchOptions
 type HostFetchResponse: .#HostFetchResponse
@@ -151,7 +152,12 @@ export type HostFetch = ((url: string, init?: HostFetchInit) => Promise<HostFetc
 };
 
 ### .#HostFetchCheck
-export type HostFetchCheck = (url: string, init?: Pick<HostFetchInit, "method" | "signal">) => Promise<void>;
+export type HostFetchCheck = (url: string, init?: HostFetchCheckInit) => Promise<void>;
+
+### .#HostFetchCheckInit
+export interface HostFetchCheckInit extends Pick<HostFetchInit, "method" | "signal"> {
+    readonly timeoutMs?: number | undefined;
+}
 
 ### .#HostFetchInit
 export interface HostFetchInit {

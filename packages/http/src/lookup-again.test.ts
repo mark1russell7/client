@@ -244,8 +244,11 @@ describe("the telemetry of the lookups", () => {
     expect((await observed([LOOP, answer])).counts).toEqual({ again: 1, failed: 1 });
   });
 
-  it("writes nothing for a good first answer", async () => {
-    expect(await observed([GOOD])).toMatchObject({ events: [], counts: {}, records: [] });
+  it.each<[string, HostPolicyOptions, readonly string[]]>([
+    ["a good first answer", {}, GOOD],
+    ["a refusal of a policy with no new lookup", { loopbackWaitMs: 0 }, LOOP],
+  ])("writes nothing for %s", async (_name, options, answer) => {
+    expect(await observed([answer], options)).toMatchObject({ events: [], counts: {}, records: [] });
   });
 });
 
@@ -304,5 +307,15 @@ describe("http.request and createHostFetch", () => {
     expect(await settle(clock, examine(`https://${HOST}/`, { signal: caller.signal }))).toMatchObject({ error: reason, ms: 500 });
     expect(at).toEqual([0]);
     expect((await settle(fakeClock(0), examine("http://10.0.0.1/", { signal: new AbortController().signal }))).error).toMatchObject(forbidden);
+  });
+
+  it("ends the lookups of the member check before the time limit of the caller", async () => {
+    const clock = fakeClock(0);
+    const { resolve, at } = falseResolver(clock, LOOP);
+    const { check: examine } = createHostFetch({ resolve, clock, random: () => 0 });
+    const end = await settle(clock, examine(`https://${HOST}/`, { timeoutMs: 5_000 }));
+    expect(end.error).toMatchObject(forbidden);
+    expect(end.ms).toBeLessThan(5_000);
+    expect(at).toEqual([0, 1_000, 3_000]);
   });
 });

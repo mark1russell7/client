@@ -187,6 +187,15 @@ describe("the pace and a refusal of the host policy", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("gives the examination the time limit of the request", async () => {
+    const { pace } = testPace();
+    const send = vi.fn(async () => Promise.reject(new Error("no request")));
+    const check = vi.fn(async (_url: string, _init?: { readonly timeoutMs?: number | undefined }) => Promise.reject(new Error("refused")));
+    const exchange = { method: "GET", url: "https://maps.example/a", headers: {}, body: null };
+    await expect(geoSend({ fetch: Object.assign(send, { check }), pace }, { source: "maps", what: "a map", exchange, timeoutMs: 5_000 })).rejects.toThrow("refused");
+    expect(check.mock.calls[0]![1]).toMatchObject({ timeoutMs: 5_000 });
+  });
+
   it("refuses a method that the fetch does not send before the pace", async () => {
     const { clock, pace } = testPace();
     const open = openFetch();
