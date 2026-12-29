@@ -14,9 +14,35 @@ pnpm add @procedures/workflow @procedures/client
 
 A host registers the procedures with `createRegistry(workflowModule)`, or with `import "@procedures/workflow/register"` for the global registry. The package root and `./module` register nothing.
 
-## Procedures
+## Operations of the builder
 
-Each procedure is pure. It takes a document, and it stores nothing.
+An agent has each operation that a person has in the builder. The MCP tool of an operation has the name of its procedure. The function `builderOperations()` gives this list as data.
+
+| A person in the builder | Procedure and MCP tool | Where it works |
+| --- | --- | --- |
+| makes a workflow | `workflow.create` | document |
+| adds a job | `workflow.addJob` | document |
+| edits a step | `workflow.set`, `workflow.addStep`, `workflow.addProcedureStep`, `workflow.moveStep`, `workflow.removeStep` | document |
+| adds or removes an edge | `workflow.setNeed` | document |
+| connects an output to an input | `workflow.outputChoices`, `workflow.takeOutput` | document |
+| edits the name, the workspace, a start or a job | `workflow.setName`, `workflow.setWorkspace`, `workflow.addTrigger`, `workflow.renameJob`, `workflow.removeJob` | document |
+| checks the workflow | `workflow.check` | document |
+| sees the list of the workflows | `workflows.list` | store of the host |
+| opens a workflow | `workflows.read` | store of the host |
+| saves a workflow | `workflows.save` | store of the host |
+| removes a workflow | `workflows.remove` | store of the host |
+| runs a workflow | `workflows.run` | runner of the host |
+| looks at a run | `workflows.readRun` | runner of the host |
+
+A parity gate (`src/parity.host.test.ts`) compares the list with the procedures and with the tools of a real MCP server. It fails for each of these gaps:
+
+- an operation with no procedure or no tool
+- a procedure with no operation
+- a tool with a different input schema than its procedure
+
+## Procedures of a document
+
+Each procedure `workflow.*` is pure. It takes a document, and it stores nothing.
 
 | Procedure | Input | What it does |
 | --- | --- | --- |
@@ -41,7 +67,7 @@ An operation gives `{ ok: true, doc }`. An operation that cannot apply gives `{ 
 
 The input schema of an operation comes from the table. The table gives no description of a field, so the package adds one from `FIELD_DESCRIPTIONS`. A description of the table comes first. An MCP client shows each description to the model.
 
-The dev-tools MCP server of `@procedures/mcp-dev-tools` gives each procedure as a tool. Its parity test fails when an operation of the table has no tool.
+The dev-tools MCP server of `@procedures/mcp-dev-tools` gives each procedure `workflow.*` as a tool. Its parity test fails when an operation of the table has no tool.
 
 ```ts
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
@@ -53,6 +79,50 @@ const call = async (name: string, input: unknown) => outputValue(await invokePat
 const { doc } = (await call("create", {})) as { doc: unknown };
 const added = await call("addJob", { doc, base: "test" });
 ```
+
+## Procedures of a host
+
+The procedures `workflows.*` save and run workflows. They need the store and the runner of a host, so `workflowModule` does not have them.
+
+| Procedure | Input | What it gives |
+| --- | --- | --- |
+| `workflows.list` | `{ workspace }` | `{ ok, workflows }`: the saved workflows without their documents. |
+| `workflows.read` | `{ workspace, workflow }` | `{ ok, workflow }`: a saved workflow with its document. |
+| `workflows.save` | `{ workspace, workflow, doc }` | `{ ok, workflow, created, issues }`. A draft with problems is saved, and `issues` lists the problems. |
+| `workflows.remove` | `{ workspace, workflow }` | `{ ok, removed }`. |
+| `workflows.run` | `{ workspace, workflow, inputs?, key?, wait? }` | `{ ok, run }`: the state of the run after its start. With `wait`, the answer comes at the end of the run. |
+| `workflows.readRun` | `{ workspace, run, entries? }` | `{ ok, run }`: the status, the times and the outputs. With `entries`, it also gives each entry of the record. |
+
+```ts
+import { createRegistry } from "@procedures/client";
+import { createWorkflowHostModule, workflowModule } from "@procedures/workflow";
+import { endOf, workflowRunner } from "@mark1russell7/workflow-runner";
+
+const runner = workflowRunner({ store: records, ...rest });
+const host = createWorkflowHostModule({
+  store: (workspace) => storeOf(workspace),
+  runner,
+  records,
+  endOf,
+  access: ({ access, workspace, principal }) => rightOf(principal, access, workspace),
+});
+const registry = createRegistry(workflowModule, host);
+```
+
+| Option | Default | What it is |
+| --- | --- | --- |
+| `store` | none | A function that gives the store of a workspace: `list`, `save` and `remove`, as the builder uses it. |
+| `runner` | none | The runner: `runIdOf` and `start`. |
+| `records` | none | The record store of the runner: `read`. |
+| `endOf` | none | The function `endOf` of the runner. |
+| `access` | none | The decision about the right of a caller, with its reason. |
+| `catalog`, `check` | as below | The catalog and the options of the check of a save. |
+| `now` | `Date.now` | The clock of the saves. |
+
+- **Refusal:** a caller with no right gets `{ ok: false, code: "forbidden", why }`. This is an answer, not an error. The other codes are `not-found` and `invalid`.
+- **Lost connection:** a run belongs to the runner, not to the connection of its caller. The run goes on, and each caller with the read right reads its state.
+- **Second call:** a call with the same `key` gives the same run while the saved document does not change. An edit of the document between two calls gives a new run.
+- **Stop of the host:** the procedures do not continue a run that stopped with its host. Start `recover` of the runner for that.
 
 ## The catalog
 
@@ -70,7 +140,9 @@ A table cannot have an operation `create`, `outputChoices` or `check`, and an op
 
 Each call has a span with the name of the procedure, in the scope `@procedures/workflow`. The histogram `procedures.workflow.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. A failure also emits one log record in the trace.
 
-The attribute `procedures.workflow.outcome` is `ok`, `refused`, `problems` or `error`. No span, point or log record holds a value of the document.
+A run that a call starts has one more span, `workflows.run.toEnd`, from its start to its end. It is in the trace of the call.
+
+The attribute `procedures.workflow.outcome` is `ok`, `refused`, `problems`, `unsuccessful` or `error`. A run that ends with a status other than `succeeded` is `unsuccessful`. No span, point or log record holds a value of the document.
 
 ## Speed gate and capacity laws
 

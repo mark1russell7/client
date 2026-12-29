@@ -1,5 +1,5 @@
 /**
- * The telemetry of the procedures `workflow.*`, with the API of OpenTelemetry. The host registers the providers, for
+ * The telemetry of the procedures `workflow.*` and `workflows.*`, with the API of OpenTelemetry. The host registers the providers, for
  * example with `@mark1russell7/otel-ts`. With no provider, the API does nothing.
  *
  * - Each call is one span of kind INTERNAL, with the name of the procedure, for example `workflow.addJob`. Its parent
@@ -8,6 +8,8 @@
  *   the rate. The points with `error.type` give the errors. The values give the durations.
  * - A refusal of an operation is an answer, not an error. Its outcome is `refused`. A check that finds an error in a
  *   document has the outcome `problems`.
+ * - A run that a call starts has one more span, `workflows.run.toEnd`, from its start to its end. A run that ends with a
+ *   status other than `succeeded` has the outcome `unsuccessful`. The runner gives the spans of the jobs and the steps.
  * - Each failure is a log record of severity ERROR in the context of its span, so the record has the trace link.
  * - No span, point or record holds a value of a document or the text of an error, because they can hold private data.
  */
@@ -29,7 +31,7 @@ export const WORKFLOW_ATTRIBUTES = {
   method: "rpc.method",
   /** The class of the failure: the code or the class of the error. */
   errorType: "error.type",
-  /** The outcome of a call: `ok`, `refused`, `problems` or `error`. */
+  /** The outcome of a call: `ok`, `refused`, `problems`, `unsuccessful` or `error`. */
   outcome: "procedures.workflow.outcome",
   /** The count of the issues that `workflow.check` gives. Only the span has it. */
   issues: "procedures.workflow.issues",
@@ -41,7 +43,7 @@ export const WORKFLOW_ATTRIBUTES = {
 export const WORKFLOW_DURATION_BUCKETS: readonly number[] = OBSERVED_DURATION_BUCKETS;
 
 /** The outcome of a call. */
-export type WorkflowOutcome = "ok" | "refused" | "problems" | "error";
+export type WorkflowOutcome = "ok" | "refused" | "problems" | "unsuccessful" | "error";
 
 /** The report of a call: its outcome, and attributes that go only to the span. */
 export type CallReport = SharedCallReport<Exclude<WorkflowOutcome, "error">>;
