@@ -1438,6 +1438,7 @@
       ],
       "notRead": {
         "bench/block-steps-read.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/call-work.test.ts": "it starts the source in a new process, so it finds no mutant",
         "bench/fan-out-budget.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
         "bench/fan-out-gc.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
         "bench/fan-out-growth.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
