@@ -7,7 +7,8 @@
  * - The span has the name of the procedure, for example `apps.check`. The histogram `apps.call.duration` holds the
  *   duration in seconds. Its count gives the rate, and the points with `error.type` give the errors.
  * - Each call of the store of the engine is a child span `apps.store` with the name of the function, and a point of the
- *   histogram `apps.store.duration`. No signal has the id of a workspace, the name of an app or a text of the store.
+ *   histogram `apps.store.duration`. Each run of the code of an app is a child span `apps.code`, with a point of the
+ *   histogram `apps.code.duration`. No signal has the id of a workspace, the name of an app or a text of the store.
  * - This module puts no value of a manifest in an attribute. The app that makes a call is in the context, and `asApp` of
  *   `app-context.ts` puts it there.
  */
@@ -46,6 +47,12 @@ export const APPS_STORE_SPAN = "apps.store";
 /** The histogram of the duration of each call of the store of the engine, in seconds. */
 export const APPS_STORE_DURATION_METRIC = "apps.store.duration";
 
+/** The name of the child span of each run of the code of an app. */
+export const APPS_CODE_SPAN = "apps.code";
+
+/** The histogram of the duration of each run of the code of an app, in seconds. */
+export const APPS_CODE_DURATION_METRIC = "apps.code.duration";
+
 /** The name of the event of the log record of a failure. */
 export const APPS_FAILURE_EVENT = "apps.call.failure";
 
@@ -77,7 +84,7 @@ const telemetry = createProcedureTelemetry({
   scope: APPS_SCOPE,
   durationMetric: APPS_DURATION_METRIC,
   durationDescription: "The duration of a call of a procedure apps.*",
-  histograms: { [APPS_STORE_DURATION_METRIC]: "The duration of a call of the store of the apps" },
+  histograms: { [APPS_STORE_DURATION_METRIC]: "The duration of a call of the store of the apps", [APPS_CODE_DURATION_METRIC]: "The duration of a run of the code of an app" },
   failureEvent: APPS_FAILURE_EVENT,
   failureBody: (method, type) => `${method} failed: ${type}`,
   attributes: { "rpc.system.name": "procedures" },
@@ -126,3 +133,10 @@ export function countRefusal(method: string, code: string): void {
 /** This function runs one call of the store in a child span, with a point of the store histogram and a log record of a failure. */
 export const observedStore = <T>(operation: AppStoreOperation, run: () => T | Promise<T>): Promise<T> =>
   telemetry.observedPart({ name: APPS_STORE_SPAN, attributes: { "apps.store.operation": operation }, words: `The store call ${operation} failed`, histogram: APPS_STORE_DURATION_METRIC }, run);
+
+/**
+ * This function runs the code of an app in a child span, with a point of the code histogram. An error of the code gives a log
+ * record with its type and no text. The call of the platform that the code makes has its span below this one.
+ */
+export const observedCode = <T>(writes: boolean, run: () => T | Promise<T>): Promise<T> =>
+  telemetry.observedPart({ name: APPS_CODE_SPAN, attributes: { "apps.code.writes": writes }, words: "The code of an app failed", histogram: APPS_CODE_DURATION_METRIC }, run);

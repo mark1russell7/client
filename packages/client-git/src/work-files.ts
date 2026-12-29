@@ -18,7 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { writeFileAtomicSync } from "@procedures/fs/files";
 import { readObjectsSync } from "./objects.js";
-import { mergeFileArgs, mergeFileOutcome } from "./procedures/git/mergeFile.js";
+import { isConflict, mergeFileArgs, mergeFileOutcome } from "./procedures/git/mergeFile.js";
 import { GitError } from "./procedures/git/run.js";
 import { runGitSync, type GitSyncRunner } from "./sync.js";
 
@@ -87,7 +87,7 @@ export function mergeTextsSync(folder: string, work: Buffer, base: Buffer, head:
     writeFileSync(join(dir, "base"), base);
     writeFileSync(join(dir, "head"), head);
     const args = mergeFileArgs(["work", "base", "head"], union);
-    const result = run(dir, args);
+    const result = run(dir, args, undefined, isConflict);
     if (mergeFileOutcome(result.exitCode) === "merged") return result.stdout;
     if (mergeFileOutcome(result.exitCode) === "conflict") return undefined;
     throw new GitError(args, result.exitCode ?? 1, "", result.stderr);

@@ -17,7 +17,7 @@ const good: HeldInput = {
     { name: "cli", private: true, dependencies: { fresh: "workspace:*" } },
     { name: "site", private: true, devDependencies: { fresh: "workspace:*" } },
   ],
-  fixed: ["core", "fresh", "cli"],
+  ignore: ["site"],
   held: { fresh: waits, cli: needs },
 };
 
@@ -25,7 +25,7 @@ const good: HeldInput = {
 const withManifest = (name: string, change: Manifest): HeldInput => ({ ...good, manifests: good.manifests.map((manifest) => (manifest.name === name ? { ...manifest, ...change } : manifest)) });
 
 describe("heldProblems", () => {
-  it("accepts a held package, a held package that needs it, and an app that is not in the group", () => {
+  it("accepts a held package, a held package that needs it, and an app that Changesets ignores", () => {
     assert.deepEqual(heldProblems(good), []);
   });
 
@@ -43,19 +43,30 @@ describe("heldProblems", () => {
     assert.deepEqual(heldProblems(withManifest("core", { devDependencies: { fresh: "workspace:*" } })), []);
   });
 
-  it("fails for a held package that is public", () => {
-    assert.deepEqual(heldProblems(withManifest("cli", { private: false })), [
-      'cli is held, but its package.json has no "private": true',
-      "cli is published, but it needs fresh, which no release publishes: npm cannot install it",
-    ]);
+  it("accepts a package that is open for its first publish: npm refuses a private one in the sitting", () => {
+    assert.deepEqual(heldProblems(withManifest("fresh", { private: false })), []);
   });
 
-  it("fails for a private package of the group that the list does not name", () => {
-    assert.deepEqual(heldProblems({ ...good, held: { fresh: waits } }), ["cli is private and in the fixed group, but the list does not name it"]);
+  it("fails for a public package that the list holds for another reason than its first publish", () => {
+    assert.deepEqual(heldProblems(withManifest("cli", { private: false })), ['cli is held, but its package.json has no "private": true']);
   });
 
-  it("fails for a held package outside the group, and for a name with no package", () => {
-    assert.match(heldProblems({ ...good, fixed: ["core", "fresh"] }).join(), /cli is held, but it is not in the fixed group/);
+  it("fails for a package that is open for its first publish and that needs a private one", () => {
+    assert.deepEqual(heldProblems({ ...withManifest("cli", { private: false }), held: { fresh: waits, cli: waits } }), ["cli is open for its first publish, but it needs fresh, which is private: npm cannot install it"]);
+  });
+
+  it("fails for a published package that needs a package that is open for its first publish", () => {
+    const open = withManifest("fresh", { private: false });
+    const manifests = open.manifests.map((manifest) => (manifest.name === "core" ? { ...manifest, dependencies: { fresh: "workspace:^" } } : manifest));
+    assert.deepEqual(heldProblems({ ...open, manifests }), ["core is published, but it needs fresh, which no release publishes: npm cannot install it"]);
+  });
+
+  it("fails for a private package that the list does not name and that Changesets does not ignore", () => {
+    assert.deepEqual(heldProblems({ ...good, held: { fresh: waits } }), ["cli is private, but the list does not name it, and Changesets does not ignore it (.changeset/config.json)"]);
+  });
+
+  it("fails for a held package that Changesets ignores, and for a name with no package", () => {
+    assert.match(heldProblems({ ...good, ignore: ["site", "cli"] }).join(), /cli is held, but Changesets ignores it/);
     assert.match(heldProblems({ ...good, held: { ...good.held, gone: waits } }).join(), /gone is held, but no package/);
   });
 
@@ -76,6 +87,12 @@ describe("registryProblems", () => {
   it("finds a public package that npm does not have, and a held one that npm has now", async () => {
     assert.deepEqual(await registryProblems(good.manifests, good.held, npmHas("core")), { missing: [], arrived: [] });
     assert.deepEqual(await registryProblems(good.manifests, good.held, npmHas("fresh")), { missing: ["core"], arrived: ["fresh"] });
+  });
+
+  it("does not ask for a package that is open for its first publish as a released one", async () => {
+    const open = withManifest("fresh", { private: false });
+    assert.deepEqual(await registryProblems(open.manifests, open.held, npmHas("core")), { missing: [], arrived: [] });
+    assert.deepEqual((await registryProblems(open.manifests, {}, npmHas("core"))).missing, ["fresh"]);
   });
 
   it("does not report a package with the reason needs-held: npm can have its old versions", async () => {
@@ -106,7 +123,7 @@ describe("isOnNpm", () => {
 describe("this repository", () => {
   it("has a list that agrees with its packages", () => {
     const input = readHeldInput();
-    assert.ok(input.manifests.length > 0 && input.fixed.length > 0);
+    assert.ok(input.manifests.length > 0 && input.ignore.length > 0);
     assert.deepEqual(heldProblems(input), []);
   });
 });

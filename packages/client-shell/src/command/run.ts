@@ -51,6 +51,16 @@ export interface CommandOptions extends SpawnOptions {
   /** The encoding of the output (default: utf8). */
   encoding?: BufferEncoding | undefined;
   /**
+   * The exit codes that are an answer of the program, and no fault. An example is the code 1 of `git diff --quiet`. Then
+   * the span of the command has no error. The rules of `isAnswer` apply. A command can have both options.
+   */
+  answerExitCodes?: readonly number[] | undefined;
+  /**
+   * More secrets that the caller knows, for example a password in a stream that goes to stdin. The span of a failed command has the
+   * first line of its error output, and this helper removes the secrets from it (`failure-words.ts`).
+   */
+  secrets?: readonly string[] | undefined;
+  /**
    * This function tells if an exit code that is not 0 is an answer of the program, and no fault. An example is
    * `git remote get-url origin` in a folder that is no checkout. Then the span of the command has no error. The result does
    * not change: `success` stays false. A time limit, an abort, a signal or a start error is always a fault. When the
@@ -59,9 +69,14 @@ export interface CommandOptions extends SpawnOptions {
   isAnswer?: ((result: Pick<CommandResult, "exitCode" | "stdout" | "stderr">) => boolean) | undefined;
 }
 
-/** This function asks the option `isAnswer` about a program that ended by itself with an exit code that is not 0. */
-function answered(isAnswer: CommandOptions["isAnswer"], result: CommandResult): boolean {
-  if (isAnswer === undefined || result.exitCode === 0 || result.signal !== undefined) return false;
+/**
+ * This function tells if the end of a program that ended by itself with an exit code that is not 0 is an answer. It reads
+ * the option `answerExitCodes` first, and then it asks the option `isAnswer`.
+ */
+function answered({ answerExitCodes, isAnswer }: Pick<CommandOptions, "answerExitCodes" | "isAnswer">, result: CommandResult): boolean {
+  if (result.exitCode === 0 || result.signal !== undefined) return false;
+  if (answerExitCodes?.includes(result.exitCode) === true) return true;
+  if (isAnswer === undefined) return false;
   try {
     return isAnswer(result);
   } catch {
@@ -124,7 +139,7 @@ export function withTraceEnv<T extends SpawnOptions>(options: T, span: CommandSp
 
 /**
  * This function runs `command` with `options.args`. It does not throw: a failure is in the result.
- * With an SDK of OpenTelemetry, the command is a span (`startCommandSpan`), without the arguments.
+ * With an SDK of OpenTelemetry, the command is a span (`startCommandSpan`) with its subcommand and no other argument.
  */
 export function runCommand(command: string, options: CommandOptions = {}): Promise<CommandResult> {
   const started = Date.now();
@@ -150,7 +165,7 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
   const stderr = new OutputCollector(limit, options.keep);
 
   return new Promise((resolve) => {
-    const span = startCommandSpan(command);
+    const span = startCommandSpan(command, options);
     let child: ReturnType<typeof startChild>;
     try {
       child = startChild(command, withTraceEnv(options, span), options.input !== undefined ? "pipe" : "ignore");
@@ -239,6 +254,7 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
       });
     }
     child.stderr!.on("data", (chunk: Buffer) => {
+      span.stderr(chunk);
       stderr.add(chunk);
       if (stderr.truncated) atLimit();
     });
@@ -282,7 +298,7 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
       if (outTruncated || stderr.truncated) {
         result.truncated = { stdout: outTruncated, stderr: stderr.truncated };
       }
-      span.end({ code, signal, timedOut, aborted, answer: child.pid !== undefined && answered(options.isAnswer, result) });
+      span.end({ code, signal, timedOut, aborted, answer: child.pid !== undefined && answered(options, result) });
       finish(result);
     });
   });

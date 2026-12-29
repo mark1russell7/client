@@ -7,7 +7,7 @@ import { findChildren, findProcedure, parseCommandLine, type GlobalFlag } from "
 import { CommandLineError, commandLineOf } from "../argv.js";
 import { mergeGlobals } from "../cli.js";
 import { fieldsOf, resultFieldsOf, type CLIMeta, type CommandLike } from "../fields.js";
-import { generateHelp, groupHelp, rootHelp } from "../help.js";
+import { generateHelp, groupHelp, programHelp } from "../help.js";
 import type {
   CliArgvInput,
   CliArgvOutput,
@@ -29,10 +29,22 @@ function globalsOf(extra: readonly GlobalFlagInput[] | undefined): GlobalFlag[] 
   return mergeGlobals(extra ?? []);
 }
 
-/** This function gives the parse of a command line over the described commands. It reads no file. */
+/** This function fails with a `CommandLineError` when the default command is not a command of the program. */
+function checkDefault(commands: readonly CommandLike[], name: string, path: readonly string[] | undefined): void {
+  if (path !== undefined && !findProcedure(commands, path)) {
+    throw new CommandLineError("UNKNOWN_COMMAND", undefined, `The default command ${path.join(" ")} is not a command of ${name}`);
+  }
+}
+
+/**
+ * This function gives the parse of a command line over the described commands. It reads no file. A
+ * default command that is no command is a `CommandLineError` with the code `UNKNOWN_COMMAND`.
+ */
 export function cliParse(input: CliParseInput): CliParseOutput {
   const commands = input.commands.map(commandOf);
-  const parsed = parseCommandLine(input.argv, commands, { name: input.name ?? "cli", globals: globalsOf(input.globals) });
+  const { name = "cli", defaultCommand, checkValues } = input;
+  checkDefault(commands, name, defaultCommand);
+  const parsed = parseCommandLine(input.argv, commands, { name, globals: globalsOf(input.globals), defaultCommand, checkValues });
   const globals: Record<string, string | boolean> = {};
   for (const [name, value] of Object.entries(parsed.globals)) {
     if (value !== undefined) globals[name] = value;
@@ -40,6 +52,7 @@ export function cliParse(input: CliParseInput): CliParseOutput {
   return {
     path: parsed.path,
     found: parsed.procedure !== undefined,
+    ...(parsed.defaulted ? { defaulted: true } : {}),
     input: parsed.input,
     globals,
     extraArguments: parsed.extraArguments,
@@ -56,20 +69,23 @@ export function cliParse(input: CliParseInput): CliParseOutput {
 
 /**
  * This function gives the help text of the program, of a group or of a command. A path of no
- * command and no group is a `CommandLineError` with the code `UNKNOWN_COMMAND`.
+ * command and no group is a `CommandLineError` with the code `UNKNOWN_COMMAND`, and so is a
+ * default command that is no command.
  */
 export function cliHelp(input: CliHelpInput): CliHelpOutput {
   const { name } = input;
   const commands = input.commands.map(commandOf);
   const path = input.path ?? [];
+  const globals = globalsOf(input.globals);
+  checkDefault(commands, name, input.defaultCommand);
   if (path.length === 0) {
     const title = `${name}${input.version !== undefined ? ` v${input.version}` : ""}${input.description ? ` - ${input.description}` : ""}`;
-    return { kind: "program", text: rootHelp(commands, { name, title, footer: input.footer }).join("\n") };
+    return { kind: "program", text: programHelp(commands, { name, title, footer: input.footer, globals, defaultCommand: input.defaultCommand }).join("\n") };
   }
   const command = findProcedure(commands, path);
   if (command) {
     const meta = (command.metadata ?? {}) as CLIMeta;
-    const text = generateHelp(path, meta, fieldsOf(command), resultFieldsOf(command), { name, globals: globalsOf(input.globals) });
+    const text = generateHelp(path, meta, fieldsOf(command), resultFieldsOf(command), { name, globals });
     return { kind: "command", text };
   }
   if (findChildren(commands, path).length > 0) {
@@ -84,6 +100,7 @@ export function cliArgv(input: CliArgvInput): CliArgvOutput {
     readsFiles: input.readsFiles,
     positional: input.positional,
     extraArguments: input.extraArguments,
+    path: input.path,
   });
   return { argv };
 }

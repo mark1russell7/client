@@ -16,12 +16,14 @@ type Fault = "none" | "stale" | "error" | "lost";
 type Step =
   | { readonly do: "add" | "remove"; readonly project: number; readonly records: readonly number[] }
   | { readonly do: "merge"; readonly project: number; readonly into: number }
+  | { readonly do: "move-member"; readonly project: number; readonly to: number; readonly record: number }
   | { readonly do: "split"; readonly project: number };
 
 const project = fc.nat(PROJECTS - 1);
 const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 3, arbitrary: fc.record({ do: fc.constantFrom("add" as const, "remove" as const), project, records: fc.uniqueArray(fc.nat(RECORDS - 1), { minLength: 1, maxLength: 3 }) }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constant("merge" as const), project, into: project }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant("move-member" as const), project, to: project, record: fc.nat(RECORDS - 1) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant("split" as const), project }) },
 );
 /** Four faults one after the other are fewer than the attempts of the engine, so a run of stale answers ends in a write. */
@@ -88,6 +90,13 @@ class Model {
       return joined;
     }
     const before = this.members(one.project);
+    if (one.do === "move-member") {
+      if (!before.includes(one.record) || this.root(one.project) === this.root(one.to)) return false;
+      for (const other of this.group(one.project)) this.own[other]!.delete(one.record);
+      // The record goes into the named project, also when that one joined another project
+      if (!this.members(one.to).includes(one.record)) this.own[one.to]!.add(one.record);
+      return true;
+    }
     // One record that is not a member refuses the whole remove
     if (one.do === "remove" && !one.records.every((record) => before.includes(record))) return false;
     if (one.do === "add") for (const record of one.records) before.includes(record) || this.own[this.root(one.project)]!.add(record);
@@ -111,7 +120,7 @@ describe("a random run of the projects", () => {
           const model = new Model();
           for (const one of steps) {
             const id = ids[one.project]!;
-            const input = one.do === "merge" ? { project: id, into: ids[one.into]! } : one.do === "split" ? { project: id } : { project: id, members: one.records.map((record) => note(`r${record}`)) };
+            const input = one.do === "merge" ? { project: id, into: ids[one.into]! } : one.do === "move-member" ? { member: note(`r${one.record}`), from: id, to: ids[one.to]! } : one.do === "split" ? { project: id } : { project: id, members: one.records.map((record) => note(`r${record}`)) };
             const before = JSON.stringify(await store.read());
             const answer = await host.call<ProjectAnswer>("bo", `projects.${one.do}`, input).catch(() => undefined);
             const fault = failed();

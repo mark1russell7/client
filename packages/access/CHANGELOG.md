@@ -1,5 +1,12 @@
 # @procedures/access
 
+## 0.77.0
+
+### Patch Changes
+
+- 06c78a4: Add the procedure `apps.checkInstructions` and its function `instructionsProblem`: the check of a text of instructions that has no manifest. It has the rule of the field `instructions` of `app/1`, and gives the problem in words. The family `apps` of `@procedures/access` has the new procedure as a read.
+- @procedures/client@0.77.0
+
 ## 0.76.6
 
 ### Patch Changes

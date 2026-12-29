@@ -1,13 +1,15 @@
 // The package check: the packages as a user gets them from npm.
 //
 // First, this script checks the held packages (scripts/lib/held-packages.ts): no published package
-// needs a held one, and npm has each public package. Then, for each public package of packages/, it:
+// needs a held one, and npm has each released package. Then, for each public package of packages/, it:
 // 1. packs it with pnpm (pnpm writes the versions of the workspace:* dependencies);
-// 2. reads the packed package.json: no workspace: specifier, no git dependency, the metadata;
+// 2. reads the packed package.json: no workspace: specifier, no git dependency, the metadata. Then it
+//    reads the files: the built files, and no test file or local path (scripts/lib/archive.ts);
 // 3. checks the tarball with publint --strict and attw (the ESM-only profile);
 // 4. installs all the tarballs together in an empty project, as from npm;
 // 5. imports each package root, runs a program with the client, and starts the bins.
-// A held package gets steps 1 to 3 only: npm does not have it, so no user installs it.
+// A private package of the list of the held packages gets steps 1 to 3 only: no user installs it. A held
+// package that is open for its first publish gets all the steps, because the owner publishes it next.
 //
 // Usage: node scripts/check-packages.ts [--allow-git-deps] [--no-install] [--keep]
 // --allow-git-deps: accept the github: dependencies of the general packages (cue, splay)
@@ -21,8 +23,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
-import { checkHeldPackages, groupPackages, readHeldInput } from "./lib/held-packages.ts";
-import { gitDependencies, publicPackages, readFromTarball, root, run, type Manifest } from "./lib/workspace.ts";
+import { checkHeldPackages } from "./lib/held-check.ts";
+import { groupPackages, readHeldPackages } from "./lib/held-packages.ts";
+import { archiveVerdict, readArchive } from "./lib/archive.ts";
+import { gitDependencies, installedCopies, publicPackages, root, run, type Manifest } from "./lib/workspace.ts";
 
 const line = readCommandLine(process.argv.slice(2), { switches: ["allow-git-deps", "no-install", "keep"] }, "node scripts/check-packages.ts [--allow-git-deps] [--no-install] [--keep]");
 const allowGitDeps = line.on("allow-git-deps");
@@ -44,25 +48,15 @@ const outputOf = (error: unknown): string => {
 const work = mkdtempSync(join(tmpdir(), "client-pack-"));
 try {
   const packages = publicPackages();
-  // The public packages and the held ones
+  // The public packages and the held ones. Each one has a version of its own (scripts/release-plan.ts)
   const group = groupPackages();
-  const versions = new Set(group.map((p) => p.version));
-  if (versions.size !== 1) fail(`the packages of the group have more than one version: ${[...versions].join(", ")}`);
-
-  // The held packages. A public package that npm does not have fails the job "publish" of a release,
+  const held = readHeldPackages();
+  // The held packages. A released package that npm does not have fails the job "publish" of a release,
   // after that job published the other packages.
   const heldCheck = await checkHeldPackages({ npm: true });
   for (const problem of heldCheck.problems) fail(problem);
   for (const warning of heldCheck.warnings) console.log(`::warning title=Held packages::${warning}`);
 
-  // Changesets gives the packages of the group one version: each one must be in the fixed group
-  const fixed = new Set(readHeldInput().fixed);
-  for (const pkg of group) {
-    if (!fixed.has(pkg.name)) fail(`${pkg.name} is not in the "fixed" group of .changeset/config.json`);
-  }
-  for (const name of fixed) {
-    if (!group.some((p) => p.name === name)) fail(`.changeset/config.json names ${name}, which is not a public or held package`);
-  }
   // Only the shell package starts a program: the import rule program-start-outside-shell holds the
   // imports of child_process. The analysis of imports does not read node_modules, so this step reads
   // the dependencies of each package (public or private) for the npm packages that start programs.
@@ -78,7 +72,7 @@ try {
     }
   }
 
-  console.log(`Packing ${packages.length} public packages and ${group.length - packages.length} held packages (version ${[...versions].join(", ")})`);
+  console.log(`Packing ${packages.length} public packages and ${group.length - packages.length} private held packages`);
 
   const tarballs: string[] = [];
   for (const pkg of group) {
@@ -94,7 +88,8 @@ try {
     if (pkg.manifest.private !== true) tarballs.push(tgz);
 
     // The packed manifest
-    const packed = JSON.parse(readFromTarball(tgz, "package/package.json")) as Manifest;
+    const files = readArchive(tgz);
+    const packed = JSON.parse(files.get("package.json") ?? "{}") as Manifest;
     for (const field of ["dependencies", "peerDependencies", "optionalDependencies"] as const) {
       for (const [dep, spec] of Object.entries(packed[field] ?? {})) {
         if (String(spec).startsWith("workspace:")) fail(`${pkg.name}: ${field}.${dep} is still ${spec}`);
@@ -115,13 +110,9 @@ try {
     if (existsSync(index) && /["']\.\/register\.js["']/.test(readFileSync(index, "utf8"))) {
       fail(`${pkg.name}: src/index.ts imports ./register.js, so an import of the root registers procedures (scripts/check-side-effects.ts)`);
     }
-    for (const required of ["package/LICENSE", "package/README.md"]) {
-      try {
-        readFromTarball(tgz, required);
-      } catch {
-        fail(`${pkg.name}: the tarball has no ${required.slice("package/".length)}`);
-      }
-    }
+    const { errors, warnings } = archiveVerdict(files, held[pkg.name]?.reason === "first-publish");
+    for (const problem of errors) fail(`${pkg.name}: ${problem}`);
+    if (warnings.length > 0) console.log(`::warning title=Archives::${pkg.name}: ${warnings[0]}${warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ""}`);
 
     // The tarball as npm and TypeScript read it
     try {
@@ -213,6 +204,13 @@ console.log(names.length + " packages import and register nothing, " + ${JSON.st
       else if (!existsSync(join(app, "node_modules", ...service.split("/")))) fail(`${pkg.name}: the install has no ${service} for its peer`);
       else console.log(`  ok   ${pkg.name} uses the one copy of ${service}`);
     }
+
+    // One copy of each package of this repository. Each package has a version of its own, and an app must have one
+    // client: the error classes of a second copy are different classes (scripts/one-copy.test.ts).
+    const copies = installedCopies(app);
+    const several = packages.filter((p) => copies.get(p.name)?.length !== 1);
+    for (const { name } of several) fail(`${name}: the install has ${copies.get(name)?.length ?? 0} copies (${copies.get(name)?.join(", ") ?? "none"}), and an app must have one`);
+    if (several.length === 0) console.log(`  ok   the app has one copy of each of the ${packages.length} packages, in ${new Set(packages.map((p) => p.version)).size} versions`);
 
     // The bins start
     for (const pkg of packages) {

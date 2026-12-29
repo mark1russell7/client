@@ -1,5 +1,12 @@
 # @procedures/sink
 
+## 0.77.0
+
+### Patch Changes
+
+- @procedures/client@0.77.0
+  - @procedures/http@0.77.0
+
 ## 0.76.6
 
 ### Patch Changes

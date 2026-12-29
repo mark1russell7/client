@@ -8,7 +8,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PROCEDURE_REGISTRY, pathToKey, type ProcedureRegistry } from "@procedures/client";
+import { createProcedure, outputSchema, PROCEDURE_REGISTRY, pathToKey, type AnyProcedure, type ProcedureRegistry } from "@procedures/client";
+import * as z from "zod";
 import { discoverFromEcosystem, loadEcosystemProcedures, loadEcosystemRegistry } from "./ecosystem.js";
 import { MANIFEST_VERSION, commandsOf, computeFingerprint, readFreshManifest, type Manifest } from "./manifest.js";
 
@@ -57,6 +58,29 @@ describe("the manifest of mark", () => {
     expect(status?.metadata.shorts).toMatchObject({ message: "m" });
     expect(status?.fields.find((field) => field.name === "message")).toMatchObject({ fieldType: { kind: "string" } });
     expect(status?.inputSchema).toMatchObject({ type: "object" });
+  });
+});
+
+describe("the metadata of a command", () => {
+  it("has each key that the parse of a command line reads", async () => {
+    // A key that the manifest drops gives one parse with the manifest and another one without it
+    const meta = {
+      description: "Show the plan",
+      args: ["files"],
+      shorts: { only: "o" },
+      aliases: { allowFields: ["allow-field"] },
+      separators: { only: "," },
+      output: "json",
+      interactive: false,
+    };
+    const procedure = createProcedure()
+      .path(["demo", "plan"])
+      .input(z.object({ files: z.array(z.string()), only: z.array(z.string()), allowFields: z.array(z.string()) }))
+      .output(outputSchema<unknown>())
+      .meta({ ...meta, calls: ["demo.other"] })
+      .handler(async (input: unknown) => input)
+      .build() as unknown as AnyProcedure;
+    expect((await commandsOf([procedure]))[0]?.metadata).toEqual(meta);
   });
 });
 

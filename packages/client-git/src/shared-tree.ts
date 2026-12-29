@@ -19,7 +19,7 @@ export const REFUSED_COMMANDS: readonly string[] = Object.freeze(["stash", "reba
 const WORK_RESETS: readonly string[] = ["--hard", "--merge", "--keep"];
 
 /** The options of git before the command that take a value in the next argument. */
-const VALUE_OPTIONS: ReadonlySet<string> = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"]);
+const VALUE_OPTIONS: ReadonlySet<string> = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--attr-source", "--config-env", "--super-prefix"]);
 
 /** This function gives the place of the git command in the arguments: the first argument that is not an option of git, or -1. */
 function commandAt(args: readonly string[]): number {

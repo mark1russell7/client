@@ -41,6 +41,7 @@ export async function shellExec(
     timeout: input.timeout,
     signal: ctx?.signal,
     input: input.stdin,
+    answerExitCodes: input.answerExitCodes,
     maxOutputBytes: input.maxBuffer,
   });
 

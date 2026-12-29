@@ -307,6 +307,26 @@ describe("withinBudget", () => {
     await expect(run).rejects.toThrow("late");
   });
 
+  it("aborts the signal of the run after the budget, with the error of the caller, and not before", async () => {
+    const clock = fakeClock();
+    let seen: AbortSignal | undefined;
+    const run = withinBudget((signal) => ((seen = signal), new Promise(() => undefined)), 10, late, clock);
+    await Promise.resolve();
+    expect(seen?.aborted).toBe(false);
+    for (const timer of clock.timers) timer();
+    await expect(run).rejects.toThrow("late");
+    expect(seen?.reason).toEqual(late());
+  });
+
+  it("aborts the signal of the run at the abort of the caller", async () => {
+    const outer = new AbortController();
+    let seen: AbortSignal | undefined;
+    await withinBudget((signal) => void (seen = signal), 10, late, fakeClock(), outer.signal);
+    expect(seen?.aborted).toBe(false);
+    outer.abort("stop");
+    expect(seen?.reason).toBe("stop");
+  });
+
   it("uses the timer of the platform by default", async () => {
     await expect(withinBudget(() => new Promise(() => undefined), 5, late)).rejects.toThrow("late");
     expect(await withinBudget(async () => "now", 5_000, late)).toBe("now");

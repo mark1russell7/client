@@ -21,6 +21,7 @@ export { sinkTraceShape } from "./trace-shape.js";
 export { sinkTraceShapeRatchet } from "./trace-shape-ratchet.js";
 export { sinkProfiles } from "./profiles.js";
 export { sinkFlame } from "./flame.js";
+export { sinkFlameSpans } from "./flame-spans.js";
 export { sinkChartEvents } from "./chart-events.js";
 export { sinkAddNote, sinkChangeNote, sinkDeleteNote, type SinkNoteContext } from "./notes.js";
 export { sinkAddSilence, sinkEndSilence, type SinkSilenceContext } from "./silences.js";

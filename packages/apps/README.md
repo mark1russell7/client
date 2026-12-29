@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/apps?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/apps)
 
-An app is data. This package gives the manifest format `app/1`, its JSON Schema, its checks and a reader of `artifact.json`. It also gives the procedure families of an app, the rights of each call, the needs rule for agents and eight pure procedures. Its [engine](#the-engine-of-the-saved-apps) reads, saves, proposes and publishes the apps of a host with eleven more procedures. A person, a builder and an agent write an app in the same form.
+An app is data. This package gives the manifest format `app/1`, its JSON Schema, its checks and a reader of `artifact.json`. It also gives the procedure families of an app, the rights of each call, the needs rule for agents and eight pure procedures. Its [engine](#the-engine-of-the-saved-apps) has eighteen more procedures. They read, save, propose, publish, preview and copy the apps of a host, and run the code of its folder apps. A person, a builder and an agent write an app in the same form.
 
 ## Install
 
@@ -336,21 +336,28 @@ import { createAppsModule } from "@procedures/apps/engine";
 createRegistry(createAppsModule({ store, workspaces: () => loadWorkspaces() }));
 ```
 
-`createAppsModule` gives the eight pure procedures and these eleven:
+`createAppsModule` gives the eight pure procedures and these eighteen. Each input also has `workspace`, and each good answer also has `ok: true`.
 
-| Procedure | Input | What it does |
-| --- | --- | --- |
-| `apps.list` | `{ workspace? }` | It gives the apps that the caller reads, each with its state: `proposed`, `draft` or `live`. |
-| `apps.read` | `{ workspace, name, version? }` | It gives a manifest. A writer gets the draft or an older version, and a reader gets the live version. |
-| `apps.save` | `{ workspace, manifest, rev? }` | It saves a manifest as a new version. A new app gives no `rev`. |
-| `apps.history` | `{ workspace, name }` | It gives the versions and the proposals, with the words and the problems of each change. |
-| `apps.propose` | `{ workspace, name, base?, manifest?, changes?, back?, note? }` | It keeps a proposal: a manifest, typed changes, or an older version to go back to. |
-| `apps.decide` | `{ workspace, name, number, head, keep }` | It keeps some changes of a proposal, and drops the others. |
-| `apps.publish` | `{ workspace, name, head, needs?, icon?, picture? }` | It makes the head version live for the readers. |
-| `apps.unpublish` | `{ workspace, name, version }` | It ends the live version. The draft and the versions stay. |
-| `apps.remove` | `{ workspace, name, rev }` | It removes an app. A person can restore it for 60 days. |
-| `apps.removed` | `{ workspace }` | It lists the removed apps, with the days that are left. |
-| `apps.restore` | `{ workspace, name, rev }` | It gives a removed app back as a draft, with its history. |
+| Procedure | Input | Output | Refusals, with `NOT_FOUND` for a part that the caller cannot read |
+| --- | --- | --- | --- |
+| `apps.list` | `{}`. Here `workspace` is optional. | `{ workspaces, apps, unread }`: each app with its state `proposed`, `draft` or `live` | none more |
+| `apps.read` | `{ name, version? }` | `{ manifest, source, state }`, and the numbers of the save. A writer gets the draft or an older version, and a reader gets the live version. | none more |
+| `apps.save` | `{ manifest, rev? }`. A new app gives no `rev`. | `{ name, rev, version }` | `FORBIDDEN`, `INVALID`, and `CONFLICT` for an old `rev` |
+| `apps.history` | `{ name }` | `{ head, live, versions, proposals, canPropose, canDecide }`, with the words and the problems of each change | none more |
+| `apps.propose` | `{ name, base?, manifest?, changes?, back?, note? }`: a manifest, typed changes, or an older version | `{ number, base, words }` | `FORBIDDEN` also for a new need from an agent, `INVALID`, and `CONFLICT` for an old `base` |
+| `apps.decide` | `{ name, number, head, keep }` | `{ number, version, kept, dropped, rev }` | `FORBIDDEN`, `INVALID`, and `CONFLICT` for an old `head` or a change that does not fit |
+| `apps.publish` | `{ name, head, needs?, icon?, picture? }` | `{ version, card, needs }` | `FORBIDDEN`, `CONFLICT`, and `INVALID` for a new need with no name in `needs` |
+| `apps.unpublish` | `{ name, version }` | `{ was }`. The draft and the versions stay. | `FORBIDDEN`, `CONFLICT` |
+| `apps.remove` | `{ name, rev }` | `{ until }`. A person can restore the app for 60 days. | `FORBIDDEN`, `CONFLICT` |
+| `apps.removed` | `{}` | `{ apps }`, with the days that are left | `FORBIDDEN` |
+| `apps.restore` | `{ name, rev }` | `{ rev }`. The app is a draft again, with its history. | `FORBIDDEN`, `CONFLICT` |
+| `apps.preview` | `{ name?, version?, manifest?, role? }` | what a page shows: `{ app, state, version, head, page, tables, views, workflows, roles, problems, theme, role }` | `INVALID` for an input with no app |
+| `apps.call` | `{ name, operation, input? }` | `{ output }` of the own procedure of a folder app that writes nothing | `FORBIDDEN` for a call outside the needs, and `INVALID` for a saved app or a bad input |
+| `apps.callWrite` | `{ name, operation, input? }` | the same, for an operation that writes | the same |
+| `apps.download` | `{ name, version? }` | `{ file, type, text }`: the manifest as a JSON file | none more |
+| `apps.import` | `{ text, name? }` | `{ name, rev, version }` of a new app | `FORBIDDEN`, `INVALID`, and `CONFLICT` for a name that the workspace has |
+| `apps.copy` | `{ name, to?, as?, title? }` | `{ workspace, name, rev, version }` of the copy. The caller is its owner. | `FORBIDDEN`, `INVALID`, and `CONFLICT` for a taken `as` |
+| `apps.bookmark` | `{ name, version, title }`. An empty title removes the bookmark. | `{ bookmark }`, which `apps.history` also gives | `FORBIDDEN`, and `INVALID` for no change |
 
 `createAppEngine(options)` gives the same operations as plain functions.
 
@@ -363,8 +370,11 @@ createRegistry(createAppsModule({ store, workspaces: () => loadWorkspaces() }));
 | `subjectOf` | The subject of a principal. The default is `subjectOf` of `@procedures/access`. |
 | `folders` | The apps of a workspace that are folders of the host. They are live, and the engine does not write them. |
 | `check` | More rules of the host for a manifest that `checkApp` accepts. |
+| `facts` | The facts of a workspace for the preview: its tables, its workflows and the addresses of the parts. The default is a workspace with no table. |
+| `code` | The host of the code of the folder apps. With none, `apps.call` and `apps.callWrite` refuse each call. |
 | `removedDays` | The days that a removed app stays. The default is 60. |
-| `storeBudgetMs`, `storeClock` | The time budget of each call of the store and of the host, and its timer. The default is 5000 milliseconds. |
+| `storeBudgetMs`, `storeClock` | The time budget of each call of the store and of the host, and the timer of the budgets. The default is 5000 milliseconds. |
+| `codeBudgetMs` | The time budget of a procedure of an app. The default is 30000 milliseconds. |
 | `clock` | The time in milliseconds. |
 
 ### The rules
@@ -376,6 +386,9 @@ createRegistry(createAppsModule({ store, workspaces: () => loadWorkspaces() }));
 - A publish names each new need by its key, for example `power:search:note`, `app:tools@*` or `right:tables.read`. A publish with no such name is refused, and the refusal gives the keys in `needs`.
 - A saved app has no code part. A folder app stands before a saved app with the same name.
 
+- A bookmark is a title that a person gives a version. It makes no save, so `rev` stays.
+- A file of an app is its manifest. It has no rows, no versions and no proposals.
+
 A refusal is an answer, not an error. It has `ok: false`, a code and problems with JSON Pointers:
 
 | Code | Meaning |
@@ -384,6 +397,39 @@ A refusal is an answer, not an error. It has `ok: false`, a code and problems wi
 | `FORBIDDEN` | The caller cannot write there, or an agent asks for a step of a person. |
 | `CONFLICT` | The caller read an old state. The refusal gives the current `rev` or `head`. |
 | `INVALID` | The manifest or the changes have problems. |
+
+### The preview
+
+`apps.preview` gives a page the parts of an app at one state: `head`, `version`, `draft` or `folder`. It writes nothing.
+
+- A table has `rows: true` only when `facts` names it. The page reads the rows with the rights of the caller.
+- An older version shows no rows, because `facts` gives only the current tables of a workspace.
+- With `role`, the preview has only the parts that the grants of the role give, and no address.
+- The checks of a reader use only the live apps, so the count of the problems tells nothing of a draft.
+
+`partsOfApp`, `placeProblems` and `previewOfApp` are the same rules as plain functions.
+
+### The code of a folder app
+
+A folder app can have [procedures of its own](#the-code-parts). `apps.call` and `apps.callWrite` run them when the host gives `code`. The entry `@procedures/apps/folder` makes this setting from the files of a host, on Node.js 22.13 or later:
+
+```ts
+import { join } from "node:path";
+import { folderAppCode } from "@procedures/apps/folder";
+
+const code = folderAppCode({ open: new Set(["workflows.list"]), folderOf: ({ name }) => join("apps", name) });
+createAppsModule({ store, workspaces, folders, code });
+```
+
+- The export of the module is a factory. It gets `{ procedure, z, zodAdapter }`, and gives a procedure with an input, an output and a handler.
+- `ctx.client` of the handler sends a call only when the needs have its right, the manifest names it, and `open` has it.
+- A call stays in the workspace of the app, and it goes through the client of the caller. One refused call refuses the whole call.
+- A module imports only types, and it stays in its folder. The text that passes this check is the text that runs. A changed file loads again.
+- Code that the host cannot run gives the refusal `INVALID`, with the words that its author needs. A failure of the host itself gives `STORE_FAILED` with no such words.
+- A procedure of an app has a time budget of 30 seconds (`codeBudgetMs`). After it the caller gets the error `CODE_TIMEOUT`, and the client of the code sends no more calls.
+- Under a capability, `@procedures/client` refuses a handler that declares no effects in its `meta`.
+
+The handler runs in the process of the host. The scope is not a sandbox, so a person must review the files of a folder app.
 
 ### The store
 
@@ -419,6 +465,8 @@ The datastore must do the capabilities `commit` and `version` in the store. The 
 - **Contract:** `test/app-store-contract.ts` is the contract of an `AppStore`. The memory store of the tests and the store on a datastore, with the memory and the SQLite adapters, pass it.
 - **Laws:** `src/engine/engine.property.test.ts` does random lists of calls. `src/datastore/datastore.property.test.ts` compares the store on a datastore with the memory store.
 - **Faults:** `src/engine/store-faults.test.ts` applies the fault plans of `rigor-chaos` to the store: a delay, a stall, a cut and a reset.
+- **Second host:** `src/engine/second-host.test.ts` starts a small host in a fresh process with an empty store. It opens an app, saves a new version, and reads it in a next process.
+- **Scope:** `src/engine/scope.test.ts` calls the platform from the code of an app outside its needs, in each way that the rules refuse.
 - **Propagation:** `src/propagation-gate.apps.test.ts` takes one context id over each transport to the store.
 
 ## Telemetry
@@ -426,6 +474,8 @@ The datastore must do the capabilities `commit` and `version` in the store. The 
 Each call has a span with the name of the procedure, in the scope `@procedures/apps`. The histogram `apps.call.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. A failure also emits one log record in the trace.
 
 Each call of the store of the engine is a child span `apps.store`, with the name of the function in `apps.store.operation`. It also gives a point of the histogram `apps.store.duration`. The span of an engine call has `apps.ok` and the counts of its answer. The counter `apps.call.refusals` counts the refusals of each code. A refusal is not a failure, so it gives no log record.
+
+Each run of the code of an app is a child span `apps.code`, with `apps.code.writes` and a point of the histogram `apps.code.duration`. An error of the code gives a log record with its type and no text.
 
 The counter `apps.check.problems` counts the problems of each code. The counter `apps.artifact.gaps` counts the gaps of each code. The counter `apps.needs.extra` counts the extra needs of each kind.
 

@@ -4,7 +4,6 @@
 import { execSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { gunzipSync } from "node:zlib";
 
 /** The manifest of a package: the fields of `package.json` that the scripts read. */
 export interface Manifest {
@@ -100,26 +99,6 @@ export function run(cmd: string, args: readonly string[], cwd: string, quiet = f
   });
 }
 
-/**
- * The text of one file of a .tgz. The tar of Git for Windows reads "C:" in a path as a host
- * name, so the scripts read the archive themselves: gzip, then 512-byte ustar headers.
- * The function throws when the archive does not have the file.
- */
-export function readFromTarball(tgz: string, wanted: string): string {
-  const data = gunzipSync(readFileSync(tgz));
-  for (let at = 0; at + 512 <= data.length; ) {
-    const header = data.subarray(at, at + 512);
-    if (header.every((byte) => byte === 0)) break;
-    const field = (start: number, length: number): string => header.subarray(start, start + length).toString("utf8").replace(/\0.*$/s, "");
-    const prefix = field(345, 155);
-    const name = prefix ? `${prefix}/${field(0, 100)}` : field(0, 100);
-    const size = parseInt(field(124, 12).trim() || "0", 8);
-    if (name === wanted) return data.subarray(at + 512, at + 512 + size).toString("utf8");
-    at += 512 + Math.ceil(size / 512) * 512;
-  }
-  throw new Error(`${wanted} is not in ${tgz}`);
-}
-
 /** The git specifiers (github:, git+, git:) in the dependencies of a manifest. */
 export function gitDependencies(manifest: Manifest): string[] {
   const found: string[] = [];
@@ -143,4 +122,30 @@ export function changelogSection(dir: string, version: string): string {
   if (start === -1) return "";
   const end = lines.findIndex((line, index) => index > start && line.startsWith("## "));
   return lines.slice(start + 1, end === -1 ? undefined : end).join("\n").trim();
+}
+
+/**
+ * This function gives the copies of each package in an installed app: the names, each with the versions of its
+ * copies. It reads each real folder in `node_modules` and in the store `.pnpm`. A link is not a copy.
+ */
+export function installedCopies(app: string): Map<string, string[]> {
+  const copies = new Map<string, string[]>();
+  const read = (modules: string): void => {
+    if (!existsSync(modules)) return;
+    for (const entry of readdirSync(modules, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const path = join(modules, entry.name);
+      if (entry.name === ".pnpm") {
+        for (const one of readdirSync(path)) read(join(path, one, "node_modules"));
+      } else if (entry.name.startsWith("@")) {
+        read(path);
+      } else if (existsSync(join(path, "package.json"))) {
+        const { name, version } = JSON.parse(readFileSync(join(path, "package.json"), "utf8")) as Manifest;
+        if (name !== undefined && version !== undefined) copies.set(name, [...(copies.get(name) ?? []), version].sort());
+        read(join(path, "node_modules"));
+      }
+    }
+  };
+  read(join(app, "node_modules"));
+  return copies;
 }

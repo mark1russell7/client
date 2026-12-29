@@ -7,6 +7,12 @@ import type { CommandLineRead } from "./command/parse.js";
 import type { StartEstimate } from "./estimate.js";
 import type { LockFreeReason, LockOwner } from "./lock.js";
 
+/** The exit codes that are an answer, for each procedure that runs a command */
+const answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>> = z
+  .array(z.number().int())
+  .optional()
+  .describe("The exit codes that are an answer of the command, and no failure. The telemetry then records no error, and the result stays the same.");
+
 // =============================================================================
 // shell.run Types
 // =============================================================================
@@ -19,6 +25,7 @@ export const ShellRunInputSchema: z.ZodObject<{
   timeout: z.ZodOptional<z.ZodNumber>;
   encoding: z.ZodDefault<z.ZodString>;
   stdin: z.ZodOptional<z.ZodString>;
+  answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }> = z.object({
   /** Command to run */
   command: z.string().describe("Command to run"),
@@ -41,6 +48,8 @@ export const ShellRunInputSchema: z.ZodObject<{
     .describe("Encoding for output (default: utf8)"),
   /** Text to write to stdin. Without it, stdin is empty. */
   stdin: z.string().optional().describe("Text to write to stdin. Without it, stdin is empty."),
+  /** The exit codes that are an answer of the command, and no failure */
+  answerExitCodes,
 });
 
 export type ShellRunInput = z.infer<typeof ShellRunInputSchema>;
@@ -72,6 +81,7 @@ export const ShellExecInputSchema: z.ZodObject<{
   shell: z.ZodDefault<z.ZodUnion<readonly [z.ZodBoolean, z.ZodString]>>;
   maxBuffer: z.ZodOptional<z.ZodNumber>;
   stdin: z.ZodOptional<z.ZodString>;
+  answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }> = z.object({
   /** Full command string to execute via shell */
   command: z.string().describe("Full command string to execute via shell"),
@@ -87,6 +97,8 @@ export const ShellExecInputSchema: z.ZodObject<{
   maxBuffer: z.number().optional().describe("The most bytes kept of each output stream (default: 64 MiB). The procedure drops the rest."),
   /** Text to write to stdin. Without it, stdin is empty. */
   stdin: z.string().optional().describe("Text to write to stdin. Without it, stdin is empty."),
+  /** The exit codes that are an answer of the command, and no failure */
+  answerExitCodes,
 });
 
 export type ShellExecInput = z.infer<typeof ShellExecInputSchema>;
@@ -131,12 +143,14 @@ export const ShellStreamInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
   env: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   timeout: z.ZodOptional<z.ZodNumber>;
+  answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }> = z.object({
   command: z.string().describe("The program to start (no shell: arguments go in args)"),
   args: z.array(z.string()).default([]).describe("The arguments of the program"),
   cwd: z.string().optional().describe("Working directory"),
   env: z.record(z.string(), z.string()).optional().describe("Environment variables (added to the environment of the host)"),
   timeout: z.number().optional().describe("Timeout in milliseconds. At the timeout, the program and its children are killed."),
+  answerExitCodes,
 });
 
 export type ShellStreamInput = z.infer<typeof ShellStreamInputSchema>;

@@ -42,6 +42,8 @@ ExemplarView: dist/types.d.ts#ExemplarView
 FIRST_SINK_VERSION: dist/api.d.ts#FIRST_SINK_VERSION
 FlameNode: dist/types.d.ts#FlameNode
 FlameNodeSchema: dist/types.d.ts#FlameNodeSchema
+FlameSpanView: dist/types.d.ts#FlameSpanView
+FlameSpanViewSchema: dist/types.d.ts#FlameSpanViewSchema
 HIDDEN_SERVICE: dist/types.d.ts#HIDDEN_SERVICE
 HistogramView: dist/types.d.ts#HistogramView
 JunctionEndView: dist/types.d.ts#JunctionEndView
@@ -61,6 +63,7 @@ MAX_CHART_EVENT_TAGS: dist/types.d.ts#MAX_CHART_EVENT_TAGS
 MAX_COVERAGE_KEYS: dist/types.d.ts#MAX_COVERAGE_KEYS
 MAX_COVERAGE_KEY_LENGTH: dist/types.d.ts#MAX_COVERAGE_KEY_LENGTH
 MAX_FLAME_TYPE: dist/types.d.ts#MAX_FLAME_TYPE
+MAX_FUNCTION_TEXT: dist/types.d.ts#MAX_FUNCTION_TEXT
 MAX_LIMIT: dist/types.d.ts#MAX_LIMIT
 MAX_LOGQL_POINTS: dist/types.d.ts#MAX_LOGQL_POINTS
 MAX_LOGQL_QUERY: dist/types.d.ts#MAX_LOGQL_QUERY
@@ -115,6 +118,7 @@ SINK_NOTE_WRITES: dist/notes.d.ts#SINK_NOTE_WRITES
 SINK_NOTE_WRITE_NAMES: dist/notes.d.ts#SINK_NOTE_WRITE_NAMES
 SINK_PARAMS: dist/api.d.ts#SINK_PARAMS
 SINK_REQUEST_DURATION: dist/call.d.ts#SINK_REQUEST_DURATION
+SINK_REQUEST_FAILED: dist/call.d.ts#SINK_REQUEST_FAILED
 SINK_RETIRE_EFFECTS: dist/module.d.ts#SINK_RETIRE_EFFECTS
 SINK_ROUTES: dist/api.d.ts#SINK_ROUTES
 SINK_ROUTE_NAMES: dist/api.d.ts#SINK_ROUTE_NAMES
@@ -124,6 +128,7 @@ SINK_SILENCE_WRITES: dist/silences.d.ts#SINK_SILENCE_WRITES
 SINK_SILENCE_WRITE_NAMES: dist/silences.d.ts#SINK_SILENCE_WRITE_NAMES
 SINK_TOO_OLD: dist/api.d.ts#SINK_TOO_OLD
 SINK_UPGRADE_STEPS: dist/api.d.ts#SINK_UPGRADE_STEPS
+SPAN_ID_INPUT: dist/types.d.ts#SPAN_ID_INPUT
 SampleView: dist/types.d.ts#SampleView
 SampleViewSchema: dist/types.d.ts#SampleViewSchema
 SeriesBudgetView: dist/types.d.ts#SeriesBudgetView
@@ -197,6 +202,10 @@ SinkFlameInput: dist/types.d.ts#SinkFlameInput
 SinkFlameInputSchema: dist/types.d.ts#SinkFlameInputSchema
 SinkFlameOutput: dist/types.d.ts#SinkFlameOutput
 SinkFlameOutputSchema: dist/types.d.ts#SinkFlameOutputSchema
+SinkFlameSpansInput: dist/types.d.ts#SinkFlameSpansInput
+SinkFlameSpansInputSchema: dist/types.d.ts#SinkFlameSpansInputSchema
+SinkFlameSpansOutput: dist/types.d.ts#SinkFlameSpansOutput
+SinkFlameSpansOutputSchema: dist/types.d.ts#SinkFlameSpansOutputSchema
 SinkInputError: dist/api.d.ts#SinkInputError
 SinkLinksInput: dist/types.d.ts#SinkLinksInput
 SinkLinksInputSchema: dist/types.d.ts#SinkLinksInputSchema
@@ -379,6 +388,7 @@ sinkErrors: dist/procedures/sink/errors.d.ts#sinkErrors
 sinkEvents: dist/procedures/sink/events.d.ts#sinkEvents
 sinkExemplars: dist/procedures/sink/exemplars.d.ts#sinkExemplars
 sinkFlame: dist/procedures/sink/flame.d.ts#sinkFlame
+sinkFlameSpans: dist/procedures/sink/flame-spans.d.ts#sinkFlameSpans
 sinkLinks: dist/procedures/sink/links.d.ts#sinkLinks
 sinkLogql: dist/procedures/sink/logql.d.ts#sinkLogql
 sinkLogs: dist/procedures/sink/logs.d.ts#sinkLogs
@@ -492,6 +502,7 @@ export declare const SINK_ROUTES: {
     readonly serviceGraph: "/api/service-graph";
     readonly profiles: "/api/profiles";
     readonly flame: "/api/flame";
+    readonly flameSpans: "/api/flame/spans";
     readonly chartEvents: "/api/chart-events";
     readonly coverage: "/api/coverage";
     readonly coverageFloors: "/api/coverage/floors";
@@ -552,6 +563,7 @@ export interface SinkAnswers {
     readonly serviceGraph: SinkServiceGraphOutput;
     readonly profiles: SinkProfilesOutput;
     readonly flame: SinkFlameOutput;
+    readonly flameSpans: SinkFlameSpansOutput;
     readonly chartEvents: SinkChartEventsOutput;
     readonly coverage: SinkCoverageOutput;
     readonly coverageFloors: SinkCoverageFloorsOutput;
@@ -645,6 +657,15 @@ export type SinkQuery = {
     readonly type?: string | undefined;
     readonly unit?: string | undefined;
 } | {
+    readonly route: "flameSpans";
+    readonly window?: SinkWindow | undefined;
+    readonly type?: string | undefined;
+    readonly unit?: string | undefined;
+    readonly name: string;
+    readonly file?: string | undefined;
+    readonly trace?: string | undefined;
+    readonly span?: string | undefined;
+} | {
     readonly route: "chartEvents";
     readonly window?: SinkWindow | undefined;
     readonly names?: readonly string[] | undefined;
@@ -724,6 +745,9 @@ export declare const SINK_INSTRUMENTATION = "@procedures/sink";
 
 ### dist/call.d.ts#SINK_REQUEST_DURATION
 export declare const SINK_REQUEST_DURATION = "http.client.request.duration";
+
+### dist/call.d.ts#SINK_REQUEST_FAILED
+export declare const SINK_REQUEST_FAILED = "A request to the sink failed";
 
 ### dist/call.d.ts#SinkCallOptions
 export interface SinkCallOptions {
@@ -938,6 +962,9 @@ export declare function sinkEvents(input: SinkEventsInput, context: SinkContext)
 
 ### dist/procedures/sink/exemplars.d.ts#sinkExemplars
 export declare function sinkExemplars(input: SinkExemplarsInput, context: SinkContext): Promise<SinkExemplarsOutput>;
+
+### dist/procedures/sink/flame-spans.d.ts#sinkFlameSpans
+export declare function sinkFlameSpans(input: SinkFlameSpansInput, context: SinkContext): Promise<SinkFlameSpansOutput>;
 
 ### dist/procedures/sink/flame.d.ts#sinkFlame
 export declare function sinkFlame(input: SinkFlameInput, context: SinkContext): Promise<SinkFlameOutput>;
@@ -1397,6 +1424,15 @@ export interface FlameNode {
 ### dist/types.d.ts#FlameNodeSchema
 export declare const FlameNodeSchema: z.ZodType<FlameNode>;
 
+### dist/types.d.ts#FlameSpanView
+export interface FlameSpanView extends SpanView {
+    readonly overlapMs: number;
+    readonly total: number | null;
+}
+
+### dist/types.d.ts#FlameSpanViewSchema
+export declare const FlameSpanViewSchema: z.ZodType<FlameSpanView>;
+
 ### dist/types.d.ts#HIDDEN_SERVICE
 export declare const HIDDEN_SERVICE: RegExp;
 
@@ -1493,6 +1529,9 @@ export declare const MAX_COVERAGE_KEY_LENGTH = 200;
 
 ### dist/types.d.ts#MAX_FLAME_TYPE
 export declare const MAX_FLAME_TYPE = 100;
+
+### dist/types.d.ts#MAX_FUNCTION_TEXT
+export declare const MAX_FUNCTION_TEXT = 1000;
 
 ### dist/types.d.ts#MAX_LIMIT
 export declare const MAX_LIMIT = 1000;
@@ -1668,6 +1707,9 @@ export interface RetiredServiceView {
 
 ### dist/types.d.ts#RetiredServiceViewSchema
 export declare const RetiredServiceViewSchema: z.ZodType<RetiredServiceView>;
+
+### dist/types.d.ts#SPAN_ID_INPUT
+export declare const SPAN_ID_INPUT: RegExp;
 
 ### dist/types.d.ts#SampleView
 export interface SampleView {
@@ -1996,6 +2038,32 @@ export interface SinkFlameOutput {
 
 ### dist/types.d.ts#SinkFlameOutputSchema
 export declare const SinkFlameOutputSchema: z.ZodType<SinkFlameOutput>;
+
+### dist/types.d.ts#SinkFlameSpansInput
+export interface SinkFlameSpansInput extends SinkFlameInput {
+    readonly name: string;
+    readonly file?: string | undefined;
+    readonly trace?: string | undefined;
+    readonly span?: string | undefined;
+}
+
+### dist/types.d.ts#SinkFlameSpansInputSchema
+export declare const SinkFlameSpansInputSchema: z.ZodType<SinkFlameSpansInput, Given<SinkFlameSpansInput>>;
+
+### dist/types.d.ts#SinkFlameSpansOutput
+export interface SinkFlameSpansOutput {
+    readonly name: string;
+    readonly file: string | null;
+    readonly profiles: number;
+    readonly read: number;
+    readonly precision: "exact" | "window";
+    readonly linked: number;
+    readonly windowMs: number;
+    readonly spans: readonly FlameSpanView[];
+}
+
+### dist/types.d.ts#SinkFlameSpansOutputSchema
+export declare const SinkFlameSpansOutputSchema: z.ZodType<SinkFlameSpansOutput>;
 
 ### dist/types.d.ts#SinkLinksInput
 export type SinkLinksInput = SinkPlainInput;

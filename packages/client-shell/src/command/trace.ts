@@ -1,11 +1,14 @@
 /**
  * The span of a command of `runCommand` and `streamCommand`, with an SDK of OpenTelemetry.
  *
- * - Each command that starts a program is one span. Its name is the name of the program, for
- *   example `git`. Its parent is the active span, for example the span of a procedure call.
- * - The span has the program name (`process.executable.name`), the process id (`process.pid`) and
- *   the exit code (`process.exit.code`). The names come from the semantic conventions of OpenTelemetry.
- * - The span never has the arguments, the environment, the working folder or the output: an
+ * - Each command that starts a program is one span. Its name is the name of the program and its subcommand,
+ *   for example `git status`. Its parent is the active span, for example the span of a procedure call.
+ * - The subcommand comes from a closed list of each program (`subcommand.ts`). Without one, the name is the program.
+ * - The span has the program name (`process.executable.name`), the subcommand (`procedure.cli.operation`), the
+ *   process id (`process.pid`) and the exit code (`process.exit.code`).
+ * - The span of a failure has the status `ERROR`. Its message is the first line of the error output, with the known
+ *   secrets removed (`failure-words.ts`).
+ * - The span does not have the list of the arguments, the environment, the working folder or the standard output: an
  *   argument can hold a secret. The conventions also tell that `process.command_args` is not a default.
  * - The child gets the variables `TRACEPARENT` and `TRACESTATE` of the span. Thus a program that
  *   reads them continues the trace. A variable of the option `env` wins over them.
@@ -13,6 +16,9 @@
  */
 
 import { context, isSpanContextValid, SpanKind, SpanStatusCode, trace, type Span, type SpanContext } from "@opentelemetry/api";
+import { FAILURE_BYTES_MAX, failureWords, type CommandSecrets } from "./failure-words.js";
+import { OutputCollector } from "./output.js";
+import { subcommandOf } from "./subcommand.js";
 
 /** The name of the tracer of the spans of this package */
 export const SHELL_TRACER_NAME = "@procedures/shell";
@@ -20,11 +26,14 @@ export const SHELL_TRACER_NAME = "@procedures/shell";
 /**
  * The names of the attributes of a command span. They are the names of the process attributes of
  * `@opentelemetry/semantic-conventions` 1.45, and `error.type`. The source copies them, because that
- * package is not a dependency of the published code.
+ * package is not a dependency of the published code. The conventions have no name for a subcommand, so
+ * `procedure.cli.operation` is a name of this package.
  */
 export const COMMAND_SPAN_ATTRIBUTES = {
   /** The base name of the program, for example `git` or `node.exe`. It has no folder. */
   executableName: "process.executable.name",
+  /** The subcommand of the program, for example `status` of `git`. A program with no known subcommand does not have it. */
+  operation: "procedure.cli.operation",
   /** The id of the process of the program */
   pid: "process.pid",
   /** The exit code of the program. A program that ended on a signal has none. */
@@ -58,6 +67,8 @@ export interface CommandSpan {
   readonly env: Readonly<Record<string, string>>;
   /** This method records the process id of the child. */
   started(pid: number | undefined): void;
+  /** This method takes the next part of the error output. A failure writes its first line to the span, with no known secret. */
+  stderr(part: Buffer | string): void;
   /** This method ends the span. A second call does nothing. */
   end(end: CommandEnd): void;
 }
@@ -91,35 +102,42 @@ export function commandErrorType(end: CommandEnd): string | undefined {
 
 /**
  * This function starts the span of the command `command` in the active context. The caller gives
- * `env` to the child, calls `started()` after the spawn and `end()` at the end of the child.
+ * `env` to the child, calls `started()` after the spawn, `stderr()` for the error output and `end()` at
+ * the end of the child. The arguments of `run` give the subcommand. The span has none of the secrets of `run`.
  */
-export function startCommandSpan(command: string): CommandSpan {
+export function startCommandSpan(command: string, run: CommandSecrets = {}): CommandSpan {
   const name = executableName(command);
+  const operation = subcommandOf(name, run.args ?? []);
+  const attributes = { [COMMAND_SPAN_ATTRIBUTES.executableName]: name, ...(operation === undefined ? {} : { [COMMAND_SPAN_ATTRIBUTES.operation]: operation }) };
   const parent = context.active();
   const parentSpan = trace.getSpanContext(parent);
   const candidate = trace
     .getTracer(SHELL_TRACER_NAME)
-    .startSpan(name, { kind: SpanKind.INTERNAL, attributes: { [COMMAND_SPAN_ATTRIBUTES.executableName]: name } }, parent);
+    .startSpan(operation === undefined ? name : `${name} ${operation}`, { kind: SpanKind.INTERNAL, attributes }, parent);
   const own = candidate.spanContext();
   // With no SDK, the API gives a span with no ids, or with the ids of its parent: that is no span
   const span: Span | undefined = isSpanContextValid(own) && own.spanId !== parentSpan?.spanId ? candidate : undefined;
   if (span === undefined) candidate.end();
   const carried = span !== undefined ? own : parentSpan !== undefined && isSpanContextValid(parentSpan) ? parentSpan : undefined;
+  const errors = new OutputCollector(FAILURE_BYTES_MAX);
   let ended = false;
   return {
     env: carried === undefined ? {} : traceEnv(carried),
     started(pid) {
       if (span !== undefined && pid !== undefined) span.setAttribute(COMMAND_SPAN_ATTRIBUTES.pid, pid);
     },
+    stderr(part) {
+      if (span !== undefined && !errors.truncated) errors.add(typeof part === "string" ? Buffer.from(part) : part);
+    },
     end(end) {
       if (ended || span === undefined) return;
       ended = true;
       if (end.code !== null) span.setAttribute(COMMAND_SPAN_ATTRIBUTES.exitCode, end.code);
       const errorType = commandErrorType(end);
-      // The status has no message: the text of a failure can hold an argument
       if (errorType !== undefined) {
         span.setAttribute(COMMAND_SPAN_ATTRIBUTES.errorType, errorType);
-        span.setStatus({ code: SpanStatusCode.ERROR });
+        const message = failureWords(end.startError instanceof Error ? end.startError.message : errors.text(), run);
+        span.setStatus({ code: SpanStatusCode.ERROR, ...(message === undefined ? {} : { message }) });
       }
       span.end();
     },
