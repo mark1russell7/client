@@ -42,8 +42,9 @@ import type { ProcedureRegistry } from "./registry.js";
 import { PROCEDURE_REGISTRY } from "./registry.js";
 import { nestedCallRefusal } from "./policy.js";
 import { scopeOf, withScope, type HydrationEvent } from "./ref.js";
-import { UNLIMITED_CAPABILITY, capabilityRefusal, examinesNestedCall, narrowCapability, type CapabilityRefusalReason } from "./capability.js";
-import { NARROWING_METADATA_KEY, narrowWithin, narrowingOf, type NarrowingNote } from "./narrowing.js";
+import { NARROWING_METADATA_KEY, UNLIMITED_CAPABILITY, capabilityRefusal, examinesNestedCall, narrowCapability, type CapabilityRefusalReason } from "./capability.js";
+import type { NarrowingNote } from "./narrowing.js";
+import { afterLoad } from "../after-load.js";
 import { makesApiSpans, timeoutAfterMs } from "./interceptors.js";
 import { carryUntrustedMarks, markUntrusted, untrustedFieldsOf } from "./untrusted.js";
 import type { Elicit } from "./elicit.js";
@@ -446,6 +447,20 @@ async function* validatedItems(
   }
 }
 
+/** The rules of the narrowing, after the first call that asks for one loaded them. */
+let narrowingRules: typeof import("./narrowing.js") | undefined;
+
+/** The value of the narrowing key in the metadata of a call of the host, or undefined without the key. */
+function narrowingKey({ parent, metadata }: InvokeOptions): { value: unknown } | undefined {
+  if (parent !== undefined || metadata === undefined || !Object.hasOwn(metadata, NARROWING_METADATA_KEY)) return undefined;
+  return { value: metadata[NARROWING_METADATA_KEY] };
+}
+
+/** True when a call asks for a narrower capability, with the option `narrow` or with the key of its metadata. */
+function asksForNarrowing(options: InvokeOptions): boolean {
+  return options.narrow !== undefined || narrowingKey(options) !== undefined;
+}
+
 /**
  * The options of an invocation with its narrowing applied (CLI-30). The sources are the narrowing
  * key of the metadata, for the call of a host only (the nested calls get the metadata of their
@@ -454,10 +469,11 @@ async function* validatedItems(
  * clearance outside the order or clearances without a meet.
  */
 function narrowedOptions(path: ProcedurePath, options: InvokeOptions): InvokeOptions {
-  const metadata = options.parent === undefined ? options.metadata : undefined;
-  const keyed = metadata !== undefined && Object.hasOwn(metadata, NARROWING_METADATA_KEY);
-  if (!keyed && !options.narrow) return options;
-  const wire = metadata !== undefined && keyed ? narrowingOf(metadata[NARROWING_METADATA_KEY]) : narrowingOf(undefined);
+  if (!asksForNarrowing(options)) return options;
+  // invokeProcedure() loads the rules first. Without them, the call does not run
+  if (!narrowingRules) throw new Error("The rules of the narrowing did not load");
+  const { narrowWithin, narrowingOf } = narrowingRules;
+  const wire = narrowingOf(narrowingKey(options)?.value);
   const sources = options.narrow ? [...wire.narrowings, options.narrow] : wire.narrowings;
   const narrowed = narrowWithin(options.capability, sources, options.clearanceOrder);
   const notes = [...wire.notes, ...narrowed.notes];
@@ -521,6 +537,13 @@ export function invokeProcedure<TOutput = unknown>(
   input: unknown,
   options: InvokeOptions = {},
 ): Promise<ProcedureOutput<TOutput>> {
+  if (!narrowingRules && asksForNarrowing(options)) {
+    // The rules load with the first call that narrows. A failed load rejects the call, so no call runs without its narrowing
+    return afterLoad(import("./narrowing.js"), (rules) => {
+      narrowingRules = rules;
+      return invokeProcedure<TOutput>(procedure, input, options);
+    });
+  }
   const { path } = procedure;
   const start = performance.now();
   let invocation: Invocation;

@@ -8,7 +8,7 @@
  */
 
 import type { Method } from "../client/types.js";
-import { requireDuration } from "../duration.js";
+import { requireDuration } from "../duration-shape.js";
 import type { RemoteEventsOptions } from "./remote.js";
 
 /** The path of the procedure of a subscription. */

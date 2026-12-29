@@ -13,8 +13,8 @@
  * (roadmap O121). Two checks keep it so: the walk of the imports, and a bundle of a small server
  * from the browser entry after esbuild removes the unused code.
  *
- * Some modules load at their first use: the subscriber of the remote events, the batch executor,
- * the search and the manifest. The engine reads the limits through an interface. The last group
+ * Some modules load at their first use: the subscriber of the remote events, the routes, the rules
+ * of the narrowing, the search and the manifest. The engine reads the limits through an interface. The last group
  * keeps them out of the static imports, because a browser worker pays for each static import.
  */
 
@@ -128,13 +128,24 @@ describe("a server with no remote events (O121)", () => {
 });
 
 /** The modules that load at their first use, and the module of the limits, which only a host with limits loads. */
-const ON_DEMAND = ["src/client/batch-executor.ts", "src/events/remote.ts", "src/procedures/manifest.ts", "src/procedures/search.ts", "src/server/limits.ts"];
+const ON_DEMAND = [
+  "src/client/batch-executor.ts",
+  "src/client/route-resolver.ts",
+  "src/client/routes.ts",
+  "src/events/remote.ts",
+  "src/procedures/manifest.ts",
+  "src/procedures/narrowing.ts",
+  "src/procedures/search.ts",
+  "src/server/limits.ts",
+];
 
 describe("the modules that load at their first use", () => {
   it.each(["src/client/client.ts", "src/server/server-engine.ts", "src/procedures/define-procedure.ts"])("%s imports none of them", async (entry) => {
     const { sources } = await staticImports(entry);
     expect(sources.size, "the check follows the imports").toBeGreaterThan(5);
-    expect(ON_DEMAND.filter((file) => sources.has(file))).toEqual([]);
+    // The engine reaches the rules of the narrowing through one function of face-rules.ts. A bundler drops the rest of that module
+    const free = entry.endsWith("server-engine.ts") ? ON_DEMAND.filter((file) => file !== "src/procedures/narrowing.ts") : ON_DEMAND;
+    expect(free.filter((file) => sources.has(file))).toEqual([]);
   });
 
   it("the check finds the limits and the subscriber in ProcedureServer", async () => {

@@ -1,5 +1,5 @@
 /**
- * The first `route()` or `routeStream()` of a client loads the batch executor. These tests start
+ * The first `route()` or `routeStream()` of a client loads the code of the routes. These tests start
  * routes before that load ends, and they make the load fail one time.
  */
 
@@ -8,7 +8,7 @@ import * as z from "zod";
 import type { Client as ClientClass } from "./client.js";
 import type { Message, ResponseItem, Transport } from "./types.js";
 
-/** The error of a load of the executor. */
+/** The error of a load of the code. */
 const NO_CHUNK = "the chunk is not on the server";
 
 /** A transport that answers each call with the path of the call. */
@@ -20,7 +20,7 @@ const echo = {
   close: async () => {},
 } as unknown as Transport;
 
-describe("the first route of a client loads the batch executor", () => {
+describe("the first route of a client loads the code of the routes", () => {
   let client: ClientClass;
   let loads: number;
   let failures: number;
@@ -29,7 +29,7 @@ describe("the first route of a client loads the batch executor", () => {
     vi.resetModules();
     loads = 0;
     failures = 0;
-    vi.doMock("./batch-executor.js", async (original) => {
+    vi.doMock("./routes.js", async (original) => {
       loads++;
       if (failures-- > 0) throw new Error(NO_CHUNK);
       return original();
@@ -43,7 +43,7 @@ describe("the first route of a client loads the batch executor", () => {
   });
 
   afterEach(() => {
-    vi.doUnmock("./batch-executor.js");
+    vi.doUnmock("./routes.js");
     vi.resetModules();
   });
 
@@ -74,6 +74,28 @@ describe("the first route of a client loads the batch executor", () => {
     failures = 1;
     await expect(client.route({ route: ROUTE })).rejects.toThrow();
     expect(loads).toBe(1);
+  });
+
+  it("throws for a route key that is not valid, before and after the load", async () => {
+    const hostile = () => client.routeStream({ route: JSON.parse('{"__proto__": {"x": {}}}') });
+    expect(hostile).toThrow(/Invalid route key/);
+    await client.route({ route: ROUTE });
+    expect(hostile).toThrow(/Invalid route key/);
+  });
+
+  it("resolves a route in the registry of its start, not in a registry that the client gets during the load", async () => {
+    const answer = client.route({ route: ROUTE });
+    client.useRegistry(new (await import("../procedures/registry.js")).ProcedureRegistry());
+    expect(await answer).toMatchObject({ notes: { get: { data: "notes 1" } } });
+    expect(await client.route({ route: ROUTE })).toMatchObject({ notes: { get: { success: false, error: { code: "NOT_FOUND" } } } });
+  });
+
+  it("tries a failed load again at the next route", async () => {
+    failures = 1;
+    await expect(client.route({ route: ROUTE })).rejects.toThrow();
+    // The runner of the tests keeps a failed module, and a browser does not: the mock starts again
+    vi.doUnmock("./routes.js");
+    expect(await client.route({ route: ROUTE })).toMatchObject({ notes: { get: { data: "notes 1" } } });
   });
 
   it("gives the error of a failed load to both ends of a stream", async () => {

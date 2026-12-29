@@ -25,7 +25,6 @@
  * ```
  */
 
-import { errorMessage } from "@mark1russell7/text";
 import type {
   Transport,
   Method,
@@ -51,18 +50,19 @@ import type {
   CallRequest,
   CallResponse,
   StreamingCallResponse,
-  ProcedureCallResult,
 } from "./call-types.js";
-import { buildResponse, flattenRoute, toMiddlewareContext } from "./call-types.js";
-import { RouteResolver, type ResolvedRoute, type RouteResolutionResult } from "./route-resolver.js";
-import type { BatchExecutor, ExecutionContext } from "./batch-executor.js";
+import { flattenRoute } from "./call-types.js";
+import type { ResolvedRoute } from "./route-resolver.js";
+import type { ExecutionContext } from "./batch-executor.js";
+import type { RouteRunner } from "./routes.js";
 import type { ProcedureRegistry } from "../procedures/registry.js";
 import type { EventBus } from "../events/types.js";
 import type { EventTransport, RemoteEvent, RemoteEventHandler, RemoteEventsOptions, SubscribeOptions, Subscription } from "../events/remote.js";
 import { eventsOnDemand, subscribeOnDemand } from "../events/remote-on-demand.js";
+import { afterLoad } from "../after-load.js";
 import { narrowCapability } from "../procedures/capability.js";
 import { DEADLINE_METADATA_KEY, TIMEOUT_METADATA_KEY, absorbTimeout, writeRemainingTime } from "./deadline.js";
-import { ms } from "../duration.js";
+import { ms } from "../duration-shape.js";
 import { context as otelContext, trace } from "@opentelemetry/api";
 import {
   asInternalCall,
@@ -92,7 +92,6 @@ import {
   type Invocation,
   type Interceptor,
 } from "../procedures/invoke.js";
-import { isHandlerConfig, isStreamConfig, type HandlerCallback, type OutputConfig } from "./consumption.js";
 import {
   isAnyProcedureRef,
   isPlainObject,
@@ -106,57 +105,6 @@ import {
 import { runProgram } from "../procedures/program.js";
 import type { HandleScope } from "../procedures/handles.js";
 import { fromEnvelopeProgram, isEnvelopeProgram, type EnvelopeProgram } from "../procedures/envelope.js";
-
-/** Each element of each array item: the stream form of an `outputMode: "batch"` procedure. */
-async function* batchElements(items: AsyncIterable<unknown>): AsyncGenerator<unknown, void, undefined> {
-  for await (const item of items) {
-    if (Array.isArray(item)) {
-      yield* item;
-    } else {
-      yield item;
-    }
-  }
-}
-
-/**
- * The items of a source, with up to `size` items read ahead of the reader. With size 0, the
- * source runs only when the reader reads (the source itself is returned).
- */
-function readAhead<T>(source: AsyncIterable<T>, size: number): AsyncIterable<T> {
-  if (size <= 0) return source;
-  return (async function* () {
-    const iterator = source[Symbol.asyncIterator]();
-    const buffer: Array<Promise<IteratorResult<T>>> = [];
-    let ended = false;
-    const pull = (): void => {
-      while (!ended && buffer.length < size + 1) {
-        const next = iterator.next();
-        buffer.push(next);
-        // The handler marks the end, and keeps a failure from being unhandled until it is read
-        next.then(
-          (result) => {
-            if (result.done) ended = true;
-          },
-          () => {
-            ended = true;
-          }
-        );
-      }
-    };
-    let finished = false;
-    try {
-      // Before each read: the item for the reader, and `size` items ahead
-      for (pull(); buffer.length > 0; pull()) {
-        const result = await buffer.shift()!;
-        if (result.done) break;
-        yield result.value;
-      }
-      finished = true;
-    } finally {
-      if (!finished) await iterator.return?.();
-    }
-  })();
-}
 
 /** The metadata and the signal of a procedure, for the nested calls that it makes. */
 interface CallerContext {
@@ -207,6 +155,18 @@ function callerOf(options: ExecOptions): CallerContext {
   if (options.metadata) caller.metadata = options.metadata;
   if (options.handles) caller.handles = options.handles;
   return caller;
+}
+
+/**
+ * The code of the routes. It loads with the first `route()` or `routeStream()` of the process, so a
+ * browser bundle whose client sends no route has none of it at its start.
+ */
+type RouteCode = typeof import("./routes.js");
+let routeCode: RouteCode | undefined;
+
+/** This function loads the code of the routes. A failed load is tried again at the next route. */
+async function loadRouteCode(): Promise<RouteCode> {
+  return (routeCode = await import("./routes.js"));
 }
 
 /** This function gives the stream of a route that starts after a load. A failed load is the error of the stream. */
@@ -360,12 +320,11 @@ export class Client<TContext = {}> {
     // Object.create() bypasses class-field initializers, so procedureRegistry (which normally
     // defaults to PROCEDURE_REGISTRY via a field initializer) would be undefined on the child
     // and exec()/route() would throw "Cannot read properties of undefined (reading 'get')".
-    // Inherit the parent's registry; leave the lazy resolver/executor undefined so the child
-    // builds its own (batchExecutor binds this.executeProcedure, which must be the child's).
+    // Inherit the parent's registry; leave the runner of the routes undefined so the
+    // child makes its own (the runner calls the methods of its client, which must be the child's).
     // See documentation/BUGS-2026-07.md (H1).
     (child as any).procedureRegistry = parent.procedureRegistry;
-    (child as any).routeResolver = undefined;
-    (child as any).batchExecutor = undefined;
+    (child as any).routes = undefined;
 
     // Set parent and additional context
     (child as any).parent = parent;
@@ -1130,15 +1089,8 @@ export class Client<TContext = {}> {
    */
   private procedureRegistry: ProcedureRegistry = PROCEDURE_REGISTRY;
 
-  /**
-   * Route resolver instance (lazy initialized).
-   */
-  private routeResolver: RouteResolver | undefined;
-
-  /**
-   * Batch executor instance (lazy initialized).
-   */
-  private batchExecutor: BatchExecutor | undefined;
+  /** The runner of the routes, after the first route. */
+  private routes: RouteRunner | undefined;
 
   /**
    * Set a custom procedure registry for this client.
@@ -1148,7 +1100,6 @@ export class Client<TContext = {}> {
    */
   useRegistry(registry: ProcedureRegistry): this {
     this.procedureRegistry = registry;
-    this.routeResolver = undefined; // Reset resolver
     return this;
   }
 
@@ -1212,28 +1163,9 @@ export class Client<TContext = {}> {
   ): Promise<CallResponse<TRoute>> {
     // A lazy registry loads the packages of the paths first: the resolver reads only what has loaded (roadmap O93)
     if (this.procedureRegistry.lazy) await this.loadRoutePaths(request.route);
-    const resolver = this.getRouteResolver();
-
-    // Resolve routes to procedures
-    const resolution = resolver.resolve(request.route);
-
-    if (!resolution.success) {
-      return buildResponse<TRoute>(this.resolutionFailure(resolution));
-    }
-
-    // Create execution context
-    const context = this.createExecutionContext(request, resolution.resolved.length);
-
-    // Execute routes
-    const batchConfig = request.batch ?? { strategy: "all" };
-    const executor = this.batchExecutor ?? (await this.loadBatchExecutor());
-    const result = await executor.executeBatch<TRoute>(
-      resolution.resolved,
-      context,
-      batchConfig
-    );
-
-    return result.response;
+    const registry = this.procedureRegistry;
+    const run = (code: RouteCode): Promise<CallResponse<TRoute>> => this.routeRunner(code).run(registry, request);
+    return routeCode ? run(routeCode) : afterLoad(loadRouteCode(), run);
   }
 
   /**
@@ -1268,146 +1200,21 @@ export class Client<TContext = {}> {
 
   /** This function starts the stream of a route whose procedures the registry has. */
   private routeStreamLoaded<TRoute extends Route>(request: CallRequest<TRoute>): StreamingCallResponse<TRoute> {
-    const resolver = this.getRouteResolver();
-    const resolution = resolver.resolve(request.route);
-
-    if (!resolution.success) {
-      // Return error response immediately
-      const errorResults = this.resolutionFailure(resolution);
-
-      return {
-        results: (async function* () {
-          for (const [path, result] of errorResults) {
-            yield { path, result };
-          }
-        })(),
-        complete: Promise.resolve(buildResponse<TRoute>(errorResults)),
-      };
-    }
-
-    const context = this.createExecutionContext(request, resolution.resolved.length);
-    const streamConfig = request.batch ?? { strategy: "stream" };
-
-    const start = (executor: BatchExecutor): StreamingCallResponse<TRoute> =>
-      executor.getStreamingResponse<TRoute>(resolution.resolved, context, streamConfig);
-    // The first route of a client loads the executor
-    return this.batchExecutor ? start(this.batchExecutor) : streamAfter(this.loadBatchExecutor().then(start));
+    const registry = this.procedureRegistry;
+    const start = (code: RouteCode): StreamingCallResponse<TRoute> => this.routeRunner(code).stream(registry, request);
+    if (routeCode) return start(routeCode);
+    // A route key that is not valid throws here, also before the code of the routes loaded
+    flattenRoute(request.route);
+    return streamAfter(afterLoad(loadRouteCode(), start));
   }
 
-  /**
-   * The results of a route that did not resolve: an error for each leaf that failed, and
-   * `SKIPPED` for every other leaf, also the leaves after a validation error. (Before, the leaves
-   * after a validation error were missing: deep dive CORE-14.)
-   */
-  private resolutionFailure(resolution: RouteResolutionResult): Array<[ProcedurePath, ProcedureCallResult]> {
-    const skipped = (path: ProcedurePath): ProcedureCallResult => ({
-      success: false,
-      error: { code: "SKIPPED", message: "Skipped due to other route errors", retryable: false, path },
-    });
-    const results: Array<[ProcedurePath, ProcedureCallResult]> = resolution.errors.map((error) => [
-      error.path,
-      {
-        success: false,
-        error: {
-          code: error.type === "not_found" ? "NOT_FOUND" : "VALIDATION_ERROR",
-          message: error.message,
-          retryable: false,
-          path: error.path,
-        },
-      },
-    ]);
-    for (const resolved of resolution.resolved) results.push([resolved.path, skipped(resolved.path)]);
-    for (const path of resolution.skipped) results.push([path, skipped(path)]);
-    return results;
-  }
-
-  /**
-   * Get the route resolver (lazy initialization).
-   */
-  private getRouteResolver(): RouteResolver {
-    if (!this.routeResolver) {
-      this.routeResolver = new RouteResolver(this.procedureRegistry);
-    }
-    return this.routeResolver;
-  }
-
-  /** This function makes the batch executor. Its code loads with the first route, so a client with no route has none. */
-  private async loadBatchExecutor(): Promise<BatchExecutor> {
-    const { BatchExecutor } = await import("./batch-executor.js");
-    return (this.batchExecutor ??= new BatchExecutor(this.executeProcedure.bind(this)));
-  }
-
-  /**
-   * Create execution context from call request.
-   */
-  private createExecutionContext<TRoute extends Route>(
-    request: CallRequest<TRoute>,
-    fanOut: number
-  ): ExecutionContext {
-    // Merge context: parent chain -> client context -> middleware overrides. The override keys
-    // become the keys that the middleware reads (deep dive CORE-14). No internal key goes into
-    // the metadata: a handler sees it as ctx.metadata (deep dive CORE-10).
-    const effectiveContext = mergeContext(
-      this.getEffectiveContext() as object,
-      toMiddlewareContext(request.middlewares)
-    );
-
-    const context: ExecutionContext = {
-      fanOut,
-      metadata: {
-        ...this.defaultMetadata,
-        ...effectiveContext,
-      },
-    };
-
-    // Only set signal if provided (exactOptionalPropertyTypes)
-    if (request.signal) {
-      context.signal = request.signal;
-    }
-
-    return context;
-  }
-
-  /**
-   * Execute a single procedure call.
-   * Used by BatchExecutor.
-   *
-   * The `out` config of the route leaf chooses the result (BUGS-2026-07 H8):
-   * - sponge (the default): the value, or the last item of a stream (or `accumulate` of all items);
-   * - stream: `data` is an AsyncIterable of the items. The procedure starts when the reader reads.
-   *   With `bufferSize`, that many items are read ahead of the reader;
-   * - handlers: `progress` gets each item but the last, `complete` gets the last, `error` gets the error.
-   *
-   * A procedure with `outputMode: "batch"` returns an array: sponge gives the array, and stream
-   * gives each element.
-   */
-  private async executeProcedure(
-    resolved: ResolvedRoute,
-    context: ExecutionContext
-  ): Promise<ProcedureCallResult> {
-    const { path, outputConfig } = resolved;
-
-    try {
-      const items = this.routeItems(resolved, context);
-      if (isStreamConfig(outputConfig)) {
-        const elements = resolved.procedure.outputMode === "batch" ? batchElements(items) : items;
-        return { success: true, data: readAhead(elements, outputConfig.bufferSize ?? 0) };
-      }
-      if (isHandlerConfig(outputConfig)) {
-        return { success: true, data: await this.consumeWithHandlers(items, outputConfig, path) };
-      }
-      return { success: true, data: await this.sponge(items, outputConfig, path) };
-    } catch (error) {
-      return {
-        success: false,
-        error: {
-          code: error instanceof ClientError || error instanceof InvocationError ? error.code : "EXECUTION_ERROR",
-          message: errorMessage(error),
-          retryable: error instanceof ClientError ? error.retryable : false,
-          path,
-        },
-      };
-    }
+  /** The runner of the routes of this client. */
+  private routeRunner(code: RouteCode): RouteRunner {
+    return (this.routes ??= new code.RouteRunner({
+      metadata: (overrides) => ({ ...this.defaultMetadata, ...mergeContext(this.getEffectiveContext() as object, overrides) }),
+      items: (resolved, context) => this.routeItems(resolved, context),
+      exec: (path, input) => this.execInternal(path, input),
+    }));
   }
 
   /**
@@ -1433,54 +1240,6 @@ export class Client<TContext = {}> {
         ...(context.fanOut === undefined ? {} : { callEdge: { fanOut: context.fanOut } }),
       });
     })();
-  }
-
-  /** The sponge mode: the last item, or `accumulate` of all items. */
-  private async sponge(items: AsyncIterable<unknown>, config: OutputConfig, path: ProcedurePath): Promise<unknown> {
-    const accumulate = "type" in config && config.type === "sponge" ? config.accumulate : undefined;
-    const all: unknown[] = [];
-    let last: { value: unknown } | undefined;
-    for await (const item of items) {
-      last = { value: item };
-      if (accumulate) all.push(item);
-    }
-    if (!last) {
-      throw new InvocationError("NO_OUTPUT", `Procedure gave no output: ${path.join(".")}`, path);
-    }
-    return accumulate ? accumulate(all.slice(0, -1), last.value) : last.value;
-  }
-
-  /** The handlers mode: `progress` for each item but the last, then `complete`, or `error`. */
-  private async consumeWithHandlers(
-    items: AsyncIterable<unknown>,
-    config: { progress?: HandlerCallback; complete?: HandlerCallback; error?: HandlerCallback<Error> },
-    path: ProcedurePath
-  ): Promise<unknown> {
-    let previous: { value: unknown } | undefined;
-    try {
-      for await (const item of items) {
-        if (previous) await this.deliver(config.progress, previous.value);
-        previous = { value: item };
-      }
-    } catch (error) {
-      await this.deliver(config.error, error instanceof Error ? error : new Error(String(error)));
-      throw error;
-    }
-    if (!previous) {
-      throw new InvocationError("NO_OUTPUT", `Procedure gave no output: ${path.join(".")}`, path);
-    }
-    await this.deliver(config.complete, previous.value);
-    return previous.value;
-  }
-
-  /** A handler callback gets the data: a function, or a procedure path (the data is its input). */
-  private async deliver<T>(callback: HandlerCallback<T> | undefined, data: T): Promise<void> {
-    if (callback === undefined) return;
-    if (Array.isArray(callback)) {
-      await this.execInternal(callback, data);
-      return;
-    }
-    await callback(data);
   }
 
   /**

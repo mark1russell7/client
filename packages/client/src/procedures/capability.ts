@@ -32,6 +32,13 @@ import { callMatches } from "./policy.js";
 import { coversResource, meetResource, permitsResource } from "./resources.js";
 
 /**
+ * The metadata key of the narrowing of a call. Its value is a `CapabilityRequest` as an object or
+ * as JSON text, or a list of them: each item is one source. The rules are in `narrowing.ts`, which
+ * an invocation loads for the first call with this key (CLI-30).
+ */
+export const NARROWING_METADATA_KEY = "procedure-narrowing";
+
+/**
  * The standard resource names. An application adds its own names. `network` also has parts:
  * `network:<origin>` is one origin (`networkResource()`).
  */
