@@ -56,12 +56,16 @@ export function isDuration(value: unknown): value is Duration {
  * a quantity of another kind) throws a `TypeError` that names the option.
  */
 export function toMs(duration: Duration, option = "duration"): number {
-  if (!isDuration(duration)) {
-    throw new TypeError(
-      `${option} must be a duration such as ms(500) or seconds(2), got ${JSON.stringify(duration)}. Plain numbers are not durations (roadmap R11).`,
-    );
-  }
+  requireDuration(duration, option);
   return millisecondsIn(duration);
+}
+
+/** This function throws a `TypeError` for a value that is not a duration. It converts nothing. */
+export function requireDuration(value: unknown, option: string): void {
+  if (isDuration(value)) return;
+  throw new TypeError(
+    `${option} must be a duration such as ms(500) or seconds(2), got ${JSON.stringify(value)}. Plain numbers are not durations (roadmap R11).`,
+  );
 }
 
 /** The milliseconds of an optional duration, or undefined. */

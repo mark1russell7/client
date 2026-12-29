@@ -58,16 +58,8 @@ import { RouteResolver, type ResolvedRoute, type RouteResolutionResult } from ".
 import { BatchExecutor, type ExecutionContext } from "./batch-executor.js";
 import type { ProcedureRegistry } from "../procedures/registry.js";
 import type { EventBus } from "../events/types.js";
-import {
-  remoteEvents,
-  subscribeRemote,
-  type EventTransport,
-  type RemoteEvent,
-  type RemoteEventHandler,
-  type RemoteEventsOptions,
-  type SubscribeOptions,
-  type Subscription,
-} from "../events/remote.js";
+import type { EventTransport, RemoteEvent, RemoteEventHandler, RemoteEventsOptions, SubscribeOptions, Subscription } from "../events/remote.js";
+import { eventsOnDemand, subscribeOnDemand } from "../events/remote-on-demand.js";
 import { narrowCapability } from "../procedures/capability.js";
 import { DEADLINE_METADATA_KEY, TIMEOUT_METADATA_KEY, absorbTimeout, writeRemainingTime } from "./deadline.js";
 import { ms } from "../duration.js";
@@ -909,7 +901,7 @@ export class Client<TContext = {}> {
    * ```
    */
   subscribe<T = unknown>(topics: string | readonly string[], handler: RemoteEventHandler<T>, options: SubscribeOptions = {}): Subscription {
-    return subscribeRemote<T>(this.eventTransport(), topics, handler, options);
+    return subscribeOnDemand<T>(this.eventTransport(), topics, handler, options);
   }
 
   /**
@@ -921,7 +913,7 @@ export class Client<TContext = {}> {
    * @param options - A signal, `onSubscribed`, the metadata of the call, the resubscribe rules
    */
   events<T = unknown>(topics: string | readonly string[], options: RemoteEventsOptions = {}): AsyncIterable<RemoteEvent<T>> {
-    return remoteEvents<T>(this.eventTransport(), topics, options);
+    return eventsOnDemand<T>(this.eventTransport(), topics, options);
   }
 
   /**
