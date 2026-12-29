@@ -1,5 +1,5 @@
 diff --git a/.github/actions/partition-gate-job/action.yml b/.github/actions/partition-gate-job/action.yml
-index 3f6dcf058..050483984 100644
+index 3f6dcf058..10fa41c69 100644
 --- a/.github/actions/partition-gate-job/action.yml
 +++ b/.github/actions/partition-gate-job/action.yml
 @@ -1,12 +1,12 @@
@@ -41,12 +41,12 @@ index 3f6dcf058..050483984 100644
 +      run: |
 +        mkdir packages/client-mongo/base
 +        git archive "$BASE" packages/client-mongo/src | tar -x --strip-components=2 -C packages/client-mongo/base
-+    # The option --rounds is the count of the rounds of one step. The job takes 12 rounds, and at most 24 rounds on a slow disk.
++    # The option --rounds is the count of the rounds of one step. The job takes 12 rounds, and at most 24 rounds on a slow disk or with much noise.
      - name: Start the job
        shell: bash
        working-directory: packages/client-mongo
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index 506ef23a7..6d1d509b3 100644
+index 506ef23a7..6e2609dfe 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
 @@ -733,7 +733,7 @@ jobs:
@@ -69,7 +69,7 @@ index 506ef23a7..6d1d509b3 100644
 +  # storage starts one job for each case at 200 writes a second, with 2 and 4 processes. Each job starts the
 +  # store of the head and the store of its base commit in turn, for 12 rounds with a steady disk, and at most
 +  # 24 rounds. The limit of the ratio is in bench/partition-limits.json. A case with no read gets one more
-+  # runner. After that, "no read" is a warning and not red, because the store does not make a slow disk. The
++  # runner. After that, "no read" is a warning and not red, because the runner makes the disk and the noise. The
 +  # nightly partition-baseline.yml is red when 7 days gave no read.
    mongo-partition:
      name: MongoDB (the partition gate row, ${{ matrix.case }})
@@ -148,7 +148,7 @@ index 506ef23a7..6d1d509b3 100644
            if-no-files-found: warn
  
 diff --git a/.github/workflows/partition-baseline.yml b/.github/workflows/partition-baseline.yml
-index e99e4c097..220213afd 100644
+index e99e4c097..a73f57053 100644
 --- a/.github/workflows/partition-baseline.yml
 +++ b/.github/workflows/partition-baseline.yml
 @@ -1,11 +1,10 @@
@@ -163,7 +163,7 @@ index e99e4c097..220213afd 100644
 +# One job of the partition gate row for each case on main, each night. The job compares the store of main with itself,
 +# so its records are the noise of the gate. This workflow changes no limit. The job candidates reads the records of the
 +# last 60 runs on main and shows the limits that this noise gives. A person starts bench/partition-candidates.ts with
-+# --freeze and commits the file. The gate gives a warning when a runner has no steady disk, and it is not red. So this
++# --freeze and commits the file. The gate gives a warning when the disk or the noise of a runner gives no read, and it is not red. So this
 +# workflow is red when a case has no read in 7 days.
  on:
    schedule:

@@ -352,7 +352,7 @@ The first form of the rule had no rank test. In that job only the A/A control st
 
 ### The smallest slowdown that the gate finds
 
-A simulation draws the children of a job from the noise of all 74 jobs. It makes the p99 of the head slower by a factor, and then it uses the rule of the gate, with its second look at 24 rounds. The limit blocks at most 0.02 % of 50,000 jobs with two equal stores. The gate finds a slowdown when 95 % of the jobs block:
+A simulation draws the children of a job from the noise of all 74 jobs. It makes the p99 of the head slower by a factor. Then it uses the rule of the gate, with its second look at 24 rounds. The limit blocks at most 0.02 % of 50,000 jobs with two equal stores. The gate finds a slowdown when 95 % of the jobs block:
 
 | Case | Children | Limit of the ratio | Two equal stores that block | Smallest slowdown that the gate finds |
 | --- | ---:| ---:| ---:| ---:|
@@ -370,7 +370,7 @@ These numbers join the noise of all runners. One runner has less or more noise. 
 
 The other jobs give no read. On EPYC 9V45, a head that is 1.25 times slower blocks in 11 % to 93 % of the jobs. On the other three models it blocks in more than 96 %. With two equal stores, the job with the most noise blocks in less than 0.1 % of the jobs.
 
-So a slowdown of less than 1.25 times can pass. Many small slowdowns in different changes can also pass, because each job reads one change. When `main` itself fails the absolute reading of the rung, the nightly has no read, and it fails after 7 days.
+So a slowdown of less than 1.25 times can pass. Many small slowdowns in different changes can also pass, because each job reads one change. The absolute reading of the rung is the bound for these. When `main` fails it, the nightly has no read, and it is red after 7 days.
 
 ## The rolling move of a live collection, not proposed
 
