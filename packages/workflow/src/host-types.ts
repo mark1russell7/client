@@ -40,7 +40,14 @@ export interface HostStartRequest {
   readonly doc: unknown;
   /** The workspace that owns the run. */
   readonly owner: string;
-  readonly trigger: { readonly kind: string; readonly id: string; readonly caller?: string };
+  readonly trigger: {
+    readonly kind: string;
+    readonly id: string;
+    /** The workspace that calls. The runner asks its grant port for the right of this workspace. */
+    readonly caller?: string;
+    /** The data of the event. The field `caller` is the id of the principal. */
+    readonly data?: unknown;
+  };
   readonly inputs?: Readonly<Record<string, unknown>>;
   /** The id of the saved workflow. */
   readonly document?: string;
@@ -236,7 +243,7 @@ export const WorkflowRunInputSchema = z.strictObject({
   workspace: workspace("write"),
   workflow,
   inputs: z.record(z.string(), z.unknown()).optional().describe("The values of the inputs of the workflow, by name"),
-  key: z.string().min(1).optional().describe("A key of the start. A second call with the same key and the same saved document gives the same run, and starts no new run"),
+  key: z.string().min(1).optional().describe("A key of the start. A second call with the same workflow, key and saved document gives the same run, and starts no new run"),
   wait: z.boolean().optional().describe("True: the answer comes at the end of the run. A lost connection does not stop the run"),
 }) as unknown as z.ZodType<WorkflowRunInput>;
 /** The output schema of `workflows.run`. */

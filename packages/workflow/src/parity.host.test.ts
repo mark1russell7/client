@@ -1,9 +1,10 @@
 /**
  * The parity gate of the workflow builder: a person in the builder and an agent over MCP have the same operations.
  *
- * The gate has two sources that do not know each other:
- * 1. the list of the operations of the builder as data (`builderOperations`), from the table `OPERATIONS` of
- *    `@mark1russell7/workflow` and from `HOST_OPERATIONS`;
+ * The gate has two sources:
+ * 1. the list of the operations of the builder as data (`builderOperations`). The document operations come from the
+ *    table `OPERATIONS` of `@mark1russell7/workflow`. That package has no list of the store and runner operations, so
+ *    `HOST_OPERATIONS` of this package lists them. A new store or runner action of a builder needs an entry there;
  * 2. the procedures that the two modules of the package register.
  *
  * It compares them with each other, and with the answer of a real MCP server to `tools/list`. It fails for an operation

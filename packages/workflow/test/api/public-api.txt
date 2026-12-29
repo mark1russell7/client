@@ -25,7 +25,7 @@ HostRunStart: dist/host-types.d.ts#HostRunStart
 HostRunner: dist/host-types.d.ts#HostRunner
 HostStartRequest: dist/host-types.d.ts#HostStartRequest
 RESERVED_FIELDS: dist/types.d.ts#RESERVED_FIELDS
-RUN_TO_END: dist/host.d.ts#RUN_TO_END
+RUN_TO_END: dist/telemetry.d.ts#RUN_TO_END
 RunView: dist/host-types.d.ts#RunView
 SavedWorkflow: dist/host-types.d.ts#SavedWorkflow
 WORKFLOW_ATTRIBUTES: dist/telemetry.d.ts#WORKFLOW_ATTRIBUTES
@@ -182,6 +182,7 @@ export interface HostStartRequest {
         readonly kind: string;
         readonly id: string;
         readonly caller?: string;
+        readonly data?: unknown;
     };
     readonly inputs?: Readonly<Record<string, unknown>>;
     readonly document?: string;
@@ -325,9 +326,6 @@ export interface WorkspaceInput {
     readonly workspace: string;
 }
 
-### dist/host.d.ts#RUN_TO_END
-export declare const RUN_TO_END = "workflows.run.toEnd";
-
 ### dist/host.d.ts#WORKFLOW_HOST_MODULE_NAME
 export declare const WORKFLOW_HOST_MODULE_NAME = "@procedures/workflow/host";
 
@@ -401,6 +399,9 @@ export interface HostOperationSpec {
 ### dist/operations.d.ts#builderOperations
 export declare function builderOperations(table?: OperationTable): readonly BuilderOperation[];
 
+### dist/telemetry.d.ts#RUN_TO_END
+export declare const RUN_TO_END = "workflows.run.toEnd";
+
 ### dist/telemetry.d.ts#WORKFLOW_ATTRIBUTES
 export declare const WORKFLOW_ATTRIBUTES: {
     readonly method: "rpc.method";
@@ -408,6 +409,7 @@ export declare const WORKFLOW_ATTRIBUTES: {
     readonly outcome: "procedures.workflow.outcome";
     readonly issues: "procedures.workflow.issues";
     readonly choices: "procedures.workflow.choices";
+    readonly runStatus: "procedures.workflow.run.status";
 };
 
 ### dist/telemetry.d.ts#WORKFLOW_DURATION
@@ -423,7 +425,7 @@ export declare const WORKFLOW_FAILURE_EVENT = "procedures.workflow.failure";
 export declare const WORKFLOW_SCOPE = "@procedures/workflow";
 
 ### dist/telemetry.d.ts#WorkflowOutcome
-export type WorkflowOutcome = "ok" | "refused" | "problems" | "unsuccessful" | "error";
+export type WorkflowOutcome = "ok" | "refused" | "problems" | "error";
 
 ### dist/types.d.ts#FIELD_DESCRIPTIONS
 export declare const FIELD_DESCRIPTIONS: Readonly<Record<string, string>>;

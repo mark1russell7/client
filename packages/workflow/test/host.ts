@@ -3,7 +3,8 @@
  *
  * The fake runner has the interface of the runner of `@mark1russell7/workflow-runner`, and it writes the same entries:
  * `start`, a `job-end` for each job and `end`. It calls no procedure. A test holds a job with `hold` and lets it go with
- * `release`, so no test waits for a time.
+ * `release`, so no test waits for a time. As the real runner, it refuses a call from a workspace with no grant and a
+ * document of a different workspace. Its only grant is the grant of a workspace on itself.
  */
 
 import { createHash } from "node:crypto";
@@ -88,8 +89,10 @@ export function testRunner({ fails }: { readonly fails?: string } = {}): TestRun
         written.set(run, entries);
         const { doc, owner, trigger, document, inputs = {} } = request;
         entries.push({ type: "start", run, doc, owner, trigger, inputs, time: Date.now(), ...(document === undefined ? {} : { document }) } satisfies TestEntry & HostRunStart);
-        let status = "succeeded";
-        for (const job of jobsOf(doc)) {
+        const home = (doc as { value: { workspace?: unknown } }).value.workspace;
+        const refusal = trigger.kind === "call" && trigger.caller !== owner ? `The caller ${String(trigger.caller)} cannot start a workflow of ${owner}.` : home !== owner ? "The document has a different workspace." : undefined;
+        let status = refusal === undefined ? "succeeded" : "refused";
+        for (const job of refusal === undefined ? jobsOf(doc) : []) {
           await tracer.startActiveSpan(`workflow.job ${job}`, async (own) => {
             await gates.get(job)?.promise;
             if (job === fails) status = "failed";
@@ -98,8 +101,8 @@ export function testRunner({ fails }: { readonly fails?: string } = {}): TestRun
           });
           if (status === "failed") break;
         }
-        const why = status === "failed" ? `The job ${String(fails)} failed.` : "";
-        entries.push({ type: "end", status, why, time: Date.now(), ...(status === "failed" ? {} : { outputs: { given: inputs } }) } satisfies TestEntry & HostRunEnd);
+        const why = refusal ?? (status === "failed" ? `The job ${String(fails)} failed.` : "");
+        entries.push({ type: "end", status, why, time: Date.now(), ...(status === "succeeded" ? { outputs: { given: inputs } } : {}) } satisfies TestEntry & HostRunEnd);
         if (status === "failed") span.setStatus({ code: SpanStatusCode.ERROR });
         span.end();
         return { run, status, why, entries };

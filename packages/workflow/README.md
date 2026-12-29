@@ -40,6 +40,8 @@ A parity gate (`src/parity.host.test.ts`) compares the list with the procedures 
 - a procedure with no operation
 - a tool with a different input schema than its procedure
 
+The list of the store and runner operations is `HOST_OPERATIONS` of this package. A new action of a builder on its store or its runner needs an entry there.
+
 ## Procedures of a document
 
 Each procedure `workflow.*` is pure. It takes a document, and it stores nothing.
@@ -120,8 +122,9 @@ const registry = createRegistry(workflowModule, host);
 | `now` | `Date.now` | The clock of the saves. |
 
 - **Refusal:** a caller with no right gets `{ ok: false, code: "forbidden", why }`. This is an answer, not an error. The other codes are `not-found` and `invalid`.
+- **Trigger:** the runner gets a trigger of the kind `call` with the workspace as its caller. The field `data.caller` has the id of the principal. The grant port of the runner decides about the workspace.
 - **Lost connection:** a run belongs to the runner, not to the connection of its caller. The run goes on, and each caller with the read right reads its state.
-- **Second call:** a call with the same `key` gives the same run while the saved document does not change. An edit of the document between two calls gives a new run.
+- **Second call:** a call with the same workflow and the same `key` gives the same run while the saved document does not change. An edit of the document between two calls gives a new run.
 - **Stop of the host:** the procedures do not continue a run that stopped with its host. Start `recover` of the runner for that.
 
 ## The catalog
@@ -140,9 +143,9 @@ A table cannot have an operation `create`, `outputChoices` or `check`, and an op
 
 Each call has a span with the name of the procedure, in the scope `@procedures/workflow`. The histogram `procedures.workflow.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. A failure also emits one log record in the trace.
 
-A run that a call starts has one more span, `workflows.run.toEnd`, from its start to its end. It is in the trace of the call.
+A run that a call starts has one more span, `workflows.run.toEnd`, from its start to its end. It is in the trace of the call, and `procedures.workflow.run.status` has the status of the end. The histogram has no point for it.
 
-The attribute `procedures.workflow.outcome` is `ok`, `refused`, `problems`, `unsuccessful` or `error`. A run that ends with a status other than `succeeded` is `unsuccessful`. No span, point or log record holds a value of the document.
+The attribute `procedures.workflow.outcome` is `ok`, `refused`, `problems` or `error`. No span, point or log record holds a value of the document.
 
 ## Speed gate and capacity laws
 

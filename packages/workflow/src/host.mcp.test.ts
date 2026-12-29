@@ -12,8 +12,8 @@ import { startFaultProxy } from "@mark1russell7/rigor-proxy";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { connect, hostModules, memoryStores, startServer, testRunner, type Answer, type TestClient } from "../test/host.js";
 import { stepsAt } from "../test/fixtures.js";
-import { RUN_TO_END } from "./host.js";
 import type { RunView } from "./host-types.js";
+import { RUN_TO_END } from "./telemetry.js";
 
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
 const CALLER_SPAN = "b7ad6b7169203331";

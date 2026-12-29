@@ -8,9 +8,10 @@ import { applyOperation } from "@mark1russell7/workflow";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { CATALOG, DOC } from "../test/fixtures.js";
 import { endOf, hostModules, memoryStores, testRunner, type Answer, type TestEntry } from "../test/host.js";
-import { createWorkflowHostModule, RUN_TO_END, type WorkflowServiceOptions } from "./host.js";
+import { createWorkflowHostModule, type WorkflowServiceOptions } from "./host.js";
 import type { RunView } from "./host-types.js";
-import { WORKFLOW_ATTRIBUTES, WORKFLOW_FAILURE_EVENT, WORKFLOW_SCOPE } from "./telemetry.js";
+import { HOST_OPERATIONS } from "./operations.js";
+import { RUN_TO_END, WORKFLOW_ATTRIBUTES, WORKFLOW_DURATION, WORKFLOW_FAILURE_EVENT, WORKFLOW_SCOPE } from "./telemetry.js";
 
 /** A value that must not go into the telemetry. */
 const SECRET = "secret-51c0de";
@@ -130,6 +131,43 @@ describe("the runner operations", () => {
     expect(runner.starts()).toBe(2);
   });
 
+  it("gives two workflows with equal documents and one key two runs", async () => {
+    const { runner, call } = hostOf();
+    for (const workflow of ["nightly", "nightly-copy"]) await call("save", { workspace: "team", workflow, doc: DOC });
+    const runs = [];
+    for (const workflow of ["nightly", "nightly-copy"]) runs.push(runOf(await call("run", { workspace: "team", workflow, key: "k", wait: true })));
+    expect(runs.map(({ workflow }) => workflow)).toEqual(["nightly", "nightly-copy"]);
+    expect(runner.starts()).toBe(2);
+  });
+
+  it("names the workspace as the caller of the run, and the principal in the data", async () => {
+    const { runner, call } = hostOf();
+    await call("save", { ...at, doc: DOC });
+    const { run, status } = runOf(await call("run", { ...at, key: "k", wait: true }));
+    expect(status).toBe("succeeded");
+    const [start] = await runner.records.read(run);
+    expect(start?.["trigger"]).toEqual({ kind: "call", id: "nightly/k", caller: "team", data: { caller: "writer" } });
+  });
+
+  it("waits for the end of a run that a different process does", async () => {
+    const store = memoryStores();
+    const runner = testRunner();
+    const [one, two] = [hostOf({ store }, runner), hostOf({ store }, runner)];
+    await one.call("save", { ...at, doc: DOC });
+    runner.hold("test");
+    const { run } = runOf(await one.call("run", { ...at, key: "k" }));
+    let answered = false;
+    const waiting = two.call("run", { ...at, key: "k", wait: true }).finally(() => {
+      answered = true;
+    });
+    // The second host read the record and did not answer: the run has no end
+    await two.call("readRun", { workspace: "team", run });
+    expect(answered).toBe(false);
+    runner.release("test");
+    expect(runOf(await waiting)).toMatchObject({ run, status: "succeeded" });
+    expect(runner.starts()).toBe(1);
+  });
+
   it("hides a run of a different workspace", async () => {
     const { call } = hostOf();
     await call("save", { ...at, doc: DOC });
@@ -143,7 +181,9 @@ describe("the runner operations", () => {
     const run = runOf(await call("run", { ...at, wait: true }));
     expect(run).toMatchObject({ status: "failed", why: "The job main failed." });
     expect(run).not.toHaveProperty("outputs");
-    expect(await outcomes()).toEqual(expect.arrayContaining([[RUN_TO_END, "unsuccessful"], ["workflows.run", "ok"]]));
+    expect(await outcomes()).toEqual(expect.arrayContaining([["workflows.run", "ok"]]));
+    const span = (await capture.spans()).find(({ name }) => name === RUN_TO_END);
+    expect(span?.attributes[WORKFLOW_ATTRIBUTES.runStatus]).toBe("failed");
     expect(await capture.logRecords()).toEqual([]);
   });
 
@@ -221,7 +261,9 @@ describe("the runner operations", () => {
   it("reads a run that started with no saved workflow", async () => {
     const runner = testRunner();
     const { call } = hostOf({}, runner);
-    const { run } = await runner.start({ doc: DOC, owner: "team", trigger: { kind: "schedule", id: "1" } });
+    const placed = applyOperation(DOC, { op: "setWorkspace", workspace: "team" });
+    if (!placed.ok) throw new Error(placed.why);
+    const { run } = await runner.start({ doc: placed.doc, owner: "team", trigger: { kind: "schedule", id: "1" } });
     const view = runOf(await call("readRun", { workspace: "team", run }));
     expect(view).toMatchObject({ run, status: "succeeded" });
     expect(view).not.toHaveProperty("workflow");
@@ -235,11 +277,25 @@ describe("the runner operations", () => {
     expect(Date.parse(saved.workflow.updated)).toBeGreaterThanOrEqual(before);
     const { run } = runOf((await outputValue(await invokePath(["workflows", "run"], { ...at, wait: true }, { registry }))) as Answer);
     const [start] = await runner.records.read(run);
-    expect(start?.["trigger"]).not.toHaveProperty("caller");
+    expect(start?.["trigger"]).not.toHaveProperty("data");
   });
 });
 
 describe("the telemetry of the host operations", () => {
+  it("gives one duration point for each procedure, and none for the time of a run", async () => {
+    const { call } = hostOf();
+    await call("save", { ...at, doc: DOC });
+    const { run } = runOf(await call("run", { ...at, wait: true }));
+    await call("list", { workspace: "team" });
+    await call("read", at);
+    await call("readRun", { workspace: "team", run });
+    await call("remove", at);
+    await call("remove", at);
+    const points = (await capture.metricPoints()).filter(({ name }) => name === WORKFLOW_DURATION);
+    const counts = points.map(({ attributes, value }) => [attributes[WORKFLOW_ATTRIBUTES.method], attributes[WORKFLOW_ATTRIBUTES.outcome], (value as { count: number }).count].join(" "));
+    expect(counts.sort()).toEqual([...Object.keys(HOST_OPERATIONS).map((id) => `workflows.${id} ok 1`), "workflows.remove refused 1"].sort());
+  });
+
   it("puts no value of a document, an input or an output into the telemetry", async () => {
     const { call } = hostOf();
     const named = applyOperation(DOC, { op: "setName", name: SECRET });

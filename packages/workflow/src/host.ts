@@ -16,7 +16,7 @@ import { createProcedure, defineModule, type AnyProcedure, type Effects, type Pr
 import { applyOperation, checkWorkflow, proceduresOfCatalog, type Catalog } from "@mark1russell7/workflow";
 import { catalogOfCall, type WorkflowHostOptions } from "./module.js";
 import { HOST_OPERATIONS, type HostOperationId } from "./operations.js";
-import { observed, type CallReport } from "./telemetry.js";
+import { observed, observedRun, type CallReport } from "./telemetry.js";
 import {
   WorkflowListInputSchema,
   WorkflowListOutputSchema,
@@ -60,17 +60,15 @@ import {
 /** The name of the module of the host operations. */
 export const WORKFLOW_HOST_MODULE_NAME = "@procedures/workflow/host";
 
-/** The name of the span and of the duration points of a whole run, from its start to its end. */
-export const RUN_TO_END = "workflows.run.toEnd";
-
 /** The trigger kind of a run that a call starts. */
 const CALL_TRIGGER = "call";
 
 /** The code of the issue of `checkWorkflow` for a value that is not a workflow. */
 const FORM_ISSUE = "workflow-form";
 
-/** The time between two reads of the record while a call waits for the first entry, in milliseconds. */
-const FIRST_ENTRY_POLL_MS = 10;
+/** The first and the longest time between two reads of the record while a call waits, in milliseconds. */
+const FIRST_PAUSE_MS = 10;
+const LONGEST_PAUSE_MS = 1000;
 
 /** The ports and the settings of a host. */
 export interface WorkflowServiceOptions<Entry extends HostRunEntry = HostRunEntry> extends Pick<WorkflowHostOptions, "catalog" | "check"> {
@@ -163,7 +161,7 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
    * does not stop it. No caller waits for a run in the background, so its span and its failure record tell its fate.
    */
   function launch(id: string, request: HostStartRequest): Promise<HostRunResult> {
-    const run = observed(RUN_TO_END, () => runner.start(request), ({ status }) => ({ outcome: status === "succeeded" ? "ok" : "unsuccessful" }));
+    const run = observedRun(() => runner.start(request));
     live.set(id, run);
     const forget = (): void => void live.delete(id);
     run.then(forget, forget);
@@ -174,11 +172,20 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
     const { workspace } = input;
     const saved = await find(workspace, input.workflow);
     if (saved === undefined) return noWorkflow(input.workflow, workspace);
+    const { id: workflow, doc } = saved;
+    const key = input.key ?? PLATFORM.crypto.randomUUID();
     const request: HostStartRequest = {
-      doc: saved.doc,
+      doc,
       owner: workspace,
-      document: saved.id,
-      trigger: { kind: CALL_TRIGGER, id: input.key ?? PLATFORM.crypto.randomUUID(), ...(ctx?.principal === undefined ? {} : { caller: ctx.principal.id }) },
+      document: workflow,
+      trigger: {
+        kind: CALL_TRIGGER,
+        // The id has the workflow too, so two workflows with equal documents and one key have two runs
+        id: `${encodeURIComponent(workflow)}/${key}`,
+        // For the runner, the caller is a workspace. The host gave the principal its right on this workspace before
+        caller: workspace,
+        ...(ctx?.principal === undefined ? {} : { data: { caller: ctx.principal.id } }),
+      },
       ...(input.inputs === undefined ? {} : { inputs: input.inputs }),
     };
     const id = runner.runIdOf(request);
@@ -186,17 +193,21 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
     const known = await state();
     // A key that already has a run gives that run. To continue a run that stopped with its host is work of the host
     const run = live.get(id) ?? (known === undefined ? launch(id, request) : undefined);
-    // A caller that goes away ends only the wait
-    if (input.wait === true) await Promise.race([run, abortOf(ctx?.signal)]);
+    const over = run?.then(() => "over" as const);
+    // An error of the runner during the wait is the error of this call. After the answer, only the failure record tells it
+    over?.catch(() => undefined);
+    const left = abortOf(ctx?.signal).then(() => "left" as const);
     let ended = false;
-    let view = await state();
-    while (view === undefined && !ended) {
-      // An error of the runner before the first entry is the error of this call. After it, the failure record tells it
-      ended = await Promise.race([Promise.resolve(run).then(() => true), pause(FIRST_ENTRY_POLL_MS).then(() => false)]);
-      view = await state();
+    let gone = false;
+    // A run of a different process has no promise here, so the wait reads the record until it has its end
+    for (let ms = FIRST_PAUSE_MS; ; ms = Math.min(2 * ms, LONGEST_PAUSE_MS)) {
+      const view = await state();
+      if (view !== undefined && (input.wait !== true || view.ended !== undefined || ended || gone)) return { ok: true, run: view };
+      if (ended) throw Object.assign(new Error(`The run ${id} has no record.`), { code: "RUN_NOT_RECORDED" });
+      const next: "over" | "left" | void = await Promise.race<"over" | "left" | void>([pause(ms), ...(over === undefined ? [] : [over]), ...(gone ? [] : [left])]);
+      ended = next === "over";
+      gone ||= next === "left";
     }
-    if (view === undefined) throw Object.assign(new Error(`The run ${id} has no record.`), { code: "RUN_NOT_RECORDED" });
-    return { ok: true, run: view };
   }
 
   /** This function gives the metadata of a procedure from its entry in `HOST_OPERATIONS`. */
