@@ -3,13 +3,14 @@
  * clock. The last test opens real queries over HTTP, and it checks only that each write has a delay.
  */
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { gateRecordOutcome } from "@mark1russell7/rigor-bench";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
-import { LIVE_STRATEGIES, type LiveStrategyName } from "../src/contract/live/reader.js";
+import type { LiveMessage } from "../src/contract/live/format.js";
+import { LIVE_STRATEGIES, type LiveStrategy, type LiveStrategyName } from "../src/contract/live/reader.js";
 import { memoryLiveSource } from "../src/contract/live/source.js";
 import { CASES, GATE_RUNG, parseCase, rateOf, RUNGS, writesFor, writesOf, type CaseKind } from "./live-cases.js";
-import { machineMs, openQueries, registryOf, serve } from "./live-rig.js";
+import { machineMs, openQueries, registryOf, serve, slowed } from "./live-rig.js";
 import { delayRecordCases, delayVerdict, LAWS, LIMIT_MS, liveLaw, type ChildValues, type LiveJob } from "./live-speed.js";
 import { runGate } from "./run-gate.js";
 import { lawLines, MIN_JOBS, rungValues } from "./runs.js";
@@ -77,6 +78,7 @@ describe("the gate record of the delay gate", () => {
 
   it.each([
     ["a pass", gateRun(() => delays(100)), "pass", 0],
+    ["a block", gateRun((strategy) => delays(5, strategy === "long-poll" ? 2 : 0)), "block", 1],
     ["a no read", others, "no read", 1],
   ])("is written by the command for %s", (_name, jobs, outcome, status) => {
     expect(runGate("bench/live-gate.ts", "live-query-delay", jobs, "--kind", "gate")).toMatchObject({ status, record: { outcome, enforced: true } });
@@ -130,6 +132,30 @@ describe("the cases", () => {
 describe("the rig", () => {
   const ends: (() => void)[] = [];
   afterAll(() => ends.forEach((end) => end()));
+
+  it("makes each message of the flip test late by the same time, also when the next message comes before the end of the delay", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const every: LiveStrategy = {
+      name: "every 800 ms",
+      async *open(since = 0) {
+        for (let n = 1; n <= 40; n++) {
+          await new Promise((resolve) => setTimeout(resolve, 800));
+          yield { type: "caught-up", since: since + n } as unknown as LiveMessage;
+        }
+        throw new Error("the end of the network");
+      },
+    };
+    const delaysMs: number[] = [];
+    const start = Date.now();
+    const read = async (): Promise<void> => {
+      for await (const _ of slowed(every, 1_200).open(0, new AbortController().signal)) delaysMs.push(Date.now() - start - 800 * (delaysMs.length + 1));
+    };
+    const end = expect(read()).rejects.toThrow("the end of the network");
+    await vi.runAllTimersAsync();
+    await end;
+    expect(delaysMs).toEqual(Array.from({ length: 40 }, () => 1_200));
+  });
 
   it("gives the delay of each write, and no delay for a write that a query did not get", async () => {
     const source = memoryLiveSource();

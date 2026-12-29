@@ -5,6 +5,10 @@
  *
  * A mutant outside a function starts each of the 4,071 tests of the datastore, and such mutants took 87 % of the planned
  * time. Thus the datastore has `ignoreStatic`, as `@procedures/client` has.
+ * The sink has it too: 2,378 of its 3,000 mutants are outside functions, and the plan with them passes the target time.
+ * The gates of `sink` (87) and `optional-read` (97) come from a run on one computer on 2026-12-29, not from a nightly run. The
+ * scores were 90.13 and 100. `optional-read` has 4 mutants, so one survivor gives 75. Without the tests of that day, the
+ * scores were 83.93 and 50, and both gates failed. Compare the two gates with the first nightly run.
  *
  * The job stops a part after 110 minutes. The nightly run of 2026-12-25 stopped five parts of the datastore. From the share
  * that they ended, they need 106 to 366 minutes. Thus `cuts` divides four of them by the cost maps of `mutation-costs.json`,

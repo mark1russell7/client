@@ -124,6 +124,10 @@ describe("@procedures/optional-read", () => {
     expect(await call("decodeError", { path: ["id"], expected: "text", value: 7 })).toEqual(asJson(home.decodeError(["id"], "text", 7)));
   });
 
+  it("has the name of its package, so an error of the module names it", () => {
+    expect(optionalReadModule.name).toBe("@procedures/optional-read");
+  });
+
   it("has no function with no procedure", () => {
     expect(optionalReadManifest.exempt).toEqual([]);
   });

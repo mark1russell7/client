@@ -11,6 +11,7 @@ import express from "express";
 import { liveSince } from "../src/contract/live/apply.js";
 import { liveQueryProcedures } from "../src/contract/live/procedures.js";
 import { longPollStrategy, pollStrategy, readLiveQuery, streamStrategy, type LiveStrategy, type LiveStrategyName } from "../src/contract/live/reader.js";
+import type { LiveMessage } from "../src/contract/live/format.js";
 import type { LiveSource } from "../src/contract/live/source.js";
 import { POLL_MS } from "./live-cases.js";
 
@@ -63,14 +64,34 @@ function strategyOf(name: LiveStrategyName, target: Target): LiveStrategy {
   return streamStrategy(client, PATH, "http-stream");
 }
 
-/** This function makes each message of a strategy later by `ms`. It is the flip test of the gate. */
-function slowed(strategy: LiveStrategy, ms: number): LiveStrategy {
+/** One message that is late, and the message after it. */
+interface Late {
+  readonly result: IteratorResult<LiveMessage>;
+  readonly next?: Promise<Late>;
+}
+
+/**
+ * This function makes each message of a strategy later by `ms`. It is the flip test of the gate. The delays of two messages
+ * run at the same time, as on a slow network. One delay after the other adds up when a write comes before the end of the
+ * last delay, and then the last writes do not get to a query in the time of the run.
+ */
+export function slowed(strategy: LiveStrategy, ms: number): LiveStrategy {
   return {
     name: strategy.name,
-    async *open(since, signal) {
-      for await (const message of strategy.open(since, signal)) {
+    async *open(...from) {
+      const messages = strategy.open(...from)[Symbol.asyncIterator]();
+      const read = async (): Promise<Late> => {
+        const result = await messages.next();
+        const next = result.done === true ? undefined : read();
+        // The reader gets the error of the next message when it asks for that message
+        next?.catch(() => undefined);
         await new Promise((resolve) => setTimeout(resolve, ms));
-        yield message;
+        return next === undefined ? { result } : { result, next };
+      };
+      for (let late: Promise<Late> | undefined = read(); late !== undefined; ) {
+        const { result, next }: Late = await late;
+        if (result.done !== true) yield result.value;
+        late = next;
       }
     },
   };
