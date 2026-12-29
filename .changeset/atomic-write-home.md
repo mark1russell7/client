@@ -6,6 +6,9 @@
 "@procedures/s3": patch
 "@procedures/browser": patch
 "@procedures/sqlite": patch
+"@procedures/node": patch
+"@procedures/server": patch
+"@procedures/snapshot": patch
 ---
 
 The atomic write of a file has one home, the entry `./atomic` of `@mark1russell7/files`.
