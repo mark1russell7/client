@@ -111,7 +111,7 @@ A view that became slow is normal again only after a run of at most 500 ms. So a
 - **On a real MongoDB, as a count.** `materializer.test.ts` counts the slow runs that end before the normal pass. The limit is 2 of 5 known slow views, 17 of 24 short views, and 1 of 5 new slow views. These limits come from the order of the passes, and not from CI runs. The same test runs the form without the rule, which must break the limit.
 - **On a real MongoDB, as a time.** There is no limit yet. It needs five CI runs of the suite `slow`, with the parent of commit `20898a908` as the base. That base has one queue.
 
-Each of the five runs uses `runs` 5, `rounds` 1 and `cap_seconds` 240. The default cap of 90 s is too short for the start of `slow-100`: the start runs 100 slow views one at a time, for 1.2 s each. One round of all cases is approximately 25 minutes by this arithmetic, and a job has 60 minutes.
+Each of the five runs uses `runs` 5, `rounds` 1 and `cap_seconds` 240. The start of `slow-100` runs 100 slow views one at a time, for 1.2 s each. So the default cap of 90 s is too short. One round of all cases is approximately 25 minutes by this arithmetic, and a job has 60 minutes.
 
 `slow-limits-freeze.ts` makes the file `slow-limits.json` from the five reports. The limit of a case is the mean of the runs plus 3 standard deviations. The script refuses fewer than five runs. It also refuses a limit that the base does not break in each run. After the freeze, `slow-report.ts` fails a run that is beyond a limit.
 
