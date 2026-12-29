@@ -24,3 +24,9 @@ export const SCRIPT_ESBUILD: ESBuildOptions = { supported: { "class-field": true
 export const WORKER_ROLLUP: NonNullable<NonNullable<UserConfig["worker"]>["rollupOptions"]> = {
   treeshake: { propertyReadSideEffects: false },
 };
+
+/**
+ * The format of the workers. Each one is a module, so a dynamic `import()` in it stays a script of its
+ * own that loads at the first use. The default format has one script with all the code.
+ */
+export const WORKER_FORMAT = "es";

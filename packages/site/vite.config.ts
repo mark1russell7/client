@@ -7,7 +7,7 @@ import { normalizeBase } from "./src/lib/base";
 import { moduleSizePlugin } from "./src/build-time/module-size-plugin";
 import { startChunksPlugin } from "./src/build-time/start-chunks-plugin";
 import { STATIC_SITE } from "./src/build-time/static-routes";
-import { SCRIPT_ESBUILD, WORKER_ROLLUP } from "./src/build-time/worker-build";
+import { SCRIPT_ESBUILD, WORKER_FORMAT, WORKER_ROLLUP } from "./src/build-time/worker-build";
 
 // GitHub Pages serves the site at /client/. SITE_BASE sets another base, for example "/" for a local preview.
 const config: UserConfig = {
@@ -21,6 +21,7 @@ const config: UserConfig = {
   plugins: [react(), fontPreloadPlugin({ name: "client-site:font-preload", order: "bundle" }), startChunksPlugin(), staticSitePlugin(STATIC_SITE)],
   // The Web Workers: the build logs the bytes of each folder of each worker (roadmap O95).
   worker: {
+    format: WORKER_FORMAT,
     plugins: () => [moduleSizePlugin()],
     rollupOptions: WORKER_ROLLUP,
   },
