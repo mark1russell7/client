@@ -3,8 +3,8 @@
  *
  * `node --expose-gc --no-opt --no-maglev --no-sparkplug --import tsx bench/chain-step-heap-arm.ts [--src <folder>] [--calls <n>]`
  *
- * It runs `client.chain` as a host does: with an SDK of OpenTelemetry, the tracing interceptor, a signal and the scope of
- * a request. The two chains have the same warm-up. `--src` names the folder `src` of another tree. The line of the
+ * It runs `client.chain` as a host does: with an SDK of OpenTelemetry, the tracing interceptor, the metrics interceptor, a
+ * signal and the scope of a request. The two chains have the same warm-up. `--src` names the folder `src` of another tree. The line of the
  * result starts with `chain-step-heap`.
  *
  * The number is for a comparison of two trees. The compiled code of a host allocates less: `scripts/server-request.ts`
@@ -33,13 +33,14 @@ const root = pathToFileURL(`${resolve(values.src)}/`).href;
 const { allCoreProcedures } = (await import(new URL("procedures/core/index.js", root).href)) as typeof import("../src/procedures/core/index.js");
 const { ProcedureRegistry } = (await import(new URL("procedures/registry.js", root).href)) as typeof import("../src/procedures/registry.js");
 const { invokePath, outputValue } = (await import(new URL("procedures/invoke.js", root).href)) as typeof import("../src/procedures/invoke.js");
-const { tracingInterceptor } = (await import(new URL("procedures/interceptors.js", root).href)) as typeof import("../src/procedures/interceptors.js");
+const { metricsInterceptor, tracingInterceptor } = (await import(new URL("procedures/interceptors.js", root).href)) as typeof import("../src/procedures/interceptors.js");
 
 captureTelemetry().register();
 const registry = new ProcedureRegistry();
 for (const procedure of allCoreProcedures) registry.register(procedure);
 const service = rootScope({ name: "bench", trace: undefined, identity: { id: "bench", via: "token" } });
-const interceptors = [tracingInterceptor({ onSpan: () => undefined })];
+// The two interceptors that each host has, in their order
+const interceptors = [tracingInterceptor({ onSpan: () => undefined }), metricsInterceptor().interceptor];
 const add = (a: unknown, b: unknown) => ({ $proc: ["client", "add"], input: { a, b } });
 const path = ["client", "chain"];
 

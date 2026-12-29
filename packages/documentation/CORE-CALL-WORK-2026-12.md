@@ -84,11 +84,11 @@ This part measures the bytes on a real host, with the heap mode of `scripts/serv
 - **The spans and the call.** The metrics interceptor made a hidden span for each call. With the repair, it makes none. An asynchronous function that only passes a promise on keeps a frame on the heap, so a nested call has fewer of these layers.
 - **The context.** A step copied the map of the OpenTelemetry context three times. With the repair, a step adds a link to the context below it.
 
-The excess of a call of `chain-200` was 6,782,791 bytes before. After the repair, ten runs gave 3,925,639 to 3,975,687 bytes, with a median of 3,963,320 bytes. The limit is 4,000,000 bytes, so the margin is small.
+The excess of a call of `chain-200` was 6,782,791 bytes before. After the repair, ten runs gave 3,925,639 to 3,975,687 bytes, with a median of 3,963,320 bytes. The limit is 4,000,000 bytes, so the margin is small. A run of `server-request.yml` on a CI runner is still necessary.
 
 The largest rest is in other packages: the spans of the OpenTelemetry SDK, the effect records of coeval, and the scopes of `@mark1russell7/service`.
 
-`nested-call-cost.test.ts` holds the bytes of a step in a new process, with the optimizing compilers off. Its numbers are higher than the numbers of a host. Ten runs on that computer gave 29,767 to 29,904 bytes a step. Ten runs in CI gave 29,796 to 29,940 bytes. The limit is 31,300 bytes. Without the shared plan, a step has 34,279 bytes or more.
+`nested-call-cost.test.ts` holds the bytes of a step in a new process, with the optimizing compilers off. Its numbers are higher than the numbers of a host. Ten runs on that computer gave 30,517 to 30,666 bytes a step. The limit is 32,200 bytes. Without the shared plan, a step has 35,028 bytes or more.
 
 ## The causes that stay
 
