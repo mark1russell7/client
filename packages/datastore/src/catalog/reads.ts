@@ -105,13 +105,13 @@ export function* queryReads(query: Readonly<Record<string, unknown>>, path: Path
   for (const [set, at] of itemsOf(query["sets"], [...path, "sets"])) if (isRecord(set) && isRecord(set["query"])) yield* queryReads(set["query"], [...at, "query"]);
 }
 
-/** This function gives the path of each query in a filter. Only `$in` and `$nin` can have one, also below `$not`. */
-function* filterQueries(filter: unknown, path: Path): Generator<Path> {
-  if (Array.isArray(filter)) for (const [item, at] of itemsOf(filter, path)) yield* filterQueries(item, at);
-  else if (isRecord(filter)) {
-    for (const [key, value] of Object.entries(filter)) {
-      if ((key === "$in" || key === "$nin") && isRecord(value)) yield [...path, key];
-      else yield* filterQueries(value, [...path, key]);
+/** This function gives the path of each query in a part of a query, at each depth. A name `query` of a computed column has no `from`. */
+function* innerQueries(part: unknown, path: Path): Generator<Path> {
+  if (Array.isArray(part)) for (const [item, at] of itemsOf(part, path)) yield* innerQueries(item, at);
+  else if (isRecord(part)) {
+    for (const [key, value] of Object.entries(part)) {
+      if (key === "query" && isRecord(value) && isRecord(value["from"])) yield [...path, key];
+      else yield* innerQueries(value, [...path, key]);
     }
   }
 }
@@ -121,14 +121,13 @@ function* filterQueries(filter: unknown, path: Path): Generator<Path> {
  * language, or it is a query in a different place than `sets`. The reads of a query with such a part are not complete.
  */
 export function* unreadParts(query: Readonly<Record<string, unknown>>, path: Path = []): Generator<Path> {
-  // A mark that is off is not a part.
-  for (const [part, value] of Object.entries(query)) if (value !== undefined && value !== false && !KNOWN_PARTS.has(part)) yield [...path, part];
-  for (const [table, at] of [[query["from"], [...path, "from"]] as const, ...itemsOf(query["joins"], [...path, "joins"])]) {
-    if (isRecord(table) && table["query"] !== undefined) yield [...at, "query"];
+  for (const [part, value] of Object.entries(query)) {
+    if (part === "sets") {
+      for (const [set, at] of itemsOf(value, [...path, part])) if (isRecord(set) && isRecord(set["query"])) yield* unreadParts(set["query"], [...at, "query"]);
+    } else if (KNOWN_PARTS.has(part)) yield* innerQueries(value, [...path, part]);
+    // A mark that is off is not a part.
+    else if (value !== undefined && value !== false) yield [...path, part];
   }
-  yield* filterQueries(query["where"], [...path, "where"]);
-  if (isRecord(query["group"])) yield* filterQueries(query["group"]["having"], [...path, "group", "having"]);
-  for (const [set, at] of itemsOf(query["sets"], [...path, "sets"])) if (isRecord(set) && isRecord(set["query"])) yield* unreadParts(set["query"], [...at, "query"]);
 }
 
 /** This function gives each column that a program reads, in the order of the document. It uses a stack, so a program of each depth has an answer. */

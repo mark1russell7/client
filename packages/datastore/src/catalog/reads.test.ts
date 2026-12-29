@@ -94,11 +94,23 @@ describe("unreadParts", () => {
   it.each([
     ["a new part", { with: [{ as: "w", query: inner }], unwind: [] }, ["with", "unwind"]],
     ["a query in the place of a table", { from: { table: "p", query: inner }, joins: [{ table: "T1" }, { table: "q", query: inner }] }, ["from/query", "joins/1/query"]],
-    ["a query in a filter", { where: { $or: [{ "a.C1": { $in: { query: inner } } }], "a.C2": { $not: { $nin: { query: inner } } } } }, ["where/$or/0/a.C1/$in", "where/a.C2/$not/$nin"]],
-    ["a query in a filter of a group", { group: { having: { "a.C1": { $in: { query: inner } } } } }, ["group/having/a.C1/$in"]],
+    ["a query in a filter", { where: { $or: [{ "a.C1": { $in: { query: inner } } }], "a.C2": { $not: { $nin: { query: inner } } } } }, ["where/$or/0/a.C1/$in/query", "where/a.C2/$not/$nin/query"]],
+    ["a query in a filter of a group", { group: { having: { "a.C1": { $in: { query: inner } } } } }, ["group/having/a.C1/$in/query"]],
+    ["a query in a part of a newer version of the language", { compute: [{ as: "x", value: { op: "any", args: [{ query: inner }] } }] }, ["compute/0/value/args/0/query"]],
     ["a new part in a set", { sets: [null, { op: "union", query: { windows: [{}] } }] }, ["sets/1/query/windows"]],
   ])("gives the path of %s", (_what, query, paths) => {
     expect(Array.from(unreadParts(query), (path) => path.join("/"))).toEqual(paths);
+  });
+
+  it("does not take a computed column with the name `query` for a query", () => {
+    expect([...unreadParts({ compute: [{ as: "query", value: { column: "a.C1" } }], where: { query: { $gt: 1 } } })]).toEqual([]);
+  });
+
+  // When this test fails, coeval reads more parts. Then remove these parts from the refusal of C9.
+  it("names the parts whose ids coeval does not read either", () => {
+    const parts = { with: [{ as: "w", query: inner }], windows: [{ as: "n", fn: "sum", column: "a.C1" }], joins: [{ query: inner }], where: { total: { $in: { query: inner } } } };
+    expect(Array.from(unreadParts(parts), ([part]) => part)).toEqual(["with", "windows", "joins", "where"]);
+    expect(readsOfQuery(parts)).toEqual([]);
   });
 
   it("gives no part and no error for a wrong form", () => {

@@ -88,7 +88,7 @@ const UNREAD: Readonly<Record<string, readonly [parts: object, path: string]>> =
   "a window": [{ windows: [{ as: "n", fn: "rank", order: [{ column: "people.age" }] }] }, "/windows"],
   "a named query": [{ with: [{ as: "all", query: NAMES }] }, "/with"],
   "a query in the place of the first table": [{ from: { table: "all", query: NAMES }, select: [{ column: "all.name" }] }, "/from/query"],
-  "a query in a filter": [{ where: { "people.name": { $in: { query: NAMES } } } }, "/where/tbl-people0000.col-peopname00/$in"],
+  "a query in a filter": [{ where: { "people.name": { $in: { query: NAMES } } } }, "/where/tbl-people0000.col-peopname00/$in/query"],
 };
 
 /** The three renames of the contract: a table, a column, and the end of a link. */
