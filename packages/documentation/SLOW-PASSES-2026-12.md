@@ -60,7 +60,7 @@ The known slow views and the many short views have the numbers of "Both". Each n
 
 ## The results on the virtual clock
 
-The script is `packages/client-mongo/bench/slow-clock-report.ts`. The times are in milliseconds. "Slow end" is the time until the passes of all slow partitions end. With 0 slow partitions and with 1, each form gives 120 ms for each kind of view.
+The script is `packages/client-mongo/bench/slow-clock-report.ts`. The times are in milliseconds. "Slow end" is the time until the passes of all slow partitions end. With 0 slow partitions and with 1, each form gives a worst time of 120 ms for each kind of view.
 
 | Views | Slow | Form | p50 | p95 | p99 | Worst | Slow end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -80,28 +80,36 @@ The script is `packages/client-mongo/bench/slow-clock-report.ts`. The times are 
 | Many short | 100 | Slow places | 17370 | 26145 | 26925 | 27120 | 36100 |
 | Many short | 100 | Give back | 4580 | 5421 | 5489 | 5520 | 28920 |
 | Many short | 100 | Both | 120 | 4545 | 5325 | 5520 | 55900 |
-| New slow | 32 | Each form | 120 | 4145 | 4925 | 5120 | 5100 |
-| New slow | 100 | Each form | 5370 | 14145 | 14925 | 15120 | 20100 |
+| New slow | 32 | Each other form | 120 | 4145 | 4925 | 5120 | 5100 |
+| New slow | 32 | Limited | 120 | 145 | 925 | 1120 | 11100 |
+| New slow | 100 | Each other form | 5370 | 14145 | 14925 | 15120 | 20100 |
+| New slow | 100 | Limited | 120 | 2145 | 2925 | 3120 | 38100 |
 
-Two predictions were wrong. The p95 of one queue with 32 slow partitions is 4.1 s, not 4.6 s. The worst time of "Give back" with 100 sets of short views is 5.5 s, not 7 s. The other predictions of the virtual clock were right.
+For the known slow views and the many short views, "Limited" has the numbers of "Both" in each cell.
+
+Two predictions were wrong. The p95 of one queue with 32 slow partitions is 4.1 s, not 4.6 s. The worst time of "Give back" with 100 sets of short views is 5.5 s, not 7 s. The other predictions of the virtual clock were right, and each number of "Limited" was right.
 
 ## The choice
 
-The package uses the form "Both". It is the only form with no wait beside known slow views, and with a short wait beside passes of many short views.
+The package uses the form "Limited". It has the short waits of "Both". It is also the only form with a short wait beside views that become slow at the same time.
+
+A view that became slow is normal again only after a run of at most 500 ms. So a view with runs near 1 s does not change its kind at each run, and it does not lose work at each run.
 
 **The case against it.**
 
-- The slow partitions pay. With 100 known slow partitions, their last pass ends after 35.1 s, and after 20.1 s with one queue. With 100 sets of short views, it ends after 55.9 s, and after 36.1 s with one queue.
+- The slow partitions pay. With 100 new slow partitions, their last pass ends after 38.1 s, and after 20.1 s with one queue. With 100 known slow partitions, their last pass ends after 35.1 s, and after 20.1 s with one queue. With 100 sets of short views, it ends after 55.9 s, and after 36.1 s with one queue.
 - One half of the places can stay empty while slow passes wait. "Give back" alone has no empty place, and its worst time for many short views is the same.
 - A set of 100 partitions with many short views still makes a normal change wait for 5.5 s in the worst case.
-- It does not repair the first slow run of a view. A run on the server cannot give its place back, and a time limit on the first run loses its work.
+- A view that becomes slow loses the work of its stopped run, at most 1 s. It loses it again only after a run of at most 500 ms made it normal.
+- With 100 new slow partitions, a normal change still waits for 3.1 s in the worst case.
+- MongoDB looks at the time limit only between documents. One slow step on one document, for example a long `$function`, does not stop at the limit. Such a run holds its normal place until the step ends.
 
 ## The limits
 
-- **On the virtual clock.** `slow-clock.test.ts` runs in each test run. A normal partition has no wait beside known slow views. Beside 32 sets of short views, it waits for at most 2 s, and beside 100 sets for at most 6 s.
-- **On a real MongoDB, as a count.** `materializer.test.ts` counts the slow runs that end before the normal pass. The limit is 2 of 5 slow views, and 17 of 24 short views. These limits come from the order of the passes, and not from CI runs. The same test runs the form without the rule, which must break the limit.
+- **On the virtual clock.** `slow-clock.test.ts` runs in each test run. A normal partition has no wait beside known slow views. Beside 32 sets of short views, it waits for at most 2 s, and beside 100 sets for at most 6 s. Beside 32 new slow views, the worst time is at most 1.12 s, and beside 100 at most 3.12 s.
+- **On a real MongoDB, as a count.** `materializer.test.ts` counts the slow runs that end before the normal pass. The limit is 2 of 5 known slow views, 17 of 24 short views, and 1 of 5 new slow views. These limits come from the order of the passes, and not from CI runs. The same test runs the form without the rule, which must break the limit.
 - **On a real MongoDB, as a time.** There is no limit yet. It needs five CI runs of the suite `slow`, with the parent of commit `20898a908` as the base. That base has one queue.
 
 `slow-limits-freeze.ts` makes the file `slow-limits.json` from the five reports. The limit of a case is the mean of the runs plus 3 standard deviations. The script refuses fewer than five runs. It also refuses a limit that the base does not break in each run. After the freeze, `slow-report.ts` fails a run that is beyond a limit.
 
-The timed runs have only known slow views. The many short views have the virtual clock and the count on a real server.
+The timed runs have the known slow views (`slow-*`) and the new slow views (`new-*`). The many short views have the virtual clock and the count on a real server.
