@@ -73,6 +73,21 @@ describe("the late reads as procedures", () => {
     expect(httpRequest).not.toHaveBeenCalled();
   });
 
+  it("read again after a 5xx status of GitHub and then give the incident, and throw a 404 at once", async () => {
+    status({ incidents: [OPEN] });
+    const fault: FakeShellResult = { exitCode: 1, stderr: "gh: Bad Gateway (HTTP 502)" };
+    answers = [fault, fault];
+    expect((await call(["gh", "commit", "checks"], { ...late, incidents: true })).output).toMatchObject({ state: "incident", reads: 2, incident: { name: OPEN.name } });
+    answers = [fault, json({ check_runs: [{ name: "test", status: "queued", conclusion: null }] })];
+    expect((await call(["gh", "commit", "checks"], late)).output).toMatchObject({ state: "found", reads: 2 });
+    vi.mocked(httpRequest).mockClear();
+    const calls = shell.calls.length;
+    answers = [{ exitCode: 1, stderr: "gh: Not Found (HTTP 404)" }];
+    expect(String((await call(["gh", "commit", "checks"], { ...late, incidents: true })).error)).toContain("HTTP 404");
+    expect(shell.calls).toHaveLength(calls + 1);
+    expect(httpRequest).not.toHaveBeenCalled();
+  });
+
   it("give unknown when the status page has a fault, and not-yet before the time limit", async () => {
     status(null, 503);
     expect((await call(["gh", "commit", "pulls"], { ...late, incidents: true })).output).toMatchObject({ state: "unknown", pulls: [] });

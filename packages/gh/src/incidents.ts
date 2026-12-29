@@ -114,11 +114,17 @@ export function incidentAt(incidents: readonly Incident[], at: number, rule: Inc
 /** The incidents as a list, or as a read that a caller starts only when it needs them. */
 export type IncidentSource = readonly Incident[] | (() => Promise<readonly Incident[] | undefined>);
 
-/** This function gives a lookup that reads the incidents at most one time, at its first use. A failed read gives no incident. */
+/**
+ * This function gives a lookup that reads the incidents at most one time, at its first use. A failed read gives no incident. A source
+ * that throws is a failed read too, and it gives a record.
+ */
 export function incidentLookup(source: IncidentSource, rule: IncidentRule = INCIDENT_RULE): (at: number) => Promise<Incident | undefined> {
   let known: Promise<readonly Incident[] | undefined> | undefined;
   return async (at) => {
-    known ??= typeof source === "function" ? source() : Promise.resolve(source);
+    known ??= typeof source !== "function" ? Promise.resolve(source) : source().catch((error: unknown) => {
+      record(error instanceof Error ? error.name : "unknown");
+      return undefined;
+    });
     return incidentAt((await known) ?? [], at, rule);
   };
 }

@@ -48,6 +48,23 @@ describe("the lists as procedures", () => {
     expect(points.filter((point) => point.name === "gh.list.reads").map((point) => point.attributes)).toEqual([{ "gh.list": "checks of a commit", "gh.outcome": "whole" }]);
   });
 
+  it("give an error, and not the red state of GitHub, when a check came between two pages", async () => {
+    const { repo, sha } = RECORDED.rollupPages;
+    const pages = RECORDED.rollupPages.answers.map((answer) => JSON.stringify(answer));
+    const grown = [pages[0]!, pages[1]!.replaceAll('"totalCount":129', '"totalCount":130')];
+    expect(grown[1]).not.toBe(pages[1]);
+    const shell = fakeShell(({ args }) => ({ stdout: grown[argOf(args, "after") === undefined ? 0 : 1]! }));
+    const { output, error } = await captureCall(capture, createRegistry(shell.module, ghModule), ["gh", "commit", "rollup"], { repo, sha });
+    expect(output).toBeUndefined();
+    expect(String(error)).toContain(`no whole list of the checks of ${sha}`);
+  });
+
+  it("name no user in a metric", async () => {
+    const { points } = await call(["gh", "account", "repos"], { user: "octocat" });
+    expect(points.find((point) => point.name === "gh.list.reads")?.attributes).toMatchObject({ "gh.list": "/users/{username}/repos" });
+    expect(JSON.stringify(points)).not.toContain("octocat");
+  });
+
   it("read all the repositories of an organization, and name no organization in a metric", async () => {
     const { output, points } = await call(["gh", "account", "repos"], { organization: "denoland", visibility: "public" });
     expect(output).toMatchObject({ total: 236 });

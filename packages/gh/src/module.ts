@@ -105,7 +105,7 @@ const login = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,3
 /** The output of a read that GitHub answers late: the reads, and the incident that explains a late fact. */
 const lateOutput = {
   reads: z.number().describe("The reads that the procedure made"),
-  at: z.array(z.number()).describe("The start of each read, in milliseconds from the first read"),
+  at: z.array(z.number()).describe("The time of each read, in milliseconds from the event. The first read is at ageMs"),
   incident: z
     .object({
       name: z.string().describe("The name of the incident"),
@@ -735,7 +735,8 @@ const procedures: AnyProcedure[] = [
             marked: z.boolean().describe("True for a line with the mark ##[error] of GitHub"),
           }),
         )
-        .describe("The first error lines of the log (at most 20), one time each"),
+        .describe("The error lines of the log (at most 20), one time each, in the order of the log. The lines with the mark of GitHub come first in the choice"),
+      errorTotal: z.number().describe("The count of the error lines before the limit of 20"),
       lines: z
         .array(z.object({ at: z.string().nullable().describe("The time stamp of GitHub"), text: z.string().describe("The line, with no time stamp and no color code"), step: z.number().describe("The place of its step in steps") }))
         .describe("The output lines"),

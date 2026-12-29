@@ -85,6 +85,11 @@ describe("readCommitPulls", () => {
 });
 
 describe("lateRead", () => {
+  it("waits longer before each next read with a factor above 1", async () => {
+    const f = fake([failed]);
+    expect(await f.run((io) => lateRead({ reads: 4, backoff: { base: 1_000, factor: 2 } }, io, async () => ((await io.get("p")).ok ? 1 : undefined)))).toMatchObject({ state: "unknown", at: [0, 1_000, 3_000, 7_000] });
+  });
+
   it("reads until the first answer or the last read, for each count of late answers", async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 8 }), fc.integer({ min: 0, max: 12 }), async (reads, late) => {

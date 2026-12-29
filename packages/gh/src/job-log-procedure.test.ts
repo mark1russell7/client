@@ -39,6 +39,15 @@ describe("gh.run.log", () => {
     expect(lines).toHaveLength(2);
   });
 
+  it("keeps the line that GitHub marked when a log has more than 20 error lines, and gives their count", async () => {
+    const noisy = Array.from({ length: 25 }, (_, index) => `Error: case ${index} is a good test`);
+    const { output, spans } = await read({ stdout: [...noisy, "##[error]Expected 2 packages, and the job found 3."].join("\n") });
+    const { errors, errorTotal } = output as GhRunLogOutput;
+    expect(errorTotal).toBe(26);
+    expect(errors.map(({ text }) => text)).toEqual([...noisy.slice(0, 19), "Expected 2 packages, and the job found 3."]);
+    expect(spans.find((each) => each.name === "gh.run.log")?.attributes["gh.log.errors"]).toBe(26);
+  });
+
   it("has a span with the counts of the log and no text of it, and the span of the command is below it", async () => {
     const { spans, exported } = await read({ stdout: answer });
     const span = spans.find((each) => each.name === "gh.run.log");

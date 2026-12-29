@@ -132,6 +132,18 @@ describe("readIncidents", () => {
     expect(await capture.logRecords()).toHaveLength(before);
   });
 
+  it("gives no incident for a source that throws, with one read and one record", async () => {
+    const before = (await capture.logRecords()).length;
+    let reads = 0;
+    const lookup = incidentLookup(() => {
+      reads += 1;
+      return Promise.reject(new TypeError("fetch failed"));
+    });
+    expect([await lookup(NOW), await lookup(NOW)]).toEqual([undefined, undefined]);
+    expect(reads).toBe(1);
+    expect((await capture.logRecords()).slice(before).map((record) => record.attributes["error.type"])).toEqual(["TypeError"]);
+  });
+
   it("gives the incident of this time", async () => {
     const send = async () => page(entry("Actions was slow", -300, -200), entry("Incident with Actions", -5, null));
     expect((await openIncident(send, { now: () => NOW, signal }))?.name).toBe("Incident with Actions");

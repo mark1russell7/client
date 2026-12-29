@@ -195,6 +195,7 @@ describe("gh.workflow.run, gh.run.download and gh.api", () => {
       job: 9,
       steps: [{ title: "Set up job", seconds: 0 }, { title: "if missing; then echo 'not found'; fi", seconds: 4 }],
       errors: [],
+      errorTotal: 0,
       lines: [{ at: "2026-12-01T10:00:05.0000000Z", text: "found it", step: 1 }],
       total: 1,
     });

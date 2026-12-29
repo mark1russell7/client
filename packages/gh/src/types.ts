@@ -542,8 +542,10 @@ export interface GhRunLogInput extends GhCommonInput {
 export interface GhRunLogOutput {
   job: number;
   steps: GhRunLogStep[];
-  /** The first error lines of the log (at most 20), one time each */
+  /** The error lines of the log (at most 20), one time each. The lines that GitHub marked come first in the choice */
   errors: GhRunLogError[];
+  /** The count of the error lines before the limit of 20 */
+  errorTotal: number;
   lines: GhRunLogLine[];
   /** The count of the matching lines before the limit */
   total: number;

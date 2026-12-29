@@ -308,7 +308,7 @@ import { httpIncidentsSend, LATE_READ_DEFAULTS, openIncident, readHeadChecks, re
 
 const io = { get, clock: realClock, signal, incident: () => openIncident(httpIncidentsSend) };
 const { state } = await readMergeable(LATE_READ_DEFAULTS, io, { repoPath: "/repos/owner/name", number: 42 });
-const { checks } = await readHeadChecks({ ...LATE_READ_DEFAULTS, limitMs: 60_000 }, io, { repoPath: "/repos/owner/name", sha });
+const { checks } = await readHeadChecks({ ...LATE_READ_DEFAULTS, reads: 7, limitMs: 60_000 }, io, { repoPath: "/repos/owner/name", sha });
 ```
 
 | Function | The fact |
@@ -328,11 +328,12 @@ Each result has the count of the reads and the time of each read. When GitHub gi
 None of these states is a no. Do not use `unknown` as a conflict, as a green head or as a commit with no pull request.
 
 - The policy has the count of the reads, the backoff and the time limit `limitMs`. The default is 5 reads with 10 seconds between them and no limit.
+- Give sufficient reads to come to the limit. When the reads end before it, the state is `not-yet`, and no function asks for the incident.
 - A caller that reads one time in each of its rounds gives one read, a limit and `ageMs`. The value `ageMs` is the time from the event to this call. The procedures have the input `ageMs` too.
 - A merged or closed pull request gives `closed` at the first read, because GitHub computes no state for it.
 - The loop is `retry` of `@mark1russell7/service` on the clock of the caller, so a test has no real wait.
 - The metric `gh.late.duration` has the time of each late read by its fact and its outcome. A fact that did not come writes a WARN record.
-- The procedures `gh.pr.mergeable`, `gh.commit.pulls`, `gh.commit.checks` and `gh.commit.run` read through `gh api`. A failed command stops them at once with its error.
+- The procedures `gh.pr.mergeable`, `gh.commit.pulls`, `gh.commit.checks` and `gh.commit.run` read through `gh api`. A fault of GitHub that can pass, for example a 5xx status, is no answer, so they read again. Each other failed command stops them at once with its error.
 - These procedures read the status page of GitHub only with the input `incidents: true`.
 
 ### The incidents of GitHub
@@ -428,7 +429,7 @@ const pushed = firstOutput(jobLogLines(log), /^Pushed (\S+)/)?.match[1];
 const { steps, errors } = await readJobLog(answer.body);
 ```
 
-The procedure `gh.run.log` reads the log of a job through `gh` and gives the same output lines, with the first 20 error lines. `gh.run.view` gives the ids of the jobs.
+The procedure `gh.run.log` reads the log of a job through `gh` and gives the same output lines. It also gives at most 20 error lines, and their full count in `errorTotal`. The lines that GitHub marked come first in the choice. `gh.run.view` gives the ids of the jobs.
 
 ### The checks, the stacks and the runs as data
 

@@ -3543,6 +3543,7 @@ export interface GhRunLogOutput {
     job: number;
     steps: GhRunLogStep[];
     errors: GhRunLogError[];
+    errorTotal: number;
     lines: GhRunLogLine[];
     total: number;
 }

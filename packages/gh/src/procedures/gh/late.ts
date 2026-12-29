@@ -6,6 +6,7 @@ import { httpIncidentsSend, LATE_FACT_INCIDENT_RULE, openIncident, type Incident
 import { LATE_READ_DEFAULTS, type LateReadIo, type LateReadPolicy, type LateReads } from "../../late-reads.js";
 import type { GhLateReadInput, GhLateReadOutput } from "../../types.js";
 import { parseGhApiOutput } from "./api.js";
+import { canPass, faultOfError } from "../../retry.js";
 import { runGh } from "./shared.js";
 
 /** The path of the repository for `gh api`: gh puts the repository of `GH_REPO` or of the folder in it. */
@@ -17,8 +18,9 @@ export function latePolicyOf(input: GhLateReadInput): LateReadPolicy {
 }
 
 /**
- * This function gives the reads of a procedure through `gh api`. A failed command throws its GhError at once: a pull
- * request that does not exist is an error, not a late answer.
+ * This function gives the reads of a procedure through `gh api`. A fault of GitHub that can pass, for example a 5xx status, is no
+ * answer: the late read then reads again and asks for the incident. Each other failed command throws its GhError at once, because a
+ * pull request that does not exist is an error, not a late answer.
  */
 export function lateIoOf(input: GhLateReadInput, ctx: ProcedureContext): LateReadIo {
   const env = input.repo === undefined ? undefined : { GH_REPO: input.repo };
@@ -27,7 +29,17 @@ export function lateIoOf(input: GhLateReadInput, ctx: ProcedureContext): LateRea
     signal: ctx.signal,
     ageMs: input.ageMs,
     incident: input.incidents === true ? () => openIncident(httpIncidentsSend, { rule: LATE_FACT_INCIDENT_RULE, signal: ctx.signal }) : undefined,
-    get: async (path) => ({ ok: true, data: parseGhApiOutput(await runGh(["api", path, "--method", "GET"], input, ctx, env)) }),
+    get: async (path) => {
+      let output: string;
+      try {
+        output = await runGh(["api", path, "--method", "GET"], input, ctx, env);
+      } catch (error) {
+        const fault = faultOfError(error);
+        if (fault === null || !canPass(fault)) throw error;
+        return { ok: false, data: null };
+      }
+      return { ok: true, data: parseGhApiOutput(output) };
+    },
   };
 }
 
