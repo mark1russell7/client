@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { CALL_WORK_CASES, CALL_WORK_FLAGS, CALL_WORK_LIMITS, type CallWork, type CallWorkCase } from "./call-work-limit.js";
+import { CALL_WORK_CASES, CALL_WORK_FLAGS, CALL_WORK_LIMITS, CALL_WORK_NODE, type CallWork, type CallWorkCase } from "./call-work-limit.js";
 
 const packageFolder = fileURLToPath(new URL("..", import.meta.url));
 
@@ -16,7 +16,7 @@ async function workOf(name: CallWorkCase): Promise<CallWork> {
   return JSON.parse(stdout.split("call-work ").at(-1)!) as CallWork;
 }
 
-describe("the work of a core call", () => {
+describe.runIf(Number.parseInt(process.versions.node, 10) >= CALL_WORK_NODE)("the work of a core call", () => {
   it.each(CALL_WORK_CASES)("%s makes no more function calls than its limit", async (name) => {
     const work = await workOf(name);
     expect(work.functionCalls, JSON.stringify(work.top)).toBeLessThanOrEqual(CALL_WORK_LIMITS[name]);

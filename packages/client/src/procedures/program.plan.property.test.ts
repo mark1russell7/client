@@ -12,8 +12,8 @@
 import { inspect, isDeepStrictEqual } from "node:util";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { desugarInput, hydrateInput, runControl, runDocument } from "./program.js";
-import { createRefScope, type RefExecutor, type RefScope } from "./ref.js";
+import { desugarControlValue, desugarInput, hydrateInput, runControl, runDocument, type ProgramDocument } from "./program.js";
+import { createRefScope, isControlFlowPath, type RefExecutor, type RefScope } from "./ref.js";
 
 const params = { numRuns: Number(process.env["FC_RUNS"] ?? 500) };
 const SHOW = { depth: 12 };
@@ -117,6 +117,17 @@ const SCOPE = fc.constant(null).map(() => {
 });
 
 describe("a fill plan gives what the kernel gives", () => {
+  /** This function compares the two runs of a case. It gives true for a value, and false for an error. */
+  const compare = async (known: ReadonlySet<unknown>, plans: (executor: RefExecutor) => Promise<unknown>, oracle: (executor: RefExecutor) => Promise<unknown>): Promise<boolean> => {
+    const direct = await outcomeOf(plans);
+    const kernel = await outcomeOf(oracle);
+    // `toStrictEqual` reads an own key `constructor` as the class of the object, so it cannot compare these values
+    if (!isDeepStrictEqual(direct, kernel)) expect.fail(`${inspect(direct, SHOW)} is not ${inspect(kernel, SHOW)}`);
+    expect((direct.error as Error | undefined)?.constructor).toBe((kernel.error as Error | undefined)?.constructor);
+    expect(otherObjects(direct.value, kernel.value, known)).toEqual([]);
+    return !("error" in direct);
+  };
+
   it.each([
     ["with references and literals only", false],
     ["with calls", true],
@@ -125,21 +136,44 @@ describe("a fill plan gives what the kernel gives", () => {
     let errors = 0;
     await fc.assert(
       fc.asyncProperty(treeOf(withCalls), SCOPE, fc.boolean(), async (input, scope, parallel) => {
-        const direct = await outcomeOf((executor) => hydrateInput(input, executor, { scope, parallel }));
-        const kernel = await outcomeOf(kernelRun(input, scope, parallel));
-        // `toStrictEqual` reads an own key `constructor` as the class of the object, so it cannot compare these values
-        if (!isDeepStrictEqual(direct, kernel)) expect.fail(`${inspect(direct, SHOW)} is not ${inspect(kernel, SHOW)}`);
-        expect((direct.error as Error | undefined)?.constructor).toBe((kernel.error as Error | undefined)?.constructor);
         const known = objectsOf(input, scope.last, ...scope.outputs.values());
-        expect(otherObjects(direct.value, kernel.value, known)).toEqual([]);
-        if ("error" in direct) errors++;
-        else values++;
+        if (await compare(known, (executor) => hydrateInput(input, executor, { scope, parallel }), kernelRun(input, scope, parallel))) values++;
+        else errors++;
       }),
       params,
     );
     // The property says something only if both ends come often
     expect(values).toBeGreaterThan(params.numRuns / 10);
     expect(errors).toBeGreaterThan(params.numRuns / 20);
+  });
+
+  /** The control flow reads the failure of an operand, so an error of a plan must be a failure of its call, and not the end of the run. */
+  const controls: Readonly<Record<string, (operand: unknown, other: unknown) => Record<string, unknown>>> = {
+    tryCatch: (operand, other) => ({ try: operand, catch: { $proc: ["echo"], input: [{ $ref: "error" }, other] } }),
+    parallel: (operand, other) => ({ tasks: [operand, { $proc: ["echo"], input: other }] }),
+    chain: (operand, other) => ({ steps: [{ $proc: ["echo"], input: other }, operand] }),
+  };
+
+  it.each(Object.entries(controls))("for the operands of client.%s", async (name, inputOf) => {
+    let failed = 0;
+    await fc.assert(
+      fc.asyncProperty(treeOf(true), treeOf(true), SCOPE, async (operand, other, scope) => {
+        const input = inputOf({ $proc: ["echo"], input: operand }, other);
+        const options = { rawInput: isControlFlowPath, scoped: true };
+        const document = { type: ["client", name], value: desugarControlValue(name, input, options), own: { eval: `program.${name}` } };
+        const known = objectsOf(input, scope.last, ...scope.outputs.values());
+        if (!(await compare(known, (executor) => runControl(name, input, { executor, scope }), (executor) => runDocument(document as ProgramDocument, { executor, scope })))) failed++;
+      }),
+      params,
+    );
+    if (name === "chain") expect(failed).toBeGreaterThan(params.numRuns / 20);
+  });
+
+  it("lets client.tryCatch catch a name that no scope has, in the input of a call", async () => {
+    const input = { try: { $proc: ["echo"], input: { a: { $ref: "none" } } }, catch: { $proc: ["echo"], input: "caught" } };
+    const { error, calls } = await outcomeOf((executor) => runControl("tryCatch", input, { executor, scope: createRefScope() }));
+    expect(error).toBeUndefined();
+    expect(calls).toEqual([{ path: ["echo"], input: "caught" }]);
   });
 
   it("leaves the input unchanged, and gives a new container for each run", async () => {

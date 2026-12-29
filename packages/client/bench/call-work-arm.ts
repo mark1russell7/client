@@ -13,6 +13,7 @@
  * A count is not a time. A function can get slower with the same count, for example when V8 cannot
  * compile it. `scripts/bench-paired.ts` measures the time.
  */
+import { existsSync } from "node:fs";
 import { Session } from "node:inspector/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -49,9 +50,8 @@ const load = async () => ({
 
 /** This function gives `hydrateInput`. It was in `ref.ts` before the module `program.ts` existed. */
 async function hydrate(): Promise<typeof import("../src/procedures/program.js").hydrateInput> {
-  const program = (await import(new URL("procedures/program.js", root).href).catch(() => ({}))) as Partial<typeof import("../src/procedures/program.js")>;
-  if (program.hydrateInput !== undefined) return program.hydrateInput;
-  return ((await import(new URL("procedures/ref.js", root).href)) as unknown as typeof import("../src/procedures/program.js")).hydrateInput;
+  const home = existsSync(new URL("procedures/program.ts", root)) ? "program" : "ref";
+  return ((await import(new URL(`procedures/${home}.js`, root).href)) as typeof import("../src/procedures/program.js")).hydrateInput;
 }
 
 /** The cases have the inputs of `core.bench.ts`. */

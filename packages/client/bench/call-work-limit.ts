@@ -5,6 +5,9 @@ export type CallWorkCase = (typeof CALL_WORK_CASES)[number];
 /** The flags of the arm. They turn the optimizing compilers off, because compiled code can leave out an allocation. */
 export const CALL_WORK_FLAGS = ["--expose-gc", "--no-opt", "--no-maglev", "--no-sparkplug", "--import", "tsx"] as const;
 
+/** The least major version of Node.js for the gate. An older version has no measured count. */
+export const CALL_WORK_NODE = 26;
+
 /** The work of one call of a case. */
 export interface CallWork {
   readonly case: CallWorkCase;
@@ -18,7 +21,8 @@ export interface CallWork {
 
 /**
  * The most function calls of one call of each case. The count has no noise: two runs of one tree give the same number.
- * Each limit is the count of this tree (264, 16,636, 16,411 and 12,047), plus 5 % for a new version of a dependency.
+ * Each limit is the count of this tree (264, 16,636, 16,411 and 12,047), plus 5 to 6 % for a new version of a dependency.
+ * The counts come from Node.js 26, so the gate runs only there (`CALL_WORK_NODE`).
  * Before the fill plans of `program.ts`, the counts were 262, 20,503, 19,060 and 31,930.
  */
 export const CALL_WORK_LIMITS: Readonly<Record<CallWorkCase, number>> = {
