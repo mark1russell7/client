@@ -16,6 +16,7 @@ import type { ProcedureContext } from "../procedures/types.js";
 import { seconds } from "../duration.js";
 import { pathToMethod } from "./method.js";
 import { ProcedureServer } from "./procedure-server.js";
+import { serverLimits, type CallLimit, type ServerLimits } from "./limits.js";
 import { ServerEngine, type ServerEvents } from "./server-engine.js";
 import type { ServerResponse } from "./types.js";
 
@@ -36,6 +37,18 @@ const procedureOf = (path: string[], handler: (ctx: ProcedureContext) => unknown
     .output(z.unknown())
     .handler(async (_input, ctx) => handler(ctx as ProcedureContext))
     .build();
+
+/** A count, as the policies of a limiter take it. */
+const count = (value: number): { value: number; unit: string } => ({ value, unit: "count" });
+
+/** One call in each minute, for all the callers together. */
+const ONE_CALL: CallLimit = {
+  name: "one",
+  key: () => "all",
+  policy: { type: "sliding-window", limit: count(1), window: seconds(60) },
+  store: { kind: "local" },
+  evict: { maxKeys: count(10) },
+};
 
 describe("ServerEngine", () => {
   it("serves the events of a publisher, gives its bus to the procedures, and ends the subscriptions at the stop", async () => {
@@ -74,6 +87,24 @@ describe("ServerEngine", () => {
     expect(server.publisher).toBeUndefined();
     expect(server.hasProcedure(["events", "subscribe"])).toBe(false);
     await server.stop();
+  });
+
+  it("limits the calls with the object of serverLimits, and gives its limiters", async () => {
+    const limits = serverLimits([ONE_CALL], { clock: fakeClock() });
+    const server = new ServerEngine({ registry: new ProcedureRegistry(), limits });
+    server.registerProcedure(procedureOf(["orders", "create"], () => "made"));
+    const call = () => server.handle({ id: "c", method: { service: "orders", operation: "create" }, payload: {}, metadata: {} });
+    expect(await call()).toMatchObject({ payload: "made" });
+    expect(await call()).toMatchObject({ status: { type: "error", code: "RATE_LIMITED", retryable: true } });
+    expect(server.limiters().map(({ name }) => name)).toEqual(["one"]);
+    await server.stop();
+  });
+
+  it("refuses a list of limits, which has no code, and does not serve without its limits", () => {
+    const list = [ONE_CALL] as unknown as ServerLimits;
+    expect(() => new ServerEngine({ registry: new ProcedureRegistry(), limits: list })).toThrow(/serverLimits\(\)/);
+    // An empty list is a list too: the engine does not guess
+    expect(() => new ServerEngine({ registry: new ProcedureRegistry(), limits: [] as unknown as ServerLimits })).toThrow(TypeError);
   });
 
   it("serves the collection procedures that the host makes", async () => {

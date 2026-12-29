@@ -112,7 +112,9 @@ export type { RegisterProcedureOptions, StorageConfig, StopOptions, UseStorageOp
 // The stop parts of the server and its storages as dependencies, in the shape of the runner (CLI-5)
 export type { PartitionsHandle, StopParts, StorageHandle } from "./server/server-engine.js";
 // The limits of the calls: keyed limiters of @mark1russell7/service/limiter in the admission path (CLI-40)
-export type { CallLimit, CallLimitCovers, CallLimitKey, CallLimitKeyPart, LimitedCall } from "./server/limits.js";
+// The limits of a server without their declarations in its options: a host of ServerEngine makes them
+export { serverLimits } from "./server/limits.js";
+export type { CallLimit, CallLimitCovers, CallLimitKey, CallLimitKeyPart, CallLimiterOptions, CallLimitRelease, LimitAdmission, LimitedCall, LimitTarget, NestedLimitTarget, ServerLimits } from "./server/limits.js";
 export {
   HandlerNotFoundError,
   ServerError,
