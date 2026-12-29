@@ -7,8 +7,9 @@
  * and after the last one, the process is at rest and it takes a heap snapshot. The line of the result has the bytes
  * for each call. The steps are the steps of the soak (`src/soak.test.ts`): values, streams that the reader stops,
  * calls that the caller aborts, and quiet streams. With `--leak`, the handler keeps one small object for each
- * call, so a test can show that the gate finds a leak. With `--gate`, the exit code is 1 when the
- * objects of the program grow by more than `OBJECT_BYTES_PER_CALL` for each call.
+ * call, so a test can show that the gate finds a leak. With `--gate`, the exit code is 1 when the run is above a limit of
+ * `http-heap-limit.ts`: the growth of the objects, and, in a long run, the growth after the engine has its lists.
+ * The field `failures` names each such limit.
  */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -28,7 +29,7 @@ import { createRegistry } from "../src/procedures/module.js";
 import { pathToMethod } from "../src/server/method.js";
 import { ProcedureServer } from "../src/server/procedure-server.js";
 import { heapGrowth, heapSizes, type HeapSizes, type HeapSnapshot } from "./heap-growth.js";
-import { OBJECT_BYTES_PER_CALL } from "./http-heap-limit.js";
+import { heapFailures, tailPerCall } from "./http-heap-limit.js";
 
 const { values } = parseArgs({ options: { calls: { type: "string", default: "10000" }, windows: { type: "string", default: "1" }, leak: { type: "boolean", default: false }, gate: { type: "boolean", default: false } } });
 const calls = Number(values.calls);
@@ -172,5 +173,7 @@ const growth = heapGrowth(sizesIn(before), sizesIn(after));
 rmSync(folder, { recursive: true, force: true });
 const total = calls * windows;
 const objectsPerCall = growth.objects / total;
-console.log(`http-heap ${JSON.stringify({ calls, windows, objectsPerCall, enginePerCall: growth.engine / total, perWindow, top: growth.top })}`);
-process.exit(values.gate && objectsPerCall >= OBJECT_BYTES_PER_CALL ? 1 : 0);
+const run = { calls, objectsPerCall, perWindow };
+const failures = heapFailures(run);
+console.log(`http-heap ${JSON.stringify({ calls, windows, objectsPerCall, enginePerCall: growth.engine / total, tailPerCall: tailPerCall(run), perWindow, failures, top: growth.top })}`);
+process.exit(values.gate && failures.length > 0 ? 1 : 0);

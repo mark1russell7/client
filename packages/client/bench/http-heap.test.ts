@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { heapGrowth, heapSizes, type HeapSnapshot } from "./heap-growth.js";
-import { HEAP_WINDOW_CALLS, HEAP_WINDOWS, OBJECT_BYTES_PER_CALL } from "./http-heap-limit.js";
+import { HEAP_WINDOW_CALLS, HEAP_WINDOWS, heapFailures, OBJECT_BYTES_PER_CALL, TAIL_BYTES_PER_CALL, tailPerCall } from "./http-heap-limit.js";
 
 /** This function gives a snapshot with these nodes: the type, the name and the size of each one. */
 function snapshotOf(nodes: ReadonlyArray<readonly [type: string, name: string, size: number]>): HeapSnapshot {
@@ -48,6 +48,29 @@ describe("the calls of the heap gate", () => {
     // The growth of the red run of 12-24, where the largest table doubled one time. It is below the limit with two times the calls
     expect(perCall(109_176)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
     expect(perCall(109_176) / 2).toBeLessThan(OBJECT_BYTES_PER_CALL);
+  });
+});
+
+describe("the end of the growth", () => {
+  /** The nightly run 51709883279 of 12-25: the run with the most growth in its last windows. */
+  const nightly = { calls: 50_000, objectsPerCall: 0.03, perWindow: [7.53, 2.18, 0.78, 0.37, 0.81, 1.58] };
+
+  it("is the mean of the windows after 200,000 calls, with the warm-up", () => {
+    expect(tailPerCall(nightly)).toBeCloseTo((0.37 + 0.81 + 1.58) / 3, 10);
+    expect(TAIL_BYTES_PER_CALL).toBe(2.1);
+    expect(heapFailures(nightly)).toEqual([]);
+  });
+
+  it("fails for a list of the engine that grows at each call, which the gate of the objects does not see", () => {
+    // Without an end, each window has the growth of the second one or more
+    expect(heapFailures({ ...nightly, perWindow: [7.5, 3.3, 3.3, 3.3, 3.3, 3.3] })).toEqual([expect.stringContaining("3.30 bytes for each call after 200000 calls")]);
+    expect(heapFailures({ ...nightly, objectsPerCall: 8, perWindow: [8, 8, 8, 8, 8, 8] })).toHaveLength(2);
+  });
+
+  it("gives no verdict for a run that is too short", () => {
+    expect(tailPerCall({ calls: HEAP_WINDOW_CALLS, perWindow: [9, 9, 9] })).toBeUndefined();
+    expect(tailPerCall({ calls: 50_000, perWindow: [9, 9, 9, 9, 9] })).toBeUndefined();
+    expect(heapFailures({ calls: HEAP_WINDOW_CALLS, objectsPerCall: 0, perWindow: [9, 9, 9] })).toEqual([]);
   });
 });
 
