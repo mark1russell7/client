@@ -1,0 +1,51 @@
+{
+  "about": "The order of the first publishes. One group is one sitting of the owner. The npm registry refuses new packages of one account after about 25 in 24 hours, so a group has 22 packages or fewer. A package comes after each package that it needs. packages/documentation/RELEASE.md, \"The sitting of a first publish\", tells the steps.",
+  "groups": {
+    "1": [
+      { "name": "@procedures/kube", "why": "Most waited for: the network labs and each view of a cluster need its records." },
+      { "name": "@procedures/linux-net", "why": "Most waited for: the network labs need tc and iptables as procedures." },
+      { "name": "@procedures/netdiag", "why": "Most waited for: the wrapper of the network diagnosis is complete, and only its publish is open." },
+      { "name": "@procedures/people", "why": "Most waited for: an app that uses its workspaces and projects cannot install it." },
+      { "name": "@procedures/conventions", "why": "Rank 11 of the wrapped code by its use. It has the conventions check of the repositories." },
+      { "name": "@procedures/api-report", "why": "Rank 3 of the wrapped code by its use. It has the API reports of the packages." },
+      { "name": "@procedures/testkit", "why": "Rank 16 of the wrapped code by its use. The property tests of the other repositories use its package." },
+      { "name": "@procedures/bench", "why": "Rank 25 of the wrapped code by its use. The speed gates of the other repositories use its package." },
+      { "name": "@procedures/files", "why": "Rank 7 of the wrapped code by its use. The general packages read paths and folders with its package." },
+      { "name": "@procedures/service", "why": "Rank 17 of the wrapped code by its use. It has the runner of the servers." },
+      { "name": "@procedures/ste-lint", "why": "Rank 2 of the wrapped code by its use. It has the linter of the prose." },
+      { "name": "@procedures/boundaries", "why": "Rank 5 of the wrapped code by its use. It has the import rules of the repositories." },
+      { "name": "@procedures/chaos", "why": "Rank 9 of the wrapped code by its use. It has the fault plans and the load schedules." },
+      { "name": "@procedures/vex-domains", "why": "Rank 10 of the wrapped code by its use. It has the domains of the formulas." },
+      { "name": "@procedures/strategy-search", "why": "Rank 12 of the wrapped code by its use. It searches over a space of strategies." },
+      { "name": "@procedures/site-pages", "why": "Rank 13 of the wrapped code by its use. It has the build tools of the documentation sites." },
+      { "name": "@procedures/package-id", "why": "Rank 14 of the wrapped code by its use. It reads package URLs and version ranges." },
+      { "name": "@procedures/proxy", "why": "Rank 15 of the wrapped code by its use. It applies the fault plans to a stream." },
+      { "name": "@procedures/coeval", "why": "Rank 18 of the wrapped code by its use. It has the documents and the evaluators." },
+      { "name": "@procedures/ps", "why": "Rank 21 of the wrapped code by its use. It lists the processes of a computer." },
+      { "name": "@procedures/strategy-space", "why": "Rank 23 of the wrapped code by its use. It has the spaces that the search reads." },
+      { "name": "@procedures/market", "why": "Rank 27 of the wrapped code by its use. It is the last package of the group of tools that waits for a release." }
+    ],
+    "2": [
+      { "name": "@procedures/optional-schema", "why": "Rank 26 of the wrapped code by its use. npm has the other functions of its package in two wrappers already." },
+      { "name": "@procedures/vex", "why": "Rank 36 of the wrapped code by its use. It comes before its rank, because vex-compiler needs it." },
+      { "name": "@procedures/vex-compiler", "why": "Rank 28 of the wrapped code by its use. It needs vex." },
+      { "name": "@procedures/ffmpeg", "why": "Rank 29 of the wrapped code by its use. It starts ffmpeg." },
+      { "name": "@procedures/systemctl", "why": "Rank 30 of the wrapped code by its use. It starts systemctl." },
+      { "name": "@procedures/ireko", "why": "Rank 31 of the wrapped code by its use. It has the layouts of a graph." },
+      { "name": "@procedures/layout-contract", "why": "Rank 32 of the wrapped code by its use. It has the records of the layout engines." },
+      { "name": "@procedures/crawler", "why": "Rank 35 of the wrapped code by its use. It has the polite fetches." },
+      { "name": "@procedures/market-sources", "why": "Rank 37 of the wrapped code by its use. It has the sources of the market." },
+      { "name": "@procedures/etcdctl", "why": "Rank 38 of the wrapped code by its use. It starts etcdctl." },
+      { "name": "@procedures/typeset", "why": "Rank 44 of the wrapped code by its use. It measures text." },
+      { "name": "@procedures/packing", "why": "Rank 45 of the wrapped code by its use. It packs rectangles." },
+      { "name": "@procedures/highways", "why": "Rank 46 of the wrapped code by its use. It routes edges." },
+      { "name": "@procedures/render-dsl", "why": "No rank. It comes before the others with no rank, because the package mark needs it." },
+      { "name": "@procedures/comments", "why": "No rank. An app that uses comments waits for it." },
+      { "name": "@procedures/copilot", "why": "No rank. An app that uses the assistant waits for it." },
+      { "name": "@procedures/room-view", "why": "No rank. It comes before electrical, which needs it." },
+      { "name": "@procedures/electrical", "why": "No rank. It needs room-view." },
+      { "name": "@procedures/stack-setup", "why": "No rank, and no package of this repository needs it." },
+      { "name": "@procedures/vex-domains-quantity", "why": "No rank, and no package of this repository needs it." }
+    ]
+  }
+}

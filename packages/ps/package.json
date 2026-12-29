@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/ps",
   "version": "0.77.0",
-  "private": true,
   "description": "The ps program of Linux and macOS as a typed procedure: the processes of the host as data, with ids, states, memory, time and command lines.",
   "keywords": [
     "ps",
@@ -70,8 +69,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@procedures/client": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {

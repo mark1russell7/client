@@ -1,4 +1,4 @@
-// The git tags and the GitHub Releases of the current versions of the public packages.
+// The git tags and the GitHub Releases of the current versions of the released packages.
 //
 // The release workflow makes them in its job "github-release", from the plan that
 // scripts/publish-ci.ts writes. When a release made none, for example 0.3.0 on 2026-10-16, or
@@ -17,7 +17,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
-import { changelogSection, publicPackages, root } from "./lib/workspace.ts";
+import { releasedPackages } from "./lib/held-packages.ts";
+import { changelogSection, root } from "./lib/workspace.ts";
 
 const line = readCommandLine(process.argv.slice(2), { values: ["commit", "latest"], switches: ["dry-run"] }, "node scripts/release-tags.ts --commit <sha> [--latest <name>] [--dry-run]");
 const dryRun = line.on("dry-run");
@@ -50,7 +51,7 @@ const made: string[] = [];
 let failed = 0;
 try {
   // The latest Release comes last, so GitHub shows it as the latest one
-  const packages = publicPackages().sort((a, b) => Number(a.name === latest) - Number(b.name === latest));
+  const packages = releasedPackages().sort((a, b) => Number(a.name === latest) - Number(b.name === latest));
   for (const pkg of packages) {
     const tag = `${pkg.name}@${pkg.version}`;
     const hasTag = gh(["api", `repos/${repo.out}/git/ref/tags/${tag}`]).ok;

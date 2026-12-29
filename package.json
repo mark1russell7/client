@@ -21,7 +21,7 @@
     "check:boundaries": "depcruise --config .dependency-cruiser.ts packages/*/src",
     "check:paths-and-writes": "node scripts/check-paths-and-writes.ts && pnpm check:command-lines && pnpm check:held-packages && pnpm check:release-plan && pnpm check:live-tests && pnpm check:programs && pnpm check:mutation-lane && pnpm check:gate-records",
     "check:command-lines": "node --test scripts/check-command-lines.test.ts && node scripts/check-command-lines.ts",
-    "check:held-packages": "node --test scripts/check-held-packages.test.ts && node scripts/check-held-packages.ts",
+    "check:held-packages": "node --test scripts/check-held-packages.test.ts scripts/first-publish.test.ts && node scripts/check-held-packages.ts",
     "check:release-plan": "node --test scripts/release-plan.test.ts scripts/one-copy.test.ts && node scripts/release-plan.ts --check",
     "check:live-tests": "node --test scripts/live-server-tests.test.ts",
     "check:programs": "node --test scripts/programs.test.ts",

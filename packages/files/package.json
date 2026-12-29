@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/files",
   "version": "0.77.0",
-  "private": true,
   "description": "The functions of @mark1russell7/files as procedures, made from its types: paths, glob matching, file walks and URL paths.",
   "keywords": [
     "files",
@@ -69,8 +68,8 @@
   },
   "dependencies": {
     "@mark1russell7/files": "^0.0.13",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*"
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

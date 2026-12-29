@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/ste-lint",
   "version": "0.77.0",
-  "private": true,
   "description": "The functions of @mark1russell7/ste-lint as procedures, made from its types: the lint of prose, its configuration, its dictionary and its reports.",
   "keywords": [
     "ste-lint",
@@ -70,8 +69,8 @@
   },
   "dependencies": {
     "@mark1russell7/ste-lint": "^0.12.0",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*"
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
