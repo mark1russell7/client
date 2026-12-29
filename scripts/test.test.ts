@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { root } from "./lib/workspace.ts";
-import { testArguments, testBudget } from "./test.ts";
+import { budgetLine, testArguments, testBudget } from "./test.ts";
 
 describe("testBudget", () => {
   it("gives at most one worker for each core, and at least one", () => {
@@ -19,6 +19,12 @@ describe("testBudget", () => {
   it("uses each core of a CI runner with 4 cores", () => {
     assert.deepEqual(testBudget(4), { packages: 4, workers: 1 });
     assert.deepEqual(testBudget(16), { packages: 4, workers: 4 });
+  });
+});
+
+describe("budgetLine", () => {
+  it("names the cores and the processor, so the times of two runs compare only on one processor", () => {
+    assert.equal(budgetLine(testBudget(4), "1", 4, "AMD EPYC 7763"), "test: 4 packages at a time, 1 workers for each package, 4 cores of AMD EPYC 7763");
   });
 });
 
