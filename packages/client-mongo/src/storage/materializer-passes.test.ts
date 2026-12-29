@@ -5,6 +5,7 @@ import { metrics, SpanStatusCode, trace, type Attributes, type Context, type Met
 import { random } from "@mark1russell7/rigor-generators";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { fakeViews, type FakeRun } from "../../test/fake-views.js";
+import { PassSuperseded } from "./materializer.js";
 import { SLOW_RUN_MS } from "./pass-slots.js";
 import { CHANGE_DELAY, PASS_ATTRIBUTES, PASS_SPAN, PASS_WAIT, RUN_STOPS } from "./pass-telemetry.js";
 
@@ -204,6 +205,25 @@ describe("the telemetry of a pass", () => {
       [CHANGE_DELAY, { [PASS_ATTRIBUTES.place]: "normal" }, 1, 0.12],
       [CHANGE_DELAY, { [PASS_ATTRIBUTES.place]: "slow", "error.type": "RangeError" }, 2, 7.2],
     ]);
+  });
+
+  it("gives one delay for a change whose first pass gives way, from the change to the end of the pass that writes it", async () => {
+    let held = true;
+    const views = await fakeViews({ views: new Map([["a", ["v0"]]]), runMs: () => 20, outcome: () => {
+      if (held) throw new PassSuperseded("a pass of another process holds the view");
+      return true;
+    } });
+    views.change("a");
+    await settle(views);
+    const delays = async (): Promise<unknown[]> => (await capture.metricPoints()).filter((point) => point.name === CHANGE_DELAY).map((point) => point.value);
+    expect(await delays()).toEqual([]);
+    held = false;
+    // The view runs again 1 s after its pass gave way: 0.12 s, 1 s and 0.12 s
+    await views.clock.advance(1_000);
+    await settle(views);
+    await views.end();
+    expect(views.runs).toHaveLength(2);
+    expect(await delays()).toEqual([expect.objectContaining({ count: 1, sum: expect.closeTo(1.24, 6) as number })]);
   });
 
   it("counts the runs that the limit of a normal place stopped, with no partition in the attributes", async () => {

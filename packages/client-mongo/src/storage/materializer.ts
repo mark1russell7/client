@@ -285,6 +285,10 @@ class ViewRunError extends Error {}
 
 /** The limit of the place of a pass stopped the run. It is no error of the view: the pass runs the view again on a slow place. */
 export class RunStopped extends ViewRunError {
+  constructor(message = "the run is over the limit of its place") {
+    super(message);
+  }
+
   /** `true` when the run in groups wrote a part of its rows in place. The second run sees no change in these rows. */
   wrote = false;
 }
@@ -299,7 +303,7 @@ function isTimeLimit(error: unknown): boolean {
 }
 
 /** A pass that another process supersedes (its lease, or a newer generation): it gives way, with no error of the view. */
-class PassSuperseded extends Error {}
+export class PassSuperseded extends Error {}
 
 /**
  * True for a write conflict with another process (code 112). The label `TransientTransactionError`
@@ -1198,7 +1202,8 @@ export class ViewMaterializer {
     let dirty = this.dirty.get(partition);
     if (!dirty) {
       this.dirty.set(partition, (dirty = new Set()));
-      this.dirtySince.set(partition, this.clock.now());
+      // A pass that gave way keeps the time of its first change, because that change is not in the view yet
+      if (!this.dirtySince.has(partition)) this.dirtySince.set(partition, this.clock.now());
     }
     dirty.add(collection);
     this.lastChange.set(partition, this.clock.now());
@@ -1306,6 +1311,7 @@ export class ViewMaterializer {
       return running?.view === view && running.state === "active" && view.collections.some((collection) => dirty.has(collection));
     };
     let failure: string | undefined;
+    let gaveWay = false;
     for (const view of this.order(partition).sorted) {
       if (!isDue(view)) continue;
       const limitMs = await next();
@@ -1321,17 +1327,20 @@ export class ViewMaterializer {
         result = await this.runAndWriteStatus(view, partition);
       }
       failure ??= result.failed;
+      gaveWay ||= result.gaveWay === true;
       // A view whose result changed makes its target dirty: the views after it run in this pass
       if (result.changed) dirty.add(view.targetCollection);
     }
-    observed.ended(this.clock.now() - since, failure);
+    // The change is not in a view that gave way: a later pass of the partition ends it, and measures its delay from the same time
+    if (gaveWay) this.dirtySince.set(partition, since);
+    else observed.ended(this.clock.now() - since, failure);
   }
 
   /**
    * This method runs a view, and writes its status. A failed view does not make its target dirty, and it gives the class of its failure.
    * A run that `limitMs` stopped writes no status, because the view runs again.
    */
-  private async runAndWriteStatus(view: MaterializedView, partition: string, limitMs?: number): Promise<{ changed: boolean; failed?: string; stopped?: boolean }> {
+  private async runAndWriteStatus(view: MaterializedView, partition: string, limitMs?: number): Promise<{ changed: boolean; failed?: string; stopped?: boolean; gaveWay?: boolean }> {
     try {
       const changed = await this.timed(view, partition, limitMs);
       await this.writeStatus(view, partition, { state: "ok", at: Date.now() });
@@ -1342,7 +1351,7 @@ export class ViewMaterializer {
         // Not an error of the view: another process builds it now. A pass comes back after `rewatch`
         this.log("info", "The pass gave way: the view runs again later", { view: view._id, partition, reason: error.message }, `${view._id}: ${error.message}: the view runs again later`);
         this.later(() => this.schedule(partition, view.collections[0]!));
-        return { changed: false };
+        return { changed: false, gaveWay: true };
       }
       const message = String((error as Error)?.message ?? error);
       this.log("error", "The view failed", { view: view._id, partition, error }, `${view._id}: ${message}`);
@@ -1508,6 +1517,11 @@ export class ViewMaterializer {
     }
   }
 
+  /** This method stops a run whose time on its place is over. A run calls it between two groups of rows, so it can end one group after that time. */
+  private stopAfter(until: RunEnd): void {
+    if (until !== undefined && this.clock.now() > until) throw new RunStopped();
+  }
+
   /** The rows of the result, in groups of 1000. A failure of the pipeline, a row without `_id` and too many rows are a `ViewRunError`. At the time `until` it is a `RunStopped`. */
   private async *resultGroups(view: MaterializedView, partition: string, generations: readonly ObjectId[], generation: ObjectId, until: RunEnd, storage?: TargetPartition): AsyncGenerator<StoredRow[]> {
     let pipeline: Document[];
@@ -1518,8 +1532,7 @@ export class ViewMaterializer {
     }
     // The time that is left for the run on its place. A shorter `maxTime` of the host is a limit of the view, and it stays an error
     const left = until === undefined ? Number.POSITIVE_INFINITY : Math.ceil(until - this.clock.now());
-    const stop = (): RunStopped => new RunStopped("the run is over the limit of its place");
-    if (left <= 0) throw stop();
+    if (left <= 0) throw new RunStopped();
     const cursor = this.db!
       .collection(view.collections[0]!)
       .aggregate([...pipeline, { $limit: this.maxRows + 1 }], { maxTimeMS: Math.min(this.maxTimeMS, left), batchSize: WRITE_GROUP });
@@ -1527,16 +1540,16 @@ export class ViewMaterializer {
     let group: StoredRow[] = [];
     try {
       for (;;) {
-        // After the write of a group: the time of the writes is not in the time of the pipeline on the server
-        if (until !== undefined && count > 0 && group.length === 0 && this.clock.now() > until) throw stop();
         let row: Document | null;
         try {
           row = await cursor.next();
         } catch (error) {
-          if (left < this.maxTimeMS && isTimeLimit(error)) throw stop();
+          if (left < this.maxTimeMS && isTimeLimit(error)) throw new RunStopped();
           throw new ViewRunError(`the pipeline: ${String((error as Error)?.message ?? error)}`);
         }
         if (row === null) break;
+        // After the write of a group, with more rows to come: the time of the writes is not in the time of the pipeline on the server
+        if (count > 0 && group.length === 0) this.stopAfter(until);
         if (++count > this.maxRows) throw new ViewRunError(`the result has more than ${this.maxRows} rows`);
         if (storage) {
           group.push(this.storageRowOf(row, partition, storage));
@@ -1657,7 +1670,11 @@ export class ViewMaterializer {
         stale.push(doc["_id"]);
         if (stale.length > this.maxTransactionRows) throw new Error(`more than ${this.maxTransactionRows} rows to remove`);
       }
-      for (const group of chunk(stale, WRITE_GROUP)) await target.deleteMany({ [this.partitionField]: partition, _id: { $in: group } } as Document, { session });
+      let sweeps = 0;
+      for (const group of chunk(stale, WRITE_GROUP)) {
+        if (sweeps++ > 0) this.stopAfter(until);
+        await target.deleteMany({ [this.partitionField]: partition, _id: { $in: group } } as Document, { session });
+      }
       if (stale.length > 0) changed = true;
       for (const storedId of stale) hint.deleted.push(this.rowIdOf(storedId));
       if (!current && !(await this.setGeneration(view, partition, generation, { expected: undefined, session }))) {
@@ -1877,7 +1894,11 @@ export class ViewMaterializer {
       count = writes.length + removals.length;
       removed = removals.length;
       const commit = async (first: number): Promise<void> => {
-        for (const operations of chunk(this.storageOperations(storage, partition, writes, removals, first), WRITE_GROUP)) await target.bulkWrite(operations, { ordered: true, session });
+        let groups = 0;
+        for (const operations of chunk(this.storageOperations(storage, partition, writes, removals, first), WRITE_GROUP)) {
+          if (groups++ > 0) this.stopAfter(until);
+          await target.bulkWrite(operations, { ordered: true, session });
+        }
         if (!current && !(await this.setGeneration(view, partition, generation, { expected: undefined, session }))) {
           throw new PassSuperseded("another process named the first generation of the view");
         }
@@ -1928,6 +1949,8 @@ export class ViewMaterializer {
         if (!(await this.renewLease(view, partition, owner))) throw new PassSuperseded("the pass lost its lease");
       }
       for await (const removals of this.storageRemovals(target, storage, seen, undefined)) {
+        // The first group of tombstones is always written, so a stopped run leaves less work for the next one
+        if (removed) this.stopAfter(until);
         changed = true;
         removed = true;
         await storage.writer.withPendingNumbers(db, removals.length, (first) => target.bulkWrite(this.storageOperations(storage, partition, [], removals, first), { ordered: true }));

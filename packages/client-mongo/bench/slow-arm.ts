@@ -20,7 +20,7 @@ import { MongoClient } from "mongodb";
 import { quantile } from "@mark1russell7/rigor-statistics";
 import { scopePipeline } from "../src/storage/pipeline-scope.js";
 import { sleepStages } from "../test/slow-stages.js";
-import { PARTITIONS, PROBES, PROBE_EVERY_MS, SLOW_MS, parseTimedCase, slowStages, type SlowCount } from "./slow-cases.js";
+import { PARTITIONS, PROBES, PROBE_EVERY_MS, SLOW_MS, START_SLOW_MS, parseTimedCase, slowStages, type SlowCount } from "./slow-cases.js";
 import { DOCS, viewPipeline } from "./stream-cases.js";
 
 /** The time between two reads of a row. */
@@ -59,8 +59,8 @@ await seed.collection("_aggregations").insertMany(
 const items = seed.collection("items");
 await items.insertMany(Array.from({ length: PARTITIONS }, (_, index) => Array.from({ length: DOCS }, (_, n) => ({ _part: partitionOf(index), kind: "a", n: n + 1 }))).flat());
 
-// The start runs each view. A view that is slow there is known before the first change
-let sleeps = !isNew;
+// The start runs each view, one at a time. A view that is slow there is known before the first change, and a short sleep is enough for that
+let sleepMs = isNew ? 0 : START_SLOW_MS;
 const logged: Record<string, number> = {};
 const log = (level: string, message: string): void => {
   if (level !== "warn" && level !== "error") return;
@@ -74,15 +74,15 @@ const views = new ViewMaterializer({
   // The first stage of a scoped pipeline is the filter of its partition. The sleep comes after this filter
   scope: (pipeline, partition, view, match) => {
     const [filter, ...rest] = scopePipeline(pipeline, { match, collections: view.collections });
-    if (!sleeps || !slowPartitions.has(partition)) return [filter!, ...rest];
-    return [filter!, ...(isNew ? sleepStages(SLOW_MS) : slowStages()), ...rest];
+    if (sleepMs === 0 || !slowPartitions.has(partition)) return [filter!, ...rest];
+    return [filter!, ...(isNew ? sleepStages(sleepMs) : slowStages(sleepMs)), ...rest];
   },
 });
 
 const began = performance.now();
 const ready = await Promise.race([views.start().then(() => true), sleep(capMs).then(() => false)]);
 const readyMs = performance.now() - began;
-sleeps = true;
+sleepMs = SLOW_MS;
 
 /** The time of one change in a normal partition until the row of its view has the new total. */
 async function probe(partition: string): Promise<number | undefined> {

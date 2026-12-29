@@ -1,7 +1,8 @@
 /** The tests of the cases and the ratios of the slow partition bench. The times are data, so the tests do not depend on the computer. */
 
 import { describe, expect, it } from "vitest";
-import { NEW_CASES, parseSlowCase, parseTimedCase, PARTITIONS, PROBES, SLOW_CASES, SLOW_MS, slowRatios, slowStages, TIMED_CASES } from "./slow-cases.js";
+import { NEW_CASES, parseSlowCase, parseTimedCase, PARTITIONS, PROBES, SLOW_CASES, SLOW_MS, slowRatios, slowStages, START_SLOW_MS, TIMED_CASES } from "./slow-cases.js";
+import { SLOW_RUN_MS } from "../src/storage/pass-slots.js";
 
 describe("the cases of the slow partition bench", () => {
   it("reads the slow partitions of each case, and leaves a normal partition for each change", () => {
@@ -21,8 +22,11 @@ describe("the cases of the slow partition bench", () => {
   });
 
   it("holds a pass on the server, for one document", () => {
-    expect(slowStages()[0]).toEqual({ $limit: 1 });
-    expect(JSON.stringify(slowStages())).toContain(`sleep(${SLOW_MS})`);
+    expect(slowStages(SLOW_MS)[0]).toEqual({ $limit: 1 });
+    expect(JSON.stringify(slowStages(SLOW_MS))).toContain(`sleep(${SLOW_MS})`);
+    // The start must teach the materializer the slow views, and its views run one at a time
+    expect(START_SLOW_MS).toBeGreaterThan(SLOW_RUN_MS);
+    expect(START_SLOW_MS * 100).toBeLessThanOrEqual(150_000);
   });
 });
 

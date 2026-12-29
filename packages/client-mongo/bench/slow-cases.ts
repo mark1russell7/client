@@ -15,6 +15,12 @@ const SLOW_COUNTS = [0, 1, 32, 100] as const;
 /** The time of a pass of a slow partition. */
 export const SLOW_MS = 5_000;
 
+/**
+ * The time of the run of a known slow view at the start. It is over the limit of a slow view (1 s), so the materializer knows the view.
+ * The start runs one view at a time, so 100 views of `SLOW_MS` make a start of more than 8 minutes.
+ */
+export const START_SLOW_MS = 1_200;
+
 /** The changes in normal partitions, one each `PROBE_EVERY_MS`, and the time that they cover. */
 export const PROBES = 40;
 
@@ -51,8 +57,8 @@ export function parseTimedCase(id: string): { readonly slow: number; readonly is
  * processor. The guard of the store refuses `$function`, so the guard of the bench adds these stages
  * after its own scope.
  */
-export function slowStages(): object[] {
-  return [{ $limit: 1 }, { $set: { slept: { $function: { body: `function() { sleep(${SLOW_MS}); return 1; }`, args: [], lang: "js" } } } }];
+export function slowStages(sleepMs: number): object[] {
+  return [{ $limit: 1 }, { $set: { slept: { $function: { body: `function() { sleep(${String(sleepMs)}); return 1; }`, args: [], lang: "js" } } } }];
 }
 
 /** The time that a slow view can add to the 95th percentile of the changes in normal partitions, as a multiple of the case with no slow partition. */

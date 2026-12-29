@@ -85,6 +85,8 @@ describe("the limit of a run on a normal place", () => {
     await expect(limited(1_500).groups(SLOW_RUN_MS, SLOW_RUN_MS + 1)).rejects.toBeInstanceOf(RunStopped);
     expect(await limited(1_500).groups(SLOW_RUN_MS, SLOW_RUN_MS / 2)).toEqual([1_000, 500]);
     expect(await limited(500).groups(SLOW_RUN_MS, SLOW_RUN_MS + 1)).toEqual([500]);
+    // The last group is full: only the read after it tells that the result is at its end
+    expect(await limited(1_000).groups(SLOW_RUN_MS, SLOW_RUN_MS + 1)).toEqual([1_000]);
     expect(await limited(1_500).groups(undefined, SLOW_RUN_MS + 1)).toEqual([1_000, 500]);
   });
 });
@@ -101,6 +103,78 @@ describe("a stopped run in groups of a target in a stored form", () => {
     expect(released()).toBe(1);
   });
 });
+
+describe("a run whose result ends in time, with many rows to remove", () => {
+  it.each([
+    ["in a transaction", "runInTransaction"],
+    ["in a transaction of a target in a stored form", "runStorageInTransaction"],
+    ["in groups of a target in a stored form", "runStorageInGroups"],
+  ] as const)("stops between two groups of removals %s, and goes on with no limit on a slow place", async (_name, form) => {
+    const onNormal = removalRun(form);
+    await expect(onNormal.run(SLOW_RUN_MS)).rejects.toBeInstanceOf(RunStopped);
+    // Each group takes 600 ms: the second one ends after the limit, so the third one does not start
+    expect(onNormal.groups()).toBe(2);
+    expect(onNormal.ended()).toBe(false);
+    const onSlow = removalRun(form);
+    expect(await onSlow.run()).toBe(true);
+    expect(onSlow.groups()).toBe(3);
+    expect(onSlow.ended()).toBe(true);
+  });
+});
+
+/** A run with an empty result over a target with 2,500 old rows. The write of each group of removals takes 600 ms. */
+function removalRun(form: "runInTransaction" | "runStorageInTransaction" | "runStorageInGroups") {
+  const clock = fakeClock();
+  const generation = new ObjectId();
+  const old = Array.from({ length: 2_500 }, (_, index) => ({ _id: `old${index}` }));
+  let groups = 0;
+  let ended = false;
+  const write = async (): Promise<void> => {
+    groups++;
+    clock.block(600);
+  };
+  const session = {
+    startTransaction: () => undefined,
+    inTransaction: () => false,
+    abortTransaction: async () => undefined,
+    commitTransaction: async () => void (ended = true),
+    endSession: async () => undefined,
+  };
+  const target = {
+    find: async function* () {
+      yield* old;
+    },
+    deleteMany: write,
+    bulkWrite: write,
+  };
+  const db = { client: { startSession: () => session }, collection: () => ({ findOne: async () => ({ _materializerStatus: { generation } }) }) } as unknown as Db;
+  const materializer = new ViewMaterializer({ db: () => db, clock, log: () => undefined });
+  materializer["db"] = db;
+  materializer["takeLease"] = async () => true;
+  materializer["renewLease"] = async () => true;
+  materializer["releaseLease"] = async () => void (ended = form === "runStorageInGroups" && groups === 3);
+  materializer["resultGroups"] = async function* () {};
+  materializer["storageRemovals"] = async function* () {
+    for (let from = 0; from < old.length; from += 1_000) yield old.slice(from, from + 1_000).map(({ _id }) => ({ storedId: _id, id: _id }));
+  };
+  const writer = {
+    partitionFields: [],
+    withPendingNumbers: async (_db: Db, _count: number, own: (first: number) => Promise<unknown>) => own(1),
+    tombstone: (id: string, number: number) => ({ _id: id, _seq: number, _tomb: true }),
+    prune: async () => undefined,
+  };
+  return {
+    groups: () => groups,
+    /** `true` when the run came to its commit, or to the end of its lease after its last group. */
+    ended: () => ended,
+    run: (leftMs?: number): Promise<boolean> => {
+      const until = leftMs === undefined ? undefined : clock.now() + leftMs;
+      return form === "runInTransaction"
+        ? materializer["runInTransaction"](VIEW, "t1", target as never, generation, [], until)
+        : materializer[form](VIEW, "t1", target as never, { writer, filter: {} } as never, generation, [], until);
+    },
+  };
+}
 
 /** The storage of the run below: it keeps no document. */
 const STORAGE = { writer: { withPendingNumbers: async () => undefined } } as never;

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { caseIntervals, poolRecords, type PairedTime } from "@mark1russell7/rigor-bench";
 import { median, quantile } from "@mark1russell7/rigor-statistics";
-import { SLOW_CASES, slowRatios, type SlowCount } from "./slow-cases.js";
+import { TIMED_CASES, slowRatios, type SlowCount } from "./slow-cases.js";
 import { readSlowLimits, slowVerdict, type SlowReport } from "./slow-limits.js";
 
 interface JobFile {
@@ -57,7 +57,7 @@ const pool = poolRecords(jobs.map(({ job, candidate, aa }) => ({ job, candidate,
 const time = new Map(caseIntervals(pool.candidate).map((entry) => [entry.case, entry]));
 const aa = new Map(caseIntervals(pool.aa).map((entry) => [entry.case, entry]));
 
-const cases = SLOW_CASES.map((id) => {
+const cases = TIMED_CASES.map((id) => {
   const own = rows.filter((row) => row.case === id);
   return {
     case: id,

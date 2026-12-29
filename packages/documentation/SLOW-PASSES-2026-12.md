@@ -103,12 +103,15 @@ A view that became slow is normal again only after a run of at most 500 ms. So a
 - A view that becomes slow loses the work of its stopped run, at most 1 s. It loses it again only after a run of at most 500 ms made it normal.
 - With 100 new slow partitions, a normal change still waits for 3.1 s in the worst case.
 - MongoDB looks at the time limit only between documents. One slow step on one document, for example a long `$function`, does not stop at the limit. Such a run holds its normal place until the step ends.
+- The writes and the removals of a run stop only between two groups of 1000 rows. So a run can hold its place for one group longer than 1 s.
 
 ## The limits
 
 - **On the virtual clock.** `slow-clock.test.ts` runs in each test run. A normal partition has no wait beside known slow views. Beside 32 sets of short views, it waits for at most 2 s, and beside 100 sets for at most 6 s. Beside 32 new slow views, the worst time is at most 1.12 s, and beside 100 at most 3.12 s.
 - **On a real MongoDB, as a count.** `materializer.test.ts` counts the slow runs that end before the normal pass. The limit is 2 of 5 known slow views, 17 of 24 short views, and 1 of 5 new slow views. These limits come from the order of the passes, and not from CI runs. The same test runs the form without the rule, which must break the limit.
 - **On a real MongoDB, as a time.** There is no limit yet. It needs five CI runs of the suite `slow`, with the parent of commit `20898a908` as the base. That base has one queue.
+
+Each of the five runs uses `runs` 5, `rounds` 1 and `cap_seconds` 240. The default cap of 90 s is too short for the start of `slow-100`: the start runs 100 slow views one at a time, for 1.2 s each. One round of all cases is approximately 25 minutes by this arithmetic, and a job has 60 minutes.
 
 `slow-limits-freeze.ts` makes the file `slow-limits.json` from the five reports. The limit of a case is the mean of the runs plus 3 standard deviations. The script refuses fewer than five runs. It also refuses a limit that the base does not break in each run. After the freeze, `slow-report.ts` fails a run that is beyond a limit.
 
