@@ -8,6 +8,10 @@
       "./text": {
         "kind": "object-output",
         "reason": "Its only export is the class Text, a rope with methods that keeps the width function of its host."
+      },
+      "./web-fonts": {
+        "kind": "callback",
+        "reason": "Two functions wait for the web fonts of a page of a browser. onWebFonts calls the function `again`. The third function, measuresBeforeFonts, only searches the source texts of a page for a test."
       }
     }
   }
