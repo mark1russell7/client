@@ -197,14 +197,14 @@ export function newestState(contexts: readonly RollupContext[]): { state: string
 /** The status check rollup of the head commit of a PR: its state, and one page of its contexts with their count. */
 export interface StateRollup {
   state: string;
-  contexts: { totalCount?: number; nodes: RollupContext[] };
+  contexts: { totalCount?: number; pageInfo?: { hasNextPage: boolean; endCursor: string | null }; nodes: RollupContext[] };
 }
 
 /**
- * The GraphQL fields of the status check rollup that `rollupState` reads: one page of 100 checks and their count.
- * A query puts this text in the selection of a commit.
+ * The GraphQL fields of the status check rollup that `rollupState` reads: one page of 100 checks, their count and the cursor of
+ * the next page. A query puts this text in the selection of a commit. `readRollupState` of `@procedures/gh/rollup` reads the next pages.
  */
-export const ROLLUP_SELECTION: string = "statusCheckRollup { state contexts(first: 100) { totalCount nodes { ... on CheckRun { name conclusion startedAt } ... on StatusContext { context state createdAt } } } }";
+export const ROLLUP_SELECTION: string = "statusCheckRollup { state contexts(first: 100) { totalCount pageInfo { hasNextPage endCursor } nodes { ... on CheckRun { name conclusion startedAt } ... on StatusContext { context state createdAt } } } }";
 
 /**
  * This function gives the state of a rollup with newestState. A rollup with more contexts than its page is no read: a red
@@ -219,15 +219,22 @@ export function rollupState(roll: StateRollup | null | undefined): { state: stri
 /** The states of a rollup that count as red. */
 const RED_ROLLUP: ReadonlySet<string> = new Set(["FAILURE", "ERROR"]);
 
+/** This function tells if a state of a rollup is red. */
+export function isRedRollup(state: string): boolean {
+  return RED_ROLLUP.has(state);
+}
+
 /**
  * This function gives the state of a rollup for a reader that takes the state of GitHub. A red state stays red, unless the
  * newest run of each check name is clear: all green, or one still runs. The state of GitHub counts a cancelled run that a
- * later run replaced. A rollup with more contexts than its page is no read, and
- * then the state of GitHub stays. A state that is not red stays too, and so does a rollup with no contexts.
+ * later run replaced. A state that is not red stays too, and so does a rollup with no contexts.
+ *
+ * A rollup with more contexts than its page is no read, and then the state of GitHub stays. For a commit with more than 100
+ * checks, use `readRollupState` of `@procedures/gh/rollup`: it reads all the pages first.
  */
 export function effectiveRollupState(roll: StateRollup | null | undefined): string | null {
   if (!roll) return null;
-  if (!RED_ROLLUP.has(roll.state) || !roll.contexts) return roll.state;
+  if (!isRedRollup(roll.state) || !roll.contexts) return roll.state;
   const read = rollupState(roll);
   return read.state === "SUCCESS" || read.state === "PENDING" ? read.state : roll.state;
 }

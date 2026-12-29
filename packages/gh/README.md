@@ -27,11 +27,17 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.pr.create` | Open a pull request | writes |
 | `gh.pr.mergeable` | The mergeable state of a pull request, read again until GitHub has it: pr, reads, waitMs | reads |
 | `gh.commit.pulls` | The pull requests of a commit, read again until GitHub lists one: sha, reads, waitMs | reads |
+| `gh.commit.rollup` | The state of all the checks of a commit, also of more than 100 checks: repo, sha | reads |
+| `gh.commit.checks` | The check runs of a commit, read again until GitHub lists one: sha, reads, waitMs, limitMs, ageMs, incidents | reads |
+| `gh.commit.run` | The newest workflow run of a commit for an event, read again until GitHub lists one: sha, workflow, event, reads, waitMs, limitMs, ageMs, incidents | reads |
+| `gh.status.incidents` | The recent incidents of GitHub from its status page, and the incident at this time: services | reads |
+| `gh.account.login` | The login of the user of the token | reads |
+| `gh.account.repos` | All the repositories of the user of the token, of an organization or of a user: organization, user, visibility, mostPages | reads |
 | `gh.run.list` | The workflow runs: workflow, branch, status, limit | reads |
 | `gh.run.view` | One workflow run with its jobs | reads |
 | `gh.run.rerun` | Run a workflow run again, or only its failed jobs | writes |
 | `gh.run.download` | Download the artifacts of a run: names, patterns, folder | writes `fs` |
-| `gh.run.log` | The steps and the output lines of one job, without the echo of each script: job, contains, limit | reads |
+| `gh.run.log` | The steps, the error lines and the output lines of one job, without the echo of each script: job, contains, limit | reads |
 | `gh.run.waiting` | The runs of a workflow that wait and that a merge can cancel, with the reason to hold the merge: repo, workflow | reads |
 | `gh.run.tests` | The time of each test file of a run, from the logs of its jobs: run, name | reads |
 | `gh.run.merged` | The open runs that test a commit of a merged pull request: pr | reads |
@@ -240,6 +246,9 @@ const secrets = await readRestPages(github, "/repos/octo/app/actions/secrets", {
 - GitHub gives only the public repositories of a user by the login. For your private repositories, use the kind `viewer`.
 - `readViewerLogin` gives the login of the user of the token.
 - A read gives `undefined` for a list that it cannot read to its end. It does not give a part of a list.
+- For a transport of your own, `restPageRequest` gives the request of one page and `extractRestPage` gives its items and its next page.
+- `readPages` is the loop over the pages. It also reads a connection of GraphQL, with a cursor as the name of a page.
+- The metric `gh.list.reads` counts the lists by their outcome. A list with no whole read writes a WARN record.
 - A list has at most 30 pages. `mostPages` changes this count.
 
 ### The installation tokens of a GitHub App
@@ -292,23 +301,48 @@ The caller reads the checks of the head first. Then the rule merges only when ea
 
 ### The reads that GitHub answers late
 
-GitHub computes some answers in the background. The first read of `mergeable` is `null`, and the pull requests of a new commit are an empty list. Neither value is an answer.
+GitHub computes some answers in the background. The first read of `mergeable` is `null`. A new commit has no pull request, no check and no run for some seconds. None of these values is an answer.
 
 ```typescript
-import { LATE_READ_DEFAULTS, readCommitPulls, readMergeable } from "@procedures/gh";
+import { httpIncidentsSend, LATE_READ_DEFAULTS, openIncident, readHeadChecks, readMergeable } from "@procedures/gh";
 
-const io = { get, clock: realClock, signal };
+const io = { get, clock: realClock, signal, incident: () => openIncident(httpIncidentsSend) };
 const { state } = await readMergeable(LATE_READ_DEFAULTS, io, { repoPath: "/repos/owner/name", number: 42 });
-const { pulls } = await readCommitPulls(LATE_READ_DEFAULTS, io, { repoPath: "/repos/owner/name", sha: mergeSha });
+const { checks } = await readHeadChecks({ ...LATE_READ_DEFAULTS, reads: 7, limitMs: 60_000 }, io, { repoPath: "/repos/owner/name", sha });
 ```
 
-- `readMergeable` gives `mergeable`, `conflict`, `closed` or `unknown`. It also gives the head and the test merge commit.
-- `unknown` tells that GitHub gave no answer in the reads. Do not use it as a conflict.
+| Function | The fact |
+| --- | --- |
+| `readMergeable` | The mergeable state, the head and the test merge commit of a pull request |
+| `readCommitPulls` | The pull requests of a commit |
+| `readHeadChecks` | The check runs of a commit, from all the pages |
+| `readPushRun` | The newest workflow run of a commit for an event |
+| `lateRead` | A read of your own |
+
+Each result has the count of the reads and the time of each read. When GitHub gives no answer, the state tells the reason:
+
+- `not-yet`: the time limit is not over. Read again later.
+- `incident`: GitHub has an incident, and the result has its name and its page.
+- `unknown`: GitHub gave no answer in the reads. The caller gave no read of the incidents, or GitHub has no incident.
+
+None of these states is a no. Do not use `unknown` as a conflict, as a green head or as a commit with no pull request.
+
+- The policy has the count of the reads, the backoff and the time limit `limitMs`. The default is 5 reads with 10 seconds between them and no limit.
+- Give sufficient reads to come to the limit. When the reads end before it, the state is `not-yet`, and no function asks for the incident.
+- A caller that reads one time in each of its rounds gives one read, a limit and `ageMs`. The value `ageMs` is the time from the event to this call. The procedures have the input `ageMs` too.
 - A merged or closed pull request gives `closed` at the first read, because GitHub computes no state for it.
-- `readCommitPulls` gives `found` or `unknown`. A commit with no pull request also gives `unknown`, after the last read.
-- The policy has the count of the reads and the backoff. The default is 5 reads with 10 seconds between them.
-- The loop is `retry` of `@mark1russell7/service` on the clock of the caller, so a test has no real wait. `lateRead` is the same loop for a read of your own.
-- The procedures `gh.pr.mergeable` and `gh.commit.pulls` read through `gh api`. A failed command stops them at once with its error.
+- The loop is `retry` of `@mark1russell7/service` on the clock of the caller, so a test has no real wait.
+- The metric `gh.late.duration` has the time of each late read by its fact and its outcome. A fact that did not come writes a WARN record.
+- The procedures `gh.pr.mergeable`, `gh.commit.pulls`, `gh.commit.checks` and `gh.commit.run` read through `gh api`. A fault of GitHub that can pass, for example a 5xx status, is no answer, so they read again. Each other failed command stops them at once with its error.
+- These procedures read the status page of GitHub only with the input `incidents: true`.
+
+### The incidents of GitHub
+
+- `readIncidents` reads the recent incidents from the status page of GitHub. The caller gives the send. `httpIncidentsSend` sends with no token.
+- A failed read gives `undefined`, not an empty list.
+- `INCIDENT_RULE` has the incidents of Actions and Pages. `LATE_FACT_INCIDENT_RULE` also has the pull requests, the webhooks and the API.
+- `incidentAt` gives the incident of a time. Its window starts 30 minutes before the incident and ends 15 minutes after it.
+- `incidentLookup` reads the incidents one time, at its first use.
 
 ### The time zone of gh on Windows
 
@@ -383,15 +417,19 @@ GitHub prints the script of each run step in the log, in a group that starts wit
 - `firstOutput(lines, pattern)` gives the first output line that matches a pattern.
 - `jobLogGroups(lines)` gives each group: its title, its first line and its last line.
 - `jobLogSteps(lines)` gives the span of each step: its title, its lines and its seconds.
+- `jobLogErrors(lines, rule)` gives the error lines: each text one time, with its step and its time stamp. `JOB_LOG_ERROR_RULE` is the usual rule.
 - `stampOf(line)` and `logLineText(line)` read one line.
 
+A log can have many megabytes. `readJobLog(chunks, rule)` takes the log as a stream of texts or bytes, for example the body of a `fetch` answer. It gives the groups, the steps and the error lines, and it keeps no line. The places of the cuts do not change the result. When the stream breaks, the function throws the error of the stream. `jobLogLineReader()` gives the lines of such a stream.
+
 ```typescript
-import { firstOutput, jobLogLines } from "@procedures/gh/job-log";
+import { firstOutput, jobLogLines, readJobLog } from "@procedures/gh/job-log";
 
 const pushed = firstOutput(jobLogLines(log), /^Pushed (\S+)/)?.match[1];
+const { steps, errors } = await readJobLog(answer.body);
 ```
 
-The procedure `gh.run.log` reads the log of a job through `gh` and gives the same output lines. `gh.run.view` gives the ids of the jobs.
+The procedure `gh.run.log` reads the log of a job through `gh` and gives the same output lines. It also gives at most 20 error lines, and their full count in `errorTotal`. The lines that GitHub marked come first in the choice. `gh.run.view` gives the ids of the jobs.
 
 ### The checks, the stacks and the runs as data
 
@@ -400,6 +438,9 @@ These entries hold the rules of the procedures above. They have pure functions o
 | Entry | What it gives |
 |---|---|
 | `@procedures/gh/checks` | `checkVerdict` gives one word for a list of checks. `latestChecks` removes the older runs of the same check. `effectiveRollupState` gives the state of a head from its GraphQL rollup. |
+| `@procedures/gh/rollup` | `readRollupState` gives the state of a commit from all the pages of its checks. `rollupPageRequest` and `extractRollupPage` are the request and the answer of one page. The caller gives the send of a GraphQL request. |
+| `@procedures/gh/late-reads` | `lateRead` reads a fact again until GitHub gives it, or tells why there is none. `readMergeable`, `readCommitPulls`, `readHeadChecks` and `readPushRun` are its reads. |
+| `@procedures/gh/incidents` | `readIncidents` and `openIncident` read the incidents of GitHub. `incidentLookup` reads them one time, at its first use. The caller gives the send of the request. |
 | `@procedures/gh/stack` | `stackTrees` puts the open pull requests in trees. `retargetPlan` gives the steps for the children of a parent. `openPrListArgs` and `parentViewArgs` give the arguments of `gh`. |
 | `@procedures/gh/green-skips` | `greenSkipOf` finds the skipped jobs of a green run. `countGreenSkips` and `longestSkipStreak` count them over many runs. |
 | `@procedures/gh/hot-spots` | `rankHotSpots` ranks the files that many pull requests change. `prCommitsOf` reads the log of git in `PR_LOG_FORMAT`. |

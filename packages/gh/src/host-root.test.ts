@@ -4,6 +4,9 @@
  * confined procedure. Under a root, `GIT_DIR` is the null device, so the git of gh finds no
  * repository. `gh.run.download` writes in a folder of the root. A fake `shell.run` with the rules
  * of the real one records each call. Without a root, nothing changes.
+ *
+ * `gh.status.incidents` starts no gh and has no input for a folder or an address. It reads one fixed
+ * address over HTTP, so a root does not change it. A fake `httpRequest` records each request.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,8 +15,11 @@ import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRegistry, invokePath, outputValue, type ProcedureRegistry } from "@procedures/client";
 import { confineToRoot, rootDecisionOf } from "@procedures/fs/module";
+import { httpRequest } from "@procedures/http";
 import { fakeShell } from "@procedures/shell/testing";
 import { ghModule } from "./module.js";
+
+vi.mock("@procedures/http", async (original) => ({ ...(await original<typeof import("@procedures/http")>()), httpRequest: vi.fn() }));
 
 let base: string;
 let root: string;
@@ -29,6 +35,7 @@ beforeEach(() => {
 afterEach(() => {
   rmSync(base, { recursive: true, force: true });
   vi.unstubAllEnvs();
+  vi.mocked(httpRequest).mockReset();
 });
 
 /** A registry with a fake shell.run that has the rules of the real one, with or without a root. */
@@ -41,9 +48,9 @@ function fake(withRoot: boolean) {
 }
 
 describe("the gh procedures under the root of a host", () => {
-  it("are all confined, with the working folder as their rule, and the pure procedures use no file", () => {
+  it("are all confined, with the working folder as their rule, and the other procedures use no file or are refused", () => {
     const own = ghModule.procedures.filter((p) => p.path[0] === "gh");
-    expect(own.filter((p) => rootDecisionOf(p).kind !== "confined").map((p) => [p.path.join("."), rootDecisionOf(p).kind])).toEqual([["gh.pr.ref", "unchanged"], ["gh.fault.kind", "unchanged"], ["gh.call.parse", "unchanged"], ["gh.workflow.faults", "unchanged"], ["gh.run.change", "refused"]]);
+    expect(own.filter((p) => rootDecisionOf(p).kind !== "confined").map((p) => [p.path.join("."), rootDecisionOf(p).kind])).toEqual([["gh.pr.ref", "unchanged"], ["gh.fault.kind", "unchanged"], ["gh.call.parse", "unchanged"], ["gh.workflow.faults", "unchanged"], ["gh.run.change", "refused"], ["gh.status.incidents", "unchanged"]]);
     const rules = Object.fromEntries(ghModule.procedures.map((p) => [p.path.join("."), p.metadata.fsRoot]));
     expect(rules["gh.pr.list"]).toEqual({ cwd: "cwd" });
     expect(rules["gh.run.download"]).toEqual({ cwd: "cwd", names: ["dir"] });
@@ -73,6 +80,14 @@ describe("the gh procedures under the root of a host", () => {
     expect(calls).toEqual([]);
     await call("gh.run.download", { run: 1, dir: "artifacts", repo: "owner/name" });
     expect(calls[0]).toMatchObject({ cwd: root, args: expect.arrayContaining(["--dir", "artifacts"]) });
+  });
+
+  it("read the incidents of GitHub from one fixed address, with no gh and no folder", async () => {
+    vi.mocked(httpRequest).mockResolvedValue({ status: 200, body: { incidents: [] } } as never);
+    const { calls, call } = fake(true);
+    expect(await call("gh.status.incidents", { services: ["Actions"], cwd: base, url: "http://127.0.0.1/" })).toEqual({ incidents: [], current: null });
+    expect(vi.mocked(httpRequest).mock.calls.map(([request]) => [request.method, request.url])).toEqual([["GET", "https://www.githubstatus.com/api/v2/incidents.json"]]);
+    expect(calls).toEqual([]);
   });
 
   it("run gh as before without a root", async () => {

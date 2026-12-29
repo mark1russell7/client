@@ -41,14 +41,25 @@ GITHUB_API_URL: dist/rest.d.ts#GITHUB_API_URL
 GITHUB_API_VERSION: dist/rest.d.ts#GITHUB_API_VERSION
 GITHUB_POINTS: dist/rest.d.ts#GITHUB_POINTS
 GITHUB_POINTS_PER_MINUTE: dist/rest.d.ts#GITHUB_POINTS_PER_MINUTE
+GhAccountLoginInput: dist/types.d.ts#GhAccountLoginInput
+GhAccountLoginOutput: dist/types.d.ts#GhAccountLoginOutput
+GhAccountRepo: dist/types.d.ts#GhAccountRepo
+GhAccountReposInput: dist/types.d.ts#GhAccountReposInput
+GhAccountReposOutput: dist/types.d.ts#GhAccountReposOutput
 GhApiFieldValue: dist/types.d.ts#GhApiFieldValue
 GhApiInput: dist/types.d.ts#GhApiInput
 GhApiMethod: dist/types.d.ts#GhApiMethod
 GhApiOutput: dist/types.d.ts#GhApiOutput
 GhCallParseInput: dist/types.d.ts#GhCallParseInput
 GhCallParseOutput: dist/types.d.ts#GhCallParseOutput
+GhCommitChecksInput: dist/types.d.ts#GhCommitChecksInput
+GhCommitChecksOutput: dist/types.d.ts#GhCommitChecksOutput
 GhCommitPullsInput: dist/types.d.ts#GhCommitPullsInput
 GhCommitPullsOutput: dist/types.d.ts#GhCommitPullsOutput
+GhCommitRollupInput: dist/types.d.ts#GhCommitRollupInput
+GhCommitRollupOutput: dist/types.d.ts#GhCommitRollupOutput
+GhCommitRunInput: dist/types.d.ts#GhCommitRunInput
+GhCommitRunOutput: dist/types.d.ts#GhCommitRunOutput
 GhCommonInput: dist/types.d.ts#GhCommonInput
 GhCreatedOutput: dist/types.d.ts#GhCreatedOutput
 GhFaultKindInput: dist/types.d.ts#GhFaultKindInput
@@ -63,7 +74,9 @@ GhIssueListOutput: dist/types.d.ts#GhIssueListOutput
 GhIssueViewInput: dist/types.d.ts#GhIssueViewInput
 GhIssueViewOutput: dist/types.d.ts#GhIssueViewOutput
 GhItemOutput: dist/types.d.ts#GhItemOutput
+GhLateIncident: dist/types.d.ts#GhLateIncident
 GhLateReadInput: dist/types.d.ts#GhLateReadInput
+GhLateReadOutput: dist/types.d.ts#GhLateReadOutput
 GhListOutput: dist/types.d.ts#GhListOutput
 GhLogAnswer: dist/log-read.d.ts#GhLogAnswer
 GhPrChecksInput: dist/types.d.ts#GhPrChecksInput
@@ -101,6 +114,7 @@ GhRunHeadMinutesInput: dist/types.d.ts#GhRunHeadMinutesInput
 GhRunHeadMinutesOutput: dist/types.d.ts#GhRunHeadMinutesOutput
 GhRunListInput: dist/types.d.ts#GhRunListInput
 GhRunListOutput: dist/types.d.ts#GhRunListOutput
+GhRunLogError: dist/types.d.ts#GhRunLogError
 GhRunLogInput: dist/types.d.ts#GhRunLogInput
 GhRunLogLine: dist/types.d.ts#GhRunLogLine
 GhRunLogOutput: dist/types.d.ts#GhRunLogOutput
@@ -119,6 +133,8 @@ GhRunViewInput: dist/types.d.ts#GhRunViewInput
 GhRunViewOutput: dist/types.d.ts#GhRunViewOutput
 GhRunWaitingInput: dist/types.d.ts#GhRunWaitingInput
 GhRunWaitingOutput: dist/types.d.ts#GhRunWaitingOutput
+GhStatusIncidentsInput: dist/types.d.ts#GhStatusIncidentsInput
+GhStatusIncidentsOutput: dist/types.d.ts#GhStatusIncidentsOutput
 GhWorkflowFaultsInput: dist/types.d.ts#GhWorkflowFaultsInput
 GhWorkflowFaultsOutput: dist/types.d.ts#GhWorkflowFaultsOutput
 GhWorkflowGroupInput: dist/types.d.ts#GhWorkflowGroupInput
@@ -128,20 +144,45 @@ GhWorkflowRunInput: dist/types.d.ts#GhWorkflowRunInput
 GhWorkflowRunOutput: dist/types.d.ts#GhWorkflowRunOutput
 GhWorkflowScheduleInput: dist/types.d.ts#GhWorkflowScheduleInput
 GhWorkflowScheduleOutput: dist/types.d.ts#GhWorkflowScheduleOutput
+HeadCheck: dist/late-reads.d.ts#HeadCheck
+HeadChecksRead: dist/late-reads.d.ts#HeadChecksRead
+INCIDENTS_METRIC: dist/incidents.d.ts#INCIDENTS_METRIC
+INCIDENTS_SCOPE: dist/incidents.d.ts#INCIDENTS_SCOPE
+INCIDENT_RULE: dist/incidents.d.ts#INCIDENT_RULE
 INSTALLATION_TOKEN_MAX_REPOSITORIES: dist/app-token.d.ts#INSTALLATION_TOKEN_MAX_REPOSITORIES
+Incident: dist/incidents.d.ts#Incident
+IncidentRule: dist/incidents.d.ts#IncidentRule
+IncidentSource: dist/incidents.d.ts#IncidentSource
+IncidentsOptions: dist/incidents.d.ts#IncidentsOptions
+IncidentsRequest: dist/incidents.d.ts#IncidentsRequest
+IncidentsSend: dist/incidents.d.ts#IncidentsSend
 InstallationToken: dist/app-token.d.ts#InstallationToken
 InstallationTokenInput: dist/app-token.d.ts#InstallationTokenInput
+JOB_LOG_ERROR_RULE: dist/job-log.d.ts#JOB_LOG_ERROR_RULE
+JobLogError: dist/job-log.d.ts#JobLogError
+JobLogErrorRule: dist/job-log.d.ts#JobLogErrorRule
 JobLogGroup: dist/job-log.d.ts#JobLogGroup
 JobLogLine: dist/job-log.d.ts#JobLogLine
+JobLogLineReader: dist/job-log.d.ts#JobLogLineReader
+JobLogRead: dist/job-log.d.ts#JobLogRead
 JobLogStep: dist/job-log.d.ts#JobLogStep
+LATE_FACT_INCIDENT_RULE: dist/incidents.d.ts#LATE_FACT_INCIDENT_RULE
 LATE_READ_DEFAULTS: dist/late-reads.d.ts#LATE_READ_DEFAULTS
+LATE_READ_METRIC: dist/late-reads.d.ts#LATE_READ_METRIC
+LATE_READ_SCOPE: dist/late-reads.d.ts#LATE_READ_SCOPE
 LONGEST_RATE_WAIT_MS: dist/rest.d.ts#LONGEST_RATE_WAIT_MS
+LateEnd: dist/late-reads.d.ts#LateEnd
 LateGet: dist/late-reads.d.ts#LateGet
+LateRead: dist/late-reads.d.ts#LateRead
 LateReadIo: dist/late-reads.d.ts#LateReadIo
 LateReadPolicy: dist/late-reads.d.ts#LateReadPolicy
+LateReads: dist/late-reads.d.ts#LateReads
+ListPage: dist/pages.d.ts#ListPage
 LoggedTestFile: dist/test-log.d.ts#LoggedTestFile
 MergeableRead: dist/late-reads.d.ts#MergeableRead
 MergeableState: dist/late-reads.d.ts#MergeableState
+PAGES_METRIC: dist/pages.d.ts#PAGES_METRIC
+PAGES_SCOPE: dist/pages.d.ts#PAGES_SCOPE
 PULL_COMMITS_MAX: dist/states.d.ts#PULL_COMMITS_MAX
 PULL_REF_FORMS: dist/pull-ref.d.ts#PULL_REF_FORMS
 PullAddress: dist/late-reads.d.ts#PullAddress
@@ -151,6 +192,9 @@ PullRef: dist/states.d.ts#PullRef
 PullRefForm: dist/pull-ref.d.ts#PullRefForm
 PullState: dist/states.d.ts#PullState
 PullTextRef: dist/pull-ref.d.ts#PullTextRef
+PushRun: dist/late-reads.d.ts#PushRun
+PushRunFilter: dist/late-reads.d.ts#PushRunFilter
+PushRunRead: dist/late-reads.d.ts#PushRunRead
 RATE_WAIT_MS: dist/rest.d.ts#RATE_WAIT_MS
 REST_MOST_PAGES: dist/lists.d.ts#REST_MOST_PAGES
 REST_PAGE_SIZE: dist/lists.d.ts#REST_PAGE_SIZE
@@ -164,11 +208,14 @@ RestClient: dist/rest.d.ts#RestClient
 RestClientOptions: dist/rest.d.ts#RestClientOptions
 RestClientState: dist/rest.d.ts#RestClientState
 RestExchange: dist/rest.d.ts#RestExchange
+RestList: dist/lists.d.ts#RestList
+RestListQuery: dist/lists.d.ts#RestListQuery
 RestMethod: dist/rest.d.ts#RestMethod
 RestPagesOptions: dist/lists.d.ts#RestPagesOptions
 RestRateError: dist/rest.d.ts#RestRateError
 RestReply: dist/rest.d.ts#RestReply
 RestRequest: dist/rest.d.ts#RestRequest
+RestRequester: dist/lists.d.ts#RestRequester
 RestTransport: dist/rest.d.ts#RestTransport
 RetryPolicy: dist/retry.d.ts#RetryPolicy
 RetryReadOptions: dist/retry.d.ts#RetryReadOptions
@@ -190,10 +237,13 @@ commitPlaceOfRefusal: dist/states.d.ts#commitPlaceOfRefusal
 comparePath: dist/behind-merge.d.ts#comparePath
 createInstallationToken: dist/app-token.d.ts#createInstallationToken
 createRestClient: dist/rest.d.ts#createRestClient
+extractAccountRepositories: dist/lists.d.ts#extractAccountRepositories
 extractBillingUsage: dist/billing.d.ts#extractBillingUsage
+extractIncidents: dist/incidents.d.ts#extractIncidents
 extractInstallationId: dist/app-token.d.ts#extractInstallationId
 extractInstallationToken: dist/app-token.d.ts#extractInstallationToken
 extractOrganizationBudgets: dist/billing.d.ts#extractOrganizationBudgets
+extractRestPage: dist/lists.d.ts#extractRestPage
 extractViewerLogin: dist/lists.d.ts#extractViewerLogin
 faultOfError: dist/retry.d.ts#faultOfError
 fileKey: dist/states.d.ts#fileKey
@@ -208,21 +258,28 @@ ghLogReader: dist/log-read.d.ts#ghLogReader
 ghLogText: dist/log-read.d.ts#ghLogText
 ghModule: dist/module.d.ts#ghModule
 ghTimeZoneEnv: dist/time-zone.d.ts#ghTimeZoneEnv
+httpIncidentsSend: dist/incidents.d.ts#httpIncidentsSend
 httpTransport: dist/rest.d.ts#httpTransport
 inBatches: dist/states.d.ts#inBatches
+incidentAt: dist/incidents.d.ts#incidentAt
+incidentLookup: dist/incidents.d.ts#incidentLookup
+incidentsRequest: dist/incidents.d.ts#incidentsRequest
 installationTokenGood: dist/app-token.d.ts#installationTokenGood
 installationTokenRequest: dist/app-token.d.ts#installationTokenRequest
 isPullRef: dist/states.d.ts#isPullRef
 isRateRefusal: dist/rest.d.ts#isRateRefusal
 isReadCall: dist/retry.d.ts#isReadCall
 isRepoRef: dist/states.d.ts#isRepoRef
+jobLogErrors: dist/job-log.d.ts#jobLogErrors
 jobLogGroups: dist/job-log.d.ts#jobLogGroups
+jobLogLineReader: dist/job-log.d.ts#jobLogLineReader
 jobLogLines: dist/job-log.d.ts#jobLogLines
 jobLogSteps: dist/job-log.d.ts#jobLogSteps
 lateRead: dist/late-reads.d.ts#lateRead
 logLineText: dist/job-log.d.ts#logLineText
 netAmountByProduct: dist/billing.d.ts#netAmountByProduct
 newestCommit: dist/states.d.ts#newestCommit
+openIncident: dist/incidents.d.ts#openIncident
 organizationBudgetsRequest: dist/billing.d.ts#organizationBudgetsRequest
 outputLines: dist/job-log.d.ts#outputLines
 parsePullRef: dist/pull-ref.d.ts#parsePullRef
@@ -237,14 +294,20 @@ readAccountRepositories: dist/lists.d.ts#readAccountRepositories
 readBehindMerge: dist/behind-merge.d.ts#readBehindMerge
 readBillingUsage: dist/billing.d.ts#readBillingUsage
 readCommitPulls: dist/late-reads.d.ts#readCommitPulls
+readHeadChecks: dist/late-reads.d.ts#readHeadChecks
+readIncidents: dist/incidents.d.ts#readIncidents
+readJobLog: dist/job-log.d.ts#readJobLog
 readMergeable: dist/late-reads.d.ts#readMergeable
 readOrganizationBudgets: dist/billing.d.ts#readOrganizationBudgets
+readPages: dist/pages.d.ts#readPages
 readPullCommits: dist/states.d.ts#readPullCommits
+readPushRun: dist/late-reads.d.ts#readPushRun
 readRestPages: dist/lists.d.ts#readRestPages
 readViewerLogin: dist/lists.d.ts#readViewerLogin
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
 repositoryInstallationRequest: dist/app-token.d.ts#repositoryInstallationRequest
 restBehindMergeGet: dist/behind-merge.d.ts#restBehindMergeGet
+restPageRequest: dist/lists.d.ts#restPageRequest
 retryRead: dist/retry.d.ts#retryRead
 stampOf: dist/job-log.d.ts#stampOf
 testFileOfLine: dist/test-log.d.ts#testFileOfLine
@@ -291,15 +354,23 @@ readPullCommits: dist/states.d.ts#readPullCommits
 
 ## ./job-log (dist/job-log.d.ts): names
 
+JOB_LOG_ERROR_RULE: dist/job-log.d.ts#JOB_LOG_ERROR_RULE
+JobLogError: dist/job-log.d.ts#JobLogError
+JobLogErrorRule: dist/job-log.d.ts#JobLogErrorRule
 JobLogGroup: dist/job-log.d.ts#JobLogGroup
 JobLogLine: dist/job-log.d.ts#JobLogLine
+JobLogLineReader: dist/job-log.d.ts#JobLogLineReader
+JobLogRead: dist/job-log.d.ts#JobLogRead
 JobLogStep: dist/job-log.d.ts#JobLogStep
 firstOutput: dist/job-log.d.ts#firstOutput
+jobLogErrors: dist/job-log.d.ts#jobLogErrors
 jobLogGroups: dist/job-log.d.ts#jobLogGroups
+jobLogLineReader: dist/job-log.d.ts#jobLogLineReader
 jobLogLines: dist/job-log.d.ts#jobLogLines
 jobLogSteps: dist/job-log.d.ts#jobLogSteps
 logLineText: dist/job-log.d.ts#logLineText
 outputLines: dist/job-log.d.ts#outputLines
+readJobLog: dist/job-log.d.ts#readJobLog
 stampOf: dist/job-log.d.ts#stampOf
 
 ## ./log-read (dist/log-read.d.ts): names
@@ -445,10 +516,71 @@ StateRollup: dist/checks.d.ts#StateRollup
 checkName: dist/checks.d.ts#checkName
 checkVerdict: dist/checks.d.ts#checkVerdict
 effectiveRollupState: dist/checks.d.ts#effectiveRollupState
+isRedRollup: dist/checks.d.ts#isRedRollup
 latestChecks: dist/checks.d.ts#latestChecks
 newestResults: dist/checks.d.ts#newestResults
 newestState: dist/checks.d.ts#newestState
 rollupState: dist/checks.d.ts#rollupState
+
+## ./rollup (dist/rollup.d.ts): names
+
+CommitRef: dist/rollup.d.ts#CommitRef
+GraphqlRequest: dist/rollup.d.ts#GraphqlRequest
+GraphqlSend: dist/rollup.d.ts#GraphqlSend
+ROLLUP_MOST_PAGES: dist/rollup.d.ts#ROLLUP_MOST_PAGES
+RollupOptions: dist/rollup.d.ts#RollupOptions
+extractRollupPage: dist/rollup.d.ts#extractRollupPage
+readRollup: dist/rollup.d.ts#readRollup
+readRollupState: dist/rollup.d.ts#readRollupState
+rollupPageRequest: dist/rollup.d.ts#rollupPageRequest
+
+## ./late-reads (dist/late-reads.d.ts): names
+
+CommitAddress: dist/late-reads.d.ts#CommitAddress
+CommitPull: dist/late-reads.d.ts#CommitPull
+CommitPullsRead: dist/late-reads.d.ts#CommitPullsRead
+HeadCheck: dist/late-reads.d.ts#HeadCheck
+HeadChecksRead: dist/late-reads.d.ts#HeadChecksRead
+LATE_READ_DEFAULTS: dist/late-reads.d.ts#LATE_READ_DEFAULTS
+LATE_READ_METRIC: dist/late-reads.d.ts#LATE_READ_METRIC
+LATE_READ_SCOPE: dist/late-reads.d.ts#LATE_READ_SCOPE
+LateEnd: dist/late-reads.d.ts#LateEnd
+LateGet: dist/late-reads.d.ts#LateGet
+LateRead: dist/late-reads.d.ts#LateRead
+LateReadIo: dist/late-reads.d.ts#LateReadIo
+LateReadPolicy: dist/late-reads.d.ts#LateReadPolicy
+LateReads: dist/late-reads.d.ts#LateReads
+MergeableRead: dist/late-reads.d.ts#MergeableRead
+MergeableState: dist/late-reads.d.ts#MergeableState
+PullAddress: dist/late-reads.d.ts#PullAddress
+PushRun: dist/late-reads.d.ts#PushRun
+PushRunFilter: dist/late-reads.d.ts#PushRunFilter
+PushRunRead: dist/late-reads.d.ts#PushRunRead
+lateRead: dist/late-reads.d.ts#lateRead
+readCommitPulls: dist/late-reads.d.ts#readCommitPulls
+readHeadChecks: dist/late-reads.d.ts#readHeadChecks
+readMergeable: dist/late-reads.d.ts#readMergeable
+readPushRun: dist/late-reads.d.ts#readPushRun
+
+## ./incidents (dist/incidents.d.ts): names
+
+INCIDENTS_METRIC: dist/incidents.d.ts#INCIDENTS_METRIC
+INCIDENTS_SCOPE: dist/incidents.d.ts#INCIDENTS_SCOPE
+INCIDENT_RULE: dist/incidents.d.ts#INCIDENT_RULE
+Incident: dist/incidents.d.ts#Incident
+IncidentRule: dist/incidents.d.ts#IncidentRule
+IncidentSource: dist/incidents.d.ts#IncidentSource
+IncidentsOptions: dist/incidents.d.ts#IncidentsOptions
+IncidentsRequest: dist/incidents.d.ts#IncidentsRequest
+IncidentsSend: dist/incidents.d.ts#IncidentsSend
+LATE_FACT_INCIDENT_RULE: dist/incidents.d.ts#LATE_FACT_INCIDENT_RULE
+extractIncidents: dist/incidents.d.ts#extractIncidents
+httpIncidentsSend: dist/incidents.d.ts#httpIncidentsSend
+incidentAt: dist/incidents.d.ts#incidentAt
+incidentLookup: dist/incidents.d.ts#incidentLookup
+incidentsRequest: dist/incidents.d.ts#incidentsRequest
+openIncident: dist/incidents.d.ts#openIncident
+readIncidents: dist/incidents.d.ts#readIncidents
 
 ## ./stack (dist/stack.d.ts): names
 
@@ -1020,6 +1152,10 @@ export interface StateRollup {
     state: string;
     contexts: {
         totalCount?: number;
+        pageInfo?: {
+            hasNextPage: boolean;
+            endCursor: string | null;
+        };
         nodes: RollupContext[];
     };
 }
@@ -1032,6 +1168,9 @@ export declare function checkVerdict(rollup: unknown): CheckVerdict;
 
 ### dist/checks.d.ts#effectiveRollupState
 export declare function effectiveRollupState(roll: StateRollup | null | undefined): string | null;
+
+### dist/checks.d.ts#isRedRollup
+export declare function isRedRollup(state: string): boolean;
 
 ### dist/checks.d.ts#latestChecks
 export declare function latestChecks<C extends RollupCheck>(checks: readonly C[]): C[];
@@ -1724,6 +1863,93 @@ export declare function prCommitsOf(log: string, skip?: (file: string) => boolea
 ### dist/hot-spots.d.ts#rankHotSpots
 export declare function rankHotSpots(commits: readonly PrCommit[], conflicts: readonly PrConflict[], options?: RankOptions): HotSpotRow[];
 
+### dist/incidents.d.ts#INCIDENTS_METRIC
+export declare const INCIDENTS_METRIC = "gh.incidents.reads";
+
+### dist/incidents.d.ts#INCIDENTS_SCOPE
+export declare const INCIDENTS_SCOPE = "@procedures/gh";
+
+### dist/incidents.d.ts#INCIDENT_RULE
+export declare const INCIDENT_RULE: IncidentRule;
+
+### dist/incidents.d.ts#Incident
+export interface Incident {
+    readonly name: string;
+    readonly start: number;
+    readonly end: number;
+    readonly url: string;
+    readonly open: boolean;
+}
+
+### dist/incidents.d.ts#IncidentRule
+export interface IncidentRule {
+    readonly services: readonly string[];
+    readonly beforeMs: number;
+    readonly afterMs: number;
+}
+
+### dist/incidents.d.ts#IncidentSource
+export type IncidentSource = readonly Incident[] | (() => Promise<readonly Incident[] | undefined>);
+
+### dist/incidents.d.ts#IncidentsOptions
+export interface IncidentsOptions {
+    readonly rule?: IncidentRule | undefined;
+    readonly now?: (() => number) | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### dist/incidents.d.ts#IncidentsRequest
+export interface IncidentsRequest {
+    readonly method: "GET";
+    readonly url: string;
+}
+
+### dist/incidents.d.ts#IncidentsSend
+export type IncidentsSend = (request: IncidentsRequest, signal?: AbortSignal) => Promise<{
+    readonly status: number;
+    readonly body: unknown;
+}>;
+
+### dist/incidents.d.ts#LATE_FACT_INCIDENT_RULE
+export declare const LATE_FACT_INCIDENT_RULE: IncidentRule;
+
+### dist/incidents.d.ts#extractIncidents
+export declare function extractIncidents(body: unknown, now: number, rule?: IncidentRule): readonly Incident[] | undefined;
+
+### dist/incidents.d.ts#httpIncidentsSend
+export declare const httpIncidentsSend: IncidentsSend;
+
+### dist/incidents.d.ts#incidentAt
+export declare function incidentAt(incidents: readonly Incident[], at: number, rule?: IncidentRule): Incident | undefined;
+
+### dist/incidents.d.ts#incidentLookup
+export declare function incidentLookup(source: IncidentSource, rule?: IncidentRule): (at: number) => Promise<Incident | undefined>;
+
+### dist/incidents.d.ts#incidentsRequest
+export declare function incidentsRequest(): IncidentsRequest;
+
+### dist/incidents.d.ts#openIncident
+export declare function openIncident(send: IncidentsSend, options?: IncidentsOptions): Promise<Incident | undefined>;
+
+### dist/incidents.d.ts#readIncidents
+export declare function readIncidents(send: IncidentsSend, options?: IncidentsOptions): Promise<readonly Incident[] | undefined>;
+
+### dist/job-log.d.ts#JOB_LOG_ERROR_RULE
+export declare const JOB_LOG_ERROR_RULE: JobLogErrorRule;
+
+### dist/job-log.d.ts#JobLogError
+export interface JobLogError extends JobLogLine {
+    readonly step: number;
+    readonly marked: boolean;
+}
+
+### dist/job-log.d.ts#JobLogErrorRule
+export interface JobLogErrorRule {
+    readonly error: RegExp;
+    readonly noise: RegExp;
+    readonly most: number;
+}
+
 ### dist/job-log.d.ts#JobLogGroup
 export interface JobLogGroup {
     readonly title: string;
@@ -1737,6 +1963,20 @@ export interface JobLogLine {
     readonly index: number;
     readonly at: string | null;
     readonly text: string;
+}
+
+### dist/job-log.d.ts#JobLogLineReader
+export interface JobLogLineReader {
+    push(chunk: string | Uint8Array): JobLogLine[];
+    end(): JobLogLine[];
+}
+
+### dist/job-log.d.ts#JobLogRead
+export interface JobLogRead {
+    readonly lines: number;
+    readonly groups: JobLogGroup[];
+    readonly steps: JobLogStep[];
+    readonly errors: JobLogError[];
 }
 
 ### dist/job-log.d.ts#JobLogStep
@@ -1755,8 +1995,14 @@ export declare function firstOutput(lines: readonly JobLogLine[], pattern: RegEx
     readonly match: RegExpExecArray;
 } | null;
 
+### dist/job-log.d.ts#jobLogErrors
+export declare function jobLogErrors(lines: readonly JobLogLine[], rule?: Partial<JobLogErrorRule>): JobLogError[];
+
 ### dist/job-log.d.ts#jobLogGroups
 export declare function jobLogGroups(lines: readonly JobLogLine[]): JobLogGroup[];
+
+### dist/job-log.d.ts#jobLogLineReader
+export declare function jobLogLineReader(): JobLogLineReader;
 
 ### dist/job-log.d.ts#jobLogLines
 export declare function jobLogLines(log: string): JobLogLine[];
@@ -1769,6 +2015,9 @@ export declare function logLineText(line: string): string;
 
 ### dist/job-log.d.ts#outputLines
 export declare function outputLines(lines: readonly JobLogLine[]): JobLogLine[];
+
+### dist/job-log.d.ts#readJobLog
+export declare function readJobLog(chunks: Iterable<string | Uint8Array> | AsyncIterable<string | Uint8Array>, rule?: Partial<JobLogErrorRule>): Promise<JobLogRead>;
 
 ### dist/job-log.d.ts#stampOf
 export declare function stampOf(line: string): string | null;
@@ -1789,14 +2038,43 @@ export interface CommitPull {
 }
 
 ### dist/late-reads.d.ts#CommitPullsRead
-export interface CommitPullsRead {
-    readonly state: "found" | "unknown";
+export interface CommitPullsRead extends LateReads {
+    readonly state: "found" | LateEnd["state"];
     readonly pulls: readonly CommitPull[];
-    readonly reads: number;
+    readonly incident?: Incident | undefined;
+}
+
+### dist/late-reads.d.ts#HeadCheck
+export interface HeadCheck {
+    readonly name: string;
+    readonly status: string;
+    readonly conclusion: string | null;
+    readonly url: string | null;
+}
+
+### dist/late-reads.d.ts#HeadChecksRead
+export interface HeadChecksRead extends LateReads {
+    readonly state: "found" | LateEnd["state"];
+    readonly checks: readonly HeadCheck[];
+    readonly incident?: Incident | undefined;
 }
 
 ### dist/late-reads.d.ts#LATE_READ_DEFAULTS
 export declare const LATE_READ_DEFAULTS: LateReadPolicy;
+
+### dist/late-reads.d.ts#LATE_READ_METRIC
+export declare const LATE_READ_METRIC = "gh.late.duration";
+
+### dist/late-reads.d.ts#LATE_READ_SCOPE
+export declare const LATE_READ_SCOPE = "@procedures/gh";
+
+### dist/late-reads.d.ts#LateEnd
+export type LateEnd = {
+    readonly state: "not-yet" | "unknown";
+} | {
+    readonly state: "incident";
+    readonly incident: Incident;
+};
 
 ### dist/late-reads.d.ts#LateGet
 export type LateGet = (path: string) => Promise<{
@@ -1804,29 +2082,47 @@ export type LateGet = (path: string) => Promise<{
     readonly data: unknown;
 }>;
 
+### dist/late-reads.d.ts#LateRead
+export type LateRead<T> = LateReads & (({
+    readonly state: "found";
+} & {
+    readonly value: T;
+}) | (LateEnd & {
+    readonly value: undefined;
+}));
+
 ### dist/late-reads.d.ts#LateReadIo
 export interface LateReadIo {
     readonly get: LateGet;
     readonly clock: Clock;
     readonly signal?: AbortSignal | undefined;
+    readonly incident?: (() => Promise<Incident | undefined>) | undefined;
+    readonly ageMs?: number | undefined;
 }
 
 ### dist/late-reads.d.ts#LateReadPolicy
 export interface LateReadPolicy {
     readonly reads: number;
     readonly backoff: Backoff;
+    readonly limitMs?: number | undefined;
+}
+
+### dist/late-reads.d.ts#LateReads
+export interface LateReads {
+    readonly reads: number;
+    readonly at: readonly number[];
 }
 
 ### dist/late-reads.d.ts#MergeableRead
-export interface MergeableRead {
+export interface MergeableRead extends LateReads {
     readonly state: MergeableState;
     readonly head: string | null;
     readonly testMerge: string | null;
-    readonly reads: number;
+    readonly incident?: Incident | undefined;
 }
 
 ### dist/late-reads.d.ts#MergeableState
-export type MergeableState = "mergeable" | "conflict" | "closed" | "unknown";
+export type MergeableState = "mergeable" | "conflict" | "closed" | LateEnd["state"];
 
 ### dist/late-reads.d.ts#PullAddress
 export interface PullAddress {
@@ -1834,17 +2130,45 @@ export interface PullAddress {
     readonly number: number;
 }
 
+### dist/late-reads.d.ts#PushRun
+export interface PushRun {
+    readonly id: number;
+    readonly attempt: number;
+    readonly status: string;
+    readonly conclusion: string | null;
+    readonly event: string;
+    readonly path: string | null;
+    readonly createdAt: string;
+    readonly url: string | null;
+}
+
+### dist/late-reads.d.ts#PushRunFilter
+export interface PushRunFilter {
+    readonly workflow?: string | undefined;
+    readonly event?: string | undefined;
+}
+
+### dist/late-reads.d.ts#PushRunRead
+export interface PushRunRead extends LateReads {
+    readonly state: "found" | LateEnd["state"];
+    readonly run: PushRun | null;
+    readonly incident?: Incident | undefined;
+}
+
 ### dist/late-reads.d.ts#lateRead
-export declare function lateRead<T>(policy: LateReadPolicy, io: Omit<LateReadIo, "get">, read: () => Promise<T | undefined>): Promise<{
-    readonly value: T | undefined;
-    readonly reads: number;
-}>;
+export declare function lateRead<T>(policy: LateReadPolicy, io: Omit<LateReadIo, "get">, read: () => Promise<T | undefined>, fact?: string): Promise<LateRead<T>>;
 
 ### dist/late-reads.d.ts#readCommitPulls
 export declare function readCommitPulls(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<CommitPullsRead>;
 
+### dist/late-reads.d.ts#readHeadChecks
+export declare function readHeadChecks(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<HeadChecksRead>;
+
 ### dist/late-reads.d.ts#readMergeable
 export declare function readMergeable(policy: LateReadPolicy, io: LateReadIo, pull: PullAddress): Promise<MergeableRead>;
+
+### dist/late-reads.d.ts#readPushRun
+export declare function readPushRun(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress, filter?: PushRunFilter): Promise<PushRunRead>;
 
 ### dist/lists.d.ts#AccountRepositoriesList
 export interface AccountRepositoriesList {
@@ -1884,27 +2208,48 @@ export type RepositoryOwner = {
     readonly login: string;
 };
 
-### dist/lists.d.ts#RestPagesOptions
-export interface RestPagesOptions {
+### dist/lists.d.ts#RestList
+export interface RestList extends RestListQuery {
+    readonly path: string;
+}
+
+### dist/lists.d.ts#RestListQuery
+export interface RestListQuery {
     readonly query?: Readonly<Record<string, string>> | undefined;
     readonly key?: string | undefined;
+}
+
+### dist/lists.d.ts#RestPagesOptions
+export interface RestPagesOptions extends RestListQuery {
     readonly mostPages?: number | undefined;
 }
 
+### dist/lists.d.ts#RestRequester
+export type RestRequester = Pick<RestClient, "request">;
+
 ### dist/lists.d.ts#accountRepositoriesList
 export declare function accountRepositoriesList(owner: RepositoryOwner, visibility?: "all" | "public" | "private"): AccountRepositoriesList;
+
+### dist/lists.d.ts#extractAccountRepositories
+export declare function extractAccountRepositories(items: readonly unknown[]): readonly AccountRepository[] | undefined;
+
+### dist/lists.d.ts#extractRestPage
+export declare function extractRestPage(answer: RestAnswer, list: RestList, page: number): ListPage<unknown, number> | undefined;
 
 ### dist/lists.d.ts#extractViewerLogin
 export declare function extractViewerLogin(answer: RestAnswer): string | undefined;
 
 ### dist/lists.d.ts#readAccountRepositories
-export declare function readAccountRepositories(client: RestClient, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined>;
+export declare function readAccountRepositories(client: RestRequester, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined>;
 
 ### dist/lists.d.ts#readRestPages
-export declare function readRestPages(client: RestClient, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined>;
+export declare function readRestPages(client: RestRequester, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined>;
 
 ### dist/lists.d.ts#readViewerLogin
-export declare function readViewerLogin(client: RestClient, signal: AbortSignal): Promise<string | undefined>;
+export declare function readViewerLogin(client: RestRequester, signal: AbortSignal): Promise<string | undefined>;
+
+### dist/lists.d.ts#restPageRequest
+export declare function restPageRequest(list: RestList, page: number): RestRequest;
 
 ### dist/lists.d.ts#viewerRequest
 export declare function viewerRequest(): RestRequest;
@@ -1933,6 +2278,21 @@ export declare const ghModule: ProcedureModule;
 
 ### dist/module.d.ts#registerGhProcedures
 export declare const registerGhProcedures: PackageDefinition["register"];
+
+### dist/pages.d.ts#ListPage
+export interface ListPage<T, C> {
+    readonly items: readonly T[];
+    readonly next?: C | undefined;
+}
+
+### dist/pages.d.ts#PAGES_METRIC
+export declare const PAGES_METRIC = "gh.list.reads";
+
+### dist/pages.d.ts#PAGES_SCOPE
+export declare const PAGES_SCOPE = "@procedures/gh";
+
+### dist/pages.d.ts#readPages
+export declare function readPages<T, C>(list: string, first: C, mostPages: number, read: (page: C) => Promise<ListPage<T, C> | undefined>): Promise<readonly T[] | undefined>;
 
 ### dist/pull-ref.d.ts#FindPullRefsOptions
 export interface FindPullRefsOptions {
@@ -2211,6 +2571,45 @@ export declare function isReadCall(args: readonly string[]): boolean;
 
 ### dist/retry.d.ts#retryRead
 export declare function retryRead<T>(args: readonly string[], read: (attempt: number) => Promise<T>, options?: RetryReadOptions): Promise<T>;
+
+### dist/rollup.d.ts#CommitRef
+export interface CommitRef {
+    readonly repo: string;
+    readonly sha: string;
+}
+
+### dist/rollup.d.ts#GraphqlRequest
+export interface GraphqlRequest {
+    readonly query: string;
+    readonly variables: Readonly<Record<string, string>>;
+}
+
+### dist/rollup.d.ts#GraphqlSend
+export type GraphqlSend = (request: GraphqlRequest) => Promise<unknown>;
+
+### dist/rollup.d.ts#ROLLUP_MOST_PAGES
+export declare const ROLLUP_MOST_PAGES = 20;
+
+### dist/rollup.d.ts#RollupOptions
+export interface RollupOptions {
+    readonly first?: StateRollup | null | undefined;
+    readonly mostPages?: number | undefined;
+}
+
+### dist/rollup.d.ts#extractRollupPage
+export declare function extractRollupPage(body: unknown): {
+    readonly roll: StateRollup | null;
+    readonly next: string | undefined;
+} | undefined;
+
+### dist/rollup.d.ts#readRollup
+export declare function readRollup(send: GraphqlSend, ref: CommitRef, options?: RollupOptions): Promise<StateRollup | null | undefined>;
+
+### dist/rollup.d.ts#readRollupState
+export declare function readRollupState(send: GraphqlSend, ref: CommitRef, options?: RollupOptions): Promise<string | null | undefined>;
+
+### dist/rollup.d.ts#rollupPageRequest
+export declare function rollupPageRequest(ref: CommitRef, after?: string): GraphqlRequest;
 
 ### dist/run-change.d.ts#BodyRead
 export interface BodyRead {
@@ -2653,6 +3052,37 @@ export declare function ghChildEnv(env?: Readonly<ChildEnv>, platform?: string):
 ### dist/time-zone.d.ts#ghTimeZoneEnv
 export declare function ghTimeZoneEnv(env?: Readonly<ChildEnv>, platform?: string): Record<string, string>;
 
+### dist/types.d.ts#GhAccountLoginInput
+export type GhAccountLoginInput = Omit<GhCommonInput, "repo">;
+
+### dist/types.d.ts#GhAccountLoginOutput
+export interface GhAccountLoginOutput {
+    login: string;
+}
+
+### dist/types.d.ts#GhAccountRepo
+export interface GhAccountRepo {
+    name: string;
+    fullName: string;
+    private: boolean;
+    archived: boolean;
+    disabled: boolean;
+}
+
+### dist/types.d.ts#GhAccountReposInput
+export interface GhAccountReposInput extends Omit<GhCommonInput, "repo"> {
+    organization?: string | undefined;
+    user?: string | undefined;
+    visibility?: "all" | "public" | "private" | undefined;
+    mostPages?: number | undefined;
+}
+
+### dist/types.d.ts#GhAccountReposOutput
+export interface GhAccountReposOutput {
+    repositories: GhAccountRepo[];
+    total: number;
+}
+
 ### dist/types.d.ts#GhApiFieldValue
 export type GhApiFieldValue = string | number | boolean | null;
 
@@ -2692,17 +3122,57 @@ export interface GhCallParseOutput {
     input?: string | undefined;
 }
 
+### dist/types.d.ts#GhCommitChecksInput
+export interface GhCommitChecksInput extends GhLateReadInput {
+    sha: string;
+}
+
+### dist/types.d.ts#GhCommitChecksOutput
+export interface GhCommitChecksOutput extends GhLateReadOutput {
+    sha: string;
+    state: HeadChecksRead["state"];
+    checks: HeadCheck[];
+}
+
 ### dist/types.d.ts#GhCommitPullsInput
 export interface GhCommitPullsInput extends GhLateReadInput {
     sha: string;
 }
 
 ### dist/types.d.ts#GhCommitPullsOutput
-export interface GhCommitPullsOutput {
+export interface GhCommitPullsOutput extends GhLateReadOutput {
     sha: string;
     state: CommitPullsRead["state"];
     pulls: CommitPull[];
-    reads: number;
+}
+
+### dist/types.d.ts#GhCommitRollupInput
+export interface GhCommitRollupInput extends GhCommonInput {
+    repo: string;
+    sha: string;
+}
+
+### dist/types.d.ts#GhCommitRollupOutput
+export interface GhCommitRollupOutput {
+    sha: string;
+    state: string;
+    github: string | null;
+    failed: string[];
+    total: number;
+}
+
+### dist/types.d.ts#GhCommitRunInput
+export interface GhCommitRunInput extends GhLateReadInput {
+    sha: string;
+    workflow?: string | undefined;
+    event?: string | undefined;
+}
+
+### dist/types.d.ts#GhCommitRunOutput
+export interface GhCommitRunOutput extends GhLateReadOutput {
+    sha: string;
+    state: PushRunRead["state"];
+    run: PushRun | null;
 }
 
 ### dist/types.d.ts#GhCommonInput
@@ -2787,10 +3257,27 @@ export interface GhItemOutput {
     item: Record<string, unknown>;
 }
 
+### dist/types.d.ts#GhLateIncident
+export interface GhLateIncident {
+    name: string;
+    url: string;
+    open: boolean;
+}
+
 ### dist/types.d.ts#GhLateReadInput
 export interface GhLateReadInput extends GhCommonInput {
     reads?: number | undefined;
     waitMs?: number | undefined;
+    limitMs?: number | undefined;
+    ageMs?: number | undefined;
+    incidents?: boolean | undefined;
+}
+
+### dist/types.d.ts#GhLateReadOutput
+export interface GhLateReadOutput {
+    reads: number;
+    at: number[];
+    incident?: GhLateIncident | undefined;
 }
 
 ### dist/types.d.ts#GhListOutput
@@ -2870,8 +3357,11 @@ export interface GhPrMergeableInput extends GhLateReadInput {
 }
 
 ### dist/types.d.ts#GhPrMergeableOutput
-export interface GhPrMergeableOutput extends MergeableRead {
+export interface GhPrMergeableOutput extends GhLateReadOutput {
     pr: number;
+    state: MergeableRead["state"];
+    head: string | null;
+    testMerge: string | null;
 }
 
 ### dist/types.d.ts#GhPrRefInput
@@ -3029,6 +3519,11 @@ export interface GhRunListInput extends GhCommonInput {
 ### dist/types.d.ts#GhRunListOutput
 export type GhRunListOutput = GhListOutput;
 
+### dist/types.d.ts#GhRunLogError
+export interface GhRunLogError extends GhRunLogLine {
+    marked: boolean;
+}
+
 ### dist/types.d.ts#GhRunLogInput
 export interface GhRunLogInput extends GhCommonInput {
     job: number;
@@ -3047,6 +3542,8 @@ export interface GhRunLogLine {
 export interface GhRunLogOutput {
     job: number;
     steps: GhRunLogStep[];
+    errors: GhRunLogError[];
+    errorTotal: number;
     lines: GhRunLogLine[];
     total: number;
 }
@@ -3158,6 +3655,17 @@ export interface GhRunWaitingOutput {
         status: string;
     }>;
     hold?: string;
+}
+
+### dist/types.d.ts#GhStatusIncidentsInput
+export interface GhStatusIncidentsInput {
+    services?: string[] | undefined;
+}
+
+### dist/types.d.ts#GhStatusIncidentsOutput
+export interface GhStatusIncidentsOutput {
+    incidents: Incident[];
+    current: Incident | null;
 }
 
 ### dist/types.d.ts#GhWorkflowFaultsInput
