@@ -296,8 +296,9 @@ A job at 200 writes a second reads these things, in this order:
 2. **The aborts.** No transaction of the head aborts while its driver keeps the schedule. One abort is a block.
 3. **The share of the plan.** The head completes the same share as the base, within a noise floor of 3 standard deviations.
 4. **The p99.** The median of the head, divided by the median of the base, is within the limit of the case. The limits are in `bench/partition-limits.json`. The A/A control must be within the same limit, or the job gives no read.
+5. **The noise of this job.** A block needs a rank test between the head and the base with a p of 0.001 or less. A pass needs a job that excludes the slowdown that the gate finds. Between these two, the job gives no read.
 
-A job takes 12 rounds with a steady disk. When the first 12 rounds do not give them, the job takes more rounds, up to 24. After that its outcome is "no read: the disk of this runner". This outcome is a warning, and the summary counts it. The nightly run on `main` fails when a case has no read in 7 days.
+A job takes 12 rounds with a steady disk. When the first 12 rounds do not give them, the job takes more rounds, up to 24. After that its outcome is "no read: the disk of this runner". When the noise of the job gives no read in the first 12 rounds, the job takes 24 rounds and reads one more time. A case with no read gets a job on one more runner. "No read" is a warning, and the summary counts it. The nightly run on `main` fails when a case has no read in 7 days.
 
 The rule is in `bench/partition-pairs.ts`, and the limits come from `bench/partition-power.ts`.
 
@@ -340,16 +341,36 @@ In the last run the control fails its own reading, so that run shows a slow runn
 
 These runs came before the pair of head and base, and they give no limit.
 
+### The first run of the pair
+
+Run [52399595357](https://github.com/mark1russell7/client/actions/runs/52399595357) had 12 jobs with one store in both arms. No job blocked, 9 jobs passed and 3 jobs gave no read. A job took 16 to 25 minutes.
+
+- Two jobs on EPYC 9V74 had no steady round. A sync took 1 ms to 7 ms there.
+- One job on EPYC 9V45 had a steady disk and much noise. The p99 of its head was 1.47 times the p99 of its base, with the same store. The p of its rank test was 0.01.
+
+The first form of the rule had no rank test. In that job only the A/A control stopped a false block. So the rank test came after this run, and the run is the reason for it.
+
 ### The smallest slowdown that the gate finds
 
-A simulation draws the children of a job from the noise of the 62 jobs. It makes the p99 of the head slower by a factor, and then it uses the rule of the gate. The limit is the smallest step of 0.05 that blocks at most 0.02 % of 50,000 jobs with two equal stores. The gate finds a slowdown when 95 % of the jobs block:
+A simulation draws the children of a job from the noise of all 74 jobs. It makes the p99 of the head slower by a factor, and then it uses the rule of the gate, with its second look at 24 rounds. The limit blocks at most 0.02 % of 50,000 jobs with two equal stores. The gate finds a slowdown when 95 % of the jobs block:
 
 | Case | Children | Limit of the ratio | Two equal stores that block | Smallest slowdown that the gate finds |
 | --- | ---:| ---:| ---:| ---:|
-| `200-p2` | 65 | 1.15 | 0.018 % | 1.25 times |
-| `200-p4` | 63 | 1.2 | 0.02 % | 1.3 times |
+| `200-p2` | 293 | 1.15 | 0.004 % | 1.25 times |
+| `200-p4` | 213 | 1.2 | 0.018 % | 1.3 times |
 
-So a slowdown of less than 1.25 times can pass. Many small slowdowns in different changes can also pass, because each job reads one change. The absolute readings of the rung are the bound for these.
+These numbers join the noise of all runners. One runner has less or more noise. The next table draws each simulated job from the noise of one real job, for the 10 jobs with a steady disk:
+
+| Case and slowdown of the head | Jobs that block | Jobs that pass | Block, with one more runner after no read |
+| --- | ---:| ---:| ---:|
+| `200-p2`, 1.25 times | 76 % | 2 % | 92 % |
+| `200-p2`, 1.5 times | 87 % | 0 % | 98 % |
+| `200-p4`, 1.3 times | 82 % | 4 % | 94 % |
+| `200-p4`, 1.5 times | 96 % | 0 % | 99.9 % |
+
+The other jobs give no read. On EPYC 9V45, a head that is 1.25 times slower blocks in 11 % to 93 % of the jobs. On the other three models it blocks in more than 96 %. With two equal stores, the job with the most noise blocks in less than 0.1 % of the jobs.
+
+So a slowdown of less than 1.25 times can pass. Many small slowdowns in different changes can also pass, because each job reads one change. When `main` itself fails the absolute reading of the rung, the nightly has no read, and it fails after 7 days.
 
 ## The rolling move of a live collection, not proposed
 
