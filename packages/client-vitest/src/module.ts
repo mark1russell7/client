@@ -27,7 +27,7 @@ const vitestRunProcedure = createProcedure()
     description: "Run vitest tests once (no shell; uses the project's own vitest)",
     // The test files are code of the project. The reports go to a temporary folder.
     effects: { reads: ["fs"], writes: ["fs", "process"] },
-    job: { kind: "test", inputs: ["include", "exclude", "coverage", "passWithNoTests"] },
+    job: { kind: "test", inputs: ["include", "exclude", "coverage", "passWithNoTests", "maxWorkers", "config", "root", "dir", "projects", "testNamePattern", "bail"] },
     // Positional field names, and field -> short flag (the convention mark's CLI parser reads)
     args: ["cwd"],
     shorts: { coverage: "c" },

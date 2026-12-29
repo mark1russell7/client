@@ -30,6 +30,7 @@ export async function pnpmInstall(
   options: PnpmHostOptions = {}
 ): Promise<PnpmCommandOutput> {
   {
+    if (input.frozen && input.noFrozen) throw new Error("pnpm.install takes frozen or noFrozen, and not the two.");
     const args: string[] = [...selectionArgs(input), "install"];
 
     // Add packages if specified
@@ -40,6 +41,11 @@ export async function pnpmInstall(
     // Add flags
     if (input.dev) args.push("--save-dev");
     if (input.frozen) args.push("--frozen-lockfile");
+    if (input.noFrozen) args.push("--no-frozen-lockfile");
+    if (input.offline) args.push("--offline");
+    if (input.preferOffline) args.push("--prefer-offline");
+    if (input.ignoreScripts) args.push("--ignore-scripts");
+    if (input.lockfileOnly) args.push("--lockfile-only");
 
     return runPnpm(args, input, ctx, options);
   }
