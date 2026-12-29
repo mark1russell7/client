@@ -1,11 +1,11 @@
 import { random } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
-import { SLOW_CPU, realJob, slower } from "./partition-fixture.js";
+import { REAL_PAIRS, SLOW_CPU, realJob, slower } from "./partition-fixture.js";
 import { FALSE_BLOCKS, FOUND, blockShare, limitFrom, oldJobs, oldNoise, pairNoise, residuals } from "./partition-power.js";
 import { PARTITION_GATE_CASES } from "./partition-pairs.js";
 
 const noise = oldNoise(oldJobs(new URL("partition-records.json", import.meta.url)));
-const TRIALS = 5_000;
+const TRIALS = 2_000;
 
 describe("the noise of the records", () => {
   it("has the children of the rounds that count in the 62 jobs", () => {
@@ -30,7 +30,8 @@ describe("the noise of the records", () => {
   });
 });
 
-describe("the limit from the noise", () => {
+// Each limit needs approximately 20 simulations, so these tests take some seconds
+describe("the limit from the noise", { timeout: 60_000 }, () => {
   it("blocks almost no equal stores and finds the slowdown that it names", () => {
     for (const name of PARTITION_GATE_CASES) {
       const limit = limitFrom(noise, name, TRIALS)!;
@@ -43,9 +44,16 @@ describe("the limit from the noise", () => {
     }
   });
 
-  it("gives a wider limit for a wider noise, and no limit from too few children", () => {
-    const wide = noise.map((group) => ({ ...group, p99s: group.p99s.map((value, index) => value * (index % 2 ? 1.5 : 1)) }));
-    expect(limitFrom(wide, "200-p2", TRIALS)!.limit).toBeGreaterThan(limitFrom(noise, "200-p2", TRIALS)!.limit);
+  it("blocks almost no equal stores with the noise of each real job alone, also of the job with the most noise", () => {
+    for (const job of REAL_PAIRS) {
+      const own = residuals(pairNoise([job]), job.case);
+      if (own.length > 0) expect(blockShare(own, 1.15, 1, random(job.file), TRIALS)).toBeLessThanOrEqual(0.003);
+    }
+  });
+
+  it("finds only a larger slowdown with a wider noise, and gives no limit from too few children", () => {
+    const wide = noise.map((group) => ({ ...group, p99s: group.p99s.map((value, index) => value * (index % 2 ? 1.2 : 1)) }));
+    expect(limitFrom(wide, "200-p2", TRIALS)!.finds).toBeGreaterThan(limitFrom(noise, "200-p2", TRIALS)!.finds);
     expect(limitFrom(noise.slice(0, 10), "200-p2", TRIALS)).toBeNull();
   });
 });

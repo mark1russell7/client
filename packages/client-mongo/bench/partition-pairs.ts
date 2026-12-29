@@ -11,7 +11,7 @@
  * - At the default bound, the median p99 of the head is at most the limit times the median p99 of the base.
  */
 
-import { median, noiseFloor } from "@mark1russell7/rigor-statistics";
+import { mean, median, noiseFloor, ranks, twoSamplePermutation } from "@mark1russell7/rigor-statistics";
 import { KEEP_UP_SHARE, PARTITION_BASE_ARM, WINDOW_MS, parseTenantCase, type TenantCount } from "./tenant-cases.js";
 import { readingOf } from "./tenant-reading.js";
 
@@ -122,6 +122,8 @@ export interface PairRead {
   /** The median p99 of the head over the median p99 of the base, and the same ratio of the A/A arm. The value is null at another bound. */
   readonly ratio: number | null;
   readonly aa: number | null;
+  /** The p of the rank test between the head and the base, or null at another bound. */
+  readonly p: number | null;
   readonly outcome: PairOutcome;
   /** The part of the runner that gives no read, or null for the other outcomes. */
   readonly noRead: PairNoRead | null;
@@ -152,6 +154,40 @@ export function roundState(round: PairRound): RoundState {
   return base.some((count) => !count.driverHeld) ? "driver" : "steady";
 }
 
+/** The largest p of the rank test with which a slower head blocks. The value is two-sided, so equal stores block in at most 0.0005 of the reads. */
+export const BLOCK_P = 0.001;
+
+/** The largest p of the rank test with which the job shows that the head does not have the slowdown that the gate finds. */
+export const PASS_P = 0.1;
+
+/** The limit of the ratio for one case, and the slowdown that the gate finds with it. */
+export interface PairLimit {
+  readonly limit: number;
+  readonly finds: number;
+}
+
+/** The random splits of one rank test. A level of 0.001 is then 20 splits. */
+const RANK_RUNS = 20_000;
+const rankPs = new Map<string, number>();
+
+/**
+ * This function compares the times of two groups by their ranks. The p is two-sided, and `slower` tells the side of `a`. The
+ * order of the arms turns each round, so two equal stores can change places. The p then holds for each runner, also for one
+ * with much more noise than the runners of the records.
+ */
+export function rankTest(a: readonly number[], b: readonly number[]): { p: number; slower: boolean } {
+  const all = ranks([...a, ...b]);
+  const [own, other] = [all.slice(0, a.length), all.slice(a.length)];
+  const statistic = (left: readonly number[], right: readonly number[]): number => mean(left) - mean(right);
+  const test = (): number => twoSamplePermutation(own, other, { runs: RANK_RUNS, statistic }).p;
+  const slower = statistic(own, other) > 0;
+  // With no ties, the p depends only on the sizes and on the sum of the ranks. A simulation asks for the same sums many times
+  if (new Set(all).size !== all.length) return { p: test(), slower };
+  const key = `${a.length}/${b.length}/${own.reduce((sum, rank) => sum + rank, 0)}`;
+  if (!rankPs.has(key)) rankPs.set(key, test());
+  return { p: rankPs.get(key)!, slower };
+}
+
 /** The times of the three arms over the rounds that count. */
 export interface ArmTimes {
   readonly head: readonly number[];
@@ -159,14 +195,35 @@ export interface ArmTimes {
   readonly aa: readonly number[];
 }
 
+/** The comparison of the times of one job. The value `p` is the p of the rank test between the head and the base. */
+export interface RatioRead {
+  readonly ratio: number;
+  readonly aa: number;
+  readonly p: number;
+  readonly outcome: PairOutcome;
+}
+
 /**
- * This function compares the times of the head with the times of the base. The base has the children of its two arms. An
- * A/A ratio outside the limit gives no read, because then the runner alone makes a difference as large as the limit.
+ * This function compares the times of the head with the times of the base. The base has the children of its two arms.
+ * - An A/A ratio outside the limit gives no read, because then the runner alone makes a difference as large as the limit.
+ * - A ratio over the limit blocks only when the rank test also shows a slower head. The limit comes from the noise of many
+ *   runners, and one runner can have much more noise than they have.
+ * - A ratio within the limit passes only when the rank test shows that the head is not `finds` times slower.
+ * - Between these two, the job cannot decide. With no limit (`null`), the times decide nothing.
  */
-export function ratioOutcome({ head, base, aa }: ArmTimes, limit: number): { ratio: number; aa: number; outcome: PairOutcome } {
-  const ratio = median(head) / median([...base, ...aa]);
+export function ratioOutcome({ head, base, aa }: ArmTimes, limits: PairLimit | null): RatioRead {
+  const both = [...base, ...aa];
+  const ratio = median(head) / median(both);
   const same = median(aa) / median(base);
-  return { ratio, aa: same, outcome: Math.max(same, 1 / same) > limit ? "no read" : ratio > limit ? "block" : "pass" };
+  const { p, slower } = rankTest(head, both);
+  const outcome = (): PairOutcome => {
+    if (limits === null) return "pass";
+    if (Math.max(same, 1 / same) > limits.limit) return "no read";
+    if (ratio > limits.limit) return slower && p <= BLOCK_P ? "block" : "no read";
+    const slowed = rankTest(head.map((time) => time / limits.finds), both);
+    return !slowed.slower && slowed.p <= PASS_P ? "pass" : "no read";
+  };
+  return { ratio, aa: same, p, outcome: outcome() };
 }
 
 const rounded = (value: number | null, digits = 5): number | null => (value === null ? null : Number(value.toFixed(digits)));
@@ -176,7 +233,7 @@ const middle = (rows: readonly PairCount[]): number | null => (rows.length === 0
  * This function reads one job. The limit is the largest ratio of the p99 for the case of the job. With the limit `null`, the
  * job at the default bound reads the other rules, and the gate tells that the limit is absent.
  */
-export function pairOf(job: PairJob, limit: number | null): PairRead {
+export function pairOf(job: PairJob, limits: PairLimit | null): PairRead {
   const all = job.rounds.flatMap((round) => round.children);
   const bound = all.length === 0 ? DEFAULT_BOUND : boundOf(all[0]!.count);
   const plan = planOfBound(bound);
@@ -193,7 +250,7 @@ export function pairOf(job: PairJob, limit: number | null): PairRead {
   const margin = head.length === 0 ? 0 : (bound * parseTenantCase(job.case).processes) / median(head.map((row) => row.planned));
   const floor = base.length < PAIR_CONTROLS || !Number.isFinite(margin) ? null : noiseFloor(base.map(planShareOf), { k: 3, minimum: PAIR_CONTROLS, margin });
   const times: ArmTimes = { head: head.map((row) => row.p99Ms), base: of(BASE_ARM).map((row) => row.p99Ms), aa: of(AA_ARM).map((row) => row.p99Ms) };
-  const p99 = bound === DEFAULT_BOUND && head.length >= plan.need ? ratioOutcome(times, limit ?? Infinity) : null;
+  const p99 = bound === DEFAULT_BOUND && head.length >= plan.need ? ratioOutcome(times, limits) : null;
   const read = (outcome: PairOutcome, words: string, noRead: PairNoRead | null = null): PairRead => ({
     file: job.file,
     case: job.case,
@@ -209,6 +266,7 @@ export function pairOf(job: PairJob, limit: number | null): PairRead {
     floor: rounded(floor),
     ratio: rounded(p99?.ratio ?? null, 3),
     aa: rounded(p99?.aa ?? null, 3),
+    p: rounded(p99?.p ?? null),
     outcome,
     noRead,
     note: `${job.case} at ${bound} writes in flight on ${job.cpu}: ${words}`,
@@ -225,24 +283,29 @@ export function pairOf(job: PairJob, limit: number | null): PairRead {
   const failed = head.filter((row) => row.failures > 0).length;
   if (failed > 0 && base.every((row) => row.failures === 0)) return read("block", `a write failed in ${failed} children of the head and in no child of the base`);
   const poor = head.filter((row) => readingOf([row]).outcome !== "provisional pass").length;
+  const poorBase = base.filter((row) => readingOf([row]).outcome !== "provisional pass").length;
+  // A base that fails too is not a fault of the change. When it is the store of main, the nightly goes red, because it has no read
+  if (poor * 2 > head.length && poorBase * 2 > base.length) return read("no read", `no read: the noise of this runner. ${poor} of ${head.length} children of the head and ${poorBase} of ${base.length} children of the base fail the absolute reading of a rung`, "noise");
   if (poor * 2 > head.length) return read("block", `${poor} of ${head.length} children of the head fail the absolute reading of a rung, on a steady disk`);
   if (headShare === null || baseShare === null || floor === null) throw new RangeError(`${job.file}: ${base.length} children of the base, and the noise floor needs ${PAIR_CONTROLS}`);
   if (floor > PAIR_NOISE_LIMIT) return read("no read", `no read: the noise of this runner. The noise floor of the base is ${floor.toFixed(4)} of the plan, over ${PAIR_NOISE_LIMIT}`, "noise");
   const shares = `the share of the plan is ${headShare.toFixed(4)} against ${baseShare.toFixed(4)} for the base, with a noise floor of ${floor.toFixed(4)}`;
   if (baseShare - headShare > floor) return read("block", `0 aborts, but ${shares}`);
   if (p99 === null) return read("pass", `0 aborts, and ${shares}`);
-  const words = `the p99 of the head is ${p99.ratio.toFixed(3)} times the p99 of the base over ${head.length} steady rounds, the A/A arm is ${p99.aa.toFixed(3)}, and the limit is ${limit ?? "absent"}`;
+  const words = `the p99 of the head is ${p99.ratio.toFixed(3)} times the p99 of the base over ${head.length} steady rounds, the A/A arm is ${p99.aa.toFixed(3)}, the limit is ${limits?.limit ?? "absent"}, and the p of the rank test is ${p99.p.toFixed(4)}`;
   if (p99.outcome === "no read") return read("no read", `no read: the noise of this runner. In this job ${words}`, "noise");
   return read(p99.outcome, p99.outcome === "block" ? words : `0 aborts, ${shares}, and ${words}`);
 }
 
 /**
  * This function gives the count of the rounds of the next step of a job, or 0 when the job ends. A job ends when it has the
- * steady rounds that it needs, at its most rounds, and when the rounds that are left cannot give the steady rounds.
+ * steady rounds that it needs, at its most rounds, and when the rounds that are left cannot give the steady rounds. A job
+ * whose noise gave no read (`noisy`) goes on to its most rounds. It then reads two times and not after each step, because
+ * each look at the same data is one more chance for a false block.
  */
-export function nextRounds(rounds: readonly PairRound[], plan: RoundPlan, step: number): number {
+export function nextRounds(rounds: readonly PairRound[], plan: RoundPlan, step: number, noisy = false): number {
   const steady = rounds.filter((round) => roundState(round) === "steady").length;
   if (rounds.length < plan.first) return Math.min(step, plan.first - rounds.length);
   const left = plan.most - rounds.length;
-  return steady >= plan.need || steady + left < plan.need ? 0 : Math.min(step, left);
+  return (steady >= plan.need && !noisy) || steady + left < plan.need ? 0 : Math.min(step, left);
 }

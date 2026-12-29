@@ -4,9 +4,9 @@
  * `--rounds` is the count of the rounds of one step. After each step, the job reads which rounds count.
  *
  * The first try has 12 rounds at the default bound. When fewer than 12 rounds count, the job takes a second try of at most
- * 12 more rounds. One warm-up child of the base and one of the head come first. They are
- * not in the record, because the first child of a runner has a slow disk in many jobs. The variable
- * `TENANT_WRITES_IN_FLIGHT` gives another bound of the writes in flight.
+ * 12 more rounds. The job also takes all 24 rounds when the noise of the runner gave no read. One warm-up child of the base
+ * and one of the head come first. They are not in the record, because the first child of a runner has a slow disk in many
+ * jobs. The variable `TENANT_WRITES_IN_FLIGHT` gives another bound of the writes in flight.
  *
  * The folder `base/src` has the source of the base commit. When it is absent, the job copies the source of this tree there,
  * and the record tells it. The job writes its record only at its end, so a job that stops leaves no record.
@@ -16,8 +16,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { benchEnv, freshRun, type BenchEnv, type StartChild } from "@mark1russell7/rigor-bench/fresh";
-import { PARTITION_FORM } from "./partition-limits.js";
-import { BASE_ARM, DEFAULT_BOUND, HEAD_ARM, nextRounds, planOfBound, type PairRound, type PairSource } from "./partition-pairs.js";
+import { PARTITION_FORM, readLimits } from "./partition-limits.js";
+import { BASE_ARM, DEFAULT_BOUND, HEAD_ARM, nextRounds, pairOf, planOfBound, type PairLimit, type PairRound, type PairSource } from "./partition-pairs.js";
 import { writesInFlightOf, type TenantCount } from "./tenant-cases.js";
 
 /** The file in the folder `base` that tells that the folder is a copy of the source of this tree. */
@@ -43,13 +43,15 @@ export interface PartitionJobOptions {
   readonly out: string;
   readonly source: PairSource;
   readonly bound: number;
+  /** The limit of the case. With `null`, the job does not read its noise. */
+  readonly limits: PairLimit | null;
   /** The start of a child. A test gives its own start, and the default is a fresh process. */
   readonly start?: StartChild;
   readonly env?: BenchEnv;
 }
 
 /** This function runs one job and writes its record. */
-export async function runPartitionJob({ job, case: name, step, capSeconds, out, source, bound, start, env = benchEnv() }: PartitionJobOptions): Promise<void> {
+export async function runPartitionJob({ job, case: name, step, capSeconds, out, source, bound, limits, start, env = benchEnv() }: PartitionJobOptions): Promise<void> {
   const plan = planOfBound(bound);
   const counts = `${out}.counts.jsonl`;
   mkdirSync(dirname(out), { recursive: true });
@@ -61,7 +63,8 @@ export async function runPartitionJob({ job, case: name, step, capSeconds, out, 
   const rounds: PairRound[] = [];
   // Each child adds one line to the file of the counts, in the order of the starts
   let read = 0;
-  for (let count = nextRounds(rounds, plan, step); count > 0; count = nextRounds(rounds, plan, step)) {
+  let noisy = false;
+  for (let count = nextRounds(rounds, plan, step); count > 0; count = nextRounds(rounds, plan, step, noisy)) {
     const done = rounds.length;
     const run = await freshRun({
       base: arm(BASE_ARM),
@@ -84,6 +87,7 @@ export async function runPartitionJob({ job, case: name, step, capSeconds, out, 
     read += started;
     let line = warm;
     for (const [index, { arms }] of orders.entries()) rounds.push({ round: done + index, children: arms.map((id) => ({ id, count: JSON.parse(lines[line++]!) as TenantCount })) });
+    noisy ||= rounds.length >= plan.first && pairOf({ file: out, case: name, cpu: env.cpu, at: "", source, rounds }, limits).noRead === "noise";
   }
   writeFileSync(out, `${JSON.stringify({ form: PARTITION_FORM, job: String(job), at: new Date().toISOString(), case: name, source, step, env, rounds })}\n`);
   rmSync(counts, { force: true });
@@ -99,5 +103,6 @@ export async function partitionJob(): Promise<void> {
   const source = prepareBase(process.cwd());
   const bound = writesInFlightOf(process.env["TENANT_WRITES_IN_FLIGHT"]) ?? DEFAULT_BOUND;
   console.log(`The base of the job is the ${source}.`);
-  await runPartitionJob({ job, case: values.case, step, capSeconds, out: values.out, source, bound });
+  const limits = readLimits()?.cases[values.case] ?? null;
+  await runPartitionJob({ job, case: values.case, step, capSeconds, out: values.out, source, bound, limits });
 }

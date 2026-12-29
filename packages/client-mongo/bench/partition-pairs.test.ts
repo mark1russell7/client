@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FAST_CPU, SLOW_CPU, realChildren, realJob, slower } from "./partition-fixture.js";
-import { AA_ARM, BASE_ARM, DEFAULT_BOUND, DISK_LIMIT_MS, HEAD_ARM, P99_PLAN, PAIR_BOUNDS, boundOf, nextRounds, pairOf, planShareOf, roundState, type PairCount } from "./partition-pairs.js";
+import { FAST_CPU, REAL_PAIRS, SLOW_CPU, realChildren, realJob, slower } from "./partition-fixture.js";
+import { AA_ARM, BASE_ARM, BLOCK_P, DEFAULT_BOUND, DISK_LIMIT_MS, HEAD_ARM, P99_PLAN, PAIR_BOUNDS, boundOf, nextRounds, pairOf, planShareOf, roundState, type PairCount, type PairLimit } from "./partition-pairs.js";
 import { oldJobs } from "./partition-power.js";
 
-const LIMIT = 1.25;
+const LIMIT = { limit: 1.25, finds: 1.35 };
 const onHead = (change: Partial<PairCount>) => (id: string): Partial<PairCount> => (id === HEAD_ARM ? change : {});
 const slowSync = { syncsPerSecond: 0, msPerSync: 1.99 };
 
@@ -34,7 +34,7 @@ describe("pairOf at the default bound", () => {
   it("does not depend on the CPU model: the same slowdown blocks on each model with a steady disk", () => {
     for (const cpu of [FAST_CPU, "Intel(R) Xeon(R) 6975P-C"]) {
       expect(pairOf(realJob({ case: "200-p4", cpu }), LIMIT).outcome).toBe("pass");
-      expect(pairOf(realJob({ case: "200-p4", cpu, change: slower(1.4) }), LIMIT).outcome).toBe("block");
+      expect(pairOf(realJob({ case: "200-p4", cpu, change: slower(1.7) }), LIMIT).outcome).toBe("block");
     }
   });
 
@@ -83,12 +83,40 @@ describe("pairOf at the default bound", () => {
     expect(pairOf(failure([HEAD_ARM, BASE_ARM]), LIMIT).outcome).toBe("pass");
   });
 
-  it("blocks a head that fails the absolute reading, also when its base fails it too", () => {
-    expect(pairOf(realJob({ change: () => ({ p99Ms: 1_200 }) }), LIMIT)).toMatchObject({ outcome: "block", note: expect.stringContaining("absolute reading") });
+  it("blocks a head that fails the absolute reading, and gives no read when its base fails it too", () => {
+    const poor = (ids: readonly string[]) => realJob({ change: (id) => (ids.includes(id) ? { p99Ms: 1_200 } : {}) });
+    expect(pairOf(poor([HEAD_ARM]), LIMIT)).toMatchObject({ outcome: "block", note: expect.stringContaining("absolute reading") });
+    expect(pairOf(poor([HEAD_ARM, BASE_ARM, AA_ARM]), LIMIT)).toMatchObject({ outcome: "no read", noRead: "noise", note: expect.stringContaining("absolute reading") });
   });
 
   it("reads the other rules with no limit, and says that the limit is absent", () => {
     expect(pairOf(realJob({ change: slower(3) }), null)).toMatchObject({ outcome: "pass", note: expect.stringContaining("the limit is absent") });
+  });
+});
+
+describe("pairOf on the 12 real jobs with one store in both arms", () => {
+  const LIMITS: Record<string, PairLimit> = { "200-p2": { limit: 1.15, finds: 1.25 }, "200-p4": { limit: 1.2, finds: 1.3 } };
+  const noisy = REAL_PAIRS[0]!;
+
+  it("blocks none of them, and names the part of the runner in each job with no read", () => {
+    expect(REAL_PAIRS.map((job) => pairOf(job, LIMITS[job.case]!)).map((read) => read.noRead ?? read.outcome).sort()).toEqual(["disk", "disk", "noise", ...Array<string>(9).fill("pass")]);
+  });
+
+  it("does not block a ratio over the limit when the rank test of the job shows no slower head", () => {
+    // Here the A/A arm is within the limit, so only the rank test keeps this runner from a block
+    expect(pairOf(noisy, LIMIT)).toMatchObject({ outcome: "no read", noRead: "noise", ratio: 1.47, aa: 0.845 });
+    expect(pairOf(noisy, LIMIT).p).toBeGreaterThan(BLOCK_P);
+  });
+
+  it("blocks the slowdown that the gate finds on a runner with little noise", () => {
+    const quiet = REAL_PAIRS.find((job) => job.case === "200-p2" && job.cpu === FAST_CPU)!;
+    const slowed = { ...quiet, rounds: quiet.rounds.map((round) => ({ ...round, children: round.children.map(({ id, count }) => ({ id, count: { ...count, ...slower(1.25)(id, round.round, count) } })) })) };
+    expect(pairOf(slowed, LIMITS["200-p2"]!).outcome).toBe("block");
+  });
+
+  it("does not pass a job that cannot exclude the slowdown that the gate finds", () => {
+    // The ratio of 1.47 is within this limit, and a head that is 1.5 times slower also gives such a job
+    expect(pairOf(noisy, { limit: 1.48, finds: 1.5 })).toMatchObject({ outcome: "no read", noRead: "noise" });
   });
 });
 
@@ -136,6 +164,10 @@ describe("nextRounds", () => {
     expect(nextRounds(slowFor(12, 12), P99_PLAN, 3)).toBe(3);
     expect(nextRounds(slowFor(15, 13), P99_PLAN, 3)).toBe(0);
     expect(nextRounds(slowFor(24, 12), P99_PLAN, 3)).toBe(0);
+  });
+
+  it("takes all 24 rounds when the noise gave no read", () => {
+    expect([12, 21, 24].map((rounds) => nextRounds(slowFor(rounds, 0), P99_PLAN, 3, true))).toEqual([3, 3, 0]);
   });
 });
 

@@ -30,7 +30,7 @@ export function awakeOf(jobs: readonly PairJob[], limits: PartitionLimitsFile | 
     return age;
   };
   return PARTITION_GATE_CASES.map((name) => {
-    const limit = limits?.cases[name]?.limit ?? null;
+    const limit = limits?.cases[name] ?? null;
     const reads: PairRead[] = jobs.filter((job) => job.case === name).map((job) => pairOf(job, limit)).filter((read) => read.bound === DEFAULT_BOUND);
     const recent = reads.filter((read) => ageOf(read) <= days);
     const good = recent.filter((read) => read.outcome !== "no read").length;

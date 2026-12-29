@@ -4,30 +4,17 @@
  */
 
 import { AA_ARM, BASE_ARM, HEAD_ARM, steadyDisk, type PairChild, type PairCount, type PairJob, type PairRound } from "./partition-pairs.js";
-import { oldJobs, type OldJob } from "./partition-power.js";
+import { countOf, oldJobs, pairJobs } from "./partition-power.js";
 
-const records = oldJobs(new URL("partition-records.json", import.meta.url));
+const file = new URL("partition-records.json", import.meta.url);
+const records = oldJobs(file);
+
+/** The 12 real jobs of the pair, with the same store in both arms. */
+export const REAL_PAIRS = pairJobs(file);
 
 /** A CPU model with a steady disk in 38 of its 39 children, and a model with a slow disk in 25 of its 30 children. */
 export const FAST_CPU = "AMD EPYC 7763 64-Core Processor";
 export const SLOW_CPU = "AMD EPYC 9V74 80-Core Processor";
-
-const PLANNED = 4000;
-
-type OldChild = OldJob["children"][number];
-
-const countOf = (name: string, [, p99Ms, msPerSync, share]: OldChild): PairCount => ({
-  case: name,
-  planned: PLANNED,
-  unsent: 0,
-  unfinished: 0,
-  failures: 0,
-  writesPerSecond: (share * PLANNED) / 20,
-  p99Ms,
-  transactionsAborted: 0,
-  driverHeld: true,
-  journal: { syncsPerSecond: 0, msPerSync },
-});
 
 /** This function gives the real children of the arm `partition` of one case on one CPU model, in the order of the records. */
 export const realChildren = (name: string, cpu: string): PairCount[] =>

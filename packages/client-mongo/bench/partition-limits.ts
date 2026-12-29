@@ -6,7 +6,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DISK_LIMIT_MS, DEFAULT_BOUND, P99_PLAN, PARTITION_GATE_CASES, pairOf, type PairJob, type PairOutcome, type PairRead, type PairRound, type PairSource } from "./partition-pairs.js";
+import { DISK_LIMIT_MS, DEFAULT_BOUND, P99_PLAN, PARTITION_GATE_CASES, pairOf, type PairJob, type PairLimit, type PairOutcome, type PairRead, type PairRound, type PairSource } from "./partition-pairs.js";
 
 /** The case and the bounds of the writes in flight that the gate row also reads, beside the default bound of each case. */
 export const PARTITION_BOUND_CASE = "200-p2";
@@ -22,10 +22,10 @@ export const LIMITS_FORM = "partition-limits/1";
 export const PARTITION_MEASURE = `the median p99 of the head over the median p99 of the base in one job, over ${P99_PLAN.need} rounds or more with a sync of the journal of at most ${DISK_LIMIT_MS} ms in each child of the base`;
 
 /** The limit of one case, with the facts of its rule. */
-export interface PartitionLimit {
+export interface PartitionLimit extends PairLimit {
   /** The largest ratio that does not block. */
   readonly limit: number;
-  /** The smallest slowdown of the head that the gate finds in at least 95 % of the jobs. */
+  /** The smallest slowdown of the head that the gate finds in at least 95 % of the jobs, with the noise of all runners together. A runner with more noise gives no read. */
   readonly finds: number;
   /** The share of the jobs with the same store in both arms that the limit blocks. */
   readonly falseBlocks: number;
@@ -49,6 +49,10 @@ export interface PartitionLimitsFile {
 
 /** The sentence of a gate with no file of the limits. */
 export const NO_LIMITS = "The file bench/partition-limits.json is not there, so the gate has no limit: write it with node --import tsx bench/partition-candidates.ts --records bench/partition-records.json --jobs <folder of a run> --out candidates.json --freeze --commit <sha> --date <day> --run <id> --reason <text>.";
+
+/** This function reads a file of the limits, or gives null when it is absent. The default is the frozen file. */
+export const readLimits = (path: string | URL = new URL("partition-limits.json", import.meta.url)): PartitionLimitsFile | null =>
+  existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as PartitionLimitsFile) : null;
 
 /** This function gives the faults of a file of limits. A file with a fault cannot decide. */
 export function limitFaults(file: PartitionLimitsFile): string[] {
@@ -160,7 +164,7 @@ function joined(name: string, bound: number, reads: readonly PairRead[]): Partit
 export function partitionGate({ limits, jobs, bounds = null, sameSource = false }: PartitionGateInput): PartitionGate {
   const faults = limits === null ? [NO_LIMITS] : limitFaults(limits).map((fault) => `The file of the limits has a fault: ${fault}.`);
   const valid = faults.length === 0;
-  const read = (own: readonly PairJob[]): PairRead[] => own.map((job) => pairOf(job, valid ? limits!.cases[job.case]!.limit : null));
+  const read = (own: readonly PairJob[]): PairRead[] => own.map((job) => pairOf(job, valid ? limits!.cases[job.case]! : null));
   const reads = read(jobs);
   const atBounds = bounds === null ? [] : read(bounds);
   const cases = [

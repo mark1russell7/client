@@ -11,6 +11,7 @@ let folder: string;
 beforeEach(() => void (folder = mkdtempSync(join(tmpdir(), "partition-job-"))));
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
+const LIMITS = { limit: 1.25, finds: 1.35 };
 const children = realChildren("200-p2", FAST_CPU);
 /** This function runs a job whose children add a real count, with the change of one test for each child by its number. */
 const run = async (change: (child: number, arm: string) => Partial<PairCount>, options: Partial<PartitionJobOptions> = {}): Promise<{ arms: string[]; out: string }> => {
@@ -24,6 +25,7 @@ const run = async (change: (child: number, arm: string) => Partial<PairCount>, o
     out,
     source: "base commit",
     bound: 8,
+    limits: LIMITS,
     env: { cpu: FAST_CPU, cores: 4, os: "linux", arch: "x64", node: "24" },
     start: async (argv) => {
       const arm = argv[argv.indexOf("--arm") + 1]!;
@@ -49,28 +51,35 @@ describe("runPartitionJob", () => {
     // Each arm is two times in each place of the first six rounds
     for (const place of [0, 1, 2]) for (const id of [HEAD_ARM, BASE_ARM, AA_ARM]) expect(job!.rounds.slice(0, 6).filter((round) => round.children[place]!.id === id)).toHaveLength(2);
     expect(existsSync(`${out}.counts.jsonl`)).toBe(false);
-    expect(pairOf(job!, 1.25).outcome).toBe("pass");
+    expect(pairOf(job!, LIMITS).outcome).toBe("pass");
   });
 
   it("keeps the slow warm-up children out of the record", async () => {
     await run((child) => (child < 2 ? { ...slowSync, p99Ms: 900 } : {}));
-    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, 1.25)).toMatchObject({ outcome: "pass", rounds: 12, steady: 12 });
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ outcome: "pass", rounds: 12, steady: 12 });
   });
 
   it("takes a second try after a slow disk, and then gives a read", async () => {
     // The children 2 to 10 are the first three rounds
     await run((child) => (child >= 2 && child < 11 ? slowSync : {}));
-    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, 1.25)).toMatchObject({ outcome: "pass", rounds: 15, steady: 12 });
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ outcome: "pass", rounds: 15, steady: 12 });
+  });
+
+  it("takes 24 rounds when the noise of the first try gives no read", async () => {
+    // The head is fast and slow in turn in the first 12 rounds only
+    let head = 0;
+    await run((child, arm) => (child < 38 && arm === HEAD_ARM ? { p99Ms: head++ % 2 === 0 ? 4 : 12 } : {}));
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ rounds: 24, steady: 24 });
   });
 
   it("ends the second try when it cannot give a read, and the outcome is the disk of this runner", async () => {
     await run(() => slowSync);
-    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, 1.25)).toMatchObject({ outcome: "no read", noRead: "disk", rounds: 15 });
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ outcome: "no read", noRead: "disk", rounds: 15 });
   });
 
   it("takes 3 rounds at another bound", async () => {
     await run(() => ({ writesInFlight: 16 }), { bound: 16 });
-    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, 1.25)).toMatchObject({ outcome: "pass", bound: 16, rounds: 3 });
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ outcome: "pass", bound: 16, rounds: 3 });
   });
 
   it("writes no record when a child gives no count", async () => {

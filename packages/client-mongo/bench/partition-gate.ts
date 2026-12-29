@@ -6,18 +6,16 @@
  * The exit code is 0 for a pass, 1 for a block and 2 for a fault of the gate. A runner with no read gives a warning and 0.
  */
 
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { appendFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { loadPartitionJobs, partitionGate, type PartitionLimitsFile } from "./partition-limits.js";
+import { loadPartitionJobs, partitionGate, readLimits } from "./partition-limits.js";
 
 const { values } = parseArgs({
   options: { jobs: { type: "string" }, out: { type: "string" }, limits: { type: "string" }, bounds: { type: "string" }, rerun: { type: "string" }, "same-source": { type: "boolean", default: false } },
 });
 if (values.jobs === undefined || values.out === undefined) throw new RangeError("this gate needs --jobs and --out");
 
-const limitsPath = values.limits ?? fileURLToPath(new URL("partition-limits.json", import.meta.url));
-const limits = existsSync(limitsPath) ? (JSON.parse(readFileSync(limitsPath, "utf8")) as PartitionLimitsFile) : null;
+const limits = readLimits(values.limits);
 /** This function reads the jobs and gives the gate. A folder with no job is a fault of the gate, and not a block of the store. */
 const read = (jobs: string): ReturnType<typeof partitionGate> => {
   try {
