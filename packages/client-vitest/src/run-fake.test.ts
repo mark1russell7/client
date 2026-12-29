@@ -83,7 +83,7 @@ describe("vitest.run with a fake runCommand", () => {
   });
 
   it("refuses a count of workers that is not a count, and an empty path", () => {
-    for (const input of [{ maxWorkers: "0" }, { maxWorkers: "many" }, { config: "" }, { root: "" }, { bail: -1 }]) {
+    for (const input of [{ maxWorkers: "0" }, { maxWorkers: "many" }, { config: "" }, { root: "" }, { bail: 0 }]) {
       expect(VitestRunInputSchema.safeParse(input).success, JSON.stringify(input)).toBe(false);
     }
   });

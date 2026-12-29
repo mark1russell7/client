@@ -30,7 +30,6 @@ export async function pnpmInstall(
   options: PnpmHostOptions = {}
 ): Promise<PnpmCommandOutput> {
   {
-    if (input.frozen && input.noFrozen) throw new Error("pnpm.install takes frozen or noFrozen, and not the two.");
     const args: string[] = [...selectionArgs(input), "install"];
 
     // Add packages if specified

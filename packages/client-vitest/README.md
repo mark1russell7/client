@@ -248,7 +248,7 @@ interface VitestRunOutput {
 | `dir` | string | - | The folder in which vitest looks for test files (`--dir`) |
 | `projects` | string[] | - | The projects of the workspace to run (`--project`) |
 | `testNamePattern` | string | - | A regular expression for the full names of the tests (`--testNamePattern`) |
-| `bail` | number | 0 | Stop after this number of failed tests (`--bail`) |
+| `bail` | number | - | Stop after this number of failed tests (`--bail`). The least value is 1 |
 
 Each of these options is also an input of the job (`metadata.job`). Thus a broker of leases keeps the runs with one worker apart from the runs with eight.
 

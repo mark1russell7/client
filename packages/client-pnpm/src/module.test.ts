@@ -101,6 +101,8 @@ describe("the procedures of the module", () => {
     const result = invokePath(["pnpm", "install"], { frozen: true, noFrozen: true }, { registry }).then((output) => outputValue(output));
     await expect(result).rejects.toThrow("takes frozen or noFrozen");
     expect(shell.calls).toEqual([]);
+    // The schema refuses the input, so a host asks for no lease
+    expect(PnpmInstallInputSchema.safeParse({ frozen: true, noFrozen: true }).error?.issues.map((issue) => issue.path)).toEqual([["noFrozen"]]);
   });
 
   it("refuse a link path that starts with -", async () => {

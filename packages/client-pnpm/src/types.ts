@@ -73,7 +73,7 @@ export const PnpmInstallInputSchema: z.ZodObject<{
   cwd: z.string().optional().describe("Working directory"),
   /** Timeout in milliseconds */
   timeout: z.number().optional().describe("Timeout in milliseconds"),
-});
+}).refine((input) => !(input.frozen === true && input.noFrozen === true), { message: "pnpm.install takes frozen or noFrozen, and not the two", path: ["noFrozen"] });
 
 export type PnpmInstallInput = z.infer<typeof PnpmInstallInputSchema>;
 
