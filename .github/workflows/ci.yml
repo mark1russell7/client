@@ -1133,7 +1133,7 @@ jobs:
   ci-ok:
     name: ${{ github.event.pull_request.draft && 'The fast checks of a draft' || 'CI OK' }}
     if: ${{ !cancelled() }}
-    needs: [ci, checks, coverage, coverage-floors, mongo, sql, stores, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, mongo-partition, mongo-partition-look, mongo-partition-more, mongo-partition-verdict, mongo-partition-ok, site, windows, mutation]
+    needs: [ci, checks, coverage, coverage-floors, mongo, sql, stores, plan, mongo-speed, mongo-speed-look, mongo-speed-more, mongo-speed-verdict, mongo-speed-ok, mongo-partition, mongo-partition-bounds, mongo-partition-look, mongo-partition-more, mongo-partition-verdict, mongo-partition-ok, site, windows, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
