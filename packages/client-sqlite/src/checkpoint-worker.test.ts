@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } f
 import type { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Worker } from "node:worker_threads";
 import { openDatabase, setAutocheckpoint, type CheckpointNote } from "@mark1russell7/sqlite";
 import { CHECKPOINT_REQUEST_DURATION } from "@mark1russell7/sqlite/otel";
 import { captureTelemetry, type OwnSdkTelemetryCapture } from "@mark1russell7/rigor-testkit/otel";
@@ -18,7 +19,7 @@ import { createRegistry, HandleScope, invokePath, outputValue, type ProcedureReg
 import { confineToRoot } from "@procedures/fs/module";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sqliteModule } from "./module.js";
-import { recordEnd, recordNote, type CheckpointRoundOutput, type CheckpointStartLogOutput, type CheckpointWorkerRef } from "./procedures/db/checkpoint-worker.js";
+import { CHECKPOINT_WORKER_CALL_DURATION, recordEnd, recordNote, type CheckpointRoundOutput, type CheckpointStartLogOutput, type CheckpointWorkerRef } from "./procedures/db/checkpoint-worker.js";
 
 /** A time between two timer rounds that no test reaches. */
 const NEVER_MS = 1_000_000;
@@ -71,6 +72,19 @@ const underCaller = (path: string, worker: CheckpointWorkerRef): Promise<unknown
   });
 
 const byName = async (name: string): Promise<ReadableSpan[]> => (await capture.spans()).filter((span) => span.name === name);
+
+/** This function runs `work` and gives the threads that start in it. Node.js tells each new thread with the event `worker` of the process. */
+async function threadsOf(work: () => Promise<unknown>): Promise<Worker[]> {
+  const threads: Worker[] = [];
+  const add = (thread: Worker): number => threads.push(thread);
+  process.on("worker", add);
+  try {
+    await work();
+  } finally {
+    process.off("worker", add);
+  }
+  return threads;
+}
 
 /** This function gives the operations of the duration metric and the count of the records of each. */
 async function durations(): Promise<Record<string, number>> {
@@ -158,7 +172,9 @@ describe("the procedures of a worker of checkpoints", () => {
     await call("handle.close", { handle: worker.handle });
     await expect(object.round()).rejects.toThrow("ended");
     const full = new HandleScope({ maxHandles: 0 });
-    await expect(call("sqlite.startCheckpointWorker", { files: [file] }, full)).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    const threads = await threadsOf(() => expect(call("sqlite.startCheckpointWorker", { files: [file] }, full)).rejects.toMatchObject({ code: "RATE_LIMITED" }));
+    // The refused start stops its thread. A thread that exited has the id -1
+    expect(threads.map((thread) => thread.threadId)).toEqual([-1]);
     // The stop of the caller is not an end with no stop
     expect((await capture.logRecords()).filter((record) => record.severityText === "ERROR" && String(record.body).startsWith("The worker of checkpoints ended"))).toEqual([]);
   });
@@ -181,6 +197,38 @@ describe("the telemetry of the procedures of a worker of checkpoints", () => {
     expect(await durations()).toEqual({ [operation]: 1 });
     const records = (await capture.logRecords()).filter((record) => record.body === `checkpoint ${operation}`);
     expect(records.map((record) => [record.severityText, record.spanContext?.spanId])).toEqual([["INFO", request?.spanContext().spanId]]);
+  });
+
+  it("gives a start and a resume a span under the caller and a duration metric, and a failed start an ERROR record", async () => {
+    const worker = await start();
+    await call("sqlite.checkpointWorker.pause", { worker });
+    await underCaller("sqlite.checkpointWorker.resume", worker);
+    const [caller] = await byName("caller");
+    const [resume] = await byName("sqlite.checkpointWorker.resume");
+    expect(resume?.parentSpanContext?.spanId).toBe(caller?.spanContext().spanId);
+    await expect(call("sqlite.startCheckpointWorker", { files: [file] }, new HandleScope({ maxHandles: 0 }))).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    const starts = await byName("sqlite.startCheckpointWorker");
+    expect(starts.map((span) => span.status.code)).toEqual([SpanStatusCode.UNSET, SpanStatusCode.ERROR]);
+    const errors = (await capture.logRecords()).filter((record) => record.severityText === "ERROR");
+    expect(errors.map((record) => [record.body, record.spanContext?.spanId])).toEqual([["sqlite.startCheckpointWorker failed: RATE_LIMITED", starts[1]?.spanContext().spanId]]);
+    const { resourceMetrics } = await capture.metricReader.collect();
+    let calls = 0;
+    for (const metric of resourceMetrics.scopeMetrics.flatMap(({ metrics }) => metrics)) {
+      if (metric.descriptor.name !== CHECKPOINT_WORKER_CALL_DURATION) continue;
+      for (const point of metric.dataPoints) calls += (point.value as { count: number }).count;
+    }
+    expect(calls).toBe(3);
+  });
+
+  it("gives an ERROR record when the thread of a worker ends with no stop", async () => {
+    let worker: CheckpointWorkerRef | undefined;
+    const [thread] = await threadsOf(async () => {
+      worker = await start();
+    });
+    await thread?.terminate();
+    const ends = async (): Promise<unknown[]> => (await capture.logRecords()).filter((record) => record.body === "The worker of checkpoints ended with no stop.").map((record) => record.severityText);
+    await expect.poll(ends).toEqual(["ERROR"]);
+    await expect(call("sqlite.checkpointWorker.round", { worker })).rejects.toThrow("ended");
   });
 
   it("puts the work of the thread on each file under the span of the round, with no folder in a span", async () => {

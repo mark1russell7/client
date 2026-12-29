@@ -6,13 +6,17 @@
  * - Each pause, each round and each log start gets a span, a duration metric and a log record. They come from
  *   `checkpointTelemetry` of the entry `/otel` of the home. The span is a child of the span of the call, and each file
  *   of a round has a child span with the times of the thread.
+ * - The start and each resume get a span, a duration metric and a log record of a failure from the shared wrapper of
+ *   `@procedures/client/observed`, because the home gives them no signal.
  * - A note of the worker and an end with no stop become log records. They have the name of the file, with no folder.
  * - The end of the handle scope stops the worker. Thus no worker stays without an owner.
  */
 
 import { diagnostics, type Diagnostics } from "@mark1russell7/otel-ts/log";
 import type { CheckpointNote, CheckpointOutcome, CheckpointWorker, LogStartOutcome } from "@mark1russell7/sqlite";
+import { context, ROOT_CONTEXT } from "@opentelemetry/api";
 import { createProcedure, HANDLE_KEYWORD, handleScopeOf, type AnyProcedure, type ProcedureContext } from "@procedures/client";
+import { createProcedureTelemetry, type ProcedureTelemetry } from "@procedures/client/observed";
 import * as z from "zod";
 import { loadSqlite } from "../../load.js";
 
@@ -27,6 +31,18 @@ const MOST_PATHS = 1_000;
 
 /** This function gives the logger of the notes and of the end of a worker. Each record asks for it, because a logger keeps its first provider. */
 const records = (): Diagnostics => diagnostics("@procedures/sqlite");
+
+/** The histogram of the duration of each start and each resume of a worker, in seconds. */
+export const CHECKPOINT_WORKER_CALL_DURATION = "procedures.sqlite.checkpoint_worker.duration";
+
+const { observed }: ProcedureTelemetry = createProcedureTelemetry({
+  scope: "@procedures/sqlite",
+  durationMetric: CHECKPOINT_WORKER_CALL_DURATION,
+  durationDescription: "The duration of a start or a resume of a worker of checkpoints. The points with error.type give the errors.",
+  failureEvent: "procedures.sqlite.checkpoint_worker.failure",
+  failureBody: (method, type) => `${method} failed: ${type}`,
+  attributes: { "rpc.system.name": "procedures" },
+});
 
 /** The handle of a worker of checkpoints. */
 export interface CheckpointWorkerRef {
@@ -174,10 +190,17 @@ const startProcedure: AnyProcedure = createProcedure()
     fsRoot: { paths: ["files", "folders"] },
     output: "json",
   })
-  .handler(async ({ files = [], ...options }: StartCheckpointWorkerInput, ctx): Promise<CheckpointWorkerRef> => {
+  .handler(({ files = [], ...options }: StartCheckpointWorkerInput, ctx): Promise<CheckpointWorkerRef> => observed("sqlite.startCheckpointWorker", async () => {
     const scope = handleScopeOf(ctx);
     const [{ startCheckpointWorker }, { checkpointTelemetry }] = await Promise.all([loadSqlite(), import("@mark1russell7/sqlite/otel")]);
-    const worker = startCheckpointWorker({ ...options, files, onNote: recordNote, onEnd: recordEnd, telemetry: checkpointTelemetry() });
+    // A note or the end comes long after the start, so its record is not in the span of the start
+    const worker = startCheckpointWorker({
+      ...options,
+      files,
+      onNote: context.bind(ROOT_CONTEXT, recordNote),
+      onEnd: context.bind(ROOT_CONTEXT, recordEnd),
+      telemetry: checkpointTelemetry(),
+    });
     try {
       await worker.ready;
       return { ...scope.open(CHECKPOINT_WORKER_HANDLE, worker, { label: [...files, ...(options.folders ?? [])].join(", "), close: (value) => value.stop() }) };
@@ -186,7 +209,7 @@ const startProcedure: AnyProcedure = createProcedure()
       await worker.stop();
       throw error;
     }
-  })
+  }))
   .build();
 
 const pauseProcedure: AnyProcedure = createProcedure()
@@ -215,10 +238,12 @@ const resumeProcedure: AnyProcedure = createProcedure()
     fsRoot: {},
     output: "json",
   })
-  .handler(async (input: CheckpointWorkerInput, ctx): Promise<Record<string, never>> => {
-    workerOf(input, ctx).resume();
-    return {};
-  })
+  .handler((input: CheckpointWorkerInput, ctx): Promise<Record<string, never>> =>
+    observed("sqlite.checkpointWorker.resume", () => {
+      workerOf(input, ctx).resume();
+      return {};
+    }),
+  )
   .build();
 
 const roundProcedure: AnyProcedure = createProcedure()
