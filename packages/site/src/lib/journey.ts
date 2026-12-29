@@ -10,7 +10,8 @@
  * - "In process": the real `LocalTransport` runs the procedure with `invokeProcedure`.
  * - HTTP, WebSocket and MCP: the page has no network, so a small transport encodes the request as
  *   the real transport writes it (the HTTP request, the WebSocket frame, the JSON-RPC message), and
- *   gives it to a real `ProcedureServer`. The server runs the procedure with `invokeProcedure` and
+ *   gives it to a real `ServerEngine`, the engine of each `ProcedureServer`. The journey has no
+ *   remote events and no collections. The server runs the procedure with `invokeProcedure` and
  *   its interceptors: the real tracing interceptor, and for MCP the real time limit of a tool call.
  * - The input and the output of `shop.receipt` have a Standard Schema validator that records each
  *   validation, so the journey shows where `invokeProcedure` validates.
@@ -21,9 +22,9 @@
 import {
   LocalTransport,
   ProcedureRegistry,
-  ProcedureServer,
   defineProcedure,
   PURE_EFFECTS,
+  ServerEngine,
   methodToPath,
   multiplyProcedure,
   namespace,
@@ -267,18 +268,18 @@ function httpRequest(path: string[], payload: unknown): string {
 
 /**
  * A transport for the hosts with a wire. It encodes the request as the real transport writes it,
- * gives it to the real `ProcedureServer`, and encodes each item of the answer.
+ * gives it to the real `ServerEngine`, and encodes each item of the answer.
  */
 class WireTransport implements Transport {
   private readonly host: "http" | "websocket";
-  private readonly server: ProcedureServer;
+  private readonly server: ServerEngine;
   private readonly record: Record_;
 
   readonly name = "wire";
 
   constructor(
     host: "http" | "websocket",
-    server: ProcedureServer,
+    server: ServerEngine,
     record: Record_,
   ) {
     this.host = host;
@@ -421,7 +422,7 @@ export async function runJourney(host: Host, input: unknown = JOURNEY_INPUT): Pr
   if (host === "local") {
     transport = new LocalProbe(new LocalTransport({ registry }), record);
   } else {
-    const server = new ProcedureServer({ registry, autoRegister: true, interceptors: [tracing(record), itemProbe(record)] });
+    const server = new ServerEngine({ registry, autoRegister: true, interceptors: [tracing(record), itemProbe(record)] });
     transport = new WireTransport(host, server, record);
   }
 
@@ -476,7 +477,7 @@ async function runMcp(registry: ProcedureRegistry, record: Record_, steps: Journ
   });
 
   const timeLimit = timeoutInterceptor({ limit: minutes(10) });
-  const server = new ProcedureServer({ registry, autoRegister: true, interceptors: [timeLimit, tracing(record), itemProbe(record)] });
+  const server = new ServerEngine({ registry, autoRegister: true, interceptors: [timeLimit, tracing(record), itemProbe(record)] });
   const response = await server.handle<unknown, string>({ id: "1", method: pathToMethod(["shop", "receipt"]), payload: input, metadata: {} });
   if (response.status.type !== "success") {
     const status = response.status as { code?: string; message?: string };
