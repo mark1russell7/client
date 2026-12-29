@@ -119,7 +119,7 @@ describe("unreadParts", () => {
   });
 });
 
-describe("queryReads", () => {
+describe("readsOfQuery", () => {
   it("gives each id of each part of a query with its path", () => {
     const query = {
       from: { table: "T1", as: "a" },
@@ -130,7 +130,7 @@ describe("queryReads", () => {
       order: [{ column: "a.C11", direction: "asc" }, { column: "n" }],
       select: [{ column: "a.C12" }, { column: "a._id" }],
     };
-    expect(words(queryReads(query))).toEqual([
+    expect(words(readsOfQuery(query))).toEqual([
       "tables T1 from/table",
       "tables T2 joins/0/table",
       "links L1 joins/0/via",
@@ -152,20 +152,20 @@ describe("queryReads", () => {
 
   it("gives no read and no error for parts of a wrong form", () => {
     for (const bad of [undefined, null, 1, "a.C1", [], {}, [null], [1], [{}]]) {
-      expect(words(queryReads({ from: bad, joins: bad, compute: bad, where: typeof bad === "string" ? bad : [bad], group: typeof bad === "string" ? bad : { by: [1], totals: bad, compute: bad, having: 1 }, order: bad, select: bad }))).toEqual([]);
+      expect(words(readsOfQuery({ from: bad, joins: bad, compute: bad, where: typeof bad === "string" ? bad : [bad], group: typeof bad === "string" ? bad : { by: [1], totals: bad, compute: bad, having: 1 }, order: bad, select: bad }))).toEqual([]);
     }
-    expect(words(queryReads({ joins: [{ on: [1, {}] }], compute: [{ value: 1 }] }))).toEqual([]);
+    expect(words(readsOfQuery({ joins: [{ on: [1, {}] }], compute: [{ value: 1 }] }))).toEqual([]);
   });
 });
 
-describe("programReads", () => {
+describe("readsOfProgram", () => {
   it("gives each ref of a program with its path, and it does not read a literal", () => {
     const program = { tag: "call", op: "add", args: [{ tag: "ref", path: ["C1", "x"] }, { tag: "lit", value: { tag: "ref", path: ["C2"] } }, { tag: "let", body: { tag: "ref", path: ["C3"] } }] };
-    expect(words(programReads(program))).toEqual(["columns C1 args/0/path/0", "columns C3 args/2/body/path/0"]);
+    expect(words(readsOfProgram(program))).toEqual(["columns C1 args/0/path/0", "columns C3 args/2/body/path/0"]);
   });
 
   it("gives no read for a ref of a wrong form", () => {
-    for (const bad of [null, 1, "C1", { tag: "ref" }, { tag: "ref", path: "C1" }, { tag: "ref", path: [] }, { tag: "ref", path: [1] }]) expect(words(programReads(bad))).toEqual([]);
+    for (const bad of [null, 1, "C1", { tag: "ref" }, { tag: "ref", path: "C1" }, { tag: "ref", path: [] }, { tag: "ref", path: [1] }]) expect(words(readsOfProgram(bad))).toEqual([]);
   });
 
   it("gives the same reads as the names of a formula in coeval, for generated programs", () => {
