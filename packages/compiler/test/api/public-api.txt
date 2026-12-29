@@ -6,300 +6,300 @@
 
 ## . (dist/index.d.ts): names
 
-type ArrayNode: dist/ir.d.ts#ArrayNode
-type Binding: dist/ir.d.ts#Binding
-type BindingKind: dist/ir.d.ts#BindingKind
-type BodyEffects: dist/effects.d.ts#BodyEffects
-CODEC_KEYWORD: dist/exports/types.d.ts#CODEC_KEYWORD
-CONSTRUCT_KEYWORD: dist/exports/types.d.ts#CONSTRUCT_KEYWORD
-type CallExplanation: dist/explain.d.ts#CallExplanation
-CallExplanationOutput: dist/types.d.ts#CallExplanationOutput
-type CallKind: dist/explain.d.ts#CallKind
-type CallNode: dist/ir.d.ts#CallNode
-type CallPosition: dist/ir.d.ts#CallPosition
-CapabilityInput: dist/types.d.ts#CapabilityInput
-CapabilityInputSchema: dist/types.d.ts#CapabilityInputSchema
-type ChainNode: dist/ir.d.ts#ChainNode
-type ChainStep: dist/ir.d.ts#ChainStep
-type CheckOptions: dist/program.d.ts#CheckOptions
-type CheckResult: dist/program.d.ts#CheckResult
-type CompileOptions: dist/program.d.ts#CompileOptions
-type CompileResult: dist/program.d.ts#CompileResult
-type CompiledProgram: dist/runtime.d.ts#CompiledProgram
-type ConditionalNode: dist/ir.d.ts#ConditionalNode
-type ControlNode: dist/ir.d.ts#ControlNode
-type DeferredNode: dist/ir.d.ts#DeferredNode
-type Definition: dist/facts.d.ts#Definition
-type Diagnostic: dist/diagnostics.d.ts#Diagnostic
-type DiagnosticCode: dist/diagnostics.d.ts#DiagnosticCode
-type DiagramResult: dist/mermaid.d.ts#DiagramResult
-type DynamicNode: dist/ir.d.ts#DynamicNode
-type DynamicReason: dist/ir.d.ts#DynamicReason
-EXPORTS_MANIFEST_FORMAT: dist/exports/types.d.ts#EXPORTS_MANIFEST_FORMAT
-type EffectSummary: dist/effects.d.ts#EffectSummary
-type EffectsAnalysis: dist/effects.d.ts#EffectsAnalysis
-EffectsOutput: dist/types.d.ts#EffectsOutput
-type ExportExemption: dist/exports/types.d.ts#ExportExemption
-type ExportExemptionReason: dist/exports/types.d.ts#ExportExemptionReason
-type ExportOthers: dist/exports/types.d.ts#ExportOthers
-type ExportProcedure: dist/exports/types.d.ts#ExportProcedure
-type ExportsCodec: dist/exports/types.d.ts#ExportsCodec
-type ExportsConstruct: dist/exports/types.d.ts#ExportsConstruct
-type ExportsFunctions: dist/exports/load.d.ts#ExportsFunctions
-type ExportsFunctionsSource: dist/exports/load.d.ts#ExportsFunctionsSource
-type ExportsJsonSchema: dist/exports/types.d.ts#ExportsJsonSchema
-type ExportsManifest: dist/exports/types.d.ts#ExportsManifest
-type ExportsModuleOptions: dist/exports/load.d.ts#ExportsModuleOptions
-type ExportsProgram: dist/exports/types.d.ts#ExportsProgram
-type FactsOptions: dist/facts.d.ts#FactsOptions
-type FailNode: dist/ir.d.ts#FailNode
-type IRNode: dist/ir.d.ts#IRNode
-type ItemsSpec: dist/ir.d.ts#ItemsSpec
-type LiteralNode: dist/ir.d.ts#LiteralNode
-type LogicNode: dist/ir.d.ts#LogicNode
-MAX_REF_DEPTH: dist/normalize.d.ts#MAX_REF_DEPTH
-type MapNode: dist/ir.d.ts#MapNode
-type MayEffects: dist/effects.d.ts#MayEffects
-type MermaidOptions: dist/mermaid.d.ts#MermaidOptions
-type MustEffectSets: dist/effects.d.ts#MustEffects
-type MustEffects: dist/program.d.ts#MustEffects
-NO_EFFECTS: dist/effects.d.ts#NO_EFFECTS
-type NameOptions: dist/names.d.ts#NameOptions
-type NormalizeOptions: dist/normalize.d.ts#NormalizeOptions
-type NormalizeResult: dist/normalize.d.ts#NormalizeResult
-OPENRPC_VERSION: dist/openrpc.d.ts#OPENRPC_VERSION
-type ObjectNode: dist/ir.d.ts#ObjectNode
-type ObservableRegistry: dist/interceptor.d.ts#ObservableRegistry
-type OpenRpcContentDescriptor: dist/openrpc.d.ts#OpenRpcContentDescriptor
-type OpenRpcDocument: dist/openrpc.d.ts#OpenRpcDocument
-type OpenRpcMethod: dist/openrpc.d.ts#OpenRpcMethod
-type OpenRpcOptions: dist/openrpc.d.ts#OpenRpcOptions
-PROGRAM_KEYWORD: dist/exports/types.d.ts#PROGRAM_KEYWORD
-type ParallelNode: dist/ir.d.ts#ParallelNode
-type Pointer: dist/ir.d.ts#Pointer
-type ProcedureFacts: dist/facts.d.ts#ProcedureFacts
-ProgramCheckInput: dist/types.d.ts#ProgramCheckInput
-ProgramCheckInputSchema: dist/types.d.ts#ProgramCheckInputSchema
-type ProgramCheckOptions: dist/interceptor.d.ts#ProgramCheckOptions
-ProgramCheckOutput: dist/types.d.ts#ProgramCheckOutput
-ProgramCheckOutputSchema: dist/types.d.ts#ProgramCheckOutputSchema
-ProgramCompileInput: dist/types.d.ts#ProgramCompileInput
-ProgramCompileInputSchema: dist/types.d.ts#ProgramCompileInputSchema
-ProgramCompileOutput: dist/types.d.ts#ProgramCompileOutput
-ProgramCompileOutputSchema: dist/types.d.ts#ProgramCompileOutputSchema
-type ProgramContext: dist/runtime.d.ts#ProgramContext
-ProgramDiagramInput: dist/types.d.ts#ProgramDiagramInput
-ProgramDiagramInputSchema: dist/types.d.ts#ProgramDiagramInputSchema
-ProgramDiagramOutput: dist/types.d.ts#ProgramDiagramOutput
-ProgramDiagramOutputSchema: dist/types.d.ts#ProgramDiagramOutputSchema
-ProgramExplainInput: dist/types.d.ts#ProgramExplainInput
-ProgramExplainInputSchema: dist/types.d.ts#ProgramExplainInputSchema
-ProgramExplainOutput: dist/types.d.ts#ProgramExplainOutput
-ProgramExplainOutputSchema: dist/types.d.ts#ProgramExplainOutputSchema
-type ProgramExplanation: dist/explain.d.ts#ProgramExplanation
-type ProgramIR: dist/ir.d.ts#ProgramIR
-type ProgramText: dist/codegen-text.d.ts#ProgramText
-type ReduceNode: dist/ir.d.ts#ReduceNode
-type ReferenceNode: dist/ir.d.ts#ReferenceNode
-type RegistryLike: dist/facts.d.ts#RegistryLike
-type RuntimeFrame: dist/runtime.d.ts#RuntimeFrame
-type SchemaIssue: dist/schema.d.ts#SchemaIssue
-type ScopeFrame: dist/ir.d.ts#ScopeFrame
-type ScopeSnapshot: dist/ir.d.ts#ScopeSnapshot
-SdkInput: dist/types.d.ts#SdkInput
-SdkOpenrpcInput: dist/types.d.ts#SdkOpenrpcInput
-SdkOpenrpcInputSchema: dist/types.d.ts#SdkOpenrpcInputSchema
-SdkOpenrpcOutput: dist/types.d.ts#SdkOpenrpcOutput
-SdkOpenrpcOutputSchema: dist/types.d.ts#SdkOpenrpcOutputSchema
-SdkTypescriptInput: dist/types.d.ts#SdkTypescriptInput
-SdkTypescriptInputSchema: dist/types.d.ts#SdkTypescriptInputSchema
-SdkTypescriptOutput: dist/types.d.ts#SdkTypescriptOutput
-SdkTypescriptOutputSchema: dist/types.d.ts#SdkTypescriptOutputSchema
-type Severity: dist/diagnostics.d.ts#Severity
-type Shape: dist/schema.d.ts#Shape
-type SourceMapLine: dist/codegen-text.d.ts#SourceMapLine
-TYPED_ARRAY_KEYWORD: dist/exports/types.d.ts#TYPED_ARRAY_KEYWORD
-type TextOptions: dist/codegen-text.d.ts#TextOptions
-type TryNode: dist/ir.d.ts#TryNode
-type TypeScriptSdkOptions: dist/typescript-sdk.d.ts#TypeScriptSdkOptions
-UNKNOWN_EFFECTS: dist/effects.d.ts#UNKNOWN_EFFECTS
-apiOperationEffects: dist/api-effects.d.ts#apiOperationEffects
-bindScopes: dist/scopes.d.ts#bindScopes
-checkCalls: dist/checks.d.ts#checkCalls
-checkProgram: dist/program.d.ts#checkProgram
-checkShape: dist/schema.d.ts#checkShape
-childPointer: dist/ir.d.ts#childPointer
-childrenOf: dist/ir.d.ts#childrenOf
-compileClosure: dist/codegen-closure.d.ts#compileClosure
-compileProgram: dist/program.d.ts#compileProgram
-compilerModule: dist/module.d.ts#compilerModule
-coreProcedureOf: dist/facts.d.ts#coreProcedureOf
-diagramProgram: dist/mermaid.d.ts#diagramProgram
-emitText: dist/codegen-text.d.ts#emitText
-entryTakesRawInput: dist/facts.d.ts#entryTakesRawInput
-explainProgram: dist/explain.d.ts#explainProgram
-exportInputSchema: dist/exports/load.d.ts#exportInputSchema
-exportOutputSchema: dist/exports/load.d.ts#exportOutputSchema
-exportsModule: dist/exports/load.d.ts#exportsModule
-fieldsWithoutText: dist/exports/field-text.d.ts#fieldsWithoutText
-findDefinitions: dist/normalize.d.ts#findDefinitions
-foldProgram: dist/fold.d.ts#foldProgram
-hasErrors: dist/diagnostics.d.ts#hasErrors
-inferEffects: dist/effects.d.ts#inferEffects
-isCallLike: dist/ir.d.ts#isCallLike
-isControl: dist/ir.d.ts#isControl
-manifestFacts: dist/facts.d.ts#manifestFacts
-mermaidText: dist/mermaid.d.ts#mermaidText
-nameDiagnostics: dist/names.d.ts#nameDiagnostics
-normalize: dist/normalize.d.ts#normalize
-printIR: dist/print.d.ts#printIR
-proceduresWithoutText: dist/exports/field-text.d.ts#proceduresWithoutText
-programCheckInterceptor: dist/interceptor.d.ts#programCheckInterceptor
-programModule: dist/module.d.ts#programModule
-registerCompilerProcedures: dist/module.d.ts#registerCompilerProcedures
-registryFacts: dist/facts.d.ts#registryFacts
-resolveScopes: dist/scopes.d.ts#resolveScopes
-schemaToType: dist/typescript-sdk.d.ts#schemaToType
-shapeOf: dist/schema.d.ts#shapeOf
-sortDiagnostics: dist/diagnostics.d.ts#sortDiagnostics
-toCapability: dist/types.d.ts#toCapability
-toEffects: dist/effects.d.ts#toEffects
-toMermaid: dist/mermaid.d.ts#toMermaid
-toOpenRpc: dist/openrpc.d.ts#toOpenRpc
-toTypeScriptSdk: dist/typescript-sdk.d.ts#toTypeScriptSdk
-walk: dist/ir.d.ts#walk
-withDefinitions: dist/facts.d.ts#withDefinitions
+type ArrayNode: .#ArrayNode
+type Binding: .#Binding
+type BindingKind: .#BindingKind
+type BodyEffects: .#BodyEffects
+CODEC_KEYWORD: .#CODEC_KEYWORD
+CONSTRUCT_KEYWORD: .#CONSTRUCT_KEYWORD
+type CallExplanation: .#CallExplanation
+CallExplanationOutput: .#CallExplanationOutput
+type CallKind: .#CallKind
+type CallNode: .#CallNode
+type CallPosition: .#CallPosition
+CapabilityInput: .#CapabilityInput
+CapabilityInputSchema: .#CapabilityInputSchema
+type ChainNode: .#ChainNode
+type ChainStep: .#ChainStep
+type CheckOptions: .#CheckOptions
+type CheckResult: .#CheckResult
+type CompileOptions: .#CompileOptions
+type CompileResult: .#CompileResult
+type CompiledProgram: .#CompiledProgram
+type ConditionalNode: .#ConditionalNode
+type ControlNode: .#ControlNode
+type DeferredNode: .#DeferredNode
+type Definition: .#Definition
+type Diagnostic: .#Diagnostic
+type DiagnosticCode: .#DiagnosticCode
+type DiagramResult: .#DiagramResult
+type DynamicNode: .#DynamicNode
+type DynamicReason: .#DynamicReason
+EXPORTS_MANIFEST_FORMAT: .#EXPORTS_MANIFEST_FORMAT
+type EffectSummary: .#EffectSummary
+type EffectsAnalysis: .#EffectsAnalysis
+EffectsOutput: .#EffectsOutput
+type ExportExemption: .#ExportExemption
+type ExportExemptionReason: .#ExportExemptionReason
+type ExportOthers: .#ExportOthers
+type ExportProcedure: .#ExportProcedure
+type ExportsCodec: .#ExportsCodec
+type ExportsConstruct: .#ExportsConstruct
+type ExportsFunctions: .#ExportsFunctions
+type ExportsFunctionsSource: .#ExportsFunctionsSource
+type ExportsJsonSchema: .#ExportsJsonSchema
+type ExportsManifest: .#ExportsManifest
+type ExportsModuleOptions: .#ExportsModuleOptions
+type ExportsProgram: .#ExportsProgram
+type FactsOptions: .#FactsOptions
+type FailNode: .#FailNode
+type IRNode: .#IRNode
+type ItemsSpec: .#ItemsSpec
+type LiteralNode: .#LiteralNode
+type LogicNode: .#LogicNode
+MAX_REF_DEPTH: .#MAX_REF_DEPTH
+type MapNode: .#MapNode
+type MayEffects: .#MayEffects
+type MermaidOptions: .#MermaidOptions
+type MustEffectSets: .:MustEffectSets#MustEffects
+type MustEffects: .#MustEffects
+NO_EFFECTS: .#NO_EFFECTS
+type NameOptions: .#NameOptions
+type NormalizeOptions: .#NormalizeOptions
+type NormalizeResult: .#NormalizeResult
+OPENRPC_VERSION: .#OPENRPC_VERSION
+type ObjectNode: .#ObjectNode
+type ObservableRegistry: .#ObservableRegistry
+type OpenRpcContentDescriptor: .#OpenRpcContentDescriptor
+type OpenRpcDocument: .#OpenRpcDocument
+type OpenRpcMethod: .#OpenRpcMethod
+type OpenRpcOptions: .#OpenRpcOptions
+PROGRAM_KEYWORD: .#PROGRAM_KEYWORD
+type ParallelNode: .#ParallelNode
+type Pointer: .#Pointer
+type ProcedureFacts: .#ProcedureFacts
+ProgramCheckInput: .#ProgramCheckInput
+ProgramCheckInputSchema: .#ProgramCheckInputSchema
+type ProgramCheckOptions: .#ProgramCheckOptions
+ProgramCheckOutput: .#ProgramCheckOutput
+ProgramCheckOutputSchema: .#ProgramCheckOutputSchema
+ProgramCompileInput: .#ProgramCompileInput
+ProgramCompileInputSchema: .#ProgramCompileInputSchema
+ProgramCompileOutput: .#ProgramCompileOutput
+ProgramCompileOutputSchema: .#ProgramCompileOutputSchema
+type ProgramContext: .#ProgramContext
+ProgramDiagramInput: .#ProgramDiagramInput
+ProgramDiagramInputSchema: .#ProgramDiagramInputSchema
+ProgramDiagramOutput: .#ProgramDiagramOutput
+ProgramDiagramOutputSchema: .#ProgramDiagramOutputSchema
+ProgramExplainInput: .#ProgramExplainInput
+ProgramExplainInputSchema: .#ProgramExplainInputSchema
+ProgramExplainOutput: .#ProgramExplainOutput
+ProgramExplainOutputSchema: .#ProgramExplainOutputSchema
+type ProgramExplanation: .#ProgramExplanation
+type ProgramIR: .#ProgramIR
+type ProgramText: .#ProgramText
+type ReduceNode: .#ReduceNode
+type ReferenceNode: .#ReferenceNode
+type RegistryLike: .#RegistryLike
+type RuntimeFrame: .#RuntimeFrame
+type SchemaIssue: .#SchemaIssue
+type ScopeFrame: .#ScopeFrame
+type ScopeSnapshot: .#ScopeSnapshot
+SdkInput: .#SdkInput
+SdkOpenrpcInput: .#SdkOpenrpcInput
+SdkOpenrpcInputSchema: .#SdkOpenrpcInputSchema
+SdkOpenrpcOutput: .#SdkOpenrpcOutput
+SdkOpenrpcOutputSchema: .#SdkOpenrpcOutputSchema
+SdkTypescriptInput: .#SdkTypescriptInput
+SdkTypescriptInputSchema: .#SdkTypescriptInputSchema
+SdkTypescriptOutput: .#SdkTypescriptOutput
+SdkTypescriptOutputSchema: .#SdkTypescriptOutputSchema
+type Severity: .#Severity
+type Shape: .#Shape
+type SourceMapLine: .#SourceMapLine
+TYPED_ARRAY_KEYWORD: .#TYPED_ARRAY_KEYWORD
+type TextOptions: .#TextOptions
+type TryNode: .#TryNode
+type TypeScriptSdkOptions: .#TypeScriptSdkOptions
+UNKNOWN_EFFECTS: .#UNKNOWN_EFFECTS
+apiOperationEffects: .#apiOperationEffects
+bindScopes: .#bindScopes
+checkCalls: .#checkCalls
+checkProgram: .#checkProgram
+checkShape: .#checkShape
+childPointer: .#childPointer
+childrenOf: .#childrenOf
+compileClosure: .#compileClosure
+compileProgram: .#compileProgram
+compilerModule: .#compilerModule
+coreProcedureOf: .#coreProcedureOf
+diagramProgram: .#diagramProgram
+emitText: .#emitText
+entryTakesRawInput: .#entryTakesRawInput
+explainProgram: .#explainProgram
+exportInputSchema: .#exportInputSchema
+exportOutputSchema: .#exportOutputSchema
+exportsModule: .#exportsModule
+fieldsWithoutText: .#fieldsWithoutText
+findDefinitions: .#findDefinitions
+foldProgram: .#foldProgram
+hasErrors: .#hasErrors
+inferEffects: .#inferEffects
+isCallLike: .#isCallLike
+isControl: .#isControl
+manifestFacts: .#manifestFacts
+mermaidText: .#mermaidText
+nameDiagnostics: .#nameDiagnostics
+normalize: .#normalize
+printIR: .#printIR
+proceduresWithoutText: .#proceduresWithoutText
+programCheckInterceptor: .#programCheckInterceptor
+programModule: .#programModule
+registerCompilerProcedures: .#registerCompilerProcedures
+registryFacts: .#registryFacts
+resolveScopes: .#resolveScopes
+schemaToType: .#schemaToType
+shapeOf: .#shapeOf
+sortDiagnostics: .#sortDiagnostics
+toCapability: .#toCapability
+toEffects: .#toEffects
+toMermaid: .#toMermaid
+toOpenRpc: .#toOpenRpc
+toTypeScriptSdk: .#toTypeScriptSdk
+walk: .#walk
+withDefinitions: .#withDefinitions
 
 ## ./module (dist/module.d.ts): names
 
-compilerModule: dist/module.d.ts#compilerModule
-default: dist/module.d.ts#compilerModule
-programModule: dist/module.d.ts#programModule
-registerCompilerProcedures: dist/module.d.ts#registerCompilerProcedures
+compilerModule: .#compilerModule
+default: .#compilerModule
+programModule: .#programModule
+registerCompilerProcedures: .#registerCompilerProcedures
 
 ## ./register (dist/register.d.ts): names
 
-compilerModule: dist/module.d.ts#compilerModule
-programModule: dist/module.d.ts#programModule
-registerCompilerProcedures: dist/module.d.ts#registerCompilerProcedures
+compilerModule: .#compilerModule
+programModule: .#programModule
+registerCompilerProcedures: .#registerCompilerProcedures
 
 ## ./runtime (dist/runtime.d.ts): names
 
-CompiledProgram: dist/runtime.d.ts#CompiledProgram
-ParallelResult: dist/runtime.d.ts#ParallelResult
-ProgramContext: dist/runtime.d.ts#ProgramContext
-RuntimeFrame: dist/runtime.d.ts#RuntimeFrame
-call: dist/runtime.d.ts#call
-callRaw: dist/runtime.d.ts#callRaw
-deferred: dist/runtime.d.ts#deferred
-execWithInput: dist/runtime.d.ts#execWithInput
-fail: dist/runtime.d.ts#fail
-get: dist/runtime.d.ts#get
-items: dist/runtime.d.ts#items
-merge: dist/runtime.d.ts#merge
-message: dist/runtime.d.ts#message
-object: dist/runtime.d.ts#object
-parallel: dist/runtime.d.ts#parallel
-scope: dist/runtime.d.ts#scope
-truthy: dist/runtime.d.ts#truthy
-unknownName: dist/runtime.d.ts#unknownName
+CompiledProgram: .#CompiledProgram
+ParallelResult: ./runtime#ParallelResult
+ProgramContext: .#ProgramContext
+RuntimeFrame: .#RuntimeFrame
+call: ./runtime#call
+callRaw: ./runtime#callRaw
+deferred: ./runtime#deferred
+execWithInput: ./runtime#execWithInput
+fail: ./runtime#fail
+get: ./runtime#get
+items: ./runtime#items
+merge: ./runtime#merge
+message: ./runtime#message
+object: ./runtime#object
+parallel: ./runtime#parallel
+scope: ./runtime#scope
+truthy: ./runtime#truthy
+unknownName: ./runtime#unknownName
 
 ## ./api (dist/api.d.ts): names
 
-API_OPERATION_FORMAT: dist/api.d.ts#API_OPERATION_FORMAT
-ApiAuth: dist/api.d.ts#ApiAuth
-ApiBuild: dist/api.d.ts#ApiBuild
-ApiBuildFailure: dist/api.d.ts#ApiBuildFailure
-ApiDecode: dist/api.d.ts#ApiDecode
-ApiErrors: dist/api.d.ts#ApiErrors
-ApiFailure: dist/api.d.ts#ApiFailure
-ApiFailureKind: dist/api.d.ts#ApiFailureKind
-ApiField: dist/api.d.ts#ApiField
-ApiJsonSchema: dist/api.d.ts#ApiJsonSchema
-ApiMethod: dist/api.d.ts#ApiMethod
-ApiOperation: dist/api.d.ts#ApiOperation
-ApiPair: dist/api.d.ts#ApiPair
-ApiRead: dist/api.d.ts#ApiRead
-ApiRequest: dist/api.d.ts#ApiRequest
-ApiRequestSpec: dist/api.d.ts#ApiRequestSpec
-ApiResponse: dist/api.d.ts#ApiResponse
-ApiResponseSpec: dist/api.d.ts#ApiResponseSpec
-ApiService: dist/api.d.ts#ApiService
-ApiStatusRule: dist/api.d.ts#ApiStatusRule
-ApiSuccess: dist/api.d.ts#ApiSuccess
-ApiTerm: dist/api.d.ts#ApiTerm
-apiOperationIssues: dist/api.d.ts#apiOperationIssues
-buildApiRequest: dist/api.d.ts#buildApiRequest
-extractApiResponse: dist/api.d.ts#extractApiResponse
+API_OPERATION_FORMAT: ./api#API_OPERATION_FORMAT
+ApiAuth: ./api#ApiAuth
+ApiBuild: ./api#ApiBuild
+ApiBuildFailure: ./api#ApiBuildFailure
+ApiDecode: ./api#ApiDecode
+ApiErrors: ./api#ApiErrors
+ApiFailure: ./api#ApiFailure
+ApiFailureKind: ./api#ApiFailureKind
+ApiField: ./api#ApiField
+ApiJsonSchema: ./api#ApiJsonSchema
+ApiMethod: ./api#ApiMethod
+ApiOperation: ./api#ApiOperation
+ApiPair: ./api#ApiPair
+ApiRead: ./api#ApiRead
+ApiRequest: ./api#ApiRequest
+ApiRequestSpec: ./api#ApiRequestSpec
+ApiResponse: ./api#ApiResponse
+ApiResponseSpec: ./api#ApiResponseSpec
+ApiService: ./api#ApiService
+ApiStatusRule: ./api#ApiStatusRule
+ApiSuccess: ./api#ApiSuccess
+ApiTerm: ./api#ApiTerm
+apiOperationIssues: ./api#apiOperationIssues
+buildApiRequest: ./api#buildApiRequest
+extractApiResponse: ./api#extractApiResponse
 
 ## ./generate (dist/generate.d.ts): names
 
-type ExportsFunctionOverlay: dist/exports/generate.d.ts#ExportsFunctionOverlay
-type ExportsOverlay: dist/exports/generate.d.ts#ExportsOverlay
-type GenerateExportsOptions: dist/exports/generate.d.ts#GenerateExportsOptions
-generateExportsManifest: dist/exports/generate.d.ts#generateExportsManifest
+type ExportsFunctionOverlay: ./generate#ExportsFunctionOverlay
+type ExportsOverlay: ./generate#ExportsOverlay
+type GenerateExportsOptions: ./generate#GenerateExportsOptions
+generateExportsManifest: ./generate#generateExportsManifest
 
 ## ./wraps (dist/wraps.d.ts): names
 
-type Coverage: dist/exports/wraps.d.ts#Coverage
-type ExemptFunction: dist/exports/wraps.d.ts#ExemptFunction
-type HomeExempt: dist/exports/wraps.d.ts#HomeExempt
-ITEM_ID: dist/exports/wraps.d.ts#ITEM_ID
-type KindDecision: dist/exports/wraps.d.ts#KindDecision
-UNWRAPPED_FILE: dist/exports/wraps.d.ts#UNWRAPPED_FILE
-type UnwrappedEntry: dist/exports/wraps.d.ts#UnwrappedEntry
-type UnwrappedList: dist/exports/wraps.d.ts#UnwrappedList
-WRAPS_GENERATE_COMMAND: dist/exports/wraps.d.ts#WRAPS_GENERATE_COMMAND
-type WrapEntry: dist/exports/wraps.d.ts#WrapEntry
-type WrapFile: dist/exports/wraps.d.ts#WrapFile
-type WrapFilesOptions: dist/exports/wrap-files.d.ts#WrapFilesOptions
-type WrapPackage: dist/exports/wrap-files.d.ts#WrapPackage
-type WrapWrite: dist/exports/wrap-files.d.ts#WrapWrite
-type WrapsMessageOptions: dist/exports/wraps.d.ts#WrapsMessageOptions
-checkWrap: dist/exports/wrap-files.d.ts#checkWrap
-countFell: dist/exports/wraps.d.ts#countFell
-coverageKey: dist/exports/wraps.d.ts#coverageKey
-coverageOf: dist/exports/wraps.d.ts#coverageOf
-declarationsOf: dist/exports/wraps.d.ts#declarationsOf
-entryFileOf: dist/exports/wraps.d.ts#entryFileOf
-homeDirOf: dist/exports/wrap-files.d.ts#homeDirOf
-importOf: dist/exports/wraps.d.ts#importOf
-itemOf: dist/exports/wraps.d.ts#itemOf
-manifestSource: dist/exports/wraps.d.ts#manifestSource
-parseUnwrapped: dist/exports/wraps.d.ts#parseUnwrapped
-prunedUnwrapped: dist/exports/wraps.d.ts#prunedUnwrapped
-raisedRatchet: dist/exports/wraps.d.ts#raisedRatchet
-readWrapPackage: dist/exports/wrap-files.d.ts#readWrapPackage
-typesFileOf: dist/exports/wraps.d.ts#typesFileOf
-typesOf: dist/exports/wraps.d.ts#typesOf
-undescribedOutputFields: dist/exports/wraps.d.ts#undescribedOutputFields
-undescribedRose: dist/exports/wraps.d.ts#undescribedRose
-unwrappedProblems: dist/exports/wraps.d.ts#unwrappedProblems
-wrapEntriesOf: dist/exports/wraps.d.ts#wrapEntriesOf
-wrapManifest: dist/exports/wrap-files.d.ts#wrapManifest
-wrapsItself: dist/exports/wrap-files.d.ts#wrapsItself
-writeWrap: dist/exports/wrap-files.d.ts#writeWrap
+type Coverage: ./wraps#Coverage
+type ExemptFunction: ./wraps#ExemptFunction
+type HomeExempt: ./wraps#HomeExempt
+ITEM_ID: ./wraps#ITEM_ID
+type KindDecision: ./wraps#KindDecision
+UNWRAPPED_FILE: ./wraps#UNWRAPPED_FILE
+type UnwrappedEntry: ./wraps#UnwrappedEntry
+type UnwrappedList: ./wraps#UnwrappedList
+WRAPS_GENERATE_COMMAND: ./wraps#WRAPS_GENERATE_COMMAND
+type WrapEntry: ./wraps#WrapEntry
+type WrapFile: ./wraps#WrapFile
+type WrapFilesOptions: ./wraps#WrapFilesOptions
+type WrapPackage: ./wraps#WrapPackage
+type WrapWrite: ./wraps#WrapWrite
+type WrapsMessageOptions: ./wraps#WrapsMessageOptions
+checkWrap: ./wraps#checkWrap
+countFell: ./wraps#countFell
+coverageKey: ./wraps#coverageKey
+coverageOf: ./wraps#coverageOf
+declarationsOf: ./wraps#declarationsOf
+entryFileOf: ./wraps#entryFileOf
+homeDirOf: ./wraps#homeDirOf
+importOf: ./wraps#importOf
+itemOf: ./wraps#itemOf
+manifestSource: ./wraps#manifestSource
+parseUnwrapped: ./wraps#parseUnwrapped
+prunedUnwrapped: ./wraps#prunedUnwrapped
+raisedRatchet: ./wraps#raisedRatchet
+readWrapPackage: ./wraps#readWrapPackage
+typesFileOf: ./wraps#typesFileOf
+typesOf: ./wraps#typesOf
+undescribedOutputFields: ./wraps#undescribedOutputFields
+undescribedRose: ./wraps#undescribedRose
+unwrappedProblems: ./wraps#unwrappedProblems
+wrapEntriesOf: ./wraps#wrapEntriesOf
+wrapManifest: ./wraps#wrapManifest
+wrapsItself: ./wraps#wrapsItself
+writeWrap: ./wraps#writeWrap
 
 ## ./wraps/module (dist/wraps-module.d.ts): names
 
-NO_TYPESCRIPT: dist/wraps-module.d.ts#NO_TYPESCRIPT
-NO_TYPESCRIPT_CODE: dist/wraps-module.d.ts#NO_TYPESCRIPT_CODE
-WRAPS_ATTRIBUTES: dist/wraps-module.d.ts#WRAPS_ATTRIBUTES
-WRAPS_RUN_EVENT: dist/wraps-module.d.ts#WRAPS_RUN_EVENT
-WRAPS_SCOPE: dist/wraps-module.d.ts#WRAPS_SCOPE
-WrapsCheckOutput: dist/wraps-module.d.ts#WrapsCheckOutput
-WrapsCheckOutputSchema: dist/wraps-module.d.ts#WrapsCheckOutputSchema
-WrapsGateLoad: dist/wraps-module.d.ts#WrapsGateLoad
-WrapsGenerateOutput: dist/wraps-module.d.ts#WrapsGenerateOutput
-WrapsGenerateOutputSchema: dist/wraps-module.d.ts#WrapsGenerateOutputSchema
-WrapsInput: dist/wraps-module.d.ts#WrapsInput
-WrapsInputSchema: dist/wraps-module.d.ts#WrapsInputSchema
-WrapsModuleOptions: dist/wraps-module.d.ts#WrapsModuleOptions
-createWrapsModule: dist/wraps-module.d.ts#createWrapsModule
-default: dist/wraps-module.d.ts#wrapsModule
-isMissingTypeScript: dist/wraps-module.d.ts#isMissingTypeScript
-registerWrapsProcedures: dist/wraps-module.d.ts#registerWrapsProcedures
-wrapsModule: dist/wraps-module.d.ts#wrapsModule
+NO_TYPESCRIPT: ./wraps/module#NO_TYPESCRIPT
+NO_TYPESCRIPT_CODE: ./wraps/module#NO_TYPESCRIPT_CODE
+WRAPS_ATTRIBUTES: ./wraps/module#WRAPS_ATTRIBUTES
+WRAPS_RUN_EVENT: ./wraps/module#WRAPS_RUN_EVENT
+WRAPS_SCOPE: ./wraps/module#WRAPS_SCOPE
+WrapsCheckOutput: ./wraps/module#WrapsCheckOutput
+WrapsCheckOutputSchema: ./wraps/module#WrapsCheckOutputSchema
+WrapsGateLoad: ./wraps/module#WrapsGateLoad
+WrapsGenerateOutput: ./wraps/module#WrapsGenerateOutput
+WrapsGenerateOutputSchema: ./wraps/module#WrapsGenerateOutputSchema
+WrapsInput: ./wraps/module#WrapsInput
+WrapsInputSchema: ./wraps/module#WrapsInputSchema
+WrapsModuleOptions: ./wraps/module#WrapsModuleOptions
+createWrapsModule: ./wraps/module#createWrapsModule
+default: ./wraps/module#wrapsModule
+isMissingTypeScript: ./wraps/module#isMissingTypeScript
+registerWrapsProcedures: ./wraps/module#registerWrapsProcedures
+wrapsModule: ./wraps/module#wrapsModule
 
 ## bin: 1 commands
 
@@ -307,206 +307,176 @@ procedures-wraps: ./dist/bin/wraps.js
 
 ## Declarations
 
-### dist/api-effects.d.ts#apiOperationEffects
-export declare function apiOperationEffects(operation: Pick<ApiOperation, "service" | "request">): Effects;
-
-### dist/api.d.ts#API_OPERATION_FORMAT
-export declare const API_OPERATION_FORMAT = "api-operation/1";
-
-### dist/api.d.ts#ApiAuth
-export type ApiAuth = {
-    readonly scheme: "basic";
-    readonly secret: string;
-    readonly user: ApiTerm;
-    readonly password: ApiTerm;
-    readonly schema?: ApiJsonSchema;
-} | {
-    readonly scheme: "bearer";
-    readonly secret: string;
-    readonly token: ApiTerm;
-    readonly schema?: ApiJsonSchema;
-} | {
-    readonly scheme: "header";
-    readonly secret: string;
-    readonly header: string;
-    readonly value: ApiTerm;
-    readonly schema?: ApiJsonSchema;
-};
-
-### dist/api.d.ts#ApiBuild
-export type ApiBuild = {
-    readonly ok: true;
-    readonly request: ApiRequest;
-} | ApiBuildFailure;
-
-### dist/api.d.ts#ApiBuildFailure
-export interface ApiBuildFailure {
-    readonly ok: false;
-    readonly kind: "input" | "credential" | "operation";
-    readonly errors: readonly string[];
+### .#ArrayNode
+export interface ArrayNode extends NodeBase {
+    readonly kind: "array";
+    readonly items: readonly IRNode[];
 }
 
-### dist/api.d.ts#ApiDecode
-export type ApiDecode = "any" | "text" | "integer" | "count" | "number" | "bool" | "date";
-
-### dist/api.d.ts#ApiErrors
-export interface ApiErrors {
-    readonly statuses?: readonly ApiStatusRule[];
-    readonly otherwise?: {
-        readonly kind: ApiFailureKind;
-        readonly reason: ApiTerm;
-    };
-    readonly message?: ApiTerm;
-    readonly code?: ApiTerm;
-    readonly retry?: {
-        readonly header: string;
-        readonly minMs: number;
-        readonly kinds: readonly ApiFailureKind[];
-    };
-}
-
-### dist/api.d.ts#ApiFailure
-export interface ApiFailure {
-    readonly ok: false;
-    readonly kind: ApiFailureKind;
-    readonly status: number;
-    readonly errors: readonly string[];
-    readonly code?: number;
-    readonly retryAfterMs?: number;
-}
-
-### dist/api.d.ts#ApiFailureKind
-export type ApiFailureKind = "network" | "timeout" | "server" | "rate-limited" | "auth" | "refused";
-
-### dist/api.d.ts#ApiField
-export type ApiField = readonly [name: string, value: ApiTerm, decode?: ApiDecode];
-
-### dist/api.d.ts#ApiJsonSchema
-export type ApiJsonSchema = Readonly<Record<string, unknown>> | boolean;
-
-### dist/api.d.ts#ApiMethod
-export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-
-### dist/api.d.ts#ApiOperation
-export interface ApiOperation {
-    readonly format: typeof API_OPERATION_FORMAT;
-    readonly name?: string;
-    readonly summary?: string;
-    readonly service: ApiService;
-    readonly input: ApiJsonSchema;
-    readonly request: ApiRequestSpec;
-    readonly response: ApiResponseSpec;
-}
-
-### dist/api.d.ts#ApiPair
-export type ApiPair = readonly [name: string, value: ApiTerm];
-
-### dist/api.d.ts#ApiRead
-export type ApiRead = ApiSuccess | ApiFailure;
-
-### dist/api.d.ts#ApiRequest
-export interface ApiRequest {
-    readonly url: string;
-    readonly method: ApiMethod;
-    readonly headers: Readonly<Record<string, string>>;
-    readonly body?: string;
-}
-
-### dist/api.d.ts#ApiRequestSpec
-export interface ApiRequestSpec {
-    readonly method: ApiMethod;
-    readonly path: ApiTerm;
-    readonly query?: readonly ApiPair[];
-    readonly headers?: readonly ApiPair[];
-    readonly body?: {
-        readonly type: "form" | "json";
-        readonly fields: readonly ApiPair[];
-    };
-}
-
-### dist/api.d.ts#ApiResponse
-export interface ApiResponse {
-    readonly status: number;
-    readonly text: string;
-    readonly headers?: {
-        get(name: string): string | null;
-    } | undefined;
-}
-
-### dist/api.d.ts#ApiResponseSpec
-export interface ApiResponseSpec {
-    readonly ok?: readonly [from: number, to: number];
-    readonly body?: "object" | "json" | "none";
-    readonly schema?: ApiJsonSchema;
-    readonly invalid?: ApiTerm;
-    readonly fields: readonly ApiField[];
-}
-
-### dist/api.d.ts#ApiService
-export interface ApiService {
-    readonly origin: string;
-    readonly auth?: ApiAuth;
-    readonly errors?: ApiErrors;
-}
-
-### dist/api.d.ts#ApiStatusRule
-export interface ApiStatusRule {
-    readonly from: number;
-    readonly to: number;
-    readonly kind: ApiFailureKind;
-    readonly reason: ApiTerm;
-}
-
-### dist/api.d.ts#ApiSuccess
-export interface ApiSuccess {
-    readonly ok: true;
-    readonly [field: string]: unknown;
-}
-
-### dist/api.d.ts#ApiTerm
-export type ApiTerm = Json;
-
-### dist/api.d.ts#apiOperationIssues
-export declare function apiOperationIssues(operation: unknown): string[];
-
-### dist/api.d.ts#buildApiRequest
-export declare function buildApiRequest(operation: ApiOperation, input: unknown, credentials?: Readonly<Record<string, unknown>>): ApiBuild;
-
-### dist/api.d.ts#extractApiResponse
-export declare function extractApiResponse(operation: ApiOperation, response: ApiResponse): ApiRead;
-
-### dist/checks.d.ts#checkCalls
-export declare function checkCalls(root: IRNode, facts: ProcedureFacts, effects: EffectsAnalysis, options?: CheckPassOptions): Diagnostic[];
-
-### dist/codegen-closure.d.ts#compileClosure
-export declare function compileClosure(ir: ProgramIR, options: ClosureOptions): CompiledProgram;
-
-### dist/codegen-text.d.ts#ProgramText
-export interface ProgramText {
-    readonly module: string;
-    readonly body: string;
-    readonly sourceMap: SourceMapLine[];
-    readonly diagnostics: Diagnostic[];
-}
-
-### dist/codegen-text.d.ts#SourceMapLine
-export interface SourceMapLine {
-    readonly line: number;
+### .#Binding
+export interface Binding {
+    readonly id: number;
+    readonly kind: BindingKind;
+    readonly name: string | undefined;
     readonly pointer: Pointer;
 }
 
-### dist/codegen-text.d.ts#TextOptions
-export interface TextOptions {
-    readonly language?: "js" | "ts" | undefined;
-    readonly runtime?: string | undefined;
-    readonly registryHash: string;
-    readonly rawKeys: readonly string[];
+### .#BindingKind
+export type BindingKind = "step" | "initial" | "item" | "index" | "acc" | "error" | "input";
+
+### .#BodyEffects
+export type BodyEffects = (path: ProcedurePath) => EffectSummary | undefined;
+
+### .#CODEC_KEYWORD
+export declare const CODEC_KEYWORD: "x-procedures-codec";
+
+### .#CONSTRUCT_KEYWORD
+export declare const CONSTRUCT_KEYWORD: "x-procedures-construct";
+
+### .#CallExplanation
+export interface CallExplanation {
+    readonly key: string;
+    readonly path: ProcedurePath;
+    readonly pointer: Pointer;
+    readonly kind: CallKind;
+    readonly effects?: Effects | undefined;
+    readonly known: boolean;
+    readonly exposed: boolean;
+    readonly permitted: boolean;
+    readonly reason?: CapabilityRefusalReason | "not-found" | undefined;
+    readonly message: string;
 }
 
-### dist/codegen-text.d.ts#emitText
-export declare function emitText(ir: ProgramIR, options: TextOptions): ProgramText;
+### .#CallExplanationOutput
+export interface CallExplanationOutput {
+    key: string;
+    path: string[];
+    pointer: string;
+    kind: "call" | "control" | "dynamic";
+    effects?: EffectsOutput | undefined;
+    known: boolean;
+    exposed: boolean;
+    permitted: boolean;
+    reason?: "effects-undeclared" | "effects-exceeded" | "clearance" | "deadline" | "not-found" | undefined;
+    message: string;
+}
 
-### dist/diagnostics.d.ts#Diagnostic
+### .#CallKind
+export type CallKind = "call" | "control" | "dynamic";
+
+### .#CallNode
+export interface CallNode extends NodeBase {
+    readonly kind: "call";
+    readonly path: ProcedurePath;
+    readonly key: string;
+    readonly position: CallPosition;
+    readonly input: IRNode;
+    readonly extra: Readonly<Record<string, unknown>>;
+    readonly name: string | undefined;
+}
+
+### .#CallPosition
+export type CallPosition = "root" | "operand" | "nested";
+
+### .#CapabilityInput
+export interface CapabilityInput {
+    clearance?: unknown;
+    effects?: {
+        reads?: string[] | "any" | undefined;
+        writes?: string[] | "any" | undefined;
+        destructive?: boolean | undefined;
+    } | undefined;
+    deadline?: number | undefined;
+}
+
+### .#CapabilityInputSchema
+export declare const CapabilityInputSchema: z.ZodType<CapabilityInput>;
+
+### .#ChainNode
+export interface ChainNode extends ControlBase {
+    readonly kind: "chain";
+    readonly implicit: boolean;
+    readonly steps: readonly ChainStep[];
+    readonly passThrough: boolean;
+    readonly initialInput: IRNode | undefined;
+    readonly initial: Binding | undefined;
+}
+
+### .#ChainStep
+export interface ChainStep {
+    readonly pointer: Pointer;
+    readonly node: IRNode;
+    readonly result: Binding;
+}
+
+### .#CheckOptions
+export interface CheckOptions {
+    readonly manifest?: ProcedureManifest | undefined;
+    readonly registry?: RegistryLike | undefined;
+    readonly facts?: ProcedureFacts | undefined;
+    readonly expose?: ((path: ProcedurePath) => boolean) | undefined;
+    readonly capability?: Capability<unknown> | undefined;
+    readonly mode?: "exec" | "body" | undefined;
+}
+
+### .#CheckResult
+export interface CheckResult {
+    readonly ok: boolean;
+    readonly effects: Effects;
+    readonly mustEffects: MustEffects;
+    readonly diagnostics: Diagnostic[];
+    readonly registryHash: string;
+    readonly ir: ProgramIR;
+}
+
+### .#CompileOptions
+export interface CompileOptions extends CheckOptions {
+    readonly fold?: boolean | undefined;
+    readonly language?: "js" | "ts" | undefined;
+    readonly runtime?: string | undefined;
+}
+
+### .#CompileResult
+export interface CompileResult extends CheckResult {
+    readonly run: CompiledProgram;
+    readonly code: string;
+    readonly body: string;
+    readonly sourceMap: SourceMapLine[];
+    readonly folded: readonly string[];
+}
+
+### .#CompiledProgram
+export type CompiledProgram = (ctx: ProgramContext, input?: unknown) => Promise<unknown>;
+
+### .#ConditionalNode
+export interface ConditionalNode extends ControlBase {
+    readonly kind: "conditional";
+    readonly condition: IRNode;
+    readonly then: IRNode | undefined;
+    readonly else: IRNode | undefined;
+}
+
+### .#ControlNode
+export type ControlNode = ChainNode | ParallelNode | ConditionalNode | TryNode | LogicNode | MapNode | ReduceNode;
+
+### .#DeferredNode
+export interface DeferredNode extends NodeBase {
+    readonly kind: "deferred";
+    readonly path: ProcedurePath;
+    readonly key: string;
+    readonly when: string;
+    readonly source: Readonly<Record<string, unknown>>;
+    readonly input: IRNode;
+}
+
+### .#Definition
+export interface Definition {
+    readonly entry: ProcedureEntry;
+    readonly body: unknown;
+    readonly pointer: string;
+}
+
+### .#Diagnostic
 export interface Diagnostic {
     readonly severity: Severity;
     readonly code: DiagnosticCode;
@@ -514,7 +484,7 @@ export interface Diagnostic {
     readonly pointer: string;
 }
 
-### dist/diagnostics.d.ts#DiagnosticCode
+### .#DiagnosticCode
 export type DiagnosticCode =
 "root-not-call"
  | "invalid-path"
@@ -540,25 +510,44 @@ export type DiagnosticCode =
  | "not-serializable"
  | "text-depth";
 
-### dist/diagnostics.d.ts#Severity
-export type Severity = "error" | "warning" | "info";
+### .#DiagramResult
+export interface DiagramResult {
+    readonly ok: boolean;
+    readonly mermaid: string;
+    readonly diagnostics: Diagnostic[];
+}
 
-### dist/diagnostics.d.ts#hasErrors
-export declare function hasErrors(diagnostics: readonly Diagnostic[]): boolean;
+### .#DynamicNode
+export interface DynamicNode extends NodeBase {
+    readonly kind: "dynamic";
+    readonly path: ProcedurePath;
+    readonly key: string;
+    readonly position: CallPosition;
+    readonly reason: DynamicReason;
+    readonly input: IRNode;
+    readonly extra: Readonly<Record<string, unknown>>;
+    readonly model: IRNode | undefined;
+    scope: ScopeSnapshot;
+}
 
-### dist/diagnostics.d.ts#sortDiagnostics
-export declare function sortDiagnostics(diagnostics: readonly Diagnostic[]): Diagnostic[];
+### .#DynamicReason
+export type DynamicReason =
+"runs-refs"
+ | "raw-input"
+ | "invalid-control-flow"
+ | "not-core"
+ | "cyclic";
 
-### dist/effects.d.ts#BodyEffects
-export type BodyEffects = (path: ProcedurePath) => EffectSummary | undefined;
+### .#EXPORTS_MANIFEST_FORMAT
+export declare const EXPORTS_MANIFEST_FORMAT: "procedures-exports/1";
 
-### dist/effects.d.ts#EffectSummary
+### .#EffectSummary
 export interface EffectSummary {
     readonly may: MayEffects;
     readonly must: MustEffects;
 }
 
-### dist/effects.d.ts#EffectsAnalysis
+### .#EffectsAnalysis
 export interface EffectsAnalysis {
     readonly program: EffectSummary;
     readonly byNode: ReadonlyMap<IRNode, EffectSummary>;
@@ -566,137 +555,22 @@ export interface EffectsAnalysis {
     readonly unknownAt: readonly Pointer[];
 }
 
-### dist/effects.d.ts#MayEffects
-export interface MayEffects {
-    readonly reads: ReadonlySet<string> | undefined;
-    readonly writes: ReadonlySet<string> | undefined;
-    readonly destructive: boolean;
-    readonly idempotent: boolean;
+### .#EffectsOutput
+export interface EffectsOutput {
+    reads?: string[] | undefined;
+    writes?: string[] | undefined;
+    destructive?: boolean | undefined;
+    idempotent?: boolean | undefined;
 }
 
-### dist/effects.d.ts#MustEffects
-export interface MustEffects {
-    readonly reads: ReadonlySet<string>;
-    readonly writes: ReadonlySet<string>;
-}
-
-### dist/effects.d.ts#NO_EFFECTS
-export declare const NO_EFFECTS: EffectSummary;
-
-### dist/effects.d.ts#UNKNOWN_EFFECTS
-export declare const UNKNOWN_EFFECTS: EffectSummary;
-
-### dist/effects.d.ts#inferEffects
-export declare function inferEffects(root: IRNode, facts: ProcedureFacts, bodyEffects: BodyEffects): EffectsAnalysis;
-
-### dist/effects.d.ts#toEffects
-export declare function toEffects(may: MayEffects): Effects;
-
-### dist/explain.d.ts#CallExplanation
-export interface CallExplanation {
-    readonly key: string;
-    readonly path: ProcedurePath;
-    readonly pointer: Pointer;
-    readonly kind: CallKind;
-    readonly effects?: Effects | undefined;
-    readonly known: boolean;
-    readonly exposed: boolean;
-    readonly permitted: boolean;
-    readonly reason?: CapabilityRefusalReason | "not-found" | undefined;
-    readonly message: string;
-}
-
-### dist/explain.d.ts#CallKind
-export type CallKind = "call" | "control" | "dynamic";
-
-### dist/explain.d.ts#ProgramExplanation
-export interface ProgramExplanation {
-    readonly ok: boolean;
-    readonly effects: Effects;
-    readonly mustEffects: MustEffects;
-    readonly calls: CallExplanation[];
-    readonly diagnostics: Diagnostic[];
-    readonly registryHash: string;
-    readonly summary: string;
-}
-
-### dist/explain.d.ts#explainProgram
-export declare function explainProgram(program: unknown, options: CheckOptions): ProgramExplanation;
-
-### dist/exports/field-text.d.ts#fieldsWithoutText
-export declare function fieldsWithoutText(manifest: ExportsManifest, procedure: ExportProcedure): string[];
-
-### dist/exports/field-text.d.ts#proceduresWithoutText
-export declare function proceduresWithoutText(manifest: ExportsManifest): string[];
-
-### dist/exports/generate.d.ts#ExportsFunctionOverlay
-export interface ExportsFunctionOverlay {
-    readonly effects?: Effects;
-    readonly fsRoot?: FsRootRules;
-    readonly exempt?: string;
-    readonly signature?: number;
-    readonly errors?: readonly string[];
-}
-
-### dist/exports/generate.d.ts#ExportsOverlay
-export interface ExportsOverlay {
-    readonly effects?: Effects;
-    readonly fsRoot?: FsRootRules;
-    readonly functions?: Readonly<Record<string, ExportsFunctionOverlay>>;
-    readonly constructors?: Readonly<Record<string, string>>;
-    readonly nonFinite?: boolean;
-}
-
-### dist/exports/generate.d.ts#GenerateExportsOptions
-export interface GenerateExportsOptions {
-    readonly declarations: string;
-    readonly package: string;
-    readonly version?: string;
-    readonly entry?: string;
-    readonly namespace: readonly string[];
-    readonly overlay?: ExportsOverlay;
-}
-
-### dist/exports/generate.d.ts#generateExportsManifest
-export declare function generateExportsManifest(options: GenerateExportsOptions): ExportsManifest;
-
-### dist/exports/load.d.ts#ExportsFunctions
-export type ExportsFunctions = Readonly<Record<string, unknown>>;
-
-### dist/exports/load.d.ts#ExportsFunctionsSource
-export type ExportsFunctionsSource = ExportsFunctions | (() => Promise<ExportsFunctions>);
-
-### dist/exports/load.d.ts#ExportsModuleOptions
-export interface ExportsModuleOptions {
-    readonly name?: string;
-}
-
-### dist/exports/load.d.ts#exportInputSchema
-export declare function exportInputSchema(manifest: ExportsManifest, procedure: ExportProcedure): ExportsJsonSchema;
-
-### dist/exports/load.d.ts#exportOutputSchema
-export declare function exportOutputSchema(manifest: ExportsManifest, procedure: ExportProcedure): ExportsJsonSchema;
-
-### dist/exports/load.d.ts#exportsModule
-export declare function exportsModule(manifest: ExportsManifest, functions: ExportsFunctionsSource, options?: ExportsModuleOptions): ProcedureModule;
-
-### dist/exports/types.d.ts#CODEC_KEYWORD
-export declare const CODEC_KEYWORD: "x-procedures-codec";
-
-### dist/exports/types.d.ts#CONSTRUCT_KEYWORD
-export declare const CONSTRUCT_KEYWORD: "x-procedures-construct";
-
-### dist/exports/types.d.ts#EXPORTS_MANIFEST_FORMAT
-export declare const EXPORTS_MANIFEST_FORMAT: "procedures-exports/1";
-
-### dist/exports/types.d.ts#ExportExemption
+### .#ExportExemption
 export interface ExportExemption {
     readonly name: string;
     readonly reason: ExportExemptionReason;
     readonly detail: string;
 }
 
-### dist/exports/types.d.ts#ExportExemptionReason
+### .#ExportExemptionReason
 export type ExportExemptionReason =
 "function-parameter"
  | "input-not-json"
@@ -705,14 +579,14 @@ export type ExportExemptionReason =
  | "overlay"
  | "unresolved";
 
-### dist/exports/types.d.ts#ExportOthers
+### .#ExportOthers
 export interface ExportOthers {
     readonly classes: readonly string[];
     readonly values: number;
     readonly types: number;
 }
 
-### dist/exports/types.d.ts#ExportProcedure
+### .#ExportProcedure
 export interface ExportProcedure {
     readonly name: string;
     readonly path: readonly string[];
@@ -729,20 +603,26 @@ export interface ExportProcedure {
     readonly omitted?: readonly string[];
 }
 
-### dist/exports/types.d.ts#ExportsCodec
+### .#ExportsCodec
 export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite" | "date" | "error" | "iterated";
 
-### dist/exports/types.d.ts#ExportsConstruct
+### .#ExportsConstruct
 export interface ExportsConstruct {
     readonly function: string;
     readonly params: readonly string[];
     readonly result?: true;
 }
 
-### dist/exports/types.d.ts#ExportsJsonSchema
+### .#ExportsFunctions
+export type ExportsFunctions = Readonly<Record<string, unknown>>;
+
+### .#ExportsFunctionsSource
+export type ExportsFunctionsSource = ExportsFunctions | (() => Promise<ExportsFunctions>);
+
+### .#ExportsJsonSchema
 export type ExportsJsonSchema = Record<string, unknown>;
 
-### dist/exports/types.d.ts#ExportsManifest
+### .#ExportsManifest
 export interface ExportsManifest {
     readonly format: typeof EXPORTS_MANIFEST_FORMAT;
     readonly package: string;
@@ -755,7 +635,12 @@ export interface ExportsManifest {
     readonly others: ExportOthers;
 }
 
-### dist/exports/types.d.ts#ExportsProgram
+### .#ExportsModuleOptions
+export interface ExportsModuleOptions {
+    readonly name?: string;
+}
+
+### .#ExportsProgram
 export interface ExportsProgram {
     readonly params: readonly string[];
     readonly inputs: readonly ExportsJsonSchema[];
@@ -763,354 +648,21 @@ export interface ExportsProgram {
     readonly undefinedForNull?: true;
 }
 
-### dist/exports/types.d.ts#PROGRAM_KEYWORD
-export declare const PROGRAM_KEYWORD: "x-procedures-program";
-
-### dist/exports/types.d.ts#TYPED_ARRAY_KEYWORD
-export declare const TYPED_ARRAY_KEYWORD: "x-procedures-typed-array";
-
-### dist/exports/wrap-files.d.ts#WrapFilesOptions
-export interface WrapFilesOptions {
-    readonly label?: string;
-    readonly list?: string;
-    readonly command?: string;
-}
-
-### dist/exports/wrap-files.d.ts#WrapPackage
-export interface WrapPackage {
-    readonly dir: string;
-    readonly wrap: WrapFile;
-    readonly packageJson: Readonly<Record<string, unknown>>;
-}
-
-### dist/exports/wrap-files.d.ts#WrapWrite
-export interface WrapWrite {
-    readonly problems: readonly string[];
-    readonly removed: readonly string[];
-    readonly coverage: Coverage;
-}
-
-### dist/exports/wrap-files.d.ts#checkWrap
-export declare function checkWrap(dir: string, options?: WrapFilesOptions): string[];
-
-### dist/exports/wrap-files.d.ts#homeDirOf
-export declare function homeDirOf(pkg: WrapPackage): string;
-
-### dist/exports/wrap-files.d.ts#readWrapPackage
-export declare function readWrapPackage(dir: string): WrapPackage;
-
-### dist/exports/wrap-files.d.ts#wrapManifest
-export declare function wrapManifest(pkg: WrapPackage): ExportsManifest;
-
-### dist/exports/wrap-files.d.ts#wrapsItself
-export declare function wrapsItself(pkg: WrapPackage): boolean;
-
-### dist/exports/wrap-files.d.ts#writeWrap
-export declare function writeWrap(dir: string, options?: WrapFilesOptions): WrapWrite;
-
-### dist/exports/wraps.d.ts#Coverage
-export interface Coverage {
-    readonly procedures: number;
-    readonly functions: number;
-    readonly undescribed?: number;
-}
-
-### dist/exports/wraps.d.ts#ExemptFunction
-export interface ExemptFunction {
-    readonly name: string;
-    readonly reason?: string;
-    readonly detail?: string;
-}
-
-### dist/exports/wraps.d.ts#HomeExempt
-export interface HomeExempt {
-    readonly dir: string;
-    readonly key: string;
-    readonly exempt: readonly ExemptFunction[];
-}
-
-### dist/exports/wraps.d.ts#ITEM_ID
-export declare const ITEM_ID: RegExp;
-
-### dist/exports/wraps.d.ts#KindDecision
-export interface KindDecision {
-    readonly item: string;
-    readonly reason: string;
-}
-
-### dist/exports/wraps.d.ts#UNWRAPPED_FILE
-export declare const UNWRAPPED_FILE = "wraps.unwrapped.json";
-
-### dist/exports/wraps.d.ts#UnwrappedEntry
-export interface UnwrappedEntry {
-    readonly item?: string;
-    readonly kind?: string;
-    readonly procedure?: string;
-    readonly reason: string;
-}
-
-### dist/exports/wraps.d.ts#UnwrappedList
-export interface UnwrappedList {
-    readonly kinds: Readonly<Record<string, KindDecision>>;
-    readonly homes: Readonly<Record<string, Readonly<Record<string, UnwrappedEntry>>>>;
-}
-
-### dist/exports/wraps.d.ts#WRAPS_GENERATE_COMMAND
-export declare const WRAPS_GENERATE_COMMAND = "procedures-wraps generate";
-
-### dist/exports/wraps.d.ts#WrapEntry
-export interface WrapEntry {
-    readonly entry: string;
-    readonly namespace: readonly string[];
-    readonly manifest: string;
-    readonly overlay?: ExportsOverlay;
-}
-
-### dist/exports/wraps.d.ts#WrapFile
-export interface WrapFile {
-    readonly home: string;
-    readonly entry?: string;
-    readonly namespace: readonly string[];
-    readonly manifest: string;
-    readonly overlay?: ExportsOverlay;
-    readonly pure?: boolean;
-    readonly entries?: readonly WrapEntry[];
-}
-
-### dist/exports/wraps.d.ts#WrapsMessageOptions
-export interface WrapsMessageOptions {
-    readonly file?: string;
-    readonly command?: string;
-}
-
-### dist/exports/wraps.d.ts#countFell
-export declare function countFell(now: Coverage, ratchet: Coverage): boolean;
-
-### dist/exports/wraps.d.ts#coverageKey
-export declare function coverageKey(wrap: Pick<WrapFile, "home" | "entry">): string;
-
-### dist/exports/wraps.d.ts#coverageOf
-export declare function coverageOf(manifest: {
-    readonly procedures: readonly unknown[];
-    readonly exempt: readonly unknown[];
-}): Coverage;
-
-### dist/exports/wraps.d.ts#declarationsOf
-export declare function declarationsOf(manifest: Record<string, unknown>, entry: string): string | undefined;
-
-### dist/exports/wraps.d.ts#entryFileOf
-export declare function entryFileOf(manifest: Record<string, unknown>, entry: string): string | undefined;
-
-### dist/exports/wraps.d.ts#importOf
-export declare function importOf(target: unknown): string | undefined;
-
-### dist/exports/wraps.d.ts#itemOf
-export declare function itemOf(list: UnwrappedList, entry: UnwrappedEntry): string | undefined;
-
-### dist/exports/wraps.d.ts#manifestSource
-export declare function manifestSource(manifest: {
-    readonly package: string;
-    readonly version?: string;
-    readonly procedures: readonly unknown[];
-    readonly exempt: readonly unknown[];
-}, command?: string): string;
-
-### dist/exports/wraps.d.ts#parseUnwrapped
-export declare function parseUnwrapped(text: string | undefined): UnwrappedList;
-
-### dist/exports/wraps.d.ts#prunedUnwrapped
-export declare function prunedUnwrapped(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean): {
-    list: UnwrappedList;
-    removed: string[];
-};
-
-### dist/exports/wraps.d.ts#raisedRatchet
-export declare function raisedRatchet(before: Coverage | undefined, now: Coverage): Coverage;
-
-### dist/exports/wraps.d.ts#typesFileOf
-export declare function typesFileOf(manifest: Record<string, unknown>, entry: string): string | undefined;
-
-### dist/exports/wraps.d.ts#typesOf
-export declare function typesOf(target: unknown): string | undefined;
-
-### dist/exports/wraps.d.ts#undescribedOutputFields
-export declare function undescribedOutputFields(manifest: {
-    readonly procedures: readonly Pick<ExportProcedure, "name" | "output">[];
-    readonly $defs: ExportsManifest["$defs"];
-}): string[];
-
-### dist/exports/wraps.d.ts#undescribedRose
-export declare function undescribedRose(now: Coverage, ratchet: Coverage): boolean;
-
-### dist/exports/wraps.d.ts#unwrappedProblems
-export declare function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean, options?: WrapsMessageOptions): string[];
-
-### dist/exports/wraps.d.ts#wrapEntriesOf
-export declare function wrapEntriesOf(wrap: WrapFile): WrapFile[];
-
-### dist/facts.d.ts#Definition
-export interface Definition {
-    readonly entry: ProcedureEntry;
-    readonly body: unknown;
-    readonly pointer: string;
-}
-
-### dist/facts.d.ts#FactsOptions
+### .#FactsOptions
 export interface FactsOptions {
     readonly expose?: ((path: ProcedurePath) => boolean) | undefined;
 }
 
-### dist/facts.d.ts#ProcedureFacts
-export interface ProcedureFacts {
-    readonly hash: string;
-    readonly rawKeys: readonly string[];
-    entry(path: ProcedurePath): ProcedureEntry | undefined;
-    exposed(path: ProcedurePath): boolean;
-    rawInput(path: ProcedurePath): boolean;
-    body(path: ProcedurePath): unknown;
-    core(path: ProcedurePath): AnyProcedure | undefined;
-}
-
-### dist/facts.d.ts#RegistryLike
-export interface RegistryLike {
-    get(path: ProcedurePath): AnyProcedure | undefined;
-    getAll(): AnyProcedure[];
-}
-
-### dist/facts.d.ts#coreProcedureOf
-export declare function coreProcedureOf(entry: ProcedureEntry | undefined): AnyProcedure | undefined;
-
-### dist/facts.d.ts#entryTakesRawInput
-export declare function entryTakesRawInput(entry: ProcedureEntry): boolean;
-
-### dist/facts.d.ts#manifestFacts
-export declare function manifestFacts(manifest: ProcedureManifest, options?: FactsOptions): ProcedureFacts;
-
-### dist/facts.d.ts#registryFacts
-export declare function registryFacts(registry: RegistryLike, options?: FactsOptions): ProcedureFacts;
-
-### dist/facts.d.ts#withDefinitions
-export declare function withDefinitions(facts: ProcedureFacts, definitions: ReadonlyMap<string, Definition>): ProcedureFacts;
-
-### dist/fold.d.ts#foldProgram
-export declare function foldProgram(root: IRNode, facts: ProcedureFacts): Promise<FoldResult>;
-
-### dist/interceptor.d.ts#ObservableRegistry
-export interface ObservableRegistry extends RegistryLike {
-    on?(event: "register" | "unregister", listener: (procedure: AnyProcedure) => void): void;
-}
-
-### dist/interceptor.d.ts#ProgramCheckOptions
-export interface ProgramCheckOptions {
-    readonly registry: ObservableRegistry;
-    readonly expose?: ((path: ProcedurePath) => boolean) | undefined;
-    readonly refuses?: ((diagnostic: Diagnostic) => boolean) | undefined;
-    readonly onCheck?: ((invocation: Invocation, result: CheckResult) => void) | undefined;
-}
-
-### dist/interceptor.d.ts#programCheckInterceptor
-export declare function programCheckInterceptor(options: ProgramCheckOptions): Interceptor;
-
-### dist/ir.d.ts#ArrayNode
-export interface ArrayNode extends NodeBase {
-    readonly kind: "array";
-    readonly items: readonly IRNode[];
-}
-
-### dist/ir.d.ts#Binding
-export interface Binding {
-    readonly id: number;
-    readonly kind: BindingKind;
-    readonly name: string | undefined;
-    readonly pointer: Pointer;
-}
-
-### dist/ir.d.ts#BindingKind
-export type BindingKind = "step" | "initial" | "item" | "index" | "acc" | "error" | "input";
-
-### dist/ir.d.ts#CallNode
-export interface CallNode extends NodeBase {
-    readonly kind: "call";
-    readonly path: ProcedurePath;
-    readonly key: string;
-    readonly position: CallPosition;
-    readonly input: IRNode;
-    readonly extra: Readonly<Record<string, unknown>>;
-    readonly name: string | undefined;
-}
-
-### dist/ir.d.ts#CallPosition
-export type CallPosition = "root" | "operand" | "nested";
-
-### dist/ir.d.ts#ChainNode
-export interface ChainNode extends ControlBase {
-    readonly kind: "chain";
-    readonly implicit: boolean;
-    readonly steps: readonly ChainStep[];
-    readonly passThrough: boolean;
-    readonly initialInput: IRNode | undefined;
-    readonly initial: Binding | undefined;
-}
-
-### dist/ir.d.ts#ChainStep
-export interface ChainStep {
-    readonly pointer: Pointer;
-    readonly node: IRNode;
-    readonly result: Binding;
-}
-
-### dist/ir.d.ts#ConditionalNode
-export interface ConditionalNode extends ControlBase {
-    readonly kind: "conditional";
-    readonly condition: IRNode;
-    readonly then: IRNode | undefined;
-    readonly else: IRNode | undefined;
-}
-
-### dist/ir.d.ts#ControlNode
-export type ControlNode = ChainNode | ParallelNode | ConditionalNode | TryNode | LogicNode | MapNode | ReduceNode;
-
-### dist/ir.d.ts#DeferredNode
-export interface DeferredNode extends NodeBase {
-    readonly kind: "deferred";
-    readonly path: ProcedurePath;
-    readonly key: string;
-    readonly when: string;
-    readonly source: Readonly<Record<string, unknown>>;
-    readonly input: IRNode;
-}
-
-### dist/ir.d.ts#DynamicNode
-export interface DynamicNode extends NodeBase {
-    readonly kind: "dynamic";
-    readonly path: ProcedurePath;
-    readonly key: string;
-    readonly position: CallPosition;
-    readonly reason: DynamicReason;
-    readonly input: IRNode;
-    readonly extra: Readonly<Record<string, unknown>>;
-    readonly model: IRNode | undefined;
-    scope: ScopeSnapshot;
-}
-
-### dist/ir.d.ts#DynamicReason
-export type DynamicReason =
-"runs-refs"
- | "raw-input"
- | "invalid-control-flow"
- | "not-core"
- | "cyclic";
-
-### dist/ir.d.ts#FailNode
+### .#FailNode
 export interface FailNode extends NodeBase {
     readonly kind: "fail";
     readonly message: string;
 }
 
-### dist/ir.d.ts#IRNode
+### .#IRNode
 export type IRNode = LiteralNode | ObjectNode | ArrayNode | ReferenceNode | CallNode | DeferredNode | DynamicNode | FailNode | ControlNode;
 
-### dist/ir.d.ts#ItemsSpec
+### .#ItemsSpec
 export type ItemsSpec = {
     readonly kind: "list";
     readonly items: readonly IRNode[];
@@ -1119,20 +671,23 @@ export type ItemsSpec = {
     readonly value: IRNode;
 };
 
-### dist/ir.d.ts#LiteralNode
+### .#LiteralNode
 export interface LiteralNode extends NodeBase {
     readonly kind: "literal";
     readonly value: unknown;
     readonly origin: "data" | "literal" | "never" | "deferred" | "unscoped-ref" | "fold";
 }
 
-### dist/ir.d.ts#LogicNode
+### .#LogicNode
 export interface LogicNode extends ControlBase {
     readonly kind: "and" | "or";
     readonly values: readonly IRNode[];
 }
 
-### dist/ir.d.ts#MapNode
+### .#MAX_REF_DEPTH
+export declare const MAX_REF_DEPTH = 10;
+
+### .#MapNode
 export interface MapNode extends ControlBase {
     readonly kind: "map";
     readonly items: ItemsSpec;
@@ -1141,7 +696,52 @@ export interface MapNode extends ControlBase {
     readonly index: Binding;
 }
 
-### dist/ir.d.ts#ObjectNode
+### .#MayEffects
+export interface MayEffects {
+    readonly reads: ReadonlySet<string> | undefined;
+    readonly writes: ReadonlySet<string> | undefined;
+    readonly destructive: boolean;
+    readonly idempotent: boolean;
+}
+
+### .#MermaidOptions
+export interface MermaidOptions {
+    readonly direction?: "TD" | "LR" | undefined;
+    readonly diagnostics?: readonly Diagnostic[] | undefined;
+}
+
+### .#MustEffects
+export interface MustEffects {
+    readonly reads: string[];
+    readonly writes: string[];
+}
+
+### .#NO_EFFECTS
+export declare const NO_EFFECTS: EffectSummary;
+
+### .#NameOptions
+export interface NameOptions {
+    readonly mode: "exec" | "body";
+    readonly base?: string | undefined;
+    readonly rawInput?: ((path: ProcedurePath) => boolean) | undefined;
+}
+
+### .#NormalizeOptions
+export interface NormalizeOptions {
+    readonly mode: "exec" | "body";
+    readonly base?: Pointer | undefined;
+}
+
+### .#NormalizeResult
+export interface NormalizeResult {
+    readonly ir: ProgramIR;
+    readonly diagnostics: Diagnostic[];
+}
+
+### .#OPENRPC_VERSION
+export declare const OPENRPC_VERSION = "1.3.2";
+
+### .#ObjectNode
 export interface ObjectNode extends NodeBase {
     readonly kind: "object";
     readonly entries: ReadonlyArray<{
@@ -1150,155 +750,19 @@ export interface ObjectNode extends NodeBase {
     }>;
 }
 
-### dist/ir.d.ts#ParallelNode
-export interface ParallelNode extends ControlBase {
-    readonly kind: "parallel";
-    readonly tasks: readonly IRNode[];
-    readonly concurrency: number | undefined;
-    readonly failFast: boolean;
+### .#ObservableRegistry
+export interface ObservableRegistry extends RegistryLike {
+    on?(event: "register" | "unregister", listener: (procedure: AnyProcedure) => void): void;
 }
 
-### dist/ir.d.ts#Pointer
-export type Pointer = string;
-
-### dist/ir.d.ts#ProgramIR
-export interface ProgramIR {
-    readonly mode: "exec" | "body";
-    readonly root: IRNode;
-    readonly input: Binding | undefined;
-    readonly bindingCount: number;
-    readonly program: unknown;
-    readonly base?: Pointer | undefined;
-}
-
-### dist/ir.d.ts#ReduceNode
-export interface ReduceNode extends ControlBase {
-    readonly kind: "reduce";
-    readonly items: ItemsSpec | undefined;
-    readonly initial: IRNode;
-    readonly fn: IRNode | undefined;
-    readonly acc: Binding;
-    readonly item: Binding;
-    readonly index: Binding;
-}
-
-### dist/ir.d.ts#ReferenceNode
-export interface ReferenceNode extends NodeBase {
-    readonly kind: "reference";
-    readonly text: string;
-    readonly name: string;
-    readonly fields: readonly string[];
-    readonly deferred: boolean;
-    readonly source: unknown;
-    readonly synthetic: boolean;
-    binding: Binding | undefined;
-}
-
-### dist/ir.d.ts#ScopeFrame
-export interface ScopeFrame {
-    readonly names: ReadonlyArray<readonly [string, Binding]>;
-    readonly last: Binding | undefined;
-}
-
-### dist/ir.d.ts#ScopeSnapshot
-export type ScopeSnapshot = readonly ScopeFrame[] | undefined;
-
-### dist/ir.d.ts#TryNode
-export interface TryNode extends ControlBase {
-    readonly kind: "try";
-    readonly try: IRNode;
-    readonly catch: IRNode;
-    readonly error: Binding;
-}
-
-### dist/ir.d.ts#childPointer
-export declare function childPointer(pointer: Pointer, key: string | number): Pointer;
-
-### dist/ir.d.ts#childrenOf
-export declare function childrenOf(node: IRNode): IRNode[];
-
-### dist/ir.d.ts#isCallLike
-export declare function isCallLike(node: IRNode): node is CallNode | DynamicNode | ControlNode;
-
-### dist/ir.d.ts#isControl
-export declare function isControl(node: IRNode): node is ControlNode;
-
-### dist/ir.d.ts#walk
-export declare function walk(node: IRNode, visit: (node: IRNode) => void): void;
-
-### dist/mermaid.d.ts#DiagramResult
-export interface DiagramResult {
-    readonly ok: boolean;
-    readonly mermaid: string;
-    readonly diagnostics: Diagnostic[];
-}
-
-### dist/mermaid.d.ts#MermaidOptions
-export interface MermaidOptions {
-    readonly direction?: "TD" | "LR" | undefined;
-    readonly diagnostics?: readonly Diagnostic[] | undefined;
-}
-
-### dist/mermaid.d.ts#diagramProgram
-export declare function diagramProgram(program: unknown, options: CheckOptions & Pick<MermaidOptions, "direction">): DiagramResult;
-
-### dist/mermaid.d.ts#mermaidText
-export declare function mermaidText(text: string, limit?: number): string;
-
-### dist/mermaid.d.ts#toMermaid
-export declare function toMermaid(ir: ProgramIR, options?: MermaidOptions): string;
-
-### dist/module.d.ts#compilerModule
-export declare const compilerModule: ProcedureModule;
-
-### dist/module.d.ts#programModule
-export declare const programModule: ProcedureModule;
-
-### dist/module.d.ts#registerCompilerProcedures
-export declare const registerCompilerProcedures: PackageDefinition["register"];
-
-### dist/names.d.ts#NameOptions
-export interface NameOptions {
-    readonly mode: "exec" | "body";
-    readonly base?: string | undefined;
-    readonly rawInput?: ((path: ProcedurePath) => boolean) | undefined;
-}
-
-### dist/names.d.ts#nameDiagnostics
-export declare function nameDiagnostics(program: unknown, options: NameOptions): Diagnostic[];
-
-### dist/normalize.d.ts#MAX_REF_DEPTH
-export declare const MAX_REF_DEPTH = 10;
-
-### dist/normalize.d.ts#NormalizeOptions
-export interface NormalizeOptions {
-    readonly mode: "exec" | "body";
-    readonly base?: Pointer | undefined;
-}
-
-### dist/normalize.d.ts#NormalizeResult
-export interface NormalizeResult {
-    readonly ir: ProgramIR;
-    readonly diagnostics: Diagnostic[];
-}
-
-### dist/normalize.d.ts#findDefinitions
-export declare function findDefinitions(program: unknown): Map<string, Definition>;
-
-### dist/normalize.d.ts#normalize
-export declare function normalize(program: unknown, facts: ProcedureFacts, options: NormalizeOptions): NormalizeResult;
-
-### dist/openrpc.d.ts#OPENRPC_VERSION
-export declare const OPENRPC_VERSION = "1.3.2";
-
-### dist/openrpc.d.ts#OpenRpcContentDescriptor
+### .#OpenRpcContentDescriptor
 export interface OpenRpcContentDescriptor {
     readonly name: string;
     readonly required?: boolean | undefined;
     readonly schema: Record<string, unknown>;
 }
 
-### dist/openrpc.d.ts#OpenRpcDocument
+### .#OpenRpcDocument
 export interface OpenRpcDocument {
     readonly openrpc: string;
     readonly info: {
@@ -1309,7 +773,7 @@ export interface OpenRpcDocument {
     readonly methods: OpenRpcMethod[];
 }
 
-### dist/openrpc.d.ts#OpenRpcMethod
+### .#OpenRpcMethod
 export interface OpenRpcMethod {
     readonly name: string;
     readonly description?: string | undefined;
@@ -1324,143 +788,259 @@ export interface OpenRpcMethod {
     readonly "x-data-driven"?: boolean | undefined;
 }
 
-### dist/openrpc.d.ts#OpenRpcOptions
+### .#OpenRpcOptions
 export interface OpenRpcOptions {
     readonly title?: string | undefined;
     readonly version?: string | undefined;
     readonly description?: string | undefined;
 }
 
-### dist/openrpc.d.ts#toOpenRpc
-export declare function toOpenRpc(manifest: ProcedureManifest, options?: OpenRpcOptions): OpenRpcDocument;
+### .#PROGRAM_KEYWORD
+export declare const PROGRAM_KEYWORD: "x-procedures-program";
 
-### dist/print.d.ts#printIR
-export declare function printIR(ir: ProgramIR): string;
+### .#ParallelNode
+export interface ParallelNode extends ControlBase {
+    readonly kind: "parallel";
+    readonly tasks: readonly IRNode[];
+    readonly concurrency: number | undefined;
+    readonly failFast: boolean;
+}
 
-### dist/program.d.ts#CheckOptions
-export interface CheckOptions {
-    readonly manifest?: ProcedureManifest | undefined;
-    readonly registry?: RegistryLike | undefined;
-    readonly facts?: ProcedureFacts | undefined;
+### .#Pointer
+export type Pointer = string;
+
+### .#ProcedureFacts
+export interface ProcedureFacts {
+    readonly hash: string;
+    readonly rawKeys: readonly string[];
+    entry(path: ProcedurePath): ProcedureEntry | undefined;
+    exposed(path: ProcedurePath): boolean;
+    rawInput(path: ProcedurePath): boolean;
+    body(path: ProcedurePath): unknown;
+    core(path: ProcedurePath): AnyProcedure | undefined;
+}
+
+### .#ProgramCheckInput
+export interface ProgramCheckInput {
+    program: unknown;
+    capability?: CapabilityInput | undefined;
+    mode?: "exec" | "body" | undefined;
+}
+
+### .#ProgramCheckInputSchema
+export declare const ProgramCheckInputSchema: z.ZodType<ProgramCheckInput>;
+
+### .#ProgramCheckOptions
+export interface ProgramCheckOptions {
+    readonly registry: ObservableRegistry;
     readonly expose?: ((path: ProcedurePath) => boolean) | undefined;
-    readonly capability?: Capability<unknown> | undefined;
-    readonly mode?: "exec" | "body" | undefined;
+    readonly refuses?: ((diagnostic: Diagnostic) => boolean) | undefined;
+    readonly onCheck?: ((invocation: Invocation, result: CheckResult) => void) | undefined;
 }
 
-### dist/program.d.ts#CheckResult
-export interface CheckResult {
-    readonly ok: boolean;
-    readonly effects: Effects;
-    readonly mustEffects: MustEffects;
-    readonly diagnostics: Diagnostic[];
-    readonly registryHash: string;
-    readonly ir: ProgramIR;
+### .#ProgramCheckOutput
+export interface ProgramCheckOutput {
+    ok: boolean;
+    effects: EffectsOutput;
+    mustEffects: {
+        reads: string[];
+        writes: string[];
+    };
+    diagnostics: Diagnostic[];
+    registryHash: string;
 }
 
-### dist/program.d.ts#CompileOptions
-export interface CompileOptions extends CheckOptions {
-    readonly fold?: boolean | undefined;
-    readonly language?: "js" | "ts" | undefined;
-    readonly runtime?: string | undefined;
+### .#ProgramCheckOutputSchema
+export declare const ProgramCheckOutputSchema: z.ZodType<ProgramCheckOutput>;
+
+### .#ProgramCompileInput
+export interface ProgramCompileInput extends ProgramCheckInput {
+    fold?: boolean | undefined;
+    language?: "js" | "ts" | undefined;
 }
 
-### dist/program.d.ts#CompileResult
-export interface CompileResult extends CheckResult {
-    readonly run: CompiledProgram;
-    readonly code: string;
-    readonly body: string;
-    readonly sourceMap: SourceMapLine[];
-    readonly folded: readonly string[];
-}
+### .#ProgramCompileInputSchema
+export declare const ProgramCompileInputSchema: z.ZodType<ProgramCompileInput>;
 
-### dist/program.d.ts#MustEffects
-export interface MustEffects {
-    readonly reads: string[];
-    readonly writes: string[];
-}
-
-### dist/program.d.ts#checkProgram
-export declare function checkProgram(program: unknown, options: CheckOptions): CheckResult;
-
-### dist/program.d.ts#compileProgram
-export declare function compileProgram(program: unknown, options: CompileOptions): Promise<CompileResult>;
-
-### dist/runtime.d.ts#CompiledProgram
-export type CompiledProgram = (ctx: ProgramContext, input?: unknown) => Promise<unknown>;
-
-### dist/runtime.d.ts#ParallelResult
-export interface ParallelResult {
-    results: unknown[];
-    allSucceeded: boolean;
-    errors: Array<{
-        index: number;
-        error: string;
+### .#ProgramCompileOutput
+export interface ProgramCompileOutput extends ProgramCheckOutput {
+    code: string;
+    sourceMap: Array<{
+        line: number;
+        pointer: string;
     }>;
+    folded: string[];
 }
 
-### dist/runtime.d.ts#ProgramContext
+### .#ProgramCompileOutputSchema
+export declare const ProgramCompileOutputSchema: z.ZodType<ProgramCompileOutput>;
+
+### .#ProgramContext
 export interface ProgramContext {
     readonly client: Pick<ProcedureContext["client"], "call">;
     readonly registry?: ProcedureContext["registry"] | undefined;
     readonly onRef?: ((event: HydrationEvent) => void) | undefined;
 }
 
-### dist/runtime.d.ts#RuntimeFrame
+### .#ProgramDiagramInput
+export interface ProgramDiagramInput {
+    program: unknown;
+    mode?: "exec" | "body" | undefined;
+    direction?: "TD" | "LR" | undefined;
+}
+
+### .#ProgramDiagramInputSchema
+export declare const ProgramDiagramInputSchema: z.ZodType<ProgramDiagramInput>;
+
+### .#ProgramDiagramOutput
+export interface ProgramDiagramOutput {
+    mermaid: string;
+    diagnostics: Diagnostic[];
+}
+
+### .#ProgramDiagramOutputSchema
+export declare const ProgramDiagramOutputSchema: z.ZodType<ProgramDiagramOutput>;
+
+### .#ProgramExplainInput
+export type ProgramExplainInput = ProgramCheckInput;
+
+### .#ProgramExplainInputSchema
+export declare const ProgramExplainInputSchema: z.ZodType<ProgramExplainInput>;
+
+### .#ProgramExplainOutput
+export interface ProgramExplainOutput extends ProgramCheckOutput {
+    calls: CallExplanationOutput[];
+    summary: string;
+}
+
+### .#ProgramExplainOutputSchema
+export declare const ProgramExplainOutputSchema: z.ZodType<ProgramExplainOutput>;
+
+### .#ProgramExplanation
+export interface ProgramExplanation {
+    readonly ok: boolean;
+    readonly effects: Effects;
+    readonly mustEffects: MustEffects;
+    readonly calls: CallExplanation[];
+    readonly diagnostics: Diagnostic[];
+    readonly registryHash: string;
+    readonly summary: string;
+}
+
+### .#ProgramIR
+export interface ProgramIR {
+    readonly mode: "exec" | "body";
+    readonly root: IRNode;
+    readonly input: Binding | undefined;
+    readonly bindingCount: number;
+    readonly program: unknown;
+    readonly base?: Pointer | undefined;
+}
+
+### .#ProgramText
+export interface ProgramText {
+    readonly module: string;
+    readonly body: string;
+    readonly sourceMap: SourceMapLine[];
+    readonly diagnostics: Diagnostic[];
+}
+
+### .#ReduceNode
+export interface ReduceNode extends ControlBase {
+    readonly kind: "reduce";
+    readonly items: ItemsSpec | undefined;
+    readonly initial: IRNode;
+    readonly fn: IRNode | undefined;
+    readonly acc: Binding;
+    readonly item: Binding;
+    readonly index: Binding;
+}
+
+### .#ReferenceNode
+export interface ReferenceNode extends NodeBase {
+    readonly kind: "reference";
+    readonly text: string;
+    readonly name: string;
+    readonly fields: readonly string[];
+    readonly deferred: boolean;
+    readonly source: unknown;
+    readonly synthetic: boolean;
+    binding: Binding | undefined;
+}
+
+### .#RegistryLike
+export interface RegistryLike {
+    get(path: ProcedurePath): AnyProcedure | undefined;
+    getAll(): AnyProcedure[];
+}
+
+### .#RuntimeFrame
 export interface RuntimeFrame {
     readonly names: ReadonlyArray<readonly [string, unknown]>;
     readonly last?: readonly [unknown] | undefined;
 }
 
-### dist/runtime.d.ts#call
-export declare function call(ctx: ProgramContext, path: ProcedurePath, input: unknown): Promise<unknown>;
-
-### dist/runtime.d.ts#callRaw
-export declare function callRaw(ctx: ProgramContext, path: ProcedurePath, input: unknown, frames: readonly RuntimeFrame[] | undefined): Promise<unknown>;
-
-### dist/runtime.d.ts#deferred
-export declare function deferred(source: Record<string, unknown>, input: unknown): unknown;
-
-### dist/runtime.d.ts#execWithInput
-export declare function execWithInput(ctx: ProgramContext, program: unknown, input: unknown, rawKeys: readonly string[]): Promise<unknown>;
-
-### dist/runtime.d.ts#fail
-export declare function fail(message: string): never;
-
-### dist/runtime.d.ts#get
-export declare function get(value: unknown, fields: readonly string[]): unknown;
-
-### dist/runtime.d.ts#items
-export declare function items(value: unknown): unknown[];
-
-### dist/runtime.d.ts#merge
-export declare function merge(input: unknown, extra: Readonly<Record<string, unknown>>): unknown;
-
-### dist/runtime.d.ts#message
-export declare function message(error: unknown): string;
-
-### dist/runtime.d.ts#object
-export declare function object(entries: ReadonlyArray<readonly [string, unknown]>): Record<string, unknown>;
-
-### dist/runtime.d.ts#parallel
-export declare function parallel(tasks: ReadonlyArray<() => Promise<unknown>>, concurrency: number | undefined, failFast: boolean): Promise<ParallelResult>;
-
-### dist/runtime.d.ts#scope
-export declare function scope(frames: readonly RuntimeFrame[]): RefScope | undefined;
-
-### dist/runtime.d.ts#truthy
-export declare function truthy(condition: unknown): boolean;
-
-### dist/runtime.d.ts#unknownName
-export declare function unknownName(text: string): never;
-
-### dist/schema.d.ts#SchemaIssue
+### .#SchemaIssue
 export interface SchemaIssue {
     readonly pointer: Pointer;
     readonly path: string;
     readonly message: string;
 }
 
-### dist/schema.d.ts#Shape
+### .#ScopeFrame
+export interface ScopeFrame {
+    readonly names: ReadonlyArray<readonly [string, Binding]>;
+    readonly last: Binding | undefined;
+}
+
+### .#ScopeSnapshot
+export type ScopeSnapshot = readonly ScopeFrame[] | undefined;
+
+### .#SdkInput
+export interface SdkInput {
+    namespace?: string | undefined;
+}
+
+### .#SdkOpenrpcInput
+export type SdkOpenrpcInput = SdkInput;
+
+### .#SdkOpenrpcInputSchema
+export declare const SdkOpenrpcInputSchema: z.ZodType<SdkOpenrpcInput>;
+
+### .#SdkOpenrpcOutput
+export interface SdkOpenrpcOutput {
+    openrpc: string;
+    info: {
+        title: string;
+        version: string;
+        description?: string | undefined;
+    };
+    methods: Array<Record<string, unknown>>;
+}
+
+### .#SdkOpenrpcOutputSchema
+export declare const SdkOpenrpcOutputSchema: z.ZodType<SdkOpenrpcOutput>;
+
+### .#SdkTypescriptInput
+export type SdkTypescriptInput = SdkInput;
+
+### .#SdkTypescriptInputSchema
+export declare const SdkTypescriptInputSchema: z.ZodType<SdkTypescriptInput>;
+
+### .#SdkTypescriptOutput
+export interface SdkTypescriptOutput {
+    code: string;
+    procedures: number;
+    registryHash: string;
+}
+
+### .#SdkTypescriptOutputSchema
+export declare const SdkTypescriptOutputSchema: z.ZodType<SdkTypescriptOutput>;
+
+### .#Severity
+export type Severity = "error" | "warning" | "info";
+
+### .#Shape
 export type Shape = {
     readonly kind: "known";
     readonly value: unknown;
@@ -1478,197 +1058,611 @@ export type Shape = {
     readonly pointer: Pointer;
 };
 
-### dist/schema.d.ts#checkShape
-export declare function checkShape(shape: Shape, schema: unknown): SchemaIssue[];
-
-### dist/schema.d.ts#shapeOf
-export declare function shapeOf(node: IRNode): Shape;
-
-### dist/scopes.d.ts#bindScopes
-export declare function bindScopes(ir: ProgramIR): Diagnostic[];
-
-### dist/scopes.d.ts#resolveScopes
-export declare function resolveScopes(ir: ProgramIR, facts?: Pick<ProcedureFacts, "rawInput">): Diagnostic[];
-
-### dist/types.d.ts#CallExplanationOutput
-export interface CallExplanationOutput {
-    key: string;
-    path: string[];
-    pointer: string;
-    kind: "call" | "control" | "dynamic";
-    effects?: EffectsOutput | undefined;
-    known: boolean;
-    exposed: boolean;
-    permitted: boolean;
-    reason?: "effects-undeclared" | "effects-exceeded" | "clearance" | "deadline" | "not-found" | undefined;
-    message: string;
+### .#SourceMapLine
+export interface SourceMapLine {
+    readonly line: number;
+    readonly pointer: Pointer;
 }
 
-### dist/types.d.ts#CapabilityInput
-export interface CapabilityInput {
-    clearance?: unknown;
-    effects?: {
-        reads?: string[] | "any" | undefined;
-        writes?: string[] | "any" | undefined;
-        destructive?: boolean | undefined;
-    } | undefined;
-    deadline?: number | undefined;
+### .#TYPED_ARRAY_KEYWORD
+export declare const TYPED_ARRAY_KEYWORD: "x-procedures-typed-array";
+
+### .#TextOptions
+export interface TextOptions {
+    readonly language?: "js" | "ts" | undefined;
+    readonly runtime?: string | undefined;
+    readonly registryHash: string;
+    readonly rawKeys: readonly string[];
 }
 
-### dist/types.d.ts#CapabilityInputSchema
-export declare const CapabilityInputSchema: z.ZodType<CapabilityInput>;
-
-### dist/types.d.ts#EffectsOutput
-export interface EffectsOutput {
-    reads?: string[] | undefined;
-    writes?: string[] | undefined;
-    destructive?: boolean | undefined;
-    idempotent?: boolean | undefined;
+### .#TryNode
+export interface TryNode extends ControlBase {
+    readonly kind: "try";
+    readonly try: IRNode;
+    readonly catch: IRNode;
+    readonly error: Binding;
 }
 
-### dist/types.d.ts#ProgramCheckInput
-export interface ProgramCheckInput {
-    program: unknown;
-    capability?: CapabilityInput | undefined;
-    mode?: "exec" | "body" | undefined;
-}
-
-### dist/types.d.ts#ProgramCheckInputSchema
-export declare const ProgramCheckInputSchema: z.ZodType<ProgramCheckInput>;
-
-### dist/types.d.ts#ProgramCheckOutput
-export interface ProgramCheckOutput {
-    ok: boolean;
-    effects: EffectsOutput;
-    mustEffects: {
-        reads: string[];
-        writes: string[];
-    };
-    diagnostics: Diagnostic[];
-    registryHash: string;
-}
-
-### dist/types.d.ts#ProgramCheckOutputSchema
-export declare const ProgramCheckOutputSchema: z.ZodType<ProgramCheckOutput>;
-
-### dist/types.d.ts#ProgramCompileInput
-export interface ProgramCompileInput extends ProgramCheckInput {
-    fold?: boolean | undefined;
-    language?: "js" | "ts" | undefined;
-}
-
-### dist/types.d.ts#ProgramCompileInputSchema
-export declare const ProgramCompileInputSchema: z.ZodType<ProgramCompileInput>;
-
-### dist/types.d.ts#ProgramCompileOutput
-export interface ProgramCompileOutput extends ProgramCheckOutput {
-    code: string;
-    sourceMap: Array<{
-        line: number;
-        pointer: string;
-    }>;
-    folded: string[];
-}
-
-### dist/types.d.ts#ProgramCompileOutputSchema
-export declare const ProgramCompileOutputSchema: z.ZodType<ProgramCompileOutput>;
-
-### dist/types.d.ts#ProgramDiagramInput
-export interface ProgramDiagramInput {
-    program: unknown;
-    mode?: "exec" | "body" | undefined;
-    direction?: "TD" | "LR" | undefined;
-}
-
-### dist/types.d.ts#ProgramDiagramInputSchema
-export declare const ProgramDiagramInputSchema: z.ZodType<ProgramDiagramInput>;
-
-### dist/types.d.ts#ProgramDiagramOutput
-export interface ProgramDiagramOutput {
-    mermaid: string;
-    diagnostics: Diagnostic[];
-}
-
-### dist/types.d.ts#ProgramDiagramOutputSchema
-export declare const ProgramDiagramOutputSchema: z.ZodType<ProgramDiagramOutput>;
-
-### dist/types.d.ts#ProgramExplainInput
-export type ProgramExplainInput = ProgramCheckInput;
-
-### dist/types.d.ts#ProgramExplainInputSchema
-export declare const ProgramExplainInputSchema: z.ZodType<ProgramExplainInput>;
-
-### dist/types.d.ts#ProgramExplainOutput
-export interface ProgramExplainOutput extends ProgramCheckOutput {
-    calls: CallExplanationOutput[];
-    summary: string;
-}
-
-### dist/types.d.ts#ProgramExplainOutputSchema
-export declare const ProgramExplainOutputSchema: z.ZodType<ProgramExplainOutput>;
-
-### dist/types.d.ts#SdkInput
-export interface SdkInput {
-    namespace?: string | undefined;
-}
-
-### dist/types.d.ts#SdkOpenrpcInput
-export type SdkOpenrpcInput = SdkInput;
-
-### dist/types.d.ts#SdkOpenrpcInputSchema
-export declare const SdkOpenrpcInputSchema: z.ZodType<SdkOpenrpcInput>;
-
-### dist/types.d.ts#SdkOpenrpcOutput
-export interface SdkOpenrpcOutput {
-    openrpc: string;
-    info: {
-        title: string;
-        version: string;
-        description?: string | undefined;
-    };
-    methods: Array<Record<string, unknown>>;
-}
-
-### dist/types.d.ts#SdkOpenrpcOutputSchema
-export declare const SdkOpenrpcOutputSchema: z.ZodType<SdkOpenrpcOutput>;
-
-### dist/types.d.ts#SdkTypescriptInput
-export type SdkTypescriptInput = SdkInput;
-
-### dist/types.d.ts#SdkTypescriptInputSchema
-export declare const SdkTypescriptInputSchema: z.ZodType<SdkTypescriptInput>;
-
-### dist/types.d.ts#SdkTypescriptOutput
-export interface SdkTypescriptOutput {
-    code: string;
-    procedures: number;
-    registryHash: string;
-}
-
-### dist/types.d.ts#SdkTypescriptOutputSchema
-export declare const SdkTypescriptOutputSchema: z.ZodType<SdkTypescriptOutput>;
-
-### dist/types.d.ts#toCapability
-export declare function toCapability(input: CapabilityInput): Capability<unknown>;
-
-### dist/typescript-sdk.d.ts#TypeScriptSdkOptions
+### .#TypeScriptSdkOptions
 export interface TypeScriptSdkOptions {
     readonly header?: string | undefined;
 }
 
-### dist/typescript-sdk.d.ts#schemaToType
+### .#UNKNOWN_EFFECTS
+export declare const UNKNOWN_EFFECTS: EffectSummary;
+
+### .#apiOperationEffects
+export declare function apiOperationEffects(operation: Pick<ApiOperation, "service" | "request">): Effects;
+
+### .#bindScopes
+export declare function bindScopes(ir: ProgramIR): Diagnostic[];
+
+### .#checkCalls
+export declare function checkCalls(root: IRNode, facts: ProcedureFacts, effects: EffectsAnalysis, options?: CheckPassOptions): Diagnostic[];
+
+### .#checkProgram
+export declare function checkProgram(program: unknown, options: CheckOptions): CheckResult;
+
+### .#checkShape
+export declare function checkShape(shape: Shape, schema: unknown): SchemaIssue[];
+
+### .#childPointer
+export declare function childPointer(pointer: Pointer, key: string | number): Pointer;
+
+### .#childrenOf
+export declare function childrenOf(node: IRNode): IRNode[];
+
+### .#compileClosure
+export declare function compileClosure(ir: ProgramIR, options: ClosureOptions): CompiledProgram;
+
+### .#compileProgram
+export declare function compileProgram(program: unknown, options: CompileOptions): Promise<CompileResult>;
+
+### .#compilerModule
+export declare const compilerModule: ProcedureModule;
+
+### .#coreProcedureOf
+export declare function coreProcedureOf(entry: ProcedureEntry | undefined): AnyProcedure | undefined;
+
+### .#diagramProgram
+export declare function diagramProgram(program: unknown, options: CheckOptions & Pick<MermaidOptions, "direction">): DiagramResult;
+
+### .#emitText
+export declare function emitText(ir: ProgramIR, options: TextOptions): ProgramText;
+
+### .#entryTakesRawInput
+export declare function entryTakesRawInput(entry: ProcedureEntry): boolean;
+
+### .#explainProgram
+export declare function explainProgram(program: unknown, options: CheckOptions): ProgramExplanation;
+
+### .#exportInputSchema
+export declare function exportInputSchema(manifest: ExportsManifest, procedure: ExportProcedure): ExportsJsonSchema;
+
+### .#exportOutputSchema
+export declare function exportOutputSchema(manifest: ExportsManifest, procedure: ExportProcedure): ExportsJsonSchema;
+
+### .#exportsModule
+export declare function exportsModule(manifest: ExportsManifest, functions: ExportsFunctionsSource, options?: ExportsModuleOptions): ProcedureModule;
+
+### .#fieldsWithoutText
+export declare function fieldsWithoutText(manifest: ExportsManifest, procedure: ExportProcedure): string[];
+
+### .#findDefinitions
+export declare function findDefinitions(program: unknown): Map<string, Definition>;
+
+### .#foldProgram
+export declare function foldProgram(root: IRNode, facts: ProcedureFacts): Promise<FoldResult>;
+
+### .#hasErrors
+export declare function hasErrors(diagnostics: readonly Diagnostic[]): boolean;
+
+### .#inferEffects
+export declare function inferEffects(root: IRNode, facts: ProcedureFacts, bodyEffects: BodyEffects): EffectsAnalysis;
+
+### .#isCallLike
+export declare function isCallLike(node: IRNode): node is CallNode | DynamicNode | ControlNode;
+
+### .#isControl
+export declare function isControl(node: IRNode): node is ControlNode;
+
+### .#manifestFacts
+export declare function manifestFacts(manifest: ProcedureManifest, options?: FactsOptions): ProcedureFacts;
+
+### .#mermaidText
+export declare function mermaidText(text: string, limit?: number): string;
+
+### .#nameDiagnostics
+export declare function nameDiagnostics(program: unknown, options: NameOptions): Diagnostic[];
+
+### .#normalize
+export declare function normalize(program: unknown, facts: ProcedureFacts, options: NormalizeOptions): NormalizeResult;
+
+### .#printIR
+export declare function printIR(ir: ProgramIR): string;
+
+### .#proceduresWithoutText
+export declare function proceduresWithoutText(manifest: ExportsManifest): string[];
+
+### .#programCheckInterceptor
+export declare function programCheckInterceptor(options: ProgramCheckOptions): Interceptor;
+
+### .#programModule
+export declare const programModule: ProcedureModule;
+
+### .#registerCompilerProcedures
+export declare const registerCompilerProcedures: PackageDefinition["register"];
+
+### .#registryFacts
+export declare function registryFacts(registry: RegistryLike, options?: FactsOptions): ProcedureFacts;
+
+### .#resolveScopes
+export declare function resolveScopes(ir: ProgramIR, facts?: Pick<ProcedureFacts, "rawInput">): Diagnostic[];
+
+### .#schemaToType
 export declare function schemaToType(schema: unknown, indent?: string): string;
 
-### dist/typescript-sdk.d.ts#toTypeScriptSdk
+### .#shapeOf
+export declare function shapeOf(node: IRNode): Shape;
+
+### .#sortDiagnostics
+export declare function sortDiagnostics(diagnostics: readonly Diagnostic[]): Diagnostic[];
+
+### .#toCapability
+export declare function toCapability(input: CapabilityInput): Capability<unknown>;
+
+### .#toEffects
+export declare function toEffects(may: MayEffects): Effects;
+
+### .#toMermaid
+export declare function toMermaid(ir: ProgramIR, options?: MermaidOptions): string;
+
+### .#toOpenRpc
+export declare function toOpenRpc(manifest: ProcedureManifest, options?: OpenRpcOptions): OpenRpcDocument;
+
+### .#toTypeScriptSdk
 export declare function toTypeScriptSdk(manifest: ProcedureManifest, options?: TypeScriptSdkOptions): string;
 
-### dist/wraps-module.d.ts#NO_TYPESCRIPT
+### .#walk
+export declare function walk(node: IRNode, visit: (node: IRNode) => void): void;
+
+### .#withDefinitions
+export declare function withDefinitions(facts: ProcedureFacts, definitions: ReadonlyMap<string, Definition>): ProcedureFacts;
+
+### ./api#API_OPERATION_FORMAT
+export declare const API_OPERATION_FORMAT = "api-operation/1";
+
+### ./api#ApiAuth
+export type ApiAuth = {
+    readonly scheme: "basic";
+    readonly secret: string;
+    readonly user: ApiTerm;
+    readonly password: ApiTerm;
+    readonly schema?: ApiJsonSchema;
+} | {
+    readonly scheme: "bearer";
+    readonly secret: string;
+    readonly token: ApiTerm;
+    readonly schema?: ApiJsonSchema;
+} | {
+    readonly scheme: "header";
+    readonly secret: string;
+    readonly header: string;
+    readonly value: ApiTerm;
+    readonly schema?: ApiJsonSchema;
+};
+
+### ./api#ApiBuild
+export type ApiBuild = {
+    readonly ok: true;
+    readonly request: ApiRequest;
+} | ApiBuildFailure;
+
+### ./api#ApiBuildFailure
+export interface ApiBuildFailure {
+    readonly ok: false;
+    readonly kind: "input" | "credential" | "operation";
+    readonly errors: readonly string[];
+}
+
+### ./api#ApiDecode
+export type ApiDecode = "any" | "text" | "integer" | "count" | "number" | "bool" | "date";
+
+### ./api#ApiErrors
+export interface ApiErrors {
+    readonly statuses?: readonly ApiStatusRule[];
+    readonly otherwise?: {
+        readonly kind: ApiFailureKind;
+        readonly reason: ApiTerm;
+    };
+    readonly message?: ApiTerm;
+    readonly code?: ApiTerm;
+    readonly retry?: {
+        readonly header: string;
+        readonly minMs: number;
+        readonly kinds: readonly ApiFailureKind[];
+    };
+}
+
+### ./api#ApiFailure
+export interface ApiFailure {
+    readonly ok: false;
+    readonly kind: ApiFailureKind;
+    readonly status: number;
+    readonly errors: readonly string[];
+    readonly code?: number;
+    readonly retryAfterMs?: number;
+}
+
+### ./api#ApiFailureKind
+export type ApiFailureKind = "network" | "timeout" | "server" | "rate-limited" | "auth" | "refused";
+
+### ./api#ApiField
+export type ApiField = readonly [name: string, value: ApiTerm, decode?: ApiDecode];
+
+### ./api#ApiJsonSchema
+export type ApiJsonSchema = Readonly<Record<string, unknown>> | boolean;
+
+### ./api#ApiMethod
+export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+### ./api#ApiOperation
+export interface ApiOperation {
+    readonly format: typeof API_OPERATION_FORMAT;
+    readonly name?: string;
+    readonly summary?: string;
+    readonly service: ApiService;
+    readonly input: ApiJsonSchema;
+    readonly request: ApiRequestSpec;
+    readonly response: ApiResponseSpec;
+}
+
+### ./api#ApiPair
+export type ApiPair = readonly [name: string, value: ApiTerm];
+
+### ./api#ApiRead
+export type ApiRead = ApiSuccess | ApiFailure;
+
+### ./api#ApiRequest
+export interface ApiRequest {
+    readonly url: string;
+    readonly method: ApiMethod;
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body?: string;
+}
+
+### ./api#ApiRequestSpec
+export interface ApiRequestSpec {
+    readonly method: ApiMethod;
+    readonly path: ApiTerm;
+    readonly query?: readonly ApiPair[];
+    readonly headers?: readonly ApiPair[];
+    readonly body?: {
+        readonly type: "form" | "json";
+        readonly fields: readonly ApiPair[];
+    };
+}
+
+### ./api#ApiResponse
+export interface ApiResponse {
+    readonly status: number;
+    readonly text: string;
+    readonly headers?: {
+        get(name: string): string | null;
+    } | undefined;
+}
+
+### ./api#ApiResponseSpec
+export interface ApiResponseSpec {
+    readonly ok?: readonly [from: number, to: number];
+    readonly body?: "object" | "json" | "none";
+    readonly schema?: ApiJsonSchema;
+    readonly invalid?: ApiTerm;
+    readonly fields: readonly ApiField[];
+}
+
+### ./api#ApiService
+export interface ApiService {
+    readonly origin: string;
+    readonly auth?: ApiAuth;
+    readonly errors?: ApiErrors;
+}
+
+### ./api#ApiStatusRule
+export interface ApiStatusRule {
+    readonly from: number;
+    readonly to: number;
+    readonly kind: ApiFailureKind;
+    readonly reason: ApiTerm;
+}
+
+### ./api#ApiSuccess
+export interface ApiSuccess {
+    readonly ok: true;
+    readonly [field: string]: unknown;
+}
+
+### ./api#ApiTerm
+export type ApiTerm = Json;
+
+### ./api#apiOperationIssues
+export declare function apiOperationIssues(operation: unknown): string[];
+
+### ./api#buildApiRequest
+export declare function buildApiRequest(operation: ApiOperation, input: unknown, credentials?: Readonly<Record<string, unknown>>): ApiBuild;
+
+### ./api#extractApiResponse
+export declare function extractApiResponse(operation: ApiOperation, response: ApiResponse): ApiRead;
+
+### ./generate#ExportsFunctionOverlay
+export interface ExportsFunctionOverlay {
+    readonly effects?: Effects;
+    readonly fsRoot?: FsRootRules;
+    readonly exempt?: string;
+    readonly signature?: number;
+    readonly errors?: readonly string[];
+}
+
+### ./generate#ExportsOverlay
+export interface ExportsOverlay {
+    readonly effects?: Effects;
+    readonly fsRoot?: FsRootRules;
+    readonly functions?: Readonly<Record<string, ExportsFunctionOverlay>>;
+    readonly constructors?: Readonly<Record<string, string>>;
+    readonly nonFinite?: boolean;
+}
+
+### ./generate#GenerateExportsOptions
+export interface GenerateExportsOptions {
+    readonly declarations: string;
+    readonly package: string;
+    readonly version?: string;
+    readonly entry?: string;
+    readonly namespace: readonly string[];
+    readonly overlay?: ExportsOverlay;
+}
+
+### ./generate#generateExportsManifest
+export declare function generateExportsManifest(options: GenerateExportsOptions): ExportsManifest;
+
+### ./runtime#ParallelResult
+export interface ParallelResult {
+    results: unknown[];
+    allSucceeded: boolean;
+    errors: Array<{
+        index: number;
+        error: string;
+    }>;
+}
+
+### ./runtime#call
+export declare function call(ctx: ProgramContext, path: ProcedurePath, input: unknown): Promise<unknown>;
+
+### ./runtime#callRaw
+export declare function callRaw(ctx: ProgramContext, path: ProcedurePath, input: unknown, frames: readonly RuntimeFrame[] | undefined): Promise<unknown>;
+
+### ./runtime#deferred
+export declare function deferred(source: Record<string, unknown>, input: unknown): unknown;
+
+### ./runtime#execWithInput
+export declare function execWithInput(ctx: ProgramContext, program: unknown, input: unknown, rawKeys: readonly string[]): Promise<unknown>;
+
+### ./runtime#fail
+export declare function fail(message: string): never;
+
+### ./runtime#get
+export declare function get(value: unknown, fields: readonly string[]): unknown;
+
+### ./runtime#items
+export declare function items(value: unknown): unknown[];
+
+### ./runtime#merge
+export declare function merge(input: unknown, extra: Readonly<Record<string, unknown>>): unknown;
+
+### ./runtime#message
+export declare function message(error: unknown): string;
+
+### ./runtime#object
+export declare function object(entries: ReadonlyArray<readonly [string, unknown]>): Record<string, unknown>;
+
+### ./runtime#parallel
+export declare function parallel(tasks: ReadonlyArray<() => Promise<unknown>>, concurrency: number | undefined, failFast: boolean): Promise<ParallelResult>;
+
+### ./runtime#scope
+export declare function scope(frames: readonly RuntimeFrame[]): RefScope | undefined;
+
+### ./runtime#truthy
+export declare function truthy(condition: unknown): boolean;
+
+### ./runtime#unknownName
+export declare function unknownName(text: string): never;
+
+### ./wraps#Coverage
+export interface Coverage {
+    readonly procedures: number;
+    readonly functions: number;
+    readonly undescribed?: number;
+}
+
+### ./wraps#ExemptFunction
+export interface ExemptFunction {
+    readonly name: string;
+    readonly reason?: string;
+    readonly detail?: string;
+}
+
+### ./wraps#HomeExempt
+export interface HomeExempt {
+    readonly dir: string;
+    readonly key: string;
+    readonly exempt: readonly ExemptFunction[];
+}
+
+### ./wraps#ITEM_ID
+export declare const ITEM_ID: RegExp;
+
+### ./wraps#KindDecision
+export interface KindDecision {
+    readonly item: string;
+    readonly reason: string;
+}
+
+### ./wraps#UNWRAPPED_FILE
+export declare const UNWRAPPED_FILE = "wraps.unwrapped.json";
+
+### ./wraps#UnwrappedEntry
+export interface UnwrappedEntry {
+    readonly item?: string;
+    readonly kind?: string;
+    readonly procedure?: string;
+    readonly reason: string;
+}
+
+### ./wraps#UnwrappedList
+export interface UnwrappedList {
+    readonly kinds: Readonly<Record<string, KindDecision>>;
+    readonly homes: Readonly<Record<string, Readonly<Record<string, UnwrappedEntry>>>>;
+}
+
+### ./wraps#WRAPS_GENERATE_COMMAND
+export declare const WRAPS_GENERATE_COMMAND = "procedures-wraps generate";
+
+### ./wraps#WrapEntry
+export interface WrapEntry {
+    readonly entry: string;
+    readonly namespace: readonly string[];
+    readonly manifest: string;
+    readonly overlay?: ExportsOverlay;
+}
+
+### ./wraps#WrapFile
+export interface WrapFile {
+    readonly home: string;
+    readonly entry?: string;
+    readonly namespace: readonly string[];
+    readonly manifest: string;
+    readonly overlay?: ExportsOverlay;
+    readonly pure?: boolean;
+    readonly entries?: readonly WrapEntry[];
+}
+
+### ./wraps#WrapFilesOptions
+export interface WrapFilesOptions {
+    readonly label?: string;
+    readonly list?: string;
+    readonly command?: string;
+}
+
+### ./wraps#WrapPackage
+export interface WrapPackage {
+    readonly dir: string;
+    readonly wrap: WrapFile;
+    readonly packageJson: Readonly<Record<string, unknown>>;
+}
+
+### ./wraps#WrapWrite
+export interface WrapWrite {
+    readonly problems: readonly string[];
+    readonly removed: readonly string[];
+    readonly coverage: Coverage;
+}
+
+### ./wraps#WrapsMessageOptions
+export interface WrapsMessageOptions {
+    readonly file?: string;
+    readonly command?: string;
+}
+
+### ./wraps#checkWrap
+export declare function checkWrap(dir: string, options?: WrapFilesOptions): string[];
+
+### ./wraps#countFell
+export declare function countFell(now: Coverage, ratchet: Coverage): boolean;
+
+### ./wraps#coverageKey
+export declare function coverageKey(wrap: Pick<WrapFile, "home" | "entry">): string;
+
+### ./wraps#coverageOf
+export declare function coverageOf(manifest: {
+    readonly procedures: readonly unknown[];
+    readonly exempt: readonly unknown[];
+}): Coverage;
+
+### ./wraps#declarationsOf
+export declare function declarationsOf(manifest: Record<string, unknown>, entry: string): string | undefined;
+
+### ./wraps#entryFileOf
+export declare function entryFileOf(manifest: Record<string, unknown>, entry: string): string | undefined;
+
+### ./wraps#homeDirOf
+export declare function homeDirOf(pkg: WrapPackage): string;
+
+### ./wraps#importOf
+export declare function importOf(target: unknown): string | undefined;
+
+### ./wraps#itemOf
+export declare function itemOf(list: UnwrappedList, entry: UnwrappedEntry): string | undefined;
+
+### ./wraps#manifestSource
+export declare function manifestSource(manifest: {
+    readonly package: string;
+    readonly version?: string;
+    readonly procedures: readonly unknown[];
+    readonly exempt: readonly unknown[];
+}, command?: string): string;
+
+### ./wraps#parseUnwrapped
+export declare function parseUnwrapped(text: string | undefined): UnwrappedList;
+
+### ./wraps#prunedUnwrapped
+export declare function prunedUnwrapped(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean): {
+    list: UnwrappedList;
+    removed: string[];
+};
+
+### ./wraps#raisedRatchet
+export declare function raisedRatchet(before: Coverage | undefined, now: Coverage): Coverage;
+
+### ./wraps#readWrapPackage
+export declare function readWrapPackage(dir: string): WrapPackage;
+
+### ./wraps#typesFileOf
+export declare function typesFileOf(manifest: Record<string, unknown>, entry: string): string | undefined;
+
+### ./wraps#typesOf
+export declare function typesOf(target: unknown): string | undefined;
+
+### ./wraps#undescribedOutputFields
+export declare function undescribedOutputFields(manifest: {
+    readonly procedures: readonly Pick<ExportProcedure, "name" | "output">[];
+    readonly $defs: ExportsManifest["$defs"];
+}): string[];
+
+### ./wraps#undescribedRose
+export declare function undescribedRose(now: Coverage, ratchet: Coverage): boolean;
+
+### ./wraps#unwrappedProblems
+export declare function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExempt[], all: boolean, options?: WrapsMessageOptions): string[];
+
+### ./wraps#wrapEntriesOf
+export declare function wrapEntriesOf(wrap: WrapFile): WrapFile[];
+
+### ./wraps#wrapManifest
+export declare function wrapManifest(pkg: WrapPackage): ExportsManifest;
+
+### ./wraps#wrapsItself
+export declare function wrapsItself(pkg: WrapPackage): boolean;
+
+### ./wraps#writeWrap
+export declare function writeWrap(dir: string, options?: WrapFilesOptions): WrapWrite;
+
+### ./wraps/module#NO_TYPESCRIPT
 export declare const NO_TYPESCRIPT = "The wraps gate reads the types with the package typescript-api, and it is not installed. Install it with: pnpm add -D typescript-api@npm:typescript@5";
 
-### dist/wraps-module.d.ts#NO_TYPESCRIPT_CODE
+### ./wraps/module#NO_TYPESCRIPT_CODE
 export declare const NO_TYPESCRIPT_CODE = "TYPESCRIPT_NOT_INSTALLED";
 
-### dist/wraps-module.d.ts#WRAPS_ATTRIBUTES
+### ./wraps/module#WRAPS_ATTRIBUTES
 export declare const WRAPS_ATTRIBUTES: {
     readonly method: "rpc.method";
     readonly problems: "compiler.wraps.problems";
@@ -1676,25 +1670,25 @@ export declare const WRAPS_ATTRIBUTES: {
     readonly errorType: "error.type";
 };
 
-### dist/wraps-module.d.ts#WRAPS_RUN_EVENT
+### ./wraps/module#WRAPS_RUN_EVENT
 export declare const WRAPS_RUN_EVENT = "compiler.wraps.run";
 
-### dist/wraps-module.d.ts#WRAPS_SCOPE
+### ./wraps/module#WRAPS_SCOPE
 export declare const WRAPS_SCOPE = "@procedures/compiler/wraps";
 
-### dist/wraps-module.d.ts#WrapsCheckOutput
+### ./wraps/module#WrapsCheckOutput
 export interface WrapsCheckOutput {
     ok: boolean;
     problems: string[];
 }
 
-### dist/wraps-module.d.ts#WrapsCheckOutputSchema
+### ./wraps/module#WrapsCheckOutputSchema
 export declare const WrapsCheckOutputSchema: z.ZodType<WrapsCheckOutput>;
 
-### dist/wraps-module.d.ts#WrapsGateLoad
+### ./wraps/module#WrapsGateLoad
 export type WrapsGateLoad = () => Promise<typeof WrapFiles>;
 
-### dist/wraps-module.d.ts#WrapsGenerateOutput
+### ./wraps/module#WrapsGenerateOutput
 export interface WrapsGenerateOutput extends WrapsCheckOutput {
     removed: string[];
     coverage: {
@@ -1703,31 +1697,37 @@ export interface WrapsGenerateOutput extends WrapsCheckOutput {
     };
 }
 
-### dist/wraps-module.d.ts#WrapsGenerateOutputSchema
+### ./wraps/module#WrapsGenerateOutputSchema
 export declare const WrapsGenerateOutputSchema: z.ZodType<WrapsGenerateOutput>;
 
-### dist/wraps-module.d.ts#WrapsInput
+### ./wraps/module#WrapsInput
 export interface WrapsInput {
     package: string;
     label?: string | undefined;
 }
 
-### dist/wraps-module.d.ts#WrapsInputSchema
+### ./wraps/module#WrapsInputSchema
 export declare const WrapsInputSchema: z.ZodType<WrapsInput>;
 
-### dist/wraps-module.d.ts#WrapsModuleOptions
+### ./wraps/module#WrapsModuleOptions
 export interface WrapsModuleOptions {
     readonly load?: WrapsGateLoad | undefined;
 }
 
-### dist/wraps-module.d.ts#createWrapsModule
+### ./wraps/module#createWrapsModule
 export declare function createWrapsModule(options?: WrapsModuleOptions): ProcedureModule;
 
-### dist/wraps-module.d.ts#isMissingTypeScript
+### ./wraps/module#isMissingTypeScript
 export declare function isMissingTypeScript(error: unknown): boolean;
 
-### dist/wraps-module.d.ts#registerWrapsProcedures
+### ./wraps/module#registerWrapsProcedures
 export declare function registerWrapsProcedures(registry?: ProcedureRegistry): void;
 
-### dist/wraps-module.d.ts#wrapsModule
+### ./wraps/module#wrapsModule
 export declare const wrapsModule: ProcedureModule;
+
+### .:MustEffectSets#MustEffects
+export interface MustEffects {
+    readonly reads: ReadonlySet<string>;
+    readonly writes: ReadonlySet<string>;
+}

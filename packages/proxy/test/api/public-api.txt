@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-proxyManifest: dist/manifest.d.ts#manifest
-proxyModule: dist/module.d.ts#proxyModule
-registerProxyProcedures: dist/module.d.ts#registerProxyProcedures
+proxyManifest: .:proxyManifest#manifest
+proxyModule: .#proxyModule
+registerProxyProcedures: .#registerProxyProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#proxyModule
-proxyManifest: dist/manifest.d.ts#manifest
-proxyModule: dist/module.d.ts#proxyModule
-registerProxyProcedures: dist/module.d.ts#registerProxyProcedures
+default: .#proxyModule
+proxyManifest: .:proxyManifest#manifest
+proxyModule: .#proxyModule
+registerProxyProcedures: .#registerProxyProcedures
 
 ## ./register (dist/register.d.ts): names
 
-proxyManifest: dist/manifest.d.ts#manifest
-proxyModule: dist/module.d.ts#proxyModule
-registerProxyProcedures: dist/module.d.ts#registerProxyProcedures
+proxyManifest: .:proxyManifest#manifest
+proxyModule: .#proxyModule
+registerProxyProcedures: .#registerProxyProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#proxyModule
+### .#proxyModule
 export declare const proxyModule: ProcedureModule;
 
-### dist/module.d.ts#registerProxyProcedures
+### .#registerProxyProcedures
 export declare function registerProxyProcedures(registry?: ProcedureRegistry): void;
+
+### .:proxyManifest#manifest
+export declare const manifest: ExportsManifest;

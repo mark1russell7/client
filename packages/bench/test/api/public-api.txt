@@ -6,60 +6,60 @@
 
 ## . (dist/index.d.ts): names
 
-benchBandwidthManifest: dist/manifests/bandwidth.d.ts#manifest
-benchCodeStampManifest: dist/manifests/code-stamp.d.ts#manifest
-benchComputeManifest: dist/manifests/compute.d.ts#manifest
-benchFreshManifest: dist/manifests/fresh.d.ts#manifest
-benchManifest: dist/manifest.d.ts#manifest
-benchModule: dist/module.d.ts#benchModule
-benchStampGateManifest: dist/manifests/stamp-gate.d.ts#manifest
-registerBenchProcedures: dist/module.d.ts#registerBenchProcedures
+benchBandwidthManifest: .:benchBandwidthManifest#manifest
+benchCodeStampManifest: .:benchCodeStampManifest#manifest
+benchComputeManifest: .:benchComputeManifest#manifest
+benchFreshManifest: .:benchFreshManifest#manifest
+benchManifest: .:benchManifest#manifest
+benchModule: .#benchModule
+benchStampGateManifest: .:benchStampGateManifest#manifest
+registerBenchProcedures: .#registerBenchProcedures
 
 ## ./module (dist/module.d.ts): names
 
-benchBandwidthManifest: dist/manifests/bandwidth.d.ts#manifest
-benchCodeStampManifest: dist/manifests/code-stamp.d.ts#manifest
-benchComputeManifest: dist/manifests/compute.d.ts#manifest
-benchFreshManifest: dist/manifests/fresh.d.ts#manifest
-benchManifest: dist/manifest.d.ts#manifest
-benchModule: dist/module.d.ts#benchModule
-benchStampGateManifest: dist/manifests/stamp-gate.d.ts#manifest
-default: dist/module.d.ts#benchModule
-registerBenchProcedures: dist/module.d.ts#registerBenchProcedures
+benchBandwidthManifest: .:benchBandwidthManifest#manifest
+benchCodeStampManifest: .:benchCodeStampManifest#manifest
+benchComputeManifest: .:benchComputeManifest#manifest
+benchFreshManifest: .:benchFreshManifest#manifest
+benchManifest: .:benchManifest#manifest
+benchModule: .#benchModule
+benchStampGateManifest: .:benchStampGateManifest#manifest
+default: .#benchModule
+registerBenchProcedures: .#registerBenchProcedures
 
 ## ./register (dist/register.d.ts): names
 
-benchBandwidthManifest: dist/manifests/bandwidth.d.ts#manifest
-benchCodeStampManifest: dist/manifests/code-stamp.d.ts#manifest
-benchComputeManifest: dist/manifests/compute.d.ts#manifest
-benchFreshManifest: dist/manifests/fresh.d.ts#manifest
-benchManifest: dist/manifest.d.ts#manifest
-benchModule: dist/module.d.ts#benchModule
-benchStampGateManifest: dist/manifests/stamp-gate.d.ts#manifest
-registerBenchProcedures: dist/module.d.ts#registerBenchProcedures
+benchBandwidthManifest: .:benchBandwidthManifest#manifest
+benchCodeStampManifest: .:benchCodeStampManifest#manifest
+benchComputeManifest: .:benchComputeManifest#manifest
+benchFreshManifest: .:benchFreshManifest#manifest
+benchManifest: .:benchManifest#manifest
+benchModule: .#benchModule
+benchStampGateManifest: .:benchStampGateManifest#manifest
+registerBenchProcedures: .#registerBenchProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/bandwidth.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/code-stamp.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/compute.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/fresh.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/stamp-gate.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#benchModule
+### .#benchModule
 export declare const benchModule: ProcedureModule;
 
-### dist/module.d.ts#registerBenchProcedures
+### .#registerBenchProcedures
 export declare function registerBenchProcedures(registry?: ProcedureRegistry): void;
+
+### .:benchBandwidthManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:benchCodeStampManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:benchComputeManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:benchFreshManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:benchManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:benchStampGateManifest#manifest
+export declare const manifest: ExportsManifest;

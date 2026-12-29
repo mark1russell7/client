@@ -6,192 +6,395 @@
 
 ## . (dist/index.d.ts): names
 
-NpmCommandOutput: dist/types.d.ts#NpmCommandOutput
-NpmCommandOutputSchema: dist/types.d.ts#NpmCommandOutputSchema
-NpmDeprecateInput: dist/types.d.ts#NpmDeprecateInput
-NpmDeprecateInputSchema: dist/types.d.ts#NpmDeprecateInputSchema
-NpmDeprecateOutput: dist/types.d.ts#NpmDeprecateOutput
-NpmDeprecateOutputSchema: dist/types.d.ts#NpmDeprecateOutputSchema
-NpmDistTagsAddInput: dist/types.d.ts#NpmDistTagsAddInput
-NpmDistTagsAddInputSchema: dist/types.d.ts#NpmDistTagsAddInputSchema
-NpmDistTagsAddOutput: dist/types.d.ts#NpmDistTagsAddOutput
-NpmDistTagsAddOutputSchema: dist/types.d.ts#NpmDistTagsAddOutputSchema
-NpmDistTagsListInput: dist/types.d.ts#NpmDistTagsListInput
-NpmDistTagsListInputSchema: dist/types.d.ts#NpmDistTagsListInputSchema
-NpmDistTagsListOutput: dist/types.d.ts#NpmDistTagsListOutput
-NpmDistTagsListOutputSchema: dist/types.d.ts#NpmDistTagsListOutputSchema
-NpmDistTagsRemoveInput: dist/types.d.ts#NpmDistTagsRemoveInput
-NpmDistTagsRemoveInputSchema: dist/types.d.ts#NpmDistTagsRemoveInputSchema
-NpmDistTagsRemoveOutput: dist/types.d.ts#NpmDistTagsRemoveOutput
-NpmDistTagsRemoveOutputSchema: dist/types.d.ts#NpmDistTagsRemoveOutputSchema
-NpmJsonOutput: dist/types.d.ts#NpmJsonOutput
-NpmJsonOutputSchema: dist/types.d.ts#NpmJsonOutputSchema
-NpmLagInput: dist/types.d.ts#NpmLagInput
-NpmLagInputSchema: dist/types.d.ts#NpmLagInputSchema
-NpmLagOutput: dist/types.d.ts#NpmLagOutput
-NpmLagOutputSchema: dist/types.d.ts#NpmLagOutputSchema
-NpmPackInput: dist/types.d.ts#NpmPackInput
-NpmPackInputSchema: dist/types.d.ts#NpmPackInputSchema
-NpmPackOutput: dist/types.d.ts#NpmPackOutput
-NpmPackOutputSchema: dist/types.d.ts#NpmPackOutputSchema
-NpmViewInput: dist/types.d.ts#NpmViewInput
-NpmViewInputSchema: dist/types.d.ts#NpmViewInputSchema
-NpmViewOutput: dist/types.d.ts#NpmViewOutput
-NpmViewOutputSchema: dist/types.d.ts#NpmViewOutputSchema
-NpmWhoamiInput: dist/types.d.ts#NpmWhoamiInput
-NpmWhoamiInputSchema: dist/types.d.ts#NpmWhoamiInputSchema
-NpmWhoamiOutput: dist/types.d.ts#NpmWhoamiOutput
-NpmWhoamiOutputSchema: dist/types.d.ts#NpmWhoamiOutputSchema
-npmDeprecate: dist/procedures/npm/deprecate.d.ts#npmDeprecate
-npmDistTagsAdd: dist/procedures/npm/distTags/add.d.ts#npmDistTagsAdd
-npmDistTagsList: dist/procedures/npm/distTags/list.d.ts#npmDistTagsList
-npmDistTagsRemove: dist/procedures/npm/distTags/remove.d.ts#npmDistTagsRemove
-npmLag: dist/procedures/npm/lag.d.ts#npmLag
-npmModule: dist/module.d.ts#npmModule
-npmPack: dist/procedures/npm/pack.d.ts#npmPack
-npmView: dist/procedures/npm/view.d.ts#npmView
-npmWhoami: dist/procedures/npm/whoami.d.ts#npmWhoami
-parseDistTags: dist/procedures/npm/distTags/list.d.ts#parseDistTags
-registerNpmProcedures: dist/module.d.ts#registerNpmProcedures
-resolveNpm: dist/procedures/npm/shared.d.ts#resolveNpm
+NpmCommandOutput: .#NpmCommandOutput
+NpmCommandOutputSchema: .#NpmCommandOutputSchema
+NpmDeprecateInput: .#NpmDeprecateInput
+NpmDeprecateInputSchema: .#NpmDeprecateInputSchema
+NpmDeprecateOutput: .#NpmDeprecateOutput
+NpmDeprecateOutputSchema: .#NpmDeprecateOutputSchema
+NpmDistTagsAddInput: .#NpmDistTagsAddInput
+NpmDistTagsAddInputSchema: .#NpmDistTagsAddInputSchema
+NpmDistTagsAddOutput: .#NpmDistTagsAddOutput
+NpmDistTagsAddOutputSchema: .#NpmDistTagsAddOutputSchema
+NpmDistTagsListInput: .#NpmDistTagsListInput
+NpmDistTagsListInputSchema: .#NpmDistTagsListInputSchema
+NpmDistTagsListOutput: .#NpmDistTagsListOutput
+NpmDistTagsListOutputSchema: .#NpmDistTagsListOutputSchema
+NpmDistTagsRemoveInput: .#NpmDistTagsRemoveInput
+NpmDistTagsRemoveInputSchema: .#NpmDistTagsRemoveInputSchema
+NpmDistTagsRemoveOutput: .#NpmDistTagsRemoveOutput
+NpmDistTagsRemoveOutputSchema: .#NpmDistTagsRemoveOutputSchema
+NpmJsonOutput: .#NpmJsonOutput
+NpmJsonOutputSchema: .#NpmJsonOutputSchema
+NpmLagInput: .#NpmLagInput
+NpmLagInputSchema: .#NpmLagInputSchema
+NpmLagOutput: .#NpmLagOutput
+NpmLagOutputSchema: .#NpmLagOutputSchema
+NpmPackInput: .#NpmPackInput
+NpmPackInputSchema: .#NpmPackInputSchema
+NpmPackOutput: .#NpmPackOutput
+NpmPackOutputSchema: .#NpmPackOutputSchema
+NpmViewInput: .#NpmViewInput
+NpmViewInputSchema: .#NpmViewInputSchema
+NpmViewOutput: .#NpmViewOutput
+NpmViewOutputSchema: .#NpmViewOutputSchema
+NpmWhoamiInput: .#NpmWhoamiInput
+NpmWhoamiInputSchema: .#NpmWhoamiInputSchema
+NpmWhoamiOutput: .#NpmWhoamiOutput
+NpmWhoamiOutputSchema: .#NpmWhoamiOutputSchema
+npmDeprecate: .#npmDeprecate
+npmDistTagsAdd: .#npmDistTagsAdd
+npmDistTagsList: .#npmDistTagsList
+npmDistTagsRemove: .#npmDistTagsRemove
+npmLag: .#npmLag
+npmModule: .#npmModule
+npmPack: .#npmPack
+npmView: .#npmView
+npmWhoami: .#npmWhoami
+parseDistTags: .#parseDistTags
+registerNpmProcedures: .#registerNpmProcedures
+resolveNpm: .#resolveNpm
 
 ## ./measures (dist/measures/index.d.ts): names
 
-ACCEPT_ABBREVIATED: dist/measures/registry.d.ts#ACCEPT_ABBREVIATED
-DOWNLOADS_BULK_LIMIT: dist/measures/downloads.d.ts#DOWNLOADS_BULK_LIMIT
-DepsDevDependents: dist/measures/deps-dev.d.ts#DepsDevDependents
-DepsDevPackage: dist/measures/deps-dev.d.ts#DepsDevPackage
-DepsDevVersion: dist/measures/deps-dev.d.ts#DepsDevVersion
-DownloadsPeriod: dist/measures/downloads.d.ts#DownloadsPeriod
-DownloadsRow: dist/measures/downloads.d.ts#DownloadsRow
-type Extracted: dist/measures/shared.d.ts#Extracted
-type Extractor: dist/measures/shared.d.ts#Extractor
-INTEGRITY_ALGORITHMS: dist/measures/integrity.d.ts#INTEGRITY_ALGORITHMS
-IntegrityAlgorithm: dist/measures/integrity.d.ts#IntegrityAlgorithm
-IntegrityCheck: dist/measures/integrity.d.ts#IntegrityCheck
-JsdelivrHits: dist/measures/jsdelivr.d.ts#JsdelivrHits
-JsdelivrPeriod: dist/measures/jsdelivr.d.ts#JsdelivrPeriod
-type MeasureFetch: dist/measures/shared.d.ts#MeasureFetch
-type MeasureRequest: dist/measures/shared.d.ts#MeasureRequest
-RegistryDist: dist/measures/registry.d.ts#RegistryDist
-RegistryDocument: dist/measures/registry.d.ts#RegistryDocument
-RegistryRelease: dist/measures/registry.d.ts#RegistryRelease
-RegistryVersion: dist/measures/registry.d.ts#RegistryVersion
-assertExistingPackageName: dist/measures/shared.d.ts#assertExistingPackageName
-checkIntegrity: dist/measures/integrity.d.ts#checkIntegrity
-depsDevDependentsRequest: dist/measures/deps-dev.d.ts#depsDevDependentsRequest
-depsDevPackageRequest: dist/measures/deps-dev.d.ts#depsDevPackageRequest
-downloadsRequests: dist/measures/downloads.d.ts#downloadsRequests
-extractDepsDevDependents: dist/measures/deps-dev.d.ts#extractDepsDevDependents
-extractDepsDevPackage: dist/measures/deps-dev.d.ts#extractDepsDevPackage
-extractDownloads: dist/measures/downloads.d.ts#extractDownloads
-extractJsdelivrHits: dist/measures/jsdelivr.d.ts#extractJsdelivrHits
-extractRegistryDist: dist/measures/registry.d.ts#extractRegistryDist
-extractRegistryDocument: dist/measures/registry.d.ts#extractRegistryDocument
-extractRegistryReleases: dist/measures/registry.d.ts#extractRegistryReleases
-extractRegistryVersion: dist/measures/registry.d.ts#extractRegistryVersion
-isPlaceholderVersion: dist/measures/placeholder.d.ts#isPlaceholderVersion
-jsdelivrHitsRequest: dist/measures/jsdelivr.d.ts#jsdelivrHitsRequest
-measure: dist/measures/shared.d.ts#measure
-registryDocumentRequest: dist/measures/registry.d.ts#registryDocumentRequest
-registryReleasesRequest: dist/measures/registry.d.ts#registryReleasesRequest
-registryVersionRequest: dist/measures/registry.d.ts#registryVersionRequest
-releasedLatest: dist/measures/placeholder.d.ts#releasedLatest
-tarballIntegrity: dist/measures/integrity.d.ts#tarballIntegrity
+ACCEPT_ABBREVIATED: ./measures#ACCEPT_ABBREVIATED
+DOWNLOADS_BULK_LIMIT: ./measures#DOWNLOADS_BULK_LIMIT
+DepsDevDependents: ./measures#DepsDevDependents
+DepsDevPackage: ./measures#DepsDevPackage
+DepsDevVersion: ./measures#DepsDevVersion
+DownloadsPeriod: ./measures#DownloadsPeriod
+DownloadsRow: ./measures#DownloadsRow
+type Extracted: ./measures#Extracted
+type Extractor: ./measures#Extractor
+INTEGRITY_ALGORITHMS: ./measures#INTEGRITY_ALGORITHMS
+IntegrityAlgorithm: ./measures#IntegrityAlgorithm
+IntegrityCheck: ./measures#IntegrityCheck
+JsdelivrHits: ./measures#JsdelivrHits
+JsdelivrPeriod: ./measures#JsdelivrPeriod
+type MeasureFetch: ./measures#MeasureFetch
+type MeasureRequest: ./measures#MeasureRequest
+RegistryDist: ./measures#RegistryDist
+RegistryDocument: ./measures#RegistryDocument
+RegistryRelease: ./measures#RegistryRelease
+RegistryVersion: ./measures#RegistryVersion
+assertExistingPackageName: ./measures#assertExistingPackageName
+checkIntegrity: ./measures#checkIntegrity
+depsDevDependentsRequest: ./measures#depsDevDependentsRequest
+depsDevPackageRequest: ./measures#depsDevPackageRequest
+downloadsRequests: ./measures#downloadsRequests
+extractDepsDevDependents: ./measures#extractDepsDevDependents
+extractDepsDevPackage: ./measures#extractDepsDevPackage
+extractDownloads: ./measures#extractDownloads
+extractJsdelivrHits: ./measures#extractJsdelivrHits
+extractRegistryDist: ./measures#extractRegistryDist
+extractRegistryDocument: ./measures#extractRegistryDocument
+extractRegistryReleases: ./measures#extractRegistryReleases
+extractRegistryVersion: ./measures#extractRegistryVersion
+isPlaceholderVersion: ./measures#isPlaceholderVersion
+jsdelivrHitsRequest: ./measures#jsdelivrHitsRequest
+measure: ./measures#measure
+registryDocumentRequest: ./measures#registryDocumentRequest
+registryReleasesRequest: ./measures#registryReleasesRequest
+registryVersionRequest: ./measures#registryVersionRequest
+releasedLatest: ./measures#releasedLatest
+tarballIntegrity: ./measures#tarballIntegrity
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#npmModule
-npmModule: dist/module.d.ts#npmModule
-registerNpmProcedures: dist/module.d.ts#registerNpmProcedures
+default: .#npmModule
+npmModule: .#npmModule
+registerNpmProcedures: .#registerNpmProcedures
 
 ## ./register (dist/register.d.ts): names
 
-npmModule: dist/module.d.ts#npmModule
-registerNpmProcedures: dist/module.d.ts#registerNpmProcedures
+npmModule: .#npmModule
+registerNpmProcedures: .#registerNpmProcedures
 
 ## ./lag (dist/lag.d.ts): names
 
-AUTOMERGE_KINDS: dist/lag.d.ts#AUTOMERGE_KINDS
-BEHIND_GAPS: dist/lag.d.ts#BEHIND_GAPS
-BehindGap: dist/lag.d.ts#BehindGap
-DepLag: dist/lag.d.ts#DepLag
-Gap: dist/lag.d.ts#Gap
-LagSummary: dist/lag.d.ts#LagSummary
-LagSummaryOptions: dist/lag.d.ts#LagSummaryOptions
-LockDep: dist/lag.d.ts#LockDep
-NpmFacts: dist/lag.d.ts#NpmFacts
-OpenUpdate: dist/lag.d.ts#OpenUpdate
-PackageLag: dist/lag.d.ts#PackageLag
-PackageLags: dist/lag.d.ts#PackageLags
-PackageUse: dist/lag.d.ts#PackageUse
-RepoLag: dist/lag.d.ts#RepoLag
-STALE_DAYS: dist/lag.d.ts#STALE_DAYS
-UpdateKind: dist/lag.d.ts#UpdateKind
-depLags: dist/lag.d.ts#depLags
-gapCounts: dist/lag.d.ts#gapCounts
-importersText: dist/lag.d.ts#importersText
-lagDays: dist/lag.d.ts#lagDays
-lagSummary: dist/lag.d.ts#lagSummary
-lockDeps: dist/lag.d.ts#lockDeps
-packageLags: dist/lag.d.ts#packageLags
-plainVersion: dist/lag.d.ts#plainVersion
-repoLag: dist/lag.d.ts#repoLag
-updateKind: dist/lag.d.ts#updateKind
-versionGap: dist/lag.d.ts#versionGap
+AUTOMERGE_KINDS: ./lag#AUTOMERGE_KINDS
+BEHIND_GAPS: ./lag#BEHIND_GAPS
+BehindGap: ./lag#BehindGap
+DepLag: ./lag#DepLag
+Gap: ./lag#Gap
+LagSummary: ./lag#LagSummary
+LagSummaryOptions: ./lag#LagSummaryOptions
+LockDep: ./lag#LockDep
+NpmFacts: ./lag#NpmFacts
+OpenUpdate: ./lag#OpenUpdate
+PackageLag: ./lag#PackageLag
+PackageLags: ./lag#PackageLags
+PackageUse: ./lag#PackageUse
+RepoLag: ./lag#RepoLag
+STALE_DAYS: ./lag#STALE_DAYS
+UpdateKind: ./lag#UpdateKind
+depLags: ./lag#depLags
+gapCounts: ./lag#gapCounts
+importersText: ./lag#importersText
+lagDays: ./lag#lagDays
+lagSummary: ./lag#lagSummary
+lockDeps: ./lag#lockDeps
+packageLags: ./lag#packageLags
+plainVersion: ./lag#plainVersion
+repoLag: ./lag#repoLag
+updateKind: ./lag#updateKind
+versionGap: ./lag#versionGap
 
 ## ./install (dist/install.d.ts): names
 
-IMPORT_AGAIN_LINE: dist/install.d.ts#IMPORT_AGAIN_LINE
-IMPORT_COPY_ARG: dist/install.d.ts#IMPORT_COPY_ARG
-IMPORT_RACE: dist/install.d.ts#IMPORT_RACE
-ImportRun: dist/install.d.ts#ImportRun
-installOrCopy: dist/install.d.ts#installOrCopy
-isImportRace: dist/install.d.ts#isImportRace
+IMPORT_AGAIN_LINE: ./install#IMPORT_AGAIN_LINE
+IMPORT_COPY_ARG: ./install#IMPORT_COPY_ARG
+IMPORT_RACE: ./install#IMPORT_RACE
+ImportRun: ./install#ImportRun
+installOrCopy: ./install#installOrCopy
+isImportRace: ./install#isImportRace
 
 ## Declarations
 
-### dist/install.d.ts#IMPORT_AGAIN_LINE
+### .#NpmCommandOutput
+export interface NpmCommandOutput extends CliToolOutput {
+}
+
+### .#NpmCommandOutputSchema
+export declare const NpmCommandOutputSchema: z.ZodType<NpmCommandOutput>;
+
+### .#NpmDeprecateInput
+export type NpmDeprecateInput = z.infer<typeof NpmDeprecateInputSchema>;
+
+### .#NpmDeprecateInputSchema
+export declare const NpmDeprecateInputSchema: z.ZodObject<{
+    package: z.ZodString;
+    message: z.ZodString;
+    confirm: z.ZodLiteral<true>;
+    otp: z.ZodOptional<z.ZodString>;
+    registry: z.ZodOptional<z.ZodString>;
+    cwd: z.ZodOptional<z.ZodString>;
+    timeout: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### .#NpmDeprecateOutput
+export type NpmDeprecateOutput = NpmCommandOutput;
+
+### .#NpmDeprecateOutputSchema
+export declare const NpmDeprecateOutputSchema: z.ZodType<NpmDeprecateOutput>;
+
+### .#NpmDistTagsAddInput
+export type NpmDistTagsAddInput = z.infer<typeof NpmDistTagsAddInputSchema>;
+
+### .#NpmDistTagsAddInputSchema
+export declare const NpmDistTagsAddInputSchema: z.ZodObject<{
+    package: z.ZodString;
+    version: z.ZodString;
+    tag: z.ZodString;
+    confirm: z.ZodLiteral<true>;
+    otp: z.ZodOptional<z.ZodString>;
+    registry: z.ZodOptional<z.ZodString>;
+    cwd: z.ZodOptional<z.ZodString>;
+    timeout: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### .#NpmDistTagsAddOutput
+export type NpmDistTagsAddOutput = NpmCommandOutput;
+
+### .#NpmDistTagsAddOutputSchema
+export declare const NpmDistTagsAddOutputSchema: z.ZodType<NpmDistTagsAddOutput>;
+
+### .#NpmDistTagsListInput
+export type NpmDistTagsListInput = z.infer<typeof NpmDistTagsListInputSchema>;
+
+### .#NpmDistTagsListInputSchema
+export declare const NpmDistTagsListInputSchema: z.ZodObject<{
+    package: z.ZodString;
+    registry: z.ZodOptional<z.ZodString>;
+    cwd: z.ZodOptional<z.ZodString>;
+    timeout: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### .#NpmDistTagsListOutput
+export interface NpmDistTagsListOutput extends NpmCommandOutput {
+    tags?: Record<string, string> | undefined;
+}
+
+### .#NpmDistTagsListOutputSchema
+export declare const NpmDistTagsListOutputSchema: z.ZodType<NpmDistTagsListOutput>;
+
+### .#NpmDistTagsRemoveInput
+export type NpmDistTagsRemoveInput = z.infer<typeof NpmDistTagsRemoveInputSchema>;
+
+### .#NpmDistTagsRemoveInputSchema
+export declare const NpmDistTagsRemoveInputSchema: z.ZodObject<{
+    package: z.ZodString;
+    tag: z.ZodString;
+    confirm: z.ZodLiteral<true>;
+    otp: z.ZodOptional<z.ZodString>;
+    registry: z.ZodOptional<z.ZodString>;
+    cwd: z.ZodOptional<z.ZodString>;
+    timeout: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### .#NpmDistTagsRemoveOutput
+export type NpmDistTagsRemoveOutput = NpmCommandOutput;
+
+### .#NpmDistTagsRemoveOutputSchema
+export declare const NpmDistTagsRemoveOutputSchema: z.ZodType<NpmDistTagsRemoveOutput>;
+
+### .#NpmJsonOutput
+export interface NpmJsonOutput extends NpmCommandOutput {
+    data?: unknown;
+}
+
+### .#NpmJsonOutputSchema
+export declare const NpmJsonOutputSchema: z.ZodType<NpmJsonOutput>;
+
+### .#NpmLagInput
+export type NpmLagInput = z.infer<typeof NpmLagInputSchema>;
+
+### .#NpmLagInputSchema
+export declare const NpmLagInputSchema: z.ZodObject<{
+    repo: z.ZodString;
+    lock: z.ZodUnknown;
+    facts: z.ZodRecord<z.ZodString, z.ZodType<NpmFacts, NpmFacts>>;
+}>;
+
+### .#NpmLagOutput
+export type NpmLagOutput = RepoLag;
+
+### .#NpmLagOutputSchema
+export declare const NpmLagOutputSchema: z.ZodType<NpmLagOutput>;
+
+### .#NpmPackInput
+export type NpmPackInput = z.infer<typeof NpmPackInputSchema>;
+
+### .#NpmPackInputSchema
+export declare const NpmPackInputSchema: z.ZodObject<{
+    dryRun: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+    destination: z.ZodOptional<z.ZodString>;
+    cwd: z.ZodOptional<z.ZodString>;
+    timeout: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### .#NpmPackOutput
+export type NpmPackOutput = NpmJsonOutput;
+
+### .#NpmPackOutputSchema
+export declare const NpmPackOutputSchema: z.ZodType<NpmPackOutput>;
+
+### .#NpmViewInput
+export type NpmViewInput = z.infer<typeof NpmViewInputSchema>;
+
+### .#NpmViewInputSchema
+export declare const NpmViewInputSchema: z.ZodObject<{
+    package: z.ZodString;
+    fields: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    registry: z.ZodOptional<z.ZodString>;
+    cwd: z.ZodOptional<z.ZodString>;
+    timeout: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### .#NpmViewOutput
+export type NpmViewOutput = NpmJsonOutput;
+
+### .#NpmViewOutputSchema
+export declare const NpmViewOutputSchema: z.ZodType<NpmViewOutput>;
+
+### .#NpmWhoamiInput
+export type NpmWhoamiInput = z.infer<typeof NpmWhoamiInputSchema>;
+
+### .#NpmWhoamiInputSchema
+export declare const NpmWhoamiInputSchema: z.ZodObject<{
+    registry: z.ZodOptional<z.ZodString>;
+    cwd: z.ZodOptional<z.ZodString>;
+    timeout: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### .#NpmWhoamiOutput
+export interface NpmWhoamiOutput extends NpmCommandOutput {
+    username?: string | undefined;
+}
+
+### .#NpmWhoamiOutputSchema
+export declare const NpmWhoamiOutputSchema: z.ZodType<NpmWhoamiOutput>;
+
+### .#npmDeprecate
+export declare function npmDeprecate(input: NpmDeprecateInput, ctx: ProcedureContext): Promise<NpmDeprecateOutput>;
+
+### .#npmDistTagsAdd
+export declare function npmDistTagsAdd(input: NpmDistTagsAddInput, ctx: ProcedureContext): Promise<NpmDistTagsAddOutput>;
+
+### .#npmDistTagsList
+export declare function npmDistTagsList(input: NpmDistTagsListInput, ctx: ProcedureContext): Promise<NpmDistTagsListOutput>;
+
+### .#npmDistTagsRemove
+export declare function npmDistTagsRemove(input: NpmDistTagsRemoveInput, ctx: ProcedureContext): Promise<NpmDistTagsRemoveOutput>;
+
+### .#npmLag
+export declare function npmLag(input: NpmLagInput): NpmLagOutput;
+
+### .#npmModule
+export declare const npmModule: ProcedureModule;
+
+### .#npmPack
+export declare function npmPack(input: NpmPackInput, ctx: ProcedureContext): Promise<NpmPackOutput>;
+
+### .#npmView
+export declare function npmView(input: NpmViewInput, ctx: ProcedureContext): Promise<NpmViewOutput>;
+
+### .#npmWhoami
+export declare function npmWhoami(input: NpmWhoamiInput, ctx: ProcedureContext): Promise<NpmWhoamiOutput>;
+
+### .#parseDistTags
+export declare function parseDistTags(stdout: string): Record<string, string>;
+
+### .#registerNpmProcedures
+export declare const registerNpmProcedures: PackageDefinition["register"];
+
+### .#resolveNpm
+export declare function resolveNpm(): {
+    command: string;
+    prefix: string[];
+};
+
+### ./install#IMPORT_AGAIN_LINE
 export declare const IMPORT_AGAIN_LINE: string;
 
-### dist/install.d.ts#IMPORT_COPY_ARG
+### ./install#IMPORT_COPY_ARG
 export declare const IMPORT_COPY_ARG = "--config.package-import-method=copy";
 
-### dist/install.d.ts#IMPORT_RACE
+### ./install#IMPORT_RACE
 export declare const IMPORT_RACE: RegExp;
 
-### dist/install.d.ts#ImportRun
+### ./install#ImportRun
 export interface ImportRun {
     readonly code: number;
     readonly out: string;
 }
 
-### dist/install.d.ts#installOrCopy
+### ./install#installOrCopy
 export declare function installOrCopy(args: readonly string[], start: (args: readonly string[]) => ImportRun | Promise<ImportRun>): Promise<ImportRun>;
 
-### dist/install.d.ts#isImportRace
+### ./install#isImportRace
 export declare function isImportRace(run: ImportRun): boolean;
 
-### dist/lag.d.ts#AUTOMERGE_KINDS
+### ./lag#AUTOMERGE_KINDS
 export declare const AUTOMERGE_KINDS: readonly UpdateKind[];
 
-### dist/lag.d.ts#BEHIND_GAPS
+### ./lag#BEHIND_GAPS
 export declare const BEHIND_GAPS: readonly ["major", "minor", "patch"];
 
-### dist/lag.d.ts#BehindGap
+### ./lag#BehindGap
 export type BehindGap = (typeof BEHIND_GAPS)[number];
 
-### dist/lag.d.ts#DepLag
+### ./lag#DepLag
 export interface DepLag extends LockDep {
     readonly latest: string | null;
     readonly gap: Gap;
     readonly days: number | null;
 }
 
-### dist/lag.d.ts#Gap
+### ./lag#Gap
 export type Gap = "current" | "patch" | "minor" | "major" | "ahead" | "unknown";
 
-### dist/lag.d.ts#LagSummary
+### ./lag#LagSummary
 export interface LagSummary {
     readonly repos: number;
     readonly deps: number;
@@ -207,13 +410,13 @@ export interface LagSummary {
     readonly byChecks: Readonly<Record<string, number>>;
 }
 
-### dist/lag.d.ts#LagSummaryOptions
+### ./lag#LagSummaryOptions
 export interface LagSummaryOptions {
     readonly kindOf?: (title: string) => string;
     readonly staleDays?: number;
 }
 
-### dist/lag.d.ts#LockDep
+### ./lag#LockDep
 export interface LockDep {
     readonly importer: string;
     readonly name: string;
@@ -222,13 +425,13 @@ export interface LockDep {
     readonly version: string;
 }
 
-### dist/lag.d.ts#NpmFacts
+### ./lag#NpmFacts
 export interface NpmFacts {
     readonly latest: string;
     readonly times: Readonly<Record<string, string>>;
 }
 
-### dist/lag.d.ts#OpenUpdate
+### ./lag#OpenUpdate
 export interface OpenUpdate {
     readonly repo: string;
     readonly full: string;
@@ -239,7 +442,7 @@ export interface OpenUpdate {
     readonly mergeable: string;
 }
 
-### dist/lag.d.ts#PackageLag
+### ./lag#PackageLag
 export interface PackageLag {
     readonly name: string;
     readonly latest: string;
@@ -248,13 +451,13 @@ export interface PackageLag {
     readonly uses: readonly PackageUse[];
 }
 
-### dist/lag.d.ts#PackageLags
+### ./lag#PackageLags
 export interface PackageLags {
     readonly outside: readonly PackageLag[];
     readonly own: readonly PackageLag[];
 }
 
-### dist/lag.d.ts#PackageUse
+### ./lag#PackageUse
 export interface PackageUse {
     readonly repo: string;
     readonly version: string;
@@ -262,7 +465,7 @@ export interface PackageUse {
     readonly days: number | null;
 }
 
-### dist/lag.d.ts#RepoLag
+### ./lag#RepoLag
 export interface RepoLag {
     readonly repo: string;
     readonly deps: number;
@@ -275,46 +478,52 @@ export interface RepoLag {
     readonly behind: readonly DepLag[];
 }
 
-### dist/lag.d.ts#STALE_DAYS
+### ./lag#STALE_DAYS
 export declare const STALE_DAYS = 7;
 
-### dist/lag.d.ts#UpdateKind
+### ./lag#UpdateKind
 export type UpdateKind = "train" | "npm-patch" | "npm-minor" | "npm-dev-minor" | "npm-zero-minor" | "template-pins" | "actions" | "package-manager" | "major" | "onboarding" | "single";
 
-### dist/lag.d.ts#depLags
+### ./lag#depLags
 export declare function depLags(deps: readonly LockDep[], facts: (name: string) => NpmFacts | undefined): DepLag[];
 
-### dist/lag.d.ts#gapCounts
+### ./lag#gapCounts
 export declare function gapCounts(packages: readonly PackageLag[]): Record<BehindGap, number>;
 
-### dist/lag.d.ts#importersText
+### ./lag#importersText
 export declare function importersText(lock: string): string | null;
 
-### dist/lag.d.ts#lagDays
+### ./lag#lagDays
 export declare function lagDays(times: Readonly<Record<string, string>>, resolved: string, latest: string): number | null;
 
-### dist/lag.d.ts#lagSummary
+### ./lag#lagSummary
 export declare function lagSummary(rows: readonly RepoLag[], updates: readonly OpenUpdate[], now: number, options?: LagSummaryOptions): LagSummary;
 
-### dist/lag.d.ts#lockDeps
+### ./lag#lockDeps
 export declare function lockDeps(lock: unknown): LockDep[];
 
-### dist/lag.d.ts#packageLags
+### ./lag#packageLags
 export declare function packageLags(rows: readonly RepoLag[], isOwn: (name: string) => boolean): PackageLags;
 
-### dist/lag.d.ts#plainVersion
+### ./lag#plainVersion
 export declare function plainVersion(version: string): string | null;
 
-### dist/lag.d.ts#repoLag
+### ./lag#repoLag
 export declare function repoLag(repo: string, lags: readonly DepLag[]): RepoLag;
 
-### dist/lag.d.ts#updateKind
+### ./lag#updateKind
 export declare function updateKind(title: string): UpdateKind;
 
-### dist/lag.d.ts#versionGap
+### ./lag#versionGap
 export declare function versionGap(resolved: string, latest: string): Gap;
 
-### dist/measures/deps-dev.d.ts#DepsDevDependents
+### ./measures#ACCEPT_ABBREVIATED
+export declare const ACCEPT_ABBREVIATED = "application/vnd.npm.install-v1+json";
+
+### ./measures#DOWNLOADS_BULK_LIMIT
+export declare const DOWNLOADS_BULK_LIMIT = 128;
+
+### ./measures#DepsDevDependents
 export interface DepsDevDependents {
     readonly package: string;
     readonly version: string;
@@ -323,14 +532,14 @@ export interface DepsDevDependents {
     readonly indirect: number;
 }
 
-### dist/measures/deps-dev.d.ts#DepsDevPackage
+### ./measures#DepsDevPackage
 export interface DepsDevPackage {
     readonly package: string;
     readonly defaultVersion: string | null;
     readonly versions: readonly DepsDevVersion[];
 }
 
-### dist/measures/deps-dev.d.ts#DepsDevVersion
+### ./measures#DepsDevVersion
 export interface DepsDevVersion {
     readonly version: string;
     readonly publishedAt: string | null;
@@ -338,25 +547,10 @@ export interface DepsDevVersion {
     readonly deprecated: string | null;
 }
 
-### dist/measures/deps-dev.d.ts#depsDevDependentsRequest
-export declare function depsDevDependentsRequest(name: string, version: string): MeasureRequest;
-
-### dist/measures/deps-dev.d.ts#depsDevPackageRequest
-export declare function depsDevPackageRequest(name: string): MeasureRequest;
-
-### dist/measures/deps-dev.d.ts#extractDepsDevDependents
-export declare function extractDepsDevDependents(text: string, url: string): Extracted<DepsDevDependents>;
-
-### dist/measures/deps-dev.d.ts#extractDepsDevPackage
-export declare function extractDepsDevPackage(text: string, url: string): Extracted<DepsDevPackage>;
-
-### dist/measures/downloads.d.ts#DOWNLOADS_BULK_LIMIT
-export declare const DOWNLOADS_BULK_LIMIT = 128;
-
-### dist/measures/downloads.d.ts#DownloadsPeriod
+### ./measures#DownloadsPeriod
 export type DownloadsPeriod = "last-day" | "last-week" | "last-month" | `${string}:${string}`;
 
-### dist/measures/downloads.d.ts#DownloadsRow
+### ./measures#DownloadsRow
 export interface DownloadsRow {
     readonly package: string;
     readonly start: string;
@@ -364,32 +558,29 @@ export interface DownloadsRow {
     readonly downloads: number;
 }
 
-### dist/measures/downloads.d.ts#downloadsRequests
-export declare function downloadsRequests(packages: readonly string[], period?: DownloadsPeriod): MeasureRequest[];
+### ./measures#Extracted
+export interface Extracted<Row> {
+    readonly rows: readonly Row[];
+    readonly missing: readonly string[];
+}
 
-### dist/measures/downloads.d.ts#extractDownloads
-export declare function extractDownloads(text: string, url: string): Extracted<DownloadsRow>;
+### ./measures#Extractor
+export type Extractor<Row> = (text: string, url: string) => Extracted<Row>;
 
-### dist/measures/integrity.d.ts#INTEGRITY_ALGORITHMS
+### ./measures#INTEGRITY_ALGORITHMS
 export declare const INTEGRITY_ALGORITHMS: readonly ["sha1", "sha256", "sha384", "sha512"];
 
-### dist/measures/integrity.d.ts#IntegrityAlgorithm
+### ./measures#IntegrityAlgorithm
 export type IntegrityAlgorithm = (typeof INTEGRITY_ALGORITHMS)[number];
 
-### dist/measures/integrity.d.ts#IntegrityCheck
+### ./measures#IntegrityCheck
 export interface IntegrityCheck {
     readonly ok: boolean;
     readonly algorithm: IntegrityAlgorithm | null;
     readonly actual: string | null;
 }
 
-### dist/measures/integrity.d.ts#checkIntegrity
-export declare function checkIntegrity(bytes: Uint8Array | ArrayBuffer, integrity: string): Promise<IntegrityCheck>;
-
-### dist/measures/integrity.d.ts#tarballIntegrity
-export declare function tarballIntegrity(dist: Pick<RegistryDist, "integrity" | "shasum">): string | null;
-
-### dist/measures/jsdelivr.d.ts#JsdelivrHits
+### ./measures#JsdelivrHits
 export interface JsdelivrHits {
     readonly package: string;
     readonly period: JsdelivrPeriod;
@@ -401,25 +592,23 @@ export interface JsdelivrHits {
     readonly previousHits: number | null;
 }
 
-### dist/measures/jsdelivr.d.ts#JsdelivrPeriod
+### ./measures#JsdelivrPeriod
 export type JsdelivrPeriod = "day" | "week" | "month" | "quarter" | "year";
 
-### dist/measures/jsdelivr.d.ts#extractJsdelivrHits
-export declare function extractJsdelivrHits(text: string, url: string): Extracted<JsdelivrHits>;
+### ./measures#MeasureFetch
+export type MeasureFetch = (url: string, init: {
+    readonly headers: Readonly<Record<string, string>>;
+}) => Promise<{
+    readonly text: () => Promise<string>;
+}>;
 
-### dist/measures/jsdelivr.d.ts#jsdelivrHitsRequest
-export declare function jsdelivrHitsRequest(name: string, period?: JsdelivrPeriod): MeasureRequest;
+### ./measures#MeasureRequest
+export interface MeasureRequest {
+    readonly url: string;
+    readonly accept: string;
+}
 
-### dist/measures/placeholder.d.ts#isPlaceholderVersion
-export declare function isPlaceholderVersion(version: string): boolean;
-
-### dist/measures/placeholder.d.ts#releasedLatest
-export declare function releasedLatest(distTags: unknown): string | null;
-
-### dist/measures/registry.d.ts#ACCEPT_ABBREVIATED
-export declare const ACCEPT_ABBREVIATED = "application/vnd.npm.install-v1+json";
-
-### dist/measures/registry.d.ts#RegistryDist
+### ./measures#RegistryDist
 export interface RegistryDist {
     readonly package: string;
     readonly version: string;
@@ -430,7 +619,7 @@ export interface RegistryDist {
     readonly unpackedSize: number | null;
 }
 
-### dist/measures/registry.d.ts#RegistryDocument
+### ./measures#RegistryDocument
 export interface RegistryDocument {
     readonly package: string;
     readonly modified: string | null;
@@ -439,14 +628,14 @@ export interface RegistryDocument {
     readonly latestDeprecated: string | null;
 }
 
-### dist/measures/registry.d.ts#RegistryRelease
+### ./measures#RegistryRelease
 export interface RegistryRelease {
     readonly package: string;
     readonly version: string;
     readonly published: string;
 }
 
-### dist/measures/registry.d.ts#RegistryVersion
+### ./measures#RegistryVersion
 export interface RegistryVersion {
     readonly package: string;
     readonly version: string;
@@ -456,254 +645,65 @@ export interface RegistryVersion {
     readonly license: string | null;
 }
 
-### dist/measures/registry.d.ts#extractRegistryDist
-export declare function extractRegistryDist(text: string, url: string): Extracted<RegistryDist>;
-
-### dist/measures/registry.d.ts#extractRegistryDocument
-export declare function extractRegistryDocument(text: string, url: string): Extracted<RegistryDocument>;
-
-### dist/measures/registry.d.ts#extractRegistryReleases
-export declare function extractRegistryReleases(text: string, url: string): Extracted<RegistryRelease>;
-
-### dist/measures/registry.d.ts#extractRegistryVersion
-export declare function extractRegistryVersion(text: string, url: string): Extracted<RegistryVersion>;
-
-### dist/measures/registry.d.ts#registryDocumentRequest
-export declare function registryDocumentRequest(name: string): MeasureRequest;
-
-### dist/measures/registry.d.ts#registryReleasesRequest
-export declare function registryReleasesRequest(name: string): MeasureRequest;
-
-### dist/measures/registry.d.ts#registryVersionRequest
-export declare function registryVersionRequest(name: string, tag?: string): MeasureRequest;
-
-### dist/measures/shared.d.ts#Extracted
-export interface Extracted<Row> {
-    readonly rows: readonly Row[];
-    readonly missing: readonly string[];
-}
-
-### dist/measures/shared.d.ts#Extractor
-export type Extractor<Row> = (text: string, url: string) => Extracted<Row>;
-
-### dist/measures/shared.d.ts#MeasureFetch
-export type MeasureFetch = (url: string, init: {
-    readonly headers: Readonly<Record<string, string>>;
-}) => Promise<{
-    readonly text: () => Promise<string>;
-}>;
-
-### dist/measures/shared.d.ts#MeasureRequest
-export interface MeasureRequest {
-    readonly url: string;
-    readonly accept: string;
-}
-
-### dist/measures/shared.d.ts#assertExistingPackageName
+### ./measures#assertExistingPackageName
 export declare function assertExistingPackageName(name: string): void;
 
-### dist/measures/shared.d.ts#measure
+### ./measures#checkIntegrity
+export declare function checkIntegrity(bytes: Uint8Array | ArrayBuffer, integrity: string): Promise<IntegrityCheck>;
+
+### ./measures#depsDevDependentsRequest
+export declare function depsDevDependentsRequest(name: string, version: string): MeasureRequest;
+
+### ./measures#depsDevPackageRequest
+export declare function depsDevPackageRequest(name: string): MeasureRequest;
+
+### ./measures#downloadsRequests
+export declare function downloadsRequests(packages: readonly string[], period?: DownloadsPeriod): MeasureRequest[];
+
+### ./measures#extractDepsDevDependents
+export declare function extractDepsDevDependents(text: string, url: string): Extracted<DepsDevDependents>;
+
+### ./measures#extractDepsDevPackage
+export declare function extractDepsDevPackage(text: string, url: string): Extracted<DepsDevPackage>;
+
+### ./measures#extractDownloads
+export declare function extractDownloads(text: string, url: string): Extracted<DownloadsRow>;
+
+### ./measures#extractJsdelivrHits
+export declare function extractJsdelivrHits(text: string, url: string): Extracted<JsdelivrHits>;
+
+### ./measures#extractRegistryDist
+export declare function extractRegistryDist(text: string, url: string): Extracted<RegistryDist>;
+
+### ./measures#extractRegistryDocument
+export declare function extractRegistryDocument(text: string, url: string): Extracted<RegistryDocument>;
+
+### ./measures#extractRegistryReleases
+export declare function extractRegistryReleases(text: string, url: string): Extracted<RegistryRelease>;
+
+### ./measures#extractRegistryVersion
+export declare function extractRegistryVersion(text: string, url: string): Extracted<RegistryVersion>;
+
+### ./measures#isPlaceholderVersion
+export declare function isPlaceholderVersion(version: string): boolean;
+
+### ./measures#jsdelivrHitsRequest
+export declare function jsdelivrHitsRequest(name: string, period?: JsdelivrPeriod): MeasureRequest;
+
+### ./measures#measure
 export declare function measure<Row>(fetch: MeasureFetch, request: MeasureRequest, extract: Extractor<Row>): Promise<Extracted<Row>>;
 
-### dist/module.d.ts#npmModule
-export declare const npmModule: ProcedureModule;
+### ./measures#registryDocumentRequest
+export declare function registryDocumentRequest(name: string): MeasureRequest;
 
-### dist/module.d.ts#registerNpmProcedures
-export declare const registerNpmProcedures: PackageDefinition["register"];
+### ./measures#registryReleasesRequest
+export declare function registryReleasesRequest(name: string): MeasureRequest;
 
-### dist/procedures/npm/deprecate.d.ts#npmDeprecate
-export declare function npmDeprecate(input: NpmDeprecateInput, ctx: ProcedureContext): Promise<NpmDeprecateOutput>;
+### ./measures#registryVersionRequest
+export declare function registryVersionRequest(name: string, tag?: string): MeasureRequest;
 
-### dist/procedures/npm/distTags/add.d.ts#npmDistTagsAdd
-export declare function npmDistTagsAdd(input: NpmDistTagsAddInput, ctx: ProcedureContext): Promise<NpmDistTagsAddOutput>;
+### ./measures#releasedLatest
+export declare function releasedLatest(distTags: unknown): string | null;
 
-### dist/procedures/npm/distTags/list.d.ts#npmDistTagsList
-export declare function npmDistTagsList(input: NpmDistTagsListInput, ctx: ProcedureContext): Promise<NpmDistTagsListOutput>;
-
-### dist/procedures/npm/distTags/list.d.ts#parseDistTags
-export declare function parseDistTags(stdout: string): Record<string, string>;
-
-### dist/procedures/npm/distTags/remove.d.ts#npmDistTagsRemove
-export declare function npmDistTagsRemove(input: NpmDistTagsRemoveInput, ctx: ProcedureContext): Promise<NpmDistTagsRemoveOutput>;
-
-### dist/procedures/npm/lag.d.ts#npmLag
-export declare function npmLag(input: NpmLagInput): NpmLagOutput;
-
-### dist/procedures/npm/pack.d.ts#npmPack
-export declare function npmPack(input: NpmPackInput, ctx: ProcedureContext): Promise<NpmPackOutput>;
-
-### dist/procedures/npm/shared.d.ts#resolveNpm
-export declare function resolveNpm(): {
-    command: string;
-    prefix: string[];
-};
-
-### dist/procedures/npm/view.d.ts#npmView
-export declare function npmView(input: NpmViewInput, ctx: ProcedureContext): Promise<NpmViewOutput>;
-
-### dist/procedures/npm/whoami.d.ts#npmWhoami
-export declare function npmWhoami(input: NpmWhoamiInput, ctx: ProcedureContext): Promise<NpmWhoamiOutput>;
-
-### dist/types.d.ts#NpmCommandOutput
-export interface NpmCommandOutput extends CliToolOutput {
-}
-
-### dist/types.d.ts#NpmCommandOutputSchema
-export declare const NpmCommandOutputSchema: z.ZodType<NpmCommandOutput>;
-
-### dist/types.d.ts#NpmDeprecateInput
-export type NpmDeprecateInput = z.infer<typeof NpmDeprecateInputSchema>;
-
-### dist/types.d.ts#NpmDeprecateInputSchema
-export declare const NpmDeprecateInputSchema: z.ZodObject<{
-    package: z.ZodString;
-    message: z.ZodString;
-    confirm: z.ZodLiteral<true>;
-    otp: z.ZodOptional<z.ZodString>;
-    registry: z.ZodOptional<z.ZodString>;
-    cwd: z.ZodOptional<z.ZodString>;
-    timeout: z.ZodOptional<z.ZodNumber>;
-}>;
-
-### dist/types.d.ts#NpmDeprecateOutput
-export type NpmDeprecateOutput = NpmCommandOutput;
-
-### dist/types.d.ts#NpmDeprecateOutputSchema
-export declare const NpmDeprecateOutputSchema: z.ZodType<NpmDeprecateOutput>;
-
-### dist/types.d.ts#NpmDistTagsAddInput
-export type NpmDistTagsAddInput = z.infer<typeof NpmDistTagsAddInputSchema>;
-
-### dist/types.d.ts#NpmDistTagsAddInputSchema
-export declare const NpmDistTagsAddInputSchema: z.ZodObject<{
-    package: z.ZodString;
-    version: z.ZodString;
-    tag: z.ZodString;
-    confirm: z.ZodLiteral<true>;
-    otp: z.ZodOptional<z.ZodString>;
-    registry: z.ZodOptional<z.ZodString>;
-    cwd: z.ZodOptional<z.ZodString>;
-    timeout: z.ZodOptional<z.ZodNumber>;
-}>;
-
-### dist/types.d.ts#NpmDistTagsAddOutput
-export type NpmDistTagsAddOutput = NpmCommandOutput;
-
-### dist/types.d.ts#NpmDistTagsAddOutputSchema
-export declare const NpmDistTagsAddOutputSchema: z.ZodType<NpmDistTagsAddOutput>;
-
-### dist/types.d.ts#NpmDistTagsListInput
-export type NpmDistTagsListInput = z.infer<typeof NpmDistTagsListInputSchema>;
-
-### dist/types.d.ts#NpmDistTagsListInputSchema
-export declare const NpmDistTagsListInputSchema: z.ZodObject<{
-    package: z.ZodString;
-    registry: z.ZodOptional<z.ZodString>;
-    cwd: z.ZodOptional<z.ZodString>;
-    timeout: z.ZodOptional<z.ZodNumber>;
-}>;
-
-### dist/types.d.ts#NpmDistTagsListOutput
-export interface NpmDistTagsListOutput extends NpmCommandOutput {
-    tags?: Record<string, string> | undefined;
-}
-
-### dist/types.d.ts#NpmDistTagsListOutputSchema
-export declare const NpmDistTagsListOutputSchema: z.ZodType<NpmDistTagsListOutput>;
-
-### dist/types.d.ts#NpmDistTagsRemoveInput
-export type NpmDistTagsRemoveInput = z.infer<typeof NpmDistTagsRemoveInputSchema>;
-
-### dist/types.d.ts#NpmDistTagsRemoveInputSchema
-export declare const NpmDistTagsRemoveInputSchema: z.ZodObject<{
-    package: z.ZodString;
-    tag: z.ZodString;
-    confirm: z.ZodLiteral<true>;
-    otp: z.ZodOptional<z.ZodString>;
-    registry: z.ZodOptional<z.ZodString>;
-    cwd: z.ZodOptional<z.ZodString>;
-    timeout: z.ZodOptional<z.ZodNumber>;
-}>;
-
-### dist/types.d.ts#NpmDistTagsRemoveOutput
-export type NpmDistTagsRemoveOutput = NpmCommandOutput;
-
-### dist/types.d.ts#NpmDistTagsRemoveOutputSchema
-export declare const NpmDistTagsRemoveOutputSchema: z.ZodType<NpmDistTagsRemoveOutput>;
-
-### dist/types.d.ts#NpmJsonOutput
-export interface NpmJsonOutput extends NpmCommandOutput {
-    data?: unknown;
-}
-
-### dist/types.d.ts#NpmJsonOutputSchema
-export declare const NpmJsonOutputSchema: z.ZodType<NpmJsonOutput>;
-
-### dist/types.d.ts#NpmLagInput
-export type NpmLagInput = z.infer<typeof NpmLagInputSchema>;
-
-### dist/types.d.ts#NpmLagInputSchema
-export declare const NpmLagInputSchema: z.ZodObject<{
-    repo: z.ZodString;
-    lock: z.ZodUnknown;
-    facts: z.ZodRecord<z.ZodString, z.ZodType<NpmFacts, NpmFacts>>;
-}>;
-
-### dist/types.d.ts#NpmLagOutput
-export type NpmLagOutput = RepoLag;
-
-### dist/types.d.ts#NpmLagOutputSchema
-export declare const NpmLagOutputSchema: z.ZodType<NpmLagOutput>;
-
-### dist/types.d.ts#NpmPackInput
-export type NpmPackInput = z.infer<typeof NpmPackInputSchema>;
-
-### dist/types.d.ts#NpmPackInputSchema
-export declare const NpmPackInputSchema: z.ZodObject<{
-    dryRun: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
-    destination: z.ZodOptional<z.ZodString>;
-    cwd: z.ZodOptional<z.ZodString>;
-    timeout: z.ZodOptional<z.ZodNumber>;
-}>;
-
-### dist/types.d.ts#NpmPackOutput
-export type NpmPackOutput = NpmJsonOutput;
-
-### dist/types.d.ts#NpmPackOutputSchema
-export declare const NpmPackOutputSchema: z.ZodType<NpmPackOutput>;
-
-### dist/types.d.ts#NpmViewInput
-export type NpmViewInput = z.infer<typeof NpmViewInputSchema>;
-
-### dist/types.d.ts#NpmViewInputSchema
-export declare const NpmViewInputSchema: z.ZodObject<{
-    package: z.ZodString;
-    fields: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    registry: z.ZodOptional<z.ZodString>;
-    cwd: z.ZodOptional<z.ZodString>;
-    timeout: z.ZodOptional<z.ZodNumber>;
-}>;
-
-### dist/types.d.ts#NpmViewOutput
-export type NpmViewOutput = NpmJsonOutput;
-
-### dist/types.d.ts#NpmViewOutputSchema
-export declare const NpmViewOutputSchema: z.ZodType<NpmViewOutput>;
-
-### dist/types.d.ts#NpmWhoamiInput
-export type NpmWhoamiInput = z.infer<typeof NpmWhoamiInputSchema>;
-
-### dist/types.d.ts#NpmWhoamiInputSchema
-export declare const NpmWhoamiInputSchema: z.ZodObject<{
-    registry: z.ZodOptional<z.ZodString>;
-    cwd: z.ZodOptional<z.ZodString>;
-    timeout: z.ZodOptional<z.ZodNumber>;
-}>;
-
-### dist/types.d.ts#NpmWhoamiOutput
-export interface NpmWhoamiOutput extends NpmCommandOutput {
-    username?: string | undefined;
-}
-
-### dist/types.d.ts#NpmWhoamiOutputSchema
-export declare const NpmWhoamiOutputSchema: z.ZodType<NpmWhoamiOutput>;
+### ./measures#tarballIntegrity
+export declare function tarballIntegrity(dist: Pick<RegistryDist, "integrity" | "shasum">): string | null;

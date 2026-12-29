@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-collectionsTestingManifest: dist/manifest.d.ts#manifest
-collectionsTestingModule: dist/module.d.ts#collectionsTestingModule
-registerCollectionsTestingProcedures: dist/module.d.ts#registerCollectionsTestingProcedures
+collectionsTestingManifest: .:collectionsTestingManifest#manifest
+collectionsTestingModule: .#collectionsTestingModule
+registerCollectionsTestingProcedures: .#registerCollectionsTestingProcedures
 
 ## ./module (dist/module.d.ts): names
 
-collectionsTestingManifest: dist/manifest.d.ts#manifest
-collectionsTestingModule: dist/module.d.ts#collectionsTestingModule
-default: dist/module.d.ts#collectionsTestingModule
-registerCollectionsTestingProcedures: dist/module.d.ts#registerCollectionsTestingProcedures
+collectionsTestingManifest: .:collectionsTestingManifest#manifest
+collectionsTestingModule: .#collectionsTestingModule
+default: .#collectionsTestingModule
+registerCollectionsTestingProcedures: .#registerCollectionsTestingProcedures
 
 ## ./register (dist/register.d.ts): names
 
-collectionsTestingManifest: dist/manifest.d.ts#manifest
-collectionsTestingModule: dist/module.d.ts#collectionsTestingModule
-registerCollectionsTestingProcedures: dist/module.d.ts#registerCollectionsTestingProcedures
+collectionsTestingManifest: .:collectionsTestingManifest#manifest
+collectionsTestingModule: .#collectionsTestingModule
+registerCollectionsTestingProcedures: .#registerCollectionsTestingProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#collectionsTestingModule
+### .#collectionsTestingModule
 export declare const collectionsTestingModule: ProcedureModule;
 
-### dist/module.d.ts#registerCollectionsTestingProcedures
+### .#registerCollectionsTestingProcedures
 export declare function registerCollectionsTestingProcedures(registry?: ProcedureRegistry): void;
+
+### .:collectionsTestingManifest#manifest
+export declare const manifest: ExportsManifest;

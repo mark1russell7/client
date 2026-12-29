@@ -6,48 +6,48 @@
 
 ## . (dist/index.d.ts): names
 
-coevalLayersManifest: dist/manifests/layers.d.ts#manifest
-coevalManifest: dist/manifest.d.ts#manifest
-coevalModule: dist/module.d.ts#coevalModule
-coevalQueryManifest: dist/manifests/query.d.ts#manifest
-coevalVersionsManifest: dist/manifests/versions.d.ts#manifest
-registerCoevalProcedures: dist/module.d.ts#registerCoevalProcedures
+coevalLayersManifest: .:coevalLayersManifest#manifest
+coevalManifest: .:coevalManifest#manifest
+coevalModule: .#coevalModule
+coevalQueryManifest: .:coevalQueryManifest#manifest
+coevalVersionsManifest: .:coevalVersionsManifest#manifest
+registerCoevalProcedures: .#registerCoevalProcedures
 
 ## ./module (dist/module.d.ts): names
 
-coevalLayersManifest: dist/manifests/layers.d.ts#manifest
-coevalManifest: dist/manifest.d.ts#manifest
-coevalModule: dist/module.d.ts#coevalModule
-coevalQueryManifest: dist/manifests/query.d.ts#manifest
-coevalVersionsManifest: dist/manifests/versions.d.ts#manifest
-default: dist/module.d.ts#coevalModule
-registerCoevalProcedures: dist/module.d.ts#registerCoevalProcedures
+coevalLayersManifest: .:coevalLayersManifest#manifest
+coevalManifest: .:coevalManifest#manifest
+coevalModule: .#coevalModule
+coevalQueryManifest: .:coevalQueryManifest#manifest
+coevalVersionsManifest: .:coevalVersionsManifest#manifest
+default: .#coevalModule
+registerCoevalProcedures: .#registerCoevalProcedures
 
 ## ./register (dist/register.d.ts): names
 
-coevalLayersManifest: dist/manifests/layers.d.ts#manifest
-coevalManifest: dist/manifest.d.ts#manifest
-coevalModule: dist/module.d.ts#coevalModule
-coevalQueryManifest: dist/manifests/query.d.ts#manifest
-coevalVersionsManifest: dist/manifests/versions.d.ts#manifest
-registerCoevalProcedures: dist/module.d.ts#registerCoevalProcedures
+coevalLayersManifest: .:coevalLayersManifest#manifest
+coevalManifest: .:coevalManifest#manifest
+coevalModule: .#coevalModule
+coevalQueryManifest: .:coevalQueryManifest#manifest
+coevalVersionsManifest: .:coevalVersionsManifest#manifest
+registerCoevalProcedures: .#registerCoevalProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/layers.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/query.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/versions.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#coevalModule
+### .#coevalModule
 export declare const coevalModule: ProcedureModule;
 
-### dist/module.d.ts#registerCoevalProcedures
+### .#registerCoevalProcedures
 export declare function registerCoevalProcedures(registry?: ProcedureRegistry): void;
+
+### .:coevalLayersManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:coevalManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:coevalQueryManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:coevalVersionsManifest#manifest
+export declare const manifest: ExportsManifest;
