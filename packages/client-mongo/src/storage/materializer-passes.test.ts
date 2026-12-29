@@ -135,6 +135,21 @@ describe("a view that becomes slow", () => {
   });
 });
 
+describe("the end of the intake", () => {
+  it("starts no view of a pass that waits for a slow place, and the stop waits only for the views that run", async () => {
+    // 20 views become slow: 16 of them get the slow places, and 4 wait
+    const views = await fakeViews({ views: new Map(names(20, "s").map((partition) => [partition, ["v"]])), runMs: () => 5_000 });
+    views.change(...names(20, "s"));
+    await views.clock.advance(DEBOUNCE_MS + SLOW_RUN_MS + 1);
+    expect(views.runs.filter((run) => !run.stopped)).toHaveLength(16);
+    views.materializer.stopIntake();
+    await views.clock.advance(5_000);
+    expect(views.materializer.inFlight()).toBe(0);
+    expect(views.runs).toHaveLength(36);
+    await views.end();
+  });
+});
+
 describe("the views after a changed view", () => {
   it.each([
     [true, ["first", "second"]],
@@ -224,6 +239,27 @@ describe("the telemetry of a pass", () => {
     await views.end();
     expect(views.runs).toHaveLength(2);
     expect(await delays()).toEqual([expect.objectContaining({ count: 1, sum: expect.closeTo(1.24, 6) as number })]);
+  });
+
+  it("keeps the time of a change that gave way when another change of the partition starts a pass before the retry", async () => {
+    let held = true;
+    const views = await fakeViews({ views: new Map([["a", ["v0", "v1"]]]), sources: { v1: ["others"] }, runMs: () => 20, outcome: (_partition, view) => {
+      if (held && view === "v0") throw new PassSuperseded("a pass of another process holds the view");
+      return true;
+    } });
+    views.change("a");
+    await settle(views);
+    held = false;
+    // A pass of the other view only: 0.12 s
+    views.materializer["schedule"]("a", "others");
+    await settle(views);
+    await views.clock.advance(1_000);
+    await settle(views);
+    await views.end();
+    const point = (await capture.metricPoints()).find((each) => each.name === CHANGE_DELAY)!.value as { count: number; min: number; max: number };
+    expect(point.count).toBe(2);
+    expect(point.min).toBeCloseTo(0.12, 6);
+    expect(point.max).toBeCloseTo(1.24, 6);
   });
 
   it("counts the runs that the limit of a normal place stopped, with no partition in the attributes", async () => {

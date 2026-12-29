@@ -10,6 +10,8 @@ The passes of `ViewMaterializer` share a fixed count of places. A partition with
 - This text of the README stays true: "A pass computes only the views whose sources changed, in the order of their dependencies." The runs of one partition also stay one at a time.
 - **Migration:** a host changes no code and no option. A host must not read the end of a pass of one partition as the end of a pass of another one. The known callers are one application, and it does not do that. This count has only the code that the author of the change can read.
 - A pass can give way because another process holds the view. Then the histogram gets the delay of the change one time, at the end of the pass that writes it.
+- After `stopIntake()`, a pass that waits for a place starts no view, and a pass that runs ends after its current view. The next start runs each view.
+- The attribute `error.type` of a failed view has the class of the cause, for example `MongoServerError`.
 - A view whose document changes while its pass runs is not run in its old form after the change.
 - Each pass has a span `mongo.views.pass`. The histograms `procedures.mongo.views.pass.wait` and `procedures.mongo.views.change.delay` give the wait for a place and the time from a change to the end of its pass.
 - `@opentelemetry/api` is now a dependency. Before, it was a dependency of the tests only.

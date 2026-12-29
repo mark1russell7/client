@@ -73,6 +73,8 @@ describe("the limit of a run on a normal place", () => {
     const failure = await run.groups(leftMs).catch((caught: unknown) => caught);
     expect(failure).not.toBeInstanceOf(RunStopped);
     expect(String(failure)).toContain("the pipeline: ");
+    // The telemetry reads the class of the cause, so a failure of the server is not only an error of the view
+    expect((failure as Error).cause).toBe(error);
   });
 
   it("starts no pipeline when no time is left", async () => {

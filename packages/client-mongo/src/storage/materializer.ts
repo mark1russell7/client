@@ -281,7 +281,9 @@ export function viewFilter(view: MaterializedView, options: { partitionField?: s
 }
 
 /** An error of the result of a view (the pipeline, the size, a row): a pass in groups gives it too. */
-class ViewRunError extends Error {}
+class ViewRunError extends Error {
+  override name = "ViewRunError";
+}
 
 /** The limit of the place of a pass stopped the run. It is no error of the view: the pass runs the view again on a slow place. */
 export class RunStopped extends ViewRunError {
@@ -711,7 +713,10 @@ export class ViewMaterializer {
     this.log("info", "Started", { views: count }, `started: ${count} view(s)`);
   }
 
-  /** This method stops the passes of new changes: a change starts no pass, and a waiting pass does not start. */
+  /**
+   * This method stops the passes of new changes: a change starts no pass, and a waiting pass does not start. A pass that runs ends after its
+   * current view. The next start runs each view, so no change is lost.
+   */
   stopIntake(): void {
     this.intake = false;
     for (const cancel of this.timers.values()) cancel();
@@ -1196,16 +1201,14 @@ export class ViewMaterializer {
     this.retries.add(cancel);
   }
 
-  /** This method marks a collection as changed, and starts the pass of the partition after the burst. */
-  private schedule(partition: string, collection: string): void {
+  /** This method marks a collection as changed since a time, and starts the pass of the partition after the burst. */
+  private schedule(partition: string, collection: string, since: number = this.clock.now()): void {
     if (this.stopped || !this.intake) return;
     let dirty = this.dirty.get(partition);
-    if (!dirty) {
-      this.dirty.set(partition, (dirty = new Set()));
-      // A pass that gave way keeps the time of its first change, because that change is not in the view yet
-      if (!this.dirtySince.has(partition)) this.dirtySince.set(partition, this.clock.now());
-    }
+    if (!dirty) this.dirty.set(partition, (dirty = new Set()));
     dirty.add(collection);
+    // The retry of a view that gave way brings an older change into a pass that can wait already
+    this.dirtySince.set(partition, Math.min(since, this.dirtySince.get(partition) ?? since));
     this.lastChange.set(partition, this.clock.now());
     if (!this.timers.has(partition)) this.waitForPass(partition, this.debounceMs);
   }
@@ -1288,7 +1291,7 @@ export class ViewMaterializer {
           await this.watchSources(running);
           // A change of the view document during the wait replaced this view: the rebalance of the new one runs it
           if (!this.isCurrent(running)) continue;
-          await this.runAndWriteStatus(view, partition);
+          await this.runAndWriteStatus(view, partition, this.clock.now());
         }
       }
     });
@@ -1315,32 +1318,33 @@ export class ViewMaterializer {
     for (const view of this.order(partition).sorted) {
       if (!isDue(view)) continue;
       const limitMs = await next();
+      if (!this.intake) return;
       // The view can go away or change during the wait for a place: then its own rebalance runs it
       if (!isDue(view)) continue;
-      let result = await this.runAndWriteStatus(view, partition, limitMs);
+      let result = await this.runAndWriteStatus(view, partition, since, limitMs);
       if (result.stopped) {
         observed.stopped();
         if (result.changed) dirty.add(view.targetCollection);
         // The partition is slow now, so the pass gives its normal place back. The second run has no limit of a place
         await next();
+        if (!this.intake) return;
         if (!isDue(view)) continue;
-        result = await this.runAndWriteStatus(view, partition);
+        result = await this.runAndWriteStatus(view, partition, since);
       }
       failure ??= result.failed;
       gaveWay ||= result.gaveWay === true;
       // A view whose result changed makes its target dirty: the views after it run in this pass
       if (result.changed) dirty.add(view.targetCollection);
     }
-    // The change is not in a view that gave way: a later pass of the partition ends it, and measures its delay from the same time
-    if (gaveWay) this.dirtySince.set(partition, since);
-    else observed.ended(this.clock.now() - since, failure);
+    // The change is not in a view that gave way: the pass of its retry measures the delay from the same time
+    if (!gaveWay) observed.ended(this.clock.now() - since, failure);
   }
 
   /**
    * This method runs a view, and writes its status. A failed view does not make its target dirty, and it gives the class of its failure.
-   * A run that `limitMs` stopped writes no status, because the view runs again.
+   * A run that `limitMs` stopped writes no status, because the view runs again. A run that gives way comes back later, with the time `since` of its change.
    */
-  private async runAndWriteStatus(view: MaterializedView, partition: string, limitMs?: number): Promise<{ changed: boolean; failed?: string; stopped?: boolean; gaveWay?: boolean }> {
+  private async runAndWriteStatus(view: MaterializedView, partition: string, since: number, limitMs?: number): Promise<{ changed: boolean; failed?: string; stopped?: boolean; gaveWay?: boolean }> {
     try {
       const changed = await this.timed(view, partition, limitMs);
       await this.writeStatus(view, partition, { state: "ok", at: Date.now() });
@@ -1350,13 +1354,14 @@ export class ViewMaterializer {
       if (error instanceof PassSuperseded) {
         // Not an error of the view: another process builds it now. A pass comes back after `rewatch`
         this.log("info", "The pass gave way: the view runs again later", { view: view._id, partition, reason: error.message }, `${view._id}: ${error.message}: the view runs again later`);
-        this.later(() => this.schedule(partition, view.collections[0]!));
+        this.later(() => this.schedule(partition, view.collections[0]!, since));
         return { changed: false, gaveWay: true };
       }
       const message = String((error as Error)?.message ?? error);
       this.log("error", "The view failed", { view: view._id, partition, error }, `${view._id}: ${message}`);
       await this.writeStatus(view, partition, { state: "errored", lastError: message, at: Date.now() });
-      return { changed: false, failed: errorTypeOf(error) };
+      // The class of the cause: the pipeline gives the class of the driver, and a limit of the package gives `ViewRunError`
+      return { changed: false, failed: errorTypeOf(error instanceof ViewRunError ? (error.cause ?? error) : error) };
     }
   }
 
@@ -1445,7 +1450,7 @@ export class ViewMaterializer {
     try {
       entry = this.storageTargetFor(view.targetCollection);
     } catch (error) {
-      throw new ViewRunError(`the storage target ${view.targetCollection}: ${String((error as Error)?.message ?? error)}`);
+      throw new ViewRunError(`the storage target ${view.targetCollection}: ${String((error as Error)?.message ?? error)}`, { cause: error });
     }
     if (!entry) return undefined;
     let writer: StorageWriteTarget;
@@ -1454,7 +1459,7 @@ export class ViewMaterializer {
       storagePartition = entry.storagePartitionOf(partition);
       writer = storageWriteTarget(storagePartition === undefined ? entry.storage : entry.storage.forPartition(storagePartition));
     } catch (error) {
-      throw new ViewRunError(`the partition of the storage ${view.targetCollection}: ${String((error as Error)?.message ?? error)}`);
+      throw new ViewRunError(`the partition of the storage ${view.targetCollection}: ${String((error as Error)?.message ?? error)}`, { cause: error });
     }
     // One view writes a partition of a storage target: its run makes a tombstone of each other document of it
     const claim = JSON.stringify([view.targetCollection, storagePartition ?? null]);
@@ -1528,7 +1533,7 @@ export class ViewMaterializer {
     try {
       pipeline = this.scoped(view.pipeline, partition, view, generations);
     } catch (error) {
-      throw new ViewRunError(`the guard: ${String((error as Error)?.message ?? error)}`);
+      throw new ViewRunError(`the guard: ${String((error as Error)?.message ?? error)}`, { cause: error });
     }
     // The time that is left for the run on its place. A shorter `maxTime` of the host is a limit of the view, and it stays an error
     const left = until === undefined ? Number.POSITIVE_INFINITY : Math.ceil(until - this.clock.now());
@@ -1545,7 +1550,7 @@ export class ViewMaterializer {
           row = await cursor.next();
         } catch (error) {
           if (left < this.maxTimeMS && isTimeLimit(error)) throw new RunStopped();
-          throw new ViewRunError(`the pipeline: ${String((error as Error)?.message ?? error)}`);
+          throw new ViewRunError(`the pipeline: ${String((error as Error)?.message ?? error)}`, { cause: error });
         }
         if (row === null) break;
         // After the write of a group, with more rows to come: the time of the writes is not in the time of the pipeline on the server
@@ -1599,7 +1604,7 @@ export class ViewMaterializer {
     try {
       _id = this.storageRowIdOf(rowId);
     } catch (error) {
-      throw new ViewRunError(`the id of a row of a target in a stored form: ${String((error as Error)?.message ?? error)}`);
+      throw new ViewRunError(`the id of a row of a target in a stored form: ${String((error as Error)?.message ?? error)}`, { cause: error });
     }
     if (typeof _id !== "string") throw new ViewRunError(`storageRowIdOf must give a text, not ${typeof _id}`);
     const field = this.partitionField;
@@ -1615,7 +1620,7 @@ export class ViewMaterializer {
     try {
       doc = storage.writer.encode(_id, { _id, ...content }, 0, 0);
     } catch (error) {
-      throw new ViewRunError(`the row ${JSON.stringify(_id)}: ${String((error as Error)?.message ?? error)}`);
+      throw new ViewRunError(`the row ${JSON.stringify(_id)}: ${String((error as Error)?.message ?? error)}`, { cause: error });
     }
     // A view that reads the target finds the row by the partition field, also in an item stored as JSON text
     if (doc[field] === undefined) doc[field] = partition;
