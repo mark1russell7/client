@@ -2,7 +2,8 @@ import { nameProgram, readsOfProgram, readsOfQuery, type QueryCatalog } from "@m
 import { pointerText } from "@mark1russell7/optional/schema";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { programReads, queryReads, unreadParts } from "./reads.js";
+import { programReads, queryReads } from "../../test/old-reads.js";
+import { unreadParts } from "./reads.js";
 
 /** This function gives each read as one text: its collection, its id and its path. */
 const words = (reads: Iterable<{ kind: string; id: string; path: readonly (string | number)[] }>): string[] => Array.from(reads, ({ kind, id, path }) => `${kind} ${id} ${path.join("/")}`);

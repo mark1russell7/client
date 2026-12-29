@@ -2,21 +2,20 @@
  * The contract between the stored form of a query in coeval and the reader of saved queries of the datastore.
  *
  * - The procedures `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` wrap the functions of coeval.
- * - `queryReads` and the check C9 read the stored query of a view. They must find each id that coeval writes, and only ids.
+ * - `readsOfQuery` and the check C9 read the stored query of a view. They must find each id that coeval writes, and only ids.
  * - A saved query goes to ids and back with no change. After a rename of a table, a column and a link, it gives the same rows.
- * - `programReads` and the check C9 read the stored program of a formula. They must find exactly the places that coeval writes.
+ * - `readsOfProgram` and the check C9 read the stored program of a formula. They must find exactly the places that coeval writes.
  *
  * A change of the stored form in coeval, or of the reader here, makes one of these tests fail.
  */
 
-import { nameProgram } from "@mark1russell7/coeval/query";
+import { nameProgram, readsOfProgram, readsOfQuery, type QueryRead } from "@mark1russell7/coeval/query";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, describeRegistry, invokePath, outputValue } from "@procedures/client";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { schemaDocuments, WORKSPACE } from "../test/schema-documents.js";
 import { checkCatalog, readersOf, schemaAlgebra, type Catalog, type SchemaChange } from "./catalog/index.js";
-import { programReads, queryReads, type ReadKind } from "./catalog/reads.js";
 import { openDatastore, type Datastore, type DatastoreRow, type StoreRead } from "./contract/index.js";
 import { memoryAdapter } from "./memory/index.js";
 import { createDatastoreModule, datastoreModule } from "./module.js";
@@ -131,15 +130,15 @@ async function rowsOf(garden: Awaited<ReturnType<typeof openGarden>>, query: obj
 }
 
 /** The collection of each record of a catalog, by its id. */
-function kindsOf(catalog: Catalog): Map<string, ReadKind> {
-  return new Map((["tables", "columns", "links"] as const).flatMap((kind) => catalog[kind].map(({ id }): [string, ReadKind] => [id, kind])));
+function kindsOf(catalog: Catalog): Map<string, QueryRead["kind"]> {
+  return new Map((["tables", "columns", "links"] as const).flatMap((kind) => catalog[kind].map(({ id }): [string, QueryRead["kind"]] => [id, kind])));
 }
 
 /**
  * This function gives each id of a record that a document holds, with no knowledge of the form: a text that is an id, or that
  * ends with a dot and an id, as a value or as a key.
  */
-function idsIn(document: unknown, kinds: ReadonlyMap<string, ReadKind>): Set<string> {
+function idsIn(document: unknown, kinds: ReadonlyMap<string, QueryRead["kind"]>): Set<string> {
   const found = new Set<string>();
   const look = (text: string): void => {
     for (const id of kinds.keys()) if (text === id || text.endsWith(`.${id}`)) found.add(id);
@@ -206,7 +205,7 @@ describe("the contract of the stored form of coeval and the reader of the datast
     const garden = await openGarden();
     const stored = queryOf(await garden.call("bind", { store: "garden", query }));
     const kinds = kindsOf(CONTRACT_CATALOG);
-    const reads = [...queryReads(stored)];
+    const reads = [...readsOfQuery(stored)];
     for (const { kind, id } of reads) expect([id, kinds.get(id)]).toEqual([id, kind]);
     expect(new Set(reads.map(({ id }) => id))).toEqual(idsIn(stored, kinds));
     // The stored form holds no name of a table, a column or a link of the catalog where the reader looks for an id.
@@ -218,7 +217,7 @@ describe("the contract of the stored form of coeval and the reader of the datast
     const stored = queryOf(await garden.call("bind", { store: "garden", query }));
     expect(await garden.store.change([{ op: "add-view", id: "tbl-view000000", name: "saved", title: "Saved", query: stored }])).toMatchObject({ ok: true });
     expect(checkCatalog(garden.store.catalog).problems).toEqual([]);
-    const reads = new Set([...queryReads(stored)].map(({ id }) => id));
+    const reads = new Set([...readsOfQuery(stored)].map(({ id }) => id));
     expect(reads.size).toBeGreaterThan(0);
     for (const id of reads) expect(readersOf(garden.store.catalog, [id]).map(({ id: reader }) => reader)).toContain("tbl-view000000");
   });
@@ -296,7 +295,7 @@ describe("the contract of the stored program of a formula of coeval and the read
           if (program === undefined) continue;
           const named = nameProgram(program, table, catalog);
           expect(named).toMatchObject({ ok: true });
-          const own = Array.from(programReads(program), ({ path }) => path.join("/"));
+          const own = Array.from(readsOfProgram(program), ({ path }) => path.join("/"));
           reads += own.length;
           expect(changedPaths(program, (named as { program: unknown }).program).sort()).toEqual(own.sort());
         }

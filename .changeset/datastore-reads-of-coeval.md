@@ -10,3 +10,5 @@ The package uses `@mark1russell7/coeval` 0.43. A view reads its complete query, 
 - The core does not read fewer rows for a query with an inner query. The inner query can need the rows that the outer filter drops.
 - A formula of each depth has an answer. Before, a formula with thousands of levels stopped with a `RangeError`.
 - The function `decide` of coeval 0.43 takes the head as `{ version, doc }`, and a proposal has a `base`. The README shows the new form.
+- The entries `./catalog` and `./define` use `readsOfQuery` and `readsOfProgram` of coeval, and the package has no second reader. The cost is 170 bytes on `./catalog` and 110 bytes on `./define`, minified.
+- The SQL text of `$in` is an `IN`, and the SQL text of a comparison has no `COALESCE`. Below a `$not` or a `$nor`, the text stays as it was. The rows are the same, and a store can find them in an index.

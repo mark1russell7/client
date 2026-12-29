@@ -5,6 +5,7 @@
 
 import { compileSqlite, type QueryField } from "@mark1russell7/coeval/query";
 import * as filters from "@procedures/client/query";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { CORPUS, CORPUS_ROWS, corpusResults } from "../../test/query-corpus.js";
 import { onePool, secondAdapter, secondDialect } from "../../test/second-dialect.js";
@@ -45,6 +46,8 @@ function firstText({ query, tables }: StorePlan): { readonly text: string; reado
 }
 
 describe("the SQL text of a query", () => {
+  // Since coeval 0.43, a `$in` is an `IN` and a comparison has no `COALESCE`, but not below a `$not` or a `$nor`.
+  // Both texts give the same rows. The new text is the right one, because SQLite finds its rows in one step of an index.
   it("is the text of the first compiler in the dialect of SQLite", async () => {
     const plans = await plansOf();
     expect(Object.keys(plans)).toHaveLength(Object.keys(CORPUS).length);
@@ -52,6 +55,21 @@ describe("the SQL text of a query", () => {
       const { text, parameters } = compileSql(SQLITE_DIALECT, plan);
       expect({ text, parameters }, name).toEqual(firstText(plan));
     }
+  });
+
+  it("finds the rows of $in and of a comparison in an index, in the dialect of SQLite", async () => {
+    const [plan] = Object.values(await plansOf());
+    const id = "people._id";
+    const db = new DatabaseSync(":memory:");
+    const { collection, columns } = plan!.tables["people"]!;
+    db.exec(`CREATE TABLE ${tableName(SQLITE_DIALECT, collection)} (${[`"${ID_COLUMN}" TEXT PRIMARY KEY`, ...Object.values(columns).map(({ stored }) => `"${stored}"`)].join(", ")})`);
+    const stepsOf = (condition: object): unknown[] => {
+      const { text, parameters } = compileSql(SQLITE_DIALECT, { ...plan!, query: { format: "query/1", from: { table: "people" }, where: { [id]: condition }, select: [{ column: id, as: "id" }] } });
+      return db.prepare(`EXPLAIN QUERY PLAN ${text}`).all(...(parameters as string[])).map(({ detail }) => detail);
+    };
+    expect(stepsOf({ $in: ["p1", "p3"] })).toEqual([expect.stringMatching(/^SEARCH t0 .*\(_id=\?\)$/)]);
+    expect(stepsOf({ $gt: "p1" })).toEqual([expect.stringMatching(/^SEARCH t0 .*\(_id>\?\)$/)]);
+    db.close();
   });
 
   it("is not there for a query with a part that only the core does", async () => {
