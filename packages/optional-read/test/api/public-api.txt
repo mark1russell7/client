@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-optionalReadManifest: dist/manifest.d.ts#manifest
-optionalReadModule: dist/module.d.ts#optionalReadModule
-registerOptionalReadProcedures: dist/module.d.ts#registerOptionalReadProcedures
+optionalReadManifest: .:optionalReadManifest#manifest
+optionalReadModule: .#optionalReadModule
+registerOptionalReadProcedures: .#registerOptionalReadProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#optionalReadModule
-optionalReadManifest: dist/manifest.d.ts#manifest
-optionalReadModule: dist/module.d.ts#optionalReadModule
-registerOptionalReadProcedures: dist/module.d.ts#registerOptionalReadProcedures
+default: .#optionalReadModule
+optionalReadManifest: .:optionalReadManifest#manifest
+optionalReadModule: .#optionalReadModule
+registerOptionalReadProcedures: .#registerOptionalReadProcedures
 
 ## ./register (dist/register.d.ts): names
 
-optionalReadManifest: dist/manifest.d.ts#manifest
-optionalReadModule: dist/module.d.ts#optionalReadModule
-registerOptionalReadProcedures: dist/module.d.ts#registerOptionalReadProcedures
+optionalReadManifest: .:optionalReadManifest#manifest
+optionalReadModule: .#optionalReadModule
+registerOptionalReadProcedures: .#registerOptionalReadProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#optionalReadModule
+### .#optionalReadModule
 export declare const optionalReadModule: ProcedureModule;
 
-### dist/module.d.ts#registerOptionalReadProcedures
+### .#registerOptionalReadProcedures
 export declare function registerOptionalReadProcedures(registry?: ProcedureRegistry): void;
+
+### .:optionalReadManifest#manifest
+export declare const manifest: ExportsManifest;

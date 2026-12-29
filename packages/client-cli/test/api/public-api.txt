@@ -6,43 +6,34 @@
 
 ## . (dist/index.d.ts): names
 
-type CliRunInput: dist/types.d.ts#CliRunInput
-CliRunInputSchema: dist/types.d.ts#CliRunInputSchema
-type CliRunOutput: dist/types.d.ts#CliRunOutput
-cliRun: dist/procedures/cli/run.d.ts#cliRun
-registerCliProcedures: dist/module.d.ts#registerCliProcedures
+type CliRunInput: .#CliRunInput
+CliRunInputSchema: .#CliRunInputSchema
+type CliRunOutput: .#CliRunOutput
+cliRun: .#cliRun
+registerCliProcedures: .#registerCliProcedures
 
 ## ./module (dist/module.d.ts): names
 
-cliModule: dist/module.d.ts#cliModule
-default: dist/module.d.ts#cliModule
-registerCliProcedures: dist/module.d.ts#registerCliProcedures
+cliModule: ./module#cliModule
+default: ./module#cliModule
+registerCliProcedures: .#registerCliProcedures
 
 ## ./register (dist/register.d.ts): names
 
-cliModule: dist/module.d.ts#cliModule
-registerCliProcedures: dist/module.d.ts#registerCliProcedures
+cliModule: ./module#cliModule
+registerCliProcedures: .#registerCliProcedures
 
 ## ./register.js (dist/register.d.ts): names
 
-cliModule: dist/module.d.ts#cliModule
-registerCliProcedures: dist/module.d.ts#registerCliProcedures
+cliModule: ./module#cliModule
+registerCliProcedures: .#registerCliProcedures
 
 ## Declarations
 
-### dist/module.d.ts#cliModule
-export declare const cliModule: ProcedureModule;
-
-### dist/module.d.ts#registerCliProcedures
-export declare const registerCliProcedures: PackageDefinition["register"];
-
-### dist/procedures/cli/run.d.ts#cliRun
-export declare function cliRun(input: CliRunInput, ctx: ProcedureContext): Promise<CliRunOutput>;
-
-### dist/types.d.ts#CliRunInput
+### .#CliRunInput
 export type CliRunInput = z.infer<typeof CliRunInputSchema>;
 
-### dist/types.d.ts#CliRunInputSchema
+### .#CliRunInputSchema
 export declare const CliRunInputSchema: z.ZodObject<{
     path: z.ZodArray<z.ZodString>;
     args: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
@@ -51,6 +42,15 @@ export declare const CliRunInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#CliRunOutput
+### .#CliRunOutput
 export interface CliRunOutput extends CliToolOutput {
 }
+
+### .#cliRun
+export declare function cliRun(input: CliRunInput, ctx: ProcedureContext): Promise<CliRunOutput>;
+
+### .#registerCliProcedures
+export declare const registerCliProcedures: PackageDefinition["register"];
+
+### ./module#cliModule
+export declare const cliModule: ProcedureModule;

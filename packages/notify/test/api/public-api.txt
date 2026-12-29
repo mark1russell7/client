@@ -6,672 +6,579 @@
 
 ## . (dist/index.d.ts): names
 
-EMAIL_BUILDER_HEADERS: dist/email.d.ts#EMAIL_BUILDER_HEADERS
-EMAIL_MAX_RECIPIENTS: dist/email.d.ts#EMAIL_MAX_RECIPIENTS
-EMAIL_TIMEOUT_MS: dist/email.d.ts#EMAIL_TIMEOUT_MS
-EmailAddress: dist/email.d.ts#EmailAddress
-EmailEnvelope: dist/email.d.ts#EmailEnvelope
-EmailFailure: dist/email.d.ts#EmailFailure
-EmailFailureKind: dist/email.d.ts#EmailFailureKind
-EmailMessage: dist/email.d.ts#EmailMessage
-EmailRaw: dist/email.d.ts#EmailRaw
-EmailRawOptions: dist/email.d.ts#EmailRawOptions
-EmailSent: dist/email.d.ts#EmailSent
-EmailTransport: dist/email.d.ts#EmailTransport
-EmailTransportReply: dist/email.d.ts#EmailTransportReply
-FetchPost: dist/notify.d.ts#FetchPost
-NOTIFY_TOKEN_ENV: dist/procedures.d.ts#NOTIFY_TOKEN_ENV
-NTFY_URL: dist/notify.d.ts#NTFY_URL
-Notification: dist/notify.d.ts#Notification
-PUSHOVER_API: dist/pushover.d.ts#PUSHOVER_API
-PUSHOVER_ENV: dist/pushover-procedures.d.ts#PUSHOVER_ENV
-PUSHOVER_EXPIRE_MAX_MS: dist/pushover.d.ts#PUSHOVER_EXPIRE_MAX_MS
-PUSHOVER_KEY: dist/pushover.d.ts#PUSHOVER_KEY
-PUSHOVER_LIMITS: dist/pushover.d.ts#PUSHOVER_LIMITS
-PUSHOVER_MIN_WAIT_MS: dist/pushover.d.ts#PUSHOVER_MIN_WAIT_MS
-PUSHOVER_RETRY_MIN_MS: dist/pushover.d.ts#PUSHOVER_RETRY_MIN_MS
-PushoverCallback: dist/pushover.d.ts#PushoverCallback
-PushoverCancelled: dist/pushover.d.ts#PushoverCancelled
-PushoverEmergency: dist/pushover.d.ts#PushoverEmergency
-PushoverFailure: dist/pushover.d.ts#PushoverFailure
-PushoverFailureKind: dist/pushover.d.ts#PushoverFailureKind
-PushoverFetch: dist/pushover.d.ts#PushoverFetch
-PushoverLimits: dist/pushover.d.ts#PushoverLimits
-PushoverLimitsRead: dist/pushover.d.ts#PushoverLimitsRead
-PushoverMessage: dist/pushover.d.ts#PushoverMessage
-PushoverPriority: dist/pushover.d.ts#PushoverPriority
-PushoverReceipt: dist/pushover.d.ts#PushoverReceipt
-PushoverRequest: dist/pushover.d.ts#PushoverRequest
-PushoverResponse: dist/pushover.d.ts#PushoverResponse
-PushoverSent: dist/pushover.d.ts#PushoverSent
-PushoverValidated: dist/pushover.d.ts#PushoverValidated
-SMTP_PASSWORD_ENV: dist/email-procedures.d.ts#SMTP_PASSWORD_ENV
-SmtpClientFactory: dist/email-smtp.d.ts#SmtpClientFactory
-SmtpClientLike: dist/email-smtp.d.ts#SmtpClientLike
-SmtpConnection: dist/email-smtp.d.ts#SmtpConnection
-TWILIO_ACCOUNT_SID: dist/twilio-common.d.ts#TWILIO_ACCOUNT_SID
-TWILIO_API: dist/twilio.d.ts#TWILIO_API
-TWILIO_HELP_KEYWORDS: dist/twilio.d.ts#TWILIO_HELP_KEYWORDS
-TWILIO_LIMITS: dist/twilio.d.ts#TWILIO_LIMITS
-TWILIO_MIN_WAIT_MS: dist/twilio-common.d.ts#TWILIO_MIN_WAIT_MS
-TWILIO_OPT_IN_KEYWORDS: dist/twilio.d.ts#TWILIO_OPT_IN_KEYWORDS
-TWILIO_OPT_OUT_KEYWORDS: dist/twilio.d.ts#TWILIO_OPT_OUT_KEYWORDS
-TWILIO_RING_MAX_MS: dist/twilio.d.ts#TWILIO_RING_MAX_MS
-TWILIO_SERVERLESS_API: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_API
-TWILIO_SERVERLESS_BUILD_POLL: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_BUILD_POLL
-TWILIO_SERVERLESS_LIMITS: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_LIMITS
-TWILIO_SERVERLESS_ORDER_KEY: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_ORDER_KEY
-TWILIO_SERVERLESS_UPLOAD_API: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_UPLOAD_API
-TWILIO_SERVERLESS_VERSION_KEY: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_VERSION_KEY
-TWILIO_SYNC_API: dist/twilio-sync.d.ts#TWILIO_SYNC_API
-TWILIO_SYNC_PAGE_SIZE: dist/twilio-sync.d.ts#TWILIO_SYNC_PAGE_SIZE
-TWILIO_SYNC_SERVICE_SID: dist/twilio-sync.d.ts#TWILIO_SYNC_SERVICE_SID
-TWILIO_VALIDITY_MAX_MS: dist/twilio.d.ts#TWILIO_VALIDITY_MAX_MS
-TwilioBalanceRead: dist/twilio.d.ts#TwilioBalanceRead
-TwilioCall: dist/twilio.d.ts#TwilioCall
-TwilioCallRead: dist/twilio.d.ts#TwilioCallRead
-TwilioCallState: dist/twilio.d.ts#TwilioCallState
-type TwilioCredentials: dist/twilio-common.d.ts#TwilioCredentials
-type TwilioFailure: dist/twilio-common.d.ts#TwilioFailure
-type TwilioFailureKind: dist/twilio-common.d.ts#TwilioFailureKind
-TwilioFetch: dist/twilio.d.ts#TwilioFetch
-TwilioGather: dist/twilio.d.ts#TwilioGather
-TwilioKeyword: dist/twilio.d.ts#TwilioKeyword
-TwilioMessage: dist/twilio.d.ts#TwilioMessage
-TwilioMessagePage: dist/twilio.d.ts#TwilioMessagePage
-TwilioMessageQuery: dist/twilio.d.ts#TwilioMessageQuery
-type TwilioRequest: dist/twilio-common.d.ts#TwilioRequest
-type TwilioResponse: dist/twilio-common.d.ts#TwilioResponse
-TwilioServerlessBuild: dist/twilio-serverless.d.ts#TwilioServerlessBuild
-TwilioServerlessBuildInput: dist/twilio-serverless.d.ts#TwilioServerlessBuildInput
-TwilioServerlessBuildPoll: dist/twilio-serverless.d.ts#TwilioServerlessBuildPoll
-TwilioServerlessBuildStep: dist/twilio-serverless.d.ts#TwilioServerlessBuildStep
-TwilioServerlessDeployPlan: dist/twilio-serverless.d.ts#TwilioServerlessDeployPlan
-TwilioServerlessDeployPorts: dist/twilio-serverless.d.ts#TwilioServerlessDeployPorts
-TwilioServerlessDeployResult: dist/twilio-serverless.d.ts#TwilioServerlessDeployResult
-TwilioServerlessDeployStage: dist/twilio-serverless.d.ts#TwilioServerlessDeployStage
-TwilioServerlessDeployment: dist/twilio-serverless.d.ts#TwilioServerlessDeployment
-TwilioServerlessEnvironment: dist/twilio-serverless.d.ts#TwilioServerlessEnvironment
-TwilioServerlessEnvironmentInput: dist/twilio-serverless.d.ts#TwilioServerlessEnvironmentInput
-TwilioServerlessFile: dist/twilio-serverless.d.ts#TwilioServerlessFile
-TwilioServerlessPage: dist/twilio-serverless.d.ts#TwilioServerlessPage
-TwilioServerlessPageOptions: dist/twilio-serverless.d.ts#TwilioServerlessPageOptions
-TwilioServerlessRead: dist/twilio-serverless.d.ts#TwilioServerlessRead
-TwilioServerlessResource: dist/twilio-serverless.d.ts#TwilioServerlessResource
-TwilioServerlessService: dist/twilio-serverless.d.ts#TwilioServerlessService
-TwilioServerlessServiceInput: dist/twilio-serverless.d.ts#TwilioServerlessServiceInput
-TwilioServerlessVariable: dist/twilio-serverless.d.ts#TwilioServerlessVariable
-TwilioServerlessVariableInput: dist/twilio-serverless.d.ts#TwilioServerlessVariableInput
-TwilioServerlessVersion: dist/twilio-serverless.d.ts#TwilioServerlessVersion
-TwilioServerlessVisibility: dist/twilio-serverless.d.ts#TwilioServerlessVisibility
-TwilioSyncMapItem: dist/twilio-sync.d.ts#TwilioSyncMapItem
-TwilioSyncMapRead: dist/twilio-sync.d.ts#TwilioSyncMapRead
-TwilioSyncPage: dist/twilio-sync.d.ts#TwilioSyncPage
-TwilioSyncService: dist/twilio-sync.d.ts#TwilioSyncService
-TwilioText: dist/twilio.d.ts#TwilioText
-TwilioTextRead: dist/twilio.d.ts#TwilioTextRead
-TwilioTextState: dist/twilio.d.ts#TwilioTextState
-TwilioUsagePage: dist/twilio.d.ts#TwilioUsagePage
-TwilioUsageQuery: dist/twilio.d.ts#TwilioUsageQuery
-TwilioUsageRecord: dist/twilio.d.ts#TwilioUsageRecord
-TwilioVoice: dist/twilio.d.ts#TwilioVoice
-WEBHOOK_HEADERS: dist/webhook.d.ts#WEBHOOK_HEADERS
-WEBHOOK_MIN_WAIT_MS: dist/webhook.d.ts#WEBHOOK_MIN_WAIT_MS
-WEBHOOK_SECRET_BYTES: dist/webhook.d.ts#WEBHOOK_SECRET_BYTES
-WEBHOOK_SECRET_PREFIX: dist/webhook.d.ts#WEBHOOK_SECRET_PREFIX
-WEBHOOK_TIMEOUT_MS: dist/webhook.d.ts#WEBHOOK_TIMEOUT_MS
-WEBHOOK_TOLERANCE_MS: dist/webhook.d.ts#WEBHOOK_TOLERANCE_MS
-WEB_PUSH_KEY_ENV: dist/web-push-procedures.d.ts#WEB_PUSH_KEY_ENV
-WebhookCheck: dist/webhook.d.ts#WebhookCheck
-WebhookCheckReason: dist/webhook.d.ts#WebhookCheckReason
-WebhookEvent: dist/webhook.d.ts#WebhookEvent
-WebhookFailure: dist/webhook.d.ts#WebhookFailure
-WebhookFailureKind: dist/webhook.d.ts#WebhookFailureKind
-WebhookFetch: dist/webhook.d.ts#WebhookFetch
-WebhookIncoming: dist/webhook.d.ts#WebhookIncoming
-WebhookMessage: dist/webhook.d.ts#WebhookMessage
-WebhookRequest: dist/webhook.d.ts#WebhookRequest
-WebhookResponse: dist/webhook.d.ts#WebhookResponse
-WebhookSecret: dist/webhook.d.ts#WebhookSecret
-WebhookSecretResult: dist/webhook.d.ts#WebhookSecretResult
-WebhookSent: dist/webhook.d.ts#WebhookSent
-callPushover: dist/pushover.d.ts#callPushover
-callTwilio: dist/twilio.d.ts#callTwilio
-emailDate: dist/email.d.ts#emailDate
-emailFailure: dist/email.d.ts#emailFailure
-emailProblem: dist/email.d.ts#emailProblem
-emailProcedures: dist/email-procedures.d.ts#emailProcedures
-emailRaw: dist/email.d.ts#emailRaw
-emailSendProcedure: dist/email-procedures.d.ts#emailSendProcedure
-encodeHeaderText: dist/email.d.ts#encodeHeaderText
-extractPushoverCallback: dist/pushover.d.ts#extractPushoverCallback
-extractPushoverCancelled: dist/pushover.d.ts#extractPushoverCancelled
-extractPushoverLimits: dist/pushover.d.ts#extractPushoverLimits
-extractPushoverReceipt: dist/pushover.d.ts#extractPushoverReceipt
-extractPushoverSent: dist/pushover.d.ts#extractPushoverSent
-extractPushoverValidated: dist/pushover.d.ts#extractPushoverValidated
-extractTwilioBalance: dist/twilio.d.ts#extractTwilioBalance
-extractTwilioCall: dist/twilio.d.ts#extractTwilioCall
-extractTwilioMessages: dist/twilio.d.ts#extractTwilioMessages
-extractTwilioServerlessAssets: dist/twilio-serverless.d.ts#extractTwilioServerlessAssets
-extractTwilioServerlessBuild: dist/twilio-serverless.d.ts#extractTwilioServerlessBuild
-extractTwilioServerlessDeployment: dist/twilio-serverless.d.ts#extractTwilioServerlessDeployment
-extractTwilioServerlessEnvironment: dist/twilio-serverless.d.ts#extractTwilioServerlessEnvironment
-extractTwilioServerlessEnvironments: dist/twilio-serverless.d.ts#extractTwilioServerlessEnvironments
-extractTwilioServerlessFunctions: dist/twilio-serverless.d.ts#extractTwilioServerlessFunctions
-extractTwilioServerlessResource: dist/twilio-serverless.d.ts#extractTwilioServerlessResource
-extractTwilioServerlessService: dist/twilio-serverless.d.ts#extractTwilioServerlessService
-extractTwilioServerlessVariable: dist/twilio-serverless.d.ts#extractTwilioServerlessVariable
-extractTwilioServerlessVariables: dist/twilio-serverless.d.ts#extractTwilioServerlessVariables
-extractTwilioServerlessVersion: dist/twilio-serverless.d.ts#extractTwilioServerlessVersion
-extractTwilioSyncMap: dist/twilio-sync.d.ts#extractTwilioSyncMap
-extractTwilioSyncMapItems: dist/twilio-sync.d.ts#extractTwilioSyncMapItems
-extractTwilioSyncMapMade: dist/twilio-sync.d.ts#extractTwilioSyncMapMade
-extractTwilioSyncService: dist/twilio-sync.d.ts#extractTwilioSyncService
-extractTwilioSyncServices: dist/twilio-sync.d.ts#extractTwilioSyncServices
-extractTwilioText: dist/twilio.d.ts#extractTwilioText
-extractTwilioUsageRecords: dist/twilio.d.ts#extractTwilioUsageRecords
-extractWebhookSent: dist/webhook.d.ts#extractWebhookSent
-formatAddress: dist/email.d.ts#formatAddress
-headerSafe: dist/notify.d.ts#headerSafe
-notifyModule: dist/module.d.ts#notifyModule
-notifyProcedures: dist/procedures.d.ts#notifyProcedures
-notifySendProcedure: dist/procedures.d.ts#notifySendProcedure
-parseWebhookSecret: dist/webhook.d.ts#parseWebhookSecret
-pushoverCancelByTagRequest: dist/pushover.d.ts#pushoverCancelByTagRequest
-pushoverCancelProcedure: dist/pushover-procedures.d.ts#pushoverCancelProcedure
-pushoverCancelRequest: dist/pushover.d.ts#pushoverCancelRequest
-pushoverLimitsProcedure: dist/pushover-procedures.d.ts#pushoverLimitsProcedure
-pushoverLimitsRequest: dist/pushover.d.ts#pushoverLimitsRequest
-pushoverProcedures: dist/pushover-procedures.d.ts#pushoverProcedures
-pushoverReceiptProcedure: dist/pushover-procedures.d.ts#pushoverReceiptProcedure
-pushoverReceiptRequest: dist/pushover.d.ts#pushoverReceiptRequest
-pushoverSendProcedure: dist/pushover-procedures.d.ts#pushoverSendProcedure
-pushoverSendRequest: dist/pushover.d.ts#pushoverSendRequest
-pushoverValidateProcedure: dist/pushover-procedures.d.ts#pushoverValidateProcedure
-pushoverValidateRequest: dist/pushover.d.ts#pushoverValidateRequest
-registerNotifyProcedures: dist/module.d.ts#registerNotifyProcedures
-sendEmail: dist/email.d.ts#sendEmail
-sendNotification: dist/notify.d.ts#sendNotification
-sendWebhook: dist/webhook.d.ts#sendWebhook
-setSmtpClientFactory: dist/email-procedures.d.ts#setSmtpClientFactory
-signWebhook: dist/webhook.d.ts#signWebhook
-smtpTransport: dist/email-smtp.d.ts#smtpTransport
-twilioBalanceRequest: dist/twilio.d.ts#twilioBalanceRequest
-twilioCallRequest: dist/twilio.d.ts#twilioCallRequest
-twilioCallState: dist/twilio.d.ts#twilioCallState
-twilioCallStatusRequest: dist/twilio.d.ts#twilioCallStatusRequest
-twilioEndCallRequest: dist/twilio.d.ts#twilioEndCallRequest
-twilioGatherTwiml: dist/twilio.d.ts#twilioGatherTwiml
-twilioMessageListRequest: dist/twilio.d.ts#twilioMessageListRequest
-twilioNextPageRequest: dist/twilio.d.ts#twilioNextPageRequest
-twilioOptOutKeyword: dist/twilio.d.ts#twilioOptOutKeyword
-twilioSayTwiml: dist/twilio.d.ts#twilioSayTwiml
-twilioServerlessAssetListRequest: dist/twilio-serverless.d.ts#twilioServerlessAssetListRequest
-twilioServerlessAssetRequest: dist/twilio-serverless.d.ts#twilioServerlessAssetRequest
-twilioServerlessAssetVersionRequest: dist/twilio-serverless.d.ts#twilioServerlessAssetVersionRequest
-twilioServerlessBuildRequest: dist/twilio-serverless.d.ts#twilioServerlessBuildRequest
-twilioServerlessBuildStatusRequest: dist/twilio-serverless.d.ts#twilioServerlessBuildStatusRequest
-twilioServerlessBuildStep: dist/twilio-serverless.d.ts#twilioServerlessBuildStep
-twilioServerlessDeploy: dist/twilio-serverless.d.ts#twilioServerlessDeploy
-twilioServerlessDeploymentRequest: dist/twilio-serverless.d.ts#twilioServerlessDeploymentRequest
-twilioServerlessEnvironmentListRequest: dist/twilio-serverless.d.ts#twilioServerlessEnvironmentListRequest
-twilioServerlessEnvironmentRequest: dist/twilio-serverless.d.ts#twilioServerlessEnvironmentRequest
-twilioServerlessFunctionListRequest: dist/twilio-serverless.d.ts#twilioServerlessFunctionListRequest
-twilioServerlessFunctionRequest: dist/twilio-serverless.d.ts#twilioServerlessFunctionRequest
-twilioServerlessFunctionVersionRequest: dist/twilio-serverless.d.ts#twilioServerlessFunctionVersionRequest
-twilioServerlessNextPageRequest: dist/twilio-serverless.d.ts#twilioServerlessNextPageRequest
-twilioServerlessServiceFetchRequest: dist/twilio-serverless.d.ts#twilioServerlessServiceFetchRequest
-twilioServerlessServiceRequest: dist/twilio-serverless.d.ts#twilioServerlessServiceRequest
-twilioServerlessVariableListRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableListRequest
-twilioServerlessVariableRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableRequest
-twilioServerlessVariableUpdateRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableUpdateRequest
-twilioSyncMapFetchRequest: dist/twilio-sync.d.ts#twilioSyncMapFetchRequest
-twilioSyncMapItemListRequest: dist/twilio-sync.d.ts#twilioSyncMapItemListRequest
-twilioSyncMapRequest: dist/twilio-sync.d.ts#twilioSyncMapRequest
-twilioSyncNextPageRequest: dist/twilio-sync.d.ts#twilioSyncNextPageRequest
-twilioSyncServiceListRequest: dist/twilio-sync.d.ts#twilioSyncServiceListRequest
-twilioSyncServiceRequest: dist/twilio-sync.d.ts#twilioSyncServiceRequest
-twilioTextRequest: dist/twilio.d.ts#twilioTextRequest
-twilioTextState: dist/twilio.d.ts#twilioTextState
-twilioTextStatusRequest: dist/twilio.d.ts#twilioTextStatusRequest
-twilioUsageRecordsRequest: dist/twilio.d.ts#twilioUsageRecordsRequest
-verifyWebhook: dist/webhook.d.ts#verifyWebhook
-webPushProcedures: dist/web-push-procedures.d.ts#webPushProcedures
-webPushSendProcedure: dist/web-push-procedures.d.ts#webPushSendProcedure
-webhookBody: dist/webhook.d.ts#webhookBody
-webhookRequest: dist/webhook.d.ts#webhookRequest
-webhookSecretText: dist/webhook.d.ts#webhookSecretText
+EMAIL_BUILDER_HEADERS: .#EMAIL_BUILDER_HEADERS
+EMAIL_MAX_RECIPIENTS: .#EMAIL_MAX_RECIPIENTS
+EMAIL_TIMEOUT_MS: .#EMAIL_TIMEOUT_MS
+EmailAddress: .#EmailAddress
+EmailEnvelope: .#EmailEnvelope
+EmailFailure: .#EmailFailure
+EmailFailureKind: .#EmailFailureKind
+EmailMessage: .#EmailMessage
+EmailRaw: .#EmailRaw
+EmailRawOptions: .#EmailRawOptions
+EmailSent: .#EmailSent
+EmailTransport: .#EmailTransport
+EmailTransportReply: .#EmailTransportReply
+FetchPost: .#FetchPost
+NOTIFY_TOKEN_ENV: .#NOTIFY_TOKEN_ENV
+NTFY_URL: .#NTFY_URL
+Notification: .#Notification
+PUSHOVER_API: .#PUSHOVER_API
+PUSHOVER_ENV: .#PUSHOVER_ENV
+PUSHOVER_EXPIRE_MAX_MS: .#PUSHOVER_EXPIRE_MAX_MS
+PUSHOVER_KEY: .#PUSHOVER_KEY
+PUSHOVER_LIMITS: .#PUSHOVER_LIMITS
+PUSHOVER_MIN_WAIT_MS: .#PUSHOVER_MIN_WAIT_MS
+PUSHOVER_RETRY_MIN_MS: .#PUSHOVER_RETRY_MIN_MS
+PushoverCallback: .#PushoverCallback
+PushoverCancelled: .#PushoverCancelled
+PushoverEmergency: .#PushoverEmergency
+PushoverFailure: .#PushoverFailure
+PushoverFailureKind: .#PushoverFailureKind
+PushoverFetch: .#PushoverFetch
+PushoverLimits: .#PushoverLimits
+PushoverLimitsRead: .#PushoverLimitsRead
+PushoverMessage: .#PushoverMessage
+PushoverPriority: .#PushoverPriority
+PushoverReceipt: .#PushoverReceipt
+PushoverRequest: .#PushoverRequest
+PushoverResponse: .#PushoverResponse
+PushoverSent: .#PushoverSent
+PushoverValidated: .#PushoverValidated
+SMTP_PASSWORD_ENV: .#SMTP_PASSWORD_ENV
+SmtpClientFactory: .#SmtpClientFactory
+SmtpClientLike: .#SmtpClientLike
+SmtpConnection: .#SmtpConnection
+TWILIO_ACCOUNT_SID: .#TWILIO_ACCOUNT_SID
+TWILIO_API: .#TWILIO_API
+TWILIO_HELP_KEYWORDS: .#TWILIO_HELP_KEYWORDS
+TWILIO_LIMITS: .#TWILIO_LIMITS
+TWILIO_MIN_WAIT_MS: .#TWILIO_MIN_WAIT_MS
+TWILIO_OPT_IN_KEYWORDS: .#TWILIO_OPT_IN_KEYWORDS
+TWILIO_OPT_OUT_KEYWORDS: .#TWILIO_OPT_OUT_KEYWORDS
+TWILIO_RING_MAX_MS: .#TWILIO_RING_MAX_MS
+TWILIO_SERVERLESS_API: .#TWILIO_SERVERLESS_API
+TWILIO_SERVERLESS_BUILD_POLL: .#TWILIO_SERVERLESS_BUILD_POLL
+TWILIO_SERVERLESS_LIMITS: .#TWILIO_SERVERLESS_LIMITS
+TWILIO_SERVERLESS_ORDER_KEY: .#TWILIO_SERVERLESS_ORDER_KEY
+TWILIO_SERVERLESS_UPLOAD_API: .#TWILIO_SERVERLESS_UPLOAD_API
+TWILIO_SERVERLESS_VERSION_KEY: .#TWILIO_SERVERLESS_VERSION_KEY
+TWILIO_SYNC_API: .#TWILIO_SYNC_API
+TWILIO_SYNC_PAGE_SIZE: .#TWILIO_SYNC_PAGE_SIZE
+TWILIO_SYNC_SERVICE_SID: .#TWILIO_SYNC_SERVICE_SID
+TWILIO_VALIDITY_MAX_MS: .#TWILIO_VALIDITY_MAX_MS
+TwilioBalanceRead: .#TwilioBalanceRead
+TwilioCall: .#TwilioCall
+TwilioCallRead: .#TwilioCallRead
+TwilioCallState: .#TwilioCallState
+type TwilioCredentials: .#TwilioCredentials
+type TwilioFailure: .#TwilioFailure
+type TwilioFailureKind: .#TwilioFailureKind
+TwilioFetch: .#TwilioFetch
+TwilioGather: .#TwilioGather
+TwilioKeyword: .#TwilioKeyword
+TwilioMessage: .#TwilioMessage
+TwilioMessagePage: .#TwilioMessagePage
+TwilioMessageQuery: .#TwilioMessageQuery
+type TwilioRequest: .#TwilioRequest
+type TwilioResponse: .#TwilioResponse
+TwilioServerlessBuild: .#TwilioServerlessBuild
+TwilioServerlessBuildInput: .#TwilioServerlessBuildInput
+TwilioServerlessBuildPoll: .#TwilioServerlessBuildPoll
+TwilioServerlessBuildStep: .#TwilioServerlessBuildStep
+TwilioServerlessDeployPlan: .#TwilioServerlessDeployPlan
+TwilioServerlessDeployPorts: .#TwilioServerlessDeployPorts
+TwilioServerlessDeployResult: .#TwilioServerlessDeployResult
+TwilioServerlessDeployStage: .#TwilioServerlessDeployStage
+TwilioServerlessDeployment: .#TwilioServerlessDeployment
+TwilioServerlessEnvironment: .#TwilioServerlessEnvironment
+TwilioServerlessEnvironmentInput: .#TwilioServerlessEnvironmentInput
+TwilioServerlessFile: .#TwilioServerlessFile
+TwilioServerlessPage: .#TwilioServerlessPage
+TwilioServerlessPageOptions: .#TwilioServerlessPageOptions
+TwilioServerlessRead: .#TwilioServerlessRead
+TwilioServerlessResource: .#TwilioServerlessResource
+TwilioServerlessService: .#TwilioServerlessService
+TwilioServerlessServiceInput: .#TwilioServerlessServiceInput
+TwilioServerlessVariable: .#TwilioServerlessVariable
+TwilioServerlessVariableInput: .#TwilioServerlessVariableInput
+TwilioServerlessVersion: .#TwilioServerlessVersion
+TwilioServerlessVisibility: .#TwilioServerlessVisibility
+TwilioSyncMapItem: .#TwilioSyncMapItem
+TwilioSyncMapRead: .#TwilioSyncMapRead
+TwilioSyncPage: .#TwilioSyncPage
+TwilioSyncService: .#TwilioSyncService
+TwilioText: .#TwilioText
+TwilioTextRead: .#TwilioTextRead
+TwilioTextState: .#TwilioTextState
+TwilioUsagePage: .#TwilioUsagePage
+TwilioUsageQuery: .#TwilioUsageQuery
+TwilioUsageRecord: .#TwilioUsageRecord
+TwilioVoice: .#TwilioVoice
+WEBHOOK_HEADERS: .#WEBHOOK_HEADERS
+WEBHOOK_MIN_WAIT_MS: .#WEBHOOK_MIN_WAIT_MS
+WEBHOOK_SECRET_BYTES: .#WEBHOOK_SECRET_BYTES
+WEBHOOK_SECRET_PREFIX: .#WEBHOOK_SECRET_PREFIX
+WEBHOOK_TIMEOUT_MS: .#WEBHOOK_TIMEOUT_MS
+WEBHOOK_TOLERANCE_MS: .#WEBHOOK_TOLERANCE_MS
+WEB_PUSH_KEY_ENV: .#WEB_PUSH_KEY_ENV
+WebhookCheck: .#WebhookCheck
+WebhookCheckReason: .#WebhookCheckReason
+WebhookEvent: .#WebhookEvent
+WebhookFailure: .#WebhookFailure
+WebhookFailureKind: .#WebhookFailureKind
+WebhookFetch: .#WebhookFetch
+WebhookIncoming: .#WebhookIncoming
+WebhookMessage: .#WebhookMessage
+WebhookRequest: .#WebhookRequest
+WebhookResponse: .#WebhookResponse
+WebhookSecret: .#WebhookSecret
+WebhookSecretResult: .#WebhookSecretResult
+WebhookSent: .#WebhookSent
+callPushover: .#callPushover
+callTwilio: .#callTwilio
+emailDate: .#emailDate
+emailFailure: .#emailFailure
+emailProblem: .#emailProblem
+emailProcedures: .#emailProcedures
+emailRaw: .#emailRaw
+emailSendProcedure: .#emailSendProcedure
+encodeHeaderText: .#encodeHeaderText
+extractPushoverCallback: .#extractPushoverCallback
+extractPushoverCancelled: .#extractPushoverCancelled
+extractPushoverLimits: .#extractPushoverLimits
+extractPushoverReceipt: .#extractPushoverReceipt
+extractPushoverSent: .#extractPushoverSent
+extractPushoverValidated: .#extractPushoverValidated
+extractTwilioBalance: .#extractTwilioBalance
+extractTwilioCall: .#extractTwilioCall
+extractTwilioMessages: .#extractTwilioMessages
+extractTwilioServerlessAssets: .#extractTwilioServerlessAssets
+extractTwilioServerlessBuild: .#extractTwilioServerlessBuild
+extractTwilioServerlessDeployment: .#extractTwilioServerlessDeployment
+extractTwilioServerlessEnvironment: .#extractTwilioServerlessEnvironment
+extractTwilioServerlessEnvironments: .#extractTwilioServerlessEnvironments
+extractTwilioServerlessFunctions: .#extractTwilioServerlessFunctions
+extractTwilioServerlessResource: .#extractTwilioServerlessResource
+extractTwilioServerlessService: .#extractTwilioServerlessService
+extractTwilioServerlessVariable: .#extractTwilioServerlessVariable
+extractTwilioServerlessVariables: .#extractTwilioServerlessVariables
+extractTwilioServerlessVersion: .#extractTwilioServerlessVersion
+extractTwilioSyncMap: .#extractTwilioSyncMap
+extractTwilioSyncMapItems: .#extractTwilioSyncMapItems
+extractTwilioSyncMapMade: .#extractTwilioSyncMapMade
+extractTwilioSyncService: .#extractTwilioSyncService
+extractTwilioSyncServices: .#extractTwilioSyncServices
+extractTwilioText: .#extractTwilioText
+extractTwilioUsageRecords: .#extractTwilioUsageRecords
+extractWebhookSent: .#extractWebhookSent
+formatAddress: .#formatAddress
+headerSafe: .#headerSafe
+notifyModule: .#notifyModule
+notifyProcedures: .#notifyProcedures
+notifySendProcedure: .#notifySendProcedure
+parseWebhookSecret: .#parseWebhookSecret
+pushoverCancelByTagRequest: .#pushoverCancelByTagRequest
+pushoverCancelProcedure: .#pushoverCancelProcedure
+pushoverCancelRequest: .#pushoverCancelRequest
+pushoverLimitsProcedure: .#pushoverLimitsProcedure
+pushoverLimitsRequest: .#pushoverLimitsRequest
+pushoverProcedures: .#pushoverProcedures
+pushoverReceiptProcedure: .#pushoverReceiptProcedure
+pushoverReceiptRequest: .#pushoverReceiptRequest
+pushoverSendProcedure: .#pushoverSendProcedure
+pushoverSendRequest: .#pushoverSendRequest
+pushoverValidateProcedure: .#pushoverValidateProcedure
+pushoverValidateRequest: .#pushoverValidateRequest
+registerNotifyProcedures: .#registerNotifyProcedures
+sendEmail: .#sendEmail
+sendNotification: .#sendNotification
+sendWebhook: .#sendWebhook
+setSmtpClientFactory: .#setSmtpClientFactory
+signWebhook: .#signWebhook
+smtpTransport: .#smtpTransport
+twilioBalanceRequest: .#twilioBalanceRequest
+twilioCallRequest: .#twilioCallRequest
+twilioCallState: .#twilioCallState
+twilioCallStatusRequest: .#twilioCallStatusRequest
+twilioEndCallRequest: .#twilioEndCallRequest
+twilioGatherTwiml: .#twilioGatherTwiml
+twilioMessageListRequest: .#twilioMessageListRequest
+twilioNextPageRequest: .#twilioNextPageRequest
+twilioOptOutKeyword: .#twilioOptOutKeyword
+twilioSayTwiml: .#twilioSayTwiml
+twilioServerlessAssetListRequest: .#twilioServerlessAssetListRequest
+twilioServerlessAssetRequest: .#twilioServerlessAssetRequest
+twilioServerlessAssetVersionRequest: .#twilioServerlessAssetVersionRequest
+twilioServerlessBuildRequest: .#twilioServerlessBuildRequest
+twilioServerlessBuildStatusRequest: .#twilioServerlessBuildStatusRequest
+twilioServerlessBuildStep: .#twilioServerlessBuildStep
+twilioServerlessDeploy: .#twilioServerlessDeploy
+twilioServerlessDeploymentRequest: .#twilioServerlessDeploymentRequest
+twilioServerlessEnvironmentListRequest: .#twilioServerlessEnvironmentListRequest
+twilioServerlessEnvironmentRequest: .#twilioServerlessEnvironmentRequest
+twilioServerlessFunctionListRequest: .#twilioServerlessFunctionListRequest
+twilioServerlessFunctionRequest: .#twilioServerlessFunctionRequest
+twilioServerlessFunctionVersionRequest: .#twilioServerlessFunctionVersionRequest
+twilioServerlessNextPageRequest: .#twilioServerlessNextPageRequest
+twilioServerlessServiceFetchRequest: .#twilioServerlessServiceFetchRequest
+twilioServerlessServiceRequest: .#twilioServerlessServiceRequest
+twilioServerlessVariableListRequest: .#twilioServerlessVariableListRequest
+twilioServerlessVariableRequest: .#twilioServerlessVariableRequest
+twilioServerlessVariableUpdateRequest: .#twilioServerlessVariableUpdateRequest
+twilioSyncMapFetchRequest: .#twilioSyncMapFetchRequest
+twilioSyncMapItemListRequest: .#twilioSyncMapItemListRequest
+twilioSyncMapRequest: .#twilioSyncMapRequest
+twilioSyncNextPageRequest: .#twilioSyncNextPageRequest
+twilioSyncServiceListRequest: .#twilioSyncServiceListRequest
+twilioSyncServiceRequest: .#twilioSyncServiceRequest
+twilioTextRequest: .#twilioTextRequest
+twilioTextState: .#twilioTextState
+twilioTextStatusRequest: .#twilioTextStatusRequest
+twilioUsageRecordsRequest: .#twilioUsageRecordsRequest
+verifyWebhook: .#verifyWebhook
+webPushProcedures: .#webPushProcedures
+webPushSendProcedure: .#webPushSendProcedure
+webhookBody: .#webhookBody
+webhookRequest: .#webhookRequest
+webhookSecretText: .#webhookSecretText
 
 ## ./pushover (dist/pushover.d.ts): names
 
-PUSHOVER_API: dist/pushover.d.ts#PUSHOVER_API
-PUSHOVER_EXPIRE_MAX_MS: dist/pushover.d.ts#PUSHOVER_EXPIRE_MAX_MS
-PUSHOVER_KEY: dist/pushover.d.ts#PUSHOVER_KEY
-PUSHOVER_LIMITS: dist/pushover.d.ts#PUSHOVER_LIMITS
-PUSHOVER_MIN_WAIT_MS: dist/pushover.d.ts#PUSHOVER_MIN_WAIT_MS
-PUSHOVER_RETRY_MIN_MS: dist/pushover.d.ts#PUSHOVER_RETRY_MIN_MS
-PushoverCallback: dist/pushover.d.ts#PushoverCallback
-PushoverCancelled: dist/pushover.d.ts#PushoverCancelled
-PushoverEmergency: dist/pushover.d.ts#PushoverEmergency
-PushoverFailure: dist/pushover.d.ts#PushoverFailure
-PushoverFailureKind: dist/pushover.d.ts#PushoverFailureKind
-PushoverFetch: dist/pushover.d.ts#PushoverFetch
-PushoverLimits: dist/pushover.d.ts#PushoverLimits
-PushoverLimitsRead: dist/pushover.d.ts#PushoverLimitsRead
-PushoverMessage: dist/pushover.d.ts#PushoverMessage
-PushoverPriority: dist/pushover.d.ts#PushoverPriority
-PushoverReceipt: dist/pushover.d.ts#PushoverReceipt
-PushoverRequest: dist/pushover.d.ts#PushoverRequest
-PushoverResponse: dist/pushover.d.ts#PushoverResponse
-PushoverSent: dist/pushover.d.ts#PushoverSent
-PushoverValidated: dist/pushover.d.ts#PushoverValidated
-callPushover: dist/pushover.d.ts#callPushover
-extractPushoverCallback: dist/pushover.d.ts#extractPushoverCallback
-extractPushoverCancelled: dist/pushover.d.ts#extractPushoverCancelled
-extractPushoverLimits: dist/pushover.d.ts#extractPushoverLimits
-extractPushoverReceipt: dist/pushover.d.ts#extractPushoverReceipt
-extractPushoverSent: dist/pushover.d.ts#extractPushoverSent
-extractPushoverValidated: dist/pushover.d.ts#extractPushoverValidated
-pushoverCancelByTagRequest: dist/pushover.d.ts#pushoverCancelByTagRequest
-pushoverCancelRequest: dist/pushover.d.ts#pushoverCancelRequest
-pushoverLimitsRequest: dist/pushover.d.ts#pushoverLimitsRequest
-pushoverReceiptRequest: dist/pushover.d.ts#pushoverReceiptRequest
-pushoverSendRequest: dist/pushover.d.ts#pushoverSendRequest
-pushoverValidateRequest: dist/pushover.d.ts#pushoverValidateRequest
+PUSHOVER_API: .#PUSHOVER_API
+PUSHOVER_EXPIRE_MAX_MS: .#PUSHOVER_EXPIRE_MAX_MS
+PUSHOVER_KEY: .#PUSHOVER_KEY
+PUSHOVER_LIMITS: .#PUSHOVER_LIMITS
+PUSHOVER_MIN_WAIT_MS: .#PUSHOVER_MIN_WAIT_MS
+PUSHOVER_RETRY_MIN_MS: .#PUSHOVER_RETRY_MIN_MS
+PushoverCallback: .#PushoverCallback
+PushoverCancelled: .#PushoverCancelled
+PushoverEmergency: .#PushoverEmergency
+PushoverFailure: .#PushoverFailure
+PushoverFailureKind: .#PushoverFailureKind
+PushoverFetch: .#PushoverFetch
+PushoverLimits: .#PushoverLimits
+PushoverLimitsRead: .#PushoverLimitsRead
+PushoverMessage: .#PushoverMessage
+PushoverPriority: .#PushoverPriority
+PushoverReceipt: .#PushoverReceipt
+PushoverRequest: .#PushoverRequest
+PushoverResponse: .#PushoverResponse
+PushoverSent: .#PushoverSent
+PushoverValidated: .#PushoverValidated
+callPushover: .#callPushover
+extractPushoverCallback: .#extractPushoverCallback
+extractPushoverCancelled: .#extractPushoverCancelled
+extractPushoverLimits: .#extractPushoverLimits
+extractPushoverReceipt: .#extractPushoverReceipt
+extractPushoverSent: .#extractPushoverSent
+extractPushoverValidated: .#extractPushoverValidated
+pushoverCancelByTagRequest: .#pushoverCancelByTagRequest
+pushoverCancelRequest: .#pushoverCancelRequest
+pushoverLimitsRequest: .#pushoverLimitsRequest
+pushoverReceiptRequest: .#pushoverReceiptRequest
+pushoverSendRequest: .#pushoverSendRequest
+pushoverValidateRequest: .#pushoverValidateRequest
 
 ## ./twilio (dist/twilio.d.ts): names
 
-TWILIO_ACCOUNT_SID: dist/twilio-common.d.ts#TWILIO_ACCOUNT_SID
-TWILIO_API: dist/twilio.d.ts#TWILIO_API
-TWILIO_HELP_KEYWORDS: dist/twilio.d.ts#TWILIO_HELP_KEYWORDS
-TWILIO_LIMITS: dist/twilio.d.ts#TWILIO_LIMITS
-TWILIO_MIN_WAIT_MS: dist/twilio-common.d.ts#TWILIO_MIN_WAIT_MS
-TWILIO_OPT_IN_KEYWORDS: dist/twilio.d.ts#TWILIO_OPT_IN_KEYWORDS
-TWILIO_OPT_OUT_KEYWORDS: dist/twilio.d.ts#TWILIO_OPT_OUT_KEYWORDS
-TWILIO_RING_MAX_MS: dist/twilio.d.ts#TWILIO_RING_MAX_MS
-TWILIO_VALIDITY_MAX_MS: dist/twilio.d.ts#TWILIO_VALIDITY_MAX_MS
-TwilioBalanceRead: dist/twilio.d.ts#TwilioBalanceRead
-TwilioCall: dist/twilio.d.ts#TwilioCall
-TwilioCallRead: dist/twilio.d.ts#TwilioCallRead
-TwilioCallState: dist/twilio.d.ts#TwilioCallState
-type TwilioCredentials: dist/twilio-common.d.ts#TwilioCredentials
-type TwilioFailure: dist/twilio-common.d.ts#TwilioFailure
-type TwilioFailureKind: dist/twilio-common.d.ts#TwilioFailureKind
-TwilioFetch: dist/twilio.d.ts#TwilioFetch
-TwilioGather: dist/twilio.d.ts#TwilioGather
-TwilioKeyword: dist/twilio.d.ts#TwilioKeyword
-TwilioMessage: dist/twilio.d.ts#TwilioMessage
-TwilioMessagePage: dist/twilio.d.ts#TwilioMessagePage
-TwilioMessageQuery: dist/twilio.d.ts#TwilioMessageQuery
-type TwilioRequest: dist/twilio-common.d.ts#TwilioRequest
-type TwilioResponse: dist/twilio-common.d.ts#TwilioResponse
-TwilioText: dist/twilio.d.ts#TwilioText
-TwilioTextRead: dist/twilio.d.ts#TwilioTextRead
-TwilioTextState: dist/twilio.d.ts#TwilioTextState
-TwilioUsagePage: dist/twilio.d.ts#TwilioUsagePage
-TwilioUsageQuery: dist/twilio.d.ts#TwilioUsageQuery
-TwilioUsageRecord: dist/twilio.d.ts#TwilioUsageRecord
-TwilioVoice: dist/twilio.d.ts#TwilioVoice
-callTwilio: dist/twilio.d.ts#callTwilio
-extractTwilioBalance: dist/twilio.d.ts#extractTwilioBalance
-extractTwilioCall: dist/twilio.d.ts#extractTwilioCall
-extractTwilioMessages: dist/twilio.d.ts#extractTwilioMessages
-extractTwilioText: dist/twilio.d.ts#extractTwilioText
-extractTwilioUsageRecords: dist/twilio.d.ts#extractTwilioUsageRecords
-twilioBalanceRequest: dist/twilio.d.ts#twilioBalanceRequest
-twilioCallRequest: dist/twilio.d.ts#twilioCallRequest
-twilioCallState: dist/twilio.d.ts#twilioCallState
-twilioCallStatusRequest: dist/twilio.d.ts#twilioCallStatusRequest
-twilioEndCallRequest: dist/twilio.d.ts#twilioEndCallRequest
-twilioGatherTwiml: dist/twilio.d.ts#twilioGatherTwiml
-twilioMessageListRequest: dist/twilio.d.ts#twilioMessageListRequest
-twilioNextPageRequest: dist/twilio.d.ts#twilioNextPageRequest
-twilioOptOutKeyword: dist/twilio.d.ts#twilioOptOutKeyword
-twilioSayTwiml: dist/twilio.d.ts#twilioSayTwiml
-twilioTextRequest: dist/twilio.d.ts#twilioTextRequest
-twilioTextState: dist/twilio.d.ts#twilioTextState
-twilioTextStatusRequest: dist/twilio.d.ts#twilioTextStatusRequest
-twilioUsageRecordsRequest: dist/twilio.d.ts#twilioUsageRecordsRequest
+TWILIO_ACCOUNT_SID: .#TWILIO_ACCOUNT_SID
+TWILIO_API: .#TWILIO_API
+TWILIO_HELP_KEYWORDS: .#TWILIO_HELP_KEYWORDS
+TWILIO_LIMITS: .#TWILIO_LIMITS
+TWILIO_MIN_WAIT_MS: .#TWILIO_MIN_WAIT_MS
+TWILIO_OPT_IN_KEYWORDS: .#TWILIO_OPT_IN_KEYWORDS
+TWILIO_OPT_OUT_KEYWORDS: .#TWILIO_OPT_OUT_KEYWORDS
+TWILIO_RING_MAX_MS: .#TWILIO_RING_MAX_MS
+TWILIO_VALIDITY_MAX_MS: .#TWILIO_VALIDITY_MAX_MS
+TwilioBalanceRead: .#TwilioBalanceRead
+TwilioCall: .#TwilioCall
+TwilioCallRead: .#TwilioCallRead
+TwilioCallState: .#TwilioCallState
+type TwilioCredentials: .#TwilioCredentials
+type TwilioFailure: .#TwilioFailure
+type TwilioFailureKind: .#TwilioFailureKind
+TwilioFetch: .#TwilioFetch
+TwilioGather: .#TwilioGather
+TwilioKeyword: .#TwilioKeyword
+TwilioMessage: .#TwilioMessage
+TwilioMessagePage: .#TwilioMessagePage
+TwilioMessageQuery: .#TwilioMessageQuery
+type TwilioRequest: .#TwilioRequest
+type TwilioResponse: .#TwilioResponse
+TwilioText: .#TwilioText
+TwilioTextRead: .#TwilioTextRead
+TwilioTextState: .#TwilioTextState
+TwilioUsagePage: .#TwilioUsagePage
+TwilioUsageQuery: .#TwilioUsageQuery
+TwilioUsageRecord: .#TwilioUsageRecord
+TwilioVoice: .#TwilioVoice
+callTwilio: .#callTwilio
+extractTwilioBalance: .#extractTwilioBalance
+extractTwilioCall: .#extractTwilioCall
+extractTwilioMessages: .#extractTwilioMessages
+extractTwilioText: .#extractTwilioText
+extractTwilioUsageRecords: .#extractTwilioUsageRecords
+twilioBalanceRequest: .#twilioBalanceRequest
+twilioCallRequest: .#twilioCallRequest
+twilioCallState: .#twilioCallState
+twilioCallStatusRequest: .#twilioCallStatusRequest
+twilioEndCallRequest: .#twilioEndCallRequest
+twilioGatherTwiml: .#twilioGatherTwiml
+twilioMessageListRequest: .#twilioMessageListRequest
+twilioNextPageRequest: .#twilioNextPageRequest
+twilioOptOutKeyword: .#twilioOptOutKeyword
+twilioSayTwiml: .#twilioSayTwiml
+twilioTextRequest: .#twilioTextRequest
+twilioTextState: .#twilioTextState
+twilioTextStatusRequest: .#twilioTextStatusRequest
+twilioUsageRecordsRequest: .#twilioUsageRecordsRequest
 
 ## ./twilio-serverless (dist/twilio-serverless.d.ts): names
 
-TWILIO_SERVERLESS_API: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_API
-TWILIO_SERVERLESS_BUILD_POLL: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_BUILD_POLL
-TWILIO_SERVERLESS_LIMITS: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_LIMITS
-TWILIO_SERVERLESS_ORDER_KEY: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_ORDER_KEY
-TWILIO_SERVERLESS_UPLOAD_API: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_UPLOAD_API
-TWILIO_SERVERLESS_VERSION_KEY: dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_VERSION_KEY
-TwilioServerlessBuild: dist/twilio-serverless.d.ts#TwilioServerlessBuild
-TwilioServerlessBuildInput: dist/twilio-serverless.d.ts#TwilioServerlessBuildInput
-TwilioServerlessBuildPoll: dist/twilio-serverless.d.ts#TwilioServerlessBuildPoll
-TwilioServerlessBuildStep: dist/twilio-serverless.d.ts#TwilioServerlessBuildStep
-TwilioServerlessDeployPlan: dist/twilio-serverless.d.ts#TwilioServerlessDeployPlan
-TwilioServerlessDeployPorts: dist/twilio-serverless.d.ts#TwilioServerlessDeployPorts
-TwilioServerlessDeployResult: dist/twilio-serverless.d.ts#TwilioServerlessDeployResult
-TwilioServerlessDeployStage: dist/twilio-serverless.d.ts#TwilioServerlessDeployStage
-TwilioServerlessDeployment: dist/twilio-serverless.d.ts#TwilioServerlessDeployment
-TwilioServerlessEnvironment: dist/twilio-serverless.d.ts#TwilioServerlessEnvironment
-TwilioServerlessEnvironmentInput: dist/twilio-serverless.d.ts#TwilioServerlessEnvironmentInput
-TwilioServerlessFile: dist/twilio-serverless.d.ts#TwilioServerlessFile
-TwilioServerlessPage: dist/twilio-serverless.d.ts#TwilioServerlessPage
-TwilioServerlessPageOptions: dist/twilio-serverless.d.ts#TwilioServerlessPageOptions
-TwilioServerlessRead: dist/twilio-serverless.d.ts#TwilioServerlessRead
-TwilioServerlessResource: dist/twilio-serverless.d.ts#TwilioServerlessResource
-TwilioServerlessService: dist/twilio-serverless.d.ts#TwilioServerlessService
-TwilioServerlessServiceInput: dist/twilio-serverless.d.ts#TwilioServerlessServiceInput
-TwilioServerlessVariable: dist/twilio-serverless.d.ts#TwilioServerlessVariable
-TwilioServerlessVariableInput: dist/twilio-serverless.d.ts#TwilioServerlessVariableInput
-TwilioServerlessVersion: dist/twilio-serverless.d.ts#TwilioServerlessVersion
-TwilioServerlessVisibility: dist/twilio-serverless.d.ts#TwilioServerlessVisibility
-extractTwilioServerlessAssets: dist/twilio-serverless.d.ts#extractTwilioServerlessAssets
-extractTwilioServerlessBuild: dist/twilio-serverless.d.ts#extractTwilioServerlessBuild
-extractTwilioServerlessDeployment: dist/twilio-serverless.d.ts#extractTwilioServerlessDeployment
-extractTwilioServerlessEnvironment: dist/twilio-serverless.d.ts#extractTwilioServerlessEnvironment
-extractTwilioServerlessEnvironments: dist/twilio-serverless.d.ts#extractTwilioServerlessEnvironments
-extractTwilioServerlessFunctions: dist/twilio-serverless.d.ts#extractTwilioServerlessFunctions
-extractTwilioServerlessResource: dist/twilio-serverless.d.ts#extractTwilioServerlessResource
-extractTwilioServerlessService: dist/twilio-serverless.d.ts#extractTwilioServerlessService
-extractTwilioServerlessVariable: dist/twilio-serverless.d.ts#extractTwilioServerlessVariable
-extractTwilioServerlessVariables: dist/twilio-serverless.d.ts#extractTwilioServerlessVariables
-extractTwilioServerlessVersion: dist/twilio-serverless.d.ts#extractTwilioServerlessVersion
-twilioServerlessAssetListRequest: dist/twilio-serverless.d.ts#twilioServerlessAssetListRequest
-twilioServerlessAssetRequest: dist/twilio-serverless.d.ts#twilioServerlessAssetRequest
-twilioServerlessAssetVersionRequest: dist/twilio-serverless.d.ts#twilioServerlessAssetVersionRequest
-twilioServerlessBuildRequest: dist/twilio-serverless.d.ts#twilioServerlessBuildRequest
-twilioServerlessBuildStatusRequest: dist/twilio-serverless.d.ts#twilioServerlessBuildStatusRequest
-twilioServerlessBuildStep: dist/twilio-serverless.d.ts#twilioServerlessBuildStep
-twilioServerlessDeploy: dist/twilio-serverless.d.ts#twilioServerlessDeploy
-twilioServerlessDeploymentRequest: dist/twilio-serverless.d.ts#twilioServerlessDeploymentRequest
-twilioServerlessEnvironmentListRequest: dist/twilio-serverless.d.ts#twilioServerlessEnvironmentListRequest
-twilioServerlessEnvironmentRequest: dist/twilio-serverless.d.ts#twilioServerlessEnvironmentRequest
-twilioServerlessFunctionListRequest: dist/twilio-serverless.d.ts#twilioServerlessFunctionListRequest
-twilioServerlessFunctionRequest: dist/twilio-serverless.d.ts#twilioServerlessFunctionRequest
-twilioServerlessFunctionVersionRequest: dist/twilio-serverless.d.ts#twilioServerlessFunctionVersionRequest
-twilioServerlessNextPageRequest: dist/twilio-serverless.d.ts#twilioServerlessNextPageRequest
-twilioServerlessServiceFetchRequest: dist/twilio-serverless.d.ts#twilioServerlessServiceFetchRequest
-twilioServerlessServiceRequest: dist/twilio-serverless.d.ts#twilioServerlessServiceRequest
-twilioServerlessVariableListRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableListRequest
-twilioServerlessVariableRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableRequest
-twilioServerlessVariableUpdateRequest: dist/twilio-serverless.d.ts#twilioServerlessVariableUpdateRequest
+TWILIO_SERVERLESS_API: .#TWILIO_SERVERLESS_API
+TWILIO_SERVERLESS_BUILD_POLL: .#TWILIO_SERVERLESS_BUILD_POLL
+TWILIO_SERVERLESS_LIMITS: .#TWILIO_SERVERLESS_LIMITS
+TWILIO_SERVERLESS_ORDER_KEY: .#TWILIO_SERVERLESS_ORDER_KEY
+TWILIO_SERVERLESS_UPLOAD_API: .#TWILIO_SERVERLESS_UPLOAD_API
+TWILIO_SERVERLESS_VERSION_KEY: .#TWILIO_SERVERLESS_VERSION_KEY
+TwilioServerlessBuild: .#TwilioServerlessBuild
+TwilioServerlessBuildInput: .#TwilioServerlessBuildInput
+TwilioServerlessBuildPoll: .#TwilioServerlessBuildPoll
+TwilioServerlessBuildStep: .#TwilioServerlessBuildStep
+TwilioServerlessDeployPlan: .#TwilioServerlessDeployPlan
+TwilioServerlessDeployPorts: .#TwilioServerlessDeployPorts
+TwilioServerlessDeployResult: .#TwilioServerlessDeployResult
+TwilioServerlessDeployStage: .#TwilioServerlessDeployStage
+TwilioServerlessDeployment: .#TwilioServerlessDeployment
+TwilioServerlessEnvironment: .#TwilioServerlessEnvironment
+TwilioServerlessEnvironmentInput: .#TwilioServerlessEnvironmentInput
+TwilioServerlessFile: .#TwilioServerlessFile
+TwilioServerlessPage: .#TwilioServerlessPage
+TwilioServerlessPageOptions: .#TwilioServerlessPageOptions
+TwilioServerlessRead: .#TwilioServerlessRead
+TwilioServerlessResource: .#TwilioServerlessResource
+TwilioServerlessService: .#TwilioServerlessService
+TwilioServerlessServiceInput: .#TwilioServerlessServiceInput
+TwilioServerlessVariable: .#TwilioServerlessVariable
+TwilioServerlessVariableInput: .#TwilioServerlessVariableInput
+TwilioServerlessVersion: .#TwilioServerlessVersion
+TwilioServerlessVisibility: .#TwilioServerlessVisibility
+extractTwilioServerlessAssets: .#extractTwilioServerlessAssets
+extractTwilioServerlessBuild: .#extractTwilioServerlessBuild
+extractTwilioServerlessDeployment: .#extractTwilioServerlessDeployment
+extractTwilioServerlessEnvironment: .#extractTwilioServerlessEnvironment
+extractTwilioServerlessEnvironments: .#extractTwilioServerlessEnvironments
+extractTwilioServerlessFunctions: .#extractTwilioServerlessFunctions
+extractTwilioServerlessResource: .#extractTwilioServerlessResource
+extractTwilioServerlessService: .#extractTwilioServerlessService
+extractTwilioServerlessVariable: .#extractTwilioServerlessVariable
+extractTwilioServerlessVariables: .#extractTwilioServerlessVariables
+extractTwilioServerlessVersion: .#extractTwilioServerlessVersion
+twilioServerlessAssetListRequest: .#twilioServerlessAssetListRequest
+twilioServerlessAssetRequest: .#twilioServerlessAssetRequest
+twilioServerlessAssetVersionRequest: .#twilioServerlessAssetVersionRequest
+twilioServerlessBuildRequest: .#twilioServerlessBuildRequest
+twilioServerlessBuildStatusRequest: .#twilioServerlessBuildStatusRequest
+twilioServerlessBuildStep: .#twilioServerlessBuildStep
+twilioServerlessDeploy: .#twilioServerlessDeploy
+twilioServerlessDeploymentRequest: .#twilioServerlessDeploymentRequest
+twilioServerlessEnvironmentListRequest: .#twilioServerlessEnvironmentListRequest
+twilioServerlessEnvironmentRequest: .#twilioServerlessEnvironmentRequest
+twilioServerlessFunctionListRequest: .#twilioServerlessFunctionListRequest
+twilioServerlessFunctionRequest: .#twilioServerlessFunctionRequest
+twilioServerlessFunctionVersionRequest: .#twilioServerlessFunctionVersionRequest
+twilioServerlessNextPageRequest: .#twilioServerlessNextPageRequest
+twilioServerlessServiceFetchRequest: .#twilioServerlessServiceFetchRequest
+twilioServerlessServiceRequest: .#twilioServerlessServiceRequest
+twilioServerlessVariableListRequest: .#twilioServerlessVariableListRequest
+twilioServerlessVariableRequest: .#twilioServerlessVariableRequest
+twilioServerlessVariableUpdateRequest: .#twilioServerlessVariableUpdateRequest
 
 ## ./twilio-sync (dist/twilio-sync.d.ts): names
 
-TWILIO_SYNC_API: dist/twilio-sync.d.ts#TWILIO_SYNC_API
-TWILIO_SYNC_PAGE_SIZE: dist/twilio-sync.d.ts#TWILIO_SYNC_PAGE_SIZE
-TWILIO_SYNC_SERVICE_SID: dist/twilio-sync.d.ts#TWILIO_SYNC_SERVICE_SID
-TwilioSyncMapItem: dist/twilio-sync.d.ts#TwilioSyncMapItem
-TwilioSyncMapRead: dist/twilio-sync.d.ts#TwilioSyncMapRead
-TwilioSyncPage: dist/twilio-sync.d.ts#TwilioSyncPage
-TwilioSyncService: dist/twilio-sync.d.ts#TwilioSyncService
-extractTwilioSyncMap: dist/twilio-sync.d.ts#extractTwilioSyncMap
-extractTwilioSyncMapItems: dist/twilio-sync.d.ts#extractTwilioSyncMapItems
-extractTwilioSyncMapMade: dist/twilio-sync.d.ts#extractTwilioSyncMapMade
-extractTwilioSyncService: dist/twilio-sync.d.ts#extractTwilioSyncService
-extractTwilioSyncServices: dist/twilio-sync.d.ts#extractTwilioSyncServices
-twilioSyncMapFetchRequest: dist/twilio-sync.d.ts#twilioSyncMapFetchRequest
-twilioSyncMapItemListRequest: dist/twilio-sync.d.ts#twilioSyncMapItemListRequest
-twilioSyncMapRequest: dist/twilio-sync.d.ts#twilioSyncMapRequest
-twilioSyncNextPageRequest: dist/twilio-sync.d.ts#twilioSyncNextPageRequest
-twilioSyncServiceListRequest: dist/twilio-sync.d.ts#twilioSyncServiceListRequest
-twilioSyncServiceRequest: dist/twilio-sync.d.ts#twilioSyncServiceRequest
+TWILIO_SYNC_API: .#TWILIO_SYNC_API
+TWILIO_SYNC_PAGE_SIZE: .#TWILIO_SYNC_PAGE_SIZE
+TWILIO_SYNC_SERVICE_SID: .#TWILIO_SYNC_SERVICE_SID
+TwilioSyncMapItem: .#TwilioSyncMapItem
+TwilioSyncMapRead: .#TwilioSyncMapRead
+TwilioSyncPage: .#TwilioSyncPage
+TwilioSyncService: .#TwilioSyncService
+extractTwilioSyncMap: .#extractTwilioSyncMap
+extractTwilioSyncMapItems: .#extractTwilioSyncMapItems
+extractTwilioSyncMapMade: .#extractTwilioSyncMapMade
+extractTwilioSyncService: .#extractTwilioSyncService
+extractTwilioSyncServices: .#extractTwilioSyncServices
+twilioSyncMapFetchRequest: .#twilioSyncMapFetchRequest
+twilioSyncMapItemListRequest: .#twilioSyncMapItemListRequest
+twilioSyncMapRequest: .#twilioSyncMapRequest
+twilioSyncNextPageRequest: .#twilioSyncNextPageRequest
+twilioSyncServiceListRequest: .#twilioSyncServiceListRequest
+twilioSyncServiceRequest: .#twilioSyncServiceRequest
 
 ## ./webhook (dist/webhook.d.ts): names
 
-WEBHOOK_HEADERS: dist/webhook.d.ts#WEBHOOK_HEADERS
-WEBHOOK_MIN_WAIT_MS: dist/webhook.d.ts#WEBHOOK_MIN_WAIT_MS
-WEBHOOK_SECRET_BYTES: dist/webhook.d.ts#WEBHOOK_SECRET_BYTES
-WEBHOOK_SECRET_PREFIX: dist/webhook.d.ts#WEBHOOK_SECRET_PREFIX
-WEBHOOK_TIMEOUT_MS: dist/webhook.d.ts#WEBHOOK_TIMEOUT_MS
-WEBHOOK_TOLERANCE_MS: dist/webhook.d.ts#WEBHOOK_TOLERANCE_MS
-WebhookCheck: dist/webhook.d.ts#WebhookCheck
-WebhookCheckReason: dist/webhook.d.ts#WebhookCheckReason
-WebhookEvent: dist/webhook.d.ts#WebhookEvent
-WebhookFailure: dist/webhook.d.ts#WebhookFailure
-WebhookFailureKind: dist/webhook.d.ts#WebhookFailureKind
-WebhookFetch: dist/webhook.d.ts#WebhookFetch
-WebhookIncoming: dist/webhook.d.ts#WebhookIncoming
-WebhookMessage: dist/webhook.d.ts#WebhookMessage
-WebhookRequest: dist/webhook.d.ts#WebhookRequest
-WebhookResponse: dist/webhook.d.ts#WebhookResponse
-WebhookSecret: dist/webhook.d.ts#WebhookSecret
-WebhookSecretResult: dist/webhook.d.ts#WebhookSecretResult
-WebhookSent: dist/webhook.d.ts#WebhookSent
-extractWebhookSent: dist/webhook.d.ts#extractWebhookSent
-parseWebhookSecret: dist/webhook.d.ts#parseWebhookSecret
-sendWebhook: dist/webhook.d.ts#sendWebhook
-signWebhook: dist/webhook.d.ts#signWebhook
-verifyWebhook: dist/webhook.d.ts#verifyWebhook
-webhookBody: dist/webhook.d.ts#webhookBody
-webhookRequest: dist/webhook.d.ts#webhookRequest
-webhookSecretText: dist/webhook.d.ts#webhookSecretText
+WEBHOOK_HEADERS: .#WEBHOOK_HEADERS
+WEBHOOK_MIN_WAIT_MS: .#WEBHOOK_MIN_WAIT_MS
+WEBHOOK_SECRET_BYTES: .#WEBHOOK_SECRET_BYTES
+WEBHOOK_SECRET_PREFIX: .#WEBHOOK_SECRET_PREFIX
+WEBHOOK_TIMEOUT_MS: .#WEBHOOK_TIMEOUT_MS
+WEBHOOK_TOLERANCE_MS: .#WEBHOOK_TOLERANCE_MS
+WebhookCheck: .#WebhookCheck
+WebhookCheckReason: .#WebhookCheckReason
+WebhookEvent: .#WebhookEvent
+WebhookFailure: .#WebhookFailure
+WebhookFailureKind: .#WebhookFailureKind
+WebhookFetch: .#WebhookFetch
+WebhookIncoming: .#WebhookIncoming
+WebhookMessage: .#WebhookMessage
+WebhookRequest: .#WebhookRequest
+WebhookResponse: .#WebhookResponse
+WebhookSecret: .#WebhookSecret
+WebhookSecretResult: .#WebhookSecretResult
+WebhookSent: .#WebhookSent
+extractWebhookSent: .#extractWebhookSent
+parseWebhookSecret: .#parseWebhookSecret
+sendWebhook: .#sendWebhook
+signWebhook: .#signWebhook
+verifyWebhook: .#verifyWebhook
+webhookBody: .#webhookBody
+webhookRequest: .#webhookRequest
+webhookSecretText: .#webhookSecretText
 
 ## ./web-push (dist/web-push.d.ts): names
 
-EncryptFixture: dist/web-push.d.ts#EncryptFixture
-PUSH_PLAINTEXT_MAX: dist/web-push.d.ts#PUSH_PLAINTEXT_MAX
-PushKeys: dist/web-push.d.ts#PushKeys
-PushReceiver: dist/web-push.d.ts#PushReceiver
-SendWebPushOptions: dist/web-push.d.ts#SendWebPushOptions
-WEB_PUSH_MIN_WAIT_MS: dist/web-push.d.ts#WEB_PUSH_MIN_WAIT_MS
-WEB_PUSH_TIMEOUT_MS: dist/web-push.d.ts#WEB_PUSH_TIMEOUT_MS
-WebPushFailure: dist/web-push.d.ts#WebPushFailure
-WebPushFailureKind: dist/web-push.d.ts#WebPushFailureKind
-WebPushFetch: dist/web-push.d.ts#WebPushFetch
-WebPushMessage: dist/web-push.d.ts#WebPushMessage
-WebPushRequest: dist/web-push.d.ts#WebPushRequest
-WebPushSender: dist/web-push.d.ts#WebPushSender
-WebPushSent: dist/web-push.d.ts#WebPushSent
-WebPushSubscription: dist/web-push.d.ts#WebPushSubscription
-WebPushUrgency: dist/web-push.d.ts#WebPushUrgency
-encryptPush: dist/web-push.d.ts#encryptPush
-extractWebPushSent: dist/web-push.d.ts#extractWebPushSent
-fullPrivateKey: dist/web-push.d.ts#fullPrivateKey
-isAuthSecret: dist/web-push.d.ts#isAuthSecret
-isPublicKey: dist/web-push.d.ts#isPublicKey
-newPushKeys: dist/web-push.d.ts#newPushKeys
-pushKeysOf: dist/web-push.d.ts#pushKeysOf
-sendWebPush: dist/web-push.d.ts#sendWebPush
-vapidAuthorization: dist/web-push.d.ts#vapidAuthorization
-webPushRequest: dist/web-push.d.ts#webPushRequest
+EncryptFixture: ./web-push#EncryptFixture
+PUSH_PLAINTEXT_MAX: ./web-push#PUSH_PLAINTEXT_MAX
+PushKeys: ./web-push#PushKeys
+PushReceiver: ./web-push#PushReceiver
+SendWebPushOptions: ./web-push#SendWebPushOptions
+WEB_PUSH_MIN_WAIT_MS: ./web-push#WEB_PUSH_MIN_WAIT_MS
+WEB_PUSH_TIMEOUT_MS: ./web-push#WEB_PUSH_TIMEOUT_MS
+WebPushFailure: ./web-push#WebPushFailure
+WebPushFailureKind: ./web-push#WebPushFailureKind
+WebPushFetch: ./web-push#WebPushFetch
+WebPushMessage: ./web-push#WebPushMessage
+WebPushRequest: ./web-push#WebPushRequest
+WebPushSender: ./web-push#WebPushSender
+WebPushSent: ./web-push#WebPushSent
+WebPushSubscription: ./web-push#WebPushSubscription
+WebPushUrgency: ./web-push#WebPushUrgency
+encryptPush: ./web-push#encryptPush
+extractWebPushSent: ./web-push#extractWebPushSent
+fullPrivateKey: ./web-push#fullPrivateKey
+isAuthSecret: ./web-push#isAuthSecret
+isPublicKey: ./web-push#isPublicKey
+newPushKeys: ./web-push#newPushKeys
+pushKeysOf: ./web-push#pushKeysOf
+sendWebPush: ./web-push#sendWebPush
+vapidAuthorization: ./web-push#vapidAuthorization
+webPushRequest: ./web-push#webPushRequest
 
 ## ./web-push-page (dist/web-push-page.d.ts): names
 
-PagePush: dist/web-push-page.d.ts#PagePush
-PagePushBrowser: dist/web-push-page.d.ts#PagePushBrowser
-PagePushError: dist/web-push-page.d.ts#PagePushError
-PagePushOptions: dist/web-push-page.d.ts#PagePushOptions
-PagePushRefusal: dist/web-push-page.d.ts#PagePushRefusal
-PagePushRegistration: dist/web-push-page.d.ts#PagePushRegistration
-PagePushServer: dist/web-push-page.d.ts#PagePushServer
-PagePushStatus: dist/web-push-page.d.ts#PagePushStatus
-PagePushSubscription: dist/web-push-page.d.ts#PagePushSubscription
-PagePushSupport: dist/web-push-page.d.ts#PagePushSupport
-createPagePush: dist/web-push-page.d.ts#createPagePush
-pagePushSupport: dist/web-push-page.d.ts#pagePushSupport
+PagePush: ./web-push-page#PagePush
+PagePushBrowser: ./web-push-page#PagePushBrowser
+PagePushError: ./web-push-page#PagePushError
+PagePushOptions: ./web-push-page#PagePushOptions
+PagePushRefusal: ./web-push-page#PagePushRefusal
+PagePushRegistration: ./web-push-page#PagePushRegistration
+PagePushServer: ./web-push-page#PagePushServer
+PagePushStatus: ./web-push-page#PagePushStatus
+PagePushSubscription: ./web-push-page#PagePushSubscription
+PagePushSupport: ./web-push-page#PagePushSupport
+createPagePush: ./web-push-page#createPagePush
+pagePushSupport: ./web-push-page#pagePushSupport
 
 ## ./email (dist/email.d.ts): names
 
-EMAIL_BUILDER_HEADERS: dist/email.d.ts#EMAIL_BUILDER_HEADERS
-EMAIL_MAX_RECIPIENTS: dist/email.d.ts#EMAIL_MAX_RECIPIENTS
-EMAIL_TIMEOUT_MS: dist/email.d.ts#EMAIL_TIMEOUT_MS
-EmailAddress: dist/email.d.ts#EmailAddress
-EmailEnvelope: dist/email.d.ts#EmailEnvelope
-EmailFailure: dist/email.d.ts#EmailFailure
-EmailFailureKind: dist/email.d.ts#EmailFailureKind
-EmailMessage: dist/email.d.ts#EmailMessage
-EmailRaw: dist/email.d.ts#EmailRaw
-EmailRawOptions: dist/email.d.ts#EmailRawOptions
-EmailSent: dist/email.d.ts#EmailSent
-EmailTransport: dist/email.d.ts#EmailTransport
-EmailTransportReply: dist/email.d.ts#EmailTransportReply
-emailDate: dist/email.d.ts#emailDate
-emailFailure: dist/email.d.ts#emailFailure
-emailProblem: dist/email.d.ts#emailProblem
-emailRaw: dist/email.d.ts#emailRaw
-encodeHeaderText: dist/email.d.ts#encodeHeaderText
-formatAddress: dist/email.d.ts#formatAddress
-sendEmail: dist/email.d.ts#sendEmail
+EMAIL_BUILDER_HEADERS: .#EMAIL_BUILDER_HEADERS
+EMAIL_MAX_RECIPIENTS: .#EMAIL_MAX_RECIPIENTS
+EMAIL_TIMEOUT_MS: .#EMAIL_TIMEOUT_MS
+EmailAddress: .#EmailAddress
+EmailEnvelope: .#EmailEnvelope
+EmailFailure: .#EmailFailure
+EmailFailureKind: .#EmailFailureKind
+EmailMessage: .#EmailMessage
+EmailRaw: .#EmailRaw
+EmailRawOptions: .#EmailRawOptions
+EmailSent: .#EmailSent
+EmailTransport: .#EmailTransport
+EmailTransportReply: .#EmailTransportReply
+emailDate: .#emailDate
+emailFailure: .#emailFailure
+emailProblem: .#emailProblem
+emailRaw: .#emailRaw
+encodeHeaderText: .#encodeHeaderText
+formatAddress: .#formatAddress
+sendEmail: .#sendEmail
 
 ## ./email-smtp (dist/email-smtp.d.ts): names
 
-SmtpClientFactory: dist/email-smtp.d.ts#SmtpClientFactory
-SmtpClientLike: dist/email-smtp.d.ts#SmtpClientLike
-SmtpConnection: dist/email-smtp.d.ts#SmtpConnection
-smtpTransport: dist/email-smtp.d.ts#smtpTransport
+SmtpClientFactory: .#SmtpClientFactory
+SmtpClientLike: .#SmtpClientLike
+SmtpConnection: .#SmtpConnection
+smtpTransport: .#smtpTransport
 
 ## ./alert-delivery (dist/alert-delivery.d.ts): names
 
-AlertCall: dist/alert-delivery.d.ts#AlertCall
-AlertContactPoint: dist/alert-delivery.d.ts#AlertContactPoint
-AlertDeliveryContext: dist/alert-delivery.d.ts#AlertDeliveryContext
-AlertNotice: dist/alert-delivery.d.ts#AlertNotice
-AlertNoticeSeverity: dist/alert-delivery.d.ts#AlertNoticeSeverity
-alertCallsOf: dist/alert-delivery.d.ts#alertCallsOf
-alertTagOf: dist/alert-delivery.d.ts#alertTagOf
-default: dist/alert-delivery.d.ts#deliverAlert
-deliverAlert: dist/alert-delivery.d.ts#deliverAlert
+AlertCall: ./alert-delivery#AlertCall
+AlertContactPoint: ./alert-delivery#AlertContactPoint
+AlertDeliveryContext: ./alert-delivery#AlertDeliveryContext
+AlertNotice: ./alert-delivery#AlertNotice
+AlertNoticeSeverity: ./alert-delivery#AlertNoticeSeverity
+alertCallsOf: ./alert-delivery#alertCallsOf
+alertTagOf: ./alert-delivery#alertTagOf
+default: ./alert-delivery#deliverAlert
+deliverAlert: ./alert-delivery#deliverAlert
 
 ## ./testing (dist/testing/index.d.ts): names
 
-PushoverApiOptions: dist/testing/index.d.ts#PushoverApiOptions
-PushoverLedger: dist/testing/index.d.ts#PushoverLedger
-PushoverLedgerMessage: dist/testing/index.d.ts#PushoverLedgerMessage
-PushoverReceiptReply: dist/testing/index.d.ts#PushoverReceiptReply
-PushoverReceiptState: dist/testing/index.d.ts#PushoverReceiptState
-pushoverApi: dist/testing/index.d.ts#pushoverApi
-pushoverFetchTo: dist/testing/index.d.ts#pushoverFetchTo
-pushoverLedgerOf: dist/testing/index.d.ts#pushoverLedgerOf
-pushoverReceiptOf: dist/testing/index.d.ts#pushoverReceiptOf
+PushoverApiOptions: ./testing#PushoverApiOptions
+PushoverLedger: ./testing#PushoverLedger
+PushoverLedgerMessage: ./testing#PushoverLedgerMessage
+PushoverReceiptReply: ./testing#PushoverReceiptReply
+PushoverReceiptState: ./testing#PushoverReceiptState
+pushoverApi: ./testing#pushoverApi
+pushoverFetchTo: ./testing#pushoverFetchTo
+pushoverLedgerOf: ./testing#pushoverLedgerOf
+pushoverReceiptOf: ./testing#pushoverReceiptOf
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#notifyModule
-notifyModule: dist/module.d.ts#notifyModule
-registerNotifyProcedures: dist/module.d.ts#registerNotifyProcedures
+default: .#notifyModule
+notifyModule: .#notifyModule
+registerNotifyProcedures: .#registerNotifyProcedures
 
 ## ./register (dist/register.d.ts): names
 
-notifyModule: dist/module.d.ts#notifyModule
-registerNotifyProcedures: dist/module.d.ts#registerNotifyProcedures
+notifyModule: .#notifyModule
+registerNotifyProcedures: .#registerNotifyProcedures
 
 ## Declarations
 
-### dist/alert-delivery.d.ts#AlertCall
-export interface AlertCall {
-    readonly path: readonly string[];
-    readonly input: {
-        readonly [field: string]: unknown;
-    };
-}
-
-### dist/alert-delivery.d.ts#AlertContactPoint
-export interface AlertContactPoint {
-    readonly name: string;
-    readonly kind: string;
-    readonly settings?: {
-        readonly [key: string]: string;
-    } | undefined;
-}
-
-### dist/alert-delivery.d.ts#AlertDeliveryContext
-export interface AlertDeliveryContext {
-    readonly contactPoint: AlertContactPoint;
-    readonly signal?: AbortSignal | undefined;
-}
-
-### dist/alert-delivery.d.ts#AlertNotice
-export interface AlertNotice {
-    readonly atMs: number;
-    readonly rule: string;
-    readonly instance: string;
-    readonly labels: {
-        readonly [name: string]: string;
-    };
-    readonly cap: {
-        readonly msgType: "alert" | "update" | "cancel";
-        readonly severity: AlertNoticeSeverity;
-        readonly headline: string;
-    };
-}
-
-### dist/alert-delivery.d.ts#AlertNoticeSeverity
-export type AlertNoticeSeverity = "extreme" | "severe" | "moderate" | "minor" | "unknown";
-
-### dist/alert-delivery.d.ts#alertCallsOf
-export declare function alertCallsOf(notice: AlertNotice, contactPoint: AlertContactPoint): AlertCall[];
-
-### dist/alert-delivery.d.ts#alertTagOf
-export declare function alertTagOf(notice: Pick<AlertNotice, "rule" | "instance">): string;
-
-### dist/alert-delivery.d.ts#deliverAlert
-export declare function deliverAlert(notice: AlertNotice, { contactPoint, signal }: AlertDeliveryContext): Promise<void>;
-
-### dist/email-procedures.d.ts#SMTP_PASSWORD_ENV
-export declare const SMTP_PASSWORD_ENV: RegExp;
-
-### dist/email-procedures.d.ts#emailProcedures
-export declare const emailProcedures: AnyProcedure[];
-
-### dist/email-procedures.d.ts#emailSendProcedure
-export declare const emailSendProcedure: AnyProcedure;
-
-### dist/email-procedures.d.ts#setSmtpClientFactory
-export declare function setSmtpClientFactory(factory: SmtpClientFactory | undefined): void;
-
-### dist/email-smtp.d.ts#SmtpClientFactory
-export type SmtpClientFactory = (connection: SmtpConnection, timeoutMs: number) => Promise<SmtpClientLike>;
-
-### dist/email-smtp.d.ts#SmtpClientLike
-export interface SmtpClientLike {
-    sendMail(mail: {
-        envelope: {
-            from: string;
-            to: string[];
-        };
-        raw: string;
-    }): Promise<{
-        accepted?: unknown[] | undefined;
-        rejected?: unknown[] | undefined;
-        response?: string | undefined;
-    }>;
-    close(): void;
-}
-
-### dist/email-smtp.d.ts#SmtpConnection
-export interface SmtpConnection {
-    readonly host: string;
-    readonly port: number;
-    readonly secure: boolean;
-    readonly user: string;
-    readonly password: string;
-}
-
-### dist/email-smtp.d.ts#smtpTransport
-export declare function smtpTransport(connection: SmtpConnection, factory?: SmtpClientFactory | undefined): EmailTransport;
-
-### dist/email.d.ts#EMAIL_BUILDER_HEADERS
+### .#EMAIL_BUILDER_HEADERS
 export declare const EMAIL_BUILDER_HEADERS: readonly string[];
 
-### dist/email.d.ts#EMAIL_MAX_RECIPIENTS
+### .#EMAIL_MAX_RECIPIENTS
 export declare const EMAIL_MAX_RECIPIENTS = 50;
 
-### dist/email.d.ts#EMAIL_TIMEOUT_MS
+### .#EMAIL_TIMEOUT_MS
 export declare const EMAIL_TIMEOUT_MS = 30000;
 
-### dist/email.d.ts#EmailAddress
+### .#EmailAddress
 export interface EmailAddress {
     readonly address: string;
     readonly name?: string | undefined;
 }
 
-### dist/email.d.ts#EmailEnvelope
+### .#EmailEnvelope
 export interface EmailEnvelope {
     readonly from: string;
     readonly to: readonly string[];
 }
 
-### dist/email.d.ts#EmailFailure
+### .#EmailFailure
 export interface EmailFailure {
     readonly ok: false;
     readonly kind: EmailFailureKind;
@@ -679,10 +586,10 @@ export interface EmailFailure {
     readonly error: string;
 }
 
-### dist/email.d.ts#EmailFailureKind
+### .#EmailFailureKind
 export type EmailFailureKind = "invalid" | "auth" | "connection" | "timeout" | "throttled" | "refused";
 
-### dist/email.d.ts#EmailMessage
+### .#EmailMessage
 export interface EmailMessage {
     readonly from: EmailAddress;
     readonly to: readonly EmailAddress[];
@@ -692,20 +599,20 @@ export interface EmailMessage {
     readonly headers?: Readonly<Record<string, string>> | undefined;
 }
 
-### dist/email.d.ts#EmailRaw
+### .#EmailRaw
 export interface EmailRaw {
     readonly envelope: EmailEnvelope;
     readonly id: string;
     readonly text: string;
 }
 
-### dist/email.d.ts#EmailRawOptions
+### .#EmailRawOptions
 export interface EmailRawOptions {
     readonly nowMs?: number | undefined;
     readonly id?: string | undefined;
 }
 
-### dist/email.d.ts#EmailSent
+### .#EmailSent
 export interface EmailSent {
     readonly ok: true;
     readonly id: string;
@@ -713,50 +620,20 @@ export interface EmailSent {
     readonly rejected: readonly string[];
 }
 
-### dist/email.d.ts#EmailTransport
+### .#EmailTransport
 export type EmailTransport = (raw: EmailRaw, options: {
     readonly timeoutMs: number;
     readonly signal?: AbortSignal | undefined;
 }) => Promise<EmailTransportReply>;
 
-### dist/email.d.ts#EmailTransportReply
+### .#EmailTransportReply
 export interface EmailTransportReply {
     readonly accepted: readonly string[];
     readonly rejected: readonly string[];
     readonly response?: string | undefined;
 }
 
-### dist/email.d.ts#emailDate
-export declare function emailDate(ms: number): string;
-
-### dist/email.d.ts#emailFailure
-export declare function emailFailure(error: unknown): EmailFailure;
-
-### dist/email.d.ts#emailProblem
-export declare function emailProblem(message: EmailMessage): string | undefined;
-
-### dist/email.d.ts#emailRaw
-export declare function emailRaw(message: EmailMessage, options?: EmailRawOptions): EmailRaw;
-
-### dist/email.d.ts#encodeHeaderText
-export declare function encodeHeaderText(text: string): string;
-
-### dist/email.d.ts#formatAddress
-export declare function formatAddress(person: EmailAddress): string;
-
-### dist/email.d.ts#sendEmail
-export declare function sendEmail(transport: EmailTransport, message: EmailMessage, options?: EmailRawOptions & {
-    readonly timeoutMs?: number | undefined;
-    readonly signal?: AbortSignal | undefined;
-}): Promise<EmailSent | EmailFailure>;
-
-### dist/module.d.ts#notifyModule
-export declare const notifyModule: ProcedureModule;
-
-### dist/module.d.ts#registerNotifyProcedures
-export declare const registerNotifyProcedures: PackageDefinition["register"];
-
-### dist/notify.d.ts#FetchPost
+### .#FetchPost
 export type FetchPost = (url: string, init: {
     method: string;
     headers: Record<string, string>;
@@ -767,10 +644,13 @@ export type FetchPost = (url: string, init: {
     status: number;
 }>;
 
-### dist/notify.d.ts#NTFY_URL
+### .#NOTIFY_TOKEN_ENV
+export declare const NOTIFY_TOKEN_ENV: RegExp;
+
+### .#NTFY_URL
 export declare const NTFY_URL = "https://ntfy.sh";
 
-### dist/notify.d.ts#Notification
+### .#Notification
 export interface Notification {
     readonly topic: string;
     readonly title: string;
@@ -780,58 +660,19 @@ export interface Notification {
     readonly click?: string | undefined;
 }
 
-### dist/notify.d.ts#headerSafe
-export declare const headerSafe: (text: string) => string;
-
-### dist/notify.d.ts#sendNotification
-export declare function sendNotification(notification: Notification, options: {
-    server?: string | undefined;
-    token?: string | undefined;
-    timeoutMs: number;
-    signal?: AbortSignal | undefined;
-    fetch?: FetchPost | undefined;
-}): Promise<void>;
-
-### dist/procedures.d.ts#NOTIFY_TOKEN_ENV
-export declare const NOTIFY_TOKEN_ENV: RegExp;
-
-### dist/procedures.d.ts#notifyProcedures
-export declare const notifyProcedures: AnyProcedure[];
-
-### dist/procedures.d.ts#notifySendProcedure
-export declare const notifySendProcedure: AnyProcedure;
-
-### dist/pushover-procedures.d.ts#PUSHOVER_ENV
-export declare const PUSHOVER_ENV: RegExp;
-
-### dist/pushover-procedures.d.ts#pushoverCancelProcedure
-export declare const pushoverCancelProcedure: AnyProcedure;
-
-### dist/pushover-procedures.d.ts#pushoverLimitsProcedure
-export declare const pushoverLimitsProcedure: AnyProcedure;
-
-### dist/pushover-procedures.d.ts#pushoverProcedures
-export declare const pushoverProcedures: AnyProcedure[];
-
-### dist/pushover-procedures.d.ts#pushoverReceiptProcedure
-export declare const pushoverReceiptProcedure: AnyProcedure;
-
-### dist/pushover-procedures.d.ts#pushoverSendProcedure
-export declare const pushoverSendProcedure: AnyProcedure;
-
-### dist/pushover-procedures.d.ts#pushoverValidateProcedure
-export declare const pushoverValidateProcedure: AnyProcedure;
-
-### dist/pushover.d.ts#PUSHOVER_API
+### .#PUSHOVER_API
 export declare const PUSHOVER_API = "https://api.pushover.net/1";
 
-### dist/pushover.d.ts#PUSHOVER_EXPIRE_MAX_MS
+### .#PUSHOVER_ENV
+export declare const PUSHOVER_ENV: RegExp;
+
+### .#PUSHOVER_EXPIRE_MAX_MS
 export declare const PUSHOVER_EXPIRE_MAX_MS = 10800000;
 
-### dist/pushover.d.ts#PUSHOVER_KEY
+### .#PUSHOVER_KEY
 export declare const PUSHOVER_KEY: RegExp;
 
-### dist/pushover.d.ts#PUSHOVER_LIMITS
+### .#PUSHOVER_LIMITS
 export declare const PUSHOVER_LIMITS: {
     readonly message: 1024;
     readonly title: 250;
@@ -841,13 +682,13 @@ export declare const PUSHOVER_LIMITS: {
     readonly users: 50;
 };
 
-### dist/pushover.d.ts#PUSHOVER_MIN_WAIT_MS
+### .#PUSHOVER_MIN_WAIT_MS
 export declare const PUSHOVER_MIN_WAIT_MS = 5000;
 
-### dist/pushover.d.ts#PUSHOVER_RETRY_MIN_MS
+### .#PUSHOVER_RETRY_MIN_MS
 export declare const PUSHOVER_RETRY_MIN_MS = 30000;
 
-### dist/pushover.d.ts#PushoverCallback
+### .#PushoverCallback
 export interface PushoverCallback {
     readonly receipt: string;
     readonly acknowledgedAt: number;
@@ -855,14 +696,14 @@ export interface PushoverCallback {
     readonly acknowledgedByDevice?: string;
 }
 
-### dist/pushover.d.ts#PushoverCancelled
+### .#PushoverCancelled
 export interface PushoverCancelled {
     readonly ok: true;
     readonly request?: string;
     readonly cancelled?: number;
 }
 
-### dist/pushover.d.ts#PushoverEmergency
+### .#PushoverEmergency
 export interface PushoverEmergency {
     readonly retryMs: number;
     readonly expireMs: number;
@@ -870,7 +711,7 @@ export interface PushoverEmergency {
     readonly tags?: readonly string[] | undefined;
 }
 
-### dist/pushover.d.ts#PushoverFailure
+### .#PushoverFailure
 export interface PushoverFailure {
     readonly ok: false;
     readonly kind: PushoverFailureKind;
@@ -881,10 +722,10 @@ export interface PushoverFailure {
     readonly resetAt?: number;
 }
 
-### dist/pushover.d.ts#PushoverFailureKind
+### .#PushoverFailureKind
 export type PushoverFailureKind = "network" | "timeout" | "server" | "rate-limited" | "auth" | "refused";
 
-### dist/pushover.d.ts#PushoverFetch
+### .#PushoverFetch
 export type PushoverFetch = (url: string, init: {
     method: string;
     headers: Record<string, string>;
@@ -898,20 +739,20 @@ export type PushoverFetch = (url: string, init: {
     };
 }>;
 
-### dist/pushover.d.ts#PushoverLimits
+### .#PushoverLimits
 export interface PushoverLimits {
     readonly limit: number;
     readonly remaining: number;
     readonly resetAt: number;
 }
 
-### dist/pushover.d.ts#PushoverLimitsRead
+### .#PushoverLimitsRead
 export interface PushoverLimitsRead {
     readonly ok: true;
     readonly limits: PushoverLimits;
 }
 
-### dist/pushover.d.ts#PushoverMessage
+### .#PushoverMessage
 export interface PushoverMessage {
     readonly user: string;
     readonly message: string;
@@ -927,10 +768,10 @@ export interface PushoverMessage {
     readonly ttlMs?: number | undefined;
 }
 
-### dist/pushover.d.ts#PushoverPriority
+### .#PushoverPriority
 export type PushoverPriority = -2 | -1 | 0 | 1 | 2;
 
-### dist/pushover.d.ts#PushoverReceipt
+### .#PushoverReceipt
 export interface PushoverReceipt {
     readonly ok: true;
     readonly acknowledged: boolean;
@@ -944,7 +785,7 @@ export interface PushoverReceipt {
     readonly calledBackAt?: number;
 }
 
-### dist/pushover.d.ts#PushoverRequest
+### .#PushoverRequest
 export interface PushoverRequest {
     readonly url: string;
     readonly method: "GET" | "POST";
@@ -952,7 +793,7 @@ export interface PushoverRequest {
     readonly body?: string;
 }
 
-### dist/pushover.d.ts#PushoverResponse
+### .#PushoverResponse
 export interface PushoverResponse {
     readonly status: number;
     readonly text: string;
@@ -961,7 +802,7 @@ export interface PushoverResponse {
     } | undefined;
 }
 
-### dist/pushover.d.ts#PushoverSent
+### .#PushoverSent
 export interface PushoverSent {
     readonly ok: true;
     readonly request: string;
@@ -969,7 +810,7 @@ export interface PushoverSent {
     readonly limits?: PushoverLimits;
 }
 
-### dist/pushover.d.ts#PushoverValidated
+### .#PushoverValidated
 export interface PushoverValidated {
     readonly ok: true;
     readonly group: boolean;
@@ -977,161 +818,75 @@ export interface PushoverValidated {
     readonly licenses: readonly string[];
 }
 
-### dist/pushover.d.ts#callPushover
-export declare function callPushover<Result>(fetch: PushoverFetch, request: PushoverRequest, extract: (response: PushoverResponse) => Result | PushoverFailure, options: {
-    readonly timeoutMs: number;
-    readonly signal?: AbortSignal | undefined;
-}): Promise<Result | PushoverFailure>;
+### .#SMTP_PASSWORD_ENV
+export declare const SMTP_PASSWORD_ENV: RegExp;
 
-### dist/pushover.d.ts#extractPushoverCallback
-export declare function extractPushoverCallback(body: string): PushoverCallback | undefined;
+### .#SmtpClientFactory
+export type SmtpClientFactory = (connection: SmtpConnection, timeoutMs: number) => Promise<SmtpClientLike>;
 
-### dist/pushover.d.ts#extractPushoverCancelled
-export declare function extractPushoverCancelled(response: PushoverResponse): PushoverCancelled | PushoverFailure;
-
-### dist/pushover.d.ts#extractPushoverLimits
-export declare function extractPushoverLimits(response: PushoverResponse): PushoverLimitsRead | PushoverFailure;
-
-### dist/pushover.d.ts#extractPushoverReceipt
-export declare function extractPushoverReceipt(response: PushoverResponse): PushoverReceipt | PushoverFailure;
-
-### dist/pushover.d.ts#extractPushoverSent
-export declare function extractPushoverSent(response: PushoverResponse): PushoverSent | PushoverFailure;
-
-### dist/pushover.d.ts#extractPushoverValidated
-export declare function extractPushoverValidated(response: PushoverResponse): PushoverValidated | PushoverFailure;
-
-### dist/pushover.d.ts#pushoverCancelByTagRequest
-export declare function pushoverCancelByTagRequest(token: string, tag: string): PushoverRequest;
-
-### dist/pushover.d.ts#pushoverCancelRequest
-export declare function pushoverCancelRequest(token: string, receipt: string): PushoverRequest;
-
-### dist/pushover.d.ts#pushoverLimitsRequest
-export declare function pushoverLimitsRequest(token: string): PushoverRequest;
-
-### dist/pushover.d.ts#pushoverReceiptRequest
-export declare function pushoverReceiptRequest(token: string, receipt: string): PushoverRequest;
-
-### dist/pushover.d.ts#pushoverSendRequest
-export declare function pushoverSendRequest(token: string, message: PushoverMessage): PushoverRequest;
-
-### dist/pushover.d.ts#pushoverValidateRequest
-export declare function pushoverValidateRequest(token: string, user: string, device?: string): PushoverRequest;
-
-### dist/testing/index.d.ts#PushoverApiOptions
-export interface PushoverApiOptions {
-    readonly receipts?: number;
-    readonly state?: PushoverReceiptState;
-    readonly acknowledgedAt?: number;
-    readonly receiptStates?: (index: number) => readonly PushoverReceiptReply[];
-    readonly expiresAt?: number;
-    readonly tags?: readonly string[] | "any";
-    readonly limit?: {
-        readonly messages: number;
-        readonly resetAt: number;
-    };
+### .#SmtpClientLike
+export interface SmtpClientLike {
+    sendMail(mail: {
+        envelope: {
+            from: string;
+            to: string[];
+        };
+        raw: string;
+    }): Promise<{
+        accepted?: unknown[] | undefined;
+        rejected?: unknown[] | undefined;
+        response?: string | undefined;
+    }>;
+    close(): void;
 }
 
-### dist/testing/index.d.ts#PushoverLedger
-export interface PushoverLedger {
-    readonly messages: readonly PushoverLedgerMessage[];
-    readonly counts: {
-        readonly sends: number;
-        readonly reads: number;
-        readonly cancels: number;
-        readonly tagCancels: number;
-        readonly validates: number;
-        readonly limits: number;
-        readonly other: number;
-    };
+### .#SmtpConnection
+export interface SmtpConnection {
+    readonly host: string;
+    readonly port: number;
+    readonly secure: boolean;
+    readonly user: string;
+    readonly password: string;
 }
 
-### dist/testing/index.d.ts#PushoverLedgerMessage
-export interface PushoverLedgerMessage {
-    readonly receipt: string;
-    readonly priority: number;
-    readonly tags: readonly string[];
-    readonly position: number;
-    readonly connection: number;
-    readonly readAt?: number;
-    readonly cancelledAt?: number;
-}
-
-### dist/testing/index.d.ts#PushoverReceiptReply
-export interface PushoverReceiptReply {
-    readonly state: PushoverReceiptState;
-    readonly acknowledgedAt?: number;
-}
-
-### dist/testing/index.d.ts#PushoverReceiptState
-export type PushoverReceiptState = "pending" | "acknowledged" | "expired";
-
-### dist/testing/index.d.ts#pushoverApi
-export declare function pushoverApi(options?: PushoverApiOptions): ScriptedServerOptions;
-
-### dist/testing/index.d.ts#pushoverFetchTo
-export declare function pushoverFetchTo(origin: string, fetch?: PushoverFetch): PushoverFetch;
-
-### dist/testing/index.d.ts#pushoverLedgerOf
-export declare function pushoverLedgerOf(requests: readonly ScriptedRequest[]): PushoverLedger;
-
-### dist/testing/index.d.ts#pushoverReceiptOf
-export declare function pushoverReceiptOf(index: number): string;
-
-### dist/twilio-common.d.ts#TWILIO_ACCOUNT_SID
+### .#TWILIO_ACCOUNT_SID
 export declare const TWILIO_ACCOUNT_SID: RegExp;
 
-### dist/twilio-common.d.ts#TWILIO_MIN_WAIT_MS
-export declare const TWILIO_MIN_WAIT_MS = 5000;
+### .#TWILIO_API
+export declare const TWILIO_API = "https://api.twilio.com/2010-04-01";
 
-### dist/twilio-common.d.ts#TwilioCredentials
-export interface TwilioCredentials {
-    readonly accountSid: string;
-    readonly keySid?: string | undefined;
-    readonly secret: string;
-}
+### .#TWILIO_HELP_KEYWORDS
+export declare const TWILIO_HELP_KEYWORDS: readonly ["HELP", "INFO"];
 
-### dist/twilio-common.d.ts#TwilioFailure
-export interface TwilioFailure {
-    readonly ok: false;
-    readonly kind: TwilioFailureKind;
-    readonly status: number;
-    readonly errors: readonly string[];
-    readonly code?: number;
-    readonly retryAfterMs?: number;
-}
-
-### dist/twilio-common.d.ts#TwilioFailureKind
-export type TwilioFailureKind = "network" | "timeout" | "server" | "rate-limited" | "auth" | "refused";
-
-### dist/twilio-common.d.ts#TwilioRequest
-export interface TwilioRequest {
-    readonly url: string;
-    readonly method: "GET" | "POST";
-    readonly headers: Readonly<Record<string, string>>;
-    readonly body?: string;
-}
-
-### dist/twilio-common.d.ts#TwilioResponse
-export interface TwilioResponse {
-    readonly status: number;
-    readonly text: string;
-    readonly headers?: {
-        get(name: string): string | null;
-    } | undefined;
-}
-
-### dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_API
-export declare const TWILIO_SERVERLESS_API = "https://serverless.twilio.com/v1";
-
-### dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_BUILD_POLL
-export declare const TWILIO_SERVERLESS_BUILD_POLL: {
-    readonly intervalMs: 2_000;
-    readonly timeoutMs: 300_000;
+### .#TWILIO_LIMITS
+export declare const TWILIO_LIMITS: {
+    readonly body: 1600;
+    readonly twiml: 4000;
+    readonly pageSize: 1000;
 };
 
-### dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_LIMITS
+### .#TWILIO_MIN_WAIT_MS
+export declare const TWILIO_MIN_WAIT_MS = 5000;
+
+### .#TWILIO_OPT_IN_KEYWORDS
+export declare const TWILIO_OPT_IN_KEYWORDS: readonly ["START", "YES", "UNSTOP"];
+
+### .#TWILIO_OPT_OUT_KEYWORDS
+export declare const TWILIO_OPT_OUT_KEYWORDS: readonly ["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "REVOKE", "OPTOUT"];
+
+### .#TWILIO_RING_MAX_MS
+export declare const TWILIO_RING_MAX_MS = 600000;
+
+### .#TWILIO_SERVERLESS_API
+export declare const TWILIO_SERVERLESS_API = "https://serverless.twilio.com/v1";
+
+### .#TWILIO_SERVERLESS_BUILD_POLL
+export declare const TWILIO_SERVERLESS_BUILD_POLL: {
+    readonly intervalMs: 2000;
+    readonly timeoutMs: 300000;
+};
+
+### .#TWILIO_SERVERLESS_LIMITS
 export declare const TWILIO_SERVERLESS_LIMITS: {
     readonly serviceName: 50;
     readonly friendlyName: 255;
@@ -1143,16 +898,146 @@ export declare const TWILIO_SERVERLESS_LIMITS: {
     readonly pageSize: 1000;
 };
 
-### dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_ORDER_KEY
+### .#TWILIO_SERVERLESS_ORDER_KEY
 export declare const TWILIO_SERVERLESS_ORDER_KEY = "DEPLOY_ORDER";
 
-### dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_UPLOAD_API
+### .#TWILIO_SERVERLESS_UPLOAD_API
 export declare const TWILIO_SERVERLESS_UPLOAD_API = "https://serverless-upload.twilio.com/v1";
 
-### dist/twilio-serverless.d.ts#TWILIO_SERVERLESS_VERSION_KEY
+### .#TWILIO_SERVERLESS_VERSION_KEY
 export declare const TWILIO_SERVERLESS_VERSION_KEY = "DEPLOY_VERSION";
 
-### dist/twilio-serverless.d.ts#TwilioServerlessBuild
+### .#TWILIO_SYNC_API
+export declare const TWILIO_SYNC_API = "https://sync.twilio.com/v1";
+
+### .#TWILIO_SYNC_PAGE_SIZE
+export declare const TWILIO_SYNC_PAGE_SIZE = 100;
+
+### .#TWILIO_SYNC_SERVICE_SID
+export declare const TWILIO_SYNC_SERVICE_SID: RegExp;
+
+### .#TWILIO_VALIDITY_MAX_MS
+export declare const TWILIO_VALIDITY_MAX_MS = 36000000;
+
+### .#TwilioBalanceRead
+export interface TwilioBalanceRead {
+    readonly ok: true;
+    readonly balance: number;
+    readonly balanceText: string;
+    readonly currency: string;
+}
+
+### .#TwilioCall
+export interface TwilioCall {
+    readonly to: string;
+    readonly from: string;
+    readonly twiml?: string | undefined;
+    readonly url?: string | undefined;
+    readonly ringMs?: number | undefined;
+    readonly machineDetection?: "Enable" | "DetectMessageEnd" | undefined;
+    readonly limitMs?: number | undefined;
+    readonly statusCallback?: string | undefined;
+}
+
+### .#TwilioCallRead
+export interface TwilioCallRead {
+    readonly ok: true;
+    readonly sid: string;
+    readonly status: string;
+    readonly state: TwilioCallState;
+    readonly ended: boolean;
+    readonly answeredBy?: string;
+    readonly durationMs?: number;
+    readonly startedAt?: number;
+    readonly endedAt?: number;
+}
+
+### .#TwilioCallState
+export type TwilioCallState = "pending" | "connected" | "answered" | "machine" | "unanswered" | "failed";
+
+### .#TwilioCredentials
+export interface TwilioCredentials {
+    readonly accountSid: string;
+    readonly keySid?: string | undefined;
+    readonly secret: string;
+}
+
+### .#TwilioFailure
+export interface TwilioFailure {
+    readonly ok: false;
+    readonly kind: TwilioFailureKind;
+    readonly status: number;
+    readonly errors: readonly string[];
+    readonly code?: number;
+    readonly retryAfterMs?: number;
+}
+
+### .#TwilioFailureKind
+export type TwilioFailureKind = "network" | "timeout" | "server" | "rate-limited" | "auth" | "refused";
+
+### .#TwilioFetch
+export type TwilioFetch = ApiFetch;
+
+### .#TwilioGather
+export interface TwilioGather extends TwilioVoice {
+    readonly action: string;
+    readonly method?: "POST" | "GET" | undefined;
+    readonly digits?: number | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly repeats?: number | undefined;
+    readonly finishOnKey?: string | undefined;
+    readonly after?: string | undefined;
+    readonly actionOnEmptyResult?: boolean | undefined;
+}
+
+### .#TwilioKeyword
+export type TwilioKeyword = "stop" | "start" | "help";
+
+### .#TwilioMessage
+export interface TwilioMessage {
+    readonly sid: string;
+    readonly from?: string;
+    readonly to: string;
+    readonly body: string;
+    readonly direction: string;
+    readonly status: string;
+    readonly dateSent?: number;
+    readonly errorCode?: number;
+}
+
+### .#TwilioMessagePage
+export interface TwilioMessagePage {
+    readonly ok: true;
+    readonly messages: readonly TwilioMessage[];
+    readonly nextPageUri?: string;
+}
+
+### .#TwilioMessageQuery
+export interface TwilioMessageQuery {
+    readonly to?: string | undefined;
+    readonly from?: string | undefined;
+    readonly dateSentAfter?: number | string | undefined;
+    readonly pageSize?: number | undefined;
+}
+
+### .#TwilioRequest
+export interface TwilioRequest {
+    readonly url: string;
+    readonly method: "GET" | "POST";
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body?: string;
+}
+
+### .#TwilioResponse
+export interface TwilioResponse {
+    readonly status: number;
+    readonly text: string;
+    readonly headers?: {
+        get(name: string): string | null;
+    } | undefined;
+}
+
+### .#TwilioServerlessBuild
 export interface TwilioServerlessBuild {
     readonly sid: string;
     readonly serviceSid: string;
@@ -1162,7 +1047,7 @@ export interface TwilioServerlessBuild {
     readonly updatedAt?: number;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessBuildInput
+### .#TwilioServerlessBuildInput
 export interface TwilioServerlessBuildInput {
     readonly functionVersions?: readonly string[] | undefined;
     readonly assetVersions?: readonly string[] | undefined;
@@ -1170,7 +1055,7 @@ export interface TwilioServerlessBuildInput {
     readonly runtime?: string | undefined;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessBuildPoll
+### .#TwilioServerlessBuildPoll
 export interface TwilioServerlessBuildPoll {
     readonly serviceSid: string;
     readonly buildSid: string;
@@ -1179,7 +1064,7 @@ export interface TwilioServerlessBuildPoll {
     readonly timeoutMs?: number | undefined;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessBuildStep
+### .#TwilioServerlessBuildStep
 export type TwilioServerlessBuildStep = {
     readonly step: "poll";
     readonly waitMs: number;
@@ -1196,7 +1081,7 @@ export type TwilioServerlessBuildStep = {
     readonly last?: TwilioServerlessRead<TwilioServerlessBuild> | TwilioFailure;
 };
 
-### dist/twilio-serverless.d.ts#TwilioServerlessDeployPlan
+### .#TwilioServerlessDeployPlan
 export interface TwilioServerlessDeployPlan {
     readonly service: TwilioServerlessServiceInput;
     readonly environment: TwilioServerlessEnvironmentInput;
@@ -1210,7 +1095,7 @@ export interface TwilioServerlessDeployPlan {
     readonly orderKey?: string | undefined;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessDeployPorts
+### .#TwilioServerlessDeployPorts
 export interface TwilioServerlessDeployPorts {
     readonly fetch: TwilioFetch;
     readonly now: () => number;
@@ -1220,7 +1105,7 @@ export interface TwilioServerlessDeployPorts {
     readonly log?: ((line: string) => void) | undefined;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessDeployResult
+### .#TwilioServerlessDeployResult
 export type TwilioServerlessDeployResult = {
     readonly ok: true;
     readonly changed: boolean;
@@ -1236,10 +1121,10 @@ export type TwilioServerlessDeployResult = {
     readonly failure?: TwilioFailure;
 };
 
-### dist/twilio-serverless.d.ts#TwilioServerlessDeployStage
+### .#TwilioServerlessDeployStage
 export type TwilioServerlessDeployStage = "service" | "environment" | "variables" | "functions" | "assets" | "upload" | "build" | "deployment" | "version";
 
-### dist/twilio-serverless.d.ts#TwilioServerlessDeployment
+### .#TwilioServerlessDeployment
 export interface TwilioServerlessDeployment {
     readonly sid: string;
     readonly serviceSid: string;
@@ -1249,7 +1134,7 @@ export interface TwilioServerlessDeployment {
     readonly updatedAt?: number;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessEnvironment
+### .#TwilioServerlessEnvironment
 export interface TwilioServerlessEnvironment {
     readonly sid: string;
     readonly serviceSid: string;
@@ -1261,13 +1146,13 @@ export interface TwilioServerlessEnvironment {
     readonly updatedAt?: number;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessEnvironmentInput
+### .#TwilioServerlessEnvironmentInput
 export interface TwilioServerlessEnvironmentInput {
     readonly uniqueName: string;
     readonly domainSuffix?: string | undefined;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessFile
+### .#TwilioServerlessFile
 export interface TwilioServerlessFile {
     readonly path: string;
     readonly visibility: TwilioServerlessVisibility;
@@ -1275,24 +1160,24 @@ export interface TwilioServerlessFile {
     readonly contentType?: string | undefined;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessPage
+### .#TwilioServerlessPage
 export interface TwilioServerlessPage<Item> {
     readonly ok: true;
     readonly items: readonly Item[];
     readonly nextPageUrl?: string;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessPageOptions
+### .#TwilioServerlessPageOptions
 export interface TwilioServerlessPageOptions {
     readonly pageSize?: number | undefined;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessRead
+### .#TwilioServerlessRead
 export type TwilioServerlessRead<Item> = {
     readonly ok: true;
 } & Item;
 
-### dist/twilio-serverless.d.ts#TwilioServerlessResource
+### .#TwilioServerlessResource
 export interface TwilioServerlessResource {
     readonly sid: string;
     readonly serviceSid: string;
@@ -1301,7 +1186,7 @@ export interface TwilioServerlessResource {
     readonly updatedAt?: number;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessService
+### .#TwilioServerlessService
 export interface TwilioServerlessService {
     readonly sid: string;
     readonly uniqueName: string;
@@ -1313,7 +1198,7 @@ export interface TwilioServerlessService {
     readonly updatedAt?: number;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessServiceInput
+### .#TwilioServerlessServiceInput
 export interface TwilioServerlessServiceInput {
     readonly uniqueName: string;
     readonly friendlyName: string;
@@ -1321,7 +1206,7 @@ export interface TwilioServerlessServiceInput {
     readonly uiEditable?: boolean | undefined;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessVariable
+### .#TwilioServerlessVariable
 export interface TwilioServerlessVariable {
     readonly sid: string;
     readonly serviceSid: string;
@@ -1332,13 +1217,13 @@ export interface TwilioServerlessVariable {
     readonly updatedAt?: number;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessVariableInput
+### .#TwilioServerlessVariableInput
 export interface TwilioServerlessVariableInput {
     readonly key: string;
     readonly value: string;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessVersion
+### .#TwilioServerlessVersion
 export interface TwilioServerlessVersion {
     readonly sid: string;
     readonly serviceSid: string;
@@ -1348,277 +1233,37 @@ export interface TwilioServerlessVersion {
     readonly createdAt?: number;
 }
 
-### dist/twilio-serverless.d.ts#TwilioServerlessVisibility
+### .#TwilioServerlessVisibility
 export type TwilioServerlessVisibility = "public" | "protected" | "private";
 
-### dist/twilio-serverless.d.ts#extractTwilioServerlessAssets
-export declare function extractTwilioServerlessAssets(response: TwilioResponse): TwilioServerlessPage<TwilioServerlessResource> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#extractTwilioServerlessBuild
-export declare function extractTwilioServerlessBuild(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessBuild> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#extractTwilioServerlessDeployment
-export declare function extractTwilioServerlessDeployment(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessDeployment> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#extractTwilioServerlessEnvironment
-export declare function extractTwilioServerlessEnvironment(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessEnvironment> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#extractTwilioServerlessEnvironments
-export declare function extractTwilioServerlessEnvironments(response: TwilioResponse): TwilioServerlessPage<TwilioServerlessEnvironment> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#extractTwilioServerlessFunctions
-export declare function extractTwilioServerlessFunctions(response: TwilioResponse): TwilioServerlessPage<TwilioServerlessResource> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#extractTwilioServerlessResource
-export declare function extractTwilioServerlessResource(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessResource> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#extractTwilioServerlessService
-export declare function extractTwilioServerlessService(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessService> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#extractTwilioServerlessVariable
-export declare function extractTwilioServerlessVariable(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessVariable> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#extractTwilioServerlessVariables
-export declare function extractTwilioServerlessVariables(response: TwilioResponse): TwilioServerlessPage<TwilioServerlessVariable> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#extractTwilioServerlessVersion
-export declare function extractTwilioServerlessVersion(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessVersion> | TwilioFailure;
-
-### dist/twilio-serverless.d.ts#twilioServerlessAssetListRequest
-export declare function twilioServerlessAssetListRequest(credentials: TwilioCredentials, serviceSid: string, options?: TwilioServerlessPageOptions): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessAssetRequest
-export declare function twilioServerlessAssetRequest(credentials: TwilioCredentials, serviceSid: string, friendlyName: string): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessAssetVersionRequest
-export declare function twilioServerlessAssetVersionRequest(credentials: TwilioCredentials, serviceSid: string, assetSid: string, file: TwilioServerlessFile): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessBuildRequest
-export declare function twilioServerlessBuildRequest(credentials: TwilioCredentials, serviceSid: string, build: TwilioServerlessBuildInput): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessBuildStatusRequest
-export declare function twilioServerlessBuildStatusRequest(credentials: TwilioCredentials, serviceSid: string, buildSid: string): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessBuildStep
-export declare function twilioServerlessBuildStep(credentials: TwilioCredentials, poll: TwilioServerlessBuildPoll, now: number, last?: TwilioServerlessRead<TwilioServerlessBuild> | TwilioFailure): TwilioServerlessBuildStep;
-
-### dist/twilio-serverless.d.ts#twilioServerlessDeploy
-export declare function twilioServerlessDeploy(ports: TwilioServerlessDeployPorts, credentials: TwilioCredentials, plan: TwilioServerlessDeployPlan): Promise<TwilioServerlessDeployResult>;
-
-### dist/twilio-serverless.d.ts#twilioServerlessDeploymentRequest
-export declare function twilioServerlessDeploymentRequest(credentials: TwilioCredentials, serviceSid: string, environmentSid: string, buildSid: string): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessEnvironmentListRequest
-export declare function twilioServerlessEnvironmentListRequest(credentials: TwilioCredentials, serviceSid: string, options?: TwilioServerlessPageOptions): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessEnvironmentRequest
-export declare function twilioServerlessEnvironmentRequest(credentials: TwilioCredentials, serviceSid: string, environment: TwilioServerlessEnvironmentInput): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessFunctionListRequest
-export declare function twilioServerlessFunctionListRequest(credentials: TwilioCredentials, serviceSid: string, options?: TwilioServerlessPageOptions): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessFunctionRequest
-export declare function twilioServerlessFunctionRequest(credentials: TwilioCredentials, serviceSid: string, friendlyName: string): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessFunctionVersionRequest
-export declare function twilioServerlessFunctionVersionRequest(credentials: TwilioCredentials, serviceSid: string, functionSid: string, file: TwilioServerlessFile): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessNextPageRequest
-export declare function twilioServerlessNextPageRequest(credentials: TwilioCredentials, nextPageUrl: string): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessServiceFetchRequest
-export declare function twilioServerlessServiceFetchRequest(credentials: TwilioCredentials, sidOrUniqueName: string): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessServiceRequest
-export declare function twilioServerlessServiceRequest(credentials: TwilioCredentials, service: TwilioServerlessServiceInput): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessVariableListRequest
-export declare function twilioServerlessVariableListRequest(credentials: TwilioCredentials, serviceSid: string, environmentSid: string, options?: TwilioServerlessPageOptions): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessVariableRequest
-export declare function twilioServerlessVariableRequest(credentials: TwilioCredentials, serviceSid: string, environmentSid: string, variable: TwilioServerlessVariableInput): TwilioRequest;
-
-### dist/twilio-serverless.d.ts#twilioServerlessVariableUpdateRequest
-export declare function twilioServerlessVariableUpdateRequest(credentials: TwilioCredentials, serviceSid: string, environmentSid: string, variableSid: string, value: string): TwilioRequest;
-
-### dist/twilio-sync.d.ts#TWILIO_SYNC_API
-export declare const TWILIO_SYNC_API = "https://sync.twilio.com/v1";
-
-### dist/twilio-sync.d.ts#TWILIO_SYNC_PAGE_SIZE
-export declare const TWILIO_SYNC_PAGE_SIZE = 100;
-
-### dist/twilio-sync.d.ts#TWILIO_SYNC_SERVICE_SID
-export declare const TWILIO_SYNC_SERVICE_SID: RegExp;
-
-### dist/twilio-sync.d.ts#TwilioSyncMapItem
+### .#TwilioSyncMapItem
 export interface TwilioSyncMapItem {
     readonly key: string;
     readonly data: unknown;
     readonly expiresAt?: number;
 }
 
-### dist/twilio-sync.d.ts#TwilioSyncMapRead
+### .#TwilioSyncMapRead
 export type TwilioSyncMapRead = {
     readonly ok: true;
     readonly exists: boolean;
 };
 
-### dist/twilio-sync.d.ts#TwilioSyncPage
+### .#TwilioSyncPage
 export interface TwilioSyncPage<Item> {
     readonly ok: true;
     readonly items: readonly Item[];
     readonly nextPageUrl?: string;
 }
 
-### dist/twilio-sync.d.ts#TwilioSyncService
+### .#TwilioSyncService
 export interface TwilioSyncService {
     readonly sid: string;
     readonly friendlyName?: string;
     readonly uniqueName?: string;
 }
 
-### dist/twilio-sync.d.ts#extractTwilioSyncMap
-export declare function extractTwilioSyncMap(response: TwilioResponse): TwilioSyncMapRead | TwilioFailure;
-
-### dist/twilio-sync.d.ts#extractTwilioSyncMapItems
-export declare function extractTwilioSyncMapItems(response: TwilioResponse): TwilioSyncPage<TwilioSyncMapItem> | TwilioFailure;
-
-### dist/twilio-sync.d.ts#extractTwilioSyncMapMade
-export declare function extractTwilioSyncMapMade(response: TwilioResponse): TwilioSyncMapRead | TwilioFailure;
-
-### dist/twilio-sync.d.ts#extractTwilioSyncService
-export declare function extractTwilioSyncService(response: TwilioResponse): ({
-    readonly ok: true;
-} & TwilioSyncService) | TwilioFailure;
-
-### dist/twilio-sync.d.ts#extractTwilioSyncServices
-export declare function extractTwilioSyncServices(response: TwilioResponse): TwilioSyncPage<TwilioSyncService> | TwilioFailure;
-
-### dist/twilio-sync.d.ts#twilioSyncMapFetchRequest
-export declare function twilioSyncMapFetchRequest(credentials: TwilioCredentials, service: string, map: string): TwilioRequest;
-
-### dist/twilio-sync.d.ts#twilioSyncMapItemListRequest
-export declare function twilioSyncMapItemListRequest(credentials: TwilioCredentials, service: string, map: string): TwilioRequest;
-
-### dist/twilio-sync.d.ts#twilioSyncMapRequest
-export declare function twilioSyncMapRequest(credentials: TwilioCredentials, service: string, uniqueName: string): TwilioRequest;
-
-### dist/twilio-sync.d.ts#twilioSyncNextPageRequest
-export declare function twilioSyncNextPageRequest(credentials: TwilioCredentials, nextPageUrl: string): TwilioRequest;
-
-### dist/twilio-sync.d.ts#twilioSyncServiceListRequest
-export declare function twilioSyncServiceListRequest(credentials: TwilioCredentials): TwilioRequest;
-
-### dist/twilio-sync.d.ts#twilioSyncServiceRequest
-export declare function twilioSyncServiceRequest(credentials: TwilioCredentials, friendlyName: string): TwilioRequest;
-
-### dist/twilio.d.ts#TWILIO_API
-export declare const TWILIO_API = "https://api.twilio.com/2010-04-01";
-
-### dist/twilio.d.ts#TWILIO_HELP_KEYWORDS
-export declare const TWILIO_HELP_KEYWORDS: readonly ["HELP", "INFO"];
-
-### dist/twilio.d.ts#TWILIO_LIMITS
-export declare const TWILIO_LIMITS: {
-    readonly body: 1600;
-    readonly twiml: 4000;
-    readonly pageSize: 1000;
-};
-
-### dist/twilio.d.ts#TWILIO_OPT_IN_KEYWORDS
-export declare const TWILIO_OPT_IN_KEYWORDS: readonly ["START", "YES", "UNSTOP"];
-
-### dist/twilio.d.ts#TWILIO_OPT_OUT_KEYWORDS
-export declare const TWILIO_OPT_OUT_KEYWORDS: readonly ["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT", "REVOKE", "OPTOUT"];
-
-### dist/twilio.d.ts#TWILIO_RING_MAX_MS
-export declare const TWILIO_RING_MAX_MS = 600000;
-
-### dist/twilio.d.ts#TWILIO_VALIDITY_MAX_MS
-export declare const TWILIO_VALIDITY_MAX_MS = 36000000;
-
-### dist/twilio.d.ts#TwilioBalanceRead
-export interface TwilioBalanceRead {
-    readonly ok: true;
-    readonly balance: number;
-    readonly balanceText: string;
-    readonly currency: string;
-}
-
-### dist/twilio.d.ts#TwilioCall
-export interface TwilioCall {
-    readonly to: string;
-    readonly from: string;
-    readonly twiml?: string | undefined;
-    readonly url?: string | undefined;
-    readonly ringMs?: number | undefined;
-    readonly machineDetection?: "Enable" | "DetectMessageEnd" | undefined;
-    readonly limitMs?: number | undefined;
-    readonly statusCallback?: string | undefined;
-}
-
-### dist/twilio.d.ts#TwilioCallRead
-export interface TwilioCallRead {
-    readonly ok: true;
-    readonly sid: string;
-    readonly status: string;
-    readonly state: TwilioCallState;
-    readonly ended: boolean;
-    readonly answeredBy?: string;
-    readonly durationMs?: number;
-    readonly startedAt?: number;
-    readonly endedAt?: number;
-}
-
-### dist/twilio.d.ts#TwilioCallState
-export type TwilioCallState = "pending" | "connected" | "answered" | "machine" | "unanswered" | "failed";
-
-### dist/twilio.d.ts#TwilioFetch
-export type TwilioFetch = ApiFetch;
-
-### dist/twilio.d.ts#TwilioGather
-export interface TwilioGather extends TwilioVoice {
-    readonly action: string;
-    readonly method?: "POST" | "GET" | undefined;
-    readonly digits?: number | undefined;
-    readonly timeoutMs?: number | undefined;
-    readonly repeats?: number | undefined;
-    readonly finishOnKey?: string | undefined;
-    readonly after?: string | undefined;
-    readonly actionOnEmptyResult?: boolean | undefined;
-}
-
-### dist/twilio.d.ts#TwilioKeyword
-export type TwilioKeyword = "stop" | "start" | "help";
-
-### dist/twilio.d.ts#TwilioMessage
-export interface TwilioMessage {
-    readonly sid: string;
-    readonly from?: string;
-    readonly to: string;
-    readonly body: string;
-    readonly direction: string;
-    readonly status: string;
-    readonly dateSent?: number;
-    readonly errorCode?: number;
-}
-
-### dist/twilio.d.ts#TwilioMessagePage
-export interface TwilioMessagePage {
-    readonly ok: true;
-    readonly messages: readonly TwilioMessage[];
-    readonly nextPageUri?: string;
-}
-
-### dist/twilio.d.ts#TwilioMessageQuery
-export interface TwilioMessageQuery {
-    readonly to?: string | undefined;
-    readonly from?: string | undefined;
-    readonly dateSentAfter?: number | string | undefined;
-    readonly pageSize?: number | undefined;
-}
-
-### dist/twilio.d.ts#TwilioText
+### .#TwilioText
 export interface TwilioText {
     readonly to: string;
     readonly from?: string | undefined;
@@ -1628,7 +1273,7 @@ export interface TwilioText {
     readonly statusCallback?: string | undefined;
 }
 
-### dist/twilio.d.ts#TwilioTextRead
+### .#TwilioTextRead
 export interface TwilioTextRead {
     readonly ok: true;
     readonly sid: string;
@@ -1642,17 +1287,17 @@ export interface TwilioTextRead {
     readonly updatedAt?: number;
 }
 
-### dist/twilio.d.ts#TwilioTextState
+### .#TwilioTextState
 export type TwilioTextState = "pending" | "delivered" | "failed";
 
-### dist/twilio.d.ts#TwilioUsagePage
+### .#TwilioUsagePage
 export interface TwilioUsagePage {
     readonly ok: true;
     readonly records: readonly TwilioUsageRecord[];
     readonly nextPageUri?: string;
 }
 
-### dist/twilio.d.ts#TwilioUsageQuery
+### .#TwilioUsageQuery
 export interface TwilioUsageQuery {
     readonly category?: string | undefined;
     readonly startDate?: string | undefined;
@@ -1660,7 +1305,7 @@ export interface TwilioUsageQuery {
     readonly pageSize?: number | undefined;
 }
 
-### dist/twilio.d.ts#TwilioUsageRecord
+### .#TwilioUsageRecord
 export interface TwilioUsageRecord {
     readonly category: string;
     readonly startDate: string;
@@ -1675,76 +1320,688 @@ export interface TwilioUsageRecord {
     readonly asOf?: number;
 }
 
-### dist/twilio.d.ts#TwilioVoice
+### .#TwilioVoice
 export interface TwilioVoice {
     readonly voice?: string | undefined;
     readonly language?: string | undefined;
 }
 
-### dist/twilio.d.ts#callTwilio
+### .#WEBHOOK_HEADERS
+export declare const WEBHOOK_HEADERS: {
+    readonly id: "webhook-id";
+    readonly timestamp: "webhook-timestamp";
+    readonly signature: "webhook-signature";
+};
+
+### .#WEBHOOK_MIN_WAIT_MS
+export declare const WEBHOOK_MIN_WAIT_MS = 5000;
+
+### .#WEBHOOK_SECRET_BYTES
+export declare const WEBHOOK_SECRET_BYTES: {
+    readonly min: 24;
+    readonly max: 64;
+};
+
+### .#WEBHOOK_SECRET_PREFIX
+export declare const WEBHOOK_SECRET_PREFIX = "whsec_";
+
+### .#WEBHOOK_TIMEOUT_MS
+export declare const WEBHOOK_TIMEOUT_MS = 15000;
+
+### .#WEBHOOK_TOLERANCE_MS
+export declare const WEBHOOK_TOLERANCE_MS = 300000;
+
+### .#WEB_PUSH_KEY_ENV
+export declare const WEB_PUSH_KEY_ENV: RegExp;
+
+### .#WebhookCheck
+export type WebhookCheck = {
+    readonly ok: true;
+    readonly id: string;
+    readonly timestampMs: number;
+} | {
+    readonly ok: false;
+    readonly reason: WebhookCheckReason;
+};
+
+### .#WebhookCheckReason
+export type WebhookCheckReason = "missing" | "timestamp" | "old" | "future" | "signature";
+
+### .#WebhookEvent
+export interface WebhookEvent<Data> {
+    readonly type: string;
+    readonly timestamp: string;
+    readonly data: Data;
+}
+
+### .#WebhookFailure
+export interface WebhookFailure {
+    readonly ok: false;
+    readonly kind: WebhookFailureKind;
+    readonly status?: number;
+    readonly retryAfterMs?: number;
+}
+
+### .#WebhookFailureKind
+export type WebhookFailureKind = "network" | "timeout" | "throttled" | "server" | "gone" | "redirect" | "refused";
+
+### .#WebhookFetch
+export type WebhookFetch = ApiFetch;
+
+### .#WebhookIncoming
+export interface WebhookIncoming {
+    readonly headers: {
+        get(name: string): string | null;
+    };
+    readonly body: string;
+}
+
+### .#WebhookMessage
+export interface WebhookMessage {
+    readonly url: string;
+    readonly id: string;
+    readonly timestampMs: number;
+    readonly body: string;
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+}
+
+### .#WebhookRequest
+export type WebhookRequest = ApiRequest & {
+    readonly method: "POST";
+    readonly body: string;
+    readonly redirect: "manual";
+};
+
+### .#WebhookResponse
+export type WebhookResponse = ApiResponse;
+
+### .#WebhookSecret
+export interface WebhookSecret {
+    readonly bytes: Uint8Array<ArrayBuffer>;
+}
+
+### .#WebhookSecretResult
+export type WebhookSecretResult = {
+    readonly ok: true;
+    readonly secret: WebhookSecret;
+} | {
+    readonly ok: false;
+    readonly problem: string;
+};
+
+### .#WebhookSent
+export interface WebhookSent {
+    readonly ok: true;
+    readonly status: number;
+}
+
+### .#callPushover
+export declare function callPushover<Result>(fetch: PushoverFetch, request: PushoverRequest, extract: (response: PushoverResponse) => Result | PushoverFailure, options: {
+    readonly timeoutMs: number;
+    readonly signal?: AbortSignal | undefined;
+}): Promise<Result | PushoverFailure>;
+
+### .#callTwilio
 export declare function callTwilio<Result>(fetch: TwilioFetch, request: TwilioRequest, extract: (response: TwilioResponse) => Result | TwilioFailure, options: {
     readonly timeoutMs: number;
     readonly signal?: AbortSignal | undefined;
 }): Promise<Result | TwilioFailure>;
 
-### dist/twilio.d.ts#extractTwilioBalance
+### .#emailDate
+export declare function emailDate(ms: number): string;
+
+### .#emailFailure
+export declare function emailFailure(error: unknown): EmailFailure;
+
+### .#emailProblem
+export declare function emailProblem(message: EmailMessage): string | undefined;
+
+### .#emailProcedures
+export declare const emailProcedures: AnyProcedure[];
+
+### .#emailRaw
+export declare function emailRaw(message: EmailMessage, options?: EmailRawOptions): EmailRaw;
+
+### .#emailSendProcedure
+export declare const emailSendProcedure: AnyProcedure;
+
+### .#encodeHeaderText
+export declare function encodeHeaderText(text: string): string;
+
+### .#extractPushoverCallback
+export declare function extractPushoverCallback(body: string): PushoverCallback | undefined;
+
+### .#extractPushoverCancelled
+export declare function extractPushoverCancelled(response: PushoverResponse): PushoverCancelled | PushoverFailure;
+
+### .#extractPushoverLimits
+export declare function extractPushoverLimits(response: PushoverResponse): PushoverLimitsRead | PushoverFailure;
+
+### .#extractPushoverReceipt
+export declare function extractPushoverReceipt(response: PushoverResponse): PushoverReceipt | PushoverFailure;
+
+### .#extractPushoverSent
+export declare function extractPushoverSent(response: PushoverResponse): PushoverSent | PushoverFailure;
+
+### .#extractPushoverValidated
+export declare function extractPushoverValidated(response: PushoverResponse): PushoverValidated | PushoverFailure;
+
+### .#extractTwilioBalance
 export declare function extractTwilioBalance(response: TwilioResponse): TwilioBalanceRead | TwilioFailure;
 
-### dist/twilio.d.ts#extractTwilioCall
+### .#extractTwilioCall
 export declare function extractTwilioCall(response: TwilioResponse): TwilioCallRead | TwilioFailure;
 
-### dist/twilio.d.ts#extractTwilioMessages
+### .#extractTwilioMessages
 export declare function extractTwilioMessages(response: TwilioResponse): TwilioMessagePage | TwilioFailure;
 
-### dist/twilio.d.ts#extractTwilioText
+### .#extractTwilioServerlessAssets
+export declare function extractTwilioServerlessAssets(response: TwilioResponse): TwilioServerlessPage<TwilioServerlessResource> | TwilioFailure;
+
+### .#extractTwilioServerlessBuild
+export declare function extractTwilioServerlessBuild(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessBuild> | TwilioFailure;
+
+### .#extractTwilioServerlessDeployment
+export declare function extractTwilioServerlessDeployment(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessDeployment> | TwilioFailure;
+
+### .#extractTwilioServerlessEnvironment
+export declare function extractTwilioServerlessEnvironment(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessEnvironment> | TwilioFailure;
+
+### .#extractTwilioServerlessEnvironments
+export declare function extractTwilioServerlessEnvironments(response: TwilioResponse): TwilioServerlessPage<TwilioServerlessEnvironment> | TwilioFailure;
+
+### .#extractTwilioServerlessFunctions
+export declare function extractTwilioServerlessFunctions(response: TwilioResponse): TwilioServerlessPage<TwilioServerlessResource> | TwilioFailure;
+
+### .#extractTwilioServerlessResource
+export declare function extractTwilioServerlessResource(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessResource> | TwilioFailure;
+
+### .#extractTwilioServerlessService
+export declare function extractTwilioServerlessService(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessService> | TwilioFailure;
+
+### .#extractTwilioServerlessVariable
+export declare function extractTwilioServerlessVariable(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessVariable> | TwilioFailure;
+
+### .#extractTwilioServerlessVariables
+export declare function extractTwilioServerlessVariables(response: TwilioResponse): TwilioServerlessPage<TwilioServerlessVariable> | TwilioFailure;
+
+### .#extractTwilioServerlessVersion
+export declare function extractTwilioServerlessVersion(response: TwilioResponse): TwilioServerlessRead<TwilioServerlessVersion> | TwilioFailure;
+
+### .#extractTwilioSyncMap
+export declare function extractTwilioSyncMap(response: TwilioResponse): TwilioSyncMapRead | TwilioFailure;
+
+### .#extractTwilioSyncMapItems
+export declare function extractTwilioSyncMapItems(response: TwilioResponse): TwilioSyncPage<TwilioSyncMapItem> | TwilioFailure;
+
+### .#extractTwilioSyncMapMade
+export declare function extractTwilioSyncMapMade(response: TwilioResponse): TwilioSyncMapRead | TwilioFailure;
+
+### .#extractTwilioSyncService
+export declare function extractTwilioSyncService(response: TwilioResponse): ({
+    readonly ok: true;
+} & TwilioSyncService) | TwilioFailure;
+
+### .#extractTwilioSyncServices
+export declare function extractTwilioSyncServices(response: TwilioResponse): TwilioSyncPage<TwilioSyncService> | TwilioFailure;
+
+### .#extractTwilioText
 export declare function extractTwilioText(response: TwilioResponse): TwilioTextRead | TwilioFailure;
 
-### dist/twilio.d.ts#extractTwilioUsageRecords
+### .#extractTwilioUsageRecords
 export declare function extractTwilioUsageRecords(response: TwilioResponse): TwilioUsagePage | TwilioFailure;
 
-### dist/twilio.d.ts#twilioBalanceRequest
+### .#extractWebhookSent
+export declare function extractWebhookSent(response: WebhookResponse, nowMs?: number): WebhookSent | WebhookFailure;
+
+### .#formatAddress
+export declare function formatAddress(person: EmailAddress): string;
+
+### .#headerSafe
+export declare const headerSafe: (text: string) => string;
+
+### .#notifyModule
+export declare const notifyModule: ProcedureModule;
+
+### .#notifyProcedures
+export declare const notifyProcedures: AnyProcedure[];
+
+### .#notifySendProcedure
+export declare const notifySendProcedure: AnyProcedure;
+
+### .#parseWebhookSecret
+export declare function parseWebhookSecret(text: string): WebhookSecretResult;
+
+### .#pushoverCancelByTagRequest
+export declare function pushoverCancelByTagRequest(token: string, tag: string): PushoverRequest;
+
+### .#pushoverCancelProcedure
+export declare const pushoverCancelProcedure: AnyProcedure;
+
+### .#pushoverCancelRequest
+export declare function pushoverCancelRequest(token: string, receipt: string): PushoverRequest;
+
+### .#pushoverLimitsProcedure
+export declare const pushoverLimitsProcedure: AnyProcedure;
+
+### .#pushoverLimitsRequest
+export declare function pushoverLimitsRequest(token: string): PushoverRequest;
+
+### .#pushoverProcedures
+export declare const pushoverProcedures: AnyProcedure[];
+
+### .#pushoverReceiptProcedure
+export declare const pushoverReceiptProcedure: AnyProcedure;
+
+### .#pushoverReceiptRequest
+export declare function pushoverReceiptRequest(token: string, receipt: string): PushoverRequest;
+
+### .#pushoverSendProcedure
+export declare const pushoverSendProcedure: AnyProcedure;
+
+### .#pushoverSendRequest
+export declare function pushoverSendRequest(token: string, message: PushoverMessage): PushoverRequest;
+
+### .#pushoverValidateProcedure
+export declare const pushoverValidateProcedure: AnyProcedure;
+
+### .#pushoverValidateRequest
+export declare function pushoverValidateRequest(token: string, user: string, device?: string): PushoverRequest;
+
+### .#registerNotifyProcedures
+export declare const registerNotifyProcedures: PackageDefinition["register"];
+
+### .#sendEmail
+export declare function sendEmail(transport: EmailTransport, message: EmailMessage, options?: EmailRawOptions & {
+    readonly timeoutMs?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+}): Promise<EmailSent | EmailFailure>;
+
+### .#sendNotification
+export declare function sendNotification(notification: Notification, options: {
+    server?: string | undefined;
+    token?: string | undefined;
+    timeoutMs: number;
+    signal?: AbortSignal | undefined;
+    fetch?: FetchPost | undefined;
+}): Promise<void>;
+
+### .#sendWebhook
+export declare function sendWebhook(fetch: WebhookFetch, message: WebhookMessage, secrets: readonly WebhookSecret[], options?: {
+    readonly timeoutMs?: number;
+    readonly signal?: AbortSignal | undefined;
+    readonly now?: () => number;
+}): Promise<WebhookSent | WebhookFailure>;
+
+### .#setSmtpClientFactory
+export declare function setSmtpClientFactory(factory: SmtpClientFactory | undefined): void;
+
+### .#signWebhook
+export declare function signWebhook(secret: WebhookSecret, id: string, timestampSeconds: number, body: string): Promise<string>;
+
+### .#smtpTransport
+export declare function smtpTransport(connection: SmtpConnection, factory?: SmtpClientFactory | undefined): EmailTransport;
+
+### .#twilioBalanceRequest
 export declare function twilioBalanceRequest(credentials: TwilioCredentials): TwilioRequest;
 
-### dist/twilio.d.ts#twilioCallRequest
+### .#twilioCallRequest
 export declare function twilioCallRequest(credentials: TwilioCredentials, call: TwilioCall): TwilioRequest;
 
-### dist/twilio.d.ts#twilioCallState
+### .#twilioCallState
 export declare function twilioCallState(status: string, answeredBy?: string): TwilioCallState;
 
-### dist/twilio.d.ts#twilioCallStatusRequest
+### .#twilioCallStatusRequest
 export declare function twilioCallStatusRequest(credentials: TwilioCredentials, sid: string): TwilioRequest;
 
-### dist/twilio.d.ts#twilioEndCallRequest
+### .#twilioEndCallRequest
 export declare function twilioEndCallRequest(credentials: TwilioCredentials, sid: string, end?: "completed" | "canceled"): TwilioRequest;
 
-### dist/twilio.d.ts#twilioGatherTwiml
+### .#twilioGatherTwiml
 export declare function twilioGatherTwiml(text: string, gather: TwilioGather): string;
 
-### dist/twilio.d.ts#twilioMessageListRequest
+### .#twilioMessageListRequest
 export declare function twilioMessageListRequest(credentials: TwilioCredentials, query?: TwilioMessageQuery): TwilioRequest;
 
-### dist/twilio.d.ts#twilioNextPageRequest
+### .#twilioNextPageRequest
 export declare function twilioNextPageRequest(credentials: TwilioCredentials, nextPageUri: string): TwilioRequest;
 
-### dist/twilio.d.ts#twilioOptOutKeyword
+### .#twilioOptOutKeyword
 export declare function twilioOptOutKeyword(body: string): TwilioKeyword | undefined;
 
-### dist/twilio.d.ts#twilioSayTwiml
+### .#twilioSayTwiml
 export declare function twilioSayTwiml(text: string, repeats?: number, voice?: TwilioVoice): string;
 
-### dist/twilio.d.ts#twilioTextRequest
+### .#twilioServerlessAssetListRequest
+export declare function twilioServerlessAssetListRequest(credentials: TwilioCredentials, serviceSid: string, options?: TwilioServerlessPageOptions): TwilioRequest;
+
+### .#twilioServerlessAssetRequest
+export declare function twilioServerlessAssetRequest(credentials: TwilioCredentials, serviceSid: string, friendlyName: string): TwilioRequest;
+
+### .#twilioServerlessAssetVersionRequest
+export declare function twilioServerlessAssetVersionRequest(credentials: TwilioCredentials, serviceSid: string, assetSid: string, file: TwilioServerlessFile): TwilioRequest;
+
+### .#twilioServerlessBuildRequest
+export declare function twilioServerlessBuildRequest(credentials: TwilioCredentials, serviceSid: string, build: TwilioServerlessBuildInput): TwilioRequest;
+
+### .#twilioServerlessBuildStatusRequest
+export declare function twilioServerlessBuildStatusRequest(credentials: TwilioCredentials, serviceSid: string, buildSid: string): TwilioRequest;
+
+### .#twilioServerlessBuildStep
+export declare function twilioServerlessBuildStep(credentials: TwilioCredentials, poll: TwilioServerlessBuildPoll, now: number, last?: TwilioServerlessRead<TwilioServerlessBuild> | TwilioFailure): TwilioServerlessBuildStep;
+
+### .#twilioServerlessDeploy
+export declare function twilioServerlessDeploy(ports: TwilioServerlessDeployPorts, credentials: TwilioCredentials, plan: TwilioServerlessDeployPlan): Promise<TwilioServerlessDeployResult>;
+
+### .#twilioServerlessDeploymentRequest
+export declare function twilioServerlessDeploymentRequest(credentials: TwilioCredentials, serviceSid: string, environmentSid: string, buildSid: string): TwilioRequest;
+
+### .#twilioServerlessEnvironmentListRequest
+export declare function twilioServerlessEnvironmentListRequest(credentials: TwilioCredentials, serviceSid: string, options?: TwilioServerlessPageOptions): TwilioRequest;
+
+### .#twilioServerlessEnvironmentRequest
+export declare function twilioServerlessEnvironmentRequest(credentials: TwilioCredentials, serviceSid: string, environment: TwilioServerlessEnvironmentInput): TwilioRequest;
+
+### .#twilioServerlessFunctionListRequest
+export declare function twilioServerlessFunctionListRequest(credentials: TwilioCredentials, serviceSid: string, options?: TwilioServerlessPageOptions): TwilioRequest;
+
+### .#twilioServerlessFunctionRequest
+export declare function twilioServerlessFunctionRequest(credentials: TwilioCredentials, serviceSid: string, friendlyName: string): TwilioRequest;
+
+### .#twilioServerlessFunctionVersionRequest
+export declare function twilioServerlessFunctionVersionRequest(credentials: TwilioCredentials, serviceSid: string, functionSid: string, file: TwilioServerlessFile): TwilioRequest;
+
+### .#twilioServerlessNextPageRequest
+export declare function twilioServerlessNextPageRequest(credentials: TwilioCredentials, nextPageUrl: string): TwilioRequest;
+
+### .#twilioServerlessServiceFetchRequest
+export declare function twilioServerlessServiceFetchRequest(credentials: TwilioCredentials, sidOrUniqueName: string): TwilioRequest;
+
+### .#twilioServerlessServiceRequest
+export declare function twilioServerlessServiceRequest(credentials: TwilioCredentials, service: TwilioServerlessServiceInput): TwilioRequest;
+
+### .#twilioServerlessVariableListRequest
+export declare function twilioServerlessVariableListRequest(credentials: TwilioCredentials, serviceSid: string, environmentSid: string, options?: TwilioServerlessPageOptions): TwilioRequest;
+
+### .#twilioServerlessVariableRequest
+export declare function twilioServerlessVariableRequest(credentials: TwilioCredentials, serviceSid: string, environmentSid: string, variable: TwilioServerlessVariableInput): TwilioRequest;
+
+### .#twilioServerlessVariableUpdateRequest
+export declare function twilioServerlessVariableUpdateRequest(credentials: TwilioCredentials, serviceSid: string, environmentSid: string, variableSid: string, value: string): TwilioRequest;
+
+### .#twilioSyncMapFetchRequest
+export declare function twilioSyncMapFetchRequest(credentials: TwilioCredentials, service: string, map: string): TwilioRequest;
+
+### .#twilioSyncMapItemListRequest
+export declare function twilioSyncMapItemListRequest(credentials: TwilioCredentials, service: string, map: string): TwilioRequest;
+
+### .#twilioSyncMapRequest
+export declare function twilioSyncMapRequest(credentials: TwilioCredentials, service: string, uniqueName: string): TwilioRequest;
+
+### .#twilioSyncNextPageRequest
+export declare function twilioSyncNextPageRequest(credentials: TwilioCredentials, nextPageUrl: string): TwilioRequest;
+
+### .#twilioSyncServiceListRequest
+export declare function twilioSyncServiceListRequest(credentials: TwilioCredentials): TwilioRequest;
+
+### .#twilioSyncServiceRequest
+export declare function twilioSyncServiceRequest(credentials: TwilioCredentials, friendlyName: string): TwilioRequest;
+
+### .#twilioTextRequest
 export declare function twilioTextRequest(credentials: TwilioCredentials, text: TwilioText): TwilioRequest;
 
-### dist/twilio.d.ts#twilioTextState
+### .#twilioTextState
 export declare function twilioTextState(status: string): TwilioTextState;
 
-### dist/twilio.d.ts#twilioTextStatusRequest
+### .#twilioTextStatusRequest
 export declare function twilioTextStatusRequest(credentials: TwilioCredentials, sid: string): TwilioRequest;
 
-### dist/twilio.d.ts#twilioUsageRecordsRequest
+### .#twilioUsageRecordsRequest
 export declare function twilioUsageRecordsRequest(credentials: TwilioCredentials, query?: TwilioUsageQuery): TwilioRequest;
 
-### dist/web-push-page.d.ts#PagePush
+### .#verifyWebhook
+export declare function verifyWebhook(incoming: WebhookIncoming, secrets: readonly WebhookSecret[], nowMs: number, toleranceMs?: number): Promise<WebhookCheck>;
+
+### .#webPushProcedures
+export declare const webPushProcedures: AnyProcedure[];
+
+### .#webPushSendProcedure
+export declare const webPushSendProcedure: AnyProcedure;
+
+### .#webhookBody
+export declare function webhookBody<Data>(type: string, atMs: number, data: Data): string;
+
+### .#webhookRequest
+export declare function webhookRequest(message: WebhookMessage, secrets: readonly WebhookSecret[]): Promise<WebhookRequest>;
+
+### .#webhookSecretText
+export declare function webhookSecretText(bytes: Uint8Array): string;
+
+### ./alert-delivery#AlertCall
+export interface AlertCall {
+    readonly path: readonly string[];
+    readonly input: {
+        readonly [field: string]: unknown;
+    };
+}
+
+### ./alert-delivery#AlertContactPoint
+export interface AlertContactPoint {
+    readonly name: string;
+    readonly kind: string;
+    readonly settings?: {
+        readonly [key: string]: string;
+    } | undefined;
+}
+
+### ./alert-delivery#AlertDeliveryContext
+export interface AlertDeliveryContext {
+    readonly contactPoint: AlertContactPoint;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### ./alert-delivery#AlertNotice
+export interface AlertNotice {
+    readonly atMs: number;
+    readonly rule: string;
+    readonly instance: string;
+    readonly labels: {
+        readonly [name: string]: string;
+    };
+    readonly cap: {
+        readonly msgType: "alert" | "update" | "cancel";
+        readonly severity: AlertNoticeSeverity;
+        readonly headline: string;
+    };
+}
+
+### ./alert-delivery#AlertNoticeSeverity
+export type AlertNoticeSeverity = "extreme" | "severe" | "moderate" | "minor" | "unknown";
+
+### ./alert-delivery#alertCallsOf
+export declare function alertCallsOf(notice: AlertNotice, contactPoint: AlertContactPoint): AlertCall[];
+
+### ./alert-delivery#alertTagOf
+export declare function alertTagOf(notice: Pick<AlertNotice, "rule" | "instance">): string;
+
+### ./alert-delivery#deliverAlert
+export declare function deliverAlert(notice: AlertNotice, { contactPoint, signal }: AlertDeliveryContext): Promise<void>;
+
+### ./testing#PushoverApiOptions
+export interface PushoverApiOptions {
+    readonly receipts?: number;
+    readonly state?: PushoverReceiptState;
+    readonly acknowledgedAt?: number;
+    readonly receiptStates?: (index: number) => readonly PushoverReceiptReply[];
+    readonly expiresAt?: number;
+    readonly tags?: readonly string[] | "any";
+    readonly limit?: {
+        readonly messages: number;
+        readonly resetAt: number;
+    };
+}
+
+### ./testing#PushoverLedger
+export interface PushoverLedger {
+    readonly messages: readonly PushoverLedgerMessage[];
+    readonly counts: {
+        readonly sends: number;
+        readonly reads: number;
+        readonly cancels: number;
+        readonly tagCancels: number;
+        readonly validates: number;
+        readonly limits: number;
+        readonly other: number;
+    };
+}
+
+### ./testing#PushoverLedgerMessage
+export interface PushoverLedgerMessage {
+    readonly receipt: string;
+    readonly priority: number;
+    readonly tags: readonly string[];
+    readonly position: number;
+    readonly connection: number;
+    readonly readAt?: number;
+    readonly cancelledAt?: number;
+}
+
+### ./testing#PushoverReceiptReply
+export interface PushoverReceiptReply {
+    readonly state: PushoverReceiptState;
+    readonly acknowledgedAt?: number;
+}
+
+### ./testing#PushoverReceiptState
+export type PushoverReceiptState = "pending" | "acknowledged" | "expired";
+
+### ./testing#pushoverApi
+export declare function pushoverApi(options?: PushoverApiOptions): ScriptedServerOptions;
+
+### ./testing#pushoverFetchTo
+export declare function pushoverFetchTo(origin: string, fetch?: PushoverFetch): PushoverFetch;
+
+### ./testing#pushoverLedgerOf
+export declare function pushoverLedgerOf(requests: readonly ScriptedRequest[]): PushoverLedger;
+
+### ./testing#pushoverReceiptOf
+export declare function pushoverReceiptOf(index: number): string;
+
+### ./web-push#EncryptFixture
+export interface EncryptFixture {
+    readonly salt: Uint8Array;
+    readonly sender: PushKeys;
+}
+
+### ./web-push#PUSH_PLAINTEXT_MAX
+export declare const PUSH_PLAINTEXT_MAX: number;
+
+### ./web-push#PushKeys
+export interface PushKeys {
+    readonly publicKey: string;
+    readonly privateKey: string;
+}
+
+### ./web-push#PushReceiver
+export interface PushReceiver {
+    readonly p256dh: string;
+    readonly auth: string;
+}
+
+### ./web-push#SendWebPushOptions
+export interface SendWebPushOptions {
+    readonly timeoutMs?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly now?: (() => number) | undefined;
+}
+
+### ./web-push#WEB_PUSH_MIN_WAIT_MS
+export declare const WEB_PUSH_MIN_WAIT_MS: number;
+
+### ./web-push#WEB_PUSH_TIMEOUT_MS
+export declare const WEB_PUSH_TIMEOUT_MS: number;
+
+### ./web-push#WebPushFailure
+export interface WebPushFailure {
+    readonly ok: false;
+    readonly kind: WebPushFailureKind;
+    readonly status?: number;
+    readonly retryAfterMs?: number;
+}
+
+### ./web-push#WebPushFailureKind
+export type WebPushFailureKind = "network" | "timeout" | "gone" | "auth" | "too-large" | "throttled" | "server" | "refused";
+
+### ./web-push#WebPushFetch
+export type WebPushFetch = ApiFetchOf<Uint8Array<ArrayBuffer>>;
+
+### ./web-push#WebPushMessage
+export interface WebPushMessage {
+    readonly subscription: WebPushSubscription;
+    readonly data: string | Uint8Array;
+    readonly ttlMs: number;
+    readonly urgency?: WebPushUrgency | undefined;
+    readonly topic?: string | undefined;
+}
+
+### ./web-push#WebPushRequest
+export type WebPushRequest = ApiRequest<Uint8Array<ArrayBuffer>> & {
+    readonly method: "POST";
+    readonly body: Uint8Array<ArrayBuffer>;
+    readonly redirect: "manual";
+};
+
+### ./web-push#WebPushSender
+export interface WebPushSender {
+    readonly keys: PushKeys;
+    readonly subject: string;
+}
+
+### ./web-push#WebPushSent
+export interface WebPushSent {
+    readonly ok: true;
+    readonly status: number;
+}
+
+### ./web-push#WebPushSubscription
+export interface WebPushSubscription extends PushReceiver {
+    readonly endpoint: string;
+}
+
+### ./web-push#WebPushUrgency
+export type WebPushUrgency = "very-low" | "low" | "normal" | "high";
+
+### ./web-push#encryptPush
+export declare function encryptPush(plaintext: Uint8Array, receiver: PushReceiver, fixture?: EncryptFixture): Buffer<ArrayBuffer>;
+
+### ./web-push#extractWebPushSent
+export declare function extractWebPushSent(response: ApiResponse, nowMs?: number): WebPushSent | WebPushFailure;
+
+### ./web-push#fullPrivateKey
+export declare function fullPrivateKey(key: Uint8Array): Buffer;
+
+### ./web-push#isAuthSecret
+export declare function isAuthSecret(text: string): boolean;
+
+### ./web-push#isPublicKey
+export declare function isPublicKey(text: string): boolean;
+
+### ./web-push#newPushKeys
+export declare function newPushKeys(): PushKeys;
+
+### ./web-push#pushKeysOf
+export declare function pushKeysOf(privateKey: string): PushKeys | undefined;
+
+### ./web-push#sendWebPush
+export declare function sendWebPush(fetch: WebPushFetch, message: WebPushMessage, sender: WebPushSender, options?: SendWebPushOptions): Promise<WebPushSent | WebPushFailure>;
+
+### ./web-push#vapidAuthorization
+export declare function vapidAuthorization(endpoint: string, keys: PushKeys, subject: string, nowMs: number): string;
+
+### ./web-push#webPushRequest
+export declare function webPushRequest(message: WebPushMessage, sender: WebPushSender, nowMs?: number): WebPushRequest;
+
+### ./web-push-page#PagePush
 export interface PagePush {
     state(): Promise<{
         readonly on: boolean;
@@ -1754,7 +2011,7 @@ export interface PagePush {
     off(): Promise<unknown>;
 }
 
-### dist/web-push-page.d.ts#PagePushBrowser
+### ./web-push-page#PagePushBrowser
 export interface PagePushBrowser {
     readonly navigator?: {
         readonly userAgent?: string;
@@ -1776,13 +2033,13 @@ export interface PagePushBrowser {
     };
 }
 
-### dist/web-push-page.d.ts#PagePushError
+### ./web-push-page#PagePushError
 export declare class PagePushError extends Error {
     readonly kind: PagePushRefusal;
     constructor(kind: PagePushRefusal);
 }
 
-### dist/web-push-page.d.ts#PagePushOptions
+### ./web-push-page#PagePushOptions
 export interface PagePushOptions {
     readonly browser: PagePushBrowser;
     readonly server: PagePushServer;
@@ -1793,10 +2050,10 @@ export interface PagePushOptions {
     readonly pollMs?: number | undefined;
 }
 
-### dist/web-push-page.d.ts#PagePushRefusal
+### ./web-push-page#PagePushRefusal
 export type PagePushRefusal = Exclude<PagePushSupport, "ok"> | "denied" | "no-key" | "no-keys";
 
-### dist/web-push-page.d.ts#PagePushRegistration
+### ./web-push-page#PagePushRegistration
 export interface PagePushRegistration {
     readonly active?: unknown;
     readonly pushManager: {
@@ -1808,7 +2065,7 @@ export interface PagePushRegistration {
     };
 }
 
-### dist/web-push-page.d.ts#PagePushServer
+### ./web-push-page#PagePushServer
 export interface PagePushServer {
     status(endpoint?: string): Promise<PagePushStatus>;
     on(subscription: {
@@ -1819,14 +2076,14 @@ export interface PagePushServer {
     off(endpoint: string): Promise<unknown>;
 }
 
-### dist/web-push-page.d.ts#PagePushStatus
+### ./web-push-page#PagePushStatus
 export interface PagePushStatus {
     readonly on?: boolean;
     readonly devices?: number;
     readonly publicKey?: string | null;
 }
 
-### dist/web-push-page.d.ts#PagePushSubscription
+### ./web-push-page#PagePushSubscription
 export interface PagePushSubscription {
     readonly endpoint: string;
     toJSON(): {
@@ -1835,268 +2092,11 @@ export interface PagePushSubscription {
     unsubscribe(): Promise<boolean>;
 }
 
-### dist/web-push-page.d.ts#PagePushSupport
+### ./web-push-page#PagePushSupport
 export type PagePushSupport = "ok" | "home-screen" | "blocked" | "none";
 
-### dist/web-push-page.d.ts#createPagePush
+### ./web-push-page#createPagePush
 export declare function createPagePush({ browser, server, worker, pollMs }: PagePushOptions): PagePush;
 
-### dist/web-push-page.d.ts#pagePushSupport
+### ./web-push-page#pagePushSupport
 export declare function pagePushSupport(browser: PagePushBrowser): PagePushSupport;
-
-### dist/web-push-procedures.d.ts#WEB_PUSH_KEY_ENV
-export declare const WEB_PUSH_KEY_ENV: RegExp;
-
-### dist/web-push-procedures.d.ts#webPushProcedures
-export declare const webPushProcedures: AnyProcedure[];
-
-### dist/web-push-procedures.d.ts#webPushSendProcedure
-export declare const webPushSendProcedure: AnyProcedure;
-
-### dist/web-push.d.ts#EncryptFixture
-export interface EncryptFixture {
-    readonly salt: Uint8Array;
-    readonly sender: PushKeys;
-}
-
-### dist/web-push.d.ts#PUSH_PLAINTEXT_MAX
-export declare const PUSH_PLAINTEXT_MAX: number;
-
-### dist/web-push.d.ts#PushKeys
-export interface PushKeys {
-    readonly publicKey: string;
-    readonly privateKey: string;
-}
-
-### dist/web-push.d.ts#PushReceiver
-export interface PushReceiver {
-    readonly p256dh: string;
-    readonly auth: string;
-}
-
-### dist/web-push.d.ts#SendWebPushOptions
-export interface SendWebPushOptions {
-    readonly timeoutMs?: number | undefined;
-    readonly signal?: AbortSignal | undefined;
-    readonly now?: (() => number) | undefined;
-}
-
-### dist/web-push.d.ts#WEB_PUSH_MIN_WAIT_MS
-export declare const WEB_PUSH_MIN_WAIT_MS: number;
-
-### dist/web-push.d.ts#WEB_PUSH_TIMEOUT_MS
-export declare const WEB_PUSH_TIMEOUT_MS: number;
-
-### dist/web-push.d.ts#WebPushFailure
-export interface WebPushFailure {
-    readonly ok: false;
-    readonly kind: WebPushFailureKind;
-    readonly status?: number;
-    readonly retryAfterMs?: number;
-}
-
-### dist/web-push.d.ts#WebPushFailureKind
-export type WebPushFailureKind = "network" | "timeout" | "gone" | "auth" | "too-large" | "throttled" | "server" | "refused";
-
-### dist/web-push.d.ts#WebPushFetch
-export type WebPushFetch = ApiFetchOf<Uint8Array<ArrayBuffer>>;
-
-### dist/web-push.d.ts#WebPushMessage
-export interface WebPushMessage {
-    readonly subscription: WebPushSubscription;
-    readonly data: string | Uint8Array;
-    readonly ttlMs: number;
-    readonly urgency?: WebPushUrgency | undefined;
-    readonly topic?: string | undefined;
-}
-
-### dist/web-push.d.ts#WebPushRequest
-export type WebPushRequest = ApiRequest<Uint8Array<ArrayBuffer>> & {
-    readonly method: "POST";
-    readonly body: Uint8Array<ArrayBuffer>;
-    readonly redirect: "manual";
-};
-
-### dist/web-push.d.ts#WebPushSender
-export interface WebPushSender {
-    readonly keys: PushKeys;
-    readonly subject: string;
-}
-
-### dist/web-push.d.ts#WebPushSent
-export interface WebPushSent {
-    readonly ok: true;
-    readonly status: number;
-}
-
-### dist/web-push.d.ts#WebPushSubscription
-export interface WebPushSubscription extends PushReceiver {
-    readonly endpoint: string;
-}
-
-### dist/web-push.d.ts#WebPushUrgency
-export type WebPushUrgency = "very-low" | "low" | "normal" | "high";
-
-### dist/web-push.d.ts#encryptPush
-export declare function encryptPush(plaintext: Uint8Array, receiver: PushReceiver, fixture?: EncryptFixture): Buffer<ArrayBuffer>;
-
-### dist/web-push.d.ts#extractWebPushSent
-export declare function extractWebPushSent(response: ApiResponse, nowMs?: number): WebPushSent | WebPushFailure;
-
-### dist/web-push.d.ts#fullPrivateKey
-export declare function fullPrivateKey(key: Uint8Array): Buffer;
-
-### dist/web-push.d.ts#isAuthSecret
-export declare function isAuthSecret(text: string): boolean;
-
-### dist/web-push.d.ts#isPublicKey
-export declare function isPublicKey(text: string): boolean;
-
-### dist/web-push.d.ts#newPushKeys
-export declare function newPushKeys(): PushKeys;
-
-### dist/web-push.d.ts#pushKeysOf
-export declare function pushKeysOf(privateKey: string): PushKeys | undefined;
-
-### dist/web-push.d.ts#sendWebPush
-export declare function sendWebPush(fetch: WebPushFetch, message: WebPushMessage, sender: WebPushSender, options?: SendWebPushOptions): Promise<WebPushSent | WebPushFailure>;
-
-### dist/web-push.d.ts#vapidAuthorization
-export declare function vapidAuthorization(endpoint: string, keys: PushKeys, subject: string, nowMs: number): string;
-
-### dist/web-push.d.ts#webPushRequest
-export declare function webPushRequest(message: WebPushMessage, sender: WebPushSender, nowMs?: number): WebPushRequest;
-
-### dist/webhook.d.ts#WEBHOOK_HEADERS
-export declare const WEBHOOK_HEADERS: {
-    readonly id: "webhook-id";
-    readonly timestamp: "webhook-timestamp";
-    readonly signature: "webhook-signature";
-};
-
-### dist/webhook.d.ts#WEBHOOK_MIN_WAIT_MS
-export declare const WEBHOOK_MIN_WAIT_MS = 5000;
-
-### dist/webhook.d.ts#WEBHOOK_SECRET_BYTES
-export declare const WEBHOOK_SECRET_BYTES: {
-    readonly min: 24;
-    readonly max: 64;
-};
-
-### dist/webhook.d.ts#WEBHOOK_SECRET_PREFIX
-export declare const WEBHOOK_SECRET_PREFIX = "whsec_";
-
-### dist/webhook.d.ts#WEBHOOK_TIMEOUT_MS
-export declare const WEBHOOK_TIMEOUT_MS = 15000;
-
-### dist/webhook.d.ts#WEBHOOK_TOLERANCE_MS
-export declare const WEBHOOK_TOLERANCE_MS = 300000;
-
-### dist/webhook.d.ts#WebhookCheck
-export type WebhookCheck = {
-    readonly ok: true;
-    readonly id: string;
-    readonly timestampMs: number;
-} | {
-    readonly ok: false;
-    readonly reason: WebhookCheckReason;
-};
-
-### dist/webhook.d.ts#WebhookCheckReason
-export type WebhookCheckReason = "missing" | "timestamp" | "old" | "future" | "signature";
-
-### dist/webhook.d.ts#WebhookEvent
-export interface WebhookEvent<Data> {
-    readonly type: string;
-    readonly timestamp: string;
-    readonly data: Data;
-}
-
-### dist/webhook.d.ts#WebhookFailure
-export interface WebhookFailure {
-    readonly ok: false;
-    readonly kind: WebhookFailureKind;
-    readonly status?: number;
-    readonly retryAfterMs?: number;
-}
-
-### dist/webhook.d.ts#WebhookFailureKind
-export type WebhookFailureKind = "network" | "timeout" | "throttled" | "server" | "gone" | "redirect" | "refused";
-
-### dist/webhook.d.ts#WebhookFetch
-export type WebhookFetch = ApiFetch;
-
-### dist/webhook.d.ts#WebhookIncoming
-export interface WebhookIncoming {
-    readonly headers: {
-        get(name: string): string | null;
-    };
-    readonly body: string;
-}
-
-### dist/webhook.d.ts#WebhookMessage
-export interface WebhookMessage {
-    readonly url: string;
-    readonly id: string;
-    readonly timestampMs: number;
-    readonly body: string;
-    readonly headers?: Readonly<Record<string, string>> | undefined;
-}
-
-### dist/webhook.d.ts#WebhookRequest
-export type WebhookRequest = ApiRequest & {
-    readonly method: "POST";
-    readonly body: string;
-    readonly redirect: "manual";
-};
-
-### dist/webhook.d.ts#WebhookResponse
-export type WebhookResponse = ApiResponse;
-
-### dist/webhook.d.ts#WebhookSecret
-export interface WebhookSecret {
-    readonly bytes: Uint8Array<ArrayBuffer>;
-}
-
-### dist/webhook.d.ts#WebhookSecretResult
-export type WebhookSecretResult = {
-    readonly ok: true;
-    readonly secret: WebhookSecret;
-} | {
-    readonly ok: false;
-    readonly problem: string;
-};
-
-### dist/webhook.d.ts#WebhookSent
-export interface WebhookSent {
-    readonly ok: true;
-    readonly status: number;
-}
-
-### dist/webhook.d.ts#extractWebhookSent
-export declare function extractWebhookSent(response: WebhookResponse, nowMs?: number): WebhookSent | WebhookFailure;
-
-### dist/webhook.d.ts#parseWebhookSecret
-export declare function parseWebhookSecret(text: string): WebhookSecretResult;
-
-### dist/webhook.d.ts#sendWebhook
-export declare function sendWebhook(fetch: WebhookFetch, message: WebhookMessage, secrets: readonly WebhookSecret[], options?: {
-    readonly timeoutMs?: number;
-    readonly signal?: AbortSignal | undefined;
-    readonly now?: () => number;
-}): Promise<WebhookSent | WebhookFailure>;
-
-### dist/webhook.d.ts#signWebhook
-export declare function signWebhook(secret: WebhookSecret, id: string, timestampSeconds: number, body: string): Promise<string>;
-
-### dist/webhook.d.ts#verifyWebhook
-export declare function verifyWebhook(incoming: WebhookIncoming, secrets: readonly WebhookSecret[], nowMs: number, toleranceMs?: number): Promise<WebhookCheck>;
-
-### dist/webhook.d.ts#webhookBody
-export declare function webhookBody<Data>(type: string, atMs: number, data: Data): string;
-
-### dist/webhook.d.ts#webhookRequest
-export declare function webhookRequest(message: WebhookMessage, secrets: readonly WebhookSecret[]): Promise<WebhookRequest>;
-
-### dist/webhook.d.ts#webhookSecretText
-export declare function webhookSecretText(bytes: Uint8Array): string;

@@ -6,66 +6,66 @@
 
 ## . (dist/index.d.ts): names
 
-registerSitePagesProcedures: dist/module.d.ts#registerSitePagesProcedures
-sitePagesChromeManifest: dist/manifests/chrome.d.ts#manifest
-sitePagesConfigManifest: dist/manifests/config.d.ts#manifest
-sitePagesExplorerManifest: dist/manifests/explorer.d.ts#manifest
-sitePagesManifest: dist/manifest.d.ts#manifest
-sitePagesModule: dist/module.d.ts#sitePagesModule
-sitePagesOfflineManifest: dist/manifests/offline.d.ts#manifest
-sitePagesReactManifest: dist/manifests/react.d.ts#manifest
-sitePagesViteManifest: dist/manifests/vite.d.ts#manifest
+registerSitePagesProcedures: .#registerSitePagesProcedures
+sitePagesChromeManifest: .:sitePagesChromeManifest#manifest
+sitePagesConfigManifest: .:sitePagesConfigManifest#manifest
+sitePagesExplorerManifest: .:sitePagesExplorerManifest#manifest
+sitePagesManifest: .:sitePagesManifest#manifest
+sitePagesModule: .#sitePagesModule
+sitePagesOfflineManifest: .:sitePagesOfflineManifest#manifest
+sitePagesReactManifest: .:sitePagesReactManifest#manifest
+sitePagesViteManifest: .:sitePagesViteManifest#manifest
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#sitePagesModule
-registerSitePagesProcedures: dist/module.d.ts#registerSitePagesProcedures
-sitePagesChromeManifest: dist/manifests/chrome.d.ts#manifest
-sitePagesConfigManifest: dist/manifests/config.d.ts#manifest
-sitePagesExplorerManifest: dist/manifests/explorer.d.ts#manifest
-sitePagesManifest: dist/manifest.d.ts#manifest
-sitePagesModule: dist/module.d.ts#sitePagesModule
-sitePagesOfflineManifest: dist/manifests/offline.d.ts#manifest
-sitePagesReactManifest: dist/manifests/react.d.ts#manifest
-sitePagesViteManifest: dist/manifests/vite.d.ts#manifest
+default: .#sitePagesModule
+registerSitePagesProcedures: .#registerSitePagesProcedures
+sitePagesChromeManifest: .:sitePagesChromeManifest#manifest
+sitePagesConfigManifest: .:sitePagesConfigManifest#manifest
+sitePagesExplorerManifest: .:sitePagesExplorerManifest#manifest
+sitePagesManifest: .:sitePagesManifest#manifest
+sitePagesModule: .#sitePagesModule
+sitePagesOfflineManifest: .:sitePagesOfflineManifest#manifest
+sitePagesReactManifest: .:sitePagesReactManifest#manifest
+sitePagesViteManifest: .:sitePagesViteManifest#manifest
 
 ## ./register (dist/register.d.ts): names
 
-registerSitePagesProcedures: dist/module.d.ts#registerSitePagesProcedures
-sitePagesChromeManifest: dist/manifests/chrome.d.ts#manifest
-sitePagesConfigManifest: dist/manifests/config.d.ts#manifest
-sitePagesExplorerManifest: dist/manifests/explorer.d.ts#manifest
-sitePagesManifest: dist/manifest.d.ts#manifest
-sitePagesModule: dist/module.d.ts#sitePagesModule
-sitePagesOfflineManifest: dist/manifests/offline.d.ts#manifest
-sitePagesReactManifest: dist/manifests/react.d.ts#manifest
-sitePagesViteManifest: dist/manifests/vite.d.ts#manifest
+registerSitePagesProcedures: .#registerSitePagesProcedures
+sitePagesChromeManifest: .:sitePagesChromeManifest#manifest
+sitePagesConfigManifest: .:sitePagesConfigManifest#manifest
+sitePagesExplorerManifest: .:sitePagesExplorerManifest#manifest
+sitePagesManifest: .:sitePagesManifest#manifest
+sitePagesModule: .#sitePagesModule
+sitePagesOfflineManifest: .:sitePagesOfflineManifest#manifest
+sitePagesReactManifest: .:sitePagesReactManifest#manifest
+sitePagesViteManifest: .:sitePagesViteManifest#manifest
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/chrome.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/config.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/explorer.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/offline.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/react.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/vite.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#registerSitePagesProcedures
+### .#registerSitePagesProcedures
 export declare function registerSitePagesProcedures(registry?: ProcedureRegistry): void;
 
-### dist/module.d.ts#sitePagesModule
+### .#sitePagesModule
 export declare const sitePagesModule: ProcedureModule;
+
+### .:sitePagesChromeManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesConfigManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesExplorerManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesOfflineManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesReactManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:sitePagesViteManifest#manifest
+export declare const manifest: ExportsManifest;

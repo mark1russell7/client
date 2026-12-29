@@ -6,189 +6,108 @@
 
 ## . (dist/index.d.ts): names
 
-type DockerBuildInput: dist/types.d.ts#DockerBuildInput
-DockerBuildInputSchema: dist/types.d.ts#DockerBuildInputSchema
-type DockerCommandOutput: dist/types.d.ts#DockerCommandOutput
-type DockerComposeBuildInput: dist/types.d.ts#DockerComposeBuildInput
-DockerComposeBuildInputSchema: dist/types.d.ts#DockerComposeBuildInputSchema
-type DockerComposeDownInput: dist/types.d.ts#DockerComposeDownInput
-DockerComposeDownInputSchema: dist/types.d.ts#DockerComposeDownInputSchema
-type DockerComposeLogsInput: dist/types.d.ts#DockerComposeLogsInput
-DockerComposeLogsInputSchema: dist/types.d.ts#DockerComposeLogsInputSchema
-type DockerComposePsInput: dist/types.d.ts#DockerComposePsInput
-DockerComposePsInputSchema: dist/types.d.ts#DockerComposePsInputSchema
-type DockerComposeRestartInput: dist/types.d.ts#DockerComposeRestartInput
-DockerComposeRestartInputSchema: dist/types.d.ts#DockerComposeRestartInputSchema
-type DockerComposeUpInput: dist/types.d.ts#DockerComposeUpInput
-DockerComposeUpInputSchema: dist/types.d.ts#DockerComposeUpInputSchema
-type DockerExecInput: dist/types.d.ts#DockerExecInput
-DockerExecInputSchema: dist/types.d.ts#DockerExecInputSchema
-type DockerImagesInput: dist/types.d.ts#DockerImagesInput
-DockerImagesInputSchema: dist/types.d.ts#DockerImagesInputSchema
-type DockerInspectInput: dist/types.d.ts#DockerInspectInput
-DockerInspectInputSchema: dist/types.d.ts#DockerInspectInputSchema
-type DockerInspectOutput: dist/types.d.ts#DockerInspectOutput
-type DockerLogItem: dist/types.d.ts#DockerLogItem
-type DockerLogsInput: dist/types.d.ts#DockerLogsInput
-DockerLogsInputSchema: dist/types.d.ts#DockerLogsInputSchema
-type DockerNetworkCreateInput: dist/types.d.ts#DockerNetworkCreateInput
-DockerNetworkCreateInputSchema: dist/types.d.ts#DockerNetworkCreateInputSchema
-type DockerNetworkListInput: dist/types.d.ts#DockerNetworkListInput
-DockerNetworkListInputSchema: dist/types.d.ts#DockerNetworkListInputSchema
-type DockerNetworkRemoveInput: dist/types.d.ts#DockerNetworkRemoveInput
-DockerNetworkRemoveInputSchema: dist/types.d.ts#DockerNetworkRemoveInputSchema
-type DockerPruneInput: dist/types.d.ts#DockerPruneInput
-DockerPruneInputSchema: dist/types.d.ts#DockerPruneInputSchema
-type DockerPsInput: dist/types.d.ts#DockerPsInput
-DockerPsInputSchema: dist/types.d.ts#DockerPsInputSchema
-type DockerPullInput: dist/types.d.ts#DockerPullInput
-DockerPullInputSchema: dist/types.d.ts#DockerPullInputSchema
-type DockerPushInput: dist/types.d.ts#DockerPushInput
-DockerPushInputSchema: dist/types.d.ts#DockerPushInputSchema
-type DockerRmInput: dist/types.d.ts#DockerRmInput
-DockerRmInputSchema: dist/types.d.ts#DockerRmInputSchema
-type DockerRunInput: dist/types.d.ts#DockerRunInput
-DockerRunInputSchema: dist/types.d.ts#DockerRunInputSchema
-type DockerStopInput: dist/types.d.ts#DockerStopInput
-DockerStopInputSchema: dist/types.d.ts#DockerStopInputSchema
-type DockerTagInput: dist/types.d.ts#DockerTagInput
-DockerTagInputSchema: dist/types.d.ts#DockerTagInputSchema
-type DockerVolumeCreateInput: dist/types.d.ts#DockerVolumeCreateInput
-DockerVolumeCreateInputSchema: dist/types.d.ts#DockerVolumeCreateInputSchema
-type DockerVolumeListInput: dist/types.d.ts#DockerVolumeListInput
-DockerVolumeListInputSchema: dist/types.d.ts#DockerVolumeListInputSchema
-type DockerVolumeRemoveInput: dist/types.d.ts#DockerVolumeRemoveInput
-DockerVolumeRemoveInputSchema: dist/types.d.ts#DockerVolumeRemoveInputSchema
-dockerBuild: dist/procedures/docker/build.d.ts#dockerBuild
-dockerComposeBuild: dist/procedures/docker/compose/build.d.ts#dockerComposeBuild
-dockerComposeDown: dist/procedures/docker/down.d.ts#dockerComposeDown
-dockerComposeLogs: dist/procedures/docker/compose/logs.d.ts#dockerComposeLogs
-dockerComposePs: dist/procedures/docker/compose/ps.d.ts#dockerComposePs
-dockerComposeRestart: dist/procedures/docker/compose/restart.d.ts#dockerComposeRestart
-dockerComposeUp: dist/procedures/docker/up.d.ts#dockerComposeUp
-dockerExec: dist/procedures/docker/exec.d.ts#dockerExec
-dockerImages: dist/procedures/docker/images.d.ts#dockerImages
-dockerInspect: dist/procedures/docker/inspect.d.ts#dockerInspect
-dockerLogs: dist/procedures/docker/logs.d.ts#dockerLogs
-dockerNetworkCreate: dist/procedures/docker/network/create.d.ts#dockerNetworkCreate
-dockerNetworkList: dist/procedures/docker/network/list.d.ts#dockerNetworkList
-dockerNetworkRemove: dist/procedures/docker/network/remove.d.ts#dockerNetworkRemove
-dockerPrune: dist/procedures/docker/prune.d.ts#dockerPrune
-dockerPs: dist/procedures/docker/ps.d.ts#dockerPs
-dockerPull: dist/procedures/docker/pull.d.ts#dockerPull
-dockerPush: dist/procedures/docker/push.d.ts#dockerPush
-dockerRm: dist/procedures/docker/rm.d.ts#dockerRm
-dockerRun: dist/procedures/docker/run.d.ts#dockerRun
-dockerStop: dist/procedures/docker/stop.d.ts#dockerStop
-dockerTag: dist/procedures/docker/tag.d.ts#dockerTag
-dockerVolumeCreate: dist/procedures/docker/volume/create.d.ts#dockerVolumeCreate
-dockerVolumeList: dist/procedures/docker/volume/list.d.ts#dockerVolumeList
-dockerVolumeRemove: dist/procedures/docker/volume/remove.d.ts#dockerVolumeRemove
-registerDockerProcedures: dist/module.d.ts#registerDockerProcedures
+type DockerBuildInput: .#DockerBuildInput
+DockerBuildInputSchema: .#DockerBuildInputSchema
+type DockerCommandOutput: .#DockerCommandOutput
+type DockerComposeBuildInput: .#DockerComposeBuildInput
+DockerComposeBuildInputSchema: .#DockerComposeBuildInputSchema
+type DockerComposeDownInput: .#DockerComposeDownInput
+DockerComposeDownInputSchema: .#DockerComposeDownInputSchema
+type DockerComposeLogsInput: .#DockerComposeLogsInput
+DockerComposeLogsInputSchema: .#DockerComposeLogsInputSchema
+type DockerComposePsInput: .#DockerComposePsInput
+DockerComposePsInputSchema: .#DockerComposePsInputSchema
+type DockerComposeRestartInput: .#DockerComposeRestartInput
+DockerComposeRestartInputSchema: .#DockerComposeRestartInputSchema
+type DockerComposeUpInput: .#DockerComposeUpInput
+DockerComposeUpInputSchema: .#DockerComposeUpInputSchema
+type DockerExecInput: .#DockerExecInput
+DockerExecInputSchema: .#DockerExecInputSchema
+type DockerImagesInput: .#DockerImagesInput
+DockerImagesInputSchema: .#DockerImagesInputSchema
+type DockerInspectInput: .#DockerInspectInput
+DockerInspectInputSchema: .#DockerInspectInputSchema
+type DockerInspectOutput: .#DockerInspectOutput
+type DockerLogItem: .#DockerLogItem
+type DockerLogsInput: .#DockerLogsInput
+DockerLogsInputSchema: .#DockerLogsInputSchema
+type DockerNetworkCreateInput: .#DockerNetworkCreateInput
+DockerNetworkCreateInputSchema: .#DockerNetworkCreateInputSchema
+type DockerNetworkListInput: .#DockerNetworkListInput
+DockerNetworkListInputSchema: .#DockerNetworkListInputSchema
+type DockerNetworkRemoveInput: .#DockerNetworkRemoveInput
+DockerNetworkRemoveInputSchema: .#DockerNetworkRemoveInputSchema
+type DockerPruneInput: .#DockerPruneInput
+DockerPruneInputSchema: .#DockerPruneInputSchema
+type DockerPsInput: .#DockerPsInput
+DockerPsInputSchema: .#DockerPsInputSchema
+type DockerPullInput: .#DockerPullInput
+DockerPullInputSchema: .#DockerPullInputSchema
+type DockerPushInput: .#DockerPushInput
+DockerPushInputSchema: .#DockerPushInputSchema
+type DockerRmInput: .#DockerRmInput
+DockerRmInputSchema: .#DockerRmInputSchema
+type DockerRunInput: .#DockerRunInput
+DockerRunInputSchema: .#DockerRunInputSchema
+type DockerStopInput: .#DockerStopInput
+DockerStopInputSchema: .#DockerStopInputSchema
+type DockerTagInput: .#DockerTagInput
+DockerTagInputSchema: .#DockerTagInputSchema
+type DockerVolumeCreateInput: .#DockerVolumeCreateInput
+DockerVolumeCreateInputSchema: .#DockerVolumeCreateInputSchema
+type DockerVolumeListInput: .#DockerVolumeListInput
+DockerVolumeListInputSchema: .#DockerVolumeListInputSchema
+type DockerVolumeRemoveInput: .#DockerVolumeRemoveInput
+DockerVolumeRemoveInputSchema: .#DockerVolumeRemoveInputSchema
+dockerBuild: .#dockerBuild
+dockerComposeBuild: .#dockerComposeBuild
+dockerComposeDown: .#dockerComposeDown
+dockerComposeLogs: .#dockerComposeLogs
+dockerComposePs: .#dockerComposePs
+dockerComposeRestart: .#dockerComposeRestart
+dockerComposeUp: .#dockerComposeUp
+dockerExec: .#dockerExec
+dockerImages: .#dockerImages
+dockerInspect: .#dockerInspect
+dockerLogs: .#dockerLogs
+dockerNetworkCreate: .#dockerNetworkCreate
+dockerNetworkList: .#dockerNetworkList
+dockerNetworkRemove: .#dockerNetworkRemove
+dockerPrune: .#dockerPrune
+dockerPs: .#dockerPs
+dockerPull: .#dockerPull
+dockerPush: .#dockerPush
+dockerRm: .#dockerRm
+dockerRun: .#dockerRun
+dockerStop: .#dockerStop
+dockerTag: .#dockerTag
+dockerVolumeCreate: .#dockerVolumeCreate
+dockerVolumeList: .#dockerVolumeList
+dockerVolumeRemove: .#dockerVolumeRemove
+registerDockerProcedures: .#registerDockerProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#dockerModule
-dockerModule: dist/module.d.ts#dockerModule
-registerDockerProcedures: dist/module.d.ts#registerDockerProcedures
+default: ./module#dockerModule
+dockerModule: ./module#dockerModule
+registerDockerProcedures: .#registerDockerProcedures
 
 ## ./register (dist/register.d.ts): names
 
-dockerModule: dist/module.d.ts#dockerModule
-registerDockerProcedures: dist/module.d.ts#registerDockerProcedures
+dockerModule: ./module#dockerModule
+registerDockerProcedures: .#registerDockerProcedures
 
 ## ./register.js (dist/register.d.ts): names
 
-dockerModule: dist/module.d.ts#dockerModule
-registerDockerProcedures: dist/module.d.ts#registerDockerProcedures
+dockerModule: ./module#dockerModule
+registerDockerProcedures: .#registerDockerProcedures
 
 ## Declarations
 
-### dist/module.d.ts#dockerModule
-export declare const dockerModule: ProcedureModule;
-
-### dist/module.d.ts#registerDockerProcedures
-export declare const registerDockerProcedures: PackageDefinition["register"];
-
-### dist/procedures/docker/build.d.ts#dockerBuild
-export declare function dockerBuild(input: DockerBuildInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
-
-### dist/procedures/docker/compose/build.d.ts#dockerComposeBuild
-export declare function dockerComposeBuild(input: DockerComposeBuildInput, ctx: ProcedureContext): Promise<DockerComposeBuildOutput>;
-
-### dist/procedures/docker/compose/logs.d.ts#dockerComposeLogs
-export declare function dockerComposeLogs(input: DockerComposeLogsInput, ctx: ProcedureContext): Promise<DockerComposeLogsOutput>;
-
-### dist/procedures/docker/compose/ps.d.ts#dockerComposePs
-export declare function dockerComposePs(input: DockerComposePsInput, ctx: ProcedureContext): Promise<DockerComposePsOutput>;
-
-### dist/procedures/docker/compose/restart.d.ts#dockerComposeRestart
-export declare function dockerComposeRestart(input: DockerComposeRestartInput, ctx: ProcedureContext): Promise<DockerComposeRestartOutput>;
-
-### dist/procedures/docker/down.d.ts#dockerComposeDown
-export declare function dockerComposeDown(input: DockerComposeDownInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
-
-### dist/procedures/docker/exec.d.ts#dockerExec
-export declare function dockerExec(input: DockerExecInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
-
-### dist/procedures/docker/images.d.ts#dockerImages
-export declare function dockerImages(input: DockerImagesInput, ctx: ProcedureContext): Promise<DockerImagesOutput>;
-
-### dist/procedures/docker/inspect.d.ts#dockerInspect
-export declare function dockerInspect(input: DockerInspectInput, ctx: ProcedureContext): Promise<DockerInspectOutput>;
-
-### dist/procedures/docker/logs.d.ts#dockerLogs
-export declare function dockerLogs(input: DockerLogsInput, ctx: ProcedureContext): Promise<DockerCommandOutput | AsyncGenerator<DockerLogItem, void, undefined>>;
-
-### dist/procedures/docker/network/create.d.ts#dockerNetworkCreate
-export declare function dockerNetworkCreate(input: DockerNetworkCreateInput, ctx: ProcedureContext): Promise<DockerNetworkCreateOutput>;
-
-### dist/procedures/docker/network/list.d.ts#dockerNetworkList
-export declare function dockerNetworkList(input: DockerNetworkListInput, ctx: ProcedureContext): Promise<DockerNetworkListOutput>;
-
-### dist/procedures/docker/network/remove.d.ts#dockerNetworkRemove
-export declare function dockerNetworkRemove(input: DockerNetworkRemoveInput, ctx: ProcedureContext): Promise<DockerNetworkRemoveOutput>;
-
-### dist/procedures/docker/prune.d.ts#dockerPrune
-export declare function dockerPrune(input: DockerPruneInput, ctx: ProcedureContext): Promise<DockerPruneOutput>;
-
-### dist/procedures/docker/ps.d.ts#dockerPs
-export declare function dockerPs(input: DockerPsInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
-
-### dist/procedures/docker/pull.d.ts#dockerPull
-export declare function dockerPull(input: DockerPullInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
-
-### dist/procedures/docker/push.d.ts#dockerPush
-export declare function dockerPush(input: DockerPushInput, ctx: ProcedureContext): Promise<DockerPushOutput>;
-
-### dist/procedures/docker/rm.d.ts#dockerRm
-export declare function dockerRm(input: DockerRmInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
-
-### dist/procedures/docker/run.d.ts#dockerRun
-export declare function dockerRun(input: DockerRunInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
-
-### dist/procedures/docker/stop.d.ts#dockerStop
-export declare function dockerStop(input: DockerStopInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
-
-### dist/procedures/docker/tag.d.ts#dockerTag
-export declare function dockerTag(input: DockerTagInput, ctx: ProcedureContext): Promise<DockerTagOutput>;
-
-### dist/procedures/docker/up.d.ts#dockerComposeUp
-export declare function dockerComposeUp(input: DockerComposeUpInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
-
-### dist/procedures/docker/volume/create.d.ts#dockerVolumeCreate
-export declare function dockerVolumeCreate(input: DockerVolumeCreateInput, ctx: ProcedureContext): Promise<DockerVolumeCreateOutput>;
-
-### dist/procedures/docker/volume/list.d.ts#dockerVolumeList
-export declare function dockerVolumeList(input: DockerVolumeListInput, ctx: ProcedureContext): Promise<DockerVolumeListOutput>;
-
-### dist/procedures/docker/volume/remove.d.ts#dockerVolumeRemove
-export declare function dockerVolumeRemove(input: DockerVolumeRemoveInput, ctx: ProcedureContext): Promise<DockerVolumeRemoveOutput>;
-
-### dist/types.d.ts#DockerBuildInput
+### .#DockerBuildInput
 export type DockerBuildInput = z.infer<typeof DockerBuildInputSchema>;
 
-### dist/types.d.ts#DockerBuildInputSchema
+### .#DockerBuildInputSchema
 export declare const DockerBuildInputSchema: z.ZodObject<{
     context: z.ZodString;
     tag: z.ZodString;
@@ -199,14 +118,14 @@ export declare const DockerBuildInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerCommandOutput
+### .#DockerCommandOutput
 export interface DockerCommandOutput extends CliToolOutput {
 }
 
-### dist/types.d.ts#DockerComposeBuildInput
+### .#DockerComposeBuildInput
 export type DockerComposeBuildInput = z.infer<typeof DockerComposeBuildInputSchema>;
 
-### dist/types.d.ts#DockerComposeBuildInputSchema
+### .#DockerComposeBuildInputSchema
 export declare const DockerComposeBuildInputSchema: z.ZodObject<{
     file: z.ZodOptional<z.ZodString>;
     services: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -217,10 +136,10 @@ export declare const DockerComposeBuildInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerComposeDownInput
+### .#DockerComposeDownInput
 export type DockerComposeDownInput = z.infer<typeof DockerComposeDownInputSchema>;
 
-### dist/types.d.ts#DockerComposeDownInputSchema
+### .#DockerComposeDownInputSchema
 export declare const DockerComposeDownInputSchema: z.ZodObject<{
     file: z.ZodOptional<z.ZodString>;
     volumes: z.ZodOptional<z.ZodBoolean>;
@@ -233,10 +152,10 @@ export declare const DockerComposeDownInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerComposeLogsInput
+### .#DockerComposeLogsInput
 export type DockerComposeLogsInput = z.infer<typeof DockerComposeLogsInputSchema>;
 
-### dist/types.d.ts#DockerComposeLogsInputSchema
+### .#DockerComposeLogsInputSchema
 export declare const DockerComposeLogsInputSchema: z.ZodObject<{
     file: z.ZodOptional<z.ZodString>;
     services: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -247,10 +166,10 @@ export declare const DockerComposeLogsInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerComposePsInput
+### .#DockerComposePsInput
 export type DockerComposePsInput = z.infer<typeof DockerComposePsInputSchema>;
 
-### dist/types.d.ts#DockerComposePsInputSchema
+### .#DockerComposePsInputSchema
 export declare const DockerComposePsInputSchema: z.ZodObject<{
     file: z.ZodOptional<z.ZodString>;
     services: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -260,10 +179,10 @@ export declare const DockerComposePsInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerComposeRestartInput
+### .#DockerComposeRestartInput
 export type DockerComposeRestartInput = z.infer<typeof DockerComposeRestartInputSchema>;
 
-### dist/types.d.ts#DockerComposeRestartInputSchema
+### .#DockerComposeRestartInputSchema
 export declare const DockerComposeRestartInputSchema: z.ZodObject<{
     file: z.ZodOptional<z.ZodString>;
     services: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -272,10 +191,10 @@ export declare const DockerComposeRestartInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerComposeUpInput
+### .#DockerComposeUpInput
 export type DockerComposeUpInput = z.infer<typeof DockerComposeUpInputSchema>;
 
-### dist/types.d.ts#DockerComposeUpInputSchema
+### .#DockerComposeUpInputSchema
 export declare const DockerComposeUpInputSchema: z.ZodObject<{
     file: z.ZodOptional<z.ZodString>;
     services: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -286,10 +205,10 @@ export declare const DockerComposeUpInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerExecInput
+### .#DockerExecInput
 export type DockerExecInput = z.infer<typeof DockerExecInputSchema>;
 
-### dist/types.d.ts#DockerExecInputSchema
+### .#DockerExecInputSchema
 export declare const DockerExecInputSchema: z.ZodObject<{
     container: z.ZodString;
     command: z.ZodOptional<z.ZodString>;
@@ -302,10 +221,10 @@ export declare const DockerExecInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerImagesInput
+### .#DockerImagesInput
 export type DockerImagesInput = z.infer<typeof DockerImagesInputSchema>;
 
-### dist/types.d.ts#DockerImagesInputSchema
+### .#DockerImagesInputSchema
 export declare const DockerImagesInputSchema: z.ZodObject<{
     repository: z.ZodOptional<z.ZodString>;
     all: z.ZodOptional<z.ZodBoolean>;
@@ -315,10 +234,10 @@ export declare const DockerImagesInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerInspectInput
+### .#DockerInspectInput
 export type DockerInspectInput = z.infer<typeof DockerInspectInputSchema>;
 
-### dist/types.d.ts#DockerInspectInputSchema
+### .#DockerInspectInputSchema
 export declare const DockerInspectInputSchema: z.ZodObject<{
     targets: z.ZodArray<z.ZodString>;
     type: z.ZodOptional<z.ZodEnum<{
@@ -332,12 +251,12 @@ export declare const DockerInspectInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerInspectOutput
+### .#DockerInspectOutput
 export interface DockerInspectOutput extends DockerCommandOutput {
     data?: unknown;
 }
 
-### dist/types.d.ts#DockerLogItem
+### .#DockerLogItem
 export type DockerLogItem = {
     type: "stdout" | "stderr";
     line: string;
@@ -350,10 +269,10 @@ export type DockerLogItem = {
     aborted?: boolean | undefined;
 };
 
-### dist/types.d.ts#DockerLogsInput
+### .#DockerLogsInput
 export type DockerLogsInput = z.infer<typeof DockerLogsInputSchema>;
 
-### dist/types.d.ts#DockerLogsInputSchema
+### .#DockerLogsInputSchema
 export declare const DockerLogsInputSchema: z.ZodObject<{
     container: z.ZodString;
     follow: z.ZodOptional<z.ZodBoolean>;
@@ -363,10 +282,10 @@ export declare const DockerLogsInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerNetworkCreateInput
+### .#DockerNetworkCreateInput
 export type DockerNetworkCreateInput = z.infer<typeof DockerNetworkCreateInputSchema>;
 
-### dist/types.d.ts#DockerNetworkCreateInputSchema
+### .#DockerNetworkCreateInputSchema
 export declare const DockerNetworkCreateInputSchema: z.ZodObject<{
     name: z.ZodString;
     driver: z.ZodOptional<z.ZodString>;
@@ -376,10 +295,10 @@ export declare const DockerNetworkCreateInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerNetworkListInput
+### .#DockerNetworkListInput
 export type DockerNetworkListInput = z.infer<typeof DockerNetworkListInputSchema>;
 
-### dist/types.d.ts#DockerNetworkListInputSchema
+### .#DockerNetworkListInputSchema
 export declare const DockerNetworkListInputSchema: z.ZodObject<{
     filter: z.ZodOptional<z.ZodString>;
     format: z.ZodOptional<z.ZodString>;
@@ -387,20 +306,20 @@ export declare const DockerNetworkListInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerNetworkRemoveInput
+### .#DockerNetworkRemoveInput
 export type DockerNetworkRemoveInput = z.infer<typeof DockerNetworkRemoveInputSchema>;
 
-### dist/types.d.ts#DockerNetworkRemoveInputSchema
+### .#DockerNetworkRemoveInputSchema
 export declare const DockerNetworkRemoveInputSchema: z.ZodObject<{
     networks: z.ZodArray<z.ZodString>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerPruneInput
+### .#DockerPruneInput
 export type DockerPruneInput = z.infer<typeof DockerPruneInputSchema>;
 
-### dist/types.d.ts#DockerPruneInputSchema
+### .#DockerPruneInputSchema
 export declare const DockerPruneInputSchema: z.ZodObject<{
     kind: z.ZodOptional<z.ZodEnum<{
         system: "system";
@@ -418,10 +337,10 @@ export declare const DockerPruneInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerPsInput
+### .#DockerPsInput
 export type DockerPsInput = z.infer<typeof DockerPsInputSchema>;
 
-### dist/types.d.ts#DockerPsInputSchema
+### .#DockerPsInputSchema
 export declare const DockerPsInputSchema: z.ZodObject<{
     all: z.ZodOptional<z.ZodBoolean>;
     filter: z.ZodOptional<z.ZodString>;
@@ -430,10 +349,10 @@ export declare const DockerPsInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerPullInput
+### .#DockerPullInput
 export type DockerPullInput = z.infer<typeof DockerPullInputSchema>;
 
-### dist/types.d.ts#DockerPullInputSchema
+### .#DockerPullInputSchema
 export declare const DockerPullInputSchema: z.ZodObject<{
     image: z.ZodString;
     tag: z.ZodOptional<z.ZodString>;
@@ -441,10 +360,10 @@ export declare const DockerPullInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerPushInput
+### .#DockerPushInput
 export type DockerPushInput = z.infer<typeof DockerPushInputSchema>;
 
-### dist/types.d.ts#DockerPushInputSchema
+### .#DockerPushInputSchema
 export declare const DockerPushInputSchema: z.ZodObject<{
     image: z.ZodString;
     allTags: z.ZodOptional<z.ZodBoolean>;
@@ -452,10 +371,10 @@ export declare const DockerPushInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerRmInput
+### .#DockerRmInput
 export type DockerRmInput = z.infer<typeof DockerRmInputSchema>;
 
-### dist/types.d.ts#DockerRmInputSchema
+### .#DockerRmInputSchema
 export declare const DockerRmInputSchema: z.ZodObject<{
     containers: z.ZodArray<z.ZodString>;
     force: z.ZodOptional<z.ZodBoolean>;
@@ -464,10 +383,10 @@ export declare const DockerRmInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerRunInput
+### .#DockerRunInput
 export type DockerRunInput = z.infer<typeof DockerRunInputSchema>;
 
-### dist/types.d.ts#DockerRunInputSchema
+### .#DockerRunInputSchema
 export declare const DockerRunInputSchema: z.ZodObject<{
     image: z.ZodString;
     name: z.ZodOptional<z.ZodString>;
@@ -482,10 +401,10 @@ export declare const DockerRunInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerStopInput
+### .#DockerStopInput
 export type DockerStopInput = z.infer<typeof DockerStopInputSchema>;
 
-### dist/types.d.ts#DockerStopInputSchema
+### .#DockerStopInputSchema
 export declare const DockerStopInputSchema: z.ZodObject<{
     containers: z.ZodArray<z.ZodString>;
     time: z.ZodOptional<z.ZodNumber>;
@@ -493,10 +412,10 @@ export declare const DockerStopInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerTagInput
+### .#DockerTagInput
 export type DockerTagInput = z.infer<typeof DockerTagInputSchema>;
 
-### dist/types.d.ts#DockerTagInputSchema
+### .#DockerTagInputSchema
 export declare const DockerTagInputSchema: z.ZodObject<{
     source: z.ZodString;
     target: z.ZodString;
@@ -504,10 +423,10 @@ export declare const DockerTagInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerVolumeCreateInput
+### .#DockerVolumeCreateInput
 export type DockerVolumeCreateInput = z.infer<typeof DockerVolumeCreateInputSchema>;
 
-### dist/types.d.ts#DockerVolumeCreateInputSchema
+### .#DockerVolumeCreateInputSchema
 export declare const DockerVolumeCreateInputSchema: z.ZodObject<{
     name: z.ZodOptional<z.ZodString>;
     driver: z.ZodOptional<z.ZodString>;
@@ -516,10 +435,10 @@ export declare const DockerVolumeCreateInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerVolumeListInput
+### .#DockerVolumeListInput
 export type DockerVolumeListInput = z.infer<typeof DockerVolumeListInputSchema>;
 
-### dist/types.d.ts#DockerVolumeListInputSchema
+### .#DockerVolumeListInputSchema
 export declare const DockerVolumeListInputSchema: z.ZodObject<{
     filter: z.ZodOptional<z.ZodString>;
     format: z.ZodOptional<z.ZodString>;
@@ -527,13 +446,94 @@ export declare const DockerVolumeListInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#DockerVolumeRemoveInput
+### .#DockerVolumeRemoveInput
 export type DockerVolumeRemoveInput = z.infer<typeof DockerVolumeRemoveInputSchema>;
 
-### dist/types.d.ts#DockerVolumeRemoveInputSchema
+### .#DockerVolumeRemoveInputSchema
 export declare const DockerVolumeRemoveInputSchema: z.ZodObject<{
     volumes: z.ZodArray<z.ZodString>;
     force: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
+
+### .#dockerBuild
+export declare function dockerBuild(input: DockerBuildInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
+
+### .#dockerComposeBuild
+export declare function dockerComposeBuild(input: DockerComposeBuildInput, ctx: ProcedureContext): Promise<DockerComposeBuildOutput>;
+
+### .#dockerComposeDown
+export declare function dockerComposeDown(input: DockerComposeDownInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
+
+### .#dockerComposeLogs
+export declare function dockerComposeLogs(input: DockerComposeLogsInput, ctx: ProcedureContext): Promise<DockerComposeLogsOutput>;
+
+### .#dockerComposePs
+export declare function dockerComposePs(input: DockerComposePsInput, ctx: ProcedureContext): Promise<DockerComposePsOutput>;
+
+### .#dockerComposeRestart
+export declare function dockerComposeRestart(input: DockerComposeRestartInput, ctx: ProcedureContext): Promise<DockerComposeRestartOutput>;
+
+### .#dockerComposeUp
+export declare function dockerComposeUp(input: DockerComposeUpInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
+
+### .#dockerExec
+export declare function dockerExec(input: DockerExecInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
+
+### .#dockerImages
+export declare function dockerImages(input: DockerImagesInput, ctx: ProcedureContext): Promise<DockerImagesOutput>;
+
+### .#dockerInspect
+export declare function dockerInspect(input: DockerInspectInput, ctx: ProcedureContext): Promise<DockerInspectOutput>;
+
+### .#dockerLogs
+export declare function dockerLogs(input: DockerLogsInput, ctx: ProcedureContext): Promise<DockerCommandOutput | AsyncGenerator<DockerLogItem, void, undefined>>;
+
+### .#dockerNetworkCreate
+export declare function dockerNetworkCreate(input: DockerNetworkCreateInput, ctx: ProcedureContext): Promise<DockerNetworkCreateOutput>;
+
+### .#dockerNetworkList
+export declare function dockerNetworkList(input: DockerNetworkListInput, ctx: ProcedureContext): Promise<DockerNetworkListOutput>;
+
+### .#dockerNetworkRemove
+export declare function dockerNetworkRemove(input: DockerNetworkRemoveInput, ctx: ProcedureContext): Promise<DockerNetworkRemoveOutput>;
+
+### .#dockerPrune
+export declare function dockerPrune(input: DockerPruneInput, ctx: ProcedureContext): Promise<DockerPruneOutput>;
+
+### .#dockerPs
+export declare function dockerPs(input: DockerPsInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
+
+### .#dockerPull
+export declare function dockerPull(input: DockerPullInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
+
+### .#dockerPush
+export declare function dockerPush(input: DockerPushInput, ctx: ProcedureContext): Promise<DockerPushOutput>;
+
+### .#dockerRm
+export declare function dockerRm(input: DockerRmInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
+
+### .#dockerRun
+export declare function dockerRun(input: DockerRunInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
+
+### .#dockerStop
+export declare function dockerStop(input: DockerStopInput, ctx: ProcedureContext): Promise<DockerCommandOutput>;
+
+### .#dockerTag
+export declare function dockerTag(input: DockerTagInput, ctx: ProcedureContext): Promise<DockerTagOutput>;
+
+### .#dockerVolumeCreate
+export declare function dockerVolumeCreate(input: DockerVolumeCreateInput, ctx: ProcedureContext): Promise<DockerVolumeCreateOutput>;
+
+### .#dockerVolumeList
+export declare function dockerVolumeList(input: DockerVolumeListInput, ctx: ProcedureContext): Promise<DockerVolumeListOutput>;
+
+### .#dockerVolumeRemove
+export declare function dockerVolumeRemove(input: DockerVolumeRemoveInput, ctx: ProcedureContext): Promise<DockerVolumeRemoveOutput>;
+
+### .#registerDockerProcedures
+export declare const registerDockerProcedures: PackageDefinition["register"];
+
+### ./module#dockerModule
+export declare const dockerModule: ProcedureModule;

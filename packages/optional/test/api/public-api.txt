@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-optionalManifest: dist/manifest.d.ts#manifest
-optionalModule: dist/module.d.ts#optionalModule
-registerOptionalProcedures: dist/module.d.ts#registerOptionalProcedures
+optionalManifest: .:optionalManifest#manifest
+optionalModule: .#optionalModule
+registerOptionalProcedures: .#registerOptionalProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#optionalModule
-optionalManifest: dist/manifest.d.ts#manifest
-optionalModule: dist/module.d.ts#optionalModule
-registerOptionalProcedures: dist/module.d.ts#registerOptionalProcedures
+default: .#optionalModule
+optionalManifest: .:optionalManifest#manifest
+optionalModule: .#optionalModule
+registerOptionalProcedures: .#registerOptionalProcedures
 
 ## ./register (dist/register.d.ts): names
 
-optionalManifest: dist/manifest.d.ts#manifest
-optionalModule: dist/module.d.ts#optionalModule
-registerOptionalProcedures: dist/module.d.ts#registerOptionalProcedures
+optionalManifest: .:optionalManifest#manifest
+optionalModule: .#optionalModule
+registerOptionalProcedures: .#registerOptionalProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#optionalModule
+### .#optionalModule
 export declare const optionalModule: ProcedureModule;
 
-### dist/module.d.ts#registerOptionalProcedures
+### .#registerOptionalProcedures
 export declare function registerOptionalProcedures(registry?: ProcedureRegistry): void;
+
+### .:optionalManifest#manifest
+export declare const manifest: ExportsManifest;

@@ -6,476 +6,1045 @@
 
 ## . (dist/index.d.ts): names
 
-ALERT_STATES: dist/types.d.ts#ALERT_STATES
-AlertContactPointView: dist/types.d.ts#AlertContactPointView
-AlertInstanceView: dist/types.d.ts#AlertInstanceView
-AlertLabelMatcherView: dist/types.d.ts#AlertLabelMatcherView
-AlertPolicyView: dist/types.d.ts#AlertPolicyView
-AlertPolicyViewSchema: dist/types.d.ts#AlertPolicyViewSchema
-AlertRuleStateView: dist/types.d.ts#AlertRuleStateView
-AlertRuleStateViewSchema: dist/types.d.ts#AlertRuleStateViewSchema
-AlertRuleView: dist/types.d.ts#AlertRuleView
-AlertSilenceView: dist/types.d.ts#AlertSilenceView
-AlertState: dist/types.d.ts#AlertState
-Attributes: dist/types.d.ts#Attributes
-BudgetView: dist/types.d.ts#BudgetView
-BudgetViewSchema: dist/types.d.ts#BudgetViewSchema
-CHART_EVENTS_SINK_VERSION: dist/api.d.ts#CHART_EVENTS_SINK_VERSION
-COVERAGE_FLOORS_SINK_VERSION: dist/api.d.ts#COVERAGE_FLOORS_SINK_VERSION
-COVERAGE_KEY: dist/types.d.ts#COVERAGE_KEY
-ChartEventKind: dist/types.d.ts#ChartEventKind
-ChartEventView: dist/types.d.ts#ChartEventView
-ChartEventViewSchema: dist/types.d.ts#ChartEventViewSchema
-CoverageCheckView: dist/types.d.ts#CoverageCheckView
-CoverageFloorReadingView: dist/types.d.ts#CoverageFloorReadingView
-CoverageFloorView: dist/types.d.ts#CoverageFloorView
-CoverageRowView: dist/types.d.ts#CoverageRowView
-CoverageRowViewSchema: dist/types.d.ts#CoverageRowViewSchema
-CoverageSignal: dist/types.d.ts#CoverageSignal
-DEFAULT_SINK_URL: dist/types.d.ts#DEFAULT_SINK_URL
-DEFAULT_TIMEOUT_MS: dist/types.d.ts#DEFAULT_TIMEOUT_MS
-DISTINCT_KEY: dist/types.d.ts#DISTINCT_KEY
-EventView: dist/types.d.ts#EventView
-EventViewSchema: dist/types.d.ts#EventViewSchema
-ExemplarSeriesView: dist/types.d.ts#ExemplarSeriesView
-ExemplarView: dist/types.d.ts#ExemplarView
-FIRST_SINK_VERSION: dist/api.d.ts#FIRST_SINK_VERSION
-FlameNode: dist/types.d.ts#FlameNode
-FlameNodeSchema: dist/types.d.ts#FlameNodeSchema
-FlameSpanView: dist/types.d.ts#FlameSpanView
-FlameSpanViewSchema: dist/types.d.ts#FlameSpanViewSchema
-HIDDEN_SERVICE: dist/types.d.ts#HIDDEN_SERVICE
-HistogramView: dist/types.d.ts#HistogramView
-JunctionEndView: dist/types.d.ts#JunctionEndView
-JunctionView: dist/types.d.ts#JunctionView
-JunctionViewSchema: dist/types.d.ts#JunctionViewSchema
-KeyCoverageView: dist/types.d.ts#KeyCoverageView
-LOG_PAGE_CURSOR: dist/types.d.ts#LOG_PAGE_CURSOR
-LinkSignal: dist/types.d.ts#LinkSignal
-LinkView: dist/types.d.ts#LinkView
-LinkViewSchema: dist/types.d.ts#LinkViewSchema
-LogView: dist/types.d.ts#LogView
-LogViewSchema: dist/types.d.ts#LogViewSchema
-LogqlLogs: dist/types.d.ts#LogqlLogs
-LogqlSeries: dist/types.d.ts#LogqlSeries
-MAX_CHART_EVENT_NAMES: dist/types.d.ts#MAX_CHART_EVENT_NAMES
-MAX_CHART_EVENT_TAGS: dist/types.d.ts#MAX_CHART_EVENT_TAGS
-MAX_COVERAGE_KEYS: dist/types.d.ts#MAX_COVERAGE_KEYS
-MAX_COVERAGE_KEY_LENGTH: dist/types.d.ts#MAX_COVERAGE_KEY_LENGTH
-MAX_FLAME_TYPE: dist/types.d.ts#MAX_FLAME_TYPE
-MAX_FUNCTION_TEXT: dist/types.d.ts#MAX_FUNCTION_TEXT
-MAX_LIMIT: dist/types.d.ts#MAX_LIMIT
-MAX_LOGQL_POINTS: dist/types.d.ts#MAX_LOGQL_POINTS
-MAX_LOGQL_QUERY: dist/types.d.ts#MAX_LOGQL_QUERY
-MAX_NOTE_TAG: dist/types.d.ts#MAX_NOTE_TAG
-MAX_NOTE_TAGS: dist/types.d.ts#MAX_NOTE_TAGS
-MAX_NOTE_TEXT: dist/types.d.ts#MAX_NOTE_TEXT
-MAX_PROMQL_POINTS: dist/types.d.ts#MAX_PROMQL_POINTS
-MAX_PROMQL_QUERY: dist/types.d.ts#MAX_PROMQL_QUERY
-MAX_RETIRE_REASON: dist/types.d.ts#MAX_RETIRE_REASON
-MAX_RETIRE_SERVICE: dist/types.d.ts#MAX_RETIRE_SERVICE
-MAX_SERVICE_GRAPH_MS: dist/types.d.ts#MAX_SERVICE_GRAPH_MS
-MAX_SILENCE_ID: dist/types.d.ts#MAX_SILENCE_ID
-MAX_SILENCE_MATCHERS: dist/types.d.ts#MAX_SILENCE_MATCHERS
-MAX_SILENCE_MS: dist/types.d.ts#MAX_SILENCE_MS
-MAX_SILENCE_TEXT: dist/types.d.ts#MAX_SILENCE_TEXT
-MAX_TEXT: dist/types.d.ts#MAX_TEXT
-MAX_TIMEOUT_MS: dist/types.d.ts#MAX_TIMEOUT_MS
-MAX_TRACEQL_HIDDEN: dist/types.d.ts#MAX_TRACEQL_HIDDEN
-MAX_TRACEQL_QUERY: dist/types.d.ts#MAX_TRACEQL_QUERY
-MAX_TRACEQL_SPANS: dist/types.d.ts#MAX_TRACEQL_SPANS
-MetricReading: dist/types.d.ts#MetricReading
-MetricReadingSchema: dist/types.d.ts#MetricReadingSchema
-MetricSeriesView: dist/types.d.ts#MetricSeriesView
-MetricSeriesViewSchema: dist/types.d.ts#MetricSeriesViewSchema
-NAME_PATTERN: dist/types.d.ts#NAME_PATTERN
-NAME_SIGNALS: dist/types.d.ts#NAME_SIGNALS
-NOTE_KIND: dist/types.d.ts#NOTE_KIND
-NameSignal: dist/types.d.ts#NameSignal
-NameView: dist/types.d.ts#NameView
-NameViewSchema: dist/types.d.ts#NameViewSchema
-PointView: dist/types.d.ts#PointView
-PointViewSchema: dist/types.d.ts#PointViewSchema
-ProfileView: dist/types.d.ts#ProfileView
-ProfileViewSchema: dist/types.d.ts#ProfileViewSchema
-RatchetState: dist/types.d.ts#RatchetState
-RatchetStepView: dist/types.d.ts#RatchetStepView
-RatchetView: dist/types.d.ts#RatchetView
-RatchetViewSchema: dist/types.d.ts#RatchetViewSchema
-RetentionRule: dist/types.d.ts#RetentionRule
-RetiredServiceView: dist/types.d.ts#RetiredServiceView
-RetiredServiceViewSchema: dist/types.d.ts#RetiredServiceViewSchema
-SILENCES_SINK_VERSION: dist/api.d.ts#SILENCES_SINK_VERSION
-SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
-SINK_ADD_SILENCE_EFFECTS: dist/module.d.ts#SINK_ADD_SILENCE_EFFECTS
-SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
-SINK_END_SILENCE_EFFECTS: dist/module.d.ts#SINK_END_SILENCE_EFFECTS
-SINK_HOSTS: dist/call.d.ts#SINK_HOSTS
-SINK_INSTRUMENTATION: dist/call.d.ts#SINK_INSTRUMENTATION
-SINK_NOTES_PATH: dist/api.d.ts#SINK_NOTES_PATH
-SINK_NOTE_EFFECTS: dist/module.d.ts#SINK_NOTE_EFFECTS
-SINK_NOTE_WRITES: dist/notes.d.ts#SINK_NOTE_WRITES
-SINK_NOTE_WRITE_NAMES: dist/notes.d.ts#SINK_NOTE_WRITE_NAMES
-SINK_PARAMS: dist/api.d.ts#SINK_PARAMS
-SINK_REQUEST_DURATION: dist/call.d.ts#SINK_REQUEST_DURATION
-SINK_REQUEST_FAILED: dist/call.d.ts#SINK_REQUEST_FAILED
-SINK_RETIRE_EFFECTS: dist/module.d.ts#SINK_RETIRE_EFFECTS
-SINK_ROUTES: dist/api.d.ts#SINK_ROUTES
-SINK_ROUTE_NAMES: dist/api.d.ts#SINK_ROUTE_NAMES
-SINK_ROUTE_SINCE: dist/api.d.ts#SINK_ROUTE_SINCE
-SINK_SILENCES_PATH: dist/api.d.ts#SINK_SILENCES_PATH
-SINK_SILENCE_WRITES: dist/silences.d.ts#SINK_SILENCE_WRITES
-SINK_SILENCE_WRITE_NAMES: dist/silences.d.ts#SINK_SILENCE_WRITE_NAMES
-SINK_TOO_OLD: dist/api.d.ts#SINK_TOO_OLD
-SINK_UPGRADE_STEPS: dist/api.d.ts#SINK_UPGRADE_STEPS
-SPAN_ID_INPUT: dist/types.d.ts#SPAN_ID_INPUT
-SampleView: dist/types.d.ts#SampleView
-SampleViewSchema: dist/types.d.ts#SampleViewSchema
-SeriesBudgetView: dist/types.d.ts#SeriesBudgetView
-SeriesOverrunView: dist/types.d.ts#SeriesOverrunView
-SeriesView: dist/types.d.ts#SeriesView
-SeriesViewSchema: dist/types.d.ts#SeriesViewSchema
-ServiceGraphEdgeView: dist/types.d.ts#ServiceGraphEdgeView
-ServiceGraphEdgeViewSchema: dist/types.d.ts#ServiceGraphEdgeViewSchema
-ServiceGraphNodeView: dist/types.d.ts#ServiceGraphNodeView
-ServiceGraphNodeViewSchema: dist/types.d.ts#ServiceGraphNodeViewSchema
-ServiceView: dist/types.d.ts#ServiceView
-ServiceViewSchema: dist/types.d.ts#ServiceViewSchema
-ShapeCountView: dist/types.d.ts#ShapeCountView
-ShapeCountViewSchema: dist/types.d.ts#ShapeCountViewSchema
-ShapeVerdictView: dist/types.d.ts#ShapeVerdictView
-ShapeVerdictViewSchema: dist/types.d.ts#ShapeVerdictViewSchema
-Signal: dist/types.d.ts#Signal
-SignalSize: dist/types.d.ts#SignalSize
-SinkAddNoteInput: dist/types.d.ts#SinkAddNoteInput
-SinkAddNoteInputSchema: dist/types.d.ts#SinkAddNoteInputSchema
-SinkAddSilenceInput: dist/types.d.ts#SinkAddSilenceInput
-SinkAddSilenceInputSchema: dist/types.d.ts#SinkAddSilenceInputSchema
-SinkAlertsInput: dist/types.d.ts#SinkAlertsInput
-SinkAlertsInputSchema: dist/types.d.ts#SinkAlertsInputSchema
-SinkAlertsOutput: dist/types.d.ts#SinkAlertsOutput
-SinkAlertsOutputSchema: dist/types.d.ts#SinkAlertsOutputSchema
-SinkAnswerError: dist/api.d.ts#SinkAnswerError
-SinkAnswers: dist/api.d.ts#SinkAnswers
-SinkCallOptions: dist/call.d.ts#SinkCallOptions
-SinkCardinalityInput: dist/types.d.ts#SinkCardinalityInput
-SinkCardinalityInputSchema: dist/types.d.ts#SinkCardinalityInputSchema
-SinkCardinalityOutput: dist/types.d.ts#SinkCardinalityOutput
-SinkCardinalityOutputSchema: dist/types.d.ts#SinkCardinalityOutputSchema
-SinkChangeNoteInput: dist/types.d.ts#SinkChangeNoteInput
-SinkChangeNoteInputSchema: dist/types.d.ts#SinkChangeNoteInputSchema
-SinkChartEventsInput: dist/types.d.ts#SinkChartEventsInput
-SinkChartEventsInputSchema: dist/types.d.ts#SinkChartEventsInputSchema
-SinkChartEventsOutput: dist/types.d.ts#SinkChartEventsOutput
-SinkChartEventsOutputSchema: dist/types.d.ts#SinkChartEventsOutputSchema
-SinkContext: dist/call.d.ts#SinkContext
-SinkCoverageFloorsInput: dist/types.d.ts#SinkCoverageFloorsInput
-SinkCoverageFloorsInputSchema: dist/types.d.ts#SinkCoverageFloorsInputSchema
-SinkCoverageFloorsOutput: dist/types.d.ts#SinkCoverageFloorsOutput
-SinkCoverageFloorsOutputSchema: dist/types.d.ts#SinkCoverageFloorsOutputSchema
-SinkCoverageInput: dist/types.d.ts#SinkCoverageInput
-SinkCoverageInputSchema: dist/types.d.ts#SinkCoverageInputSchema
-SinkCoverageOutput: dist/types.d.ts#SinkCoverageOutput
-SinkCoverageOutputSchema: dist/types.d.ts#SinkCoverageOutputSchema
-SinkDeleteNoteInput: dist/types.d.ts#SinkDeleteNoteInput
-SinkDeleteNoteInputSchema: dist/types.d.ts#SinkDeleteNoteInputSchema
-SinkEndSilenceInput: dist/types.d.ts#SinkEndSilenceInput
-SinkEndSilenceInputSchema: dist/types.d.ts#SinkEndSilenceInputSchema
-SinkEndSilenceOutput: dist/types.d.ts#SinkEndSilenceOutput
-SinkEndSilenceOutputSchema: dist/types.d.ts#SinkEndSilenceOutputSchema
-SinkErrorAttributes: dist/record.d.ts#SinkErrorAttributes
-SinkErrorsInput: dist/types.d.ts#SinkErrorsInput
-SinkErrorsInputSchema: dist/types.d.ts#SinkErrorsInputSchema
-SinkErrorsOutput: dist/types.d.ts#SinkErrorsOutput
-SinkErrorsOutputSchema: dist/types.d.ts#SinkErrorsOutputSchema
-SinkEventsInput: dist/types.d.ts#SinkEventsInput
-SinkEventsInputSchema: dist/types.d.ts#SinkEventsInputSchema
-SinkEventsOutput: dist/types.d.ts#SinkEventsOutput
-SinkEventsOutputSchema: dist/types.d.ts#SinkEventsOutputSchema
-SinkExchange: dist/call.d.ts#SinkExchange
-SinkExemplarsInput: dist/types.d.ts#SinkExemplarsInput
-SinkExemplarsInputSchema: dist/types.d.ts#SinkExemplarsInputSchema
-SinkExemplarsOutput: dist/types.d.ts#SinkExemplarsOutput
-SinkExemplarsOutputSchema: dist/types.d.ts#SinkExemplarsOutputSchema
-SinkFetch: dist/call.d.ts#SinkFetch
-SinkFlameInput: dist/types.d.ts#SinkFlameInput
-SinkFlameInputSchema: dist/types.d.ts#SinkFlameInputSchema
-SinkFlameOutput: dist/types.d.ts#SinkFlameOutput
-SinkFlameOutputSchema: dist/types.d.ts#SinkFlameOutputSchema
-SinkFlameSpansInput: dist/types.d.ts#SinkFlameSpansInput
-SinkFlameSpansInputSchema: dist/types.d.ts#SinkFlameSpansInputSchema
-SinkFlameSpansOutput: dist/types.d.ts#SinkFlameSpansOutput
-SinkFlameSpansOutputSchema: dist/types.d.ts#SinkFlameSpansOutputSchema
-SinkInputError: dist/api.d.ts#SinkInputError
-SinkLinksInput: dist/types.d.ts#SinkLinksInput
-SinkLinksInputSchema: dist/types.d.ts#SinkLinksInputSchema
-SinkLinksOutput: dist/types.d.ts#SinkLinksOutput
-SinkLinksOutputSchema: dist/types.d.ts#SinkLinksOutputSchema
-SinkLogqlInput: dist/types.d.ts#SinkLogqlInput
-SinkLogqlInputSchema: dist/types.d.ts#SinkLogqlInputSchema
-SinkLogqlOutput: dist/types.d.ts#SinkLogqlOutput
-SinkLogqlOutputSchema: dist/types.d.ts#SinkLogqlOutputSchema
-SinkLogsInput: dist/types.d.ts#SinkLogsInput
-SinkLogsInputSchema: dist/types.d.ts#SinkLogsInputSchema
-SinkLogsOutput: dist/types.d.ts#SinkLogsOutput
-SinkLogsOutputSchema: dist/types.d.ts#SinkLogsOutputSchema
-SinkLogsPageInput: dist/types.d.ts#SinkLogsPageInput
-SinkLogsPageInputSchema: dist/types.d.ts#SinkLogsPageInputSchema
-SinkLogsPageOutput: dist/types.d.ts#SinkLogsPageOutput
-SinkLogsPageOutputSchema: dist/types.d.ts#SinkLogsPageOutputSchema
-SinkMethod: dist/call.d.ts#SinkMethod
-SinkMetricsInput: dist/types.d.ts#SinkMetricsInput
-SinkMetricsInputSchema: dist/types.d.ts#SinkMetricsInputSchema
-SinkMetricsOutput: dist/types.d.ts#SinkMetricsOutput
-SinkMetricsOutputSchema: dist/types.d.ts#SinkMetricsOutputSchema
-SinkNamesInput: dist/types.d.ts#SinkNamesInput
-SinkNamesInputSchema: dist/types.d.ts#SinkNamesInputSchema
-SinkNamesOutput: dist/types.d.ts#SinkNamesOutput
-SinkNamesOutputSchema: dist/types.d.ts#SinkNamesOutputSchema
-SinkNoteCode: dist/notes.d.ts#SinkNoteCode
-SinkNoteCommand: dist/notes.d.ts#SinkNoteCommand
-type SinkNoteContext: dist/procedures/sink/notes.d.ts#SinkNoteContext
-SinkNoteError: dist/notes.d.ts#SinkNoteError
-SinkNoteHeaders: dist/module.d.ts#SinkNoteHeaders
-SinkNoteInputs: dist/notes.d.ts#SinkNoteInputs
-SinkNoteOutput: dist/types.d.ts#SinkNoteOutput
-SinkNoteOutputSchema: dist/types.d.ts#SinkNoteOutputSchema
-SinkNoteRequest: dist/notes.d.ts#SinkNoteRequest
-SinkNoteTooOldError: dist/notes.d.ts#SinkNoteTooOldError
-SinkNoteWrite: dist/notes.d.ts#SinkNoteWrite
-SinkPageInput: dist/types.d.ts#SinkPageInput
-SinkPageOutput: dist/types.d.ts#SinkPageOutput
-SinkPath: dist/api.d.ts#SinkPath
-SinkPlainInput: dist/types.d.ts#SinkPlainInput
-SinkPlainRoute: dist/api.d.ts#SinkPlainRoute
-SinkPointsInput: dist/types.d.ts#SinkPointsInput
-SinkPointsInputSchema: dist/types.d.ts#SinkPointsInputSchema
-SinkPointsOutput: dist/types.d.ts#SinkPointsOutput
-SinkPointsOutputSchema: dist/types.d.ts#SinkPointsOutputSchema
-SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
-SinkProfilesInput: dist/types.d.ts#SinkProfilesInput
-SinkProfilesInputSchema: dist/types.d.ts#SinkProfilesInputSchema
-SinkProfilesOutput: dist/types.d.ts#SinkProfilesOutput
-SinkProfilesOutputSchema: dist/types.d.ts#SinkProfilesOutputSchema
-SinkPromqlInput: dist/types.d.ts#SinkPromqlInput
-SinkPromqlInputSchema: dist/types.d.ts#SinkPromqlInputSchema
-SinkPromqlOutput: dist/types.d.ts#SinkPromqlOutput
-SinkPromqlOutputSchema: dist/types.d.ts#SinkPromqlOutputSchema
-SinkQuery: dist/api.d.ts#SinkQuery
-SinkQueryError: dist/api.d.ts#SinkQueryError
-SinkRequest: dist/api.d.ts#SinkRequest
-SinkRetire: dist/retire.d.ts#SinkRetire
-SinkRetireRequest: dist/retire.d.ts#SinkRetireRequest
-SinkRetireServiceInput: dist/types.d.ts#SinkRetireServiceInput
-SinkRetireServiceInputSchema: dist/types.d.ts#SinkRetireServiceInputSchema
-SinkRetireServiceOutput: dist/types.d.ts#SinkRetireServiceOutput
-SinkRetireServiceOutputSchema: dist/types.d.ts#SinkRetireServiceOutputSchema
-SinkRetiredServicesInput: dist/types.d.ts#SinkRetiredServicesInput
-SinkRetiredServicesInputSchema: dist/types.d.ts#SinkRetiredServicesInputSchema
-SinkRetiredServicesOutput: dist/types.d.ts#SinkRetiredServicesOutput
-SinkRetiredServicesOutputSchema: dist/types.d.ts#SinkRetiredServicesOutputSchema
-SinkRoute: dist/api.d.ts#SinkRoute
-SinkServiceGraphInput: dist/types.d.ts#SinkServiceGraphInput
-SinkServiceGraphInputSchema: dist/types.d.ts#SinkServiceGraphInputSchema
-SinkServiceGraphOutput: dist/types.d.ts#SinkServiceGraphOutput
-SinkServiceGraphOutputSchema: dist/types.d.ts#SinkServiceGraphOutputSchema
-SinkServicesInput: dist/types.d.ts#SinkServicesInput
-SinkServicesInputSchema: dist/types.d.ts#SinkServicesInputSchema
-SinkServicesOutput: dist/types.d.ts#SinkServicesOutput
-SinkServicesOutputSchema: dist/types.d.ts#SinkServicesOutputSchema
-SinkSilenceCode: dist/silences.d.ts#SinkSilenceCode
-SinkSilenceCommand: dist/silences.d.ts#SinkSilenceCommand
-type SinkSilenceContext: dist/procedures/sink/silences.d.ts#SinkSilenceContext
-SinkSilenceError: dist/silences.d.ts#SinkSilenceError
-SinkSilenceHeaders: dist/module.d.ts#SinkSilenceHeaders
-SinkSilenceInputs: dist/silences.d.ts#SinkSilenceInputs
-SinkSilenceOutput: dist/types.d.ts#SinkSilenceOutput
-SinkSilenceOutputSchema: dist/types.d.ts#SinkSilenceOutputSchema
-SinkSilenceOutputs: dist/silences.d.ts#SinkSilenceOutputs
-SinkSilenceRequest: dist/silences.d.ts#SinkSilenceRequest
-SinkSilenceTooOldError: dist/silences.d.ts#SinkSilenceTooOldError
-SinkSilenceWrite: dist/silences.d.ts#SinkSilenceWrite
-SinkSloInput: dist/types.d.ts#SinkSloInput
-SinkSloInputSchema: dist/types.d.ts#SinkSloInputSchema
-SinkSloOutput: dist/types.d.ts#SinkSloOutput
-SinkSloOutputSchema: dist/types.d.ts#SinkSloOutputSchema
-SinkSlowestInput: dist/types.d.ts#SinkSlowestInput
-SinkSlowestInputSchema: dist/types.d.ts#SinkSlowestInputSchema
-SinkSlowestOutput: dist/types.d.ts#SinkSlowestOutput
-SinkSlowestOutputSchema: dist/types.d.ts#SinkSlowestOutputSchema
-SinkStatsInput: dist/types.d.ts#SinkStatsInput
-SinkStatsInputSchema: dist/types.d.ts#SinkStatsInputSchema
-SinkStatsOutput: dist/types.d.ts#SinkStatsOutput
-SinkStatsOutputSchema: dist/types.d.ts#SinkStatsOutputSchema
-SinkStitchedTraceInput: dist/types.d.ts#SinkStitchedTraceInput
-SinkStitchedTraceInputSchema: dist/types.d.ts#SinkStitchedTraceInputSchema
-SinkStitchedTraceOutput: dist/types.d.ts#SinkStitchedTraceOutput
-SinkStitchedTraceOutputSchema: dist/types.d.ts#SinkStitchedTraceOutputSchema
-SinkTooOldError: dist/api.d.ts#SinkTooOldError
-SinkTraceInput: dist/types.d.ts#SinkTraceInput
-SinkTraceInputSchema: dist/types.d.ts#SinkTraceInputSchema
-SinkTraceOutput: dist/types.d.ts#SinkTraceOutput
-SinkTraceOutputSchema: dist/types.d.ts#SinkTraceOutputSchema
-SinkTraceShapeInput: dist/types.d.ts#SinkTraceShapeInput
-SinkTraceShapeInputSchema: dist/types.d.ts#SinkTraceShapeInputSchema
-SinkTraceShapeOutput: dist/types.d.ts#SinkTraceShapeOutput
-SinkTraceShapeOutputSchema: dist/types.d.ts#SinkTraceShapeOutputSchema
-SinkTraceShapeRatchetInput: dist/types.d.ts#SinkTraceShapeRatchetInput
-SinkTraceShapeRatchetInputSchema: dist/types.d.ts#SinkTraceShapeRatchetInputSchema
-SinkTraceShapeRatchetOutput: dist/types.d.ts#SinkTraceShapeRatchetOutput
-SinkTraceShapeRatchetOutputSchema: dist/types.d.ts#SinkTraceShapeRatchetOutputSchema
-SinkTraceqlInput: dist/types.d.ts#SinkTraceqlInput
-SinkTraceqlInputSchema: dist/types.d.ts#SinkTraceqlInputSchema
-SinkTraceqlOutput: dist/types.d.ts#SinkTraceqlOutput
-SinkTraceqlOutputSchema: dist/types.d.ts#SinkTraceqlOutputSchema
-SinkTracesInput: dist/types.d.ts#SinkTracesInput
-SinkTracesInputSchema: dist/types.d.ts#SinkTracesInputSchema
-SinkTracesOutput: dist/types.d.ts#SinkTracesOutput
-SinkTracesOutputSchema: dist/types.d.ts#SinkTracesOutputSchema
-SinkTracesPageInput: dist/types.d.ts#SinkTracesPageInput
-SinkTracesPageInputSchema: dist/types.d.ts#SinkTracesPageInputSchema
-SinkTracesPageOutput: dist/types.d.ts#SinkTracesPageOutput
-SinkTracesPageOutputSchema: dist/types.d.ts#SinkTracesPageOutputSchema
-SinkWindow: dist/api.d.ts#SinkWindow
-SinkWindowInput: dist/types.d.ts#SinkWindowInput
-SinkWriteFetch: dist/call.d.ts#SinkWriteFetch
-SpanView: dist/types.d.ts#SpanView
-SpanViewSchema: dist/types.d.ts#SpanViewSchema
-StitchedTraceView: dist/types.d.ts#StitchedTraceView
-StitchedTraceViewSchema: dist/types.d.ts#StitchedTraceViewSchema
-TRACE_ID_INPUT: dist/types.d.ts#TRACE_ID_INPUT
-TRACE_PAGE_CURSOR: dist/types.d.ts#TRACE_PAGE_CURSOR
-TraceShapeView: dist/types.d.ts#TraceShapeView
-TraceShapeViewSchema: dist/types.d.ts#TraceShapeViewSchema
-TraceView: dist/types.d.ts#TraceView
-TraceViewSchema: dist/types.d.ts#TraceViewSchema
-TraceqlSpanView: dist/types.d.ts#TraceqlSpanView
-TraceqlSpanViewSchema: dist/types.d.ts#TraceqlSpanViewSchema
-TraceqlTraceView: dist/types.d.ts#TraceqlTraceView
-TraceqlTraceViewSchema: dist/types.d.ts#TraceqlTraceViewSchema
-chartEventProblems: dist/api.d.ts#chartEventProblems
-createSinkModule: dist/module.d.ts#createSinkModule
-createSinkProcedures: dist/module.d.ts#createSinkProcedures
-defaultSinkFetch: dist/call.d.ts#defaultSinkFetch
-defaultSinkWriteFetch: dist/call.d.ts#defaultSinkWriteFetch
-isSinkNoteError: dist/notes.d.ts#isSinkNoteError
-isSinkSilenceError: dist/silences.d.ts#isSinkSilenceError
-isSinkTooOld: dist/api.d.ts#isSinkTooOld
-noteRequest: dist/notes.d.ts#noteRequest
-querySink: dist/call.d.ts#querySink
-readNoteAnswer: dist/notes.d.ts#readNoteAnswer
-readRetireAnswer: dist/retire.d.ts#readRetireAnswer
-readSilenceAnswer: dist/silences.d.ts#readSilenceAnswer
-readSinkAnswer: dist/api.d.ts#readSinkAnswer
-registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
-retireRequest: dist/retire.d.ts#retireRequest
-retireService: dist/retire.d.ts#retireService
-sendToSink: dist/call.d.ts#sendToSink
-silenceRequest: dist/silences.d.ts#silenceRequest
-sinkAddNote: dist/procedures/sink/notes.d.ts#sinkAddNote
-sinkAddSilence: dist/procedures/sink/silences.d.ts#sinkAddSilence
-sinkAlerts: dist/procedures/sink/alerts.d.ts#sinkAlerts
-sinkCardinality: dist/procedures/sink/cardinality.d.ts#sinkCardinality
-sinkChangeNote: dist/procedures/sink/notes.d.ts#sinkChangeNote
-sinkChartEvents: dist/procedures/sink/chart-events.d.ts#sinkChartEvents
-sinkCoverage: dist/procedures/sink/coverage.d.ts#sinkCoverage
-sinkCoverageFloors: dist/procedures/sink/coverage-floors.d.ts#sinkCoverageFloors
-sinkDeleteNote: dist/procedures/sink/notes.d.ts#sinkDeleteNote
-sinkEndSilence: dist/procedures/sink/silences.d.ts#sinkEndSilence
-sinkErrorAttributes: dist/record.d.ts#sinkErrorAttributes
-sinkErrorRecord: dist/record.d.ts#sinkErrorRecord
-sinkErrors: dist/procedures/sink/errors.d.ts#sinkErrors
-sinkEvents: dist/procedures/sink/events.d.ts#sinkEvents
-sinkExemplars: dist/procedures/sink/exemplars.d.ts#sinkExemplars
-sinkFlame: dist/procedures/sink/flame.d.ts#sinkFlame
-sinkFlameSpans: dist/procedures/sink/flame-spans.d.ts#sinkFlameSpans
-sinkLinks: dist/procedures/sink/links.d.ts#sinkLinks
-sinkLogql: dist/procedures/sink/logql.d.ts#sinkLogql
-sinkLogs: dist/procedures/sink/logs.d.ts#sinkLogs
-sinkLogsPage: dist/procedures/sink/logs-page.d.ts#sinkLogsPage
-sinkMetrics: dist/procedures/sink/metrics.d.ts#sinkMetrics
-sinkModule: dist/module.d.ts#sinkModule
-sinkNames: dist/procedures/sink/names.d.ts#sinkNames
-sinkPoints: dist/procedures/sink/points.d.ts#sinkPoints
-sinkProfiles: dist/procedures/sink/profiles.d.ts#sinkProfiles
-sinkPromql: dist/procedures/sink/promql.d.ts#sinkPromql
-sinkRequest: dist/api.d.ts#sinkRequest
-sinkRetireService: dist/procedures/sink/retire-service.d.ts#sinkRetireService
-sinkRetiredServices: dist/procedures/sink/retired-services.d.ts#sinkRetiredServices
-sinkServiceGraph: dist/procedures/sink/service-graph.d.ts#sinkServiceGraph
-sinkServices: dist/procedures/sink/services.d.ts#sinkServices
-sinkSlo: dist/procedures/sink/slo.d.ts#sinkSlo
-sinkSlowest: dist/procedures/sink/slowest.d.ts#sinkSlowest
-sinkStats: dist/procedures/sink/stats.d.ts#sinkStats
-sinkStitchedTrace: dist/procedures/sink/stitched-trace.d.ts#sinkStitchedTrace
-sinkTrace: dist/procedures/sink/trace.d.ts#sinkTrace
-sinkTraceShape: dist/procedures/sink/trace-shape.d.ts#sinkTraceShape
-sinkTraceShapeRatchet: dist/procedures/sink/trace-shape-ratchet.d.ts#sinkTraceShapeRatchet
-sinkTraceql: dist/procedures/sink/traceql.d.ts#sinkTraceql
-sinkTraces: dist/procedures/sink/traces.d.ts#sinkTraces
-sinkTracesPage: dist/procedures/sink/traces-page.d.ts#sinkTracesPage
-tagProblems: dist/api.d.ts#tagProblems
-windowOf: dist/call.d.ts#windowOf
-windowProblems: dist/api.d.ts#windowProblems
-writeNote: dist/notes.d.ts#writeNote
-writeSilence: dist/silences.d.ts#writeSilence
+ALERT_STATES: .#ALERT_STATES
+AlertContactPointView: .#AlertContactPointView
+AlertInstanceView: .#AlertInstanceView
+AlertLabelMatcherView: .#AlertLabelMatcherView
+AlertPolicyView: .#AlertPolicyView
+AlertPolicyViewSchema: .#AlertPolicyViewSchema
+AlertRuleStateView: .#AlertRuleStateView
+AlertRuleStateViewSchema: .#AlertRuleStateViewSchema
+AlertRuleView: .#AlertRuleView
+AlertSilenceView: .#AlertSilenceView
+AlertState: .#AlertState
+Attributes: .#Attributes
+BudgetView: .#BudgetView
+BudgetViewSchema: .#BudgetViewSchema
+CHART_EVENTS_SINK_VERSION: .#CHART_EVENTS_SINK_VERSION
+COVERAGE_FLOORS_SINK_VERSION: .#COVERAGE_FLOORS_SINK_VERSION
+COVERAGE_KEY: .#COVERAGE_KEY
+ChartEventKind: .#ChartEventKind
+ChartEventView: .#ChartEventView
+ChartEventViewSchema: .#ChartEventViewSchema
+CoverageCheckView: .#CoverageCheckView
+CoverageFloorReadingView: .#CoverageFloorReadingView
+CoverageFloorView: .#CoverageFloorView
+CoverageRowView: .#CoverageRowView
+CoverageRowViewSchema: .#CoverageRowViewSchema
+CoverageSignal: .#CoverageSignal
+DEFAULT_SINK_URL: .#DEFAULT_SINK_URL
+DEFAULT_TIMEOUT_MS: .#DEFAULT_TIMEOUT_MS
+DISTINCT_KEY: .#DISTINCT_KEY
+EventView: .#EventView
+EventViewSchema: .#EventViewSchema
+ExemplarSeriesView: .#ExemplarSeriesView
+ExemplarView: .#ExemplarView
+FIRST_SINK_VERSION: .#FIRST_SINK_VERSION
+FlameNode: .#FlameNode
+FlameNodeSchema: .#FlameNodeSchema
+FlameSpanView: .#FlameSpanView
+FlameSpanViewSchema: .#FlameSpanViewSchema
+HIDDEN_SERVICE: .#HIDDEN_SERVICE
+HistogramView: .#HistogramView
+JunctionEndView: .#JunctionEndView
+JunctionView: .#JunctionView
+JunctionViewSchema: .#JunctionViewSchema
+KeyCoverageView: .#KeyCoverageView
+LOG_PAGE_CURSOR: .#LOG_PAGE_CURSOR
+LinkSignal: .#LinkSignal
+LinkView: .#LinkView
+LinkViewSchema: .#LinkViewSchema
+LogView: .#LogView
+LogViewSchema: .#LogViewSchema
+LogqlLogs: .#LogqlLogs
+LogqlSeries: .#LogqlSeries
+MAX_CHART_EVENT_NAMES: .#MAX_CHART_EVENT_NAMES
+MAX_CHART_EVENT_TAGS: .#MAX_CHART_EVENT_TAGS
+MAX_COVERAGE_KEYS: .#MAX_COVERAGE_KEYS
+MAX_COVERAGE_KEY_LENGTH: .#MAX_COVERAGE_KEY_LENGTH
+MAX_FLAME_TYPE: .#MAX_FLAME_TYPE
+MAX_FUNCTION_TEXT: .#MAX_FUNCTION_TEXT
+MAX_LIMIT: .#MAX_LIMIT
+MAX_LOGQL_POINTS: .#MAX_LOGQL_POINTS
+MAX_LOGQL_QUERY: .#MAX_LOGQL_QUERY
+MAX_NOTE_TAG: .#MAX_NOTE_TAG
+MAX_NOTE_TAGS: .#MAX_NOTE_TAGS
+MAX_NOTE_TEXT: .#MAX_NOTE_TEXT
+MAX_PROMQL_POINTS: .#MAX_PROMQL_POINTS
+MAX_PROMQL_QUERY: .#MAX_PROMQL_QUERY
+MAX_RETIRE_REASON: .#MAX_RETIRE_REASON
+MAX_RETIRE_SERVICE: .#MAX_RETIRE_SERVICE
+MAX_SERVICE_GRAPH_MS: .#MAX_SERVICE_GRAPH_MS
+MAX_SILENCE_ID: .#MAX_SILENCE_ID
+MAX_SILENCE_MATCHERS: .#MAX_SILENCE_MATCHERS
+MAX_SILENCE_MS: .#MAX_SILENCE_MS
+MAX_SILENCE_TEXT: .#MAX_SILENCE_TEXT
+MAX_TEXT: .#MAX_TEXT
+MAX_TIMEOUT_MS: .#MAX_TIMEOUT_MS
+MAX_TRACEQL_HIDDEN: .#MAX_TRACEQL_HIDDEN
+MAX_TRACEQL_QUERY: .#MAX_TRACEQL_QUERY
+MAX_TRACEQL_SPANS: .#MAX_TRACEQL_SPANS
+MetricReading: .#MetricReading
+MetricReadingSchema: .#MetricReadingSchema
+MetricSeriesView: .#MetricSeriesView
+MetricSeriesViewSchema: .#MetricSeriesViewSchema
+NAME_PATTERN: .#NAME_PATTERN
+NAME_SIGNALS: .#NAME_SIGNALS
+NOTE_KIND: .#NOTE_KIND
+NameSignal: .#NameSignal
+NameView: .#NameView
+NameViewSchema: .#NameViewSchema
+PointView: .#PointView
+PointViewSchema: .#PointViewSchema
+ProfileView: .#ProfileView
+ProfileViewSchema: .#ProfileViewSchema
+RatchetState: .#RatchetState
+RatchetStepView: .#RatchetStepView
+RatchetView: .#RatchetView
+RatchetViewSchema: .#RatchetViewSchema
+RetentionRule: .#RetentionRule
+RetiredServiceView: .#RetiredServiceView
+RetiredServiceViewSchema: .#RetiredServiceViewSchema
+SILENCES_SINK_VERSION: .#SILENCES_SINK_VERSION
+SINK_ADD_NOTE_EFFECTS: .#SINK_ADD_NOTE_EFFECTS
+SINK_ADD_SILENCE_EFFECTS: .#SINK_ADD_SILENCE_EFFECTS
+SINK_EFFECTS: .#SINK_EFFECTS
+SINK_END_SILENCE_EFFECTS: .#SINK_END_SILENCE_EFFECTS
+SINK_HOSTS: .#SINK_HOSTS
+SINK_INSTRUMENTATION: .#SINK_INSTRUMENTATION
+SINK_NOTES_PATH: .#SINK_NOTES_PATH
+SINK_NOTE_EFFECTS: .#SINK_NOTE_EFFECTS
+SINK_NOTE_WRITES: .#SINK_NOTE_WRITES
+SINK_NOTE_WRITE_NAMES: .#SINK_NOTE_WRITE_NAMES
+SINK_PARAMS: .#SINK_PARAMS
+SINK_REQUEST_DURATION: .#SINK_REQUEST_DURATION
+SINK_REQUEST_FAILED: .#SINK_REQUEST_FAILED
+SINK_RETIRE_EFFECTS: .#SINK_RETIRE_EFFECTS
+SINK_ROUTES: .#SINK_ROUTES
+SINK_ROUTE_NAMES: .#SINK_ROUTE_NAMES
+SINK_ROUTE_SINCE: .#SINK_ROUTE_SINCE
+SINK_SILENCES_PATH: .#SINK_SILENCES_PATH
+SINK_SILENCE_WRITES: .#SINK_SILENCE_WRITES
+SINK_SILENCE_WRITE_NAMES: .#SINK_SILENCE_WRITE_NAMES
+SINK_TOO_OLD: .#SINK_TOO_OLD
+SINK_UPGRADE_STEPS: .#SINK_UPGRADE_STEPS
+SPAN_ID_INPUT: .#SPAN_ID_INPUT
+SampleView: .#SampleView
+SampleViewSchema: .#SampleViewSchema
+SeriesBudgetView: .#SeriesBudgetView
+SeriesOverrunView: .#SeriesOverrunView
+SeriesView: .#SeriesView
+SeriesViewSchema: .#SeriesViewSchema
+ServiceGraphEdgeView: .#ServiceGraphEdgeView
+ServiceGraphEdgeViewSchema: .#ServiceGraphEdgeViewSchema
+ServiceGraphNodeView: .#ServiceGraphNodeView
+ServiceGraphNodeViewSchema: .#ServiceGraphNodeViewSchema
+ServiceView: .#ServiceView
+ServiceViewSchema: .#ServiceViewSchema
+ShapeCountView: .#ShapeCountView
+ShapeCountViewSchema: .#ShapeCountViewSchema
+ShapeVerdictView: .#ShapeVerdictView
+ShapeVerdictViewSchema: .#ShapeVerdictViewSchema
+Signal: .#Signal
+SignalSize: .#SignalSize
+SinkAddNoteInput: .#SinkAddNoteInput
+SinkAddNoteInputSchema: .#SinkAddNoteInputSchema
+SinkAddSilenceInput: .#SinkAddSilenceInput
+SinkAddSilenceInputSchema: .#SinkAddSilenceInputSchema
+SinkAlertsInput: .#SinkAlertsInput
+SinkAlertsInputSchema: .#SinkAlertsInputSchema
+SinkAlertsOutput: .#SinkAlertsOutput
+SinkAlertsOutputSchema: .#SinkAlertsOutputSchema
+SinkAnswerError: .#SinkAnswerError
+SinkAnswers: .#SinkAnswers
+SinkCallOptions: .#SinkCallOptions
+SinkCardinalityInput: .#SinkCardinalityInput
+SinkCardinalityInputSchema: .#SinkCardinalityInputSchema
+SinkCardinalityOutput: .#SinkCardinalityOutput
+SinkCardinalityOutputSchema: .#SinkCardinalityOutputSchema
+SinkChangeNoteInput: .#SinkChangeNoteInput
+SinkChangeNoteInputSchema: .#SinkChangeNoteInputSchema
+SinkChartEventsInput: .#SinkChartEventsInput
+SinkChartEventsInputSchema: .#SinkChartEventsInputSchema
+SinkChartEventsOutput: .#SinkChartEventsOutput
+SinkChartEventsOutputSchema: .#SinkChartEventsOutputSchema
+SinkContext: .#SinkContext
+SinkCoverageFloorsInput: .#SinkCoverageFloorsInput
+SinkCoverageFloorsInputSchema: .#SinkCoverageFloorsInputSchema
+SinkCoverageFloorsOutput: .#SinkCoverageFloorsOutput
+SinkCoverageFloorsOutputSchema: .#SinkCoverageFloorsOutputSchema
+SinkCoverageInput: .#SinkCoverageInput
+SinkCoverageInputSchema: .#SinkCoverageInputSchema
+SinkCoverageOutput: .#SinkCoverageOutput
+SinkCoverageOutputSchema: .#SinkCoverageOutputSchema
+SinkDeleteNoteInput: .#SinkDeleteNoteInput
+SinkDeleteNoteInputSchema: .#SinkDeleteNoteInputSchema
+SinkEndSilenceInput: .#SinkEndSilenceInput
+SinkEndSilenceInputSchema: .#SinkEndSilenceInputSchema
+SinkEndSilenceOutput: .#SinkEndSilenceOutput
+SinkEndSilenceOutputSchema: .#SinkEndSilenceOutputSchema
+SinkErrorAttributes: .#SinkErrorAttributes
+SinkErrorsInput: .#SinkErrorsInput
+SinkErrorsInputSchema: .#SinkErrorsInputSchema
+SinkErrorsOutput: .#SinkErrorsOutput
+SinkErrorsOutputSchema: .#SinkErrorsOutputSchema
+SinkEventsInput: .#SinkEventsInput
+SinkEventsInputSchema: .#SinkEventsInputSchema
+SinkEventsOutput: .#SinkEventsOutput
+SinkEventsOutputSchema: .#SinkEventsOutputSchema
+SinkExchange: .#SinkExchange
+SinkExemplarsInput: .#SinkExemplarsInput
+SinkExemplarsInputSchema: .#SinkExemplarsInputSchema
+SinkExemplarsOutput: .#SinkExemplarsOutput
+SinkExemplarsOutputSchema: .#SinkExemplarsOutputSchema
+SinkFetch: .#SinkFetch
+SinkFlameInput: .#SinkFlameInput
+SinkFlameInputSchema: .#SinkFlameInputSchema
+SinkFlameOutput: .#SinkFlameOutput
+SinkFlameOutputSchema: .#SinkFlameOutputSchema
+SinkFlameSpansInput: .#SinkFlameSpansInput
+SinkFlameSpansInputSchema: .#SinkFlameSpansInputSchema
+SinkFlameSpansOutput: .#SinkFlameSpansOutput
+SinkFlameSpansOutputSchema: .#SinkFlameSpansOutputSchema
+SinkInputError: .#SinkInputError
+SinkLinksInput: .#SinkLinksInput
+SinkLinksInputSchema: .#SinkLinksInputSchema
+SinkLinksOutput: .#SinkLinksOutput
+SinkLinksOutputSchema: .#SinkLinksOutputSchema
+SinkLogqlInput: .#SinkLogqlInput
+SinkLogqlInputSchema: .#SinkLogqlInputSchema
+SinkLogqlOutput: .#SinkLogqlOutput
+SinkLogqlOutputSchema: .#SinkLogqlOutputSchema
+SinkLogsInput: .#SinkLogsInput
+SinkLogsInputSchema: .#SinkLogsInputSchema
+SinkLogsOutput: .#SinkLogsOutput
+SinkLogsOutputSchema: .#SinkLogsOutputSchema
+SinkLogsPageInput: .#SinkLogsPageInput
+SinkLogsPageInputSchema: .#SinkLogsPageInputSchema
+SinkLogsPageOutput: .#SinkLogsPageOutput
+SinkLogsPageOutputSchema: .#SinkLogsPageOutputSchema
+SinkMethod: .#SinkMethod
+SinkMetricsInput: .#SinkMetricsInput
+SinkMetricsInputSchema: .#SinkMetricsInputSchema
+SinkMetricsOutput: .#SinkMetricsOutput
+SinkMetricsOutputSchema: .#SinkMetricsOutputSchema
+SinkNamesInput: .#SinkNamesInput
+SinkNamesInputSchema: .#SinkNamesInputSchema
+SinkNamesOutput: .#SinkNamesOutput
+SinkNamesOutputSchema: .#SinkNamesOutputSchema
+SinkNoteCode: .#SinkNoteCode
+SinkNoteCommand: .#SinkNoteCommand
+type SinkNoteContext: .#SinkNoteContext
+SinkNoteError: .#SinkNoteError
+SinkNoteHeaders: .#SinkNoteHeaders
+SinkNoteInputs: .#SinkNoteInputs
+SinkNoteOutput: .#SinkNoteOutput
+SinkNoteOutputSchema: .#SinkNoteOutputSchema
+SinkNoteRequest: .#SinkNoteRequest
+SinkNoteTooOldError: .#SinkNoteTooOldError
+SinkNoteWrite: .#SinkNoteWrite
+SinkPageInput: .#SinkPageInput
+SinkPageOutput: .#SinkPageOutput
+SinkPath: .#SinkPath
+SinkPlainInput: .#SinkPlainInput
+SinkPlainRoute: .#SinkPlainRoute
+SinkPointsInput: .#SinkPointsInput
+SinkPointsInputSchema: .#SinkPointsInputSchema
+SinkPointsOutput: .#SinkPointsOutput
+SinkPointsOutputSchema: .#SinkPointsOutputSchema
+SinkProceduresOptions: .#SinkProceduresOptions
+SinkProfilesInput: .#SinkProfilesInput
+SinkProfilesInputSchema: .#SinkProfilesInputSchema
+SinkProfilesOutput: .#SinkProfilesOutput
+SinkProfilesOutputSchema: .#SinkProfilesOutputSchema
+SinkPromqlInput: .#SinkPromqlInput
+SinkPromqlInputSchema: .#SinkPromqlInputSchema
+SinkPromqlOutput: .#SinkPromqlOutput
+SinkPromqlOutputSchema: .#SinkPromqlOutputSchema
+SinkQuery: .#SinkQuery
+SinkQueryError: .#SinkQueryError
+SinkRequest: .#SinkRequest
+SinkRetire: .#SinkRetire
+SinkRetireRequest: .#SinkRetireRequest
+SinkRetireServiceInput: .#SinkRetireServiceInput
+SinkRetireServiceInputSchema: .#SinkRetireServiceInputSchema
+SinkRetireServiceOutput: .#SinkRetireServiceOutput
+SinkRetireServiceOutputSchema: .#SinkRetireServiceOutputSchema
+SinkRetiredServicesInput: .#SinkRetiredServicesInput
+SinkRetiredServicesInputSchema: .#SinkRetiredServicesInputSchema
+SinkRetiredServicesOutput: .#SinkRetiredServicesOutput
+SinkRetiredServicesOutputSchema: .#SinkRetiredServicesOutputSchema
+SinkRoute: .#SinkRoute
+SinkServiceGraphInput: .#SinkServiceGraphInput
+SinkServiceGraphInputSchema: .#SinkServiceGraphInputSchema
+SinkServiceGraphOutput: .#SinkServiceGraphOutput
+SinkServiceGraphOutputSchema: .#SinkServiceGraphOutputSchema
+SinkServicesInput: .#SinkServicesInput
+SinkServicesInputSchema: .#SinkServicesInputSchema
+SinkServicesOutput: .#SinkServicesOutput
+SinkServicesOutputSchema: .#SinkServicesOutputSchema
+SinkSilenceCode: .#SinkSilenceCode
+SinkSilenceCommand: .#SinkSilenceCommand
+type SinkSilenceContext: .#SinkSilenceContext
+SinkSilenceError: .#SinkSilenceError
+SinkSilenceHeaders: .#SinkSilenceHeaders
+SinkSilenceInputs: .#SinkSilenceInputs
+SinkSilenceOutput: .#SinkSilenceOutput
+SinkSilenceOutputSchema: .#SinkSilenceOutputSchema
+SinkSilenceOutputs: .#SinkSilenceOutputs
+SinkSilenceRequest: .#SinkSilenceRequest
+SinkSilenceTooOldError: .#SinkSilenceTooOldError
+SinkSilenceWrite: .#SinkSilenceWrite
+SinkSloInput: .#SinkSloInput
+SinkSloInputSchema: .#SinkSloInputSchema
+SinkSloOutput: .#SinkSloOutput
+SinkSloOutputSchema: .#SinkSloOutputSchema
+SinkSlowestInput: .#SinkSlowestInput
+SinkSlowestInputSchema: .#SinkSlowestInputSchema
+SinkSlowestOutput: .#SinkSlowestOutput
+SinkSlowestOutputSchema: .#SinkSlowestOutputSchema
+SinkStatsInput: .#SinkStatsInput
+SinkStatsInputSchema: .#SinkStatsInputSchema
+SinkStatsOutput: .#SinkStatsOutput
+SinkStatsOutputSchema: .#SinkStatsOutputSchema
+SinkStitchedTraceInput: .#SinkStitchedTraceInput
+SinkStitchedTraceInputSchema: .#SinkStitchedTraceInputSchema
+SinkStitchedTraceOutput: .#SinkStitchedTraceOutput
+SinkStitchedTraceOutputSchema: .#SinkStitchedTraceOutputSchema
+SinkTooOldError: .#SinkTooOldError
+SinkTraceInput: .#SinkTraceInput
+SinkTraceInputSchema: .#SinkTraceInputSchema
+SinkTraceOutput: .#SinkTraceOutput
+SinkTraceOutputSchema: .#SinkTraceOutputSchema
+SinkTraceShapeInput: .#SinkTraceShapeInput
+SinkTraceShapeInputSchema: .#SinkTraceShapeInputSchema
+SinkTraceShapeOutput: .#SinkTraceShapeOutput
+SinkTraceShapeOutputSchema: .#SinkTraceShapeOutputSchema
+SinkTraceShapeRatchetInput: .#SinkTraceShapeRatchetInput
+SinkTraceShapeRatchetInputSchema: .#SinkTraceShapeRatchetInputSchema
+SinkTraceShapeRatchetOutput: .#SinkTraceShapeRatchetOutput
+SinkTraceShapeRatchetOutputSchema: .#SinkTraceShapeRatchetOutputSchema
+SinkTraceqlInput: .#SinkTraceqlInput
+SinkTraceqlInputSchema: .#SinkTraceqlInputSchema
+SinkTraceqlOutput: .#SinkTraceqlOutput
+SinkTraceqlOutputSchema: .#SinkTraceqlOutputSchema
+SinkTracesInput: .#SinkTracesInput
+SinkTracesInputSchema: .#SinkTracesInputSchema
+SinkTracesOutput: .#SinkTracesOutput
+SinkTracesOutputSchema: .#SinkTracesOutputSchema
+SinkTracesPageInput: .#SinkTracesPageInput
+SinkTracesPageInputSchema: .#SinkTracesPageInputSchema
+SinkTracesPageOutput: .#SinkTracesPageOutput
+SinkTracesPageOutputSchema: .#SinkTracesPageOutputSchema
+SinkWindow: .#SinkWindow
+SinkWindowInput: .#SinkWindowInput
+SinkWriteFetch: .#SinkWriteFetch
+SpanView: .#SpanView
+SpanViewSchema: .#SpanViewSchema
+StitchedTraceView: .#StitchedTraceView
+StitchedTraceViewSchema: .#StitchedTraceViewSchema
+TRACE_ID_INPUT: .#TRACE_ID_INPUT
+TRACE_PAGE_CURSOR: .#TRACE_PAGE_CURSOR
+TraceShapeView: .#TraceShapeView
+TraceShapeViewSchema: .#TraceShapeViewSchema
+TraceView: .#TraceView
+TraceViewSchema: .#TraceViewSchema
+TraceqlSpanView: .#TraceqlSpanView
+TraceqlSpanViewSchema: .#TraceqlSpanViewSchema
+TraceqlTraceView: .#TraceqlTraceView
+TraceqlTraceViewSchema: .#TraceqlTraceViewSchema
+chartEventProblems: .#chartEventProblems
+createSinkModule: .#createSinkModule
+createSinkProcedures: .#createSinkProcedures
+defaultSinkFetch: .#defaultSinkFetch
+defaultSinkWriteFetch: .#defaultSinkWriteFetch
+isSinkNoteError: .#isSinkNoteError
+isSinkSilenceError: .#isSinkSilenceError
+isSinkTooOld: .#isSinkTooOld
+noteRequest: .#noteRequest
+querySink: .#querySink
+readNoteAnswer: .#readNoteAnswer
+readRetireAnswer: .#readRetireAnswer
+readSilenceAnswer: .#readSilenceAnswer
+readSinkAnswer: .#readSinkAnswer
+registerSinkProcedures: .#registerSinkProcedures
+retireRequest: .#retireRequest
+retireService: .#retireService
+sendToSink: .#sendToSink
+silenceRequest: .#silenceRequest
+sinkAddNote: .#sinkAddNote
+sinkAddSilence: .#sinkAddSilence
+sinkAlerts: .#sinkAlerts
+sinkCardinality: .#sinkCardinality
+sinkChangeNote: .#sinkChangeNote
+sinkChartEvents: .#sinkChartEvents
+sinkCoverage: .#sinkCoverage
+sinkCoverageFloors: .#sinkCoverageFloors
+sinkDeleteNote: .#sinkDeleteNote
+sinkEndSilence: .#sinkEndSilence
+sinkErrorAttributes: .#sinkErrorAttributes
+sinkErrorRecord: .#sinkErrorRecord
+sinkErrors: .#sinkErrors
+sinkEvents: .#sinkEvents
+sinkExemplars: .#sinkExemplars
+sinkFlame: .#sinkFlame
+sinkFlameSpans: .#sinkFlameSpans
+sinkLinks: .#sinkLinks
+sinkLogql: .#sinkLogql
+sinkLogs: .#sinkLogs
+sinkLogsPage: .#sinkLogsPage
+sinkMetrics: .#sinkMetrics
+sinkModule: .#sinkModule
+sinkNames: .#sinkNames
+sinkPoints: .#sinkPoints
+sinkProfiles: .#sinkProfiles
+sinkPromql: .#sinkPromql
+sinkRequest: .#sinkRequest
+sinkRetireService: .#sinkRetireService
+sinkRetiredServices: .#sinkRetiredServices
+sinkServiceGraph: .#sinkServiceGraph
+sinkServices: .#sinkServices
+sinkSlo: .#sinkSlo
+sinkSlowest: .#sinkSlowest
+sinkStats: .#sinkStats
+sinkStitchedTrace: .#sinkStitchedTrace
+sinkTrace: .#sinkTrace
+sinkTraceShape: .#sinkTraceShape
+sinkTraceShapeRatchet: .#sinkTraceShapeRatchet
+sinkTraceql: .#sinkTraceql
+sinkTraces: .#sinkTraces
+sinkTracesPage: .#sinkTracesPage
+tagProblems: .#tagProblems
+windowOf: .#windowOf
+windowProblems: .#windowProblems
+writeNote: .#writeNote
+writeSilence: .#writeSilence
 
 ## ./module (dist/module.d.ts): names
 
-SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
-SINK_ADD_SILENCE_EFFECTS: dist/module.d.ts#SINK_ADD_SILENCE_EFFECTS
-SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
-SINK_END_SILENCE_EFFECTS: dist/module.d.ts#SINK_END_SILENCE_EFFECTS
-SINK_NOTE_EFFECTS: dist/module.d.ts#SINK_NOTE_EFFECTS
-SINK_RETIRE_EFFECTS: dist/module.d.ts#SINK_RETIRE_EFFECTS
-SinkNoteHeaders: dist/module.d.ts#SinkNoteHeaders
-SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
-SinkSilenceHeaders: dist/module.d.ts#SinkSilenceHeaders
-createSinkModule: dist/module.d.ts#createSinkModule
-createSinkProcedures: dist/module.d.ts#createSinkProcedures
-default: dist/module.d.ts#sinkModule
-registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
-sinkModule: dist/module.d.ts#sinkModule
+SINK_ADD_NOTE_EFFECTS: .#SINK_ADD_NOTE_EFFECTS
+SINK_ADD_SILENCE_EFFECTS: .#SINK_ADD_SILENCE_EFFECTS
+SINK_EFFECTS: .#SINK_EFFECTS
+SINK_END_SILENCE_EFFECTS: .#SINK_END_SILENCE_EFFECTS
+SINK_NOTE_EFFECTS: .#SINK_NOTE_EFFECTS
+SINK_RETIRE_EFFECTS: .#SINK_RETIRE_EFFECTS
+SinkNoteHeaders: .#SinkNoteHeaders
+SinkProceduresOptions: .#SinkProceduresOptions
+SinkSilenceHeaders: .#SinkSilenceHeaders
+createSinkModule: .#createSinkModule
+createSinkProcedures: .#createSinkProcedures
+default: .#sinkModule
+registerSinkProcedures: .#registerSinkProcedures
+sinkModule: .#sinkModule
 
 ## ./register (dist/register.d.ts): names
 
-SINK_ADD_NOTE_EFFECTS: dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
-SINK_ADD_SILENCE_EFFECTS: dist/module.d.ts#SINK_ADD_SILENCE_EFFECTS
-SINK_EFFECTS: dist/module.d.ts#SINK_EFFECTS
-SINK_END_SILENCE_EFFECTS: dist/module.d.ts#SINK_END_SILENCE_EFFECTS
-SINK_NOTE_EFFECTS: dist/module.d.ts#SINK_NOTE_EFFECTS
-SINK_RETIRE_EFFECTS: dist/module.d.ts#SINK_RETIRE_EFFECTS
-SinkNoteHeaders: dist/module.d.ts#SinkNoteHeaders
-SinkProceduresOptions: dist/module.d.ts#SinkProceduresOptions
-SinkSilenceHeaders: dist/module.d.ts#SinkSilenceHeaders
-createSinkModule: dist/module.d.ts#createSinkModule
-createSinkProcedures: dist/module.d.ts#createSinkProcedures
-registerSinkProcedures: dist/module.d.ts#registerSinkProcedures
-sinkModule: dist/module.d.ts#sinkModule
+SINK_ADD_NOTE_EFFECTS: .#SINK_ADD_NOTE_EFFECTS
+SINK_ADD_SILENCE_EFFECTS: .#SINK_ADD_SILENCE_EFFECTS
+SINK_EFFECTS: .#SINK_EFFECTS
+SINK_END_SILENCE_EFFECTS: .#SINK_END_SILENCE_EFFECTS
+SINK_NOTE_EFFECTS: .#SINK_NOTE_EFFECTS
+SINK_RETIRE_EFFECTS: .#SINK_RETIRE_EFFECTS
+SinkNoteHeaders: .#SinkNoteHeaders
+SinkProceduresOptions: .#SinkProceduresOptions
+SinkSilenceHeaders: .#SinkSilenceHeaders
+createSinkModule: .#createSinkModule
+createSinkProcedures: .#createSinkProcedures
+registerSinkProcedures: .#registerSinkProcedures
+sinkModule: .#sinkModule
 
 ## Declarations
 
-### dist/api.d.ts#CHART_EVENTS_SINK_VERSION
+### .#ALERT_STATES
+export declare const ALERT_STATES: readonly ["normal", "pending", "alerting", "recovering", "nodata", "error"];
+
+### .#AlertContactPointView
+export interface AlertContactPointView {
+    readonly name: string;
+    readonly kind: string;
+    readonly settings?: {
+        readonly [key: string]: string;
+    } | undefined;
+}
+
+### .#AlertInstanceView
+export interface AlertInstanceView {
+    readonly instance: string;
+    readonly state: AlertState;
+    readonly sinceMs: number;
+    readonly activeMs: number | null;
+    readonly value: number | null;
+    readonly error?: string | undefined;
+    readonly labels: {
+        readonly [name: string]: string;
+    };
+    readonly silencedBy: readonly string[];
+    readonly contactPoints: readonly string[];
+}
+
+### .#AlertLabelMatcherView
+export interface AlertLabelMatcherView {
+    readonly label: string;
+    readonly op: "=" | "!=" | "=~" | "!~";
+    readonly value: string;
+}
+
+### .#AlertPolicyView
+export interface AlertPolicyView {
+    readonly matchers?: readonly AlertLabelMatcherView[] | undefined;
+    readonly contactPoint?: string | undefined;
+    readonly repeatIntervalMs?: number | undefined;
+    readonly continue?: boolean | undefined;
+    readonly routes?: readonly AlertPolicyView[] | undefined;
+}
+
+### .#AlertPolicyViewSchema
+export declare const AlertPolicyViewSchema: z.ZodType<AlertPolicyView>;
+
+### .#AlertRuleStateView
+export interface AlertRuleStateView {
+    readonly rule: AlertRuleView;
+    readonly evaluatedMs: number | null;
+    readonly durationMs: number | null;
+    readonly instances: readonly AlertInstanceView[];
+}
+
+### .#AlertRuleStateViewSchema
+export declare const AlertRuleStateViewSchema: z.ZodType<AlertRuleStateView>;
+
+### .#AlertRuleView
+export interface AlertRuleView {
+    readonly id: string;
+    readonly title: string;
+    readonly query: {
+        readonly language: "promql" | "logql";
+        readonly text: string;
+        readonly rangeMs?: number | undefined;
+        readonly stepMs?: number | undefined;
+        readonly savedQuery?: string | undefined;
+    };
+    readonly reduce?: "last" | "min" | "max" | "mean" | "sum" | "count" | undefined;
+    readonly condition: {
+        readonly op: ">" | ">=" | "<" | "<=" | "==" | "!=";
+        readonly threshold: number;
+    };
+    readonly pendingMs: number;
+    readonly keepFiringMs?: number | undefined;
+    readonly noData?: "nodata" | "alerting" | "normal" | "keep" | undefined;
+    readonly onError?: "error" | "alerting" | "keep" | undefined;
+    readonly labels?: {
+        readonly [name: string]: string;
+    } | undefined;
+    readonly severity?: "extreme" | "severe" | "moderate" | "minor" | "unknown" | undefined;
+}
+
+### .#AlertSilenceView
+export interface AlertSilenceView {
+    readonly id: string;
+    readonly matchers: readonly AlertLabelMatcherView[];
+    readonly startsMs: number;
+    readonly endsMs: number;
+    readonly comment?: string | undefined;
+    readonly active: boolean;
+}
+
+### .#AlertState
+export type AlertState = (typeof ALERT_STATES)[number];
+
+### .#Attributes
+export type Attributes = {
+    readonly [key: string]: unknown;
+};
+
+### .#BudgetView
+export interface BudgetView {
+    readonly id: string;
+    readonly service: string;
+    readonly objective: number;
+    readonly windowMs: number;
+    readonly unit: "ms" | "spans";
+    readonly bad: number;
+    readonly total: number;
+    readonly complete: boolean;
+    readonly good: number | null;
+    readonly spent: number | null;
+    readonly burn: {
+        readonly [window: string]: number | null;
+    };
+    readonly fastBurn: boolean;
+    readonly slowBurn: boolean;
+}
+
+### .#BudgetViewSchema
+export declare const BudgetViewSchema: z.ZodType<BudgetView>;
+
+### .#CHART_EVENTS_SINK_VERSION
 export declare const CHART_EVENTS_SINK_VERSION = "0.5.0";
 
-### dist/api.d.ts#COVERAGE_FLOORS_SINK_VERSION
+### .#COVERAGE_FLOORS_SINK_VERSION
 export declare const COVERAGE_FLOORS_SINK_VERSION = "0.6.0";
 
-### dist/api.d.ts#FIRST_SINK_VERSION
+### .#COVERAGE_KEY
+export declare const COVERAGE_KEY: RegExp;
+
+### .#ChartEventKind
+export interface ChartEventKind {
+    readonly kind: string;
+    readonly count: number;
+}
+
+### .#ChartEventView
+export interface ChartEventView {
+    readonly id: number | null;
+    readonly kind: string;
+    readonly timeMs: number;
+    readonly timeEndMs: number | null;
+    readonly text: string;
+    readonly tags: readonly string[];
+    readonly service: string | null;
+    readonly url: string | null;
+    readonly traceId: string | null;
+    readonly spanId: string | null;
+    readonly login: string | null;
+    readonly attributes: Attributes;
+    readonly createdMs: number;
+    readonly updatedMs: number;
+}
+
+### .#ChartEventViewSchema
+export declare const ChartEventViewSchema: z.ZodType<ChartEventView>;
+
+### .#CoverageCheckView
+export interface CoverageCheckView {
+    readonly atMs: number;
+    readonly sinceMs: number;
+    readonly readings: readonly CoverageFloorReadingView[];
+    readonly breaks: readonly CoverageFloorReadingView[];
+    readonly overruns: readonly SeriesOverrunView[];
+}
+
+### .#CoverageFloorReadingView
+export interface CoverageFloorReadingView {
+    readonly floor: CoverageFloorView;
+    readonly records: number;
+    readonly share: number | null;
+    readonly holds: boolean;
+}
+
+### .#CoverageFloorView
+export interface CoverageFloorView {
+    readonly service: string;
+    readonly signal: CoverageSignal;
+    readonly key: string;
+    readonly share: number;
+    readonly better?: "higher" | "lower" | undefined;
+}
+
+### .#CoverageRowView
+export interface CoverageRowView {
+    readonly service: string;
+    readonly signal: CoverageSignal;
+    readonly records: number;
+    readonly keys: {
+        readonly [key: string]: KeyCoverageView;
+    };
+}
+
+### .#CoverageRowViewSchema
+export declare const CoverageRowViewSchema: z.ZodType<CoverageRowView>;
+
+### .#CoverageSignal
+export type CoverageSignal = "spans" | "logs" | "metrics";
+
+### .#DEFAULT_SINK_URL
+export declare const DEFAULT_SINK_URL = "http://127.0.0.1:4328";
+
+### .#DEFAULT_TIMEOUT_MS
+export declare const DEFAULT_TIMEOUT_MS = 10000;
+
+### .#DISTINCT_KEY
+export declare const DISTINCT_KEY: RegExp;
+
+### .#EventView
+export interface EventView extends LogView {
+    readonly rank?: number | undefined;
+}
+
+### .#EventViewSchema
+export declare const EventViewSchema: z.ZodType<EventView>;
+
+### .#ExemplarSeriesView
+export interface ExemplarSeriesView {
+    readonly labels: {
+        readonly [name: string]: string;
+    };
+    readonly exemplars: readonly ExemplarView[];
+}
+
+### .#ExemplarView
+export interface ExemplarView {
+    readonly timeMs: number;
+    readonly value: number | null;
+    readonly traceId: string;
+    readonly spanId: string | null;
+    readonly attributes: {
+        readonly [key: string]: unknown;
+    };
+}
+
+### .#FIRST_SINK_VERSION
 export declare const FIRST_SINK_VERSION = "0.1.0";
 
-### dist/api.d.ts#SILENCES_SINK_VERSION
+### .#FlameNode
+export interface FlameNode {
+    readonly name: string;
+    readonly file: string;
+    readonly self: number;
+    readonly total: number;
+    readonly children: readonly FlameNode[];
+}
+
+### .#FlameNodeSchema
+export declare const FlameNodeSchema: z.ZodType<FlameNode>;
+
+### .#FlameSpanView
+export interface FlameSpanView extends SpanView {
+    readonly overlapMs: number;
+    readonly total: number | null;
+}
+
+### .#FlameSpanViewSchema
+export declare const FlameSpanViewSchema: z.ZodType<FlameSpanView>;
+
+### .#HIDDEN_SERVICE
+export declare const HIDDEN_SERVICE: RegExp;
+
+### .#HistogramView
+export interface HistogramView {
+    readonly count: number;
+    readonly explicitBounds: readonly number[];
+    readonly bucketCounts: readonly number[];
+}
+
+### .#JunctionEndView
+export interface JunctionEndView {
+    readonly traceId: string;
+    readonly spanId: string;
+}
+
+### .#JunctionView
+export interface JunctionView {
+    readonly from: JunctionEndView;
+    readonly to: JunctionEndView;
+    readonly shape: "junction" | "link";
+    readonly sides: "forward" | "back" | "both";
+    readonly state: "open" | "repeat" | "closed" | "missing" | "cut";
+}
+
+### .#JunctionViewSchema
+export declare const JunctionViewSchema: z.ZodType<JunctionView>;
+
+### .#KeyCoverageView
+export interface KeyCoverageView {
+    readonly count: number;
+    readonly share: number;
+}
+
+### .#LOG_PAGE_CURSOR
+export declare const LOG_PAGE_CURSOR: RegExp;
+
+### .#LinkSignal
+export type LinkSignal = "logs" | "metrics" | "traces" | "profiles";
+
+### .#LinkView
+export interface LinkView {
+    readonly from: LinkSignal;
+    readonly to: LinkSignal;
+    readonly key: string;
+    readonly precision: "exact" | "window";
+    readonly state: "live" | "missing";
+    readonly reason: string | null;
+}
+
+### .#LinkViewSchema
+export declare const LinkViewSchema: z.ZodType<LinkView>;
+
+### .#LogView
+export interface LogView {
+    readonly timeMs: number;
+    readonly service: string;
+    readonly severity: number | null;
+    readonly body: string | null;
+    readonly traceId: string | null;
+    readonly spanId: string | null;
+    readonly attributes: Attributes;
+    readonly eventName?: string | null | undefined;
+}
+
+### .#LogViewSchema
+export declare const LogViewSchema: z.ZodType<LogView>;
+
+### .#LogqlLogs
+export interface LogqlLogs {
+    readonly kind: "logs";
+    readonly records: readonly LogView[];
+}
+
+### .#LogqlSeries
+export interface LogqlSeries {
+    readonly kind: "series";
+    readonly stepMs: number;
+    readonly series: readonly SeriesView[];
+    readonly truncated: boolean;
+}
+
+### .#MAX_CHART_EVENT_NAMES
+export declare const MAX_CHART_EVENT_NAMES = 32;
+
+### .#MAX_CHART_EVENT_TAGS
+export declare const MAX_CHART_EVENT_TAGS = 16;
+
+### .#MAX_COVERAGE_KEYS
+export declare const MAX_COVERAGE_KEYS = 20;
+
+### .#MAX_COVERAGE_KEY_LENGTH
+export declare const MAX_COVERAGE_KEY_LENGTH = 200;
+
+### .#MAX_FLAME_TYPE
+export declare const MAX_FLAME_TYPE = 100;
+
+### .#MAX_FUNCTION_TEXT
+export declare const MAX_FUNCTION_TEXT = 1000;
+
+### .#MAX_LIMIT
+export declare const MAX_LIMIT = 1000;
+
+### .#MAX_LOGQL_POINTS
+export declare const MAX_LOGQL_POINTS = 1000;
+
+### .#MAX_LOGQL_QUERY
+export declare const MAX_LOGQL_QUERY = 4096;
+
+### .#MAX_NOTE_TAG
+export declare const MAX_NOTE_TAG = 100;
+
+### .#MAX_NOTE_TAGS
+export declare const MAX_NOTE_TAGS = 16;
+
+### .#MAX_NOTE_TEXT
+export declare const MAX_NOTE_TEXT = 4000;
+
+### .#MAX_PROMQL_POINTS
+export declare const MAX_PROMQL_POINTS = 1000;
+
+### .#MAX_PROMQL_QUERY
+export declare const MAX_PROMQL_QUERY = 4096;
+
+### .#MAX_RETIRE_REASON
+export declare const MAX_RETIRE_REASON = 1000;
+
+### .#MAX_RETIRE_SERVICE
+export declare const MAX_RETIRE_SERVICE = 255;
+
+### .#MAX_SERVICE_GRAPH_MS
+export declare const MAX_SERVICE_GRAPH_MS: number;
+
+### .#MAX_SILENCE_ID
+export declare const MAX_SILENCE_ID = 200;
+
+### .#MAX_SILENCE_MATCHERS
+export declare const MAX_SILENCE_MATCHERS = 32;
+
+### .#MAX_SILENCE_MS
+export declare const MAX_SILENCE_MS: number;
+
+### .#MAX_SILENCE_TEXT
+export declare const MAX_SILENCE_TEXT = 1000;
+
+### .#MAX_TEXT
+export declare const MAX_TEXT = 200;
+
+### .#MAX_TIMEOUT_MS
+export declare const MAX_TIMEOUT_MS = 120000;
+
+### .#MAX_TRACEQL_HIDDEN
+export declare const MAX_TRACEQL_HIDDEN = 100;
+
+### .#MAX_TRACEQL_QUERY
+export declare const MAX_TRACEQL_QUERY = 4096;
+
+### .#MAX_TRACEQL_SPANS
+export declare const MAX_TRACEQL_SPANS = 100;
+
+### .#MetricReading
+export interface MetricReading {
+    readonly series: string;
+    readonly at: string;
+    readonly value: number;
+}
+
+### .#MetricReadingSchema
+export declare const MetricReadingSchema: z.ZodType<MetricReading>;
+
+### .#MetricSeriesView
+export interface MetricSeriesView {
+    readonly service: string;
+    readonly metric: string;
+    readonly series: number;
+    readonly points: number;
+}
+
+### .#MetricSeriesViewSchema
+export declare const MetricSeriesViewSchema: z.ZodType<MetricSeriesView>;
+
+### .#NAME_PATTERN
+export declare const NAME_PATTERN: RegExp;
+
+### .#NAME_SIGNALS
+export declare const NAME_SIGNALS: readonly ["metrics", "spans", "events"];
+
+### .#NOTE_KIND
+export declare const NOTE_KIND = "note";
+
+### .#NameSignal
+export type NameSignal = (typeof NAME_SIGNALS)[number];
+
+### .#NameView
+export interface NameView {
+    readonly name: string;
+    readonly count: number;
+    readonly lastMs: number;
+    readonly services: readonly string[];
+}
+
+### .#NameViewSchema
+export declare const NameViewSchema: z.ZodType<NameView>;
+
+### .#PointView
+export interface PointView {
+    readonly timeMs: number;
+    readonly service: string;
+    readonly metric: string;
+    readonly attributes: Attributes;
+    readonly value: number | null;
+    readonly histogram: HistogramView | null;
+    readonly resource?: Attributes | null | undefined;
+}
+
+### .#PointViewSchema
+export declare const PointViewSchema: z.ZodType<PointView>;
+
+### .#ProfileView
+export interface ProfileView {
+    readonly profileId: string | null;
+    readonly service: string;
+    readonly timeMs: number;
+    readonly durationMs: number;
+    readonly sampleType: string;
+    readonly sampleUnit: string;
+    readonly period: number | null;
+    readonly stacks: number;
+    readonly count: number;
+    readonly total: number;
+}
+
+### .#ProfileViewSchema
+export declare const ProfileViewSchema: z.ZodType<ProfileView>;
+
+### .#RatchetState
+export type RatchetState = "gain" | "hold" | "loss" | "too-few";
+
+### .#RatchetStepView
+export interface RatchetStepView {
+    readonly at: number;
+    readonly level: number;
+    readonly band: number;
+}
+
+### .#RatchetView
+export interface RatchetView {
+    readonly n: number;
+    readonly state: RatchetState;
+    readonly value: number;
+    readonly level: number | null;
+    readonly noise: number | null;
+    readonly band: number | null;
+    readonly limit: number | null;
+    readonly steps: readonly RatchetStepView[];
+}
+
+### .#RatchetViewSchema
+export declare const RatchetViewSchema: z.ZodType<RatchetView>;
+
+### .#RetentionRule
+export interface RetentionRule {
+    readonly maxAgeMs: number;
+    readonly maxBytes: number;
+}
+
+### .#RetiredServiceView
+export interface RetiredServiceView {
+    readonly service: string;
+    readonly atMs: number;
+    readonly reason: string;
+}
+
+### .#RetiredServiceViewSchema
+export declare const RetiredServiceViewSchema: z.ZodType<RetiredServiceView>;
+
+### .#SILENCES_SINK_VERSION
 export declare const SILENCES_SINK_VERSION = "0.6.0";
 
-### dist/api.d.ts#SINK_NOTES_PATH
+### .#SINK_ADD_NOTE_EFFECTS
+export declare const SINK_ADD_NOTE_EFFECTS: Effects;
+
+### .#SINK_ADD_SILENCE_EFFECTS
+export declare const SINK_ADD_SILENCE_EFFECTS: Effects;
+
+### .#SINK_EFFECTS
+export declare const SINK_EFFECTS: Effects;
+
+### .#SINK_END_SILENCE_EFFECTS
+export declare const SINK_END_SILENCE_EFFECTS: Effects;
+
+### .#SINK_HOSTS
+export declare const SINK_HOSTS: readonly string[];
+
+### .#SINK_INSTRUMENTATION
+export declare const SINK_INSTRUMENTATION = "@procedures/sink";
+
+### .#SINK_NOTES_PATH
 export declare const SINK_NOTES_PATH = "/api/annotations";
 
-### dist/api.d.ts#SINK_PARAMS
+### .#SINK_NOTE_EFFECTS
+export declare const SINK_NOTE_EFFECTS: Effects;
+
+### .#SINK_NOTE_WRITES
+export declare const SINK_NOTE_WRITES: {
+    readonly [W in SinkNoteWrite]: {
+        readonly method: SinkMethod;
+        readonly template: string;
+    };
+};
+
+### .#SINK_NOTE_WRITE_NAMES
+export declare const SINK_NOTE_WRITE_NAMES: readonly SinkNoteWrite[];
+
+### .#SINK_PARAMS
 export declare const SINK_PARAMS: {
     readonly [route in SinkRoute]: readonly string[];
 };
 
-### dist/api.d.ts#SINK_ROUTES
+### .#SINK_REQUEST_DURATION
+export declare const SINK_REQUEST_DURATION = "http.client.request.duration";
+
+### .#SINK_REQUEST_FAILED
+export declare const SINK_REQUEST_FAILED = "A request to the sink failed";
+
+### .#SINK_RETIRE_EFFECTS
+export declare const SINK_RETIRE_EFFECTS: Effects;
+
+### .#SINK_ROUTES
 export declare const SINK_ROUTES: {
     readonly slowest: "/api/slowest";
     readonly errors: "/api/errors";
@@ -511,24 +1080,187 @@ export declare const SINK_ROUTES: {
     readonly retiredServices: "/api/trace-shape/retired";
 };
 
-### dist/api.d.ts#SINK_ROUTE_NAMES
+### .#SINK_ROUTE_NAMES
 export declare const SINK_ROUTE_NAMES: readonly SinkRoute[];
 
-### dist/api.d.ts#SINK_ROUTE_SINCE
+### .#SINK_ROUTE_SINCE
 export declare const SINK_ROUTE_SINCE: {
     readonly [path in SinkPath]: string;
 };
 
-### dist/api.d.ts#SINK_SILENCES_PATH
+### .#SINK_SILENCES_PATH
 export declare const SINK_SILENCES_PATH = "/api/alerts/silences";
 
-### dist/api.d.ts#SINK_TOO_OLD
+### .#SINK_SILENCE_WRITES
+export declare const SINK_SILENCE_WRITES: {
+    readonly [W in SinkSilenceWrite]: {
+        readonly method: SinkMethod;
+        readonly template: string;
+    };
+};
+
+### .#SINK_SILENCE_WRITE_NAMES
+export declare const SINK_SILENCE_WRITE_NAMES: readonly SinkSilenceWrite[];
+
+### .#SINK_TOO_OLD
 export declare const SINK_TOO_OLD = "SINK_TOO_OLD";
 
-### dist/api.d.ts#SINK_UPGRADE_STEPS
+### .#SINK_UPGRADE_STEPS
 export declare const SINK_UPGRADE_STEPS: readonly string[];
 
-### dist/api.d.ts#SinkAnswerError
+### .#SPAN_ID_INPUT
+export declare const SPAN_ID_INPUT: RegExp;
+
+### .#SampleView
+export interface SampleView {
+    readonly timeMs: number;
+    readonly value: number;
+}
+
+### .#SampleViewSchema
+export declare const SampleViewSchema: z.ZodType<SampleView>;
+
+### .#SeriesBudgetView
+export interface SeriesBudgetView {
+    readonly metric?: string | undefined;
+    readonly service?: string | undefined;
+    readonly series: number;
+}
+
+### .#SeriesOverrunView
+export interface SeriesOverrunView extends MetricSeriesView {
+    readonly budget: SeriesBudgetView;
+}
+
+### .#SeriesView
+export interface SeriesView {
+    readonly labels: {
+        readonly [name: string]: string;
+    };
+    readonly points: readonly SampleView[];
+}
+
+### .#SeriesViewSchema
+export declare const SeriesViewSchema: z.ZodType<SeriesView>;
+
+### .#ServiceGraphEdgeView
+export interface ServiceGraphEdgeView {
+    readonly client: string;
+    readonly server: string;
+    readonly calls: number;
+    readonly ratePerS: number;
+    readonly errors: number;
+    readonly errorShare: number;
+    readonly p50Ms: number;
+    readonly p95Ms: number;
+    readonly sampled: number;
+}
+
+### .#ServiceGraphEdgeViewSchema
+export declare const ServiceGraphEdgeViewSchema: z.ZodType<ServiceGraphEdgeView>;
+
+### .#ServiceGraphNodeView
+export interface ServiceGraphNodeView {
+    readonly service: string;
+    readonly spans: number;
+    readonly errors: number;
+}
+
+### .#ServiceGraphNodeViewSchema
+export declare const ServiceGraphNodeViewSchema: z.ZodType<ServiceGraphNodeView>;
+
+### .#ServiceView
+export interface ServiceView {
+    readonly service: string;
+    readonly spans: number;
+    readonly failed: number;
+    readonly errorRate: number;
+    readonly slowestMs: number;
+    readonly lastMs?: number | undefined;
+    readonly newestMs?: number | undefined;
+}
+
+### .#ServiceViewSchema
+export declare const ServiceViewSchema: z.ZodType<ServiceView>;
+
+### .#ShapeCountView
+export interface ShapeCountView {
+    readonly count: number;
+    readonly share: number;
+}
+
+### .#ShapeCountViewSchema
+export declare const ShapeCountViewSchema: z.ZodType<ShapeCountView>;
+
+### .#ShapeVerdictView
+export interface ShapeVerdictView {
+    readonly service: string;
+    readonly measure: string;
+    readonly unit: string;
+    readonly better: "higher" | "lower";
+    readonly at: string;
+    readonly silentRuns?: number | undefined;
+    readonly longestGap?: number | undefined;
+    readonly quiet?: boolean | undefined;
+    readonly ratchet: RatchetView;
+}
+
+### .#ShapeVerdictViewSchema
+export declare const ShapeVerdictViewSchema: z.ZodType<ShapeVerdictView>;
+
+### .#Signal
+export type Signal = "spans" | "logs" | "points";
+
+### .#SignalSize
+export interface SignalSize {
+    readonly rows: number;
+    readonly bytes: number;
+}
+
+### .#SinkAddNoteInput
+export interface SinkAddNoteInput {
+    readonly baseUrl?: string | undefined;
+    readonly timeMs: number;
+    readonly timeEndMs?: number | null | undefined;
+    readonly text: string;
+    readonly tags?: readonly string[] | undefined;
+    readonly timeoutMs: number;
+}
+
+### .#SinkAddNoteInputSchema
+export declare const SinkAddNoteInputSchema: z.ZodType<SinkAddNoteInput, Given<SinkAddNoteInput>>;
+
+### .#SinkAddSilenceInput
+export interface SinkAddSilenceInput {
+    readonly baseUrl?: string | undefined;
+    readonly matchers: readonly AlertLabelMatcherView[];
+    readonly startsMs?: number | undefined;
+    readonly endsMs: number;
+    readonly comment?: string | undefined;
+    readonly timeoutMs: number;
+}
+
+### .#SinkAddSilenceInputSchema
+export declare const SinkAddSilenceInputSchema: z.ZodType<SinkAddSilenceInput, Given<SinkAddSilenceInput>>;
+
+### .#SinkAlertsInput
+export type SinkAlertsInput = SinkPlainInput;
+
+### .#SinkAlertsInputSchema
+export declare const SinkAlertsInputSchema: z.ZodType<SinkAlertsInput, Given<SinkAlertsInput>>;
+
+### .#SinkAlertsOutput
+export interface SinkAlertsOutput {
+    readonly rules: readonly AlertRuleStateView[];
+    readonly silences: readonly AlertSilenceView[];
+    readonly contactPoints: readonly AlertContactPointView[];
+    readonly policy: AlertPolicyView | null;
+}
+
+### .#SinkAlertsOutputSchema
+export declare const SinkAlertsOutputSchema: z.ZodType<SinkAlertsOutput>;
+
+### .#SinkAnswerError
 export declare class SinkAnswerError extends Error {
     readonly name = "SinkAnswerError";
     readonly status: number;
@@ -536,7 +1268,7 @@ export declare class SinkAnswerError extends Error {
     constructor(message: string, status: number, route?: SinkRoute | undefined);
 }
 
-### dist/api.d.ts#SinkAnswers
+### .#SinkAnswers
 export interface SinkAnswers {
     readonly slowest: SinkSlowestOutput;
     readonly errors: SinkErrorsOutput;
@@ -572,20 +1304,490 @@ export interface SinkAnswers {
     readonly retiredServices: SinkRetiredServicesOutput;
 }
 
-### dist/api.d.ts#SinkInputError
+### .#SinkCallOptions
+export interface SinkCallOptions {
+    readonly baseUrl?: string | undefined;
+    readonly timeoutMs: number;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### .#SinkCardinalityInput
+export type SinkCardinalityInput = SinkWindowInput;
+
+### .#SinkCardinalityInputSchema
+export declare const SinkCardinalityInputSchema: z.ZodType<SinkCardinalityInput, Given<SinkCardinalityInput>>;
+
+### .#SinkCardinalityOutput
+export interface SinkCardinalityOutput {
+    readonly metrics: readonly MetricSeriesView[];
+}
+
+### .#SinkCardinalityOutputSchema
+export declare const SinkCardinalityOutputSchema: z.ZodType<SinkCardinalityOutput>;
+
+### .#SinkChangeNoteInput
+export interface SinkChangeNoteInput {
+    readonly baseUrl?: string | undefined;
+    readonly id: number;
+    readonly timeMs?: number | undefined;
+    readonly timeEndMs?: number | null | undefined;
+    readonly text?: string | undefined;
+    readonly tags?: readonly string[] | undefined;
+    readonly timeoutMs: number;
+}
+
+### .#SinkChangeNoteInputSchema
+export declare const SinkChangeNoteInputSchema: z.ZodType<SinkChangeNoteInput, Given<SinkChangeNoteInput>>;
+
+### .#SinkChartEventsInput
+export interface SinkChartEventsInput extends SinkWindowInput {
+    readonly names?: readonly string[] | undefined;
+    readonly notes?: boolean | undefined;
+    readonly tags?: readonly string[] | undefined;
+    readonly matchAny?: boolean | undefined;
+}
+
+### .#SinkChartEventsInputSchema
+export declare const SinkChartEventsInputSchema: z.ZodType<SinkChartEventsInput, Given<SinkChartEventsInput>>;
+
+### .#SinkChartEventsOutput
+export interface SinkChartEventsOutput {
+    readonly annotations: readonly ChartEventView[];
+    readonly kinds: readonly ChartEventKind[];
+    readonly truncated: boolean;
+}
+
+### .#SinkChartEventsOutputSchema
+export declare const SinkChartEventsOutputSchema: z.ZodType<SinkChartEventsOutput>;
+
+### .#SinkContext
+export interface SinkContext {
+    readonly fetch: SinkFetch;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### .#SinkCoverageFloorsInput
+export type SinkCoverageFloorsInput = SinkPlainInput;
+
+### .#SinkCoverageFloorsInputSchema
+export declare const SinkCoverageFloorsInputSchema: z.ZodType<SinkCoverageFloorsInput, Given<SinkCoverageFloorsInput>>;
+
+### .#SinkCoverageFloorsOutput
+export interface SinkCoverageFloorsOutput {
+    readonly floors: readonly CoverageFloorView[];
+    readonly budgets?: readonly SeriesBudgetView[] | undefined;
+    readonly windowMs?: number | undefined;
+    readonly last: CoverageCheckView | null;
+}
+
+### .#SinkCoverageFloorsOutputSchema
+export declare const SinkCoverageFloorsOutputSchema: z.ZodType<SinkCoverageFloorsOutput>;
+
+### .#SinkCoverageInput
+export interface SinkCoverageInput extends SinkWindowInput {
+    readonly keys?: readonly string[] | undefined;
+}
+
+### .#SinkCoverageInputSchema
+export declare const SinkCoverageInputSchema: z.ZodType<SinkCoverageInput, Given<SinkCoverageInput>>;
+
+### .#SinkCoverageOutput
+export interface SinkCoverageOutput {
+    readonly coverage: readonly CoverageRowView[];
+}
+
+### .#SinkCoverageOutputSchema
+export declare const SinkCoverageOutputSchema: z.ZodType<SinkCoverageOutput>;
+
+### .#SinkDeleteNoteInput
+export interface SinkDeleteNoteInput {
+    readonly baseUrl?: string | undefined;
+    readonly id: number;
+    readonly timeoutMs: number;
+}
+
+### .#SinkDeleteNoteInputSchema
+export declare const SinkDeleteNoteInputSchema: z.ZodType<SinkDeleteNoteInput, Given<SinkDeleteNoteInput>>;
+
+### .#SinkEndSilenceInput
+export interface SinkEndSilenceInput {
+    readonly baseUrl?: string | undefined;
+    readonly id: string;
+    readonly timeoutMs: number;
+}
+
+### .#SinkEndSilenceInputSchema
+export declare const SinkEndSilenceInputSchema: z.ZodType<SinkEndSilenceInput, Given<SinkEndSilenceInput>>;
+
+### .#SinkEndSilenceOutput
+export interface SinkEndSilenceOutput {
+    readonly id: string;
+}
+
+### .#SinkEndSilenceOutputSchema
+export declare const SinkEndSilenceOutputSchema: z.ZodType<SinkEndSilenceOutput>;
+
+### .#SinkErrorAttributes
+export type SinkErrorAttributes = Readonly<Record<string, string | number | boolean>>;
+
+### .#SinkErrorsInput
+export type SinkErrorsInput = SinkWindowInput;
+
+### .#SinkErrorsInputSchema
+export declare const SinkErrorsInputSchema: z.ZodType<SinkErrorsInput, Given<SinkErrorsInput>>;
+
+### .#SinkErrorsOutput
+export interface SinkErrorsOutput {
+    readonly spans: readonly SpanView[];
+    readonly logs: readonly LogView[];
+}
+
+### .#SinkErrorsOutputSchema
+export declare const SinkErrorsOutputSchema: z.ZodType<SinkErrorsOutput>;
+
+### .#SinkEventsInput
+export interface SinkEventsInput extends SinkWindowInput {
+    readonly name: string;
+    readonly distinct?: string | undefined;
+    readonly order?: string | undefined;
+}
+
+### .#SinkEventsInputSchema
+export declare const SinkEventsInputSchema: z.ZodType<SinkEventsInput, Given<SinkEventsInput>>;
+
+### .#SinkEventsOutput
+export interface SinkEventsOutput {
+    readonly events: readonly EventView[];
+}
+
+### .#SinkEventsOutputSchema
+export declare const SinkEventsOutputSchema: z.ZodType<SinkEventsOutput>;
+
+### .#SinkExchange
+export interface SinkExchange {
+    readonly method: SinkMethod;
+    readonly url: string;
+    readonly template: string;
+    readonly headers: Readonly<Record<string, string>>;
+}
+
+### .#SinkExemplarsInput
+export type SinkExemplarsInput = SinkPromqlInput;
+
+### .#SinkExemplarsInputSchema
+export declare const SinkExemplarsInputSchema: z.ZodType<SinkExemplarsInput, Given<SinkExemplarsInput>>;
+
+### .#SinkExemplarsOutput
+export interface SinkExemplarsOutput {
+    readonly kind: "exemplars";
+    readonly series: readonly ExemplarSeriesView[];
+    readonly truncated: boolean;
+}
+
+### .#SinkExemplarsOutputSchema
+export declare const SinkExemplarsOutputSchema: z.ZodType<SinkExemplarsOutput>;
+
+### .#SinkFetch
+export type SinkFetch = (url: string, init: {
+    readonly headers: Readonly<Record<string, string>>;
+    readonly signal: AbortSignal;
+}) => Promise<{
+    readonly status: number;
+    text(): Promise<string>;
+}>;
+
+### .#SinkFlameInput
+export interface SinkFlameInput extends SinkWindowInput {
+    readonly type?: string | undefined;
+    readonly unit?: string | undefined;
+}
+
+### .#SinkFlameInputSchema
+export declare const SinkFlameInputSchema: z.ZodType<SinkFlameInput, Given<SinkFlameInput>>;
+
+### .#SinkFlameOutput
+export interface SinkFlameOutput {
+    readonly sampleType: string;
+    readonly sampleUnit: string;
+    readonly profiles: number;
+    readonly root: FlameNode;
+}
+
+### .#SinkFlameOutputSchema
+export declare const SinkFlameOutputSchema: z.ZodType<SinkFlameOutput>;
+
+### .#SinkFlameSpansInput
+export interface SinkFlameSpansInput extends SinkFlameInput {
+    readonly name: string;
+    readonly file?: string | undefined;
+    readonly trace?: string | undefined;
+    readonly span?: string | undefined;
+}
+
+### .#SinkFlameSpansInputSchema
+export declare const SinkFlameSpansInputSchema: z.ZodType<SinkFlameSpansInput, Given<SinkFlameSpansInput>>;
+
+### .#SinkFlameSpansOutput
+export interface SinkFlameSpansOutput {
+    readonly name: string;
+    readonly file: string | null;
+    readonly profiles: number;
+    readonly read: number;
+    readonly precision: "exact" | "window";
+    readonly linked: number;
+    readonly windowMs: number;
+    readonly spans: readonly FlameSpanView[];
+}
+
+### .#SinkFlameSpansOutputSchema
+export declare const SinkFlameSpansOutputSchema: z.ZodType<SinkFlameSpansOutput>;
+
+### .#SinkInputError
 export declare class SinkInputError extends Error {
     readonly name = "SinkInputError";
     readonly problems: readonly string[];
     constructor(problems: readonly string[]);
 }
 
-### dist/api.d.ts#SinkPath
+### .#SinkLinksInput
+export type SinkLinksInput = SinkPlainInput;
+
+### .#SinkLinksInputSchema
+export declare const SinkLinksInputSchema: z.ZodType<SinkLinksInput, Given<SinkLinksInput>>;
+
+### .#SinkLinksOutput
+export interface SinkLinksOutput {
+    readonly links: readonly LinkView[];
+}
+
+### .#SinkLinksOutputSchema
+export declare const SinkLinksOutputSchema: z.ZodType<SinkLinksOutput>;
+
+### .#SinkLogqlInput
+export interface SinkLogqlInput extends SinkWindowInput {
+    readonly query: string;
+    readonly step?: number | undefined;
+}
+
+### .#SinkLogqlInputSchema
+export declare const SinkLogqlInputSchema: z.ZodType<SinkLogqlInput, Given<SinkLogqlInput>>;
+
+### .#SinkLogqlOutput
+export type SinkLogqlOutput = LogqlLogs | LogqlSeries;
+
+### .#SinkLogqlOutputSchema
+export declare const SinkLogqlOutputSchema: z.ZodType<SinkLogqlOutput>;
+
+### .#SinkLogsInput
+export interface SinkLogsInput extends SinkWindowInput {
+    readonly severity?: number | undefined;
+    readonly text?: string | undefined;
+}
+
+### .#SinkLogsInputSchema
+export declare const SinkLogsInputSchema: z.ZodType<SinkLogsInput, Given<SinkLogsInput>>;
+
+### .#SinkLogsOutput
+export interface SinkLogsOutput {
+    readonly logs: readonly LogView[];
+}
+
+### .#SinkLogsOutputSchema
+export declare const SinkLogsOutputSchema: z.ZodType<SinkLogsOutput>;
+
+### .#SinkLogsPageInput
+export interface SinkLogsPageInput extends SinkLogsInput, SinkPageInput {
+}
+
+### .#SinkLogsPageInputSchema
+export declare const SinkLogsPageInputSchema: z.ZodType<SinkLogsPageInput, Given<SinkLogsPageInput>>;
+
+### .#SinkLogsPageOutput
+export interface SinkLogsPageOutput extends SinkLogsOutput, SinkPageOutput {
+}
+
+### .#SinkLogsPageOutputSchema
+export declare const SinkLogsPageOutputSchema: z.ZodType<SinkLogsPageOutput>;
+
+### .#SinkMethod
+export type SinkMethod = "GET" | "POST" | "PATCH" | "DELETE";
+
+### .#SinkMetricsInput
+export type SinkMetricsInput = SinkPlainInput;
+
+### .#SinkMetricsInputSchema
+export declare const SinkMetricsInputSchema: z.ZodType<SinkMetricsInput, Given<SinkMetricsInput>>;
+
+### .#SinkMetricsOutput
+export interface SinkMetricsOutput {
+    readonly readings: readonly MetricReading[];
+}
+
+### .#SinkMetricsOutputSchema
+export declare const SinkMetricsOutputSchema: z.ZodType<SinkMetricsOutput>;
+
+### .#SinkNamesInput
+export interface SinkNamesInput extends SinkWindowInput {
+    readonly of: NameSignal;
+}
+
+### .#SinkNamesInputSchema
+export declare const SinkNamesInputSchema: z.ZodType<SinkNamesInput, Given<SinkNamesInput>>;
+
+### .#SinkNamesOutput
+export interface SinkNamesOutput {
+    readonly names: readonly NameView[];
+}
+
+### .#SinkNamesOutputSchema
+export declare const SinkNamesOutputSchema: z.ZodType<SinkNamesOutput>;
+
+### .#SinkNoteCode
+export type SinkNoteCode = "SINK_NOTE_INVALID" | "SINK_NOTE_REFUSED" | "SINK_NOTE_NOT_FOUND" | "SINK_NOTES_FULL" | "SINK_NOTE_FAILED" | typeof SINK_TOO_OLD;
+
+### .#SinkNoteCommand
+export type SinkNoteCommand = {
+    [W in SinkNoteWrite]: {
+        readonly write: W;
+        readonly input: SinkNoteInputs[W];
+    };
+}[SinkNoteWrite];
+
+### .#SinkNoteContext
+export interface SinkNoteContext {
+    readonly fetch: SinkWriteFetch;
+    readonly signal?: AbortSignal | undefined;
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+}
+
+### .#SinkNoteError
+export declare class SinkNoteError extends SinkAnswerError {
+    readonly code: SinkNoteCode;
+    readonly write: SinkNoteWrite;
+    readonly method: SinkMethod;
+    readonly template: string;
+    readonly problems: readonly string[];
+    readonly retryable: boolean;
+    constructor(write: SinkNoteWrite, code: SinkNoteCode, status: number, message: string, problems?: readonly string[]);
+}
+
+### .#SinkNoteHeaders
+export type SinkNoteHeaders = (write: SinkNoteWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
+
+### .#SinkNoteInputs
+export interface SinkNoteInputs {
+    readonly addNote: Omit<SinkAddNoteInput, "baseUrl" | "timeoutMs">;
+    readonly changeNote: Omit<SinkChangeNoteInput, "baseUrl" | "timeoutMs">;
+    readonly deleteNote: Omit<SinkDeleteNoteInput, "baseUrl" | "timeoutMs">;
+}
+
+### .#SinkNoteOutput
+export interface SinkNoteOutput {
+    readonly id: number;
+}
+
+### .#SinkNoteOutputSchema
+export declare const SinkNoteOutputSchema: z.ZodType<SinkNoteOutput>;
+
+### .#SinkNoteRequest
+export interface SinkNoteRequest {
+    readonly method: SinkMethod;
+    readonly url: string;
+    readonly template: string;
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body?: string | undefined;
+}
+
+### .#SinkNoteTooOldError
+export declare class SinkNoteTooOldError extends SinkNoteError {
+    readonly code: typeof SINK_TOO_OLD;
+    readonly retryable: false;
+    readonly needs: string;
+    readonly steps: readonly string[];
+    constructor(write: SinkNoteWrite);
+}
+
+### .#SinkNoteWrite
+export type SinkNoteWrite = "addNote" | "changeNote" | "deleteNote";
+
+### .#SinkPageInput
+export interface SinkPageInput {
+    readonly cursor?: string | undefined;
+}
+
+### .#SinkPageOutput
+export interface SinkPageOutput {
+    readonly total: number;
+    readonly next: string | null;
+}
+
+### .#SinkPath
 export type SinkPath = (typeof SINK_ROUTES)[SinkRoute] | "/api/health" | typeof SINK_NOTES_PATH | typeof SINK_SILENCES_PATH;
 
-### dist/api.d.ts#SinkPlainRoute
+### .#SinkPlainInput
+export interface SinkPlainInput {
+    readonly baseUrl?: string | undefined;
+    readonly timeoutMs: number;
+}
+
+### .#SinkPlainRoute
 export type SinkPlainRoute = "stats" | "metrics" | "slo" | "alerts" | "links" | "traceShapeRatchet" | "coverageFloors" | "retiredServices";
 
-### dist/api.d.ts#SinkQuery
+### .#SinkPointsInput
+export interface SinkPointsInput extends SinkWindowInput {
+    readonly name: string;
+}
+
+### .#SinkPointsInputSchema
+export declare const SinkPointsInputSchema: z.ZodType<SinkPointsInput, Given<SinkPointsInput>>;
+
+### .#SinkPointsOutput
+export interface SinkPointsOutput {
+    readonly points: readonly PointView[];
+}
+
+### .#SinkPointsOutputSchema
+export declare const SinkPointsOutputSchema: z.ZodType<SinkPointsOutput>;
+
+### .#SinkProceduresOptions
+export interface SinkProceduresOptions {
+    readonly fetch?: SinkFetch | undefined;
+    readonly writeFetch?: SinkWriteFetch | undefined;
+    readonly noteHeaders?: SinkNoteHeaders | undefined;
+    readonly silenceHeaders?: SinkSilenceHeaders | undefined;
+}
+
+### .#SinkProfilesInput
+export type SinkProfilesInput = SinkWindowInput;
+
+### .#SinkProfilesInputSchema
+export declare const SinkProfilesInputSchema: z.ZodType<SinkProfilesInput, Given<SinkProfilesInput>>;
+
+### .#SinkProfilesOutput
+export interface SinkProfilesOutput {
+    readonly profiles: readonly ProfileView[];
+}
+
+### .#SinkProfilesOutputSchema
+export declare const SinkProfilesOutputSchema: z.ZodType<SinkProfilesOutput>;
+
+### .#SinkPromqlInput
+export interface SinkPromqlInput extends SinkWindowInput {
+    readonly query: string;
+    readonly step?: number | undefined;
+    readonly time?: number | undefined;
+}
+
+### .#SinkPromqlInputSchema
+export declare const SinkPromqlInputSchema: z.ZodType<SinkPromqlInput, Given<SinkPromqlInput>>;
+
+### .#SinkPromqlOutput
+export type SinkPromqlOutput = LogqlSeries;
+
+### .#SinkPromqlOutputSchema
+export declare const SinkPromqlOutputSchema: z.ZodType<SinkPromqlOutput>;
+
+### .#SinkQuery
 export type SinkQuery = {
     readonly route: "slowest" | "errors" | "services" | "profiles" | "serviceGraph" | "cardinality" | "traceShape";
     readonly window?: SinkWindow | undefined;
@@ -680,7 +1882,7 @@ export type SinkQuery = {
     readonly route: SinkPlainRoute;
 };
 
-### dist/api.d.ts#SinkQueryError
+### .#SinkQueryError
 export declare class SinkQueryError extends Error {
     readonly name = "SinkQueryError";
     readonly problems: readonly string[];
@@ -689,7 +1891,7 @@ export declare class SinkQueryError extends Error {
     constructor(path: string, problems: readonly string[], position?: number | undefined, route?: SinkRoute | undefined);
 }
 
-### dist/api.d.ts#SinkRequest
+### .#SinkRequest
 export interface SinkRequest {
     readonly url: string;
     readonly headers: {
@@ -697,388 +1899,10 @@ export interface SinkRequest {
     };
 }
 
-### dist/api.d.ts#SinkRoute
-export type SinkRoute = keyof typeof SINK_ROUTES;
-
-### dist/api.d.ts#SinkTooOldError
-export declare class SinkTooOldError extends SinkAnswerError {
-    readonly code: typeof SINK_TOO_OLD;
-    readonly retryable: false;
-    readonly route: SinkRoute;
-    readonly path: SinkPath;
-    readonly needs: string;
-    readonly steps: readonly string[];
-    constructor(route: SinkRoute);
-}
-
-### dist/api.d.ts#SinkWindow
-export interface SinkWindow {
-    readonly since?: number | undefined;
-    readonly until?: number | undefined;
-    readonly limit?: number | undefined;
-    readonly service?: string | undefined;
-}
-
-### dist/api.d.ts#chartEventProblems
-export declare function chartEventProblems(names: readonly string[] | undefined, tags: readonly string[] | undefined): string[];
-
-### dist/api.d.ts#isSinkTooOld
-export declare function isSinkTooOld(error: unknown): boolean;
-
-### dist/api.d.ts#readSinkAnswer
-export declare function readSinkAnswer<R extends SinkRoute>(route: R, status: number, text: string): SinkAnswers[R];
-
-### dist/api.d.ts#sinkRequest
-export declare function sinkRequest(query: SinkQuery, baseUrl?: string): SinkRequest;
-
-### dist/api.d.ts#tagProblems
-export declare function tagProblems(tags: readonly string[] | undefined): string[];
-
-### dist/api.d.ts#windowProblems
-export declare function windowProblems(window: SinkWindow): string[];
-
-### dist/call.d.ts#SINK_HOSTS
-export declare const SINK_HOSTS: readonly string[];
-
-### dist/call.d.ts#SINK_INSTRUMENTATION
-export declare const SINK_INSTRUMENTATION = "@procedures/sink";
-
-### dist/call.d.ts#SINK_REQUEST_DURATION
-export declare const SINK_REQUEST_DURATION = "http.client.request.duration";
-
-### dist/call.d.ts#SINK_REQUEST_FAILED
-export declare const SINK_REQUEST_FAILED = "A request to the sink failed";
-
-### dist/call.d.ts#SinkCallOptions
-export interface SinkCallOptions {
-    readonly baseUrl?: string | undefined;
-    readonly timeoutMs: number;
-    readonly signal?: AbortSignal | undefined;
-}
-
-### dist/call.d.ts#SinkContext
-export interface SinkContext {
-    readonly fetch: SinkFetch;
-    readonly signal?: AbortSignal | undefined;
-}
-
-### dist/call.d.ts#SinkExchange
-export interface SinkExchange {
-    readonly method: SinkMethod;
-    readonly url: string;
-    readonly template: string;
-    readonly headers: Readonly<Record<string, string>>;
-}
-
-### dist/call.d.ts#SinkFetch
-export type SinkFetch = (url: string, init: {
-    readonly headers: Readonly<Record<string, string>>;
-    readonly signal: AbortSignal;
-}) => Promise<{
-    readonly status: number;
-    text(): Promise<string>;
-}>;
-
-### dist/call.d.ts#SinkMethod
-export type SinkMethod = "GET" | "POST" | "PATCH" | "DELETE";
-
-### dist/call.d.ts#SinkWriteFetch
-export type SinkWriteFetch = (url: string, init: {
-    readonly headers: Readonly<Record<string, string>>;
-    readonly signal: AbortSignal;
-    readonly method: SinkMethod;
-    readonly body?: string | undefined;
-}) => Promise<{
-    readonly status: number;
-    text(): Promise<string>;
-}>;
-
-### dist/call.d.ts#defaultSinkFetch
-export declare function defaultSinkFetch(): SinkFetch;
-
-### dist/call.d.ts#defaultSinkWriteFetch
-export declare function defaultSinkWriteFetch(hosts?: readonly string[]): SinkWriteFetch;
-
-### dist/call.d.ts#querySink
-export declare function querySink<R extends SinkRoute>(fetch: SinkFetch, query: SinkQuery & {
-    readonly route: R;
-}, options: SinkCallOptions): Promise<SinkAnswers[R]>;
-
-### dist/call.d.ts#sendToSink
-export declare function sendToSink(fetch: SinkFetch, request: SinkExchange, options: {
-    readonly baseUrl: string;
-    readonly timeoutMs: number;
-    readonly signal?: AbortSignal | undefined;
-}): Promise<{
-    readonly status: number;
-    readonly text: string;
-}>;
-
-### dist/call.d.ts#windowOf
-export declare function windowOf(input: SinkWindowInput): SinkWindow;
-
-### dist/module.d.ts#SINK_ADD_NOTE_EFFECTS
-export declare const SINK_ADD_NOTE_EFFECTS: Effects;
-
-### dist/module.d.ts#SINK_ADD_SILENCE_EFFECTS
-export declare const SINK_ADD_SILENCE_EFFECTS: Effects;
-
-### dist/module.d.ts#SINK_EFFECTS
-export declare const SINK_EFFECTS: Effects;
-
-### dist/module.d.ts#SINK_END_SILENCE_EFFECTS
-export declare const SINK_END_SILENCE_EFFECTS: Effects;
-
-### dist/module.d.ts#SINK_NOTE_EFFECTS
-export declare const SINK_NOTE_EFFECTS: Effects;
-
-### dist/module.d.ts#SINK_RETIRE_EFFECTS
-export declare const SINK_RETIRE_EFFECTS: Effects;
-
-### dist/module.d.ts#SinkNoteHeaders
-export type SinkNoteHeaders = (write: SinkNoteWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
-
-### dist/module.d.ts#SinkProceduresOptions
-export interface SinkProceduresOptions {
-    readonly fetch?: SinkFetch | undefined;
-    readonly writeFetch?: SinkWriteFetch | undefined;
-    readonly noteHeaders?: SinkNoteHeaders | undefined;
-    readonly silenceHeaders?: SinkSilenceHeaders | undefined;
-}
-
-### dist/module.d.ts#SinkSilenceHeaders
-export type SinkSilenceHeaders = (write: SinkSilenceWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
-
-### dist/module.d.ts#createSinkModule
-export declare function createSinkModule(options?: SinkProceduresOptions): ProcedureModule;
-
-### dist/module.d.ts#createSinkProcedures
-export declare function createSinkProcedures(options?: SinkProceduresOptions): AnyProcedure[];
-
-### dist/module.d.ts#registerSinkProcedures
-export declare function registerSinkProcedures(registry?: ProcedureRegistry): void;
-
-### dist/module.d.ts#sinkModule
-export declare const sinkModule: ProcedureModule;
-
-### dist/notes.d.ts#SINK_NOTE_WRITES
-export declare const SINK_NOTE_WRITES: {
-    readonly [W in SinkNoteWrite]: {
-        readonly method: SinkMethod;
-        readonly template: string;
-    };
-};
-
-### dist/notes.d.ts#SINK_NOTE_WRITE_NAMES
-export declare const SINK_NOTE_WRITE_NAMES: readonly SinkNoteWrite[];
-
-### dist/notes.d.ts#SinkNoteCode
-export type SinkNoteCode = "SINK_NOTE_INVALID" | "SINK_NOTE_REFUSED" | "SINK_NOTE_NOT_FOUND" | "SINK_NOTES_FULL" | "SINK_NOTE_FAILED" | typeof SINK_TOO_OLD;
-
-### dist/notes.d.ts#SinkNoteCommand
-export type SinkNoteCommand = {
-    [W in SinkNoteWrite]: {
-        readonly write: W;
-        readonly input: SinkNoteInputs[W];
-    };
-}[SinkNoteWrite];
-
-### dist/notes.d.ts#SinkNoteError
-export declare class SinkNoteError extends SinkAnswerError {
-    readonly code: SinkNoteCode;
-    readonly write: SinkNoteWrite;
-    readonly method: SinkMethod;
-    readonly template: string;
-    readonly problems: readonly string[];
-    readonly retryable: boolean;
-    constructor(write: SinkNoteWrite, code: SinkNoteCode, status: number, message: string, problems?: readonly string[]);
-}
-
-### dist/notes.d.ts#SinkNoteInputs
-export interface SinkNoteInputs {
-    readonly addNote: Omit<SinkAddNoteInput, "baseUrl" | "timeoutMs">;
-    readonly changeNote: Omit<SinkChangeNoteInput, "baseUrl" | "timeoutMs">;
-    readonly deleteNote: Omit<SinkDeleteNoteInput, "baseUrl" | "timeoutMs">;
-}
-
-### dist/notes.d.ts#SinkNoteRequest
-export interface SinkNoteRequest {
-    readonly method: SinkMethod;
-    readonly url: string;
-    readonly template: string;
-    readonly headers: Readonly<Record<string, string>>;
-    readonly body?: string | undefined;
-}
-
-### dist/notes.d.ts#SinkNoteTooOldError
-export declare class SinkNoteTooOldError extends SinkNoteError {
-    readonly code: typeof SINK_TOO_OLD;
-    readonly retryable: false;
-    readonly needs: string;
-    readonly steps: readonly string[];
-    constructor(write: SinkNoteWrite);
-}
-
-### dist/notes.d.ts#SinkNoteWrite
-export type SinkNoteWrite = "addNote" | "changeNote" | "deleteNote";
-
-### dist/notes.d.ts#isSinkNoteError
-export declare function isSinkNoteError(error: unknown): error is {
-    readonly code: SinkNoteCode;
-    readonly message: string;
-};
-
-### dist/notes.d.ts#noteRequest
-export declare function noteRequest(command: SinkNoteCommand, baseUrl?: string, extra?: Readonly<Record<string, string>>): SinkNoteRequest;
-
-### dist/notes.d.ts#readNoteAnswer
-export declare function readNoteAnswer(write: SinkNoteWrite, status: number, text: string, id?: number): SinkNoteOutput;
-
-### dist/notes.d.ts#writeNote
-export declare function writeNote(fetch: SinkWriteFetch, command: SinkNoteCommand, options: SinkCallOptions & {
-    readonly headers?: Readonly<Record<string, string>> | undefined;
-}): Promise<SinkNoteOutput>;
-
-### dist/procedures/sink/alerts.d.ts#sinkAlerts
-export declare function sinkAlerts(input: SinkAlertsInput, context: SinkContext): Promise<SinkAlertsOutput>;
-
-### dist/procedures/sink/cardinality.d.ts#sinkCardinality
-export declare function sinkCardinality(input: SinkCardinalityInput, context: SinkContext): Promise<SinkCardinalityOutput>;
-
-### dist/procedures/sink/chart-events.d.ts#sinkChartEvents
-export declare function sinkChartEvents(input: SinkChartEventsInput, context: SinkContext): Promise<SinkChartEventsOutput>;
-
-### dist/procedures/sink/coverage-floors.d.ts#sinkCoverageFloors
-export declare function sinkCoverageFloors(input: SinkCoverageFloorsInput, context: SinkContext): Promise<SinkCoverageFloorsOutput>;
-
-### dist/procedures/sink/coverage.d.ts#sinkCoverage
-export declare function sinkCoverage(input: SinkCoverageInput, context: SinkContext): Promise<SinkCoverageOutput>;
-
-### dist/procedures/sink/errors.d.ts#sinkErrors
-export declare function sinkErrors(input: SinkErrorsInput, context: SinkContext): Promise<SinkErrorsOutput>;
-
-### dist/procedures/sink/events.d.ts#sinkEvents
-export declare function sinkEvents(input: SinkEventsInput, context: SinkContext): Promise<SinkEventsOutput>;
-
-### dist/procedures/sink/exemplars.d.ts#sinkExemplars
-export declare function sinkExemplars(input: SinkExemplarsInput, context: SinkContext): Promise<SinkExemplarsOutput>;
-
-### dist/procedures/sink/flame-spans.d.ts#sinkFlameSpans
-export declare function sinkFlameSpans(input: SinkFlameSpansInput, context: SinkContext): Promise<SinkFlameSpansOutput>;
-
-### dist/procedures/sink/flame.d.ts#sinkFlame
-export declare function sinkFlame(input: SinkFlameInput, context: SinkContext): Promise<SinkFlameOutput>;
-
-### dist/procedures/sink/links.d.ts#sinkLinks
-export declare function sinkLinks(input: SinkLinksInput, context: SinkContext): Promise<SinkLinksOutput>;
-
-### dist/procedures/sink/logql.d.ts#sinkLogql
-export declare function sinkLogql(input: SinkLogqlInput, context: SinkContext): Promise<SinkLogqlOutput>;
-
-### dist/procedures/sink/logs-page.d.ts#sinkLogsPage
-export declare function sinkLogsPage(input: SinkLogsPageInput, context: SinkContext): Promise<SinkLogsPageOutput>;
-
-### dist/procedures/sink/logs.d.ts#sinkLogs
-export declare function sinkLogs(input: SinkLogsInput, context: SinkContext): Promise<SinkLogsOutput>;
-
-### dist/procedures/sink/metrics.d.ts#sinkMetrics
-export declare function sinkMetrics(input: SinkMetricsInput, context: SinkContext): Promise<SinkMetricsOutput>;
-
-### dist/procedures/sink/names.d.ts#sinkNames
-export declare function sinkNames(input: SinkNamesInput, context: SinkContext): Promise<SinkNamesOutput>;
-
-### dist/procedures/sink/notes.d.ts#SinkNoteContext
-export interface SinkNoteContext {
-    readonly fetch: SinkWriteFetch;
-    readonly signal?: AbortSignal | undefined;
-    readonly headers?: Readonly<Record<string, string>> | undefined;
-}
-
-### dist/procedures/sink/notes.d.ts#sinkAddNote
-export declare function sinkAddNote(input: SinkAddNoteInput, context: SinkNoteContext): Promise<SinkNoteOutput>;
-
-### dist/procedures/sink/notes.d.ts#sinkChangeNote
-export declare function sinkChangeNote(input: SinkChangeNoteInput, context: SinkNoteContext): Promise<SinkNoteOutput>;
-
-### dist/procedures/sink/notes.d.ts#sinkDeleteNote
-export declare function sinkDeleteNote(input: SinkDeleteNoteInput, context: SinkNoteContext): Promise<SinkNoteOutput>;
-
-### dist/procedures/sink/points.d.ts#sinkPoints
-export declare function sinkPoints(input: SinkPointsInput, context: SinkContext): Promise<SinkPointsOutput>;
-
-### dist/procedures/sink/profiles.d.ts#sinkProfiles
-export declare function sinkProfiles(input: SinkProfilesInput, context: SinkContext): Promise<SinkProfilesOutput>;
-
-### dist/procedures/sink/promql.d.ts#sinkPromql
-export declare function sinkPromql(input: SinkPromqlInput, context: SinkContext): Promise<SinkPromqlOutput>;
-
-### dist/procedures/sink/retire-service.d.ts#sinkRetireService
-export declare function sinkRetireService(input: SinkRetireServiceInput, context: {
-    readonly fetch: SinkWriteFetch;
-    readonly signal?: SinkCallOptions["signal"];
-}): Promise<SinkRetireServiceOutput>;
-
-### dist/procedures/sink/retired-services.d.ts#sinkRetiredServices
-export declare function sinkRetiredServices(input: SinkRetiredServicesInput, context: SinkContext): Promise<SinkRetiredServicesOutput>;
-
-### dist/procedures/sink/service-graph.d.ts#sinkServiceGraph
-export declare function sinkServiceGraph(input: SinkServiceGraphInput, context: SinkContext): Promise<SinkServiceGraphOutput>;
-
-### dist/procedures/sink/services.d.ts#sinkServices
-export declare function sinkServices(input: SinkServicesInput, context: SinkContext): Promise<SinkServicesOutput>;
-
-### dist/procedures/sink/silences.d.ts#SinkSilenceContext
-export type SinkSilenceContext = SinkNoteContext;
-
-### dist/procedures/sink/silences.d.ts#sinkAddSilence
-export declare function sinkAddSilence(input: SinkAddSilenceInput, context: SinkSilenceContext): Promise<SinkSilenceOutput>;
-
-### dist/procedures/sink/silences.d.ts#sinkEndSilence
-export declare function sinkEndSilence(input: SinkEndSilenceInput, context: SinkSilenceContext): Promise<SinkEndSilenceOutput>;
-
-### dist/procedures/sink/slo.d.ts#sinkSlo
-export declare function sinkSlo(input: SinkSloInput, context: SinkContext): Promise<SinkSloOutput>;
-
-### dist/procedures/sink/slowest.d.ts#sinkSlowest
-export declare function sinkSlowest(input: SinkSlowestInput, context: SinkContext): Promise<SinkSlowestOutput>;
-
-### dist/procedures/sink/stats.d.ts#sinkStats
-export declare function sinkStats(input: SinkStatsInput, context: SinkContext): Promise<SinkStatsOutput>;
-
-### dist/procedures/sink/stitched-trace.d.ts#sinkStitchedTrace
-export declare function sinkStitchedTrace(input: SinkStitchedTraceInput, context: SinkContext): Promise<SinkStitchedTraceOutput>;
-
-### dist/procedures/sink/trace-shape-ratchet.d.ts#sinkTraceShapeRatchet
-export declare function sinkTraceShapeRatchet(input: SinkTraceShapeRatchetInput, context: SinkContext): Promise<SinkTraceShapeRatchetOutput>;
-
-### dist/procedures/sink/trace-shape.d.ts#sinkTraceShape
-export declare function sinkTraceShape(input: SinkTraceShapeInput, context: SinkContext): Promise<SinkTraceShapeOutput>;
-
-### dist/procedures/sink/trace.d.ts#sinkTrace
-export declare function sinkTrace(input: SinkTraceInput, context: SinkContext): Promise<SinkTraceOutput>;
-
-### dist/procedures/sink/traceql.d.ts#sinkTraceql
-export declare function sinkTraceql(input: SinkTraceqlInput, context: SinkContext): Promise<SinkTraceqlOutput>;
-
-### dist/procedures/sink/traces-page.d.ts#sinkTracesPage
-export declare function sinkTracesPage(input: SinkTracesPageInput, context: SinkContext): Promise<SinkTracesPageOutput>;
-
-### dist/procedures/sink/traces.d.ts#sinkTraces
-export declare function sinkTraces(input: SinkTracesInput, context: SinkContext): Promise<SinkTracesOutput>;
-
-### dist/record.d.ts#SinkErrorAttributes
-export type SinkErrorAttributes = Readonly<Record<string, string | number | boolean>>;
-
-### dist/record.d.ts#sinkErrorAttributes
-export declare function sinkErrorAttributes(error: unknown): SinkErrorAttributes;
-
-### dist/record.d.ts#sinkErrorRecord
-export declare function sinkErrorRecord(error: unknown, options?: ErrorRecordOptions): ErrorRecord;
-
-### dist/retire.d.ts#SinkRetire
+### .#SinkRetire
 export type SinkRetire = Pick<SinkRetireServiceInput, "service" | "reason">;
 
-### dist/retire.d.ts#SinkRetireRequest
+### .#SinkRetireRequest
 export interface SinkRetireRequest {
     readonly method: "POST";
     readonly url: string;
@@ -1089,30 +1913,74 @@ export interface SinkRetireRequest {
     readonly body: string;
 }
 
-### dist/retire.d.ts#readRetireAnswer
-export declare function readRetireAnswer(status: number, text: string): SinkRetireServiceOutput;
+### .#SinkRetireServiceInput
+export interface SinkRetireServiceInput extends SinkPlainInput {
+    readonly service: string;
+    readonly reason: string;
+}
 
-### dist/retire.d.ts#retireRequest
-export declare function retireRequest(retire: SinkRetire, baseUrl?: string): SinkRetireRequest;
+### .#SinkRetireServiceInputSchema
+export declare const SinkRetireServiceInputSchema: z.ZodType<SinkRetireServiceInput, Given<SinkRetireServiceInput>>;
 
-### dist/retire.d.ts#retireService
-export declare function retireService(fetch: SinkWriteFetch, retire: SinkRetire, options: SinkCallOptions): Promise<SinkRetireServiceOutput>;
+### .#SinkRetireServiceOutput
+export type SinkRetireServiceOutput = RetiredServiceView;
 
-### dist/silences.d.ts#SINK_SILENCE_WRITES
-export declare const SINK_SILENCE_WRITES: {
-    readonly [W in SinkSilenceWrite]: {
-        readonly method: SinkMethod;
-        readonly template: string;
-    };
-};
+### .#SinkRetireServiceOutputSchema
+export declare const SinkRetireServiceOutputSchema: z.ZodType<SinkRetireServiceOutput>;
 
-### dist/silences.d.ts#SINK_SILENCE_WRITE_NAMES
-export declare const SINK_SILENCE_WRITE_NAMES: readonly SinkSilenceWrite[];
+### .#SinkRetiredServicesInput
+export type SinkRetiredServicesInput = SinkPlainInput;
 
-### dist/silences.d.ts#SinkSilenceCode
+### .#SinkRetiredServicesInputSchema
+export declare const SinkRetiredServicesInputSchema: z.ZodType<SinkRetiredServicesInput, Given<SinkRetiredServicesInput>>;
+
+### .#SinkRetiredServicesOutput
+export interface SinkRetiredServicesOutput {
+    readonly retired: readonly RetiredServiceView[];
+}
+
+### .#SinkRetiredServicesOutputSchema
+export declare const SinkRetiredServicesOutputSchema: z.ZodType<SinkRetiredServicesOutput>;
+
+### .#SinkRoute
+export type SinkRoute = keyof typeof SINK_ROUTES;
+
+### .#SinkServiceGraphInput
+export type SinkServiceGraphInput = SinkWindowInput;
+
+### .#SinkServiceGraphInputSchema
+export declare const SinkServiceGraphInputSchema: z.ZodType<SinkServiceGraphInput, Given<SinkServiceGraphInput>>;
+
+### .#SinkServiceGraphOutput
+export interface SinkServiceGraphOutput {
+    readonly sinceMs: number;
+    readonly untilMs: number;
+    readonly nodes: readonly ServiceGraphNodeView[];
+    readonly edges: readonly ServiceGraphEdgeView[];
+    readonly truncated: boolean;
+}
+
+### .#SinkServiceGraphOutputSchema
+export declare const SinkServiceGraphOutputSchema: z.ZodType<SinkServiceGraphOutput>;
+
+### .#SinkServicesInput
+export type SinkServicesInput = SinkWindowInput;
+
+### .#SinkServicesInputSchema
+export declare const SinkServicesInputSchema: z.ZodType<SinkServicesInput, Given<SinkServicesInput>>;
+
+### .#SinkServicesOutput
+export interface SinkServicesOutput {
+    readonly services: readonly ServiceView[];
+}
+
+### .#SinkServicesOutputSchema
+export declare const SinkServicesOutputSchema: z.ZodType<SinkServicesOutput>;
+
+### .#SinkSilenceCode
 export type SinkSilenceCode = "SINK_SILENCE_INVALID" | "SINK_SILENCE_REFUSED" | "SINK_SILENCE_NOT_FOUND" | "SINK_SILENCE_CONFLICT" | "SINK_SILENCE_FAILED" | typeof SINK_TOO_OLD;
 
-### dist/silences.d.ts#SinkSilenceCommand
+### .#SinkSilenceCommand
 export type SinkSilenceCommand = {
     [W in SinkSilenceWrite]: {
         readonly write: W;
@@ -1120,7 +1988,10 @@ export type SinkSilenceCommand = {
     };
 }[SinkSilenceWrite];
 
-### dist/silences.d.ts#SinkSilenceError
+### .#SinkSilenceContext
+export type SinkSilenceContext = SinkNoteContext;
+
+### .#SinkSilenceError
 export declare class SinkSilenceError extends SinkAnswerError {
     readonly code: SinkSilenceCode;
     readonly write: SinkSilenceWrite;
@@ -1131,1164 +2002,16 @@ export declare class SinkSilenceError extends SinkAnswerError {
     constructor(write: SinkSilenceWrite, code: SinkSilenceCode, status: number, message: string, problems?: readonly string[]);
 }
 
-### dist/silences.d.ts#SinkSilenceInputs
+### .#SinkSilenceHeaders
+export type SinkSilenceHeaders = (write: SinkSilenceWrite) => Readonly<Record<string, string>> | Promise<Readonly<Record<string, string>>>;
+
+### .#SinkSilenceInputs
 export interface SinkSilenceInputs {
     readonly addSilence: Omit<SinkAddSilenceInput, "baseUrl" | "timeoutMs">;
     readonly endSilence: Omit<SinkEndSilenceInput, "baseUrl" | "timeoutMs">;
 }
 
-### dist/silences.d.ts#SinkSilenceOutputs
-export interface SinkSilenceOutputs {
-    readonly addSilence: SinkSilenceOutput;
-    readonly endSilence: SinkEndSilenceOutput;
-}
-
-### dist/silences.d.ts#SinkSilenceRequest
-export interface SinkSilenceRequest {
-    readonly method: SinkMethod;
-    readonly url: string;
-    readonly template: string;
-    readonly headers: Readonly<Record<string, string>>;
-    readonly body?: string | undefined;
-}
-
-### dist/silences.d.ts#SinkSilenceTooOldError
-export declare class SinkSilenceTooOldError extends SinkSilenceError {
-    readonly code: typeof SINK_TOO_OLD;
-    readonly retryable: false;
-    readonly needs: string;
-    readonly steps: readonly string[];
-    constructor(write: SinkSilenceWrite);
-}
-
-### dist/silences.d.ts#SinkSilenceWrite
-export type SinkSilenceWrite = "addSilence" | "endSilence";
-
-### dist/silences.d.ts#isSinkSilenceError
-export declare function isSinkSilenceError(error: unknown): error is {
-    readonly code: SinkSilenceCode;
-    readonly message: string;
-};
-
-### dist/silences.d.ts#readSilenceAnswer
-export declare function readSilenceAnswer<W extends SinkSilenceWrite>(write: W, status: number, text: string): SinkSilenceOutputs[W];
-
-### dist/silences.d.ts#silenceRequest
-export declare function silenceRequest(command: SinkSilenceCommand, baseUrl?: string, extra?: Readonly<Record<string, string>>): SinkSilenceRequest;
-
-### dist/silences.d.ts#writeSilence
-export declare function writeSilence<W extends SinkSilenceWrite>(fetch: SinkWriteFetch, write: W, input: SinkSilenceInputs[W], options: SinkCallOptions & {
-    readonly headers?: Readonly<Record<string, string>> | undefined;
-}): Promise<SinkSilenceOutputs[W]>;
-
-### dist/types.d.ts#ALERT_STATES
-export declare const ALERT_STATES: readonly ["normal", "pending", "alerting", "recovering", "nodata", "error"];
-
-### dist/types.d.ts#AlertContactPointView
-export interface AlertContactPointView {
-    readonly name: string;
-    readonly kind: string;
-    readonly settings?: {
-        readonly [key: string]: string;
-    } | undefined;
-}
-
-### dist/types.d.ts#AlertInstanceView
-export interface AlertInstanceView {
-    readonly instance: string;
-    readonly state: AlertState;
-    readonly sinceMs: number;
-    readonly activeMs: number | null;
-    readonly value: number | null;
-    readonly error?: string | undefined;
-    readonly labels: {
-        readonly [name: string]: string;
-    };
-    readonly silencedBy: readonly string[];
-    readonly contactPoints: readonly string[];
-}
-
-### dist/types.d.ts#AlertLabelMatcherView
-export interface AlertLabelMatcherView {
-    readonly label: string;
-    readonly op: "=" | "!=" | "=~" | "!~";
-    readonly value: string;
-}
-
-### dist/types.d.ts#AlertPolicyView
-export interface AlertPolicyView {
-    readonly matchers?: readonly AlertLabelMatcherView[] | undefined;
-    readonly contactPoint?: string | undefined;
-    readonly repeatIntervalMs?: number | undefined;
-    readonly continue?: boolean | undefined;
-    readonly routes?: readonly AlertPolicyView[] | undefined;
-}
-
-### dist/types.d.ts#AlertPolicyViewSchema
-export declare const AlertPolicyViewSchema: z.ZodType<AlertPolicyView>;
-
-### dist/types.d.ts#AlertRuleStateView
-export interface AlertRuleStateView {
-    readonly rule: AlertRuleView;
-    readonly evaluatedMs: number | null;
-    readonly durationMs: number | null;
-    readonly instances: readonly AlertInstanceView[];
-}
-
-### dist/types.d.ts#AlertRuleStateViewSchema
-export declare const AlertRuleStateViewSchema: z.ZodType<AlertRuleStateView>;
-
-### dist/types.d.ts#AlertRuleView
-export interface AlertRuleView {
-    readonly id: string;
-    readonly title: string;
-    readonly query: {
-        readonly language: "promql" | "logql";
-        readonly text: string;
-        readonly rangeMs?: number | undefined;
-        readonly stepMs?: number | undefined;
-        readonly savedQuery?: string | undefined;
-    };
-    readonly reduce?: "last" | "min" | "max" | "mean" | "sum" | "count" | undefined;
-    readonly condition: {
-        readonly op: ">" | ">=" | "<" | "<=" | "==" | "!=";
-        readonly threshold: number;
-    };
-    readonly pendingMs: number;
-    readonly keepFiringMs?: number | undefined;
-    readonly noData?: "nodata" | "alerting" | "normal" | "keep" | undefined;
-    readonly onError?: "error" | "alerting" | "keep" | undefined;
-    readonly labels?: {
-        readonly [name: string]: string;
-    } | undefined;
-    readonly severity?: "extreme" | "severe" | "moderate" | "minor" | "unknown" | undefined;
-}
-
-### dist/types.d.ts#AlertSilenceView
-export interface AlertSilenceView {
-    readonly id: string;
-    readonly matchers: readonly AlertLabelMatcherView[];
-    readonly startsMs: number;
-    readonly endsMs: number;
-    readonly comment?: string | undefined;
-    readonly active: boolean;
-}
-
-### dist/types.d.ts#AlertState
-export type AlertState = (typeof ALERT_STATES)[number];
-
-### dist/types.d.ts#Attributes
-export type Attributes = {
-    readonly [key: string]: unknown;
-};
-
-### dist/types.d.ts#BudgetView
-export interface BudgetView {
-    readonly id: string;
-    readonly service: string;
-    readonly objective: number;
-    readonly windowMs: number;
-    readonly unit: "ms" | "spans";
-    readonly bad: number;
-    readonly total: number;
-    readonly complete: boolean;
-    readonly good: number | null;
-    readonly spent: number | null;
-    readonly burn: {
-        readonly [window: string]: number | null;
-    };
-    readonly fastBurn: boolean;
-    readonly slowBurn: boolean;
-}
-
-### dist/types.d.ts#BudgetViewSchema
-export declare const BudgetViewSchema: z.ZodType<BudgetView>;
-
-### dist/types.d.ts#COVERAGE_KEY
-export declare const COVERAGE_KEY: RegExp;
-
-### dist/types.d.ts#ChartEventKind
-export interface ChartEventKind {
-    readonly kind: string;
-    readonly count: number;
-}
-
-### dist/types.d.ts#ChartEventView
-export interface ChartEventView {
-    readonly id: number | null;
-    readonly kind: string;
-    readonly timeMs: number;
-    readonly timeEndMs: number | null;
-    readonly text: string;
-    readonly tags: readonly string[];
-    readonly service: string | null;
-    readonly url: string | null;
-    readonly traceId: string | null;
-    readonly spanId: string | null;
-    readonly login: string | null;
-    readonly attributes: Attributes;
-    readonly createdMs: number;
-    readonly updatedMs: number;
-}
-
-### dist/types.d.ts#ChartEventViewSchema
-export declare const ChartEventViewSchema: z.ZodType<ChartEventView>;
-
-### dist/types.d.ts#CoverageCheckView
-export interface CoverageCheckView {
-    readonly atMs: number;
-    readonly sinceMs: number;
-    readonly readings: readonly CoverageFloorReadingView[];
-    readonly breaks: readonly CoverageFloorReadingView[];
-    readonly overruns: readonly SeriesOverrunView[];
-}
-
-### dist/types.d.ts#CoverageFloorReadingView
-export interface CoverageFloorReadingView {
-    readonly floor: CoverageFloorView;
-    readonly records: number;
-    readonly share: number | null;
-    readonly holds: boolean;
-}
-
-### dist/types.d.ts#CoverageFloorView
-export interface CoverageFloorView {
-    readonly service: string;
-    readonly signal: CoverageSignal;
-    readonly key: string;
-    readonly share: number;
-    readonly better?: "higher" | "lower" | undefined;
-}
-
-### dist/types.d.ts#CoverageRowView
-export interface CoverageRowView {
-    readonly service: string;
-    readonly signal: CoverageSignal;
-    readonly records: number;
-    readonly keys: {
-        readonly [key: string]: KeyCoverageView;
-    };
-}
-
-### dist/types.d.ts#CoverageRowViewSchema
-export declare const CoverageRowViewSchema: z.ZodType<CoverageRowView>;
-
-### dist/types.d.ts#CoverageSignal
-export type CoverageSignal = "spans" | "logs" | "metrics";
-
-### dist/types.d.ts#DEFAULT_SINK_URL
-export declare const DEFAULT_SINK_URL = "http://127.0.0.1:4328";
-
-### dist/types.d.ts#DEFAULT_TIMEOUT_MS
-export declare const DEFAULT_TIMEOUT_MS = 10000;
-
-### dist/types.d.ts#DISTINCT_KEY
-export declare const DISTINCT_KEY: RegExp;
-
-### dist/types.d.ts#EventView
-export interface EventView extends LogView {
-    readonly rank?: number | undefined;
-}
-
-### dist/types.d.ts#EventViewSchema
-export declare const EventViewSchema: z.ZodType<EventView>;
-
-### dist/types.d.ts#ExemplarSeriesView
-export interface ExemplarSeriesView {
-    readonly labels: {
-        readonly [name: string]: string;
-    };
-    readonly exemplars: readonly ExemplarView[];
-}
-
-### dist/types.d.ts#ExemplarView
-export interface ExemplarView {
-    readonly timeMs: number;
-    readonly value: number | null;
-    readonly traceId: string;
-    readonly spanId: string | null;
-    readonly attributes: {
-        readonly [key: string]: unknown;
-    };
-}
-
-### dist/types.d.ts#FlameNode
-export interface FlameNode {
-    readonly name: string;
-    readonly file: string;
-    readonly self: number;
-    readonly total: number;
-    readonly children: readonly FlameNode[];
-}
-
-### dist/types.d.ts#FlameNodeSchema
-export declare const FlameNodeSchema: z.ZodType<FlameNode>;
-
-### dist/types.d.ts#FlameSpanView
-export interface FlameSpanView extends SpanView {
-    readonly overlapMs: number;
-    readonly total: number | null;
-}
-
-### dist/types.d.ts#FlameSpanViewSchema
-export declare const FlameSpanViewSchema: z.ZodType<FlameSpanView>;
-
-### dist/types.d.ts#HIDDEN_SERVICE
-export declare const HIDDEN_SERVICE: RegExp;
-
-### dist/types.d.ts#HistogramView
-export interface HistogramView {
-    readonly count: number;
-    readonly explicitBounds: readonly number[];
-    readonly bucketCounts: readonly number[];
-}
-
-### dist/types.d.ts#JunctionEndView
-export interface JunctionEndView {
-    readonly traceId: string;
-    readonly spanId: string;
-}
-
-### dist/types.d.ts#JunctionView
-export interface JunctionView {
-    readonly from: JunctionEndView;
-    readonly to: JunctionEndView;
-    readonly shape: "junction" | "link";
-    readonly sides: "forward" | "back" | "both";
-    readonly state: "open" | "repeat" | "closed" | "missing" | "cut";
-}
-
-### dist/types.d.ts#JunctionViewSchema
-export declare const JunctionViewSchema: z.ZodType<JunctionView>;
-
-### dist/types.d.ts#KeyCoverageView
-export interface KeyCoverageView {
-    readonly count: number;
-    readonly share: number;
-}
-
-### dist/types.d.ts#LOG_PAGE_CURSOR
-export declare const LOG_PAGE_CURSOR: RegExp;
-
-### dist/types.d.ts#LinkSignal
-export type LinkSignal = "logs" | "metrics" | "traces" | "profiles";
-
-### dist/types.d.ts#LinkView
-export interface LinkView {
-    readonly from: LinkSignal;
-    readonly to: LinkSignal;
-    readonly key: string;
-    readonly precision: "exact" | "window";
-    readonly state: "live" | "missing";
-    readonly reason: string | null;
-}
-
-### dist/types.d.ts#LinkViewSchema
-export declare const LinkViewSchema: z.ZodType<LinkView>;
-
-### dist/types.d.ts#LogView
-export interface LogView {
-    readonly timeMs: number;
-    readonly service: string;
-    readonly severity: number | null;
-    readonly body: string | null;
-    readonly traceId: string | null;
-    readonly spanId: string | null;
-    readonly attributes: Attributes;
-    readonly eventName?: string | null | undefined;
-}
-
-### dist/types.d.ts#LogViewSchema
-export declare const LogViewSchema: z.ZodType<LogView>;
-
-### dist/types.d.ts#LogqlLogs
-export interface LogqlLogs {
-    readonly kind: "logs";
-    readonly records: readonly LogView[];
-}
-
-### dist/types.d.ts#LogqlSeries
-export interface LogqlSeries {
-    readonly kind: "series";
-    readonly stepMs: number;
-    readonly series: readonly SeriesView[];
-    readonly truncated: boolean;
-}
-
-### dist/types.d.ts#MAX_CHART_EVENT_NAMES
-export declare const MAX_CHART_EVENT_NAMES = 32;
-
-### dist/types.d.ts#MAX_CHART_EVENT_TAGS
-export declare const MAX_CHART_EVENT_TAGS = 16;
-
-### dist/types.d.ts#MAX_COVERAGE_KEYS
-export declare const MAX_COVERAGE_KEYS = 20;
-
-### dist/types.d.ts#MAX_COVERAGE_KEY_LENGTH
-export declare const MAX_COVERAGE_KEY_LENGTH = 200;
-
-### dist/types.d.ts#MAX_FLAME_TYPE
-export declare const MAX_FLAME_TYPE = 100;
-
-### dist/types.d.ts#MAX_FUNCTION_TEXT
-export declare const MAX_FUNCTION_TEXT = 1000;
-
-### dist/types.d.ts#MAX_LIMIT
-export declare const MAX_LIMIT = 1000;
-
-### dist/types.d.ts#MAX_LOGQL_POINTS
-export declare const MAX_LOGQL_POINTS = 1000;
-
-### dist/types.d.ts#MAX_LOGQL_QUERY
-export declare const MAX_LOGQL_QUERY = 4096;
-
-### dist/types.d.ts#MAX_NOTE_TAG
-export declare const MAX_NOTE_TAG = 100;
-
-### dist/types.d.ts#MAX_NOTE_TAGS
-export declare const MAX_NOTE_TAGS = 16;
-
-### dist/types.d.ts#MAX_NOTE_TEXT
-export declare const MAX_NOTE_TEXT = 4000;
-
-### dist/types.d.ts#MAX_PROMQL_POINTS
-export declare const MAX_PROMQL_POINTS = 1000;
-
-### dist/types.d.ts#MAX_PROMQL_QUERY
-export declare const MAX_PROMQL_QUERY = 4096;
-
-### dist/types.d.ts#MAX_RETIRE_REASON
-export declare const MAX_RETIRE_REASON = 1000;
-
-### dist/types.d.ts#MAX_RETIRE_SERVICE
-export declare const MAX_RETIRE_SERVICE = 255;
-
-### dist/types.d.ts#MAX_SERVICE_GRAPH_MS
-export declare const MAX_SERVICE_GRAPH_MS: number;
-
-### dist/types.d.ts#MAX_SILENCE_ID
-export declare const MAX_SILENCE_ID = 200;
-
-### dist/types.d.ts#MAX_SILENCE_MATCHERS
-export declare const MAX_SILENCE_MATCHERS = 32;
-
-### dist/types.d.ts#MAX_SILENCE_MS
-export declare const MAX_SILENCE_MS: number;
-
-### dist/types.d.ts#MAX_SILENCE_TEXT
-export declare const MAX_SILENCE_TEXT = 1000;
-
-### dist/types.d.ts#MAX_TEXT
-export declare const MAX_TEXT = 200;
-
-### dist/types.d.ts#MAX_TIMEOUT_MS
-export declare const MAX_TIMEOUT_MS = 120000;
-
-### dist/types.d.ts#MAX_TRACEQL_HIDDEN
-export declare const MAX_TRACEQL_HIDDEN = 100;
-
-### dist/types.d.ts#MAX_TRACEQL_QUERY
-export declare const MAX_TRACEQL_QUERY = 4096;
-
-### dist/types.d.ts#MAX_TRACEQL_SPANS
-export declare const MAX_TRACEQL_SPANS = 100;
-
-### dist/types.d.ts#MetricReading
-export interface MetricReading {
-    readonly series: string;
-    readonly at: string;
-    readonly value: number;
-}
-
-### dist/types.d.ts#MetricReadingSchema
-export declare const MetricReadingSchema: z.ZodType<MetricReading>;
-
-### dist/types.d.ts#MetricSeriesView
-export interface MetricSeriesView {
-    readonly service: string;
-    readonly metric: string;
-    readonly series: number;
-    readonly points: number;
-}
-
-### dist/types.d.ts#MetricSeriesViewSchema
-export declare const MetricSeriesViewSchema: z.ZodType<MetricSeriesView>;
-
-### dist/types.d.ts#NAME_PATTERN
-export declare const NAME_PATTERN: RegExp;
-
-### dist/types.d.ts#NAME_SIGNALS
-export declare const NAME_SIGNALS: readonly ["metrics", "spans", "events"];
-
-### dist/types.d.ts#NOTE_KIND
-export declare const NOTE_KIND = "note";
-
-### dist/types.d.ts#NameSignal
-export type NameSignal = (typeof NAME_SIGNALS)[number];
-
-### dist/types.d.ts#NameView
-export interface NameView {
-    readonly name: string;
-    readonly count: number;
-    readonly lastMs: number;
-    readonly services: readonly string[];
-}
-
-### dist/types.d.ts#NameViewSchema
-export declare const NameViewSchema: z.ZodType<NameView>;
-
-### dist/types.d.ts#PointView
-export interface PointView {
-    readonly timeMs: number;
-    readonly service: string;
-    readonly metric: string;
-    readonly attributes: Attributes;
-    readonly value: number | null;
-    readonly histogram: HistogramView | null;
-    readonly resource?: Attributes | null | undefined;
-}
-
-### dist/types.d.ts#PointViewSchema
-export declare const PointViewSchema: z.ZodType<PointView>;
-
-### dist/types.d.ts#ProfileView
-export interface ProfileView {
-    readonly profileId: string | null;
-    readonly service: string;
-    readonly timeMs: number;
-    readonly durationMs: number;
-    readonly sampleType: string;
-    readonly sampleUnit: string;
-    readonly period: number | null;
-    readonly stacks: number;
-    readonly count: number;
-    readonly total: number;
-}
-
-### dist/types.d.ts#ProfileViewSchema
-export declare const ProfileViewSchema: z.ZodType<ProfileView>;
-
-### dist/types.d.ts#RatchetState
-export type RatchetState = "gain" | "hold" | "loss" | "too-few";
-
-### dist/types.d.ts#RatchetStepView
-export interface RatchetStepView {
-    readonly at: number;
-    readonly level: number;
-    readonly band: number;
-}
-
-### dist/types.d.ts#RatchetView
-export interface RatchetView {
-    readonly n: number;
-    readonly state: RatchetState;
-    readonly value: number;
-    readonly level: number | null;
-    readonly noise: number | null;
-    readonly band: number | null;
-    readonly limit: number | null;
-    readonly steps: readonly RatchetStepView[];
-}
-
-### dist/types.d.ts#RatchetViewSchema
-export declare const RatchetViewSchema: z.ZodType<RatchetView>;
-
-### dist/types.d.ts#RetentionRule
-export interface RetentionRule {
-    readonly maxAgeMs: number;
-    readonly maxBytes: number;
-}
-
-### dist/types.d.ts#RetiredServiceView
-export interface RetiredServiceView {
-    readonly service: string;
-    readonly atMs: number;
-    readonly reason: string;
-}
-
-### dist/types.d.ts#RetiredServiceViewSchema
-export declare const RetiredServiceViewSchema: z.ZodType<RetiredServiceView>;
-
-### dist/types.d.ts#SPAN_ID_INPUT
-export declare const SPAN_ID_INPUT: RegExp;
-
-### dist/types.d.ts#SampleView
-export interface SampleView {
-    readonly timeMs: number;
-    readonly value: number;
-}
-
-### dist/types.d.ts#SampleViewSchema
-export declare const SampleViewSchema: z.ZodType<SampleView>;
-
-### dist/types.d.ts#SeriesBudgetView
-export interface SeriesBudgetView {
-    readonly metric?: string | undefined;
-    readonly service?: string | undefined;
-    readonly series: number;
-}
-
-### dist/types.d.ts#SeriesOverrunView
-export interface SeriesOverrunView extends MetricSeriesView {
-    readonly budget: SeriesBudgetView;
-}
-
-### dist/types.d.ts#SeriesView
-export interface SeriesView {
-    readonly labels: {
-        readonly [name: string]: string;
-    };
-    readonly points: readonly SampleView[];
-}
-
-### dist/types.d.ts#SeriesViewSchema
-export declare const SeriesViewSchema: z.ZodType<SeriesView>;
-
-### dist/types.d.ts#ServiceGraphEdgeView
-export interface ServiceGraphEdgeView {
-    readonly client: string;
-    readonly server: string;
-    readonly calls: number;
-    readonly ratePerS: number;
-    readonly errors: number;
-    readonly errorShare: number;
-    readonly p50Ms: number;
-    readonly p95Ms: number;
-    readonly sampled: number;
-}
-
-### dist/types.d.ts#ServiceGraphEdgeViewSchema
-export declare const ServiceGraphEdgeViewSchema: z.ZodType<ServiceGraphEdgeView>;
-
-### dist/types.d.ts#ServiceGraphNodeView
-export interface ServiceGraphNodeView {
-    readonly service: string;
-    readonly spans: number;
-    readonly errors: number;
-}
-
-### dist/types.d.ts#ServiceGraphNodeViewSchema
-export declare const ServiceGraphNodeViewSchema: z.ZodType<ServiceGraphNodeView>;
-
-### dist/types.d.ts#ServiceView
-export interface ServiceView {
-    readonly service: string;
-    readonly spans: number;
-    readonly failed: number;
-    readonly errorRate: number;
-    readonly slowestMs: number;
-    readonly lastMs?: number | undefined;
-    readonly newestMs?: number | undefined;
-}
-
-### dist/types.d.ts#ServiceViewSchema
-export declare const ServiceViewSchema: z.ZodType<ServiceView>;
-
-### dist/types.d.ts#ShapeCountView
-export interface ShapeCountView {
-    readonly count: number;
-    readonly share: number;
-}
-
-### dist/types.d.ts#ShapeCountViewSchema
-export declare const ShapeCountViewSchema: z.ZodType<ShapeCountView>;
-
-### dist/types.d.ts#ShapeVerdictView
-export interface ShapeVerdictView {
-    readonly service: string;
-    readonly measure: string;
-    readonly unit: string;
-    readonly better: "higher" | "lower";
-    readonly at: string;
-    readonly silentRuns?: number | undefined;
-    readonly longestGap?: number | undefined;
-    readonly quiet?: boolean | undefined;
-    readonly ratchet: RatchetView;
-}
-
-### dist/types.d.ts#ShapeVerdictViewSchema
-export declare const ShapeVerdictViewSchema: z.ZodType<ShapeVerdictView>;
-
-### dist/types.d.ts#Signal
-export type Signal = "spans" | "logs" | "points";
-
-### dist/types.d.ts#SignalSize
-export interface SignalSize {
-    readonly rows: number;
-    readonly bytes: number;
-}
-
-### dist/types.d.ts#SinkAddNoteInput
-export interface SinkAddNoteInput {
-    readonly baseUrl?: string | undefined;
-    readonly timeMs: number;
-    readonly timeEndMs?: number | null | undefined;
-    readonly text: string;
-    readonly tags?: readonly string[] | undefined;
-    readonly timeoutMs: number;
-}
-
-### dist/types.d.ts#SinkAddNoteInputSchema
-export declare const SinkAddNoteInputSchema: z.ZodType<SinkAddNoteInput, Given<SinkAddNoteInput>>;
-
-### dist/types.d.ts#SinkAddSilenceInput
-export interface SinkAddSilenceInput {
-    readonly baseUrl?: string | undefined;
-    readonly matchers: readonly AlertLabelMatcherView[];
-    readonly startsMs?: number | undefined;
-    readonly endsMs: number;
-    readonly comment?: string | undefined;
-    readonly timeoutMs: number;
-}
-
-### dist/types.d.ts#SinkAddSilenceInputSchema
-export declare const SinkAddSilenceInputSchema: z.ZodType<SinkAddSilenceInput, Given<SinkAddSilenceInput>>;
-
-### dist/types.d.ts#SinkAlertsInput
-export type SinkAlertsInput = SinkPlainInput;
-
-### dist/types.d.ts#SinkAlertsInputSchema
-export declare const SinkAlertsInputSchema: z.ZodType<SinkAlertsInput, Given<SinkAlertsInput>>;
-
-### dist/types.d.ts#SinkAlertsOutput
-export interface SinkAlertsOutput {
-    readonly rules: readonly AlertRuleStateView[];
-    readonly silences: readonly AlertSilenceView[];
-    readonly contactPoints: readonly AlertContactPointView[];
-    readonly policy: AlertPolicyView | null;
-}
-
-### dist/types.d.ts#SinkAlertsOutputSchema
-export declare const SinkAlertsOutputSchema: z.ZodType<SinkAlertsOutput>;
-
-### dist/types.d.ts#SinkCardinalityInput
-export type SinkCardinalityInput = SinkWindowInput;
-
-### dist/types.d.ts#SinkCardinalityInputSchema
-export declare const SinkCardinalityInputSchema: z.ZodType<SinkCardinalityInput, Given<SinkCardinalityInput>>;
-
-### dist/types.d.ts#SinkCardinalityOutput
-export interface SinkCardinalityOutput {
-    readonly metrics: readonly MetricSeriesView[];
-}
-
-### dist/types.d.ts#SinkCardinalityOutputSchema
-export declare const SinkCardinalityOutputSchema: z.ZodType<SinkCardinalityOutput>;
-
-### dist/types.d.ts#SinkChangeNoteInput
-export interface SinkChangeNoteInput {
-    readonly baseUrl?: string | undefined;
-    readonly id: number;
-    readonly timeMs?: number | undefined;
-    readonly timeEndMs?: number | null | undefined;
-    readonly text?: string | undefined;
-    readonly tags?: readonly string[] | undefined;
-    readonly timeoutMs: number;
-}
-
-### dist/types.d.ts#SinkChangeNoteInputSchema
-export declare const SinkChangeNoteInputSchema: z.ZodType<SinkChangeNoteInput, Given<SinkChangeNoteInput>>;
-
-### dist/types.d.ts#SinkChartEventsInput
-export interface SinkChartEventsInput extends SinkWindowInput {
-    readonly names?: readonly string[] | undefined;
-    readonly notes?: boolean | undefined;
-    readonly tags?: readonly string[] | undefined;
-    readonly matchAny?: boolean | undefined;
-}
-
-### dist/types.d.ts#SinkChartEventsInputSchema
-export declare const SinkChartEventsInputSchema: z.ZodType<SinkChartEventsInput, Given<SinkChartEventsInput>>;
-
-### dist/types.d.ts#SinkChartEventsOutput
-export interface SinkChartEventsOutput {
-    readonly annotations: readonly ChartEventView[];
-    readonly kinds: readonly ChartEventKind[];
-    readonly truncated: boolean;
-}
-
-### dist/types.d.ts#SinkChartEventsOutputSchema
-export declare const SinkChartEventsOutputSchema: z.ZodType<SinkChartEventsOutput>;
-
-### dist/types.d.ts#SinkCoverageFloorsInput
-export type SinkCoverageFloorsInput = SinkPlainInput;
-
-### dist/types.d.ts#SinkCoverageFloorsInputSchema
-export declare const SinkCoverageFloorsInputSchema: z.ZodType<SinkCoverageFloorsInput, Given<SinkCoverageFloorsInput>>;
-
-### dist/types.d.ts#SinkCoverageFloorsOutput
-export interface SinkCoverageFloorsOutput {
-    readonly floors: readonly CoverageFloorView[];
-    readonly budgets?: readonly SeriesBudgetView[] | undefined;
-    readonly windowMs?: number | undefined;
-    readonly last: CoverageCheckView | null;
-}
-
-### dist/types.d.ts#SinkCoverageFloorsOutputSchema
-export declare const SinkCoverageFloorsOutputSchema: z.ZodType<SinkCoverageFloorsOutput>;
-
-### dist/types.d.ts#SinkCoverageInput
-export interface SinkCoverageInput extends SinkWindowInput {
-    readonly keys?: readonly string[] | undefined;
-}
-
-### dist/types.d.ts#SinkCoverageInputSchema
-export declare const SinkCoverageInputSchema: z.ZodType<SinkCoverageInput, Given<SinkCoverageInput>>;
-
-### dist/types.d.ts#SinkCoverageOutput
-export interface SinkCoverageOutput {
-    readonly coverage: readonly CoverageRowView[];
-}
-
-### dist/types.d.ts#SinkCoverageOutputSchema
-export declare const SinkCoverageOutputSchema: z.ZodType<SinkCoverageOutput>;
-
-### dist/types.d.ts#SinkDeleteNoteInput
-export interface SinkDeleteNoteInput {
-    readonly baseUrl?: string | undefined;
-    readonly id: number;
-    readonly timeoutMs: number;
-}
-
-### dist/types.d.ts#SinkDeleteNoteInputSchema
-export declare const SinkDeleteNoteInputSchema: z.ZodType<SinkDeleteNoteInput, Given<SinkDeleteNoteInput>>;
-
-### dist/types.d.ts#SinkEndSilenceInput
-export interface SinkEndSilenceInput {
-    readonly baseUrl?: string | undefined;
-    readonly id: string;
-    readonly timeoutMs: number;
-}
-
-### dist/types.d.ts#SinkEndSilenceInputSchema
-export declare const SinkEndSilenceInputSchema: z.ZodType<SinkEndSilenceInput, Given<SinkEndSilenceInput>>;
-
-### dist/types.d.ts#SinkEndSilenceOutput
-export interface SinkEndSilenceOutput {
-    readonly id: string;
-}
-
-### dist/types.d.ts#SinkEndSilenceOutputSchema
-export declare const SinkEndSilenceOutputSchema: z.ZodType<SinkEndSilenceOutput>;
-
-### dist/types.d.ts#SinkErrorsInput
-export type SinkErrorsInput = SinkWindowInput;
-
-### dist/types.d.ts#SinkErrorsInputSchema
-export declare const SinkErrorsInputSchema: z.ZodType<SinkErrorsInput, Given<SinkErrorsInput>>;
-
-### dist/types.d.ts#SinkErrorsOutput
-export interface SinkErrorsOutput {
-    readonly spans: readonly SpanView[];
-    readonly logs: readonly LogView[];
-}
-
-### dist/types.d.ts#SinkErrorsOutputSchema
-export declare const SinkErrorsOutputSchema: z.ZodType<SinkErrorsOutput>;
-
-### dist/types.d.ts#SinkEventsInput
-export interface SinkEventsInput extends SinkWindowInput {
-    readonly name: string;
-    readonly distinct?: string | undefined;
-    readonly order?: string | undefined;
-}
-
-### dist/types.d.ts#SinkEventsInputSchema
-export declare const SinkEventsInputSchema: z.ZodType<SinkEventsInput, Given<SinkEventsInput>>;
-
-### dist/types.d.ts#SinkEventsOutput
-export interface SinkEventsOutput {
-    readonly events: readonly EventView[];
-}
-
-### dist/types.d.ts#SinkEventsOutputSchema
-export declare const SinkEventsOutputSchema: z.ZodType<SinkEventsOutput>;
-
-### dist/types.d.ts#SinkExemplarsInput
-export type SinkExemplarsInput = SinkPromqlInput;
-
-### dist/types.d.ts#SinkExemplarsInputSchema
-export declare const SinkExemplarsInputSchema: z.ZodType<SinkExemplarsInput, Given<SinkExemplarsInput>>;
-
-### dist/types.d.ts#SinkExemplarsOutput
-export interface SinkExemplarsOutput {
-    readonly kind: "exemplars";
-    readonly series: readonly ExemplarSeriesView[];
-    readonly truncated: boolean;
-}
-
-### dist/types.d.ts#SinkExemplarsOutputSchema
-export declare const SinkExemplarsOutputSchema: z.ZodType<SinkExemplarsOutput>;
-
-### dist/types.d.ts#SinkFlameInput
-export interface SinkFlameInput extends SinkWindowInput {
-    readonly type?: string | undefined;
-    readonly unit?: string | undefined;
-}
-
-### dist/types.d.ts#SinkFlameInputSchema
-export declare const SinkFlameInputSchema: z.ZodType<SinkFlameInput, Given<SinkFlameInput>>;
-
-### dist/types.d.ts#SinkFlameOutput
-export interface SinkFlameOutput {
-    readonly sampleType: string;
-    readonly sampleUnit: string;
-    readonly profiles: number;
-    readonly root: FlameNode;
-}
-
-### dist/types.d.ts#SinkFlameOutputSchema
-export declare const SinkFlameOutputSchema: z.ZodType<SinkFlameOutput>;
-
-### dist/types.d.ts#SinkFlameSpansInput
-export interface SinkFlameSpansInput extends SinkFlameInput {
-    readonly name: string;
-    readonly file?: string | undefined;
-    readonly trace?: string | undefined;
-    readonly span?: string | undefined;
-}
-
-### dist/types.d.ts#SinkFlameSpansInputSchema
-export declare const SinkFlameSpansInputSchema: z.ZodType<SinkFlameSpansInput, Given<SinkFlameSpansInput>>;
-
-### dist/types.d.ts#SinkFlameSpansOutput
-export interface SinkFlameSpansOutput {
-    readonly name: string;
-    readonly file: string | null;
-    readonly profiles: number;
-    readonly read: number;
-    readonly precision: "exact" | "window";
-    readonly linked: number;
-    readonly windowMs: number;
-    readonly spans: readonly FlameSpanView[];
-}
-
-### dist/types.d.ts#SinkFlameSpansOutputSchema
-export declare const SinkFlameSpansOutputSchema: z.ZodType<SinkFlameSpansOutput>;
-
-### dist/types.d.ts#SinkLinksInput
-export type SinkLinksInput = SinkPlainInput;
-
-### dist/types.d.ts#SinkLinksInputSchema
-export declare const SinkLinksInputSchema: z.ZodType<SinkLinksInput, Given<SinkLinksInput>>;
-
-### dist/types.d.ts#SinkLinksOutput
-export interface SinkLinksOutput {
-    readonly links: readonly LinkView[];
-}
-
-### dist/types.d.ts#SinkLinksOutputSchema
-export declare const SinkLinksOutputSchema: z.ZodType<SinkLinksOutput>;
-
-### dist/types.d.ts#SinkLogqlInput
-export interface SinkLogqlInput extends SinkWindowInput {
-    readonly query: string;
-    readonly step?: number | undefined;
-}
-
-### dist/types.d.ts#SinkLogqlInputSchema
-export declare const SinkLogqlInputSchema: z.ZodType<SinkLogqlInput, Given<SinkLogqlInput>>;
-
-### dist/types.d.ts#SinkLogqlOutput
-export type SinkLogqlOutput = LogqlLogs | LogqlSeries;
-
-### dist/types.d.ts#SinkLogqlOutputSchema
-export declare const SinkLogqlOutputSchema: z.ZodType<SinkLogqlOutput>;
-
-### dist/types.d.ts#SinkLogsInput
-export interface SinkLogsInput extends SinkWindowInput {
-    readonly severity?: number | undefined;
-    readonly text?: string | undefined;
-}
-
-### dist/types.d.ts#SinkLogsInputSchema
-export declare const SinkLogsInputSchema: z.ZodType<SinkLogsInput, Given<SinkLogsInput>>;
-
-### dist/types.d.ts#SinkLogsOutput
-export interface SinkLogsOutput {
-    readonly logs: readonly LogView[];
-}
-
-### dist/types.d.ts#SinkLogsOutputSchema
-export declare const SinkLogsOutputSchema: z.ZodType<SinkLogsOutput>;
-
-### dist/types.d.ts#SinkLogsPageInput
-export interface SinkLogsPageInput extends SinkLogsInput, SinkPageInput {
-}
-
-### dist/types.d.ts#SinkLogsPageInputSchema
-export declare const SinkLogsPageInputSchema: z.ZodType<SinkLogsPageInput, Given<SinkLogsPageInput>>;
-
-### dist/types.d.ts#SinkLogsPageOutput
-export interface SinkLogsPageOutput extends SinkLogsOutput, SinkPageOutput {
-}
-
-### dist/types.d.ts#SinkLogsPageOutputSchema
-export declare const SinkLogsPageOutputSchema: z.ZodType<SinkLogsPageOutput>;
-
-### dist/types.d.ts#SinkMetricsInput
-export type SinkMetricsInput = SinkPlainInput;
-
-### dist/types.d.ts#SinkMetricsInputSchema
-export declare const SinkMetricsInputSchema: z.ZodType<SinkMetricsInput, Given<SinkMetricsInput>>;
-
-### dist/types.d.ts#SinkMetricsOutput
-export interface SinkMetricsOutput {
-    readonly readings: readonly MetricReading[];
-}
-
-### dist/types.d.ts#SinkMetricsOutputSchema
-export declare const SinkMetricsOutputSchema: z.ZodType<SinkMetricsOutput>;
-
-### dist/types.d.ts#SinkNamesInput
-export interface SinkNamesInput extends SinkWindowInput {
-    readonly of: NameSignal;
-}
-
-### dist/types.d.ts#SinkNamesInputSchema
-export declare const SinkNamesInputSchema: z.ZodType<SinkNamesInput, Given<SinkNamesInput>>;
-
-### dist/types.d.ts#SinkNamesOutput
-export interface SinkNamesOutput {
-    readonly names: readonly NameView[];
-}
-
-### dist/types.d.ts#SinkNamesOutputSchema
-export declare const SinkNamesOutputSchema: z.ZodType<SinkNamesOutput>;
-
-### dist/types.d.ts#SinkNoteOutput
-export interface SinkNoteOutput {
-    readonly id: number;
-}
-
-### dist/types.d.ts#SinkNoteOutputSchema
-export declare const SinkNoteOutputSchema: z.ZodType<SinkNoteOutput>;
-
-### dist/types.d.ts#SinkPageInput
-export interface SinkPageInput {
-    readonly cursor?: string | undefined;
-}
-
-### dist/types.d.ts#SinkPageOutput
-export interface SinkPageOutput {
-    readonly total: number;
-    readonly next: string | null;
-}
-
-### dist/types.d.ts#SinkPlainInput
-export interface SinkPlainInput {
-    readonly baseUrl?: string | undefined;
-    readonly timeoutMs: number;
-}
-
-### dist/types.d.ts#SinkPointsInput
-export interface SinkPointsInput extends SinkWindowInput {
-    readonly name: string;
-}
-
-### dist/types.d.ts#SinkPointsInputSchema
-export declare const SinkPointsInputSchema: z.ZodType<SinkPointsInput, Given<SinkPointsInput>>;
-
-### dist/types.d.ts#SinkPointsOutput
-export interface SinkPointsOutput {
-    readonly points: readonly PointView[];
-}
-
-### dist/types.d.ts#SinkPointsOutputSchema
-export declare const SinkPointsOutputSchema: z.ZodType<SinkPointsOutput>;
-
-### dist/types.d.ts#SinkProfilesInput
-export type SinkProfilesInput = SinkWindowInput;
-
-### dist/types.d.ts#SinkProfilesInputSchema
-export declare const SinkProfilesInputSchema: z.ZodType<SinkProfilesInput, Given<SinkProfilesInput>>;
-
-### dist/types.d.ts#SinkProfilesOutput
-export interface SinkProfilesOutput {
-    readonly profiles: readonly ProfileView[];
-}
-
-### dist/types.d.ts#SinkProfilesOutputSchema
-export declare const SinkProfilesOutputSchema: z.ZodType<SinkProfilesOutput>;
-
-### dist/types.d.ts#SinkPromqlInput
-export interface SinkPromqlInput extends SinkWindowInput {
-    readonly query: string;
-    readonly step?: number | undefined;
-    readonly time?: number | undefined;
-}
-
-### dist/types.d.ts#SinkPromqlInputSchema
-export declare const SinkPromqlInputSchema: z.ZodType<SinkPromqlInput, Given<SinkPromqlInput>>;
-
-### dist/types.d.ts#SinkPromqlOutput
-export type SinkPromqlOutput = LogqlSeries;
-
-### dist/types.d.ts#SinkPromqlOutputSchema
-export declare const SinkPromqlOutputSchema: z.ZodType<SinkPromqlOutput>;
-
-### dist/types.d.ts#SinkRetireServiceInput
-export interface SinkRetireServiceInput extends SinkPlainInput {
-    readonly service: string;
-    readonly reason: string;
-}
-
-### dist/types.d.ts#SinkRetireServiceInputSchema
-export declare const SinkRetireServiceInputSchema: z.ZodType<SinkRetireServiceInput, Given<SinkRetireServiceInput>>;
-
-### dist/types.d.ts#SinkRetireServiceOutput
-export type SinkRetireServiceOutput = RetiredServiceView;
-
-### dist/types.d.ts#SinkRetireServiceOutputSchema
-export declare const SinkRetireServiceOutputSchema: z.ZodType<SinkRetireServiceOutput>;
-
-### dist/types.d.ts#SinkRetiredServicesInput
-export type SinkRetiredServicesInput = SinkPlainInput;
-
-### dist/types.d.ts#SinkRetiredServicesInputSchema
-export declare const SinkRetiredServicesInputSchema: z.ZodType<SinkRetiredServicesInput, Given<SinkRetiredServicesInput>>;
-
-### dist/types.d.ts#SinkRetiredServicesOutput
-export interface SinkRetiredServicesOutput {
-    readonly retired: readonly RetiredServiceView[];
-}
-
-### dist/types.d.ts#SinkRetiredServicesOutputSchema
-export declare const SinkRetiredServicesOutputSchema: z.ZodType<SinkRetiredServicesOutput>;
-
-### dist/types.d.ts#SinkServiceGraphInput
-export type SinkServiceGraphInput = SinkWindowInput;
-
-### dist/types.d.ts#SinkServiceGraphInputSchema
-export declare const SinkServiceGraphInputSchema: z.ZodType<SinkServiceGraphInput, Given<SinkServiceGraphInput>>;
-
-### dist/types.d.ts#SinkServiceGraphOutput
-export interface SinkServiceGraphOutput {
-    readonly sinceMs: number;
-    readonly untilMs: number;
-    readonly nodes: readonly ServiceGraphNodeView[];
-    readonly edges: readonly ServiceGraphEdgeView[];
-    readonly truncated: boolean;
-}
-
-### dist/types.d.ts#SinkServiceGraphOutputSchema
-export declare const SinkServiceGraphOutputSchema: z.ZodType<SinkServiceGraphOutput>;
-
-### dist/types.d.ts#SinkServicesInput
-export type SinkServicesInput = SinkWindowInput;
-
-### dist/types.d.ts#SinkServicesInputSchema
-export declare const SinkServicesInputSchema: z.ZodType<SinkServicesInput, Given<SinkServicesInput>>;
-
-### dist/types.d.ts#SinkServicesOutput
-export interface SinkServicesOutput {
-    readonly services: readonly ServiceView[];
-}
-
-### dist/types.d.ts#SinkServicesOutputSchema
-export declare const SinkServicesOutputSchema: z.ZodType<SinkServicesOutput>;
-
-### dist/types.d.ts#SinkSilenceOutput
+### .#SinkSilenceOutput
 export interface SinkSilenceOutput {
     readonly id: string;
     readonly matchers: readonly AlertLabelMatcherView[];
@@ -2299,47 +2022,74 @@ export interface SinkSilenceOutput {
     readonly createdMs: number;
 }
 
-### dist/types.d.ts#SinkSilenceOutputSchema
+### .#SinkSilenceOutputSchema
 export declare const SinkSilenceOutputSchema: z.ZodType<SinkSilenceOutput>;
 
-### dist/types.d.ts#SinkSloInput
+### .#SinkSilenceOutputs
+export interface SinkSilenceOutputs {
+    readonly addSilence: SinkSilenceOutput;
+    readonly endSilence: SinkEndSilenceOutput;
+}
+
+### .#SinkSilenceRequest
+export interface SinkSilenceRequest {
+    readonly method: SinkMethod;
+    readonly url: string;
+    readonly template: string;
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body?: string | undefined;
+}
+
+### .#SinkSilenceTooOldError
+export declare class SinkSilenceTooOldError extends SinkSilenceError {
+    readonly code: typeof SINK_TOO_OLD;
+    readonly retryable: false;
+    readonly needs: string;
+    readonly steps: readonly string[];
+    constructor(write: SinkSilenceWrite);
+}
+
+### .#SinkSilenceWrite
+export type SinkSilenceWrite = "addSilence" | "endSilence";
+
+### .#SinkSloInput
 export type SinkSloInput = SinkPlainInput;
 
-### dist/types.d.ts#SinkSloInputSchema
+### .#SinkSloInputSchema
 export declare const SinkSloInputSchema: z.ZodType<SinkSloInput, Given<SinkSloInput>>;
 
-### dist/types.d.ts#SinkSloOutput
+### .#SinkSloOutput
 export interface SinkSloOutput {
     readonly budgets: readonly BudgetView[];
 }
 
-### dist/types.d.ts#SinkSloOutputSchema
+### .#SinkSloOutputSchema
 export declare const SinkSloOutputSchema: z.ZodType<SinkSloOutput>;
 
-### dist/types.d.ts#SinkSlowestInput
+### .#SinkSlowestInput
 export type SinkSlowestInput = SinkWindowInput;
 
-### dist/types.d.ts#SinkSlowestInputSchema
+### .#SinkSlowestInputSchema
 export declare const SinkSlowestInputSchema: z.ZodType<SinkSlowestInput, Given<SinkSlowestInput>>;
 
-### dist/types.d.ts#SinkSlowestOutput
+### .#SinkSlowestOutput
 export interface SinkSlowestOutput {
     readonly spans: readonly SpanView[];
 }
 
-### dist/types.d.ts#SinkSlowestOutputSchema
+### .#SinkSlowestOutputSchema
 export declare const SinkSlowestOutputSchema: z.ZodType<SinkSlowestOutput>;
 
-### dist/types.d.ts#SinkStatsInput
+### .#SinkStatsInput
 export interface SinkStatsInput {
     readonly baseUrl?: string | undefined;
     readonly timeoutMs: number;
 }
 
-### dist/types.d.ts#SinkStatsInputSchema
+### .#SinkStatsInputSchema
 export declare const SinkStatsInputSchema: z.ZodType<SinkStatsInput, Given<SinkStatsInput>>;
 
-### dist/types.d.ts#SinkStatsOutput
+### .#SinkStatsOutput
 export interface SinkStatsOutput {
     readonly sizes: {
         readonly [signal in Signal]: SignalSize;
@@ -2350,18 +2100,18 @@ export interface SinkStatsOutput {
     };
 }
 
-### dist/types.d.ts#SinkStatsOutputSchema
+### .#SinkStatsOutputSchema
 export declare const SinkStatsOutputSchema: z.ZodType<SinkStatsOutput>;
 
-### dist/types.d.ts#SinkStitchedTraceInput
+### .#SinkStitchedTraceInput
 export interface SinkStitchedTraceInput extends SinkTraceInput {
     readonly hidden?: readonly string[] | undefined;
 }
 
-### dist/types.d.ts#SinkStitchedTraceInputSchema
+### .#SinkStitchedTraceInputSchema
 export declare const SinkStitchedTraceInputSchema: z.ZodType<SinkStitchedTraceInput, Given<SinkStitchedTraceInput>>;
 
-### dist/types.d.ts#SinkStitchedTraceOutput
+### .#SinkStitchedTraceOutput
 export interface SinkStitchedTraceOutput {
     readonly traces: readonly StitchedTraceView[];
     readonly junctions: readonly JunctionView[];
@@ -2369,51 +2119,62 @@ export interface SinkStitchedTraceOutput {
     readonly truncated: boolean;
 }
 
-### dist/types.d.ts#SinkStitchedTraceOutputSchema
+### .#SinkStitchedTraceOutputSchema
 export declare const SinkStitchedTraceOutputSchema: z.ZodType<SinkStitchedTraceOutput>;
 
-### dist/types.d.ts#SinkTraceInput
+### .#SinkTooOldError
+export declare class SinkTooOldError extends SinkAnswerError {
+    readonly code: typeof SINK_TOO_OLD;
+    readonly retryable: false;
+    readonly route: SinkRoute;
+    readonly path: SinkPath;
+    readonly needs: string;
+    readonly steps: readonly string[];
+    constructor(route: SinkRoute);
+}
+
+### .#SinkTraceInput
 export interface SinkTraceInput {
     readonly baseUrl?: string | undefined;
     readonly id: string;
     readonly timeoutMs: number;
 }
 
-### dist/types.d.ts#SinkTraceInputSchema
+### .#SinkTraceInputSchema
 export declare const SinkTraceInputSchema: z.ZodType<SinkTraceInput, Given<SinkTraceInput>>;
 
-### dist/types.d.ts#SinkTraceOutput
+### .#SinkTraceOutput
 export interface SinkTraceOutput {
     readonly spans: readonly SpanView[];
     readonly logs: readonly LogView[];
 }
 
-### dist/types.d.ts#SinkTraceOutputSchema
+### .#SinkTraceOutputSchema
 export declare const SinkTraceOutputSchema: z.ZodType<SinkTraceOutput>;
 
-### dist/types.d.ts#SinkTraceShapeInput
+### .#SinkTraceShapeInput
 export type SinkTraceShapeInput = SinkWindowInput;
 
-### dist/types.d.ts#SinkTraceShapeInputSchema
+### .#SinkTraceShapeInputSchema
 export declare const SinkTraceShapeInputSchema: z.ZodType<SinkTraceShapeInput, Given<SinkTraceShapeInput>>;
 
-### dist/types.d.ts#SinkTraceShapeOutput
+### .#SinkTraceShapeOutput
 export interface SinkTraceShapeOutput {
     readonly traces: number;
     readonly crossService: number;
     readonly services: readonly TraceShapeView[];
 }
 
-### dist/types.d.ts#SinkTraceShapeOutputSchema
+### .#SinkTraceShapeOutputSchema
 export declare const SinkTraceShapeOutputSchema: z.ZodType<SinkTraceShapeOutput>;
 
-### dist/types.d.ts#SinkTraceShapeRatchetInput
+### .#SinkTraceShapeRatchetInput
 export type SinkTraceShapeRatchetInput = SinkPlainInput;
 
-### dist/types.d.ts#SinkTraceShapeRatchetInputSchema
+### .#SinkTraceShapeRatchetInputSchema
 export declare const SinkTraceShapeRatchetInputSchema: z.ZodType<SinkTraceShapeRatchetInput, Given<SinkTraceShapeRatchetInput>>;
 
-### dist/types.d.ts#SinkTraceShapeRatchetOutput
+### .#SinkTraceShapeRatchetOutput
 export interface SinkTraceShapeRatchetOutput {
     readonly runs: number;
     readonly lastMs: number | null;
@@ -2421,20 +2182,20 @@ export interface SinkTraceShapeRatchetOutput {
     readonly losses: readonly ShapeVerdictView[];
 }
 
-### dist/types.d.ts#SinkTraceShapeRatchetOutputSchema
+### .#SinkTraceShapeRatchetOutputSchema
 export declare const SinkTraceShapeRatchetOutputSchema: z.ZodType<SinkTraceShapeRatchetOutput>;
 
-### dist/types.d.ts#SinkTraceqlInput
+### .#SinkTraceqlInput
 export interface SinkTraceqlInput extends SinkWindowInput {
     readonly query: string;
     readonly spans?: number | undefined;
     readonly hidden?: readonly string[] | undefined;
 }
 
-### dist/types.d.ts#SinkTraceqlInputSchema
+### .#SinkTraceqlInputSchema
 export declare const SinkTraceqlInputSchema: z.ZodType<SinkTraceqlInput, Given<SinkTraceqlInput>>;
 
-### dist/types.d.ts#SinkTraceqlOutput
+### .#SinkTraceqlOutput
 export interface SinkTraceqlOutput {
     readonly traces: readonly TraceqlTraceView[];
     readonly scannedSpans: number;
@@ -2442,42 +2203,50 @@ export interface SinkTraceqlOutput {
     readonly complete: boolean;
 }
 
-### dist/types.d.ts#SinkTraceqlOutputSchema
+### .#SinkTraceqlOutputSchema
 export declare const SinkTraceqlOutputSchema: z.ZodType<SinkTraceqlOutput>;
 
-### dist/types.d.ts#SinkTracesInput
+### .#SinkTracesInput
 export interface SinkTracesInput extends SinkWindowInput {
     readonly name?: string | undefined;
     readonly minMs?: number | undefined;
     readonly status?: number | undefined;
 }
 
-### dist/types.d.ts#SinkTracesInputSchema
+### .#SinkTracesInputSchema
 export declare const SinkTracesInputSchema: z.ZodType<SinkTracesInput, Given<SinkTracesInput>>;
 
-### dist/types.d.ts#SinkTracesOutput
+### .#SinkTracesOutput
 export interface SinkTracesOutput {
     readonly traces: readonly TraceView[];
 }
 
-### dist/types.d.ts#SinkTracesOutputSchema
+### .#SinkTracesOutputSchema
 export declare const SinkTracesOutputSchema: z.ZodType<SinkTracesOutput>;
 
-### dist/types.d.ts#SinkTracesPageInput
+### .#SinkTracesPageInput
 export interface SinkTracesPageInput extends SinkTracesInput, SinkPageInput {
 }
 
-### dist/types.d.ts#SinkTracesPageInputSchema
+### .#SinkTracesPageInputSchema
 export declare const SinkTracesPageInputSchema: z.ZodType<SinkTracesPageInput, Given<SinkTracesPageInput>>;
 
-### dist/types.d.ts#SinkTracesPageOutput
+### .#SinkTracesPageOutput
 export interface SinkTracesPageOutput extends SinkTracesOutput, SinkPageOutput {
 }
 
-### dist/types.d.ts#SinkTracesPageOutputSchema
+### .#SinkTracesPageOutputSchema
 export declare const SinkTracesPageOutputSchema: z.ZodType<SinkTracesPageOutput>;
 
-### dist/types.d.ts#SinkWindowInput
+### .#SinkWindow
+export interface SinkWindow {
+    readonly since?: number | undefined;
+    readonly until?: number | undefined;
+    readonly limit?: number | undefined;
+    readonly service?: string | undefined;
+}
+
+### .#SinkWindowInput
 export interface SinkWindowInput {
     readonly baseUrl?: string | undefined;
     readonly since?: number | undefined;
@@ -2487,7 +2256,18 @@ export interface SinkWindowInput {
     readonly timeoutMs: number;
 }
 
-### dist/types.d.ts#SpanView
+### .#SinkWriteFetch
+export type SinkWriteFetch = (url: string, init: {
+    readonly headers: Readonly<Record<string, string>>;
+    readonly signal: AbortSignal;
+    readonly method: SinkMethod;
+    readonly body?: string | undefined;
+}) => Promise<{
+    readonly status: number;
+    text(): Promise<string>;
+}>;
+
+### .#SpanView
 export interface SpanView {
     readonly traceId: string;
     readonly spanId: string;
@@ -2501,10 +2281,10 @@ export interface SpanView {
     readonly attributes: Attributes;
 }
 
-### dist/types.d.ts#SpanViewSchema
+### .#SpanViewSchema
 export declare const SpanViewSchema: z.ZodType<SpanView>;
 
-### dist/types.d.ts#StitchedTraceView
+### .#StitchedTraceView
 export interface StitchedTraceView {
     readonly traceId: string;
     readonly depth: number;
@@ -2513,16 +2293,16 @@ export interface StitchedTraceView {
     readonly truncated: boolean;
 }
 
-### dist/types.d.ts#StitchedTraceViewSchema
+### .#StitchedTraceViewSchema
 export declare const StitchedTraceViewSchema: z.ZodType<StitchedTraceView>;
 
-### dist/types.d.ts#TRACE_ID_INPUT
+### .#TRACE_ID_INPUT
 export declare const TRACE_ID_INPUT: RegExp;
 
-### dist/types.d.ts#TRACE_PAGE_CURSOR
+### .#TRACE_PAGE_CURSOR
 export declare const TRACE_PAGE_CURSOR: RegExp;
 
-### dist/types.d.ts#TraceShapeView
+### .#TraceShapeView
 export interface TraceShapeView {
     readonly service: string;
     readonly spans: number;
@@ -2540,10 +2320,10 @@ export interface TraceShapeView {
     readonly danglingLinks?: ShapeCountView | undefined;
 }
 
-### dist/types.d.ts#TraceShapeViewSchema
+### .#TraceShapeViewSchema
 export declare const TraceShapeViewSchema: z.ZodType<TraceShapeView>;
 
-### dist/types.d.ts#TraceView
+### .#TraceView
 export interface TraceView {
     readonly traceId: string;
     readonly service: string;
@@ -2555,10 +2335,10 @@ export interface TraceView {
     readonly services: readonly string[];
 }
 
-### dist/types.d.ts#TraceViewSchema
+### .#TraceViewSchema
 export declare const TraceViewSchema: z.ZodType<TraceView>;
 
-### dist/types.d.ts#TraceqlSpanView
+### .#TraceqlSpanView
 export interface TraceqlSpanView {
     readonly spanId: string;
     readonly parentId: string | null;
@@ -2571,15 +2351,235 @@ export interface TraceqlSpanView {
     readonly selected: Attributes;
 }
 
-### dist/types.d.ts#TraceqlSpanViewSchema
+### .#TraceqlSpanViewSchema
 export declare const TraceqlSpanViewSchema: z.ZodType<TraceqlSpanView>;
 
-### dist/types.d.ts#TraceqlTraceView
+### .#TraceqlTraceView
 export interface TraceqlTraceView extends TraceView {
     readonly matched: number;
     readonly spanSet: readonly TraceqlSpanView[];
     readonly partial: boolean;
 }
 
-### dist/types.d.ts#TraceqlTraceViewSchema
+### .#TraceqlTraceViewSchema
 export declare const TraceqlTraceViewSchema: z.ZodType<TraceqlTraceView>;
+
+### .#chartEventProblems
+export declare function chartEventProblems(names: readonly string[] | undefined, tags: readonly string[] | undefined): string[];
+
+### .#createSinkModule
+export declare function createSinkModule(options?: SinkProceduresOptions): ProcedureModule;
+
+### .#createSinkProcedures
+export declare function createSinkProcedures(options?: SinkProceduresOptions): AnyProcedure[];
+
+### .#defaultSinkFetch
+export declare function defaultSinkFetch(): SinkFetch;
+
+### .#defaultSinkWriteFetch
+export declare function defaultSinkWriteFetch(hosts?: readonly string[]): SinkWriteFetch;
+
+### .#isSinkNoteError
+export declare function isSinkNoteError(error: unknown): error is {
+    readonly code: SinkNoteCode;
+    readonly message: string;
+};
+
+### .#isSinkSilenceError
+export declare function isSinkSilenceError(error: unknown): error is {
+    readonly code: SinkSilenceCode;
+    readonly message: string;
+};
+
+### .#isSinkTooOld
+export declare function isSinkTooOld(error: unknown): boolean;
+
+### .#noteRequest
+export declare function noteRequest(command: SinkNoteCommand, baseUrl?: string, extra?: Readonly<Record<string, string>>): SinkNoteRequest;
+
+### .#querySink
+export declare function querySink<R extends SinkRoute>(fetch: SinkFetch, query: SinkQuery & {
+    readonly route: R;
+}, options: SinkCallOptions): Promise<SinkAnswers[R]>;
+
+### .#readNoteAnswer
+export declare function readNoteAnswer(write: SinkNoteWrite, status: number, text: string, id?: number): SinkNoteOutput;
+
+### .#readRetireAnswer
+export declare function readRetireAnswer(status: number, text: string): SinkRetireServiceOutput;
+
+### .#readSilenceAnswer
+export declare function readSilenceAnswer<W extends SinkSilenceWrite>(write: W, status: number, text: string): SinkSilenceOutputs[W];
+
+### .#readSinkAnswer
+export declare function readSinkAnswer<R extends SinkRoute>(route: R, status: number, text: string): SinkAnswers[R];
+
+### .#registerSinkProcedures
+export declare function registerSinkProcedures(registry?: ProcedureRegistry): void;
+
+### .#retireRequest
+export declare function retireRequest(retire: SinkRetire, baseUrl?: string): SinkRetireRequest;
+
+### .#retireService
+export declare function retireService(fetch: SinkWriteFetch, retire: SinkRetire, options: SinkCallOptions): Promise<SinkRetireServiceOutput>;
+
+### .#sendToSink
+export declare function sendToSink(fetch: SinkFetch, request: SinkExchange, options: {
+    readonly baseUrl: string;
+    readonly timeoutMs: number;
+    readonly signal?: AbortSignal | undefined;
+}): Promise<{
+    readonly status: number;
+    readonly text: string;
+}>;
+
+### .#silenceRequest
+export declare function silenceRequest(command: SinkSilenceCommand, baseUrl?: string, extra?: Readonly<Record<string, string>>): SinkSilenceRequest;
+
+### .#sinkAddNote
+export declare function sinkAddNote(input: SinkAddNoteInput, context: SinkNoteContext): Promise<SinkNoteOutput>;
+
+### .#sinkAddSilence
+export declare function sinkAddSilence(input: SinkAddSilenceInput, context: SinkSilenceContext): Promise<SinkSilenceOutput>;
+
+### .#sinkAlerts
+export declare function sinkAlerts(input: SinkAlertsInput, context: SinkContext): Promise<SinkAlertsOutput>;
+
+### .#sinkCardinality
+export declare function sinkCardinality(input: SinkCardinalityInput, context: SinkContext): Promise<SinkCardinalityOutput>;
+
+### .#sinkChangeNote
+export declare function sinkChangeNote(input: SinkChangeNoteInput, context: SinkNoteContext): Promise<SinkNoteOutput>;
+
+### .#sinkChartEvents
+export declare function sinkChartEvents(input: SinkChartEventsInput, context: SinkContext): Promise<SinkChartEventsOutput>;
+
+### .#sinkCoverage
+export declare function sinkCoverage(input: SinkCoverageInput, context: SinkContext): Promise<SinkCoverageOutput>;
+
+### .#sinkCoverageFloors
+export declare function sinkCoverageFloors(input: SinkCoverageFloorsInput, context: SinkContext): Promise<SinkCoverageFloorsOutput>;
+
+### .#sinkDeleteNote
+export declare function sinkDeleteNote(input: SinkDeleteNoteInput, context: SinkNoteContext): Promise<SinkNoteOutput>;
+
+### .#sinkEndSilence
+export declare function sinkEndSilence(input: SinkEndSilenceInput, context: SinkSilenceContext): Promise<SinkEndSilenceOutput>;
+
+### .#sinkErrorAttributes
+export declare function sinkErrorAttributes(error: unknown): SinkErrorAttributes;
+
+### .#sinkErrorRecord
+export declare function sinkErrorRecord(error: unknown, options?: ErrorRecordOptions): ErrorRecord;
+
+### .#sinkErrors
+export declare function sinkErrors(input: SinkErrorsInput, context: SinkContext): Promise<SinkErrorsOutput>;
+
+### .#sinkEvents
+export declare function sinkEvents(input: SinkEventsInput, context: SinkContext): Promise<SinkEventsOutput>;
+
+### .#sinkExemplars
+export declare function sinkExemplars(input: SinkExemplarsInput, context: SinkContext): Promise<SinkExemplarsOutput>;
+
+### .#sinkFlame
+export declare function sinkFlame(input: SinkFlameInput, context: SinkContext): Promise<SinkFlameOutput>;
+
+### .#sinkFlameSpans
+export declare function sinkFlameSpans(input: SinkFlameSpansInput, context: SinkContext): Promise<SinkFlameSpansOutput>;
+
+### .#sinkLinks
+export declare function sinkLinks(input: SinkLinksInput, context: SinkContext): Promise<SinkLinksOutput>;
+
+### .#sinkLogql
+export declare function sinkLogql(input: SinkLogqlInput, context: SinkContext): Promise<SinkLogqlOutput>;
+
+### .#sinkLogs
+export declare function sinkLogs(input: SinkLogsInput, context: SinkContext): Promise<SinkLogsOutput>;
+
+### .#sinkLogsPage
+export declare function sinkLogsPage(input: SinkLogsPageInput, context: SinkContext): Promise<SinkLogsPageOutput>;
+
+### .#sinkMetrics
+export declare function sinkMetrics(input: SinkMetricsInput, context: SinkContext): Promise<SinkMetricsOutput>;
+
+### .#sinkModule
+export declare const sinkModule: ProcedureModule;
+
+### .#sinkNames
+export declare function sinkNames(input: SinkNamesInput, context: SinkContext): Promise<SinkNamesOutput>;
+
+### .#sinkPoints
+export declare function sinkPoints(input: SinkPointsInput, context: SinkContext): Promise<SinkPointsOutput>;
+
+### .#sinkProfiles
+export declare function sinkProfiles(input: SinkProfilesInput, context: SinkContext): Promise<SinkProfilesOutput>;
+
+### .#sinkPromql
+export declare function sinkPromql(input: SinkPromqlInput, context: SinkContext): Promise<SinkPromqlOutput>;
+
+### .#sinkRequest
+export declare function sinkRequest(query: SinkQuery, baseUrl?: string): SinkRequest;
+
+### .#sinkRetireService
+export declare function sinkRetireService(input: SinkRetireServiceInput, context: {
+    readonly fetch: SinkWriteFetch;
+    readonly signal?: SinkCallOptions["signal"];
+}): Promise<SinkRetireServiceOutput>;
+
+### .#sinkRetiredServices
+export declare function sinkRetiredServices(input: SinkRetiredServicesInput, context: SinkContext): Promise<SinkRetiredServicesOutput>;
+
+### .#sinkServiceGraph
+export declare function sinkServiceGraph(input: SinkServiceGraphInput, context: SinkContext): Promise<SinkServiceGraphOutput>;
+
+### .#sinkServices
+export declare function sinkServices(input: SinkServicesInput, context: SinkContext): Promise<SinkServicesOutput>;
+
+### .#sinkSlo
+export declare function sinkSlo(input: SinkSloInput, context: SinkContext): Promise<SinkSloOutput>;
+
+### .#sinkSlowest
+export declare function sinkSlowest(input: SinkSlowestInput, context: SinkContext): Promise<SinkSlowestOutput>;
+
+### .#sinkStats
+export declare function sinkStats(input: SinkStatsInput, context: SinkContext): Promise<SinkStatsOutput>;
+
+### .#sinkStitchedTrace
+export declare function sinkStitchedTrace(input: SinkStitchedTraceInput, context: SinkContext): Promise<SinkStitchedTraceOutput>;
+
+### .#sinkTrace
+export declare function sinkTrace(input: SinkTraceInput, context: SinkContext): Promise<SinkTraceOutput>;
+
+### .#sinkTraceShape
+export declare function sinkTraceShape(input: SinkTraceShapeInput, context: SinkContext): Promise<SinkTraceShapeOutput>;
+
+### .#sinkTraceShapeRatchet
+export declare function sinkTraceShapeRatchet(input: SinkTraceShapeRatchetInput, context: SinkContext): Promise<SinkTraceShapeRatchetOutput>;
+
+### .#sinkTraceql
+export declare function sinkTraceql(input: SinkTraceqlInput, context: SinkContext): Promise<SinkTraceqlOutput>;
+
+### .#sinkTraces
+export declare function sinkTraces(input: SinkTracesInput, context: SinkContext): Promise<SinkTracesOutput>;
+
+### .#sinkTracesPage
+export declare function sinkTracesPage(input: SinkTracesPageInput, context: SinkContext): Promise<SinkTracesPageOutput>;
+
+### .#tagProblems
+export declare function tagProblems(tags: readonly string[] | undefined): string[];
+
+### .#windowOf
+export declare function windowOf(input: SinkWindowInput): SinkWindow;
+
+### .#windowProblems
+export declare function windowProblems(window: SinkWindow): string[];
+
+### .#writeNote
+export declare function writeNote(fetch: SinkWriteFetch, command: SinkNoteCommand, options: SinkCallOptions & {
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+}): Promise<SinkNoteOutput>;
+
+### .#writeSilence
+export declare function writeSilence<W extends SinkSilenceWrite>(fetch: SinkWriteFetch, write: W, input: SinkSilenceInputs[W], options: SinkCallOptions & {
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+}): Promise<SinkSilenceOutputs[W]>;

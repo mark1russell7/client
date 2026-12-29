@@ -6,220 +6,230 @@
 
 ## . (dist/index.d.ts): names
 
-type CallDetail: dist/host/tracking.d.ts#CallDetail
-type CallOperation: dist/host/tracking.d.ts#CallOperation
-type ConnectOptions: dist/connection/index.d.ts#ConnectOptions
-type Connection: dist/connection/index.d.ts#Connection
-DEFAULT_STATIC_HEADERS: dist/host/static-face.d.ts#DEFAULT_STATIC_HEADERS
-type FaceCallRules: dist/host/faces.d.ts#FaceCallRules
-type FaceHandler: dist/host/tracking.d.ts#FaceHandler
-type FaceHandlerOptions: dist/host/tracking.d.ts#FaceHandlerOptions
-HOST_LOG_PREFIX: dist/host/log-records.d.ts#HOST_LOG_PREFIX
-HOST_LOG_SCOPE: dist/host/log-records.d.ts#HOST_LOG_SCOPE
-HOST_PROBE_PREFIX: dist/host/index.d.ts#HOST_PROBE_PREFIX
-type HostCheck: dist/host/index.d.ts#HostCheck
-type HostCollection: dist/host/index.d.ts#HostCollection
-type HostController: dist/host/index.d.ts#HostController
-type HostControllerOptions: dist/host/index.d.ts#HostControllerOptions
-type HostDependency: dist/host/index.d.ts#HostDependency
-type HostEndpoint: dist/host/index.d.ts#HostEndpoint
-type HostFace: dist/host/faces.d.ts#HostFace
-type HostFaceContext: dist/host/faces.d.ts#HostFaceContext
-type HostFaceEndpoint: dist/host/faces.d.ts#HostFaceEndpoint
-type HostFaceFactory: dist/host/faces.d.ts#HostFaceFactory
-type HostFaceUpgrade: dist/host/faces.d.ts#HostFaceUpgrade
-type HostInfo: dist/host/index.d.ts#HostInfo
-type HostKnobs: dist/host/index.d.ts#HostKnobs
-type HostListener: dist/host/index.d.ts#HostListener
-type HostPart: dist/host/index.d.ts#HostPart
-type HostPattern: dist/host/index.d.ts#HostPattern
-type HostProbes: dist/host/index.d.ts#HostProbes
-type HostServerOptions: dist/host/index.d.ts#HostServerOptions
-type HttpFaceOptions: dist/host/faces.d.ts#HttpFaceOptions
-type HttpTracker: dist/host/tracking.d.ts#HttpTracker
-type HttpTrackerOptions: dist/host/tracking.d.ts#HttpTrackerOptions
-type HttpTransportConfig: dist/types.d.ts#HttpTransportConfig
-LOCAL_LISTENER_KNOBS: dist/host/index.d.ts#LOCAL_LISTENER_KNOBS
-type LocalFace: dist/host/local-face.d.ts#LocalFace
-type LocalTransportConfig: dist/types.d.ts#LocalTransportConfig
-type ManifestGenerateInput: dist/types.d.ts#ManifestGenerateInput
-type ManifestGenerateOutput: dist/types.d.ts#ManifestGenerateOutput
-PEER_PROFILE: dist/peer/index.d.ts#PEER_PROFILE
-type Peer: dist/peer/index.d.ts#Peer
-type PeerConnection: dist/types.d.ts#PeerConnection
-type PeerEndpoint: dist/peer/index.d.ts#PeerEndpoint
-type PeerOptions: dist/peer/index.d.ts#PeerOptions
-type ProcedureAnnounceMessage: dist/types.d.ts#ProcedureAnnounceMessage
-type ProcedureHost: dist/host/index.d.ts#ProcedureHost
-type ProcedureHostFaces: dist/host/index.d.ts#ProcedureHostFaces
-type ProcedureHostOptions: dist/host/index.d.ts#ProcedureHostOptions
-type ProcedureInfo: dist/types.d.ts#ProcedureInfo
-type ProcedureManifest: dist/manifest/json.d.ts#ProcedureManifest
-type ProcedureUpdateMessage: dist/types.d.ts#ProcedureUpdateMessage
-type ServerConnectInput: dist/types.d.ts#ServerConnectInput
-type ServerConnectOutput: dist/types.d.ts#ServerConnectOutput
-type ServerCreateInput: dist/types.d.ts#ServerCreateInput
-type ServerCreateOutput: dist/types.d.ts#ServerCreateOutput
-type ServerDisconnectInput: dist/types.d.ts#ServerDisconnectInput
-type ServerDisconnectOutput: dist/types.d.ts#ServerDisconnectOutput
-type StaticFaceOptions: dist/host/static-face.d.ts#StaticFaceOptions
-type TransportConfig: dist/types.d.ts#TransportConfig
-type TransportType: dist/types.d.ts#TransportType
-type WebSocketTransportConfig: dist/types.d.ts#WebSocketTransportConfig
-type WsFaceOptions: dist/host/faces.d.ts#WsFaceOptions
-callOperations: dist/host/tracking.d.ts#callOperations
-connect: dist/connection/index.d.ts#connect
-contentTypeOf: dist/host/static-face.d.ts#contentTypeOf
-createPeer: dist/peer/index.d.ts#createPeer
-createProcedureHost: dist/host/index.d.ts#createProcedureHost
-disconnect: dist/connection/index.d.ts#disconnect
-discoveryAnnounceProcedure: dist/discovery/index.d.ts#discoveryAnnounceProcedure
-exposeRule: dist/expose.d.ts#exposeRule
-faceHandler: dist/host/tracking.d.ts#faceHandler
-generateJson: dist/manifest/json.d.ts#generateJson
-generateJsonString: dist/manifest/json.d.ts#generateJsonString
-generateTypeScript: dist/manifest/typescript.d.ts#generateTypeScript
-getActivePeerIds: dist/procedures/server.create.d.ts#getActivePeerIds
-getConnection: dist/connection/index.d.ts#getConnection
-getConnectionIds: dist/connection/index.d.ts#getConnectionIds
-getPeer: dist/procedures/server.create.d.ts#getPeer
-getProcedureInfos: dist/discovery/index.d.ts#getProcedureInfos
-httpFace: dist/host/faces.d.ts#httpFace
-httpTracker: dist/host/tracking.d.ts#httpTracker
-localFace: dist/host/local-face.d.ts#localFace
-manifestGenerateProcedure: dist/procedures/manifest.generate.d.ts#manifestGenerateProcedure
-operationOfCall: dist/host/tracking.d.ts#operationOfCall
-peerHostOptions: dist/peer/index.d.ts#peerHostOptions
-procedures: dist/module.d.ts#procedures
-recordLogger: dist/host/log-records.d.ts#recordLogger
-registerServerProcedures: dist/module.d.ts#registerServerProcedures
-serverConnectProcedure: dist/procedures/server.connect.d.ts#serverConnectProcedure
-serverCreateProcedure: dist/procedures/server.create.d.ts#serverCreateProcedure
-serverDisconnectProcedure: dist/procedures/server.disconnect.d.ts#serverDisconnectProcedure
-staticFace: dist/host/static-face.d.ts#staticFace
-watchProcedures: dist/discovery/index.d.ts#watchProcedures
-wsFace: dist/host/faces.d.ts#wsFace
+type CallDetail: .#CallDetail
+type CallOperation: .#CallOperation
+type ConnectOptions: .#ConnectOptions
+type Connection: .#Connection
+DEFAULT_STATIC_HEADERS: .#DEFAULT_STATIC_HEADERS
+type FaceCallRules: .#FaceCallRules
+type FaceHandler: .#FaceHandler
+type FaceHandlerOptions: .#FaceHandlerOptions
+HOST_LOG_PREFIX: .#HOST_LOG_PREFIX
+HOST_LOG_SCOPE: .#HOST_LOG_SCOPE
+HOST_PROBE_PREFIX: .#HOST_PROBE_PREFIX
+type HostCheck: .#HostCheck
+type HostCollection: .#HostCollection
+type HostController: .#HostController
+type HostControllerOptions: .#HostControllerOptions
+type HostDependency: .#HostDependency
+type HostEndpoint: .#HostEndpoint
+type HostFace: .#HostFace
+type HostFaceContext: .#HostFaceContext
+type HostFaceEndpoint: .#HostFaceEndpoint
+type HostFaceFactory: .#HostFaceFactory
+type HostFaceUpgrade: .#HostFaceUpgrade
+type HostInfo: .#HostInfo
+type HostKnobs: .#HostKnobs
+type HostListener: .#HostListener
+type HostPart: .#HostPart
+type HostPattern: .#HostPattern
+type HostProbes: .#HostProbes
+type HostServerOptions: .#HostServerOptions
+type HttpFaceOptions: .#HttpFaceOptions
+type HttpTracker: .#HttpTracker
+type HttpTrackerOptions: .#HttpTrackerOptions
+type HttpTransportConfig: .#HttpTransportConfig
+LOCAL_LISTENER_KNOBS: .#LOCAL_LISTENER_KNOBS
+type LocalFace: .#LocalFace
+type LocalTransportConfig: .#LocalTransportConfig
+type ManifestGenerateInput: .#ManifestGenerateInput
+type ManifestGenerateOutput: .#ManifestGenerateOutput
+PEER_PROFILE: .#PEER_PROFILE
+type Peer: .#Peer
+type PeerConnection: .#PeerConnection
+type PeerEndpoint: .#PeerEndpoint
+type PeerOptions: .#PeerOptions
+type ProcedureAnnounceMessage: .#ProcedureAnnounceMessage
+type ProcedureHost: .#ProcedureHost
+type ProcedureHostFaces: .#ProcedureHostFaces
+type ProcedureHostOptions: .#ProcedureHostOptions
+type ProcedureInfo: .#ProcedureInfo
+type ProcedureManifest: .#ProcedureManifest
+type ProcedureUpdateMessage: .#ProcedureUpdateMessage
+type ServerConnectInput: .#ServerConnectInput
+type ServerConnectOutput: .#ServerConnectOutput
+type ServerCreateInput: .#ServerCreateInput
+type ServerCreateOutput: .#ServerCreateOutput
+type ServerDisconnectInput: .#ServerDisconnectInput
+type ServerDisconnectOutput: .#ServerDisconnectOutput
+type StaticFaceOptions: .#StaticFaceOptions
+type TransportConfig: .#TransportConfig
+type TransportType: .#TransportType
+type WebSocketTransportConfig: .#WebSocketTransportConfig
+type WsFaceOptions: .#WsFaceOptions
+callOperations: .#callOperations
+connect: .#connect
+contentTypeOf: .#contentTypeOf
+createPeer: .#createPeer
+createProcedureHost: .#createProcedureHost
+disconnect: .#disconnect
+discoveryAnnounceProcedure: .#discoveryAnnounceProcedure
+exposeRule: .#exposeRule
+faceHandler: .#faceHandler
+generateJson: .#generateJson
+generateJsonString: .#generateJsonString
+generateTypeScript: .#generateTypeScript
+getActivePeerIds: .#getActivePeerIds
+getConnection: .#getConnection
+getConnectionIds: .#getConnectionIds
+getPeer: .#getPeer
+getProcedureInfos: .#getProcedureInfos
+httpFace: .#httpFace
+httpTracker: .#httpTracker
+localFace: .#localFace
+manifestGenerateProcedure: .#manifestGenerateProcedure
+operationOfCall: .#operationOfCall
+peerHostOptions: .#peerHostOptions
+procedures: .#procedures
+recordLogger: .#recordLogger
+registerServerProcedures: .#registerServerProcedures
+serverConnectProcedure: .#serverConnectProcedure
+serverCreateProcedure: .#serverCreateProcedure
+serverDisconnectProcedure: .#serverDisconnectProcedure
+staticFace: .#staticFace
+watchProcedures: .#watchProcedures
+wsFace: .#wsFace
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#serverModule
-procedures: dist/module.d.ts#procedures
-registerServerProcedures: dist/module.d.ts#registerServerProcedures
-serverModule: dist/module.d.ts#serverModule
+default: ./module#serverModule
+procedures: .#procedures
+registerServerProcedures: .#registerServerProcedures
+serverModule: ./module#serverModule
 
 ## ./register (dist/register.d.ts): names
 
-procedures: dist/module.d.ts#procedures
-registerServerProcedures: dist/module.d.ts#registerServerProcedures
-serverModule: dist/module.d.ts#serverModule
+procedures: .#procedures
+registerServerProcedures: .#registerServerProcedures
+serverModule: ./module#serverModule
 
 ## ./procedures (dist/procedures/index.d.ts): names
 
-type ManifestGenerateInput: dist/types.d.ts#ManifestGenerateInput
-type ManifestGenerateOutput: dist/types.d.ts#ManifestGenerateOutput
-type ServerCallInput: dist/procedures/server.call.d.ts#ServerCallInput
-type ServerCallOutput: dist/procedures/server.call.d.ts#ServerCallOutput
-type ServerConnectInput: dist/types.d.ts#ServerConnectInput
-type ServerConnectOutput: dist/types.d.ts#ServerConnectOutput
-type ServerConnectionsInput: dist/procedures/server.connections.d.ts#ServerConnectionsInput
-type ServerConnectionsOutput: dist/procedures/server.connections.d.ts#ServerConnectionsOutput
-type ServerCreateInput: dist/types.d.ts#ServerCreateInput
-type ServerCreateOutput: dist/types.d.ts#ServerCreateOutput
-type ServerDisconnectInput: dist/types.d.ts#ServerDisconnectInput
-type ServerDisconnectOutput: dist/types.d.ts#ServerDisconnectOutput
-type SessionCopyCommandInput: dist/procedures/session.copy.d.ts#SessionCopyCommandInput
-type SessionCopyCommandOutput: dist/procedures/session.copy.d.ts#SessionCopyCommandOutput
-type SessionCopyVerdictInput: dist/procedures/session.copy.d.ts#SessionCopyVerdictInput
-type SessionCopyVerdictOutput: dist/procedures/session.copy.d.ts#SessionCopyVerdictOutput
-getActivePeerIds: dist/procedures/server.create.d.ts#getActivePeerIds
-getPeer: dist/procedures/server.create.d.ts#getPeer
-manifestGenerateProcedure: dist/procedures/manifest.generate.d.ts#manifestGenerateProcedure
-serverCallProcedure: dist/procedures/server.call.d.ts#serverCallProcedure
-serverConnectProcedure: dist/procedures/server.connect.d.ts#serverConnectProcedure
-serverConnectionsProcedure: dist/procedures/server.connections.d.ts#serverConnectionsProcedure
-serverCreateProcedure: dist/procedures/server.create.d.ts#serverCreateProcedure
-serverDisconnectProcedure: dist/procedures/server.disconnect.d.ts#serverDisconnectProcedure
-sessionCopyCommandProcedure: dist/procedures/session.copy.d.ts#sessionCopyCommandProcedure
-sessionCopyVerdictProcedure: dist/procedures/session.copy.d.ts#sessionCopyVerdictProcedure
+type ManifestGenerateInput: .#ManifestGenerateInput
+type ManifestGenerateOutput: .#ManifestGenerateOutput
+type ServerCallInput: ./procedures#ServerCallInput
+type ServerCallOutput: ./procedures#ServerCallOutput
+type ServerConnectInput: .#ServerConnectInput
+type ServerConnectOutput: .#ServerConnectOutput
+type ServerConnectionsInput: ./procedures#ServerConnectionsInput
+type ServerConnectionsOutput: ./procedures#ServerConnectionsOutput
+type ServerCreateInput: .#ServerCreateInput
+type ServerCreateOutput: .#ServerCreateOutput
+type ServerDisconnectInput: .#ServerDisconnectInput
+type ServerDisconnectOutput: .#ServerDisconnectOutput
+type SessionCopyCommandInput: ./procedures#SessionCopyCommandInput
+type SessionCopyCommandOutput: ./procedures#SessionCopyCommandOutput
+type SessionCopyVerdictInput: ./procedures#SessionCopyVerdictInput
+type SessionCopyVerdictOutput: ./procedures#SessionCopyVerdictOutput
+getActivePeerIds: .#getActivePeerIds
+getPeer: .#getPeer
+manifestGenerateProcedure: .#manifestGenerateProcedure
+serverCallProcedure: ./procedures#serverCallProcedure
+serverConnectProcedure: .#serverConnectProcedure
+serverConnectionsProcedure: ./procedures#serverConnectionsProcedure
+serverCreateProcedure: .#serverCreateProcedure
+serverDisconnectProcedure: .#serverDisconnectProcedure
+sessionCopyCommandProcedure: ./procedures#sessionCopyCommandProcedure
+sessionCopyVerdictProcedure: ./procedures#sessionCopyVerdictProcedure
 
 ## ./lockfile (dist/lockfile.d.ts): names
 
-LockfileData: dist/lockfile.d.ts#LockfileData
-LockfileHandle: dist/lockfile.d.ts#LockfileHandle
-checkServer: dist/lockfile.d.ts#checkServer
-findServer: dist/lockfile.d.ts#findServer
-getMarkDir: dist/lockfile.d.ts#getMarkDir
-getServersDir: dist/lockfile.d.ts#getServersDir
-lockfileHandle: dist/lockfile.d.ts#lockfileHandle
-readAllLockfiles: dist/lockfile.d.ts#readAllLockfiles
-readLockfileForPort: dist/lockfile.d.ts#readLockfileForPort
-removeLockfileForPort: dist/lockfile.d.ts#removeLockfileForPort
-writeLockfile: dist/lockfile.d.ts#writeLockfile
+LockfileData: ./lockfile#LockfileData
+LockfileHandle: ./lockfile#LockfileHandle
+checkServer: ./lockfile#checkServer
+findServer: ./lockfile#findServer
+getMarkDir: ./lockfile#getMarkDir
+getServersDir: ./lockfile#getServersDir
+lockfileHandle: ./lockfile#lockfileHandle
+readAllLockfiles: ./lockfile#readAllLockfiles
+readLockfileForPort: ./lockfile#readLockfileForPort
+removeLockfileForPort: ./lockfile#removeLockfileForPort
+writeLockfile: ./lockfile#writeLockfile
 
 ## ./http (dist/http/index.d.ts): names
 
-type BodyFault: dist/http/body.d.ts#BodyFault
-type BodyRead: dist/http/body.d.ts#BodyRead
-type BytesRead: dist/http/body.d.ts#BytesRead
-FORWARD_RETRY_BODY_MAX: dist/http/forward-retry.d.ts#FORWARD_RETRY_BODY_MAX
-FORWARD_RETRY_CONNECT_MS: dist/http/forward-retry.d.ts#FORWARD_RETRY_CONNECT_MS
-type KeptBody: dist/http/forward-retry.d.ts#KeptBody
-keepBody: dist/http/forward-retry.d.ts#keepBody
-keepStage: dist/http/stage.d.ts#keepStage
-limitConnect: dist/http/forward-retry.d.ts#limitConnect
-readBody: dist/http/body.d.ts#readBody
-readBytes: dist/http/body.d.ts#readBytes
-sendJson: dist/http/body.d.ts#sendJson
-stageOf: dist/http/stage.d.ts#stageOf
-staleCheck: dist/http/forward-retry.d.ts#staleCheck
+type BodyFault: ./http#BodyFault
+type BodyRead: ./http#BodyRead
+type BytesRead: ./http#BytesRead
+FORWARD_RETRY_BODY_MAX: ./http#FORWARD_RETRY_BODY_MAX
+FORWARD_RETRY_CONNECT_MS: ./http#FORWARD_RETRY_CONNECT_MS
+type KeptBody: ./http#KeptBody
+keepBody: ./http#keepBody
+keepStage: ./http#keepStage
+limitConnect: ./http#limitConnect
+readBody: ./http#readBody
+readBytes: ./http#readBytes
+sendJson: ./http#sendJson
+stageOf: ./http#stageOf
+staleCheck: ./http#staleCheck
 
 ## ./local-caller (dist/local-caller.d.ts): names
 
-LocalFacts: dist/local-caller.d.ts#LocalFacts
-LocalOptions: dist/local-caller.d.ts#LocalOptions
-NODE_FETCH_HEADER: dist/local-caller.d.ts#NODE_FETCH_HEADER
-REFUSED_HEADERS: dist/local-caller.d.ts#REFUSED_HEADERS
-REFUSED_PREFIXES: dist/local-caller.d.ts#REFUSED_PREFIXES
-headerRefusal: dist/local-caller.d.ts#headerRefusal
-isLoopbackPeer: dist/local-caller.d.ts#isLoopbackPeer
-localRefusal: dist/local-caller.d.ts#localRefusal
-refusedHeader: dist/local-caller.d.ts#refusedHeader
+LocalFacts: ./local-caller#LocalFacts
+LocalOptions: ./local-caller#LocalOptions
+NODE_FETCH_HEADER: ./local-caller#NODE_FETCH_HEADER
+REFUSED_HEADERS: ./local-caller#REFUSED_HEADERS
+REFUSED_PREFIXES: ./local-caller#REFUSED_PREFIXES
+headerRefusal: ./local-caller#headerRefusal
+isLoopbackPeer: ./local-caller#isLoopbackPeer
+localRefusal: ./local-caller#localRefusal
+refusedHeader: ./local-caller#refusedHeader
 
 ## ./page-follow (dist/page-follow.d.ts): names
 
-PageFollow: dist/page-follow.d.ts#PageFollow
-PageFollowAbort: dist/page-follow.d.ts#PageFollowAbort
-PageFollowItem: dist/page-follow.d.ts#PageFollowItem
-PageFollowOptions: dist/page-follow.d.ts#PageFollowOptions
-PageFollowReason: dist/page-follow.d.ts#PageFollowReason
-PageFollowState: dist/page-follow.d.ts#PageFollowState
-createPageFollow: dist/page-follow.d.ts#createPageFollow
+PageFollow: ./page-follow#PageFollow
+PageFollowAbort: ./page-follow#PageFollowAbort
+PageFollowItem: ./page-follow#PageFollowItem
+PageFollowOptions: ./page-follow#PageFollowOptions
+PageFollowReason: ./page-follow#PageFollowReason
+PageFollowState: ./page-follow#PageFollowState
+createPageFollow: ./page-follow#createPageFollow
 
 ## ./session-copy (dist/session-copy.d.ts): names
 
-COPY_OUTCOMES: dist/session-copy.d.ts#COPY_OUTCOMES
-COPY_SCRIPT: dist/session-copy.d.ts#COPY_SCRIPT
-CopyCandidate: dist/session-copy.d.ts#CopyCandidate
-CopyCommandOptions: dist/session-copy.d.ts#CopyCommandOptions
-CopyFacts: dist/session-copy.d.ts#CopyFacts
-CopyMarks: dist/session-copy.d.ts#CopyMarks
-CopyOutcome: dist/session-copy.d.ts#CopyOutcome
-CopyVerdict: dist/session-copy.d.ts#CopyVerdict
-SessionRecord: dist/session-copy.d.ts#SessionRecord
-copyCandidates: dist/session-copy.d.ts#copyCandidates
-copyCommand: dist/session-copy.d.ts#copyCommand
-copyFactsIn: dist/session-copy.d.ts#copyFactsIn
-copyVerdict: dist/session-copy.d.ts#copyVerdict
-folderOnHost: dist/session-copy.d.ts#folderOnHost
-homeFolderOf: dist/session-copy.d.ts#homeFolderOf
-isCopiedTranscript: dist/session-copy.d.ts#isCopiedTranscript
-isSessionId: dist/session-copy.d.ts#isSessionId
-projectKeyOf: dist/session-copy.d.ts#projectKeyOf
-shortSessionId: dist/session-copy.d.ts#shortSessionId
+COPY_OUTCOMES: ./session-copy#COPY_OUTCOMES
+COPY_SCRIPT: ./session-copy#COPY_SCRIPT
+CopyCandidate: ./session-copy#CopyCandidate
+CopyCommandOptions: ./session-copy#CopyCommandOptions
+CopyFacts: ./session-copy#CopyFacts
+CopyMarks: ./session-copy#CopyMarks
+CopyOutcome: ./session-copy#CopyOutcome
+CopyVerdict: ./session-copy#CopyVerdict
+SessionRecord: ./session-copy#SessionRecord
+copyCandidates: ./session-copy#copyCandidates
+copyCommand: ./session-copy#copyCommand
+copyFactsIn: ./session-copy#copyFactsIn
+copyVerdict: ./session-copy#copyVerdict
+folderOnHost: ./session-copy#folderOnHost
+homeFolderOf: ./session-copy#homeFolderOf
+isCopiedTranscript: ./session-copy#isCopiedTranscript
+isSessionId: ./session-copy#isSessionId
+projectKeyOf: ./session-copy#projectKeyOf
+shortSessionId: ./session-copy#shortSessionId
 
 ## Declarations
 
-### dist/connection/index.d.ts#ConnectOptions
+### .#CallDetail
+export interface CallDetail {
+    readonly face: string;
+    readonly key: string;
+    readonly operation: CallOperation;
+}
+
+### .#CallOperation
+export type CallOperation = "repeatable" | "keyed" | "once";
+
+### .#ConnectOptions
 export interface ConnectOptions {
     address: string;
     transport?: TransportType;
@@ -227,7 +237,7 @@ export interface ConnectOptions {
     localPeerId?: string;
 }
 
-### dist/connection/index.d.ts#Connection
+### .#Connection
 export interface Connection {
     id: string;
     remote: PeerConnection;
@@ -235,41 +245,76 @@ export interface Connection {
     disconnect(): Promise<void>;
 }
 
-### dist/connection/index.d.ts#connect
-export declare function connect(options: ConnectOptions): Promise<Connection>;
+### .#DEFAULT_STATIC_HEADERS
+export declare const DEFAULT_STATIC_HEADERS: Readonly<Record<string, string>>;
 
-### dist/connection/index.d.ts#disconnect
-export declare function disconnect(connectionId: string): Promise<boolean>;
-
-### dist/connection/index.d.ts#getConnection
-export declare function getConnection(connectionId: string): Connection | undefined;
-
-### dist/connection/index.d.ts#getConnectionIds
-export declare function getConnectionIds(): string[];
-
-### dist/discovery/index.d.ts#discoveryAnnounceProcedure
-export declare const discoveryAnnounceProcedure: Procedure<DiscoveryAnnounceInput, ProcedureAnnounceMessage, {
-    description: string;
-    internal: boolean;
-    effects: Effects;
-}>;
-
-### dist/discovery/index.d.ts#getProcedureInfos
-export declare function getProcedureInfos(registry?: ProcedureRegistryLike, expose?: (path: ProcedurePath) => boolean): ProcedureInfo[];
-
-### dist/discovery/index.d.ts#watchProcedures
-export declare function watchProcedures(callback: (event: "register" | "unregister", info: ProcedureInfo) => void, registry?: ProcedureRegistry): () => void;
-
-### dist/expose.d.ts#exposeRule
-export declare function exposeRule(patterns: readonly string[]): (path: ProcedurePath) => boolean;
-
-### dist/host/faces.d.ts#FaceCallRules
+### .#FaceCallRules
 export interface FaceCallRules {
     readonly narrowing?: FaceRulesOptions["narrowing"];
     readonly expose?: FaceRulesOptions["expose"];
 }
 
-### dist/host/faces.d.ts#HostFace
+### .#FaceHandler
+export interface FaceHandler extends RequestHandler {
+    getRegistry(): ProcedureRegistry;
+}
+
+### .#FaceHandlerOptions
+export interface FaceHandlerOptions {
+    readonly server: ProcedureServer;
+    readonly controller: string;
+    readonly face: string;
+    readonly life: () => Lifecycle | null;
+    readonly keyed: boolean;
+}
+
+### .#HOST_LOG_PREFIX
+export declare const HOST_LOG_PREFIX: "procedure.log.";
+
+### .#HOST_LOG_SCOPE
+export declare const HOST_LOG_SCOPE = "@procedures/peer";
+
+### .#HOST_PROBE_PREFIX
+export declare const HOST_PROBE_PREFIX = "/_probes";
+
+### .#HostCheck
+export interface HostCheck {
+    readonly check: Check;
+    readonly run: CheckFn;
+}
+
+### .#HostCollection
+export interface HostCollection {
+    readonly storage: CollectionStorage<unknown>;
+    readonly procedures?: boolean | CollectionProceduresOptions | undefined;
+}
+
+### .#HostController
+export interface HostController {
+    readonly name: string;
+    readonly requires: readonly string[];
+    readonly patterns: readonly HostPattern[];
+}
+
+### .#HostControllerOptions
+export interface HostControllerOptions {
+    readonly requires?: readonly string[] | undefined;
+}
+
+### .#HostDependency
+export interface HostDependency {
+    readonly name: string;
+    readonly spec: Omit<Dependency, "name">;
+    readonly handle: DependencyHandle;
+}
+
+### .#HostEndpoint
+export interface HostEndpoint {
+    readonly type: string;
+    readonly address: string;
+}
+
+### .#HostFace
 export interface HostFace {
     readonly handler?: ((req: IncomingMessage, res: NodeResponse, scope?: Scope) => boolean) | undefined;
     readonly upgrade?: HostFaceUpgrade | undefined;
@@ -279,7 +324,7 @@ export interface HostFace {
     readonly clientFor?: ((connectionId: string) => Client | undefined) | undefined;
 }
 
-### dist/host/faces.d.ts#HostFaceContext
+### .#HostFaceContext
 export interface HostFaceContext {
     readonly name: string;
     readonly handler: FaceHandler;
@@ -291,78 +336,23 @@ export interface HostFaceContext {
     readonly logger?: Logger | undefined;
 }
 
-### dist/host/faces.d.ts#HostFaceEndpoint
+### .#HostFaceEndpoint
 export interface HostFaceEndpoint {
     readonly type: string;
     readonly scheme: "http" | "ws";
     readonly path: string;
 }
 
-### dist/host/faces.d.ts#HostFaceFactory
+### .#HostFaceFactory
 export type HostFaceFactory = (context: HostFaceContext) => HostFace;
 
-### dist/host/faces.d.ts#HostFaceUpgrade
+### .#HostFaceUpgrade
 export interface HostFaceUpgrade {
     readonly match: string | ((req: IncomingMessage) => boolean);
     readonly handler: (req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope) => unknown;
 }
 
-### dist/host/faces.d.ts#HttpFaceOptions
-export interface HttpFaceOptions extends ProcedureHandlerOptions, FaceCallRules {
-    readonly match?: ((req: IncomingMessage) => boolean) | undefined;
-}
-
-### dist/host/faces.d.ts#WsFaceOptions
-export interface WsFaceOptions extends UpgradeHandlerOptions, FaceCallRules {
-}
-
-### dist/host/faces.d.ts#httpFace
-export declare function httpFace(options?: HttpFaceOptions): HostFaceFactory;
-
-### dist/host/faces.d.ts#wsFace
-export declare function wsFace(options?: WsFaceOptions): HostFaceFactory;
-
-### dist/host/index.d.ts#HOST_PROBE_PREFIX
-export declare const HOST_PROBE_PREFIX = "/_probes";
-
-### dist/host/index.d.ts#HostCheck
-export interface HostCheck {
-    readonly check: Check;
-    readonly run: CheckFn;
-}
-
-### dist/host/index.d.ts#HostCollection
-export interface HostCollection {
-    readonly storage: CollectionStorage<unknown>;
-    readonly procedures?: boolean | CollectionProceduresOptions | undefined;
-}
-
-### dist/host/index.d.ts#HostController
-export interface HostController {
-    readonly name: string;
-    readonly requires: readonly string[];
-    readonly patterns: readonly HostPattern[];
-}
-
-### dist/host/index.d.ts#HostControllerOptions
-export interface HostControllerOptions {
-    readonly requires?: readonly string[] | undefined;
-}
-
-### dist/host/index.d.ts#HostDependency
-export interface HostDependency {
-    readonly name: string;
-    readonly spec: Omit<Dependency, "name">;
-    readonly handle: DependencyHandle;
-}
-
-### dist/host/index.d.ts#HostEndpoint
-export interface HostEndpoint {
-    readonly type: string;
-    readonly address: string;
-}
-
-### dist/host/index.d.ts#HostInfo
+### .#HostInfo
 export interface HostInfo {
     readonly id: string;
     readonly startedAt: number;
@@ -371,10 +361,10 @@ export interface HostInfo {
     procedureCount(): number;
 }
 
-### dist/host/index.d.ts#HostKnobs
+### .#HostKnobs
 export type HostKnobs = Parameters<ServiceBuilder["server"]>[1];
 
-### dist/host/index.d.ts#HostListener
+### .#HostListener
 export interface HostListener {
     readonly name?: string | undefined;
     readonly port: number;
@@ -383,33 +373,141 @@ export interface HostListener {
     readonly knobs: HttpKnobs;
 }
 
-### dist/host/index.d.ts#HostPart
+### .#HostPart
 export interface HostPart {
     readonly name: string;
     readonly knobs: HostKnobs;
     readonly impl: TransportImpl;
 }
 
-### dist/host/index.d.ts#HostPattern
+### .#HostPattern
 export interface HostPattern {
     readonly pattern: string;
     readonly operations: Readonly<Record<string, Operation>>;
     readonly operationOf: OperationOf;
 }
 
-### dist/host/index.d.ts#HostProbes
+### .#HostProbes
 export interface HostProbes {
     readonly prefix?: string | undefined;
     readonly until?: MountStage | undefined;
 }
 
-### dist/host/index.d.ts#HostServerOptions
+### .#HostServerOptions
 export type HostServerOptions = Omit<ProcedureServerOptions, "registry" | "collections" | "clock" | "transports" | "expose" | "token" | "principalOf" | "events" | "interceptors" | "limits" | "limitStores">;
 
-### dist/host/index.d.ts#LOCAL_LISTENER_KNOBS
+### .#HttpFaceOptions
+export interface HttpFaceOptions extends ProcedureHandlerOptions, FaceCallRules {
+    readonly match?: ((req: IncomingMessage) => boolean) | undefined;
+}
+
+### .#HttpTracker
+export type HttpTracker = (req: IncomingMessage, res: NodeResponse, key: string, serve: (signal: AbortSignal) => Promise<void> | void, operation?: CallOperation) => Promise<void>;
+
+### .#HttpTrackerOptions
+export interface HttpTrackerOptions {
+    readonly controller: string;
+    readonly face: string;
+    readonly life: () => Lifecycle | null;
+}
+
+### .#HttpTransportConfig
+export interface HttpTransportConfig {
+    type: "http";
+    port?: number | undefined;
+    host?: string | undefined;
+    basePath?: string | undefined;
+    cors?: boolean | undefined;
+    corsOrigins?: string[] | undefined;
+    urlStrategy?: "rest" | "rpc" | undefined;
+    token?: string | undefined;
+    bodyLimit?: number | undefined;
+}
+
+### .#LOCAL_LISTENER_KNOBS
 export declare const LOCAL_LISTENER_KNOBS: HttpKnobs;
 
-### dist/host/index.d.ts#ProcedureHost
+### .#LocalFace
+export interface LocalFace {
+    readonly face: HostFaceFactory;
+    readonly transport: Transport;
+}
+
+### .#LocalTransportConfig
+export interface LocalTransportConfig {
+    type: "local";
+}
+
+### .#ManifestGenerateInput
+export interface ManifestGenerateInput {
+    formats?: ManifestFormat[] | undefined;
+    namespace?: string[] | undefined;
+    outputDir?: string | undefined;
+}
+
+### .#ManifestGenerateOutput
+export interface ManifestGenerateOutput {
+    json?: {
+        procedures: ProcedureInfo[];
+        generatedAt: string;
+        version: string;
+    } | undefined;
+    typescript?: string | undefined;
+    filesWritten?: string[] | undefined;
+}
+
+### .#PEER_PROFILE
+export declare const PEER_PROFILE: Profile;
+
+### .#Peer
+export interface Peer {
+    id: string;
+    start(): Promise<void>;
+    stop(options?: StopOptions): Promise<void>;
+    getEndpoints(): PeerEndpoint[];
+    getServer(): ProcedureServer;
+    getHost(): ProcedureHost;
+    connections(): string[];
+    clientFor(connectionId: string): Client;
+}
+
+### .#PeerConnection
+export interface PeerConnection {
+    id: string;
+    remotePeerId: string;
+    transport: TransportType;
+    state: "connecting" | "connected" | "disconnected" | "error";
+    remoteProcedures: ProcedureInfo[];
+    connectedAt?: Date;
+}
+
+### .#PeerEndpoint
+export interface PeerEndpoint {
+    type: TransportType;
+    address: string;
+}
+
+### .#PeerOptions
+export interface PeerOptions {
+    id: string;
+    transports: TransportConfig[];
+    autoRegister?: boolean;
+    registry?: ProcedureRegistry;
+    expose?: ((path: ProcedurePath) => boolean) | undefined;
+    metrics?: boolean | undefined;
+    tracing?: boolean | undefined;
+    policy?: HostPolicy | undefined;
+    profile?: Profile | undefined;
+}
+
+### .#ProcedureAnnounceMessage
+export interface ProcedureAnnounceMessage {
+    type: "procedure-announce";
+    peerId: string;
+    procedures: ProcedureInfo[];
+}
+
+### .#ProcedureHost
 export interface ProcedureHost {
     readonly name: string;
     readonly id: string;
@@ -429,7 +527,7 @@ export interface ProcedureHost {
     clientFor(connectionId: string): Client;
 }
 
-### dist/host/index.d.ts#ProcedureHostFaces
+### .#ProcedureHostFaces
 export interface ProcedureHostFaces {
     readonly http?: boolean | HttpFaceOptions | HostFaceFactory | undefined;
     readonly ws?: boolean | WsFaceOptions | HostFaceFactory | undefined;
@@ -437,7 +535,7 @@ export interface ProcedureHostFaces {
     readonly [face: string]: boolean | HttpFaceOptions | WsFaceOptions | HostFaceFactory | undefined;
 }
 
-### dist/host/index.d.ts#ProcedureHostOptions
+### .#ProcedureHostOptions
 export interface ProcedureHostOptions {
     readonly name?: string | undefined;
     readonly id?: string | undefined;
@@ -458,31 +556,72 @@ export interface ProcedureHostOptions {
     readonly endpoints?: readonly HostEndpoint[] | undefined;
 }
 
-### dist/host/index.d.ts#createProcedureHost
-export declare function createProcedureHost(options?: ProcedureHostOptions): ProcedureHost;
-
-### dist/host/local-face.d.ts#LocalFace
-export interface LocalFace {
-    readonly face: HostFaceFactory;
-    readonly transport: Transport;
+### .#ProcedureInfo
+export interface ProcedureInfo {
+    path: string[];
+    description?: string | undefined;
+    inputSchema?: Record<string, unknown> | undefined;
+    outputSchema?: Record<string, unknown> | undefined;
 }
 
-### dist/host/local-face.d.ts#localFace
-export declare function localFace(): LocalFace;
+### .#ProcedureManifest
+export interface ProcedureManifest {
+    version: string;
+    generatedAt: string;
+    procedures: ProcedureInfo[];
+}
 
-### dist/host/log-records.d.ts#HOST_LOG_PREFIX
-export declare const HOST_LOG_PREFIX: "procedure.log.";
+### .#ProcedureUpdateMessage
+export interface ProcedureUpdateMessage {
+    type: "procedure-update";
+    peerId: string;
+    added?: ProcedureInfo[];
+    removed?: string[];
+}
 
-### dist/host/log-records.d.ts#HOST_LOG_SCOPE
-export declare const HOST_LOG_SCOPE = "@procedures/peer";
+### .#ServerConnectInput
+export interface ServerConnectInput {
+    address: string;
+    transport?: TransportType | undefined;
+    timeout?: number | undefined;
+}
 
-### dist/host/log-records.d.ts#recordLogger
-export declare function recordLogger(next?: Logger): Logger;
+### .#ServerConnectOutput
+export interface ServerConnectOutput {
+    connectionId: string;
+    remotePeerId: string;
+    remoteProcedures: ProcedureInfo[];
+}
 
-### dist/host/static-face.d.ts#DEFAULT_STATIC_HEADERS
-export declare const DEFAULT_STATIC_HEADERS: Readonly<Record<string, string>>;
+### .#ServerCreateInput
+export interface ServerCreateInput {
+    transports?: TransportConfig[] | undefined;
+    autoRegister?: boolean | undefined;
+    token?: string | undefined;
+    expose?: string[] | undefined;
+}
 
-### dist/host/static-face.d.ts#StaticFaceOptions
+### .#ServerCreateOutput
+export interface ServerCreateOutput {
+    serverId: string;
+    endpoints: Array<{
+        type: TransportType;
+        address: string;
+    }>;
+    procedureCount: number;
+}
+
+### .#ServerDisconnectInput
+export interface ServerDisconnectInput {
+    connectionId: string;
+}
+
+### .#ServerDisconnectOutput
+export interface ServerDisconnectOutput {
+    success: boolean;
+}
+
+### .#StaticFaceOptions
 export interface StaticFaceOptions {
     readonly root: string;
     readonly basePath?: string | undefined;
@@ -491,140 +630,221 @@ export interface StaticFaceOptions {
     readonly headers?: Readonly<Record<string, string>> | undefined;
 }
 
-### dist/host/static-face.d.ts#contentTypeOf
-export declare function contentTypeOf(path: string): string;
+### .#TransportConfig
+export type TransportConfig = HttpTransportConfig | WebSocketTransportConfig | LocalTransportConfig;
 
-### dist/host/static-face.d.ts#staticFace
-export declare function staticFace(options: StaticFaceOptions): HostFaceFactory;
+### .#TransportType
+export type TransportType = "http" | "websocket" | "local";
 
-### dist/host/tracking.d.ts#CallDetail
-export interface CallDetail {
-    readonly face: string;
-    readonly key: string;
-    readonly operation: CallOperation;
+### .#WebSocketTransportConfig
+export interface WebSocketTransportConfig {
+    type: "websocket";
+    port?: number | undefined;
+    host?: string | undefined;
+    path?: string | undefined;
+    origins?: string[] | undefined;
+    token?: string | undefined;
 }
 
-### dist/host/tracking.d.ts#CallOperation
-export type CallOperation = "repeatable" | "keyed" | "once";
-
-### dist/host/tracking.d.ts#FaceHandler
-export interface FaceHandler extends RequestHandler {
-    getRegistry(): ProcedureRegistry;
+### .#WsFaceOptions
+export interface WsFaceOptions extends UpgradeHandlerOptions, FaceCallRules {
 }
 
-### dist/host/tracking.d.ts#FaceHandlerOptions
-export interface FaceHandlerOptions {
-    readonly server: ProcedureServer;
-    readonly controller: string;
-    readonly face: string;
-    readonly life: () => Lifecycle | null;
-    readonly keyed: boolean;
-}
-
-### dist/host/tracking.d.ts#HttpTracker
-export type HttpTracker = (req: IncomingMessage, res: NodeResponse, key: string, serve: (signal: AbortSignal) => Promise<void> | void, operation?: CallOperation) => Promise<void>;
-
-### dist/host/tracking.d.ts#HttpTrackerOptions
-export interface HttpTrackerOptions {
-    readonly controller: string;
-    readonly face: string;
-    readonly life: () => Lifecycle | null;
-}
-
-### dist/host/tracking.d.ts#callOperations
+### .#callOperations
 export declare function callOperations(keyedWindowMs: number | undefined): Readonly<Record<string, Operation>>;
 
-### dist/host/tracking.d.ts#faceHandler
+### .#connect
+export declare function connect(options: ConnectOptions): Promise<Connection>;
+
+### .#contentTypeOf
+export declare function contentTypeOf(path: string): string;
+
+### .#createPeer
+export declare function createPeer(options: PeerOptions): Promise<Peer>;
+
+### .#createProcedureHost
+export declare function createProcedureHost(options?: ProcedureHostOptions): ProcedureHost;
+
+### .#disconnect
+export declare function disconnect(connectionId: string): Promise<boolean>;
+
+### .#discoveryAnnounceProcedure
+export declare const discoveryAnnounceProcedure: Procedure<DiscoveryAnnounceInput, ProcedureAnnounceMessage, {
+    description: string;
+    internal: boolean;
+    effects: Effects;
+}>;
+
+### .#exposeRule
+export declare function exposeRule(patterns: readonly string[]): (path: ProcedurePath) => boolean;
+
+### .#faceHandler
 export declare function faceHandler(options: FaceHandlerOptions): FaceHandler;
 
-### dist/host/tracking.d.ts#httpTracker
+### .#generateJson
+export declare function generateJson(procedures: ProcedureInfo[]): ProcedureManifest;
+
+### .#generateJsonString
+export declare function generateJsonString(procedures: ProcedureInfo[]): string;
+
+### .#generateTypeScript
+export declare function generateTypeScript(procedures: ProcedureInfo[]): string;
+
+### .#getActivePeerIds
+export declare function getActivePeerIds(): string[];
+
+### .#getConnection
+export declare function getConnection(connectionId: string): Connection | undefined;
+
+### .#getConnectionIds
+export declare function getConnectionIds(): string[];
+
+### .#getPeer
+export declare function getPeer(serverId: string): Peer | undefined;
+
+### .#getProcedureInfos
+export declare function getProcedureInfos(registry?: ProcedureRegistryLike, expose?: (path: ProcedurePath) => boolean): ProcedureInfo[];
+
+### .#httpFace
+export declare function httpFace(options?: HttpFaceOptions): HostFaceFactory;
+
+### .#httpTracker
 export declare function httpTracker(options: HttpTrackerOptions): HttpTracker;
 
-### dist/host/tracking.d.ts#operationOfCall
+### .#localFace
+export declare function localFace(): LocalFace;
+
+### .#manifestGenerateProcedure
+export declare const manifestGenerateProcedure: Procedure<ManifestGenerateInput, ManifestGenerateOutput, {
+    description: string;
+    effects: Effects;
+    fsRoot: FsRootRules;
+}>;
+
+### .#operationOfCall
 export declare const operationOfCall: OperationOf;
 
-### dist/http/body.d.ts#BodyFault
+### .#peerHostOptions
+export declare function peerHostOptions(options: PeerOptions, name?: string): ProcedureHostOptions;
+
+### .#procedures
+export declare const procedures: readonly AnyProcedure[];
+
+### .#recordLogger
+export declare function recordLogger(next?: Logger): Logger;
+
+### .#registerServerProcedures
+export declare const registerServerProcedures: PackageDefinition["register"];
+
+### .#serverConnectProcedure
+export declare const serverConnectProcedure: Procedure<ServerConnectInput, ServerConnectOutput, {
+    description: string;
+    effects: Effects;
+}>;
+
+### .#serverCreateProcedure
+export declare const serverCreateProcedure: Procedure<ServerCreateInput, ServerCreateOutput, {
+    description: string;
+    effects: Effects;
+}>;
+
+### .#serverDisconnectProcedure
+export declare const serverDisconnectProcedure: Procedure<ServerDisconnectInput, ServerDisconnectOutput, {
+    description: string;
+    effects: Effects;
+}>;
+
+### .#staticFace
+export declare function staticFace(options: StaticFaceOptions): HostFaceFactory;
+
+### .#watchProcedures
+export declare function watchProcedures(callback: (event: "register" | "unregister", info: ProcedureInfo) => void, registry?: ProcedureRegistry): () => void;
+
+### .#wsFace
+export declare function wsFace(options?: WsFaceOptions): HostFaceFactory;
+
+### ./http#BodyFault
 export interface BodyFault {
     readonly error: string;
     readonly tooLarge?: true;
 }
 
-### dist/http/body.d.ts#BodyRead
+### ./http#BodyRead
 export type BodyRead = {
     readonly text: string;
 } | BodyFault;
 
-### dist/http/body.d.ts#BytesRead
+### ./http#BytesRead
 export type BytesRead = {
     readonly bytes: Buffer;
 } | BodyFault;
 
-### dist/http/body.d.ts#readBody
-export declare function readBody(req: IncomingMessage, max: number): Promise<BodyRead>;
-
-### dist/http/body.d.ts#readBytes
-export declare function readBytes(req: IncomingMessage, max: number): Promise<BytesRead>;
-
-### dist/http/body.d.ts#sendJson
-export declare function sendJson(res: ServerResponse, status: number, body: unknown): void;
-
-### dist/http/forward-retry.d.ts#FORWARD_RETRY_BODY_MAX
+### ./http#FORWARD_RETRY_BODY_MAX
 export declare const FORWARD_RETRY_BODY_MAX: number;
 
-### dist/http/forward-retry.d.ts#FORWARD_RETRY_CONNECT_MS
+### ./http#FORWARD_RETRY_CONNECT_MS
 export declare const FORWARD_RETRY_CONNECT_MS: number;
 
-### dist/http/forward-retry.d.ts#KeptBody
+### ./http#KeptBody
 export interface KeptBody {
     readonly whole: () => Promise<readonly Buffer[] | undefined>;
     readonly drop: () => void;
 }
 
-### dist/http/forward-retry.d.ts#keepBody
+### ./http#keepBody
 export declare function keepBody(req: IncomingMessage, max?: number): KeptBody;
 
-### dist/http/forward-retry.d.ts#limitConnect
-export declare function limitConnect(upstream: ClientRequest, ms?: number): void;
-
-### dist/http/forward-retry.d.ts#staleCheck
-export declare function staleCheck(upstream: ClientRequest): (error: Error) => boolean;
-
-### dist/http/stage.d.ts#keepStage
+### ./http#keepStage
 export declare function keepStage<T extends (...args: never[]) => unknown>(wrapper: T, ...inner: readonly unknown[]): T;
 
-### dist/http/stage.d.ts#stageOf
+### ./http#limitConnect
+export declare function limitConnect(upstream: ClientRequest, ms?: number): void;
+
+### ./http#readBody
+export declare function readBody(req: IncomingMessage, max: number): Promise<BodyRead>;
+
+### ./http#readBytes
+export declare function readBytes(req: IncomingMessage, max: number): Promise<BytesRead>;
+
+### ./http#sendJson
+export declare function sendJson(res: ServerResponse, status: number, body: unknown): void;
+
+### ./http#stageOf
 export declare function stageOf(handlers: readonly unknown[]): MountStage | undefined;
 
-### dist/local-caller.d.ts#LocalFacts
+### ./http#staleCheck
+export declare function staleCheck(upstream: ClientRequest): (error: Error) => boolean;
+
+### ./local-caller#LocalFacts
 export type LocalFacts = Pick<Credentials, "headers" | "connection">;
 
-### dist/local-caller.d.ts#LocalOptions
+### ./local-caller#LocalOptions
 export interface LocalOptions {
     readonly nodeFetch?: boolean | undefined;
 }
 
-### dist/local-caller.d.ts#NODE_FETCH_HEADER
+### ./local-caller#NODE_FETCH_HEADER
 export declare const NODE_FETCH_HEADER: string;
 
-### dist/local-caller.d.ts#REFUSED_HEADERS
+### ./local-caller#REFUSED_HEADERS
 export declare const REFUSED_HEADERS: readonly string[];
 
-### dist/local-caller.d.ts#REFUSED_PREFIXES
+### ./local-caller#REFUSED_PREFIXES
 export declare const REFUSED_PREFIXES: readonly string[];
 
-### dist/local-caller.d.ts#headerRefusal
+### ./local-caller#headerRefusal
 export declare function headerRefusal(headers: Readonly<Record<string, unknown>>, options?: LocalOptions): string | null;
 
-### dist/local-caller.d.ts#isLoopbackPeer
+### ./local-caller#isLoopbackPeer
 export declare function isLoopbackPeer(connection: RequestConnection | undefined): boolean;
 
-### dist/local-caller.d.ts#localRefusal
+### ./local-caller#localRefusal
 export declare function localRefusal(facts: LocalFacts, options?: LocalOptions): string | null;
 
-### dist/local-caller.d.ts#refusedHeader
+### ./local-caller#refusedHeader
 export declare function refusedHeader(headers: Readonly<Record<string, unknown>>, options?: LocalOptions): string | undefined;
 
-### dist/lockfile.d.ts#LockfileData
+### ./lockfile#LockfileData
 export interface LockfileData {
     pid: number;
     port: number;
@@ -638,82 +858,60 @@ export interface LockfileData {
     fsRoot?: string;
 }
 
-### dist/lockfile.d.ts#LockfileHandle
+### ./lockfile#LockfileHandle
 export interface LockfileHandle {
     connect(): void;
     close(): void;
 }
 
-### dist/lockfile.d.ts#checkServer
+### ./lockfile#checkServer
 export declare function checkServer(lockfile: LockfileData, timeoutMs?: number): Promise<"alive" | "dead" | "other">;
 
-### dist/lockfile.d.ts#findServer
+### ./lockfile#findServer
 export declare function findServer(match: {
     cwd: string;
     build: string;
     fsRoot?: string | undefined;
 }): Promise<LockfileData | null>;
 
-### dist/lockfile.d.ts#getMarkDir
+### ./lockfile#getMarkDir
 export declare function getMarkDir(): string;
 
-### dist/lockfile.d.ts#getServersDir
+### ./lockfile#getServersDir
 export declare function getServersDir(): string;
 
-### dist/lockfile.d.ts#lockfileHandle
+### ./lockfile#lockfileHandle
 export declare function lockfileHandle(data: LockfileData): LockfileHandle;
 
-### dist/lockfile.d.ts#readAllLockfiles
+### ./lockfile#readAllLockfiles
 export declare function readAllLockfiles(): LockfileData[];
 
-### dist/lockfile.d.ts#readLockfileForPort
+### ./lockfile#readLockfileForPort
 export declare function readLockfileForPort(port: number): LockfileData | null;
 
-### dist/lockfile.d.ts#removeLockfileForPort
+### ./lockfile#removeLockfileForPort
 export declare function removeLockfileForPort(port: number): void;
 
-### dist/lockfile.d.ts#writeLockfile
+### ./lockfile#writeLockfile
 export declare function writeLockfile(data: LockfileData): void;
 
-### dist/manifest/json.d.ts#ProcedureManifest
-export interface ProcedureManifest {
-    version: string;
-    generatedAt: string;
-    procedures: ProcedureInfo[];
-}
-
-### dist/manifest/json.d.ts#generateJson
-export declare function generateJson(procedures: ProcedureInfo[]): ProcedureManifest;
-
-### dist/manifest/json.d.ts#generateJsonString
-export declare function generateJsonString(procedures: ProcedureInfo[]): string;
-
-### dist/manifest/typescript.d.ts#generateTypeScript
-export declare function generateTypeScript(procedures: ProcedureInfo[]): string;
-
-### dist/module.d.ts#procedures
-export declare const procedures: readonly AnyProcedure[];
-
-### dist/module.d.ts#registerServerProcedures
-export declare const registerServerProcedures: PackageDefinition["register"];
-
-### dist/module.d.ts#serverModule
+### ./module#serverModule
 export declare const serverModule: ProcedureModule;
 
-### dist/page-follow.d.ts#PageFollow
+### ./page-follow#PageFollow
 export interface PageFollow {
     start(): void;
     stop(): void;
     state(): PageFollowState;
 }
 
-### dist/page-follow.d.ts#PageFollowAbort
+### ./page-follow#PageFollowAbort
 export interface PageFollowAbort {
     readonly signal: unknown;
     abort(): void;
 }
 
-### dist/page-follow.d.ts#PageFollowItem
+### ./page-follow#PageFollowItem
 export interface PageFollowItem {
     readonly kind: string;
     readonly cursor?: string;
@@ -723,7 +921,7 @@ export interface PageFollowItem {
     readonly at?: number;
 }
 
-### dist/page-follow.d.ts#PageFollowOptions
+### ./page-follow#PageFollowOptions
 export interface PageFollowOptions {
     open(input: {
         readonly cursor?: string;
@@ -741,10 +939,10 @@ export interface PageFollowOptions {
     silentMs?: number;
 }
 
-### dist/page-follow.d.ts#PageFollowReason
+### ./page-follow#PageFollowReason
 export type PageFollowReason = "first" | "renew" | "drop";
 
-### dist/page-follow.d.ts#PageFollowState
+### ./page-follow#PageFollowState
 export interface PageFollowState {
     readonly live: boolean;
     readonly stopped: boolean;
@@ -756,57 +954,10 @@ export interface PageFollowState {
     readonly heardAt: number | null;
 }
 
-### dist/page-follow.d.ts#createPageFollow
+### ./page-follow#createPageFollow
 export declare function createPageFollow(options: PageFollowOptions): PageFollow;
 
-### dist/peer/index.d.ts#PEER_PROFILE
-export declare const PEER_PROFILE: Profile;
-
-### dist/peer/index.d.ts#Peer
-export interface Peer {
-    id: string;
-    start(): Promise<void>;
-    stop(options?: StopOptions): Promise<void>;
-    getEndpoints(): PeerEndpoint[];
-    getServer(): ProcedureServer;
-    getHost(): ProcedureHost;
-    connections(): string[];
-    clientFor(connectionId: string): Client;
-}
-
-### dist/peer/index.d.ts#PeerEndpoint
-export interface PeerEndpoint {
-    type: TransportType;
-    address: string;
-}
-
-### dist/peer/index.d.ts#PeerOptions
-export interface PeerOptions {
-    id: string;
-    transports: TransportConfig[];
-    autoRegister?: boolean;
-    registry?: ProcedureRegistry;
-    expose?: ((path: ProcedurePath) => boolean) | undefined;
-    metrics?: boolean | undefined;
-    tracing?: boolean | undefined;
-    policy?: HostPolicy | undefined;
-    profile?: Profile | undefined;
-}
-
-### dist/peer/index.d.ts#createPeer
-export declare function createPeer(options: PeerOptions): Promise<Peer>;
-
-### dist/peer/index.d.ts#peerHostOptions
-export declare function peerHostOptions(options: PeerOptions, name?: string): ProcedureHostOptions;
-
-### dist/procedures/manifest.generate.d.ts#manifestGenerateProcedure
-export declare const manifestGenerateProcedure: Procedure<ManifestGenerateInput, ManifestGenerateOutput, {
-    description: string;
-    effects: Effects;
-    fsRoot: FsRootRules;
-}>;
-
-### dist/procedures/server.call.d.ts#ServerCallInput
+### ./procedures#ServerCallInput
 export interface ServerCallInput {
     connectionId?: string | undefined;
     address?: string | undefined;
@@ -814,33 +965,18 @@ export interface ServerCallInput {
     input?: unknown;
 }
 
-### dist/procedures/server.call.d.ts#ServerCallOutput
+### ./procedures#ServerCallOutput
 export interface ServerCallOutput {
     result: unknown;
     connectionId: string;
     path: string[];
 }
 
-### dist/procedures/server.call.d.ts#serverCallProcedure
-export declare const serverCallProcedure: Procedure<ServerCallInput, ServerCallOutput, {
-    description: string;
-    effects: Effects;
-    args: string[];
-    shorts: Record<string, string>;
-    output: string;
-}>;
-
-### dist/procedures/server.connect.d.ts#serverConnectProcedure
-export declare const serverConnectProcedure: Procedure<ServerConnectInput, ServerConnectOutput, {
-    description: string;
-    effects: Effects;
-}>;
-
-### dist/procedures/server.connections.d.ts#ServerConnectionsInput
+### ./procedures#ServerConnectionsInput
 export interface ServerConnectionsInput {
 }
 
-### dist/procedures/server.connections.d.ts#ServerConnectionsOutput
+### ./procedures#ServerConnectionsOutput
 export interface ServerConnectionsOutput {
     connections: Array<{
         connectionId: string;
@@ -852,32 +988,7 @@ export interface ServerConnectionsOutput {
     }>;
 }
 
-### dist/procedures/server.connections.d.ts#serverConnectionsProcedure
-export declare const serverConnectionsProcedure: Procedure<ServerConnectionsInput, ServerConnectionsOutput, {
-    description: string;
-    effects: Effects;
-    output: string;
-}>;
-
-### dist/procedures/server.create.d.ts#getActivePeerIds
-export declare function getActivePeerIds(): string[];
-
-### dist/procedures/server.create.d.ts#getPeer
-export declare function getPeer(serverId: string): Peer | undefined;
-
-### dist/procedures/server.create.d.ts#serverCreateProcedure
-export declare const serverCreateProcedure: Procedure<ServerCreateInput, ServerCreateOutput, {
-    description: string;
-    effects: Effects;
-}>;
-
-### dist/procedures/server.disconnect.d.ts#serverDisconnectProcedure
-export declare const serverDisconnectProcedure: Procedure<ServerDisconnectInput, ServerDisconnectOutput, {
-    description: string;
-    effects: Effects;
-}>;
-
-### dist/procedures/session.copy.d.ts#SessionCopyCommandInput
+### ./procedures#SessionCopyCommandInput
 export interface SessionCopyCommandInput {
     home: string;
     session: string;
@@ -885,53 +996,69 @@ export interface SessionCopyCommandInput {
     ssh?: boolean | undefined;
 }
 
-### dist/procedures/session.copy.d.ts#SessionCopyCommandOutput
+### ./procedures#SessionCopyCommandOutput
 export interface SessionCopyCommandOutput {
     candidates: CopyCandidate[];
     command?: string[] | undefined;
 }
 
-### dist/procedures/session.copy.d.ts#SessionCopyVerdictInput
+### ./procedures#SessionCopyVerdictInput
 export interface SessionCopyVerdictInput {
     session: string;
     candidates: CopyCandidate[];
     output: string;
 }
 
-### dist/procedures/session.copy.d.ts#SessionCopyVerdictOutput
+### ./procedures#SessionCopyVerdictOutput
 export interface SessionCopyVerdictOutput {
     outcome: CopyOutcome;
     candidate?: CopyCandidate | undefined;
 }
 
-### dist/procedures/session.copy.d.ts#sessionCopyCommandProcedure
+### ./procedures#serverCallProcedure
+export declare const serverCallProcedure: Procedure<ServerCallInput, ServerCallOutput, {
+    description: string;
+    effects: Effects;
+    args: string[];
+    shorts: Record<string, string>;
+    output: string;
+}>;
+
+### ./procedures#serverConnectionsProcedure
+export declare const serverConnectionsProcedure: Procedure<ServerConnectionsInput, ServerConnectionsOutput, {
+    description: string;
+    effects: Effects;
+    output: string;
+}>;
+
+### ./procedures#sessionCopyCommandProcedure
 export declare const sessionCopyCommandProcedure: Procedure<SessionCopyCommandInput, SessionCopyCommandOutput, {
     description: string;
     effects: Effects;
     output: string;
 }>;
 
-### dist/procedures/session.copy.d.ts#sessionCopyVerdictProcedure
+### ./procedures#sessionCopyVerdictProcedure
 export declare const sessionCopyVerdictProcedure: Procedure<SessionCopyVerdictInput, SessionCopyVerdictOutput, {
     description: string;
     effects: Effects;
     output: string;
 }>;
 
-### dist/session-copy.d.ts#COPY_OUTCOMES
+### ./session-copy#COPY_OUTCOMES
 export declare const COPY_OUTCOMES: readonly ["not-live", "other-folder", "no-copy", "two-owners", "old-live", "followed"];
 
-### dist/session-copy.d.ts#COPY_SCRIPT
+### ./session-copy#COPY_SCRIPT
 export declare const COPY_SCRIPT: string;
 
-### dist/session-copy.d.ts#CopyCandidate
+### ./session-copy#CopyCandidate
 export interface CopyCandidate {
     readonly owner: string;
     readonly before: string;
     readonly folder: string;
 }
 
-### dist/session-copy.d.ts#CopyCommandOptions
+### ./session-copy#CopyCommandOptions
 export interface CopyCommandOptions {
     readonly home: string;
     readonly session: string;
@@ -939,7 +1066,7 @@ export interface CopyCommandOptions {
     readonly ssh?: boolean | undefined;
 }
 
-### dist/session-copy.d.ts#CopyFacts
+### ./session-copy#CopyFacts
 export interface CopyFacts {
     readonly live: readonly {
         readonly session: string;
@@ -948,23 +1075,23 @@ export interface CopyFacts {
     readonly marks: ReadonlyMap<string, CopyMarks>;
 }
 
-### dist/session-copy.d.ts#CopyMarks
+### ./session-copy#CopyMarks
 export interface CopyMarks {
     readonly fork: number;
     readonly total: number;
     readonly shared: number;
 }
 
-### dist/session-copy.d.ts#CopyOutcome
+### ./session-copy#CopyOutcome
 export type CopyOutcome = (typeof COPY_OUTCOMES)[number];
 
-### dist/session-copy.d.ts#CopyVerdict
+### ./session-copy#CopyVerdict
 export interface CopyVerdict {
     readonly outcome: CopyOutcome;
     readonly candidate?: CopyCandidate | undefined;
 }
 
-### dist/session-copy.d.ts#SessionRecord
+### ./session-copy#SessionRecord
 export interface SessionRecord {
     readonly owner: string;
     readonly session?: string | undefined;
@@ -972,165 +1099,38 @@ export interface SessionRecord {
     readonly folder?: string | undefined;
 }
 
-### dist/session-copy.d.ts#copyCandidates
+### ./session-copy#copyCandidates
 export declare function copyCandidates(records: readonly SessionRecord[], options: {
     readonly home: string;
     readonly session: string;
 }): CopyCandidate[];
 
-### dist/session-copy.d.ts#copyCommand
+### ./session-copy#copyCommand
 export declare function copyCommand(options: CopyCommandOptions): string[];
 
-### dist/session-copy.d.ts#copyFactsIn
+### ./session-copy#copyFactsIn
 export declare function copyFactsIn(output: string): CopyFacts;
 
-### dist/session-copy.d.ts#copyVerdict
+### ./session-copy#copyVerdict
 export declare function copyVerdict(session: string, candidates: readonly CopyCandidate[], facts: CopyFacts): CopyVerdict;
 
-### dist/session-copy.d.ts#folderOnHost
+### ./session-copy#folderOnHost
 export declare function folderOnHost(home: string, folder: unknown): string | undefined;
 
-### dist/session-copy.d.ts#homeFolderOf
+### ./session-copy#homeFolderOf
 export declare function homeFolderOf(login: {
     readonly user: string;
     readonly runAs?: string | undefined;
 }): string;
 
-### dist/session-copy.d.ts#isCopiedTranscript
+### ./session-copy#isCopiedTranscript
 export declare function isCopiedTranscript(marks: CopyMarks | undefined): boolean;
 
-### dist/session-copy.d.ts#isSessionId
+### ./session-copy#isSessionId
 export declare function isSessionId(value: unknown): value is string;
 
-### dist/session-copy.d.ts#projectKeyOf
+### ./session-copy#projectKeyOf
 export declare function projectKeyOf(folder: string): string;
 
-### dist/session-copy.d.ts#shortSessionId
+### ./session-copy#shortSessionId
 export declare function shortSessionId(session: string): string;
-
-### dist/types.d.ts#HttpTransportConfig
-export interface HttpTransportConfig {
-    type: "http";
-    port?: number | undefined;
-    host?: string | undefined;
-    basePath?: string | undefined;
-    cors?: boolean | undefined;
-    corsOrigins?: string[] | undefined;
-    urlStrategy?: "rest" | "rpc" | undefined;
-    token?: string | undefined;
-    bodyLimit?: number | undefined;
-}
-
-### dist/types.d.ts#LocalTransportConfig
-export interface LocalTransportConfig {
-    type: "local";
-}
-
-### dist/types.d.ts#ManifestGenerateInput
-export interface ManifestGenerateInput {
-    formats?: ManifestFormat[] | undefined;
-    namespace?: string[] | undefined;
-    outputDir?: string | undefined;
-}
-
-### dist/types.d.ts#ManifestGenerateOutput
-export interface ManifestGenerateOutput {
-    json?: {
-        procedures: ProcedureInfo[];
-        generatedAt: string;
-        version: string;
-    } | undefined;
-    typescript?: string | undefined;
-    filesWritten?: string[] | undefined;
-}
-
-### dist/types.d.ts#PeerConnection
-export interface PeerConnection {
-    id: string;
-    remotePeerId: string;
-    transport: TransportType;
-    state: "connecting" | "connected" | "disconnected" | "error";
-    remoteProcedures: ProcedureInfo[];
-    connectedAt?: Date;
-}
-
-### dist/types.d.ts#ProcedureAnnounceMessage
-export interface ProcedureAnnounceMessage {
-    type: "procedure-announce";
-    peerId: string;
-    procedures: ProcedureInfo[];
-}
-
-### dist/types.d.ts#ProcedureInfo
-export interface ProcedureInfo {
-    path: string[];
-    description?: string | undefined;
-    inputSchema?: Record<string, unknown> | undefined;
-    outputSchema?: Record<string, unknown> | undefined;
-}
-
-### dist/types.d.ts#ProcedureUpdateMessage
-export interface ProcedureUpdateMessage {
-    type: "procedure-update";
-    peerId: string;
-    added?: ProcedureInfo[];
-    removed?: string[];
-}
-
-### dist/types.d.ts#ServerConnectInput
-export interface ServerConnectInput {
-    address: string;
-    transport?: TransportType | undefined;
-    timeout?: number | undefined;
-}
-
-### dist/types.d.ts#ServerConnectOutput
-export interface ServerConnectOutput {
-    connectionId: string;
-    remotePeerId: string;
-    remoteProcedures: ProcedureInfo[];
-}
-
-### dist/types.d.ts#ServerCreateInput
-export interface ServerCreateInput {
-    transports?: TransportConfig[] | undefined;
-    autoRegister?: boolean | undefined;
-    token?: string | undefined;
-    expose?: string[] | undefined;
-}
-
-### dist/types.d.ts#ServerCreateOutput
-export interface ServerCreateOutput {
-    serverId: string;
-    endpoints: Array<{
-        type: TransportType;
-        address: string;
-    }>;
-    procedureCount: number;
-}
-
-### dist/types.d.ts#ServerDisconnectInput
-export interface ServerDisconnectInput {
-    connectionId: string;
-}
-
-### dist/types.d.ts#ServerDisconnectOutput
-export interface ServerDisconnectOutput {
-    success: boolean;
-}
-
-### dist/types.d.ts#TransportConfig
-export type TransportConfig = HttpTransportConfig | WebSocketTransportConfig | LocalTransportConfig;
-
-### dist/types.d.ts#TransportType
-export type TransportType = "http" | "websocket" | "local";
-
-### dist/types.d.ts#WebSocketTransportConfig
-export interface WebSocketTransportConfig {
-    type: "websocket";
-    port?: number | undefined;
-    host?: string | undefined;
-    path?: string | undefined;
-    origins?: string[] | undefined;
-    token?: string | undefined;
-}

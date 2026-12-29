@@ -6,121 +6,140 @@
 
 ## . (dist/index.d.ts): names
 
-BuilderOperation: dist/operations.d.ts#BuilderOperation
-CatalogSource: dist/module.d.ts#CatalogSource
-FIELD_DESCRIPTIONS: dist/types.d.ts#FIELD_DESCRIPTIONS
-HOST_OPERATIONS: dist/operations.d.ts#HOST_OPERATIONS
-HostAccess: dist/operations.d.ts#HostAccess
-HostAccessAnswer: dist/host-types.d.ts#HostAccessAnswer
-HostAccessRequest: dist/host-types.d.ts#HostAccessRequest
-HostOperationId: dist/operations.d.ts#HostOperationId
-HostOperationSpec: dist/operations.d.ts#HostOperationSpec
-HostRefusal: dist/host-types.d.ts#HostRefusal
-HostRefusalCode: dist/host-types.d.ts#HostRefusalCode
-HostRunEnd: dist/host-types.d.ts#HostRunEnd
-HostRunEntry: dist/host-types.d.ts#HostRunEntry
-HostRunRecords: dist/host-types.d.ts#HostRunRecords
-HostRunResult: dist/host-types.d.ts#HostRunResult
-HostRunStart: dist/host-types.d.ts#HostRunStart
-HostRunner: dist/host-types.d.ts#HostRunner
-HostStartRequest: dist/host-types.d.ts#HostStartRequest
-RESERVED_FIELDS: dist/types.d.ts#RESERVED_FIELDS
-RUN_TO_END: dist/telemetry.d.ts#RUN_TO_END
-RunView: dist/host-types.d.ts#RunView
-SavedWorkflow: dist/host-types.d.ts#SavedWorkflow
-SkippedWorkflow: dist/host-types.d.ts#SkippedWorkflow
-WORKFLOW_ATTRIBUTES: dist/telemetry.d.ts#WORKFLOW_ATTRIBUTES
-WORKFLOW_DURATION: dist/telemetry.d.ts#WORKFLOW_DURATION
-WORKFLOW_DURATION_BUCKETS: dist/telemetry.d.ts#WORKFLOW_DURATION_BUCKETS
-WORKFLOW_FAILURE_EVENT: dist/telemetry.d.ts#WORKFLOW_FAILURE_EVENT
-WORKFLOW_HOST_MODULE_NAME: dist/host.d.ts#WORKFLOW_HOST_MODULE_NAME
-WORKFLOW_MODULE_NAME: dist/module.d.ts#WORKFLOW_MODULE_NAME
-WORKFLOW_SCOPE: dist/telemetry.d.ts#WORKFLOW_SCOPE
-WorkflowCheckInput: dist/types.d.ts#WorkflowCheckInput
-WorkflowCheckInputSchema: dist/types.d.ts#WorkflowCheckInputSchema
-WorkflowCheckOutput: dist/types.d.ts#WorkflowCheckOutput
-WorkflowCheckOutputSchema: dist/types.d.ts#WorkflowCheckOutputSchema
-WorkflowChoicesInput: dist/types.d.ts#WorkflowChoicesInput
-WorkflowChoicesInputSchema: dist/types.d.ts#WorkflowChoicesInputSchema
-WorkflowChoicesOutput: dist/types.d.ts#WorkflowChoicesOutput
-WorkflowChoicesOutputSchema: dist/types.d.ts#WorkflowChoicesOutputSchema
-WorkflowCreateInputSchema: dist/types.d.ts#WorkflowCreateInputSchema
-WorkflowCreateOutput: dist/types.d.ts#WorkflowCreateOutput
-WorkflowCreateOutputSchema: dist/types.d.ts#WorkflowCreateOutputSchema
-WorkflowFacts: dist/host-types.d.ts#WorkflowFacts
-WorkflowFactsSchema: dist/host-types.d.ts#WorkflowFactsSchema
-WorkflowHostOptions: dist/module.d.ts#WorkflowHostOptions
-WorkflowInput: dist/host-types.d.ts#WorkflowInput
-WorkflowListInputSchema: dist/host-types.d.ts#WorkflowListInputSchema
-WorkflowListOutput: dist/host-types.d.ts#WorkflowListOutput
-WorkflowListOutputSchema: dist/host-types.d.ts#WorkflowListOutputSchema
-WorkflowMode: dist/host-types.d.ts#WorkflowMode
-WorkflowOperationInput: dist/types.d.ts#WorkflowOperationInput
-WorkflowOperationOutputSchema: dist/types.d.ts#WorkflowOperationOutputSchema
-type WorkflowOutcome: dist/telemetry.d.ts#WorkflowOutcome
-WorkflowReadInputSchema: dist/host-types.d.ts#WorkflowReadInputSchema
-WorkflowReadOutput: dist/host-types.d.ts#WorkflowReadOutput
-WorkflowReadOutputSchema: dist/host-types.d.ts#WorkflowReadOutputSchema
-WorkflowReadRunInput: dist/host-types.d.ts#WorkflowReadRunInput
-WorkflowReadRunInputSchema: dist/host-types.d.ts#WorkflowReadRunInputSchema
-WorkflowReadRunOutput: dist/host-types.d.ts#WorkflowReadRunOutput
-WorkflowReadRunOutputSchema: dist/host-types.d.ts#WorkflowReadRunOutputSchema
-WorkflowRemoveInputSchema: dist/host-types.d.ts#WorkflowRemoveInputSchema
-WorkflowRemoveOutput: dist/host-types.d.ts#WorkflowRemoveOutput
-WorkflowRemoveOutputSchema: dist/host-types.d.ts#WorkflowRemoveOutputSchema
-WorkflowRunInput: dist/host-types.d.ts#WorkflowRunInput
-WorkflowRunInputSchema: dist/host-types.d.ts#WorkflowRunInputSchema
-WorkflowRunOutput: dist/host-types.d.ts#WorkflowRunOutput
-WorkflowRunOutputSchema: dist/host-types.d.ts#WorkflowRunOutputSchema
-WorkflowSaveInput: dist/host-types.d.ts#WorkflowSaveInput
-WorkflowSaveInputSchema: dist/host-types.d.ts#WorkflowSaveInputSchema
-WorkflowSaveOutput: dist/host-types.d.ts#WorkflowSaveOutput
-WorkflowSaveOutputSchema: dist/host-types.d.ts#WorkflowSaveOutputSchema
-WorkflowServiceOptions: dist/host.d.ts#WorkflowServiceOptions
-WorkflowStore: dist/host-types.d.ts#WorkflowStore
-WorkspaceInput: dist/host-types.d.ts#WorkspaceInput
-builderOperations: dist/operations.d.ts#builderOperations
-catalogOfCall: dist/module.d.ts#catalogOfCall
-createWorkflowHostModule: dist/host.d.ts#createWorkflowHostModule
-createWorkflowHostProcedures: dist/host.d.ts#createWorkflowHostProcedures
-createWorkflowModule: dist/module.d.ts#createWorkflowModule
-createWorkflowProcedures: dist/module.d.ts#createWorkflowProcedures
-operationInputSchema: dist/types.d.ts#operationInputSchema
-registerWorkflowProcedures: dist/module.d.ts#registerWorkflowProcedures
-workflowModule: dist/module.d.ts#workflowModule
+BuilderOperation: .#BuilderOperation
+CatalogSource: .#CatalogSource
+FIELD_DESCRIPTIONS: .#FIELD_DESCRIPTIONS
+HOST_OPERATIONS: .#HOST_OPERATIONS
+HostAccess: .#HostAccess
+HostAccessAnswer: .#HostAccessAnswer
+HostAccessRequest: .#HostAccessRequest
+HostOperationId: .#HostOperationId
+HostOperationSpec: .#HostOperationSpec
+HostRefusal: .#HostRefusal
+HostRefusalCode: .#HostRefusalCode
+HostRunEnd: .#HostRunEnd
+HostRunEntry: .#HostRunEntry
+HostRunRecords: .#HostRunRecords
+HostRunResult: .#HostRunResult
+HostRunStart: .#HostRunStart
+HostRunner: .#HostRunner
+HostStartRequest: .#HostStartRequest
+RESERVED_FIELDS: .#RESERVED_FIELDS
+RUN_TO_END: .#RUN_TO_END
+RunView: .#RunView
+SavedWorkflow: .#SavedWorkflow
+SkippedWorkflow: .#SkippedWorkflow
+WORKFLOW_ATTRIBUTES: .#WORKFLOW_ATTRIBUTES
+WORKFLOW_DURATION: .#WORKFLOW_DURATION
+WORKFLOW_DURATION_BUCKETS: .#WORKFLOW_DURATION_BUCKETS
+WORKFLOW_FAILURE_EVENT: .#WORKFLOW_FAILURE_EVENT
+WORKFLOW_HOST_MODULE_NAME: .#WORKFLOW_HOST_MODULE_NAME
+WORKFLOW_MODULE_NAME: .#WORKFLOW_MODULE_NAME
+WORKFLOW_SCOPE: .#WORKFLOW_SCOPE
+WorkflowCheckInput: .#WorkflowCheckInput
+WorkflowCheckInputSchema: .#WorkflowCheckInputSchema
+WorkflowCheckOutput: .#WorkflowCheckOutput
+WorkflowCheckOutputSchema: .#WorkflowCheckOutputSchema
+WorkflowChoicesInput: .#WorkflowChoicesInput
+WorkflowChoicesInputSchema: .#WorkflowChoicesInputSchema
+WorkflowChoicesOutput: .#WorkflowChoicesOutput
+WorkflowChoicesOutputSchema: .#WorkflowChoicesOutputSchema
+WorkflowCreateInputSchema: .#WorkflowCreateInputSchema
+WorkflowCreateOutput: .#WorkflowCreateOutput
+WorkflowCreateOutputSchema: .#WorkflowCreateOutputSchema
+WorkflowFacts: .#WorkflowFacts
+WorkflowFactsSchema: .#WorkflowFactsSchema
+WorkflowHostOptions: .#WorkflowHostOptions
+WorkflowInput: .#WorkflowInput
+WorkflowListInputSchema: .#WorkflowListInputSchema
+WorkflowListOutput: .#WorkflowListOutput
+WorkflowListOutputSchema: .#WorkflowListOutputSchema
+WorkflowMode: .#WorkflowMode
+WorkflowOperationInput: .#WorkflowOperationInput
+WorkflowOperationOutputSchema: .#WorkflowOperationOutputSchema
+type WorkflowOutcome: .#WorkflowOutcome
+WorkflowReadInputSchema: .#WorkflowReadInputSchema
+WorkflowReadOutput: .#WorkflowReadOutput
+WorkflowReadOutputSchema: .#WorkflowReadOutputSchema
+WorkflowReadRunInput: .#WorkflowReadRunInput
+WorkflowReadRunInputSchema: .#WorkflowReadRunInputSchema
+WorkflowReadRunOutput: .#WorkflowReadRunOutput
+WorkflowReadRunOutputSchema: .#WorkflowReadRunOutputSchema
+WorkflowRemoveInputSchema: .#WorkflowRemoveInputSchema
+WorkflowRemoveOutput: .#WorkflowRemoveOutput
+WorkflowRemoveOutputSchema: .#WorkflowRemoveOutputSchema
+WorkflowRunInput: .#WorkflowRunInput
+WorkflowRunInputSchema: .#WorkflowRunInputSchema
+WorkflowRunOutput: .#WorkflowRunOutput
+WorkflowRunOutputSchema: .#WorkflowRunOutputSchema
+WorkflowSaveInput: .#WorkflowSaveInput
+WorkflowSaveInputSchema: .#WorkflowSaveInputSchema
+WorkflowSaveOutput: .#WorkflowSaveOutput
+WorkflowSaveOutputSchema: .#WorkflowSaveOutputSchema
+WorkflowServiceOptions: .#WorkflowServiceOptions
+WorkflowStore: .#WorkflowStore
+WorkspaceInput: .#WorkspaceInput
+builderOperations: .#builderOperations
+catalogOfCall: .#catalogOfCall
+createWorkflowHostModule: .#createWorkflowHostModule
+createWorkflowHostProcedures: .#createWorkflowHostProcedures
+createWorkflowModule: .#createWorkflowModule
+createWorkflowProcedures: .#createWorkflowProcedures
+operationInputSchema: .#operationInputSchema
+registerWorkflowProcedures: .#registerWorkflowProcedures
+workflowModule: .#workflowModule
 
 ## ./module (dist/module.d.ts): names
 
-CatalogSource: dist/module.d.ts#CatalogSource
-WORKFLOW_MODULE_NAME: dist/module.d.ts#WORKFLOW_MODULE_NAME
-WorkflowHostOptions: dist/module.d.ts#WorkflowHostOptions
-catalogOfCall: dist/module.d.ts#catalogOfCall
-createWorkflowModule: dist/module.d.ts#createWorkflowModule
-createWorkflowProcedures: dist/module.d.ts#createWorkflowProcedures
-default: dist/module.d.ts#workflowModule
-registerWorkflowProcedures: dist/module.d.ts#registerWorkflowProcedures
-workflowModule: dist/module.d.ts#workflowModule
+CatalogSource: .#CatalogSource
+WORKFLOW_MODULE_NAME: .#WORKFLOW_MODULE_NAME
+WorkflowHostOptions: .#WorkflowHostOptions
+catalogOfCall: .#catalogOfCall
+createWorkflowModule: .#createWorkflowModule
+createWorkflowProcedures: .#createWorkflowProcedures
+default: .#workflowModule
+registerWorkflowProcedures: .#registerWorkflowProcedures
+workflowModule: .#workflowModule
 
 ## ./register (dist/register.d.ts): names
 
-CatalogSource: dist/module.d.ts#CatalogSource
-WORKFLOW_MODULE_NAME: dist/module.d.ts#WORKFLOW_MODULE_NAME
-WorkflowHostOptions: dist/module.d.ts#WorkflowHostOptions
-catalogOfCall: dist/module.d.ts#catalogOfCall
-createWorkflowModule: dist/module.d.ts#createWorkflowModule
-createWorkflowProcedures: dist/module.d.ts#createWorkflowProcedures
-registerWorkflowProcedures: dist/module.d.ts#registerWorkflowProcedures
-workflowModule: dist/module.d.ts#workflowModule
+CatalogSource: .#CatalogSource
+WORKFLOW_MODULE_NAME: .#WORKFLOW_MODULE_NAME
+WorkflowHostOptions: .#WorkflowHostOptions
+catalogOfCall: .#catalogOfCall
+createWorkflowModule: .#createWorkflowModule
+createWorkflowProcedures: .#createWorkflowProcedures
+registerWorkflowProcedures: .#registerWorkflowProcedures
+workflowModule: .#workflowModule
 
 ## Declarations
 
-### dist/host-types.d.ts#HostAccessAnswer
+### .#BuilderOperation
+export interface BuilderOperation {
+    readonly id: string;
+    readonly procedure: string;
+    readonly access?: HostAccess;
+}
+
+### .#CatalogSource
+export type CatalogSource = Catalog | ((ctx: ProcedureContext | undefined) => Catalog | Promise<Catalog>);
+
+### .#FIELD_DESCRIPTIONS
+export declare const FIELD_DESCRIPTIONS: Readonly<Record<string, string>>;
+
+### .#HOST_OPERATIONS
+export declare const HOST_OPERATIONS: Readonly<Record<HostOperationId, HostOperationSpec>>;
+
+### .#HostAccess
+export type HostAccess = "read" | "write";
+
+### .#HostAccessAnswer
 export interface HostAccessAnswer {
     readonly ok: boolean;
     readonly why: string;
 }
 
-### dist/host-types.d.ts#HostAccessRequest
+### .#HostAccessRequest
 export interface HostAccessRequest {
     readonly operation: HostOperationId;
     readonly access: HostAccess;
@@ -128,17 +147,27 @@ export interface HostAccessRequest {
     readonly principal?: Principal | undefined;
 }
 
-### dist/host-types.d.ts#HostRefusal
+### .#HostOperationId
+export type HostOperationId = "list" | "read" | "save" | "remove" | "run" | "readRun";
+
+### .#HostOperationSpec
+export interface HostOperationSpec {
+    readonly on: "store" | "runner";
+    readonly access: HostAccess;
+    readonly summary: string;
+}
+
+### .#HostRefusal
 export interface HostRefusal {
     readonly ok: false;
     readonly code: HostRefusalCode;
     readonly why: string;
 }
 
-### dist/host-types.d.ts#HostRefusalCode
+### .#HostRefusalCode
 export type HostRefusalCode = "forbidden" | "not-found" | "invalid" | "conflict";
 
-### dist/host-types.d.ts#HostRunEnd
+### .#HostRunEnd
 export interface HostRunEnd extends HostRunEntry {
     readonly status: string;
     readonly why: string;
@@ -146,37 +175,37 @@ export interface HostRunEnd extends HostRunEntry {
     readonly outputs?: Readonly<Record<string, unknown>>;
 }
 
-### dist/host-types.d.ts#HostRunEntry
+### .#HostRunEntry
 export interface HostRunEntry {
     readonly type: string;
 }
 
-### dist/host-types.d.ts#HostRunRecords
+### .#HostRunRecords
 export interface HostRunRecords<Entry extends HostRunEntry = HostRunEntry> {
     readonly read: (run: string) => Promise<readonly Entry[]> | readonly Entry[];
 }
 
-### dist/host-types.d.ts#HostRunResult
+### .#HostRunResult
 export interface HostRunResult {
     readonly run: string;
     readonly status: string;
     readonly why: string;
 }
 
-### dist/host-types.d.ts#HostRunStart
+### .#HostRunStart
 export interface HostRunStart extends HostRunEntry {
     readonly owner: string;
     readonly time: number;
     readonly document?: string;
 }
 
-### dist/host-types.d.ts#HostRunner
+### .#HostRunner
 export interface HostRunner {
     readonly runIdOf: (request: HostStartRequest) => string;
     readonly start: (request: HostStartRequest) => Promise<HostRunResult>;
 }
 
-### dist/host-types.d.ts#HostStartRequest
+### .#HostStartRequest
 export interface HostStartRequest {
     readonly doc: unknown;
     readonly owner: string;
@@ -190,7 +219,13 @@ export interface HostStartRequest {
     readonly document?: string;
 }
 
-### dist/host-types.d.ts#RunView
+### .#RESERVED_FIELDS
+export declare const RESERVED_FIELDS: readonly string[];
+
+### .#RUN_TO_END
+export declare const RUN_TO_END = "workflows.run.toEnd";
+
+### .#RunView
 export interface RunView {
     readonly run: string;
     readonly workspace: string;
@@ -202,7 +237,7 @@ export interface RunView {
     readonly outputs?: Readonly<Record<string, unknown>>;
 }
 
-### dist/host-types.d.ts#SavedWorkflow
+### .#SavedWorkflow
 export interface SavedWorkflow {
     readonly id: string;
     readonly name: string;
@@ -212,213 +247,13 @@ export interface SavedWorkflow {
     readonly doc: unknown;
 }
 
-### dist/host-types.d.ts#SkippedWorkflow
+### .#SkippedWorkflow
 export interface SkippedWorkflow {
     readonly id: string;
     readonly why: string;
 }
 
-### dist/host-types.d.ts#WorkflowFacts
-export type WorkflowFacts = Omit<SavedWorkflow, "doc">;
-
-### dist/host-types.d.ts#WorkflowFactsSchema
-export declare const WorkflowFactsSchema: z.ZodType<WorkflowFacts>;
-
-### dist/host-types.d.ts#WorkflowInput
-export interface WorkflowInput extends WorkspaceInput {
-    readonly workflow: string;
-}
-
-### dist/host-types.d.ts#WorkflowListInputSchema
-export declare const WorkflowListInputSchema: z.ZodType<WorkspaceInput>;
-
-### dist/host-types.d.ts#WorkflowListOutput
-export type WorkflowListOutput = HostRefusal | {
-    readonly ok: true;
-    readonly workflows: readonly WorkflowFacts[];
-    readonly skipped: readonly SkippedWorkflow[];
-};
-
-### dist/host-types.d.ts#WorkflowListOutputSchema
-export declare const WorkflowListOutputSchema: z.ZodType<WorkflowListOutput>;
-
-### dist/host-types.d.ts#WorkflowMode
-export type WorkflowMode = "general" | "github";
-
-### dist/host-types.d.ts#WorkflowReadInputSchema
-export declare const WorkflowReadInputSchema: z.ZodType<WorkflowInput>;
-
-### dist/host-types.d.ts#WorkflowReadOutput
-export type WorkflowReadOutput = HostRefusal | {
-    readonly ok: true;
-    readonly workflow: SavedWorkflow;
-};
-
-### dist/host-types.d.ts#WorkflowReadOutputSchema
-export declare const WorkflowReadOutputSchema: z.ZodType<WorkflowReadOutput>;
-
-### dist/host-types.d.ts#WorkflowReadRunInput
-export interface WorkflowReadRunInput extends WorkspaceInput {
-    readonly run: string;
-    readonly entries?: boolean | undefined;
-}
-
-### dist/host-types.d.ts#WorkflowReadRunInputSchema
-export declare const WorkflowReadRunInputSchema: z.ZodType<WorkflowReadRunInput>;
-
-### dist/host-types.d.ts#WorkflowReadRunOutput
-export type WorkflowReadRunOutput = HostRefusal | {
-    readonly ok: true;
-    readonly run: RunView;
-    readonly entries?: readonly unknown[];
-};
-
-### dist/host-types.d.ts#WorkflowReadRunOutputSchema
-export declare const WorkflowReadRunOutputSchema: z.ZodType<WorkflowReadRunOutput>;
-
-### dist/host-types.d.ts#WorkflowRemoveInputSchema
-export declare const WorkflowRemoveInputSchema: z.ZodType<WorkflowInput>;
-
-### dist/host-types.d.ts#WorkflowRemoveOutput
-export type WorkflowRemoveOutput = HostRefusal | {
-    readonly ok: true;
-    readonly removed: string;
-};
-
-### dist/host-types.d.ts#WorkflowRemoveOutputSchema
-export declare const WorkflowRemoveOutputSchema: z.ZodType<WorkflowRemoveOutput>;
-
-### dist/host-types.d.ts#WorkflowRunInput
-export interface WorkflowRunInput extends WorkflowInput {
-    readonly inputs?: Readonly<Record<string, unknown>> | undefined;
-    readonly key?: string | undefined;
-    readonly wait?: boolean | undefined;
-    readonly waitMs?: number | undefined;
-}
-
-### dist/host-types.d.ts#WorkflowRunInputSchema
-export declare const WorkflowRunInputSchema: z.ZodType<WorkflowRunInput>;
-
-### dist/host-types.d.ts#WorkflowRunOutput
-export type WorkflowRunOutput = HostRefusal | {
-    readonly ok: true;
-    readonly run: RunView;
-    readonly started: boolean;
-};
-
-### dist/host-types.d.ts#WorkflowRunOutputSchema
-export declare const WorkflowRunOutputSchema: z.ZodType<WorkflowRunOutput>;
-
-### dist/host-types.d.ts#WorkflowSaveInput
-export interface WorkflowSaveInput extends WorkflowInput {
-    readonly doc: unknown;
-    readonly mode?: WorkflowMode | undefined;
-    readonly updated?: string | undefined;
-}
-
-### dist/host-types.d.ts#WorkflowSaveInputSchema
-export declare const WorkflowSaveInputSchema: z.ZodType<WorkflowSaveInput>;
-
-### dist/host-types.d.ts#WorkflowSaveOutput
-export type WorkflowSaveOutput = HostRefusal | {
-    readonly ok: true;
-    readonly workflow: WorkflowFacts;
-    readonly created: boolean;
-    readonly issues: readonly WorkflowIssue[];
-};
-
-### dist/host-types.d.ts#WorkflowSaveOutputSchema
-export declare const WorkflowSaveOutputSchema: z.ZodType<WorkflowSaveOutput>;
-
-### dist/host-types.d.ts#WorkflowStore
-export interface WorkflowStore {
-    list(): Promise<readonly SavedWorkflow[]>;
-    save(workflow: SavedWorkflow): Promise<unknown>;
-    remove(id: string): Promise<unknown>;
-}
-
-### dist/host-types.d.ts#WorkspaceInput
-export interface WorkspaceInput {
-    readonly workspace: string;
-}
-
-### dist/host.d.ts#WORKFLOW_HOST_MODULE_NAME
-export declare const WORKFLOW_HOST_MODULE_NAME = "@procedures/workflow/host";
-
-### dist/host.d.ts#WorkflowServiceOptions
-export interface WorkflowServiceOptions<Entry extends HostRunEntry = HostRunEntry> extends Pick<WorkflowHostOptions, "catalog" | "check"> {
-    readonly store: (workspace: string) => WorkflowStore;
-    readonly runner: HostRunner;
-    readonly records: HostRunRecords<Entry>;
-    readonly endOf: (entries: readonly Entry[]) => HostRunEnd | undefined;
-    readonly access: (request: HostAccessRequest) => HostAccessAnswer | Promise<HostAccessAnswer>;
-    readonly now?: () => number;
-}
-
-### dist/host.d.ts#createWorkflowHostModule
-export declare function createWorkflowHostModule<Entry extends HostRunEntry>(options: WorkflowServiceOptions<Entry>): ProcedureModule;
-
-### dist/host.d.ts#createWorkflowHostProcedures
-export declare function createWorkflowHostProcedures<Entry extends HostRunEntry>(options: WorkflowServiceOptions<Entry>): AnyProcedure[];
-
-### dist/module.d.ts#CatalogSource
-export type CatalogSource = Catalog | ((ctx: ProcedureContext | undefined) => Catalog | Promise<Catalog>);
-
-### dist/module.d.ts#WORKFLOW_MODULE_NAME
-export declare const WORKFLOW_MODULE_NAME = "@procedures/workflow";
-
-### dist/module.d.ts#WorkflowHostOptions
-export interface WorkflowHostOptions {
-    readonly catalog?: CatalogSource;
-    readonly operations?: OperationTable;
-    readonly check?: Omit<WorkflowCheckOptions, "procedures">;
-}
-
-### dist/module.d.ts#catalogOfCall
-export declare function catalogOfCall(ctx?: ProcedureContext): Promise<Catalog>;
-
-### dist/module.d.ts#createWorkflowModule
-export declare function createWorkflowModule(options?: WorkflowHostOptions): ProcedureModule;
-
-### dist/module.d.ts#createWorkflowProcedures
-export declare function createWorkflowProcedures(options?: WorkflowHostOptions): AnyProcedure[];
-
-### dist/module.d.ts#registerWorkflowProcedures
-export declare function registerWorkflowProcedures(registry?: ProcedureRegistry): void;
-
-### dist/module.d.ts#workflowModule
-export declare const workflowModule: ProcedureModule;
-
-### dist/operations.d.ts#BuilderOperation
-export interface BuilderOperation {
-    readonly id: string;
-    readonly procedure: string;
-    readonly access?: HostAccess;
-}
-
-### dist/operations.d.ts#HOST_OPERATIONS
-export declare const HOST_OPERATIONS: Readonly<Record<HostOperationId, HostOperationSpec>>;
-
-### dist/operations.d.ts#HostAccess
-export type HostAccess = "read" | "write";
-
-### dist/operations.d.ts#HostOperationId
-export type HostOperationId = "list" | "read" | "save" | "remove" | "run" | "readRun";
-
-### dist/operations.d.ts#HostOperationSpec
-export interface HostOperationSpec {
-    readonly on: "store" | "runner";
-    readonly access: HostAccess;
-    readonly summary: string;
-}
-
-### dist/operations.d.ts#builderOperations
-export declare function builderOperations(table?: OperationTable): readonly BuilderOperation[];
-
-### dist/telemetry.d.ts#RUN_TO_END
-export declare const RUN_TO_END = "workflows.run.toEnd";
-
-### dist/telemetry.d.ts#WORKFLOW_ATTRIBUTES
+### .#WORKFLOW_ATTRIBUTES
 export declare const WORKFLOW_ATTRIBUTES: {
     readonly method: "rpc.method";
     readonly errorType: "error.type";
@@ -428,81 +263,246 @@ export declare const WORKFLOW_ATTRIBUTES: {
     readonly runStatus: "procedures.workflow.run.status";
 };
 
-### dist/telemetry.d.ts#WORKFLOW_DURATION
+### .#WORKFLOW_DURATION
 export declare const WORKFLOW_DURATION = "procedures.workflow.duration";
 
-### dist/telemetry.d.ts#WORKFLOW_DURATION_BUCKETS
+### .#WORKFLOW_DURATION_BUCKETS
 export declare const WORKFLOW_DURATION_BUCKETS: readonly number[];
 
-### dist/telemetry.d.ts#WORKFLOW_FAILURE_EVENT
+### .#WORKFLOW_FAILURE_EVENT
 export declare const WORKFLOW_FAILURE_EVENT = "procedures.workflow.failure";
 
-### dist/telemetry.d.ts#WORKFLOW_SCOPE
+### .#WORKFLOW_HOST_MODULE_NAME
+export declare const WORKFLOW_HOST_MODULE_NAME = "@procedures/workflow/host";
+
+### .#WORKFLOW_MODULE_NAME
+export declare const WORKFLOW_MODULE_NAME = "@procedures/workflow";
+
+### .#WORKFLOW_SCOPE
 export declare const WORKFLOW_SCOPE = "@procedures/workflow";
 
-### dist/telemetry.d.ts#WorkflowOutcome
-export type WorkflowOutcome = "ok" | "refused" | "problems" | "error";
-
-### dist/types.d.ts#FIELD_DESCRIPTIONS
-export declare const FIELD_DESCRIPTIONS: Readonly<Record<string, string>>;
-
-### dist/types.d.ts#RESERVED_FIELDS
-export declare const RESERVED_FIELDS: readonly string[];
-
-### dist/types.d.ts#WorkflowCheckInput
+### .#WorkflowCheckInput
 export interface WorkflowCheckInput {
     readonly doc: unknown;
 }
 
-### dist/types.d.ts#WorkflowCheckInputSchema
+### .#WorkflowCheckInputSchema
 export declare const WorkflowCheckInputSchema: z.ZodType<WorkflowCheckInput>;
 
-### dist/types.d.ts#WorkflowCheckOutput
+### .#WorkflowCheckOutput
 export interface WorkflowCheckOutput {
     readonly ok: boolean;
     readonly issues: readonly WorkflowIssue[];
 }
 
-### dist/types.d.ts#WorkflowCheckOutputSchema
+### .#WorkflowCheckOutputSchema
 export declare const WorkflowCheckOutputSchema: z.ZodType<WorkflowCheckOutput>;
 
-### dist/types.d.ts#WorkflowChoicesInput
+### .#WorkflowChoicesInput
 export interface WorkflowChoicesInput {
     readonly doc: unknown;
     readonly at: readonly (string | number)[];
 }
 
-### dist/types.d.ts#WorkflowChoicesInputSchema
+### .#WorkflowChoicesInputSchema
 export declare const WorkflowChoicesInputSchema: z.ZodType<WorkflowChoicesInput>;
 
-### dist/types.d.ts#WorkflowChoicesOutput
+### .#WorkflowChoicesOutput
 export interface WorkflowChoicesOutput {
     readonly choices: readonly OutputChoice[];
 }
 
-### dist/types.d.ts#WorkflowChoicesOutputSchema
+### .#WorkflowChoicesOutputSchema
 export declare const WorkflowChoicesOutputSchema: z.ZodType<WorkflowChoicesOutput>;
 
-### dist/types.d.ts#WorkflowCreateInputSchema
+### .#WorkflowCreateInputSchema
 export declare const WorkflowCreateInputSchema: z.ZodType<Readonly<Record<string, never>>>;
 
-### dist/types.d.ts#WorkflowCreateOutput
+### .#WorkflowCreateOutput
 export interface WorkflowCreateOutput {
     readonly ok: true;
     readonly doc: unknown;
 }
 
-### dist/types.d.ts#WorkflowCreateOutputSchema
+### .#WorkflowCreateOutputSchema
 export declare const WorkflowCreateOutputSchema: z.ZodType<WorkflowCreateOutput>;
 
-### dist/types.d.ts#WorkflowOperationInput
+### .#WorkflowFacts
+export type WorkflowFacts = Omit<SavedWorkflow, "doc">;
+
+### .#WorkflowFactsSchema
+export declare const WorkflowFactsSchema: z.ZodType<WorkflowFacts>;
+
+### .#WorkflowHostOptions
+export interface WorkflowHostOptions {
+    readonly catalog?: CatalogSource;
+    readonly operations?: OperationTable;
+    readonly check?: Omit<WorkflowCheckOptions, "procedures">;
+}
+
+### .#WorkflowInput
+export interface WorkflowInput extends WorkspaceInput {
+    readonly workflow: string;
+}
+
+### .#WorkflowListInputSchema
+export declare const WorkflowListInputSchema: z.ZodType<WorkspaceInput>;
+
+### .#WorkflowListOutput
+export type WorkflowListOutput = HostRefusal | {
+    readonly ok: true;
+    readonly workflows: readonly WorkflowFacts[];
+    readonly skipped: readonly SkippedWorkflow[];
+};
+
+### .#WorkflowListOutputSchema
+export declare const WorkflowListOutputSchema: z.ZodType<WorkflowListOutput>;
+
+### .#WorkflowMode
+export type WorkflowMode = "general" | "github";
+
+### .#WorkflowOperationInput
 export interface WorkflowOperationInput {
     readonly doc: unknown;
     readonly [field: string]: unknown;
 }
 
-### dist/types.d.ts#WorkflowOperationOutputSchema
+### .#WorkflowOperationOutputSchema
 export declare const WorkflowOperationOutputSchema: z.ZodType<OperationResult>;
 
-### dist/types.d.ts#operationInputSchema
+### .#WorkflowOutcome
+export type WorkflowOutcome = "ok" | "refused" | "problems" | "error";
+
+### .#WorkflowReadInputSchema
+export declare const WorkflowReadInputSchema: z.ZodType<WorkflowInput>;
+
+### .#WorkflowReadOutput
+export type WorkflowReadOutput = HostRefusal | {
+    readonly ok: true;
+    readonly workflow: SavedWorkflow;
+};
+
+### .#WorkflowReadOutputSchema
+export declare const WorkflowReadOutputSchema: z.ZodType<WorkflowReadOutput>;
+
+### .#WorkflowReadRunInput
+export interface WorkflowReadRunInput extends WorkspaceInput {
+    readonly run: string;
+    readonly entries?: boolean | undefined;
+}
+
+### .#WorkflowReadRunInputSchema
+export declare const WorkflowReadRunInputSchema: z.ZodType<WorkflowReadRunInput>;
+
+### .#WorkflowReadRunOutput
+export type WorkflowReadRunOutput = HostRefusal | {
+    readonly ok: true;
+    readonly run: RunView;
+    readonly entries?: readonly unknown[];
+};
+
+### .#WorkflowReadRunOutputSchema
+export declare const WorkflowReadRunOutputSchema: z.ZodType<WorkflowReadRunOutput>;
+
+### .#WorkflowRemoveInputSchema
+export declare const WorkflowRemoveInputSchema: z.ZodType<WorkflowInput>;
+
+### .#WorkflowRemoveOutput
+export type WorkflowRemoveOutput = HostRefusal | {
+    readonly ok: true;
+    readonly removed: string;
+};
+
+### .#WorkflowRemoveOutputSchema
+export declare const WorkflowRemoveOutputSchema: z.ZodType<WorkflowRemoveOutput>;
+
+### .#WorkflowRunInput
+export interface WorkflowRunInput extends WorkflowInput {
+    readonly inputs?: Readonly<Record<string, unknown>> | undefined;
+    readonly key?: string | undefined;
+    readonly wait?: boolean | undefined;
+    readonly waitMs?: number | undefined;
+}
+
+### .#WorkflowRunInputSchema
+export declare const WorkflowRunInputSchema: z.ZodType<WorkflowRunInput>;
+
+### .#WorkflowRunOutput
+export type WorkflowRunOutput = HostRefusal | {
+    readonly ok: true;
+    readonly run: RunView;
+    readonly started: boolean;
+};
+
+### .#WorkflowRunOutputSchema
+export declare const WorkflowRunOutputSchema: z.ZodType<WorkflowRunOutput>;
+
+### .#WorkflowSaveInput
+export interface WorkflowSaveInput extends WorkflowInput {
+    readonly doc: unknown;
+    readonly mode?: WorkflowMode | undefined;
+    readonly updated?: string | undefined;
+}
+
+### .#WorkflowSaveInputSchema
+export declare const WorkflowSaveInputSchema: z.ZodType<WorkflowSaveInput>;
+
+### .#WorkflowSaveOutput
+export type WorkflowSaveOutput = HostRefusal | {
+    readonly ok: true;
+    readonly workflow: WorkflowFacts;
+    readonly created: boolean;
+    readonly issues: readonly WorkflowIssue[];
+};
+
+### .#WorkflowSaveOutputSchema
+export declare const WorkflowSaveOutputSchema: z.ZodType<WorkflowSaveOutput>;
+
+### .#WorkflowServiceOptions
+export interface WorkflowServiceOptions<Entry extends HostRunEntry = HostRunEntry> extends Pick<WorkflowHostOptions, "catalog" | "check"> {
+    readonly store: (workspace: string) => WorkflowStore;
+    readonly runner: HostRunner;
+    readonly records: HostRunRecords<Entry>;
+    readonly endOf: (entries: readonly Entry[]) => HostRunEnd | undefined;
+    readonly access: (request: HostAccessRequest) => HostAccessAnswer | Promise<HostAccessAnswer>;
+    readonly now?: () => number;
+}
+
+### .#WorkflowStore
+export interface WorkflowStore {
+    list(): Promise<readonly SavedWorkflow[]>;
+    save(workflow: SavedWorkflow): Promise<unknown>;
+    remove(id: string): Promise<unknown>;
+}
+
+### .#WorkspaceInput
+export interface WorkspaceInput {
+    readonly workspace: string;
+}
+
+### .#builderOperations
+export declare function builderOperations(table?: OperationTable): readonly BuilderOperation[];
+
+### .#catalogOfCall
+export declare function catalogOfCall(ctx?: ProcedureContext): Promise<Catalog>;
+
+### .#createWorkflowHostModule
+export declare function createWorkflowHostModule<Entry extends HostRunEntry>(options: WorkflowServiceOptions<Entry>): ProcedureModule;
+
+### .#createWorkflowHostProcedures
+export declare function createWorkflowHostProcedures<Entry extends HostRunEntry>(options: WorkflowServiceOptions<Entry>): AnyProcedure[];
+
+### .#createWorkflowModule
+export declare function createWorkflowModule(options?: WorkflowHostOptions): ProcedureModule;
+
+### .#createWorkflowProcedures
+export declare function createWorkflowProcedures(options?: WorkflowHostOptions): AnyProcedure[];
+
+### .#operationInputSchema
 export declare function operationInputSchema(id: string, spec: OperationSpec): Record<string, unknown>;
+
+### .#registerWorkflowProcedures
+export declare function registerWorkflowProcedures(registry?: ProcedureRegistry): void;
+
+### .#workflowModule
+export declare const workflowModule: ProcedureModule;

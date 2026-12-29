@@ -6,103 +6,300 @@
 
 ## . (dist/index.d.ts): names
 
-type Answer: dist/ask.d.ts#Answer
-type Asked: dist/ask.d.ts#Asked
-type Asker: dist/ask.d.ts#Asker
-type CLIMeta: dist/fields.d.ts#CLIMeta
-type CliArgvInput: dist/types.d.ts#CliArgvInput
-type CliArgvOutput: dist/types.d.ts#CliArgvOutput
-type CliCallOptions: dist/cli.d.ts#CliCallOptions
-type CliClient: dist/cli.d.ts#CliClient
-type CliHelpInput: dist/types.d.ts#CliHelpInput
-type CliHelpOutput: dist/types.d.ts#CliHelpOutput
-type CliParseInput: dist/types.d.ts#CliParseInput
-type CliParseOutput: dist/types.d.ts#CliParseOutput
-type CliParseProblem: dist/types.d.ts#CliParseProblem
-CliParseProblemSchema: dist/types.d.ts#CliParseProblemSchema
-type CommandDescription: dist/types.d.ts#CommandDescription
-type CommandLike: dist/fields.d.ts#CommandLike
-CommandLineError: dist/argv.d.ts#CommandLineError
-type CommandLineErrorCode: dist/argv.d.ts#CommandLineErrorCode
-type CommandLineOptions: dist/argv.d.ts#CommandLineOptions
-type CommandMetaInput: dist/types.d.ts#CommandMetaInput
-type CommandSource: dist/cli.d.ts#CommandSource
-type Converted: dist/fields.d.ts#Converted
-type FieldKind: dist/fields.d.ts#FieldKind
-type FieldType: dist/fields.d.ts#FieldType
-type FormatContext: dist/cli.d.ts#FormatContext
-type FormatHook: dist/cli.d.ts#FormatHook
-type GlobalFlag: dist/args.d.ts#GlobalFlag
-type GlobalFlagInput: dist/types.d.ts#GlobalFlagInput
-type Globals: dist/args.d.ts#Globals
-type HelpOptions: dist/help.d.ts#HelpOptions
-type OutputFormat: dist/format.d.ts#OutputFormat
-PARSE_PROBLEM_CODES: dist/args.d.ts#PARSE_PROBLEM_CODES
-type ParseOptions: dist/args.d.ts#ParseOptions
-type ParseProblem: dist/args.d.ts#ParseProblem
-type ParseProblemCode: dist/args.d.ts#ParseProblemCode
-type ParsedCommandLine: dist/args.d.ts#ParsedCommandLine
-type Print: dist/format.d.ts#Print
-type ProcedureCli: dist/cli.d.ts#ProcedureCli
-type ProcedureCliOptions: dist/cli.d.ts#ProcedureCliOptions
-type ProcedureCliRunOptions: dist/cli.d.ts#ProcedureCliRunOptions
-type ProgramHelpOptions: dist/help.d.ts#ProgramHelpOptions
-type RootHelpOptions: dist/help.d.ts#RootHelpOptions
-STANDARD_GLOBAL_FLAGS: dist/cli.d.ts#STANDARD_GLOBAL_FLAGS
-type SchemaFieldInfo: dist/fields.d.ts#SchemaFieldInfo
-type Spinner: dist/format.d.ts#Spinner
-type Terminal: dist/ask.d.ts#Terminal
-askMissing: dist/ask.d.ts#askMissing
-canAsk: dist/ask.d.ts#canAsk
-commandLineOf: dist/argv.d.ts#commandLineOf
-convertValue: dist/fields.d.ts#convertValue
-createProcedureCli: dist/cli.d.ts#createProcedureCli
-extractSchemaFields: dist/fields.d.ts#extractSchemaFields
-failureOf: dist/failure.d.ts#failureOf
-fieldTypeOf: dist/fields.d.ts#fieldTypeOf
-fieldsOf: dist/fields.d.ts#fieldsOf
-findChildren: dist/args.d.ts#findChildren
-findGlobalFlag: dist/args.d.ts#findGlobalFlag
-findProcedure: dist/args.d.ts#findProcedure
-formatOutput: dist/format.d.ts#formatOutput
-generateHelp: dist/help.d.ts#generateHelp
-groupHelp: dist/help.d.ts#groupHelp
-mergeValue: dist/fields.d.ts#mergeValue
-missingFields: dist/ask.d.ts#missingFields
-parseCommandLine: dist/args.d.ts#parseCommandLine
-parseLeadingGlobals: dist/args.d.ts#parseLeadingGlobals
-plainPrint: dist/format.d.ts#plainPrint
-procedureFlags: dist/args.d.ts#procedureFlags
-processTerminal: dist/ask.d.ts#processTerminal
-programHelp: dist/help.d.ts#programHelp
-questionOf: dist/ask.d.ts#questionOf
-resultFieldsOf: dist/fields.d.ts#resultFieldsOf
-resultFieldsOfSchema: dist/fields.d.ts#resultFieldsOfSchema
-rootHelp: dist/help.d.ts#rootHelp
-terminalAsker: dist/ask.d.ts#terminalAsker
-toCamel: dist/fields.d.ts#toCamel
-toKebab: dist/fields.d.ts#toKebab
-validationMessage: dist/help.d.ts#validationMessage
+type Answer: .#Answer
+type Asked: .#Asked
+type Asker: .#Asker
+type CLIMeta: .#CLIMeta
+type CliArgvInput: .#CliArgvInput
+type CliArgvOutput: .#CliArgvOutput
+type CliCallOptions: .#CliCallOptions
+type CliClient: .#CliClient
+type CliHelpInput: .#CliHelpInput
+type CliHelpOutput: .#CliHelpOutput
+type CliParseInput: .#CliParseInput
+type CliParseOutput: .#CliParseOutput
+type CliParseProblem: .#CliParseProblem
+CliParseProblemSchema: .#CliParseProblemSchema
+type CommandDescription: .#CommandDescription
+type CommandLike: .#CommandLike
+CommandLineError: .#CommandLineError
+type CommandLineErrorCode: .#CommandLineErrorCode
+type CommandLineOptions: .#CommandLineOptions
+type CommandMetaInput: .#CommandMetaInput
+type CommandSource: .#CommandSource
+type Converted: .#Converted
+type FieldKind: .#FieldKind
+type FieldType: .#FieldType
+type FormatContext: .#FormatContext
+type FormatHook: .#FormatHook
+type GlobalFlag: .#GlobalFlag
+type GlobalFlagInput: .#GlobalFlagInput
+type Globals: .#Globals
+type HelpOptions: .#HelpOptions
+type OutputFormat: .#OutputFormat
+PARSE_PROBLEM_CODES: .#PARSE_PROBLEM_CODES
+type ParseOptions: .#ParseOptions
+type ParseProblem: .#ParseProblem
+type ParseProblemCode: .#ParseProblemCode
+type ParsedCommandLine: .#ParsedCommandLine
+type Print: .#Print
+type ProcedureCli: .#ProcedureCli
+type ProcedureCliOptions: .#ProcedureCliOptions
+type ProcedureCliRunOptions: .#ProcedureCliRunOptions
+type ProgramHelpOptions: .#ProgramHelpOptions
+type RootHelpOptions: .#RootHelpOptions
+STANDARD_GLOBAL_FLAGS: .#STANDARD_GLOBAL_FLAGS
+type SchemaFieldInfo: .#SchemaFieldInfo
+type Spinner: .#Spinner
+type Terminal: .#Terminal
+askMissing: .#askMissing
+canAsk: .#canAsk
+commandLineOf: .#commandLineOf
+convertValue: .#convertValue
+createProcedureCli: .#createProcedureCli
+extractSchemaFields: .#extractSchemaFields
+failureOf: .#failureOf
+fieldTypeOf: .#fieldTypeOf
+fieldsOf: .#fieldsOf
+findChildren: .#findChildren
+findGlobalFlag: .#findGlobalFlag
+findProcedure: .#findProcedure
+formatOutput: .#formatOutput
+generateHelp: .#generateHelp
+groupHelp: .#groupHelp
+mergeValue: .#mergeValue
+missingFields: .#missingFields
+parseCommandLine: .#parseCommandLine
+parseLeadingGlobals: .#parseLeadingGlobals
+plainPrint: .#plainPrint
+procedureFlags: .#procedureFlags
+processTerminal: .#processTerminal
+programHelp: .#programHelp
+questionOf: .#questionOf
+resultFieldsOf: .#resultFieldsOf
+resultFieldsOfSchema: .#resultFieldsOfSchema
+rootHelp: .#rootHelp
+terminalAsker: .#terminalAsker
+toCamel: .#toCamel
+toKebab: .#toKebab
+validationMessage: .#validationMessage
 
 ## ./module (dist/module.d.ts): names
 
-cliKitModule: dist/module.d.ts#cliKitModule
-default: dist/module.d.ts#cliKitModule
-registerCliKitProcedures: dist/module.d.ts#registerCliKitProcedures
+cliKitModule: ./module#cliKitModule
+default: ./module#cliKitModule
+registerCliKitProcedures: ./module#registerCliKitProcedures
 
 ## ./register (dist/register.d.ts): names
 
-cliKitModule: dist/module.d.ts#cliKitModule
-registerCliKitProcedures: dist/module.d.ts#registerCliKitProcedures
+cliKitModule: ./module#cliKitModule
+registerCliKitProcedures: ./module#registerCliKitProcedures
 
 ## ./register.js (dist/register.d.ts): names
 
-cliKitModule: dist/module.d.ts#cliKitModule
-registerCliKitProcedures: dist/module.d.ts#registerCliKitProcedures
+cliKitModule: ./module#cliKitModule
+registerCliKitProcedures: ./module#registerCliKitProcedures
 
 ## Declarations
 
-### dist/args.d.ts#GlobalFlag
+### .#Answer
+export type Answer = {
+    value: unknown;
+} | {
+    cancelled: true;
+};
+
+### .#Asked
+export type Asked = {
+    ok: true;
+    input: Record<string, unknown>;
+} | {
+    ok: false;
+    cancelled: boolean;
+    error: string;
+};
+
+### .#Asker
+export type Asker = (field: SchemaFieldInfo, message: string) => Promise<Answer>;
+
+### .#CLIMeta
+export interface CLIMeta {
+    description?: string;
+    args?: string[];
+    shorts?: Record<string, string>;
+    aliases?: Record<string, string[]>;
+    separators?: Record<string, string>;
+    output?: "text" | "json" | "table" | "streaming";
+    interactive?: boolean;
+}
+
+### .#CliArgvInput
+export interface CliArgvInput {
+    command: CommandDescription;
+    input: Record<string, unknown>;
+    readsFiles?: boolean | undefined;
+    positional?: boolean | undefined;
+    extraArguments?: string[] | undefined;
+    path?: boolean | undefined;
+}
+
+### .#CliArgvOutput
+export interface CliArgvOutput {
+    argv: string[];
+}
+
+### .#CliCallOptions
+export interface CliCallOptions {
+    signal?: AbortSignal | undefined;
+}
+
+### .#CliClient
+export interface CliClient {
+    stream?(method: Method, payload: unknown, options?: CliCallOptions): AsyncIterable<unknown>;
+    call?(method: Method, payload: unknown, options?: CliCallOptions): Promise<unknown>;
+}
+
+### .#CliHelpInput
+export interface CliHelpInput {
+    name: string;
+    commands: CommandDescription[];
+    path?: string[] | undefined;
+    version?: string | undefined;
+    description?: string | undefined;
+    footer?: string[] | undefined;
+    globals?: GlobalFlagInput[] | undefined;
+    defaultCommand?: string[] | undefined;
+}
+
+### .#CliHelpOutput
+export interface CliHelpOutput {
+    kind: "program" | "group" | "command";
+    text: string;
+}
+
+### .#CliParseInput
+export interface CliParseInput {
+    argv: string[];
+    commands: CommandDescription[];
+    name?: string | undefined;
+    globals?: GlobalFlagInput[] | undefined;
+    defaultCommand?: string[] | undefined;
+    checkValues?: boolean | undefined;
+}
+
+### .#CliParseOutput
+export interface CliParseOutput {
+    path: string[];
+    found: boolean;
+    defaulted?: boolean | undefined;
+    input: Record<string, unknown>;
+    globals: Record<string, string | boolean>;
+    extraArguments: string[];
+    errors: string[];
+    problems: CliParseProblem[];
+}
+
+### .#CliParseProblem
+export interface CliParseProblem {
+    code: ParseProblemCode;
+    flag?: string | undefined;
+    field?: string | undefined;
+    message: string;
+}
+
+### .#CliParseProblemSchema
+export declare const CliParseProblemSchema: z.ZodType<CliParseProblem>;
+
+### .#CommandDescription
+export interface CommandDescription {
+    path: string[];
+    input?: Record<string, unknown> | undefined;
+    output?: Record<string, unknown> | undefined;
+    metadata?: CommandMetaInput | undefined;
+}
+
+### .#CommandLike
+export interface CommandLike {
+    path: readonly string[];
+    metadata?: unknown;
+    input?: unknown;
+    output?: unknown;
+    fields?: readonly SchemaFieldInfo[];
+    resultFields?: readonly SchemaFieldInfo[];
+}
+
+### .#CommandLineError
+export declare class CommandLineError extends Error {
+    readonly name = "CommandLineError";
+    readonly code: CommandLineErrorCode;
+    readonly field: string | undefined;
+    constructor(code: CommandLineErrorCode, field: string | undefined, message: string);
+}
+
+### .#CommandLineErrorCode
+export type CommandLineErrorCode =
+"UNKNOWN_FIELD"
+ | "BAD_NAME"
+ | "NOT_EXACT"
+ | "UNKNOWN_COMMAND";
+
+### .#CommandLineOptions
+export interface CommandLineOptions {
+    readsFiles?: boolean | undefined;
+    positional?: boolean | undefined;
+    extraArguments?: readonly string[] | undefined;
+    path?: boolean | undefined;
+}
+
+### .#CommandMetaInput
+export interface CommandMetaInput {
+    description?: string | undefined;
+    args?: string[] | undefined;
+    shorts?: Record<string, string> | undefined;
+    aliases?: Record<string, string[]> | undefined;
+    separators?: Record<string, string> | undefined;
+    output?: "text" | "json" | "table" | "streaming" | undefined;
+}
+
+### .#CommandSource
+export type CommandSource = readonly CommandLike[] | {
+    getAll(): readonly CommandLike[];
+};
+
+### .#Converted
+export type Converted = {
+    ok: true;
+    value: unknown;
+} | {
+    ok: false;
+    error: string;
+};
+
+### .#FieldKind
+export type FieldKind = "string" | "number" | "bigint" | "boolean" | "enum" | "literal" | "date" | "array" | "record" | "object" | "union" | "any";
+
+### .#FieldType
+export interface FieldType {
+    kind: FieldKind;
+    item?: FieldType;
+    value?: FieldType;
+    options?: FieldType[];
+    values?: readonly string[];
+    literal?: unknown;
+}
+
+### .#FormatContext
+export interface FormatContext {
+    path: readonly string[];
+    input: unknown;
+    format: OutputFormat;
+    print: Print;
+}
+
+### .#FormatHook
+export type FormatHook = (result: unknown, context: FormatContext) => string | readonly string[] | undefined | void;
+
+### .#GlobalFlag
 export interface GlobalFlag {
     readonly long: string;
     readonly short?: string | undefined;
@@ -112,13 +309,32 @@ export interface GlobalFlag {
     readonly description: string;
 }
 
-### dist/args.d.ts#Globals
+### .#GlobalFlagInput
+export interface GlobalFlagInput {
+    long: string;
+    short?: string | undefined;
+    takesValue: boolean;
+    repeatable?: boolean | undefined;
+    hidden?: boolean | undefined;
+    description: string;
+}
+
+### .#Globals
 export type Globals = Record<string, string | boolean | undefined>;
 
-### dist/args.d.ts#PARSE_PROBLEM_CODES
+### .#HelpOptions
+export interface HelpOptions {
+    name: string;
+    globals?: readonly GlobalFlag[] | undefined;
+}
+
+### .#OutputFormat
+export type OutputFormat = "text" | "json" | "table" | "streaming";
+
+### .#PARSE_PROBLEM_CODES
 export declare const PARSE_PROBLEM_CODES: readonly ["UNKNOWN_GLOBAL", "UNKNOWN_FLAG", "NEEDS_VALUE", "TAKES_NO_VALUE", "BAD_VALUE", "FILE_NOT_READ", "GIVEN_TWICE", "EXTRA_ARGUMENTS"];
 
-### dist/args.d.ts#ParseOptions
+### .#ParseOptions
 export interface ParseOptions {
     name: string;
     globals: readonly GlobalFlag[];
@@ -127,7 +343,7 @@ export interface ParseOptions {
     checkValues?: boolean | undefined;
 }
 
-### dist/args.d.ts#ParseProblem
+### .#ParseProblem
 export interface ParseProblem {
     code: ParseProblemCode;
     flag: string | undefined;
@@ -135,10 +351,10 @@ export interface ParseProblem {
     message: string;
 }
 
-### dist/args.d.ts#ParseProblemCode
+### .#ParseProblemCode
 export type ParseProblemCode = (typeof PARSE_PROBLEM_CODES)[number];
 
-### dist/args.d.ts#ParsedCommandLine
+### .#ParsedCommandLine
 export interface ParsedCommandLine<T extends CommandLike = CommandLike> {
     path: string[];
     defaulted: boolean;
@@ -150,135 +366,26 @@ export interface ParsedCommandLine<T extends CommandLike = CommandLike> {
     problems: ParseProblem[];
 }
 
-### dist/args.d.ts#findChildren
-export declare function findChildren<T extends CommandLike>(procedures: readonly T[], path: readonly string[]): T[];
-
-### dist/args.d.ts#findGlobalFlag
-export declare function findGlobalFlag(globals: readonly GlobalFlag[], name: string, short: boolean): GlobalFlag | undefined;
-
-### dist/args.d.ts#findProcedure
-export declare function findProcedure<T extends CommandLike>(procedures: readonly T[], path: readonly string[]): T | undefined;
-
-### dist/args.d.ts#parseCommandLine
-export declare function parseCommandLine<T extends CommandLike>(argv: readonly string[], procedures: readonly T[], options: ParseOptions): ParsedCommandLine<T>;
-
-### dist/args.d.ts#parseLeadingGlobals
-export declare function parseLeadingGlobals(argv: readonly string[], options: Pick<ParseOptions, "globals">): {
-    globals: Globals;
-    rest: string[];
-    errors: string[];
-    problems: ParseProblem[];
-};
-
-### dist/args.d.ts#procedureFlags
-export declare function procedureFlags(procedure: CommandLike | undefined): ProcedureFlags;
-
-### dist/argv.d.ts#CommandLineError
-export declare class CommandLineError extends Error {
-    readonly name = "CommandLineError";
-    readonly code: CommandLineErrorCode;
-    readonly field: string | undefined;
-    constructor(code: CommandLineErrorCode, field: string | undefined, message: string);
+### .#Print
+export interface Print {
+    info: (message: string) => void;
+    error: (message: string) => void;
+    success: (message: string) => void;
+    warning: (message: string) => void;
+    table: (data: string[][], options?: {
+        format?: string;
+    }) => void;
+    spin: (message: string) => Spinner;
 }
 
-### dist/argv.d.ts#CommandLineErrorCode
-export type CommandLineErrorCode =
-"UNKNOWN_FIELD"
- | "BAD_NAME"
- | "NOT_EXACT"
- | "UNKNOWN_COMMAND";
-
-### dist/argv.d.ts#CommandLineOptions
-export interface CommandLineOptions {
-    readsFiles?: boolean | undefined;
-    positional?: boolean | undefined;
-    extraArguments?: readonly string[] | undefined;
-    path?: boolean | undefined;
-}
-
-### dist/argv.d.ts#commandLineOf
-export declare function commandLineOf(command: CommandLike, input: Readonly<Record<string, unknown>>, options?: CommandLineOptions): string[];
-
-### dist/ask.d.ts#Answer
-export type Answer = {
-    value: unknown;
-} | {
-    cancelled: true;
-};
-
-### dist/ask.d.ts#Asked
-export type Asked = {
-    ok: true;
-    input: Record<string, unknown>;
-} | {
-    ok: false;
-    cancelled: boolean;
-    error: string;
-};
-
-### dist/ask.d.ts#Asker
-export type Asker = (field: SchemaFieldInfo, message: string) => Promise<Answer>;
-
-### dist/ask.d.ts#Terminal
-export interface Terminal {
-    stdinIsTTY: boolean;
-    stdoutIsTTY: boolean;
-    env: Record<string, string | undefined>;
-}
-
-### dist/ask.d.ts#askMissing
-export declare function askMissing(missing: readonly SchemaFieldInfo[], input: Record<string, unknown>, ask: Asker): Promise<Asked>;
-
-### dist/ask.d.ts#canAsk
-export declare function canAsk(noInput: boolean, meta: CLIMeta, terminal: Terminal): boolean;
-
-### dist/ask.d.ts#missingFields
-export declare function missingFields(fields: readonly SchemaFieldInfo[], input: Record<string, unknown>): SchemaFieldInfo[];
-
-### dist/ask.d.ts#processTerminal
-export declare function processTerminal(): Terminal;
-
-### dist/ask.d.ts#questionOf
-export declare function questionOf(field: SchemaFieldInfo): string;
-
-### dist/ask.d.ts#terminalAsker
-export declare const terminalAsker: Asker;
-
-### dist/cli.d.ts#CliCallOptions
-export interface CliCallOptions {
-    signal?: AbortSignal | undefined;
-}
-
-### dist/cli.d.ts#CliClient
-export interface CliClient {
-    stream?(method: Method, payload: unknown, options?: CliCallOptions): AsyncIterable<unknown>;
-    call?(method: Method, payload: unknown, options?: CliCallOptions): Promise<unknown>;
-}
-
-### dist/cli.d.ts#CommandSource
-export type CommandSource = readonly CommandLike[] | {
-    getAll(): readonly CommandLike[];
-};
-
-### dist/cli.d.ts#FormatContext
-export interface FormatContext {
-    path: readonly string[];
-    input: unknown;
-    format: OutputFormat;
-    print: Print;
-}
-
-### dist/cli.d.ts#FormatHook
-export type FormatHook = (result: unknown, context: FormatContext) => string | readonly string[] | undefined | void;
-
-### dist/cli.d.ts#ProcedureCli
+### .#ProcedureCli
 export interface ProcedureCli {
     readonly name: string;
     readonly globals: readonly GlobalFlag[];
     run(argv: readonly string[], options?: ProcedureCliRunOptions): Promise<number>;
 }
 
-### dist/cli.d.ts#ProcedureCliOptions
+### .#ProcedureCliOptions
 export interface ProcedureCliOptions {
     name: string;
     version?: string | undefined;
@@ -297,64 +404,28 @@ export interface ProcedureCliOptions {
     onProblems?: ((problems: readonly ParseProblem[], path: readonly string[]) => void) | undefined;
 }
 
-### dist/cli.d.ts#ProcedureCliRunOptions
+### .#ProcedureCliRunOptions
 export interface ProcedureCliRunOptions {
     signal?: AbortSignal | undefined;
 }
 
-### dist/cli.d.ts#STANDARD_GLOBAL_FLAGS
+### .#ProgramHelpOptions
+export interface ProgramHelpOptions extends RootHelpOptions {
+    globals?: readonly GlobalFlag[] | undefined;
+}
+
+### .#RootHelpOptions
+export interface RootHelpOptions {
+    name: string;
+    title?: string | undefined;
+    footer?: readonly string[] | undefined;
+    defaultCommand?: readonly string[] | undefined;
+}
+
+### .#STANDARD_GLOBAL_FLAGS
 export declare const STANDARD_GLOBAL_FLAGS: readonly GlobalFlag[];
 
-### dist/cli.d.ts#createProcedureCli
-export declare function createProcedureCli(options: ProcedureCliOptions): ProcedureCli;
-
-### dist/failure.d.ts#failureOf
-export declare function failureOf(result: unknown): string | undefined;
-
-### dist/fields.d.ts#CLIMeta
-export interface CLIMeta {
-    description?: string;
-    args?: string[];
-    shorts?: Record<string, string>;
-    aliases?: Record<string, string[]>;
-    separators?: Record<string, string>;
-    output?: "text" | "json" | "table" | "streaming";
-    interactive?: boolean;
-}
-
-### dist/fields.d.ts#CommandLike
-export interface CommandLike {
-    path: readonly string[];
-    metadata?: unknown;
-    input?: unknown;
-    output?: unknown;
-    fields?: readonly SchemaFieldInfo[];
-    resultFields?: readonly SchemaFieldInfo[];
-}
-
-### dist/fields.d.ts#Converted
-export type Converted = {
-    ok: true;
-    value: unknown;
-} | {
-    ok: false;
-    error: string;
-};
-
-### dist/fields.d.ts#FieldKind
-export type FieldKind = "string" | "number" | "bigint" | "boolean" | "enum" | "literal" | "date" | "array" | "record" | "object" | "union" | "any";
-
-### dist/fields.d.ts#FieldType
-export interface FieldType {
-    kind: FieldKind;
-    item?: FieldType;
-    value?: FieldType;
-    options?: FieldType[];
-    values?: readonly string[];
-    literal?: unknown;
-}
-
-### dist/fields.d.ts#SchemaFieldInfo
+### .#SchemaFieldInfo
 export interface SchemaFieldInfo {
     name: string;
     type: string;
@@ -365,49 +436,7 @@ export interface SchemaFieldInfo {
     enumValues: readonly string[] | undefined;
 }
 
-### dist/fields.d.ts#convertValue
-export declare function convertValue(text: string, type: FieldType, label: string): Converted;
-
-### dist/fields.d.ts#extractSchemaFields
-export declare function extractSchemaFields(schema: unknown): SchemaFieldInfo[];
-
-### dist/fields.d.ts#fieldTypeOf
-export declare function fieldTypeOf(schema: unknown): FieldType;
-
-### dist/fields.d.ts#fieldsOf
-export declare function fieldsOf(command: CommandLike): SchemaFieldInfo[];
-
-### dist/fields.d.ts#mergeValue
-export declare function mergeValue(previous: unknown, next: unknown, type: FieldType): unknown;
-
-### dist/fields.d.ts#resultFieldsOf
-export declare function resultFieldsOf(command: CommandLike): SchemaFieldInfo[];
-
-### dist/fields.d.ts#resultFieldsOfSchema
-export declare function resultFieldsOfSchema(output: unknown): SchemaFieldInfo[];
-
-### dist/fields.d.ts#toCamel
-export declare function toCamel(str: string): string;
-
-### dist/fields.d.ts#toKebab
-export declare function toKebab(str: string): string;
-
-### dist/format.d.ts#OutputFormat
-export type OutputFormat = "text" | "json" | "table" | "streaming";
-
-### dist/format.d.ts#Print
-export interface Print {
-    info: (message: string) => void;
-    error: (message: string) => void;
-    success: (message: string) => void;
-    warning: (message: string) => void;
-    table: (data: string[][], options?: {
-        format?: string;
-    }) => void;
-    spin: (message: string) => Spinner;
-}
-
-### dist/format.d.ts#Spinner
+### .#Spinner
 export interface Spinner {
     stop: () => void;
     succeed: (message?: string) => void;
@@ -415,142 +444,113 @@ export interface Spinner {
     text: string;
 }
 
-### dist/format.d.ts#formatOutput
+### .#Terminal
+export interface Terminal {
+    stdinIsTTY: boolean;
+    stdoutIsTTY: boolean;
+    env: Record<string, string | undefined>;
+}
+
+### .#askMissing
+export declare function askMissing(missing: readonly SchemaFieldInfo[], input: Record<string, unknown>, ask: Asker): Promise<Asked>;
+
+### .#canAsk
+export declare function canAsk(noInput: boolean, meta: CLIMeta, terminal: Terminal): boolean;
+
+### .#commandLineOf
+export declare function commandLineOf(command: CommandLike, input: Readonly<Record<string, unknown>>, options?: CommandLineOptions): string[];
+
+### .#convertValue
+export declare function convertValue(text: string, type: FieldType, label: string): Converted;
+
+### .#createProcedureCli
+export declare function createProcedureCli(options: ProcedureCliOptions): ProcedureCli;
+
+### .#extractSchemaFields
+export declare function extractSchemaFields(schema: unknown): SchemaFieldInfo[];
+
+### .#failureOf
+export declare function failureOf(result: unknown): string | undefined;
+
+### .#fieldTypeOf
+export declare function fieldTypeOf(schema: unknown): FieldType;
+
+### .#fieldsOf
+export declare function fieldsOf(command: CommandLike): SchemaFieldInfo[];
+
+### .#findChildren
+export declare function findChildren<T extends CommandLike>(procedures: readonly T[], path: readonly string[]): T[];
+
+### .#findGlobalFlag
+export declare function findGlobalFlag(globals: readonly GlobalFlag[], name: string, short: boolean): GlobalFlag | undefined;
+
+### .#findProcedure
+export declare function findProcedure<T extends CommandLike>(procedures: readonly T[], path: readonly string[]): T | undefined;
+
+### .#formatOutput
 export declare function formatOutput(print: Print, result: unknown, format?: OutputFormat): void;
 
-### dist/format.d.ts#plainPrint
-export declare function plainPrint(): Print;
-
-### dist/help.d.ts#HelpOptions
-export interface HelpOptions {
-    name: string;
-    globals?: readonly GlobalFlag[] | undefined;
-}
-
-### dist/help.d.ts#ProgramHelpOptions
-export interface ProgramHelpOptions extends RootHelpOptions {
-    globals?: readonly GlobalFlag[] | undefined;
-}
-
-### dist/help.d.ts#RootHelpOptions
-export interface RootHelpOptions {
-    name: string;
-    title?: string | undefined;
-    footer?: readonly string[] | undefined;
-    defaultCommand?: readonly string[] | undefined;
-}
-
-### dist/help.d.ts#generateHelp
+### .#generateHelp
 export declare function generateHelp(path: readonly string[], meta: CLIMeta, schema: unknown, result: readonly SchemaFieldInfo[], options: HelpOptions): string;
 
-### dist/help.d.ts#groupHelp
+### .#groupHelp
 export declare function groupHelp(name: string, commands: readonly CommandLike[], path: readonly string[]): string[] | undefined;
 
-### dist/help.d.ts#programHelp
+### .#mergeValue
+export declare function mergeValue(previous: unknown, next: unknown, type: FieldType): unknown;
+
+### .#missingFields
+export declare function missingFields(fields: readonly SchemaFieldInfo[], input: Record<string, unknown>): SchemaFieldInfo[];
+
+### .#parseCommandLine
+export declare function parseCommandLine<T extends CommandLike>(argv: readonly string[], procedures: readonly T[], options: ParseOptions): ParsedCommandLine<T>;
+
+### .#parseLeadingGlobals
+export declare function parseLeadingGlobals(argv: readonly string[], options: Pick<ParseOptions, "globals">): {
+    globals: Globals;
+    rest: string[];
+    errors: string[];
+    problems: ParseProblem[];
+};
+
+### .#plainPrint
+export declare function plainPrint(): Print;
+
+### .#procedureFlags
+export declare function procedureFlags(procedure: CommandLike | undefined): ProcedureFlags;
+
+### .#processTerminal
+export declare function processTerminal(): Terminal;
+
+### .#programHelp
 export declare function programHelp(commands: readonly CommandLike[], options: ProgramHelpOptions): string[];
 
-### dist/help.d.ts#rootHelp
+### .#questionOf
+export declare function questionOf(field: SchemaFieldInfo): string;
+
+### .#resultFieldsOf
+export declare function resultFieldsOf(command: CommandLike): SchemaFieldInfo[];
+
+### .#resultFieldsOfSchema
+export declare function resultFieldsOfSchema(output: unknown): SchemaFieldInfo[];
+
+### .#rootHelp
 export declare function rootHelp(commands: readonly CommandLike[], options: RootHelpOptions): string[];
 
-### dist/help.d.ts#validationMessage
+### .#terminalAsker
+export declare const terminalAsker: Asker;
+
+### .#toCamel
+export declare function toCamel(str: string): string;
+
+### .#toKebab
+export declare function toKebab(str: string): string;
+
+### .#validationMessage
 export declare function validationMessage(error: unknown): string;
 
-### dist/module.d.ts#cliKitModule
+### ./module#cliKitModule
 export declare const cliKitModule: ProcedureModule;
 
-### dist/module.d.ts#registerCliKitProcedures
+### ./module#registerCliKitProcedures
 export declare function registerCliKitProcedures(registry?: ProcedureRegistry): void;
-
-### dist/types.d.ts#CliArgvInput
-export interface CliArgvInput {
-    command: CommandDescription;
-    input: Record<string, unknown>;
-    readsFiles?: boolean | undefined;
-    positional?: boolean | undefined;
-    extraArguments?: string[] | undefined;
-    path?: boolean | undefined;
-}
-
-### dist/types.d.ts#CliArgvOutput
-export interface CliArgvOutput {
-    argv: string[];
-}
-
-### dist/types.d.ts#CliHelpInput
-export interface CliHelpInput {
-    name: string;
-    commands: CommandDescription[];
-    path?: string[] | undefined;
-    version?: string | undefined;
-    description?: string | undefined;
-    footer?: string[] | undefined;
-    globals?: GlobalFlagInput[] | undefined;
-    defaultCommand?: string[] | undefined;
-}
-
-### dist/types.d.ts#CliHelpOutput
-export interface CliHelpOutput {
-    kind: "program" | "group" | "command";
-    text: string;
-}
-
-### dist/types.d.ts#CliParseInput
-export interface CliParseInput {
-    argv: string[];
-    commands: CommandDescription[];
-    name?: string | undefined;
-    globals?: GlobalFlagInput[] | undefined;
-    defaultCommand?: string[] | undefined;
-    checkValues?: boolean | undefined;
-}
-
-### dist/types.d.ts#CliParseOutput
-export interface CliParseOutput {
-    path: string[];
-    found: boolean;
-    defaulted?: boolean | undefined;
-    input: Record<string, unknown>;
-    globals: Record<string, string | boolean>;
-    extraArguments: string[];
-    errors: string[];
-    problems: CliParseProblem[];
-}
-
-### dist/types.d.ts#CliParseProblem
-export interface CliParseProblem {
-    code: ParseProblemCode;
-    flag?: string | undefined;
-    field?: string | undefined;
-    message: string;
-}
-
-### dist/types.d.ts#CliParseProblemSchema
-export declare const CliParseProblemSchema: z.ZodType<CliParseProblem>;
-
-### dist/types.d.ts#CommandDescription
-export interface CommandDescription {
-    path: string[];
-    input?: Record<string, unknown> | undefined;
-    output?: Record<string, unknown> | undefined;
-    metadata?: CommandMetaInput | undefined;
-}
-
-### dist/types.d.ts#CommandMetaInput
-export interface CommandMetaInput {
-    description?: string | undefined;
-    args?: string[] | undefined;
-    shorts?: Record<string, string> | undefined;
-    aliases?: Record<string, string[]> | undefined;
-    separators?: Record<string, string> | undefined;
-    output?: "text" | "json" | "table" | "streaming" | undefined;
-}
-
-### dist/types.d.ts#GlobalFlagInput
-export interface GlobalFlagInput {
-    long: string;
-    short?: string | undefined;
-    takesValue: boolean;
-    repeatable?: boolean | undefined;
-    hidden?: boolean | undefined;
-    description: string;
-}
