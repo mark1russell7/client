@@ -7,21 +7,67 @@
 
 import { isRecord } from "@mark1russell7/optional/read";
 import { checkLogin } from "./login.js";
+import { readPages, type ListPage } from "./pages.js";
+import { urlTemplate } from "./calls.js";
 import type { RestAnswer, RestClient, RestRequest } from "./rest.js";
+
+/** The part of a `RestClient` that a read of a list uses. A caller with a transport of its own gives this one function. */
+export type RestRequester = Pick<RestClient, "request">;
 
 /** The items of one page of a list: the largest page of GitHub. */
 export const REST_PAGE_SIZE: number = 100;
 /** The most pages of one list, when a caller gives no other count. */
 export const REST_MOST_PAGES: number = 30;
 
-/** The options of the read of a list. */
-export interface RestPagesOptions {
+/** The parts of a list that name its items: the query, and the key in the body. */
+export interface RestListQuery {
   /** These fields are the query of the list. They have no `page` and no `per_page`: the read sets them. */
   readonly query?: Readonly<Record<string, string>> | undefined;
   /** This key names the list in the body of a page, for example `secrets`. Without it, the body is the list. */
   readonly key?: string | undefined;
+}
+
+/** A list of the REST API. */
+export interface RestList extends RestListQuery {
+  /** This text is the path of the list, for example `/repos/octo/app/actions/secrets`. */
+  readonly path: string;
+}
+
+/** The options of the read of a list. */
+export interface RestPagesOptions extends RestListQuery {
   /** This count is the most pages of the list. The default is `REST_MOST_PAGES`. */
   readonly mostPages?: number | undefined;
+}
+
+/**
+ * This function gives the request of one page of a list.
+ *
+ * @param list - The list
+ * @param page - The number of the page, from 1
+ * @throws RangeError when `page` is not a whole number of 1 or more
+ * @throws TypeError when the query of the list has a page or a page size
+ */
+export function restPageRequest(list: RestList, page: number): RestRequest {
+  const { path, query = {} } = list;
+  if (!Number.isSafeInteger(page) || page < 1) throw new RangeError("The page of a list is not a whole number of 1 or more.");
+  if (Object.hasOwn(query, "page") || Object.hasOwn(query, "per_page")) throw new TypeError("The query of a list has a page or a page size. The read sets them.");
+  return { method: "GET", path, query: { ...query, per_page: String(REST_PAGE_SIZE), page: String(page) } };
+}
+
+/**
+ * This function gives the items of one page and the number of the next page. A page with fewer items than `REST_PAGE_SIZE` is the last
+ * one. The function gives `undefined` for a status that is not 200 and for a body with no list.
+ *
+ * @param answer - The answer to `restPageRequest`
+ * @param list - The list
+ * @param page - The number of the page
+ */
+export function extractRestPage(answer: RestAnswer, list: RestList, page: number): ListPage<unknown, number> | undefined {
+  if (answer.status !== 200) return undefined;
+  const { key } = list;
+  const items = key === undefined ? answer.body : isRecord(answer.body) ? answer.body[key] : undefined;
+  if (!Array.isArray(items)) return undefined;
+  return { items: items as unknown[], next: items.length < REST_PAGE_SIZE ? undefined : page + 1 };
 }
 
 /**
@@ -36,20 +82,10 @@ export interface RestPagesOptions {
  * @throws RangeError when `mostPages` is not a whole number of 1 or more
  * @throws TypeError when the query has a page or a page size
  */
-export async function readRestPages(client: RestClient, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined> {
+export async function readRestPages(client: RestRequester, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined> {
   const { query = {}, key, mostPages = REST_MOST_PAGES } = options;
-  if (!Number.isSafeInteger(mostPages) || mostPages < 1) throw new RangeError("The most pages of a list are not a whole number of 1 or more.");
-  if (Object.hasOwn(query, "page") || Object.hasOwn(query, "per_page")) throw new TypeError("The query of a list has a page or a page size. The read sets them.");
-  const items: unknown[] = [];
-  for (let page = 1; page <= mostPages; page += 1) {
-    const answer = await client.request({ method: "GET", path, query: { ...query, per_page: String(REST_PAGE_SIZE), page: String(page) } }, signal);
-    if (answer.status !== 200) return undefined;
-    const list = key === undefined ? answer.body : isRecord(answer.body) ? answer.body[key] : undefined;
-    if (!Array.isArray(list)) return undefined;
-    for (const item of list as unknown[]) items.push(item);
-    if (list.length < REST_PAGE_SIZE) return items;
-  }
-  return undefined;
+  const list: RestList = { path, query, key };
+  return readPages(urlTemplate(path), 1, mostPages, async (page: number) => extractRestPage(await client.request(restPageRequest(list, page), signal), list, page));
 }
 
 /** This function gives the request of the user of a token. The token of an installation of a GitHub App has no user. */
@@ -74,7 +110,7 @@ export function extractViewerLogin(answer: RestAnswer): string | undefined {
  * @param client - The REST client, with the token of a user
  * @param signal - The signal that stops the read
  */
-export async function readViewerLogin(client: RestClient, signal: AbortSignal): Promise<string | undefined> {
+export async function readViewerLogin(client: RestRequester, signal: AbortSignal): Promise<string | undefined> {
   return extractViewerLogin(await client.request(viewerRequest(), signal));
 }
 
@@ -141,6 +177,20 @@ function accountRepository(value: unknown): AccountRepository | undefined {
 }
 
 /**
+ * This function gives the repositories of the items of a list of `accountRepositoriesList`. It gives `undefined` when one item has no
+ * name or no field `private`.
+ */
+export function extractAccountRepositories(items: readonly unknown[]): readonly AccountRepository[] | undefined {
+  const repositories: AccountRepository[] = [];
+  for (const value of items) {
+    const repository = accountRepository(value);
+    if (repository === undefined) return undefined;
+    repositories.push(repository);
+  }
+  return repositories;
+}
+
+/**
  * This function reads the repositories of an account. It gives `undefined` when it cannot read the whole list.
  * A repository with no name, or with no field `private`, makes the list one that it cannot read.
  *
@@ -150,15 +200,8 @@ function accountRepository(value: unknown): AccountRepository | undefined {
  * @param signal - The signal that stops the read
  * @throws RangeError when the login is not a login of GitHub, or for the private repositories of a `user`
  */
-export async function readAccountRepositories(client: RestClient, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined> {
+export async function readAccountRepositories(client: RestRequester, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined> {
   const { path, query } = accountRepositoriesList(owner, options.visibility);
   const list = await readRestPages(client, path, { query, mostPages: options.mostPages }, signal);
-  if (list === undefined) return undefined;
-  const repositories: AccountRepository[] = [];
-  for (const value of list) {
-    const repository = accountRepository(value);
-    if (repository === undefined) return undefined;
-    repositories.push(repository);
-  }
-  return repositories;
+  return list === undefined ? undefined : extractAccountRepositories(list);
 }
