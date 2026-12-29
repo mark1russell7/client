@@ -190,7 +190,7 @@ describe("the generated procedures of @mark1russell7/sqlite", () => {
   it("have each hand-written procedure that the list of the unwrapped functions names", () => {
     const { homes } = JSON.parse(readFileSync(new URL("../wraps.unwrapped.json", import.meta.url), "utf8")) as { homes: Record<string, Record<string, { kind?: string; procedure?: string }>> };
     const named = Object.values(homes).flatMap((entries) => Object.values(entries).flatMap(({ procedure }) => procedure ?? []));
-    expect(named.sort()).toEqual(["sqlite.migrate", "sqlite.transaction"]);
+    expect(named.sort()).toEqual(["sqlite.migrate", "sqlite.startCheckpointWorker", "sqlite.transaction"]);
     const generated = new Set(sqliteHomeProcedures.map((procedure) => procedure.path.join(".")));
     const written = sqliteModule.procedures.map((procedure) => procedure.path.join(".")).filter((path) => !generated.has(path));
     for (const path of named) expect(written).toContain(path);
