@@ -10,8 +10,8 @@
     "undescribed": 0
   },
   "@mark1russell7/service/authority": {
-    "procedures": 11,
-    "functions": 14,
+    "procedures": 12,
+    "functions": 15,
     "undescribed": 0
   },
   "@mark1russell7/service/browser": {
@@ -35,8 +35,8 @@
     "undescribed": 0
   },
   "@mark1russell7/service/graph-runner": {
-    "procedures": 5,
-    "functions": 14,
+    "procedures": 6,
+    "functions": 15,
     "undescribed": 6
   },
   "@mark1russell7/service/grpc": {
@@ -70,8 +70,8 @@
     "undescribed": 0
   },
   "@mark1russell7/service/liveness": {
-    "procedures": 8,
-    "functions": 11,
+    "procedures": 9,
+    "functions": 13,
     "undescribed": 0
   },
   "@mark1russell7/service/loop": {

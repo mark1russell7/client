@@ -1,13 +1,15 @@
 // The package check: the packages as a user gets them from npm.
 //
 // First, this script checks the held packages (scripts/lib/held-packages.ts): no published package
-// needs a held one, and npm has each public package. Then, for each public package of packages/, it:
+// needs a held one, and npm has each released package. Then, for each public package of packages/, it:
 // 1. packs it with pnpm (pnpm writes the versions of the workspace:* dependencies);
-// 2. reads the packed package.json: no workspace: specifier, no git dependency, the metadata;
+// 2. reads the packed package.json: no workspace: specifier, no git dependency, the metadata. Then it
+//    reads the files: the built files, and no test file or local path (scripts/lib/archive.ts);
 // 3. checks the tarball with publint --strict and attw (the ESM-only profile);
 // 4. installs all the tarballs together in an empty project, as from npm;
 // 5. imports each package root, runs a program with the client, and starts the bins.
-// A held package gets steps 1 to 3 only: npm does not have it, so no user installs it.
+// A private package of the list of the held packages gets steps 1 to 3 only: no user installs it. A held
+// package that is open for its first publish gets all the steps, because the owner publishes it next.
 //
 // Usage: node scripts/check-packages.ts [--allow-git-deps] [--no-install] [--keep]
 // --allow-git-deps: accept the github: dependencies of the general packages (cue, splay)
@@ -21,8 +23,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
-import { checkHeldPackages, groupPackages } from "./lib/held-packages.ts";
-import { gitDependencies, installedCopies, publicPackages, readFromTarball, root, run, type Manifest } from "./lib/workspace.ts";
+import { checkHeldPackages } from "./lib/held-check.ts";
+import { groupPackages, readHeldPackages } from "./lib/held-packages.ts";
+import { archiveVerdict, readArchive } from "./lib/archive.ts";
+import { gitDependencies, installedCopies, publicPackages, root, run, type Manifest } from "./lib/workspace.ts";
 
 const line = readCommandLine(process.argv.slice(2), { switches: ["allow-git-deps", "no-install", "keep"] }, "node scripts/check-packages.ts [--allow-git-deps] [--no-install] [--keep]");
 const allowGitDeps = line.on("allow-git-deps");
@@ -46,7 +50,8 @@ try {
   const packages = publicPackages();
   // The public packages and the held ones. Each one has a version of its own (scripts/release-plan.ts)
   const group = groupPackages();
-  // The held packages. A public package that npm does not have fails the job "publish" of a release,
+  const held = readHeldPackages();
+  // The held packages. A released package that npm does not have fails the job "publish" of a release,
   // after that job published the other packages.
   const heldCheck = await checkHeldPackages({ npm: true });
   for (const problem of heldCheck.problems) fail(problem);
@@ -67,7 +72,7 @@ try {
     }
   }
 
-  console.log(`Packing ${packages.length} public packages and ${group.length - packages.length} held packages`);
+  console.log(`Packing ${packages.length} public packages and ${group.length - packages.length} private held packages`);
 
   const tarballs: string[] = [];
   for (const pkg of group) {
@@ -83,7 +88,8 @@ try {
     if (pkg.manifest.private !== true) tarballs.push(tgz);
 
     // The packed manifest
-    const packed = JSON.parse(readFromTarball(tgz, "package/package.json")) as Manifest;
+    const files = readArchive(tgz);
+    const packed = JSON.parse(files.get("package.json") ?? "{}") as Manifest;
     for (const field of ["dependencies", "peerDependencies", "optionalDependencies"] as const) {
       for (const [dep, spec] of Object.entries(packed[field] ?? {})) {
         if (String(spec).startsWith("workspace:")) fail(`${pkg.name}: ${field}.${dep} is still ${spec}`);
@@ -104,13 +110,9 @@ try {
     if (existsSync(index) && /["']\.\/register\.js["']/.test(readFileSync(index, "utf8"))) {
       fail(`${pkg.name}: src/index.ts imports ./register.js, so an import of the root registers procedures (scripts/check-side-effects.ts)`);
     }
-    for (const required of ["package/LICENSE", "package/README.md"]) {
-      try {
-        readFromTarball(tgz, required);
-      } catch {
-        fail(`${pkg.name}: the tarball has no ${required.slice("package/".length)}`);
-      }
-    }
+    const { errors, warnings } = archiveVerdict(files, held[pkg.name]?.reason === "first-publish");
+    for (const problem of errors) fail(`${pkg.name}: ${problem}`);
+    if (warnings.length > 0) console.log(`::warning title=Archives::${pkg.name}: ${warnings[0]}${warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ""}`);
 
     // The tarball as npm and TypeScript read it
     try {

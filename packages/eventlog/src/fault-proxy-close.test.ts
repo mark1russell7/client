@@ -1,8 +1,8 @@
 /**
  * The close of the fault proxy after a reset that meets the end of the other side. Node.js refuses the reset of a socket
  * whose shutdown still runs, and that socket gives no `close`. Then `close()` of the proxy waited with no end, and each
- * fault suite that restarts a host could stop at its hook. The file `patches/@mark1russell7__rigor-proxy@0.5.3.patch`
- * holds the repair until a release of the proxy has it.
+ * fault suite that restarts a host could stop at its hook. The proxy has the
+ * repair since 0.5.4, and this test holds it for the version of this repository.
  */
 
 import { once } from "node:events";
