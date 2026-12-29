@@ -4,7 +4,7 @@ The patch deletes `queryReads` and `programReads` from `src/catalog/reads.ts`. T
 `test/old-reads.ts`, and the tests compare it with coeval on generated documents.
 
 It waits for one decision: the entries `./catalog` and `./define` of `@procedures/datastore` then load coeval in a browser. They load no
-coeval now. The measured cost, minified: `./catalog` goes from 190,905 to 191,075 bytes, and `./define` from 16,595 to 16,705 bytes.
+coeval now. The measured cost, minified: `./catalog` goes from 190,721 to 190,891 bytes, and `./define` from 16,595 to 16,705 bytes.
 
 Apply it from the root of the repository: `git apply notes/datastore-reads-of-coeval.patch`
 
@@ -70,7 +70,7 @@ index 807bae95c..9d02402aa 100644
    );
    return [...views, ...formulas].filter(({ id, reads }) => reads.length > 0 && !asked.has(id));
 diff --git a/packages/datastore/src/catalog/reads.test.ts b/packages/datastore/src/catalog/reads.test.ts
-index 616fa7f85..78289e86d 100644
+index 0689ee362..9b7496554 100644
 --- a/packages/datastore/src/catalog/reads.test.ts
 +++ b/packages/datastore/src/catalog/reads.test.ts
 @@ -2,7 +2,8 @@ import { nameProgram, readsOfProgram, readsOfQuery, type QueryCatalog } from "@m
@@ -84,7 +84,7 @@ index 616fa7f85..78289e86d 100644
  /** This function gives each read as one text: its collection, its id and its path. */
  const words = (reads: Iterable<{ kind: string; id: string; path: readonly (string | number)[] }>): string[] => Array.from(reads, ({ kind, id, path }) => `${kind} ${id} ${path.join("/")}`);
 diff --git a/packages/datastore/src/catalog/reads.ts b/packages/datastore/src/catalog/reads.ts
-index f7c6e5456..e57c55447 100644
+index 1c366efcd..4330e3cb7 100644
 --- a/packages/datastore/src/catalog/reads.ts
 +++ b/packages/datastore/src/catalog/reads.ts
 @@ -1,110 +1,20 @@
@@ -199,10 +199,10 @@ index f7c6e5456..e57c55447 100644
 -  for (const [set, at] of itemsOf(query["sets"], [...path, "sets"])) if (isRecord(set) && isRecord(set["query"])) yield* queryReads(set["query"], [...at, "query"]);
 -}
 -
- /** This function gives the path of each query in a filter. Only `$in` and `$nin` can have one, also below `$not`. */
- function* filterQueries(filter: unknown, path: Path): Generator<Path> {
-   if (Array.isArray(filter)) for (const [item, at] of itemsOf(filter, path)) yield* filterQueries(item, at);
-@@ -117,7 +27,7 @@ function* filterQueries(filter: unknown, path: Path): Generator<Path> {
+ /** This function gives the path of each query in a part of a query, at each depth. A name `query` of a computed column has no `from`. */
+ function* innerQueries(part: unknown, path: Path): Generator<Path> {
+   if (Array.isArray(part)) for (const [item, at] of itemsOf(part, path)) yield* innerQueries(item, at);
+@@ -117,7 +27,7 @@ function* innerQueries(part: unknown, path: Path): Generator<Path> {
  }
  
  /**
@@ -211,9 +211,9 @@ index f7c6e5456..e57c55447 100644
   * language, or it is a query in a different place than `sets`. The reads of a query with such a part are not complete.
   */
  export function* unreadParts(query: Readonly<Record<string, unknown>>, path: Path = []): Generator<Path> {
-@@ -130,17 +40,3 @@ export function* unreadParts(query: Readonly<Record<string, unknown>>, path: Pat
-   if (isRecord(query["group"])) yield* filterQueries(query["group"]["having"], [...path, "group", "having"]);
-   for (const [set, at] of itemsOf(query["sets"], [...path, "sets"])) if (isRecord(set) && isRecord(set["query"])) yield* unreadParts(set["query"], [...at, "query"]);
+@@ -129,17 +39,3 @@ export function* unreadParts(query: Readonly<Record<string, unknown>>, path: Pat
+     else if (value !== undefined && value !== false) yield [...path, part];
+   }
  }
 -
 -/** This function gives each column that a program reads, in the order of the document. It uses a stack, so a program of each depth has an answer. */
@@ -254,7 +254,7 @@ index 82bc243ca..58a941c02 100644
      ...SHAPE_COLLECTION_NAMES.filter((one) => one !== "containers" && one !== "namespaces" && one !== "features").flatMap((collection) => liveIn(catalog, collection).map((record) => [record.id, idsOf(refsOf(collection, record))] as const)),
      ...liveContainers(catalog).map(({ id }) => [id, []] as const),
 diff --git a/packages/datastore/src/query-names.contract.test.ts b/packages/datastore/src/query-names.contract.test.ts
-index eb3681ebf..9f3522474 100644
+index b03c76beb..c6ef7d7ca 100644
 --- a/packages/datastore/src/query-names.contract.test.ts
 +++ b/packages/datastore/src/query-names.contract.test.ts
 @@ -2,21 +2,20 @@
