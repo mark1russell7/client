@@ -7,7 +7,7 @@
 
 import type { Path } from "@mark1russell7/optional/read";
 import { pointerText } from "@mark1russell7/optional/schema";
-import { programReads, queryReads, type Read } from "./reads.js";
+import { programReads, queryReads, unreadParts, type Read } from "./reads.js";
 import { groupsOf, liveMap, liveOf, place, repeated, type Found, type NameUse, type Placed } from "./placed.js";
 import { FORMULA_TYPE, REF_TYPE, SIDES, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type Side, type TableRecord } from "./records.js";
 import { SHAPE_RULES, shapeProblems } from "./shape-check.js";
@@ -233,6 +233,7 @@ function* liveReads({ tables, columns, live }: Index): Generator<Found> {
     const reads = [...queryReads(record.query)];
     if (reads[0]?.path[0] !== "from") yield { record: record.id, path: at, message: "The query names no first table." };
     for (const read of reads) if (!live[read.kind].has(read.id)) yield dead(record.id, [...at, ...read.path], read);
+    for (const part of unreadParts(record.query)) yield { record: record.id, path: [...at, ...part], message: `The catalog cannot read the ids in the part "${pointerText(part)}" of a query. Remove the part from the view.` };
   }
   for (const { record, path } of liveOf(columns)) {
     if (record.program === undefined) {

@@ -175,7 +175,7 @@ const second = { version: 2, changes };
 
 replayAt(algebra, [first, second], 2); // the catalog at version 2
 changeWords(algebra, catalog, changes); // ['Rename the column "name" of "plants" to "species"']
-decide(algebra, catalog, { changes }, [0]); // the catalog with the kept changes, and the changes of the next version
+decide(algebra, { version: 1, doc: catalog }, { base: 1, changes }, [0]); // the catalog with the kept changes, and the changes of the next version
 ```
 
 The order of the records in a collection has no meaning, and a replay can give a different order.

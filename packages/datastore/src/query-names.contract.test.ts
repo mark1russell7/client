@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 import { schemaDocuments, WORKSPACE } from "../test/schema-documents.js";
 import { checkCatalog, readersOf, schemaAlgebra, type Catalog, type SchemaChange } from "./catalog/index.js";
 import { programReads, queryReads, type ReadKind } from "./catalog/reads.js";
-import { openDatastore, type Datastore, type DatastoreRow } from "./contract/index.js";
+import { openDatastore, type Datastore, type DatastoreRow, type StoreRead } from "./contract/index.js";
 import { memoryAdapter } from "./memory/index.js";
 import { createDatastoreModule, datastoreModule } from "./module.js";
 import { catalogOfSchemas } from "./move/index.js";
@@ -71,9 +71,25 @@ const SAVED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     joins: [{ table: "people", on: [{ left: "notes.person", right: "people._id" }] }],
     select: [{ column: "notes.text", as: "text" }, { column: "people.name", as: "who" }],
   },
+  "a union with a second query, which reads a different table": {
+    format: "query/1",
+    from: { table: "people" },
+    select: [{ column: "people.name", as: "text" }],
+    sets: [{ op: "union", query: { from: { table: "notes" }, where: { "notes.text": { $exists: true } }, select: [{ column: "notes.text", as: "text" }] } }],
+  },
 };
 
 const CASES = Object.entries(SAVED);
+
+const NAMES = { from: { table: "people" }, select: [{ column: "people.name", as: "name" }] };
+
+/** The parts of the language that the reader of the datastore does not read. The stored form holds ids in each one. */
+const UNREAD: Readonly<Record<string, readonly [parts: object, path: string]>> = {
+  "a window": [{ windows: [{ as: "n", fn: "rank", order: [{ column: "people.age" }] }] }, "/windows"],
+  "a named query": [{ with: [{ as: "all", query: NAMES }] }, "/with"],
+  "a query in the place of the first table": [{ from: { table: "all", query: NAMES }, select: [{ column: "all.name" }] }, "/from/query"],
+  "a query in a filter": [{ where: { "people.name": { $in: { query: NAMES } } } }, "/where/tbl-people0000.col-peopname00/$in"],
+};
 
 /** The three renames of the contract: a table, a column, and the end of a link. */
 const RENAMES: readonly SchemaChange[] = [
@@ -205,6 +221,31 @@ describe("the contract of the stored form of coeval and the reader of the datast
     const reads = new Set([...queryReads(stored)].map(({ id }) => id));
     expect(reads.size).toBeGreaterThan(0);
     for (const id of reads) expect(readersOf(garden.store.catalog, [id]).map(({ id: reader }) => reader)).toContain("tbl-view000000");
+  });
+
+  it.each(Object.entries(UNREAD))("a view with %s does not pass the check C9, because its reads are not complete", async (_case, [parts, path]) => {
+    const garden = await openGarden();
+    const stored = queryOf(await garden.call("bind", { store: "garden", query: { format: "query/1", ...NAMES, ...parts } }));
+    const answer = await garden.store.change([{ op: "add-view", id: "tbl-view000000", name: "saved", title: "Saved", query: stored }]);
+    expect(answer).toMatchObject({ ok: false });
+    expect(JSON.stringify(answer)).toContain(`the part \\"${path}\\"`);
+  });
+
+  it("gives an inner query all the rows of its table, also the rows that the filter of the outer query drops", async () => {
+    // This store gives only the rows that follow the conditions of a read.
+    const select = async ({ where }: StoreRead) => PEOPLE.filter(({ values }) => where.every(({ column, value }) => values[column] === value));
+    const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: { ...memoryAdapter(), select } });
+    // Three people are active. The filter of the outer query keeps only one of them.
+    const counts = { from: { table: "people" }, group: { by: ["people.active"], totals: [{ as: "n", fn: "count" }] }, select: [{ column: "people.active", as: "active" }, { column: "n" }] };
+    const query = {
+      format: "query/1",
+      from: { table: "people" },
+      joins: [{ table: "counts", query: counts, on: [{ left: "people.active", right: "counts.active" }] }],
+      where: { "people.age": 24 },
+      order: [{ column: "people.name" }],
+      select: [{ column: "people.name", as: "who" }, { column: "counts.n", as: "n" }],
+    };
+    expect(await store.query(query)).toMatchObject({ ok: true, rows: [{ who: "Ben", n: 1 }, { who: "Dan", n: 3 }] });
   });
 
   it.each(CASES)("%s: after a rename of a table, a column and a link, the stored query gives the same rows", async (_case, query) => {

@@ -8,8 +8,9 @@
  * These functions do not check the form of a query or of a program. The owners of the two languages do that.
  *
  * The change of the names of a formula to ids, and back, is `bindProgram` and `nameProgram` of `@mark1russell7/coeval/query`.
- * `programReads` stays here, because that entry does not export the reads of a program. The function `refsOf` of coeval needs a
- * world of formula kinds, and its entry is many times larger than this one. A test compares the reads with `nameProgram`.
+ * That entry also exports the reads of a stored document: `readsOfQuery` and `readsOfProgram`. The two functions here have the same
+ * answers, and a test compares them on generated documents. They stay because a browser loads the entries `./catalog` and
+ * `./define`, and these entries do not load coeval. An entry that loads coeval uses its functions.
  */
 
 import { isRecord, type Path } from "@mark1russell7/optional/read";
@@ -34,6 +35,9 @@ const FILTER_LISTS: ReadonlySet<string> = new Set(["$and", "$or", "$nor"]);
 function* itemsOf(value: unknown, path: Path): Generator<readonly [item: unknown, path: Path]> {
   if (Array.isArray(value)) for (const [index, item] of value.entries()) yield [item, [...path, index]];
 }
+
+/** The parts of a query that `queryReads` knows. A mark or a limit has no read. */
+const KNOWN_PARTS: ReadonlySet<string> = new Set(["format", "bound", "from", "joins", "compute", "where", "group", "order", "limit", "select", "distinct", "sets"]);
 
 /** This function gives the read of a table or a link. */
 function* idRead(kind: ReadKind, value: unknown, path: Path): Generator<Read> {
@@ -74,10 +78,10 @@ function* computeReads(list: unknown, path: Path): Generator<Read> {
   for (const [item, at] of itemsOf(list, path)) if (isRecord(item)) yield* expressionReads(item["value"], [...at, "value"]);
 }
 
-/** This function gives each id that a stored query reads, in the order of the parts of a query. */
-export function* queryReads(query: Readonly<Record<string, unknown>>): Generator<Read> {
-  if (isRecord(query["from"])) yield* idRead("tables", query["from"]["table"], ["from", "table"]);
-  for (const [join, at] of itemsOf(query["joins"], ["joins"])) {
+/** This function gives each id that a stored query reads, in the order of the parts of a query. The queries of `sets` come last. */
+export function* queryReads(query: Readonly<Record<string, unknown>>, path: Path = []): Generator<Read> {
+  if (isRecord(query["from"])) yield* idRead("tables", query["from"]["table"], [...path, "from", "table"]);
+  for (const [join, at] of itemsOf(query["joins"], [...path, "joins"])) {
     if (!isRecord(join)) continue;
     yield* idRead("tables", join["table"], [...at, "table"]);
     yield* idRead("links", join["via"], [...at, "via"]);
@@ -87,26 +91,56 @@ export function* queryReads(query: Readonly<Record<string, unknown>>): Generator
       yield* columnRead(pair["right"], [...pairAt, "right"]);
     }
   }
-  yield* computeReads(query["compute"], ["compute"]);
-  yield* filterReads(query["where"], ["where"]);
+  yield* computeReads(query["compute"], [...path, "compute"]);
+  yield* filterReads(query["where"], [...path, "where"]);
   if (isRecord(query["group"])) {
     const group = query["group"];
-    for (const [name, at] of itemsOf(group["by"], ["group", "by"])) yield* columnRead(name, at);
-    yield* columnReads(group["totals"], ["group", "totals"]);
-    yield* computeReads(group["compute"], ["group", "compute"]);
-    yield* filterReads(group["having"], ["group", "having"]);
+    for (const [name, at] of itemsOf(group["by"], [...path, "group", "by"])) yield* columnRead(name, at);
+    yield* columnReads(group["totals"], [...path, "group", "totals"]);
+    yield* computeReads(group["compute"], [...path, "group", "compute"]);
+    yield* filterReads(group["having"], [...path, "group", "having"]);
   }
-  yield* columnReads(query["order"], ["order"]);
-  yield* columnReads(query["select"], ["select"]);
+  yield* columnReads(query["order"], [...path, "order"]);
+  yield* columnReads(query["select"], [...path, "select"]);
+  for (const [set, at] of itemsOf(query["sets"], [...path, "sets"])) if (isRecord(set) && isRecord(set["query"])) yield* queryReads(set["query"], [...at, "query"]);
 }
 
-/** This function gives each column that a program reads, in the order of the document. */
-export function* programReads(program: unknown, path: Path = []): Generator<Read> {
-  if (Array.isArray(program)) {
-    for (const [item, at] of itemsOf(program, path)) yield* programReads(item, at);
-  } else if (isRecord(program) && program["tag"] !== "lit") {
+/** This function gives the path of each query in a filter. Only `$in` and `$nin` can have one, also below `$not`. */
+function* filterQueries(filter: unknown, path: Path): Generator<Path> {
+  if (Array.isArray(filter)) for (const [item, at] of itemsOf(filter, path)) yield* filterQueries(item, at);
+  else if (isRecord(filter)) {
+    for (const [key, value] of Object.entries(filter)) {
+      if ((key === "$in" || key === "$nin") && isRecord(value)) yield [...path, key];
+      else yield* filterQueries(value, [...path, key]);
+    }
+  }
+}
+
+/**
+ * This function gives the path of each part that `queryReads` does not read. Such a part comes from a newer version of the
+ * language, or it is a query in a different place than `sets`. The reads of a query with such a part are not complete.
+ */
+export function* unreadParts(query: Readonly<Record<string, unknown>>, path: Path = []): Generator<Path> {
+  // A mark that is off is not a part.
+  for (const [part, value] of Object.entries(query)) if (value !== undefined && value !== false && !KNOWN_PARTS.has(part)) yield [...path, part];
+  for (const [table, at] of [[query["from"], [...path, "from"]] as const, ...itemsOf(query["joins"], [...path, "joins"])]) {
+    if (isRecord(table) && table["query"] !== undefined) yield [...at, "query"];
+  }
+  yield* filterQueries(query["where"], [...path, "where"]);
+  if (isRecord(query["group"])) yield* filterQueries(query["group"]["having"], [...path, "group", "having"]);
+  for (const [set, at] of itemsOf(query["sets"], [...path, "sets"])) if (isRecord(set) && isRecord(set["query"])) yield* unreadParts(set["query"], [...at, "query"]);
+}
+
+/** This function gives each column that a program reads, in the order of the document. It uses a stack, so a program of each depth has an answer. */
+export function* programReads(program: unknown): Generator<Read> {
+  const todo: { readonly value: unknown; readonly path: Path }[] = [{ value: program, path: [] }];
+  for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
+    const { value, path } = next;
     // A literal is data of a person, and it can have the form of a node.
-    if (program["tag"] === "ref" && Array.isArray(program["path"])) yield* idRead("columns", program["path"][0], [...path, "path", 0]);
-    for (const [key, value] of Object.entries(program)) yield* programReads(value, [...path, key]);
+    if (!Array.isArray(value) && (!isRecord(value) || value["tag"] === "lit")) continue;
+    if (!Array.isArray(value) && value["tag"] === "ref" && Array.isArray(value["path"])) yield* idRead("columns", value["path"][0], [...path, "path", 0]);
+    const parts = Array.isArray(value) ? Array.from(itemsOf(value, path), ([item, at]) => ({ value: item, path: at })) : Object.entries(value).map(([key, item]) => ({ value: item, path: [...path, key] }));
+    // The last part goes on the stack first, so the reads keep the order of the document.
+    for (const part of parts.reverse()) todo.push(part);
   }
 }

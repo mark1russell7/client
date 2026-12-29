@@ -8,12 +8,11 @@
  *   has its path.
  */
 
-import { bindProgram, nameProgram, type QueryCatalog } from "@mark1russell7/coeval/query";
+import { bindProgram, nameProgram, readsOfProgram, type QueryCatalog } from "@mark1russell7/coeval/query";
 import { pointerText } from "@mark1russell7/optional/schema";
 import type { Path } from "@mark1russell7/optional/read";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { checkCatalog, type CatalogRule } from "../catalog/check.js";
-import { programReads } from "../catalog/reads.js";
 import { CATALOG_PREFIX, FORMULA_TYPE, REF_TYPE, isLive, type Catalog, type CatalogRecord, type ColumnRecord, type DeleteRule, type LinkRecord, type TableRecord } from "../catalog/records.js";
 import { SCHEMA_DOCUMENT_KIND, documentIssues, type SchemaDocument, type SchemaField } from "./documents.js";
 
@@ -195,7 +194,7 @@ export function catalogOfSchemas(workspace: string, documents: readonly unknown[
           refusals.push(refusalOf("MISSING_TABLE", [...path, "table"], `The field "${name}" points to the table "${target}", and no document has that table.`));
         }
       } else if (result !== undefined && program !== undefined) {
-        const missing = [...programReads(program)].filter((read) => !names.has(read.id));
+        const missing = readsOfProgram(program).filter((read) => !names.has(read.id));
         for (const read of missing) refusals.push(refusalOf("MISSING_COLUMN", [...path, "program", ...read.path], `The formula "${name}" reads the column "${read.id}", and its table has no such column.`));
         const bound = bindProgram(program, id, own);
         // A missing column has its refusal. coeval also refuses a program with too many levels.

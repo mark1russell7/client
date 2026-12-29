@@ -1,0 +1,12 @@
+---
+"@procedures/datastore": patch
+---
+
+The package uses `@mark1russell7/coeval` 0.43. A view reads its complete query, and an inner query gets all its rows.
+
+- The check C9 and the readers of a record now see the queries of `sets` in a view. Before, a view could read a dropped column there with no problem, and a hidden column there did not hide the view.
+- The language has new parts: `with`, `windows`, `unwind`, and a query in the place of a table or in `$in` and `$nin`. The core evaluates them for each store, and a store gets no query with such a part.
+- A view with one of these parts does not pass the check C9, because the package cannot read the ids in it. The problem names the part.
+- The core does not read fewer rows for a query with an inner query. The inner query can need the rows that the outer filter drops.
+- A formula of each depth has an answer. Before, a formula with thousands of levels stopped with a `RangeError`.
+- The function `decide` of coeval 0.43 takes the head as `{ version, doc }`, and a proposal has a `base`. The README shows the new form.
