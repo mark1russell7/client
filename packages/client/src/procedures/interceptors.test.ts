@@ -219,6 +219,52 @@ describe("metricsInterceptor", () => {
     expect(snapshot["t.outer"]!.totalMs).toBeGreaterThanOrEqual(0);
   });
 
+  it("does not change the trace of the calls: the handler gets the span of the tracing interceptor", async () => {
+    const { registry } = setup();
+    const seen: unknown[] = [];
+    registry.register(defineProcedure({ path: ["t", "seen"], input: any, output: any, handler: (_input, ctx) => void seen.push(ctx.metadata["traceparent"]) }) as AnyProcedure);
+    const spans: InvocationSpan[] = [];
+    // The order of the host: the tracing interceptor is the outermost
+    const traced = [tracingInterceptor({ onSpan: (span) => spans.push(span) }), metricsInterceptor().interceptor];
+    await invokePath(["t", "seen"], {}, { registry, interceptors: traced });
+    expect(seen).toEqual([`00-${spans[0]!.traceId}-${spans[0]!.id}-01`]);
+    // Without a tracing interceptor, the metrics make no trace
+    await invokePath(["t", "seen"], {}, { registry, interceptors: [metricsInterceptor().interceptor] });
+    expect(seen[1]).toBeUndefined();
+  });
+
+  it("counts a stream one time, at its last item, at its error or at the close of its reader", async () => {
+    const registry = new ProcedureRegistry();
+    const items = async function* (): AsyncGenerator<number> {
+      yield 1;
+      throw new Error("in the stream");
+    };
+    registry.register(defineProcedure({ path: ["t", "items"], input: any, output: any, handler: (() => items()) as never }) as AnyProcedure);
+    const metrics = metricsInterceptor();
+    const open = async () => {
+      const output = await invokePath(["t", "items"], {}, { registry, interceptors: [metrics.interceptor] });
+      if (output.kind !== "stream") throw new Error("expected a stream");
+      return output.items;
+    };
+    const failing = await open();
+    expect(metrics.snapshot()).toEqual({});
+    await failing.next();
+    await expect(failing.next()).rejects.toThrow("in the stream");
+    expect(metrics.snapshot()["t.items"]).toMatchObject({ calls: 1, errors: 1 });
+    await (await open()).return(undefined);
+    expect(metrics.snapshot()["t.items"]).toMatchObject({ calls: 2, errors: 1, requests: { calls: 2 } });
+  });
+
+  it("counts the error of an interceptor after it that throws with no promise", async () => {
+    const { registry } = setup();
+    const metrics = metricsInterceptor();
+    const refuses: Interceptor = () => {
+      throw new Error("refused at once");
+    };
+    await expect(invokePath(["t", "leaf"], { n: 1 }, { registry, interceptors: [metrics.interceptor, refuses] })).rejects.toThrow("refused at once");
+    expect(metrics.snapshot()["t.leaf"]).toMatchObject({ calls: 1, errors: 1 });
+  });
+
   it("tells the requests of the callers from the nested calls, with the time and the wait of each request", async () => {
     const { registry } = setup();
     let clock = 0;

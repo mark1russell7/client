@@ -1,6 +1,6 @@
 /** The scope of a call: the helpers of `call-scope.ts` and the scope of an invocation. */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import { ROOT_CONTEXT, trace, type Context } from "@opentelemetry/api";
 import { rootScope, type Scope } from "@mark1russell7/service/scope";
@@ -68,6 +68,98 @@ describe("the scope of an invocation", () => {
     follow(cancelled, AbortSignal.abort(reason));
     expect(cancelled.signal.reason).toBe(reason);
     expect(deadlinePassed(cancelled)).toBe(false);
+  });
+
+  it("adds no listener to a signal that a scope above follows, and the abort still arrives with its reason", () => {
+    const signal = new AbortController();
+    const added = vi.spyOn(signal.signal, "addEventListener");
+    const outer = requestOf({ timeout: 60_000 }).child("call", "outer");
+    follow(outer, signal.signal);
+    const inner = outer.child("call", "inner").child("call", "innermost");
+    follow(inner, signal.signal);
+    expect(added).toHaveBeenCalledTimes(1);
+    // A signal that no scope above follows gets its own listener
+    const own = new AbortController();
+    const other = outer.child("call", "other");
+    follow(other, own.signal);
+    own.abort(new Error("only the other"));
+    expect([other.signal.aborted, inner.signal.aborted]).toEqual([true, false]);
+    signal.abort(new InvocationError("TIMEOUT", "The call took too long.", ["test"]));
+    expect(inner.signal.reason).toMatchObject({ name: "TimeoutError", message: "The call took too long." });
+    expect(deadlinePassed(inner)).toBe(true);
+  });
+
+  it("follows a signal again after the scope that followed it closed", async () => {
+    const signal = new AbortController();
+    const request = requestOf();
+    const first = request.child("call", "first");
+    follow(first, signal.signal);
+    await first.close();
+    const second = request.child("call", "second");
+    follow(second, signal.signal);
+    signal.abort(new Error("the caller left"));
+    expect(second.signal.aborted).toBe(true);
+    expect(request.signal.aborted).toBe(false);
+  });
+
+  it("closes the scope of a call at its value, at each kind of error, and at the end of its stream", async () => {
+    const request = requestOf();
+    const scopes: Scope[] = [];
+    const items = async function* (): AsyncGenerator<number> {
+      yield 1;
+      yield 2;
+    };
+    const handlers: Record<string, (ctx: ProcedureContext) => unknown> = {
+      value: () => 1,
+      throws: () => {
+        throw new Error("at once");
+      },
+      rejects: () => Promise.reject(new Error("later")),
+      output: () => "no number",
+      stream: () => items(),
+    };
+    const call = (name: string, input: unknown = {}, output: z.ZodType = z.number()) =>
+      invokeProcedure(
+        {
+          path: ["scope", name],
+          input: z.object({}),
+          output,
+          metadata: {},
+          handler: async (_input: unknown, ctx: ProcedureContext) => {
+            scopes.push(ctx.scope!);
+            return handlers[name]!(ctx);
+          },
+        },
+        input,
+        { scope: request },
+      );
+    const closed = () => scopes.at(-1)!.closed;
+    expect(await call("value")).toEqual({ kind: "value", value: 1 });
+    expect(closed()).toBe(true);
+    // An asynchronous schema of the output: the scope closes after its wait
+    let during: boolean | undefined;
+    await call("value", {}, z.number().refine(async () => ((during = closed()), true)));
+    expect([during, closed()]).toEqual([false, true]);
+    for (const name of ["throws", "rejects", "output"]) {
+      await expect(call(name)).rejects.toThrow();
+      expect(closed(), name).toBe(true);
+    }
+    // A refused input: no handler ran, and no scope stays open
+    await expect(call("value", 5)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+
+    const stream = await call("stream");
+    if (stream.kind !== "stream") throw new Error("expected a stream");
+    expect(await stream.items.next()).toEqual({ done: false, value: 1 });
+    expect(closed()).toBe(false);
+    expect([(await stream.items.next()).value, (await stream.items.next()).done]).toEqual([2, true]);
+    expect(closed()).toBe(true);
+    // A reader that leaves before the first item
+    const left = await call("stream");
+    if (left.kind !== "stream") throw new Error("expected a stream");
+    expect(closed()).toBe(false);
+    await left.items.return(undefined);
+    expect(closed()).toBe(true);
+    await request.close();
   });
 
   it("runs each call in a call child of the scope of its parent, and closes it at the end", async () => {

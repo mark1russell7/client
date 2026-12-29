@@ -62,6 +62,34 @@ With the repair, the desugarer records a fill plan for a value that holds only r
 
 The ratio of the time after the repair needs a paired run of `paired-bench.yml`. This record does not have that number.
 
+## The bytes of a step of a chain
+
+This part measures the bytes on a real host, with the heap mode of `scripts/server-request.ts`. The number is the bytes of a call of `chain-200` minus the bytes of a call of `chain-1`, divided by 199 steps. Each case had a fresh process with Node.js 26.15.0, on one computer that is not a CI runner. The heap mode divides the bytes into parts, and each byte is in one part. The numbers before are from one run. Each number after is the median of ten runs, so the parts add up only approximately.
+
+| Part | Bytes a step before | Share | Bytes a step after | Share |
+| --- | --- | --- | --- | --- |
+| The compile of the document | 2,817 | 8.3 % | 0 | 0.0 % |
+| The input of a step and its references | 2,266 | 6.6 % | 1,652 | 8.3 % |
+| The run of the kernel | 2,228 | 6.5 % | 1,870 | 9.4 % |
+| The loop of the chain | 3,015 | 8.8 % | 1,945 | 9.8 % |
+| The call of the procedure | 3,908 | 11.5 % | 2,031 | 10.2 % |
+| The validation | 625 | 1.8 % | 648 | 3.3 % |
+| The context | 4,213 | 12.4 % | 2,884 | 14.5 % |
+| The spans and the metrics | 10,143 | 29.8 % | 6,324 | 31.8 % |
+| The scope | 4,399 | 12.9 % | 2,282 | 11.5 % |
+| The other work of the host | 471 | 1.4 % | 248 | 1.2 % |
+| All | 34,084 | 100 % | 19,916 | 100 % |
+
+- **The compile.** The kernel compiled a new document for each chain. With the repair, all the chains whose steps are calls share one document, and the plan cache of coeval holds its plan. The cache holds one entry for each machine. The data of a chain is in the context of its run.
+- **The spans and the call.** The metrics interceptor made a hidden span for each call. With the repair, it makes none. An asynchronous function that only passes a promise on keeps a frame on the heap, so a nested call has fewer of these layers.
+- **The context.** A step copied the map of the OpenTelemetry context three times. With the repair, a step adds a link to the context below it.
+
+The excess of a call of `chain-200` was 6,782,791 bytes before. After the repair, ten runs gave 3,925,639 to 3,975,687 bytes, with a median of 3,963,320 bytes. The limit is 4,000,000 bytes, so the margin is small.
+
+The largest rest is in other packages: the spans of the OpenTelemetry SDK, the effect records of coeval, and the scopes of `@mark1russell7/service`.
+
+`nested-call-cost.test.ts` holds the bytes of a step in a new process, with the optimizing compilers off. Its numbers are higher than the numbers of a host. Ten runs gave 29,767 to 29,904 bytes a step, and the limit is 31,300 bytes. Without the shared plan, a step has 34,279 bytes or more.
+
 ## The causes that stay
 
 - **The kernel (`6d02cc1f`), without its references.** One kernel gives the runs, the replay, the limits and the errors of each program. The rest of the cost is the compile and the run of each call document. A cut of it is a change of `@mark1russell7/coeval`. `exec-one-call` makes 176 more calls than on the base, and it has no reference, so the repair does not help it.
