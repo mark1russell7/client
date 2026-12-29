@@ -9,8 +9,8 @@
  * a document, at half weight, so `boot` finds `bootstrap`. A synonym of a word of the query from
  * the thesaurus also matches at half weight, so `remove` finds `delete`.
  *
- * The BM25 index and the BM25 score come from `@mark1russell7/text/bm25`, the home of BM25. This
- * file gives only the fields, the start of a word and the thesaurus of a catalog of tools.
+ * The ranking is `bm25RankTerms` of `@mark1russell7/text/bm25`, the home of BM25. This file gives
+ * only its input: the weighted fields and the thesaurus of a catalog of tools.
  *
  * Each search gives one span and one point of a duration histogram (`SEARCH_TELEMETRY`). The
  * count of the points gives the rate, and the points with `error.type` give the errors. With no
@@ -19,7 +19,7 @@
 
 import { context, metrics, SpanKind } from "@opentelemetry/api";
 import type { Histogram, MeterProvider } from "@opentelemetry/api";
-import { bm25Index, bm25Rank, type Bm25Index } from "@mark1russell7/text/bm25";
+import { bm25Index, bm25RankTerms, type Bm25Term } from "@mark1russell7/text/bm25";
 import { endApiSpan, errorTypeOf, SPAN_ATTRIBUTES, startApiSpan, TRACER_NAME } from "../tracing/otel.js";
 
 /** One document of a search: the text of one procedure or one tool. */
@@ -79,15 +79,11 @@ const TAG_WEIGHT = 2;
 const DESCRIPTION_WEIGHT = 1;
 
 // A word of the query that is the start of a longer word: its weight, and its shortest length
-const PREFIX_WEIGHT = 0.5;
-const PREFIX_LENGTH = 3;
+const PREFIX = { weight: 0.5, min: 3 };
 
 // The parameters of BM25
 const K1 = 1.2;
 const B = 0.75;
-
-// The one term of the index of one word of a query, with its start matches (`postingsOf`)
-const QUERY_TERM = "query";
 
 // A synonym of a word of the query matches at this weight, so the word itself counts more
 const SYNONYM_WEIGHT = 0.5;
@@ -195,28 +191,27 @@ function thesaurusOf(groups: readonly (readonly string[])[]): Thesaurus {
   return { words, phrases };
 }
 
-const THESAURUS = thesaurusOf(SYNONYM_GROUPS);
+let builtThesaurus: Thesaurus | undefined;
 
-/** One term of a query: the words that match it, each with its weight. */
-type Term = ReadonlyMap<string, number>;
+/** This function gives the thesaurus. The first search builds it, so the load of this module does not. */
+function theThesaurus(): Thesaurus {
+  builtThesaurus ??= thesaurusOf(SYNONYM_GROUPS);
+  return builtThesaurus;
+}
 
 /**
  * This function gives the terms of a query. Each word of the query is a term with the word at
  * weight 1 and its synonyms at `SYNONYM_WEIGHT`. Two adjacent words that are a phrase of the
  * thesaurus also give a term of the synonyms of the phrase.
  */
-function termsOf(words: readonly string[]): Term[] {
-  const terms: Term[] = [];
-  const termOf = (exact: string | undefined, synonyms: Iterable<string>): Term => {
-    const term = new Map<string, number>();
-    for (const synonym of synonyms) term.set(synonym, SYNONYM_WEIGHT);
-    if (exact !== undefined) term.set(exact, 1);
-    return term;
-  };
-  for (const word of new Set(words)) terms.push(termOf(word, THESAURUS.words.get(word) ?? []));
+function termsOf(words: readonly string[]): Bm25Term[] {
+  const terms: Bm25Term[] = [];
+  const thesaurus = theThesaurus();
+  const synonymsOf = (synonyms: Iterable<string>): Bm25Term => Array.from(synonyms, (word) => ({ word, weight: SYNONYM_WEIGHT }));
+  for (const word of new Set(words)) terms.push([{ word }, ...synonymsOf(thesaurus.words.get(word) ?? [])]);
   for (let i = 0; i + 1 < words.length; i++) {
-    const synonyms = THESAURUS.phrases.get(`${words[i]} ${words[i + 1]}`);
-    if (synonyms !== undefined) terms.push(termOf(undefined, synonyms));
+    const synonyms = thesaurus.phrases.get(`${words[i]} ${words[i + 1]}`);
+    if (synonyms !== undefined) terms.push(synonymsOf(synonyms));
   }
   return terms;
 }
@@ -248,21 +243,6 @@ function fieldWords(document: SearchDocument): string[] {
   return words;
 }
 
-/**
- * This function gives the count of one word of a query in each document of the index that has
- * it. A longer word of a document that starts with the query word counts at `PREFIX_WEIGHT`, from
- * `PREFIX_LENGTH` characters. The result is the list of the postings of one term of the index.
- */
-function postingsOf(index: Bm25Index, query: string): [document: number, count: number][] {
-  const counts = new Map<number, number>();
-  for (const [word, postings] of Object.entries(index.postings)) {
-    const weight = word === query ? 1 : query.length >= PREFIX_LENGTH && word.startsWith(query) ? PREFIX_WEIGHT : 0;
-    if (weight === 0) continue;
-    for (const [document, count] of postings) counts.set(document, (counts.get(document) ?? 0) + count * weight);
-  }
-  return [...counts];
-}
-
 /** This function gives the result of a search for the search words of a query. */
 function rank(documents: readonly SearchDocument[], words: readonly string[], options: SearchOptions): SearchResult {
   const asked = options.limit !== undefined && Number.isFinite(options.limit) ? Math.trunc(options.limit) : SEARCH_LIMIT;
@@ -271,27 +251,11 @@ function rank(documents: readonly SearchDocument[], words: readonly string[], op
   if (words.length === 0 || total === 0) return { hits: [], matched: 0, total };
 
   const index = bm25Index(documents.map(fieldWords), { k1: K1, b: B });
-  const scores = new Array<number>(total).fill(0);
-  // Each word of a term has its own IDF, so a common synonym does not lower the weight of a rare
-  // word. A document scores the best word of each term, so two synonyms do not count two times.
-  for (const term of termsOf(words)) {
-    const best = new Array<number>(total).fill(0);
-    for (const [word, weight] of term) {
-      const postings = postingsOf(index, word);
-      if (postings.length === 0) continue;
-      // The BM25 score of the home, for an index with one term: the word and its start matches
-      for (const { index: i, score } of bm25Rank({ ...index, postings: { [QUERY_TERM]: postings } }, [QUERY_TERM])) {
-        best[i] = Math.max(best[i]!, weight * score);
-      }
-    }
-    best.forEach((score, i) => {
-      scores[i]! += score;
-    });
-  }
-
-  const matches = documents
-    .map((document, i) => ({ document, score: scores[i]! }))
+  // The home gives each word of a term its own IDF, so a common synonym does not lower the weight of
+  // a rare word. A document scores the best word of each term.
+  const matches = bm25RankTerms(index, termsOf(words), { prefix: PREFIX })
     .filter((match) => match.score > 0)
+    .map((match) => ({ document: documents[match.index]!, score: match.score }))
     .sort((a, b) => b.score - a.score || (a.document.name < b.document.name ? -1 : a.document.name > b.document.name ? 1 : 0));
   const hits = matches.slice(0, limit).map(({ document, score }) => ({
     name: document.name,
