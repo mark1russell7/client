@@ -14,6 +14,7 @@ The measure is the time from a change in a normal partition to the end of its pa
 - **Slow places.** A partition whose view had a last run over 1 s takes one of 16 slow places first. This form is on the main branch.
 - **Give back.** A pass that holds its place for more than 1 s gives it back before its next view. Then it waits in the same queue again.
 - **Both.** A pass that holds a normal place for more than 1 s gives it back before its next view. Then it waits for a slow place.
+- **Limited.** The form "Both", and a run of a view on a normal place has a limit of 1 s. The server stops a run at that limit. The pass then waits for a slow place, and it runs the view again with the full time limit.
 
 A fixed share of the places for each partition is not a form of its own. The work of one partition runs one pass at a time, so each partition has at most one place already.
 
@@ -45,6 +46,15 @@ This text was written before the first run. A normal change is sent each 500 ms,
 | Both | 4.5 s | 5.5 s |
 
 **New slow views.** Each slow partition has one view that was fast in each earlier pass. Its next pass takes 5 s. No form knows it before that pass. Each form gives the numbers of one queue: a worst time of 15.1 s with 100 slow partitions.
+
+**New slow views, with the form "Limited".** This text was written after the results of the other four forms, and before the first run of this form. Each new slow view holds a normal place for 1 s and not for 5 s.
+
+| Slow | p95 | Worst | Slow end |
+| --- | --- | --- | --- |
+| 32 | 145 ms | 1.1 s | 11.1 s |
+| 100 | 2.1 s | 3.1 s | 38.1 s |
+
+The known slow views and the many short views have the numbers of "Both". Each new slow view loses at most 1 s of work, one time.
 
 **The timed runs.** With slow places, the p95 of each case is at most 1.5 times the p95 of the case with no slow partition. With one queue, the p95 is at least 10 times as long with 32 slow partitions, and at least 30 times with 100.
 
