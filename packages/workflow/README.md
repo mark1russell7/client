@@ -121,10 +121,13 @@ const registry = createRegistry(workflowModule, host);
 | `catalog`, `check` | as below | The catalog and the options of the check of a save. |
 | `now` | `Date.now` | The clock of the saves. |
 
-- **Refusal:** a caller with no right gets `{ ok: false, code: "forbidden", why }`. This is an answer, not an error. The other codes are `not-found` and `invalid`.
+- **Refusal:** a caller with no right gets `{ ok: false, code: "forbidden", why }`. This is an answer, not an error. The other codes are `not-found`, `invalid` and `conflict`.
+- **Concurrent saves:** a save with the field `updated` of a read is safe. The answer is `conflict` when a different save came after that read. Two saves at the same instant can both pass, because the store has no atomic compare.
+- **Bad records:** `workflows.list` gives the good workflows, and `skipped` names each record of the store that does not fit.
 - **Trigger:** the runner gets a trigger of the kind `call` with the workspace as its caller. The field `data.caller` has the id of the principal. The grant port of the runner decides about the workspace.
 - **Lost connection:** a run belongs to the runner, not to the connection of its caller. The run goes on, and each caller with the read right reads its state.
-- **Second call:** a call with the same workflow and the same `key` gives the same run while the saved document does not change. An edit of the document between two calls gives a new run.
+- **Second call:** the same workflow with the same `key` gives the same run. This is true while the saved document does not change. An edit of the document between two calls gives a new run. The field `started` is `false` when the call gives an old run, and that run keeps its first inputs.
+- **Wait:** `wait` keeps the call to the end of the run, and `waitMs` limits the wait. A run that stopped with its host has no end, so give `waitMs` when that can occur.
 - **Stop of the host:** the procedures do not continue a run that stopped with its host. Start `recover` of the runner for that.
 
 ## The catalog
@@ -143,7 +146,7 @@ A table cannot have an operation `create`, `outputChoices` or `check`, and an op
 
 Each call has a span with the name of the procedure, in the scope `@procedures/workflow`. The histogram `procedures.workflow.duration` holds the duration of each call. Its count gives the rate, and its points with `error.type` give the errors. A failure also emits one log record in the trace.
 
-A run that a call starts has one more span, `workflows.run.toEnd`, from its start to its end. It is in the trace of the call, and `procedures.workflow.run.status` has the status of the end. The histogram has no point for it.
+A run that a call starts has one more span, `workflows.run.toEnd`, from its start to its end. It is in the trace of the call, and `procedures.workflow.run.status` has the status of the end. The histogram has no point for this span. A call of `workflows.run` with `wait` has the time of its wait in its point.
 
 The attribute `procedures.workflow.outcome` is `ok`, `refused`, `problems` or `error`. No span, point or log record holds a value of the document.
 

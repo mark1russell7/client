@@ -54,7 +54,7 @@ describe("the store operations", () => {
     const facts = { id: "nightly", name: "nightly", mode: "general", workspace: "team", updated: "2026-01-02T03:04:05.000Z" };
     expect(await call("save", { ...at, doc })).toMatchObject({ ok: true, created: true, workflow: facts });
     for (const id of ["weekly", "daily"]) await call("save", { workspace: "team", workflow: id, doc });
-    expect(await call("list", { workspace: "team" })).toEqual({ ok: true, workflows: [{ ...facts, id: "daily", name: "daily" }, facts, { ...facts, id: "weekly", name: "weekly" }] });
+    expect(await call("list", { workspace: "team" })).toEqual({ ok: true, skipped: [], workflows: [{ ...facts, id: "daily", name: "daily" }, facts, { ...facts, id: "weekly", name: "weekly" }] });
     const read = await call("read", at);
     expect(read).toMatchObject({ ok: true, workflow: { ...facts, doc: { type: "workflow", value: { workspace: "team" } } } });
     expect(await call("remove", at)).toEqual({ ok: true, removed: "nightly" });
@@ -166,6 +166,47 @@ describe("the runner operations", () => {
     runner.release("test");
     expect(runOf(await waiting)).toMatchObject({ run, status: "succeeded" });
     expect(runner.starts()).toBe(1);
+  });
+
+  it("ends a wait at its time limit with the state of the run, also when no process does the run", async () => {
+    const store = memoryStores();
+    const runner = testRunner();
+    const [one, two] = [hostOf({ store }, runner), hostOf({ store }, runner)];
+    await one.call("save", { ...at, doc: DOC });
+    runner.hold("test");
+    expect(await one.call("run", { ...at, key: "k", inputs: { day: 3 } })).toMatchObject({ ok: true, started: true });
+    // The second host has no promise of the run, as a host after a restart. The run keeps its first inputs, and started tells it
+    expect(await two.call("run", { ...at, key: "k", inputs: { day: 4 }, wait: true, waitMs: 1 })).toMatchObject({ ok: true, started: false, run: { status: "running" } });
+    runner.release("test");
+    expect(await one.call("run", { ...at, key: "k", wait: true })).toMatchObject({ started: false, run: { status: "succeeded", outputs: { given: { day: 3 } } } });
+  });
+
+  it("keeps the mode of a workflow, and takes a mode for a new one", async () => {
+    const { call } = hostOf();
+    expect(await call("save", { ...at, doc: DOC })).toMatchObject({ workflow: { mode: "general" } });
+    expect(await call("save", { ...at, doc: DOC, mode: "github" })).toMatchObject({ workflow: { mode: "github" } });
+    expect(await call("save", { ...at, doc: DOC })).toMatchObject({ workflow: { mode: "github" } });
+  });
+
+  it("refuses a save after a different save, and changes nothing", async () => {
+    let time = 0;
+    const { call } = hostOf({ now: () => (time += 1000) });
+    expect(await call("save", { ...at, doc: DOC, updated: "1970-01-01T00:00:00.000Z" })).toMatchObject({ ok: false, code: "conflict" });
+    const first = (await call("save", { ...at, doc: DOC })) as unknown as { workflow: { updated: string } };
+    const second = (await call("save", { ...at, doc: DOC, updated: first.workflow.updated })) as { ok: boolean; workflow: { updated: string } };
+    expect(second.ok).toBe(true);
+    expect(await call("save", { ...at, doc: DOC, updated: first.workflow.updated })).toMatchObject({ ok: false, code: "conflict" });
+    expect(await call("read", at)).toMatchObject({ workflow: { updated: second.workflow.updated } });
+  });
+
+  it("lists the good workflows and names a bad record", async () => {
+    const store = memoryStores();
+    const { call } = hostOf({ store });
+    await call("save", { ...at, doc: DOC });
+    await store("team").save({ id: "old", name: "old", mode: "general", workspace: "team", doc: DOC } as never);
+    const answer = (await call("list", { workspace: "team" })) as unknown as { workflows: { id: string }[]; skipped: { id: string; why: string }[] };
+    expect(answer.workflows.map(({ id }) => id)).toEqual(["nightly"]);
+    expect(answer.skipped).toEqual([{ id: "old", why: expect.stringContaining("updated") }]);
   });
 
   it("hides a run of a different workspace", async () => {

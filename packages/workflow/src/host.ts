@@ -18,6 +18,7 @@ import { catalogOfCall, type WorkflowHostOptions } from "./module.js";
 import { HOST_OPERATIONS, type HostOperationId } from "./operations.js";
 import { observed, observedRun, type CallReport } from "./telemetry.js";
 import {
+  WorkflowFactsSchema,
   WorkflowListInputSchema,
   WorkflowListOutputSchema,
   WorkflowReadInputSchema,
@@ -42,6 +43,7 @@ import {
   type HostStartRequest,
   type RunView,
   type SavedWorkflow,
+  type SkippedWorkflow,
   type WorkflowFacts,
   type WorkflowInput,
   type WorkflowListOutput,
@@ -192,21 +194,25 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
     const state = async (): Promise<RunView | undefined> => viewOf(id, workspace, await records.read(id));
     const known = await state();
     // A key that already has a run gives that run. To continue a run that stopped with its host is work of the host
-    const run = live.get(id) ?? (known === undefined ? launch(id, request) : undefined);
+    const working = live.get(id);
+    const started = working === undefined && known === undefined;
+    const run = started ? launch(id, request) : working;
     const over = run?.then(() => "over" as const);
     // An error of the runner during the wait is the error of this call. After the answer, only the failure record tells it
     over?.catch(() => undefined);
     const left = abortOf(ctx?.signal).then(() => "left" as const);
     let ended = false;
     let gone = false;
+    let waited = 0;
     // A run of a different process has no promise here, so the wait reads the record until it has its end
     for (let ms = FIRST_PAUSE_MS; ; ms = Math.min(2 * ms, LONGEST_PAUSE_MS)) {
       const view = await state();
-      if (view !== undefined && (input.wait !== true || view.ended !== undefined || ended || gone)) return { ok: true, run: view };
+      if (view !== undefined && (input.wait !== true || view.ended !== undefined || ended || gone)) return { ok: true, run: view, started };
       if (ended) throw Object.assign(new Error(`The run ${id} has no record.`), { code: "RUN_NOT_RECORDED" });
       const next: "over" | "left" | void = await Promise.race<"over" | "left" | void>([pause(ms), ...(over === undefined ? [] : [over]), ...(gone ? [] : [left])]);
       ended = next === "over";
-      gone ||= next === "left";
+      waited += ms;
+      gone ||= next === "left" || waited >= (input.waitMs ?? Infinity);
     }
   }
 
@@ -230,10 +236,17 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
         "workflows.list",
         () =>
           guarded("list", workspace, ctx, async (): Promise<WorkflowListOutput> => {
-            const saved = await options.store(workspace).list();
-            return { ok: true, workflows: saved.map(factsOf).sort((a, b) => (a.id < b.id ? -1 : 1)) };
+            const workflows: WorkflowFacts[] = [];
+            const skipped: SkippedWorkflow[] = [];
+            // One bad record does not hide the good ones: the answer names it
+            for (const saved of await options.store(workspace).list()) {
+              const facts = WorkflowFactsSchema.safeParse(factsOf(saved));
+              if (facts.success) workflows.push(facts.data);
+              else skipped.push({ id: String(saved.id), why: facts.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`).join(". ") });
+            }
+            return { ok: true, workflows: workflows.sort((a, b) => (a.id < b.id ? -1 : 1)), skipped };
           }),
-        report,
+        (answer) => (answer.ok && answer.skipped.length > 0 ? { outcome: "problems", issues: answer.skipped.length } : report(answer)),
       ),
     )
     .build();
@@ -274,10 +287,12 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
             const catalog = typeof source === "function" ? await source(ctx) : source;
             const issues = checkWorkflow(placed.doc, { ...options.check, procedures: proceduresOfCatalog(catalog) });
             const before = await find(input.workspace, input.workflow);
+            if (input.updated !== undefined && input.updated !== before?.updated)
+              return refused("conflict", `The workflow ${input.workflow} has ${before === undefined ? "no saved document" : `a save of ${before.updated}`}, and your read is of ${input.updated}. Read it again.`);
             const workflow: SavedWorkflow = {
               id: input.workflow,
               name: nameOf(placed.doc, input.workflow),
-              mode: before?.mode ?? "general",
+              mode: input.mode ?? before?.mode ?? "general",
               workspace: input.workspace,
               updated: isoOf(now()),
               doc: placed.doc,

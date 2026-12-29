@@ -28,6 +28,7 @@ RESERVED_FIELDS: dist/types.d.ts#RESERVED_FIELDS
 RUN_TO_END: dist/telemetry.d.ts#RUN_TO_END
 RunView: dist/host-types.d.ts#RunView
 SavedWorkflow: dist/host-types.d.ts#SavedWorkflow
+SkippedWorkflow: dist/host-types.d.ts#SkippedWorkflow
 WORKFLOW_ATTRIBUTES: dist/telemetry.d.ts#WORKFLOW_ATTRIBUTES
 WORKFLOW_DURATION: dist/telemetry.d.ts#WORKFLOW_DURATION
 WORKFLOW_DURATION_BUCKETS: dist/telemetry.d.ts#WORKFLOW_DURATION_BUCKETS
@@ -47,6 +48,7 @@ WorkflowCreateInputSchema: dist/types.d.ts#WorkflowCreateInputSchema
 WorkflowCreateOutput: dist/types.d.ts#WorkflowCreateOutput
 WorkflowCreateOutputSchema: dist/types.d.ts#WorkflowCreateOutputSchema
 WorkflowFacts: dist/host-types.d.ts#WorkflowFacts
+WorkflowFactsSchema: dist/host-types.d.ts#WorkflowFactsSchema
 WorkflowHostOptions: dist/module.d.ts#WorkflowHostOptions
 WorkflowInput: dist/host-types.d.ts#WorkflowInput
 WorkflowListInputSchema: dist/host-types.d.ts#WorkflowListInputSchema
@@ -134,7 +136,7 @@ export interface HostRefusal {
 }
 
 ### dist/host-types.d.ts#HostRefusalCode
-export type HostRefusalCode = "forbidden" | "not-found" | "invalid";
+export type HostRefusalCode = "forbidden" | "not-found" | "invalid" | "conflict";
 
 ### dist/host-types.d.ts#HostRunEnd
 export interface HostRunEnd extends HostRunEntry {
@@ -210,8 +212,17 @@ export interface SavedWorkflow {
     readonly doc: unknown;
 }
 
+### dist/host-types.d.ts#SkippedWorkflow
+export interface SkippedWorkflow {
+    readonly id: string;
+    readonly why: string;
+}
+
 ### dist/host-types.d.ts#WorkflowFacts
 export type WorkflowFacts = Omit<SavedWorkflow, "doc">;
+
+### dist/host-types.d.ts#WorkflowFactsSchema
+export declare const WorkflowFactsSchema: z.ZodType<WorkflowFacts>;
 
 ### dist/host-types.d.ts#WorkflowInput
 export interface WorkflowInput extends WorkspaceInput {
@@ -225,6 +236,7 @@ export declare const WorkflowListInputSchema: z.ZodType<WorkspaceInput>;
 export type WorkflowListOutput = HostRefusal | {
     readonly ok: true;
     readonly workflows: readonly WorkflowFacts[];
+    readonly skipped: readonly SkippedWorkflow[];
 };
 
 ### dist/host-types.d.ts#WorkflowListOutputSchema
@@ -281,6 +293,7 @@ export interface WorkflowRunInput extends WorkflowInput {
     readonly inputs?: Readonly<Record<string, unknown>> | undefined;
     readonly key?: string | undefined;
     readonly wait?: boolean | undefined;
+    readonly waitMs?: number | undefined;
 }
 
 ### dist/host-types.d.ts#WorkflowRunInputSchema
@@ -290,6 +303,7 @@ export declare const WorkflowRunInputSchema: z.ZodType<WorkflowRunInput>;
 export type WorkflowRunOutput = HostRefusal | {
     readonly ok: true;
     readonly run: RunView;
+    readonly started: boolean;
 };
 
 ### dist/host-types.d.ts#WorkflowRunOutputSchema
@@ -298,6 +312,8 @@ export declare const WorkflowRunOutputSchema: z.ZodType<WorkflowRunOutput>;
 ### dist/host-types.d.ts#WorkflowSaveInput
 export interface WorkflowSaveInput extends WorkflowInput {
     readonly doc: unknown;
+    readonly mode?: WorkflowMode | undefined;
+    readonly updated?: string | undefined;
 }
 
 ### dist/host-types.d.ts#WorkflowSaveInputSchema

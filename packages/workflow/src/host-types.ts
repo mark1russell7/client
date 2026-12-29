@@ -110,7 +110,7 @@ export interface HostAccessAnswer {
 }
 
 /** The code of a refusal. */
-export type HostRefusalCode = "forbidden" | "not-found" | "invalid";
+export type HostRefusalCode = "forbidden" | "not-found" | "invalid" | "conflict";
 
 /** A refusal: an answer with a reason, not an error. */
 export interface HostRefusal {
@@ -132,6 +132,8 @@ export interface WorkflowInput extends WorkspaceInput {
 /** The input of `workflows.save`. */
 export interface WorkflowSaveInput extends WorkflowInput {
   readonly doc: unknown;
+  readonly mode?: WorkflowMode | undefined;
+  readonly updated?: string | undefined;
 }
 
 /** The input of `workflows.run`. */
@@ -139,6 +141,7 @@ export interface WorkflowRunInput extends WorkflowInput {
   readonly inputs?: Readonly<Record<string, unknown>> | undefined;
   readonly key?: string | undefined;
   readonly wait?: boolean | undefined;
+  readonly waitMs?: number | undefined;
 }
 
 /** The input of `workflows.readRun`. */
@@ -166,8 +169,15 @@ export interface RunView {
   readonly outputs?: Readonly<Record<string, unknown>>;
 }
 
+/** A record of the store that is not a saved workflow. */
+export interface SkippedWorkflow {
+  readonly id: string;
+  /** The field that does not fit, and the reason. */
+  readonly why: string;
+}
+
 /** The output of `workflows.list`. */
-export type WorkflowListOutput = HostRefusal | { readonly ok: true; readonly workflows: readonly WorkflowFacts[] };
+export type WorkflowListOutput = HostRefusal | { readonly ok: true; readonly workflows: readonly WorkflowFacts[]; readonly skipped: readonly SkippedWorkflow[] };
 /** The output of `workflows.read`. */
 export type WorkflowReadOutput = HostRefusal | { readonly ok: true; readonly workflow: SavedWorkflow };
 /** The output of `workflows.save`. */
@@ -175,7 +185,7 @@ export type WorkflowSaveOutput = HostRefusal | { readonly ok: true; readonly wor
 /** The output of `workflows.remove`. */
 export type WorkflowRemoveOutput = HostRefusal | { readonly ok: true; readonly removed: string };
 /** The output of `workflows.run`. */
-export type WorkflowRunOutput = HostRefusal | { readonly ok: true; readonly run: RunView };
+export type WorkflowRunOutput = HostRefusal | { readonly ok: true; readonly run: RunView; readonly started: boolean };
 /** The output of `workflows.readRun`. */
 export type WorkflowReadRunOutput = HostRefusal | { readonly ok: true; readonly run: RunView; readonly entries?: readonly unknown[] };
 
@@ -184,7 +194,7 @@ const workflow = z.string().min(1).describe("The id of the saved workflow in its
 
 const refusal = z.object({
   ok: z.literal(false),
-  code: z.enum(["forbidden", "not-found", "invalid"]).describe("The kind of the refusal: no right, no such workflow or run, or a bad document"),
+  code: z.enum(["forbidden", "not-found", "invalid", "conflict"]).describe("The kind of the refusal: no right, no such workflow or run, a bad document, or a different save after the read"),
   why: z.string().describe("The reason of the refusal. Nothing changed"),
 });
 
@@ -195,6 +205,9 @@ const FACTS = {
   workspace: z.string(),
   updated: z.string().describe("The time of the last save, as ISO 8601 text"),
 };
+
+/** The schema of the facts of a saved workflow. `workflows.list` tests each record of the store with it. */
+export const WorkflowFactsSchema = z.object(FACTS) as unknown as z.ZodType<WorkflowFacts>;
 
 const runView = z.object({
   run: z.string().describe("The id of the run. Give it to workflows.readRun"),
@@ -213,7 +226,10 @@ const answer = <T>(shape: z.ZodRawShape): z.ZodType<T> => z.discriminatedUnion("
 /** The input schema of `workflows.list`. */
 export const WorkflowListInputSchema = z.strictObject({ workspace: workspace("read") }) as unknown as z.ZodType<WorkspaceInput>;
 /** The output schema of `workflows.list`. */
-export const WorkflowListOutputSchema: z.ZodType<WorkflowListOutput> = answer({ workflows: z.array(z.object(FACTS)).describe("The saved workflows, by id") });
+export const WorkflowListOutputSchema: z.ZodType<WorkflowListOutput> = answer({
+  workflows: z.array(WorkflowFactsSchema).describe("The saved workflows, by id"),
+  skipped: z.array(z.object({ id: z.string(), why: z.string() })).describe("The records of the store that are not saved workflows, each with its reason"),
+});
 
 /** The input schema of `workflows.read`. */
 export const WorkflowReadInputSchema = z.strictObject({ workspace: workspace("read"), workflow }) as unknown as z.ZodType<WorkflowInput>;
@@ -225,6 +241,8 @@ export const WorkflowSaveInputSchema = z.strictObject({
   workspace: workspace("write"),
   workflow: z.string().min(1).describe("The id for the workflow. A used id replaces the saved document"),
   doc: z.unknown().describe("The workflow document: { type: \"workflow\", value }. The save writes the workspace into it"),
+  mode: z.enum(["general", "github"]).optional().describe("The mode of the workflow. The default is the mode of the replaced workflow, or general for a new one"),
+  updated: z.string().optional().describe("The field updated from your read of the workflow. When a different save came after it, the answer is the refusal conflict"),
 }) as unknown as z.ZodType<WorkflowSaveInput>;
 /** The output schema of `workflows.save`. */
 export const WorkflowSaveOutputSchema: z.ZodType<WorkflowSaveOutput> = answer({
@@ -243,11 +261,15 @@ export const WorkflowRunInputSchema = z.strictObject({
   workspace: workspace("write"),
   workflow,
   inputs: z.record(z.string(), z.unknown()).optional().describe("The values of the inputs of the workflow, by name"),
-  key: z.string().min(1).optional().describe("A key of the start. A second call with the same workflow, key and saved document gives the same run, and starts no new run"),
+  key: z.string().min(1).optional().describe("A key of the start. A second call with the same workflow, key and saved document gives the same run, and starts no new run. That run keeps its first inputs"),
   wait: z.boolean().optional().describe("True: the answer comes at the end of the run. A lost connection does not stop the run"),
+  waitMs: z.number().int().positive().optional().describe("The longest time of the wait, in milliseconds. After it, the answer has the state of the run at that time. A run that stopped with its host has no end"),
 }) as unknown as z.ZodType<WorkflowRunInput>;
 /** The output schema of `workflows.run`. */
-export const WorkflowRunOutputSchema: z.ZodType<WorkflowRunOutput> = answer({ run: runView });
+export const WorkflowRunOutputSchema: z.ZodType<WorkflowRunOutput> = answer({
+  run: runView,
+  started: z.boolean().describe("True when this call started the run, and false when the key already had it"),
+});
 
 /** The input schema of `workflows.readRun`. */
 export const WorkflowReadRunInputSchema = z.strictObject({
