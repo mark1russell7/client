@@ -9,7 +9,8 @@ import type { GroupVerdict } from "./dispatch-group.js";
 import type { FateCount, RunFate } from "./head-minutes.js";
 import type { ScheduleProblem } from "./scheduled-runs.js";
 import type { CheckVerdictWord } from "./checks.js";
-import type { CommitPull, CommitPullsRead, MergeableRead } from "./late-reads.js";
+import type { Incident } from "./incidents.js";
+import type { CommitPull, CommitPullsRead, HeadCheck, HeadChecksRead, MergeableRead, PushRun, PushRunRead } from "./late-reads.js";
 import type { ReadFaultKind } from "./read-fault.js";
 import type { PullCommit } from "./states.js";
 import type { LoggedTestFile } from "./test-log.js";
@@ -554,27 +555,84 @@ export interface GhLateReadInput extends GhCommonInput {
   reads?: number | undefined;
   /** The wait between two reads, in milliseconds (default 10,000) */
   waitMs?: number | undefined;
+  /** The most time from the first read to the last one, in milliseconds (default no limit) */
+  limitMs?: number | undefined;
+  /** True reads the incidents of GitHub from its status page when GitHub gave no answer (default false) */
+  incidents?: boolean | undefined;
+}
+/** The incident of GitHub that explains a late fact */
+export interface GhLateIncident {
+  name: string;
+  url: string;
+  /** False: GitHub ended the incident some minutes ago */
+  open: boolean;
+}
+/** The reads of a late fact */
+export interface GhLateReadOutput {
+  /** The reads that the procedure made */
+  reads: number;
+  /** The start of each read, in milliseconds from the first read */
+  at: number[];
+  /** The incident of the state `incident` */
+  incident?: GhLateIncident | undefined;
 }
 
 export interface GhPrMergeableInput extends GhLateReadInput {
   /** The number of the pull request */
   pr: number;
 }
-export interface GhPrMergeableOutput extends MergeableRead {
+export interface GhPrMergeableOutput extends GhLateReadOutput {
   pr: number;
+  state: MergeableRead["state"];
+  head: string | null;
+  testMerge: string | null;
 }
 
 export interface GhCommitPullsInput extends GhLateReadInput {
   /** The SHA of the commit */
   sha: string;
 }
-export interface GhCommitPullsOutput {
+export interface GhCommitPullsOutput extends GhLateReadOutput {
   sha: string;
   /** `unknown`: GitHub listed no pull request in the reads */
   state: CommitPullsRead["state"];
   pulls: CommitPull[];
-  /** The reads that the procedure made */
-  reads: number;
+}
+
+export interface GhCommitChecksInput extends GhLateReadInput {
+  /** The SHA of the commit */
+  sha: string;
+}
+export interface GhCommitChecksOutput extends GhLateReadOutput {
+  sha: string;
+  /** `unknown`: GitHub listed no check in the reads */
+  state: HeadChecksRead["state"];
+  checks: HeadCheck[];
+}
+
+export interface GhCommitRunInput extends GhLateReadInput {
+  /** The SHA of the commit */
+  sha: string;
+  /** The file name of the workflow (default each workflow) */
+  workflow?: string | undefined;
+  /** The event of the run (default push) */
+  event?: string | undefined;
+}
+export interface GhCommitRunOutput extends GhLateReadOutput {
+  sha: string;
+  /** `unknown`: GitHub listed no run in the reads */
+  state: PushRunRead["state"];
+  run: PushRun | null;
+}
+
+export interface GhStatusIncidentsInput {
+  /** The words that name the services (default Actions and Pages) */
+  services?: string[] | undefined;
+}
+export interface GhStatusIncidentsOutput {
+  incidents: Incident[];
+  /** The incident of now, from 30 minutes before its start to 15 minutes after its end */
+  current: Incident | null;
 }
 
 /** A value of a field of gh.api. A string goes as `-f`, another value as `-F` (gh converts its type). */

@@ -14,13 +14,13 @@ const RECORDED = JSON.parse(readFileSync(new URL("../test/fixtures/recorded-answ
   readonly repositories: { readonly answers: readonly unknown[] };
 };
 const json = (value: unknown): FakeShellResult => ({ stdout: JSON.stringify(value) });
-const fieldOf = (args: readonly string[], name: string): string | undefined => args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
+const argOf = (args: readonly string[], name: string): string | undefined => args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);
 
 /** A fake `gh` with the recorded answers. */
 function github(args: readonly string[] = []): FakeShellResult {
   if (args[1] === "/user") return json({ login: "octocat" });
-  if (args[1] === "graphql") return json(RECORDED.rollupPages.answers[fieldOf(args, "after") === undefined ? 0 : 1]);
-  if (args[1] === "/orgs/denoland/repos") return json(RECORDED.repositories.answers[Number(fieldOf(args, "page")) - 1]);
+  if (args[1] === "graphql") return json(RECORDED.rollupPages.answers[argOf(args, "after") === undefined ? 0 : 1]);
+  if (args[1] === "/orgs/denoland/repos") return json(RECORDED.repositories.answers[Number(argOf(args, "page")) - 1]);
   if (args[1] === "/users/octocat/repos") return json([{ name: "a" }]);
   return { exitCode: 1, stderr: "gh: Not Found (HTTP 404)" };
 }

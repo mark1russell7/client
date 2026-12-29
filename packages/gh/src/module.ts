@@ -1,9 +1,10 @@
 /**
  * The procedures of @procedures/gh as data. Importing this file registers nothing.
  *
- * Each procedure but five runs the GitHub CLI (`gh`) through `shell.run`, with an argument list and
+ * Each procedure but six runs the GitHub CLI (`gh`) through `shell.run`, with an argument list and
  * no shell (roadmap R42). `gh.pr.ref`, `gh.call.parse`, `gh.fault.kind` and `gh.workflow.faults` are pure functions of their
- * input. `gh.run.change` reads the environment of a step of GitHub Actions, and a root of the files refuses it. The reads declare `reads: ["network"]`. The procedures that make or change
+ * input. `gh.run.change` reads the environment of a step of GitHub Actions, and a root of the files refuses it.
+ * `gh.status.incidents` reads the status page of GitHub over HTTP. The reads declare `reads: ["network"]`. The procedures that make or change
  * something on GitHub declare `writes: ["network"]`. `gh.run.download` writes files, so it
  * declares `writes: ["fs"]`.
  *
@@ -34,6 +35,9 @@ import { ghPrCreate } from "./procedures/gh/pr/create.js";
 import { ghPrMergeable } from "./procedures/gh/pr/mergeable.js";
 import { ghCommitPulls } from "./procedures/gh/commit/pulls.js";
 import { ghCommitRollup } from "./procedures/gh/commit/rollup.js";
+import { ghCommitChecks } from "./procedures/gh/commit/checks.js";
+import { ghCommitRun } from "./procedures/gh/commit/run.js";
+import { ghStatusIncidents } from "./procedures/gh/status/incidents.js";
 import { ghAccountLogin } from "./procedures/gh/account/login.js";
 import { ghAccountRepos } from "./procedures/gh/account/repos.js";
 import { ghRunList } from "./procedures/gh/run/list.js";
@@ -91,11 +95,26 @@ const late = {
   ...common,
   reads: z.number().int().min(1).max(60).optional().describe("The most reads (default 5)"),
   waitMs: z.number().int().min(0).max(600_000).optional().describe("The wait between two reads, in milliseconds (default 10000)"),
+  limitMs: z.number().int().min(0).max(3_600_000).optional().describe("The most time from the first read to the last one, in milliseconds (default no limit)"),
+  incidents: z.boolean().optional().describe("Read the incidents of GitHub from its status page when GitHub gave no answer (default false)"),
 };
 /** The input of a read of an account: it names no repository. */
 const account = { cwd: common.cwd, timeoutMs: common.timeoutMs };
 const login = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/, "a login of GitHub").optional();
-const reads = z.number().describe("The reads that the procedure made");
+/** The output of a read that GitHub answers late: the reads, and the incident that explains a late fact. */
+const lateOutput = {
+  reads: z.number().describe("The reads that the procedure made"),
+  at: z.array(z.number()).describe("The start of each read, in milliseconds from the first read"),
+  incident: z
+    .object({
+      name: z.string().describe("The name of the incident"),
+      url: z.string().describe("The page of the incident"),
+      open: z.boolean().describe("False when GitHub ended the incident some minutes ago"),
+    })
+    .optional()
+    .describe("The incident of the state incident"),
+};
+const LATE_STATES = "not-yet: the time limit is not over. incident: GitHub has an incident. unknown: GitHub gave no answer. None of them is a no";
 const limit = z.number().int().min(1).max(1000).optional().describe("The most items (default 30)");
 const list = z.object({ items: z.array(z.record(z.string(), z.unknown())).describe("The JSON objects that gh gives") });
 const item = z.object({ item: z.record(z.string(), z.unknown()).describe("The JSON object that gh gives") });
@@ -244,6 +263,28 @@ const runChange = createProcedure()
   )
   .meta({ description: "The pull request and the start of the diff that this run of GitHub Actions examines", args: [], shorts: {}, output: "json", effects: { reads: ["env", "fs", "network"], writes: [] }, fsRoot: { refuse: "it reads the event file that the environment of the host names" } })
   .handler(ghRunChange as never)
+  .build() as unknown as AnyProcedure;
+
+const incident = z.object({
+  name: z.string().describe("The name of the incident"),
+  start: z.number().describe("The start, in milliseconds from the epoch"),
+  end: z.number().describe("The end, or the time of the read for an open incident"),
+  url: z.string().describe("The page of the incident"),
+  open: z.boolean().describe("True while the incident has no end"),
+});
+
+/** The procedure `gh.status.incidents`. It reads the status page of GitHub over HTTP with no token, so it starts no gh. */
+const statusIncidents = createProcedure()
+  .path(["gh", "status", "incidents"])
+  .input(z.object({ services: z.array(z.string().min(1).max(60)).min(1).max(20).optional().describe("The words that name the services (default Actions and Pages)") }))
+  .output(
+    z.object({
+      incidents: z.array(incident).describe("The recent incidents of the services, open and resolved"),
+      current: incident.nullable().describe("The incident of now, from 30 minutes before its start to 15 minutes after its end"),
+    }),
+  )
+  .meta({ description: "The recent incidents of GitHub from its status page, and the incident of now", args: [], shorts: {}, output: "json", effects: READS })
+  .handler(ghStatusIncidents as never)
   .build() as unknown as AnyProcedure;
 
 /** The file name of a workflow. It goes into a path of the API, so it has no separator. */
@@ -437,10 +478,10 @@ const procedures: AnyProcedure[] = [
     z.object({ ...late, pr: z.number().int().min(1).describe("The number of the pull request") }),
     z.object({
       pr: z.number().describe("The number of the pull request"),
-      state: z.enum(["mergeable", "conflict", "closed", "unknown"]).describe("The state. unknown: GitHub gave no answer in the reads, and it is not a conflict"),
+      state: z.enum(["mergeable", "conflict", "closed", "not-yet", "incident", "unknown"]).describe(`The state. ${LATE_STATES}`),
       head: z.string().nullable().describe("The head commit at the read that gave the state"),
       testMerge: z.string().nullable().describe("The test merge commit of GitHub"),
-      reads,
+      ...lateOutput,
     }),
     READS,
     ghPrMergeable,
@@ -452,7 +493,7 @@ const procedures: AnyProcedure[] = [
     z.object({ ...late, sha: z.string().regex(/^[0-9a-f]{7,64}$/i, "the SHA of a commit").describe("The SHA of the commit") }),
     z.object({
       sha: z.string().describe("The SHA of the commit"),
-      state: z.enum(["found", "unknown"]).describe("unknown: GitHub listed no pull request in the reads"),
+      state: z.enum(["found", "not-yet", "incident", "unknown"]).describe(`found: the commit has a pull request. ${LATE_STATES}`),
       pulls: z
         .array(
           z.object({
@@ -464,12 +505,67 @@ const procedures: AnyProcedure[] = [
           }),
         )
         .describe("The pull requests of the commit"),
-      reads,
+      ...lateOutput,
     }),
     READS,
     ghCommitPulls,
     ["sha"],
   ),
+  gh(
+    ["gh", "commit", "checks"],
+    "The check runs of a commit. A new head has no check for some seconds, so the procedure reads again until it has one",
+    z.object({ ...late, sha: z.string().regex(/^[0-9a-f]{7,64}$/i, "the SHA of a commit").describe("The SHA of the commit") }),
+    z.object({
+      sha: z.string().describe("The SHA of the commit"),
+      state: z.enum(["found", "not-yet", "incident", "unknown"]).describe(`found: the commit has a check. ${LATE_STATES}`),
+      checks: z
+        .array(
+          z.object({
+            name: z.string().describe("The name of the check"),
+            status: z.string().describe("queued, in_progress, completed or another state of GitHub"),
+            conclusion: z.string().nullable().describe("The result of a completed check"),
+            url: z.string().nullable().describe("The page of the check"),
+          }),
+        )
+        .describe("The check runs of the commit, from all the pages"),
+      ...lateOutput,
+    }),
+    READS,
+    ghCommitChecks,
+    ["sha"],
+  ),
+  gh(
+    ["gh", "commit", "run"],
+    "The newest workflow run of a commit for an event. GitHub starts a run some seconds after a push, so the procedure reads again until it has one",
+    z.object({
+      ...late,
+      sha: z.string().regex(/^[0-9a-f]{40}$/i, "the full SHA of a commit").describe("The full SHA of the commit"),
+      workflow: workflowFile.optional(),
+      event: z.string().regex(/^[a-z_]+$/, "an event of a workflow").optional().describe("The event of the run (default push)"),
+    }),
+    z.object({
+      sha: z.string().describe("The SHA of the commit"),
+      state: z.enum(["found", "not-yet", "incident", "unknown"]).describe(`found: the commit has a run. ${LATE_STATES}`),
+      run: z
+        .object({
+          id: z.number().describe("The id of the run"),
+          attempt: z.number().describe("The number of the attempt"),
+          status: z.string().describe("queued, in_progress, completed or another state of GitHub"),
+          conclusion: z.string().nullable().describe("The result of a completed run"),
+          event: z.string().describe("The event that started the run"),
+          path: z.string().nullable().describe("The file of the workflow"),
+          createdAt: z.string().describe("The time when GitHub made the run"),
+          url: z.string().nullable().describe("The page of the run"),
+        })
+        .nullable()
+        .describe("The newest run"),
+      ...lateOutput,
+    }),
+    READS,
+    ghCommitRun,
+    ["sha", "workflow"],
+  ),
+  statusIncidents,
   gh(
     ["gh", "commit", "rollup"],
     "The state of all the checks of a commit, also of more than 100 checks. A check counts with its newest run, so a cancelled run with a newer green run is not red",

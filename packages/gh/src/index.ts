@@ -13,8 +13,10 @@ export * from "./pages.js";
 export * from "./app-token.js";
 // The merge rule of a pull request that is behind its base branch, and the action after the merge
 export * from "./behind-merge.js";
-// The reads that GitHub answers late: the mergeable state of a pull request and the pull requests of a commit
+// The reads that GitHub answers late: the mergeable state of a pull request, and the pull requests, the checks and the run of a commit
 export * from "./late-reads.js";
+// The incidents of GitHub from its status page
+export * from "./incidents.js";
 // The retry of a read after a 5xx status, a time limit or no link
 export * from "./retry.js";
 // The time zone of a gh child process: on Windows, a TZ stops the starts of tzutil

@@ -28,6 +28,9 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.pr.mergeable` | The mergeable state of a pull request, read again until GitHub has it: pr, reads, waitMs | reads |
 | `gh.commit.pulls` | The pull requests of a commit, read again until GitHub lists one: sha, reads, waitMs | reads |
 | `gh.commit.rollup` | The state of all the checks of a commit, also of more than 100 checks: repo, sha | reads |
+| `gh.commit.checks` | The check runs of a commit, read again until GitHub lists one: sha, reads, waitMs, limitMs, incidents | reads |
+| `gh.commit.run` | The newest workflow run of a commit for an event, read again until GitHub lists one: sha, workflow, event, reads, waitMs, limitMs, incidents | reads |
+| `gh.status.incidents` | The recent incidents of GitHub from its status page, and the incident at this time: services | reads |
 | `gh.account.login` | The login of the user of the token | reads |
 | `gh.account.repos` | All the repositories of the user of the token, of an organization or of a user: organization, user, visibility, mostPages | reads |
 | `gh.run.list` | The workflow runs: workflow, branch, status, limit | reads |
@@ -298,23 +301,47 @@ The caller reads the checks of the head first. Then the rule merges only when ea
 
 ### The reads that GitHub answers late
 
-GitHub computes some answers in the background. The first read of `mergeable` is `null`, and the pull requests of a new commit are an empty list. Neither value is an answer.
+GitHub computes some answers in the background. The first read of `mergeable` is `null`. A new commit has no pull request, no check and no run for some seconds. None of these values is an answer.
 
 ```typescript
-import { LATE_READ_DEFAULTS, readCommitPulls, readMergeable } from "@procedures/gh";
+import { httpIncidentsSend, LATE_READ_DEFAULTS, openIncident, readHeadChecks, readMergeable } from "@procedures/gh";
 
-const io = { get, clock: realClock, signal };
+const io = { get, clock: realClock, signal, incident: () => openIncident(httpIncidentsSend) };
 const { state } = await readMergeable(LATE_READ_DEFAULTS, io, { repoPath: "/repos/owner/name", number: 42 });
-const { pulls } = await readCommitPulls(LATE_READ_DEFAULTS, io, { repoPath: "/repos/owner/name", sha: mergeSha });
+const { checks } = await readHeadChecks({ ...LATE_READ_DEFAULTS, limitMs: 60_000 }, io, { repoPath: "/repos/owner/name", sha });
 ```
 
-- `readMergeable` gives `mergeable`, `conflict`, `closed` or `unknown`. It also gives the head and the test merge commit.
-- `unknown` tells that GitHub gave no answer in the reads. Do not use it as a conflict.
+| Function | The fact |
+| --- | --- |
+| `readMergeable` | The mergeable state, the head and the test merge commit of a pull request |
+| `readCommitPulls` | The pull requests of a commit |
+| `readHeadChecks` | The check runs of a commit, from all the pages |
+| `readPushRun` | The newest workflow run of a commit for an event |
+| `lateRead` | A read of your own |
+
+Each result has the count of the reads and the time of each read. When GitHub gives no answer, the state tells the reason:
+
+- `not-yet`: the time limit is not over. Read again later.
+- `incident`: GitHub has an incident, and the result has its name and its page.
+- `unknown`: GitHub gave no answer in the reads. The caller gave no read of the incidents, or GitHub has no incident.
+
+None of these states is a no. Do not use `unknown` as a conflict, as a green head or as a commit with no pull request.
+
+- The policy has the count of the reads, the backoff and the time limit `limitMs`. The default is 5 reads with 10 seconds between them and no limit.
+- A caller that reads one time in each of its rounds gives one read, a limit and `ageMs`. The value `ageMs` is the time from the event to this call.
 - A merged or closed pull request gives `closed` at the first read, because GitHub computes no state for it.
-- `readCommitPulls` gives `found` or `unknown`. A commit with no pull request also gives `unknown`, after the last read.
-- The policy has the count of the reads and the backoff. The default is 5 reads with 10 seconds between them.
-- The loop is `retry` of `@mark1russell7/service` on the clock of the caller, so a test has no real wait. `lateRead` is the same loop for a read of your own.
-- The procedures `gh.pr.mergeable` and `gh.commit.pulls` read through `gh api`. A failed command stops them at once with its error.
+- The loop is `retry` of `@mark1russell7/service` on the clock of the caller, so a test has no real wait.
+- The metric `gh.late.duration` has the time of each late read by its fact and its outcome. A fact that did not come writes a WARN record.
+- The procedures `gh.pr.mergeable`, `gh.commit.pulls`, `gh.commit.checks` and `gh.commit.run` read through `gh api`. A failed command stops them at once with its error.
+- These procedures read the status page of GitHub only with the input `incidents: true`.
+
+### The incidents of GitHub
+
+- `readIncidents` reads the recent incidents from the status page of GitHub. The caller gives the send. `httpIncidentsSend` sends with no token.
+- A failed read gives `undefined`, not an empty list.
+- `INCIDENT_RULE` has the incidents of Actions and Pages. `LATE_FACT_INCIDENT_RULE` also has the pull requests, the webhooks and the API.
+- `incidentAt` gives the incident of a time. Its window starts 30 minutes before the incident and ends 15 minutes after it.
+- `incidentLookup` reads the incidents one time, at its first use.
 
 ### The time zone of gh on Windows
 
