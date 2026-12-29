@@ -14,6 +14,7 @@ import { fakeShell, type FakeShell } from "@procedures/shell/testing";
 const { createPnpmModule, pnpmModule, registerPnpmProcedures } = await import("./module.js");
 const { resolvePnpm, runPnpm } = await import("./procedures/pnpm/shared.js");
 const { pnpmInstall } = await import("./procedures/pnpm/install.js");
+const { PnpmInstallInputSchema } = await import("./types.js");
 
 const saved = { execPath: process.env["npm_execpath"], path: process.env["PATH"] };
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
@@ -84,6 +85,24 @@ describe("the procedures of the module", () => {
       "zod",
     ]);
     expect(await call(["pnpm", "pack"], { dryRun: true, destination: "-out" })).toEqual(["pack", "--json", "--dry-run", "--pack-destination=-out"]);
+  });
+
+  it("give each option of an install, and put each one that changes its memory in the typed call", async () => {
+    const options = { noFrozen: true, offline: true, preferOffline: true, ignoreScripts: true, lockfileOnly: true };
+    expect(await call(["pnpm", "install"], options)).toEqual(["install", "--no-frozen-lockfile", "--offline", "--prefer-offline", "--ignore-scripts", "--lockfile-only"]);
+    const install = createRegistry(shell.module, pnpmModule).get(["pnpm", "install"])!;
+    // The filter has a place of its own in the typed call, and the other two do not change the memory
+    const noInput = ["cwd", "filter", "timeout"];
+    expect([...install.metadata.job!.inputs!, ...noInput].sort()).toEqual(Object.keys(PnpmInstallInputSchema.shape).sort());
+  });
+
+  it("refuse an install with frozen and noFrozen", async () => {
+    const registry = createRegistry(shell.module, pnpmModule);
+    const result = invokePath(["pnpm", "install"], { frozen: true, noFrozen: true }, { registry }).then((output) => outputValue(output));
+    await expect(result).rejects.toThrow("takes frozen or noFrozen");
+    expect(shell.calls).toEqual([]);
+    // The schema refuses the input, so a host asks for no lease
+    expect(PnpmInstallInputSchema.safeParse({ frozen: true, noFrozen: true }).error?.issues.map((issue) => issue.path)).toEqual([["noFrozen"]]);
   });
 
   it("refuse a link path that starts with -", async () => {
