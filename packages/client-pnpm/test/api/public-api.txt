@@ -179,6 +179,11 @@ export declare const PnpmInstallInputSchema: z.ZodObject<{
     packages: z.ZodOptional<z.ZodArray<z.ZodString>>;
     dev: z.ZodOptional<z.ZodBoolean>;
     frozen: z.ZodOptional<z.ZodBoolean>;
+    noFrozen: z.ZodOptional<z.ZodBoolean>;
+    offline: z.ZodOptional<z.ZodBoolean>;
+    preferOffline: z.ZodOptional<z.ZodBoolean>;
+    ignoreScripts: z.ZodOptional<z.ZodBoolean>;
+    lockfileOnly: z.ZodOptional<z.ZodBoolean>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
     recursive: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;

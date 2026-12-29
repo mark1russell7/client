@@ -127,8 +127,16 @@ export declare const VitestRunInputSchema: z.ZodObject<{
         verbose: "verbose";
         json: "json";
         junit: "junit";
+        dot: "dot";
     }>>;
     passWithNoTests: z.ZodOptional<z.ZodBoolean>;
+    maxWorkers: z.ZodOptional<z.ZodString>;
+    config: z.ZodOptional<z.ZodString>;
+    root: z.ZodOptional<z.ZodString>;
+    dir: z.ZodOptional<z.ZodString>;
+    projects: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    testNamePattern: z.ZodOptional<z.ZodString>;
+    bail: z.ZodOptional<z.ZodNumber>;
 }>;
 
 ### dist/types.d.ts#VitestRunOutput

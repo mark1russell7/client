@@ -6,16 +6,30 @@ export const VitestRunInputSchema: z.ZodObject<{
   exclude: z.ZodOptional<z.ZodArray<z.ZodString>>;
   watch: z.ZodOptional<z.ZodBoolean>;
   coverage: z.ZodOptional<z.ZodBoolean>;
-  reporter: z.ZodOptional<z.ZodEnum<{ default: "default"; verbose: "verbose"; json: "json"; junit: "junit" }>>;
+  reporter: z.ZodOptional<z.ZodEnum<{ default: "default"; verbose: "verbose"; json: "json"; junit: "junit"; dot: "dot" }>>;
   passWithNoTests: z.ZodOptional<z.ZodBoolean>;
+  maxWorkers: z.ZodOptional<z.ZodString>;
+  config: z.ZodOptional<z.ZodString>;
+  root: z.ZodOptional<z.ZodString>;
+  dir: z.ZodOptional<z.ZodString>;
+  projects: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  testNamePattern: z.ZodOptional<z.ZodString>;
+  bail: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   cwd: z.string().optional().describe("The folder of the project (default: the current folder)"),
   include: z.array(z.string()).optional().describe("Test files or patterns to run (default: all tests)"),
   exclude: z.array(z.string()).optional().describe("Test files or patterns to leave out"),
   watch: z.boolean().optional().describe("Run in watch mode (use vitest.watch for a long-running watcher)"),
   coverage: z.boolean().optional().describe("Measure the coverage and give the percentages"),
-  reporter: z.enum(["default", "verbose", "json", "junit"]).optional().describe("The vitest reporter"),
+  reporter: z.enum(["default", "verbose", "json", "junit", "dot"]).optional().describe("The vitest reporter"),
   passWithNoTests: z.boolean().optional().describe("Succeed when no test file matches"),
+  maxWorkers: z.string().regex(/^[1-9]\d*%?$/).optional().describe("The most workers, as a count or a part of the processors, for example 2 or 50% (--maxWorkers)"),
+  config: z.string().min(1).optional().describe("The path of the vitest configuration file (--config)"),
+  root: z.string().min(1).optional().describe("The root folder of vitest, when it is not the folder of the project (--root)"),
+  dir: z.string().min(1).optional().describe("The folder in which vitest looks for test files (--dir)"),
+  projects: z.array(z.string().min(1)).optional().describe("The projects of the vitest workspace to run (--project)"),
+  testNamePattern: z.string().min(1).optional().describe("Run only the tests with a full name that matches this regular expression (--testNamePattern)"),
+  bail: z.number().int().positive().optional().describe("Stop the run after this number of failed tests. With no value, there is no limit (--bail)"),
 });
 export type VitestRunInput = z.infer<typeof VitestRunInputSchema>;
 
