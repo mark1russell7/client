@@ -8053,6 +8053,9 @@ importers:
         specifier: ^4.6.5
         version: 4.6.7
     devDependencies:
+      '@mark1russell7/algebra':
+        specifier: ^0.9.23
+        version: 0.9.24(zod@4.6.7)
       '@mark1russell7/capacity':
         specifier: ^0.2.9
         version: 0.2.14(esbuild@0.28.2)(zod@4.6.7)
@@ -8062,15 +8065,24 @@ importers:
       '@mark1russell7/rigor-bench':
         specifier: ^0.3.36
         version: 0.3.38(esbuild@0.28.2)
+      '@mark1russell7/rigor-chaos':
+        specifier: ^0.5.0
+        version: 0.5.2
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.10
         version: 0.2.13
+      '@mark1russell7/rigor-proxy':
+        specifier: ^0.5.3
+        version: 0.5.5(zod@4.6.7)
       '@mark1russell7/rigor-statistics':
         specifier: ^0.1.9
         version: 0.1.29
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
         version: 0.3.10(@mark1russell7/rigor-chaos@0.5.2)(@mark1russell7/rigor-proxy@0.5.5(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.3(@cfworker/json-schema@4.2.0)(supports-color@7.2.0)(zod@4.6.7)
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -8086,6 +8098,9 @@ importers:
       '@opentelemetry/sdk-trace':
         specifier: ^3.1.1
         version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@procedures/mcp-server':
+        specifier: workspace:*
+        version: link:../client-mcp
       fast-check:
         specifier: ^4.10.2
         version: 4.11.1

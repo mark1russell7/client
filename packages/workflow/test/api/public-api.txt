@@ -6,13 +6,34 @@
 
 ## . (dist/index.d.ts): names
 
+BuilderOperation: .#BuilderOperation
 CatalogSource: .#CatalogSource
 FIELD_DESCRIPTIONS: .#FIELD_DESCRIPTIONS
+HOST_OPERATIONS: .#HOST_OPERATIONS
+HostAccess: .#HostAccess
+HostAccessAnswer: .#HostAccessAnswer
+HostAccessRequest: .#HostAccessRequest
+HostOperationId: .#HostOperationId
+HostOperationSpec: .#HostOperationSpec
+HostRefusal: .#HostRefusal
+HostRefusalCode: .#HostRefusalCode
+HostRunEnd: .#HostRunEnd
+HostRunEntry: .#HostRunEntry
+HostRunRecords: .#HostRunRecords
+HostRunResult: .#HostRunResult
+HostRunStart: .#HostRunStart
+HostRunner: .#HostRunner
+HostStartRequest: .#HostStartRequest
 RESERVED_FIELDS: .#RESERVED_FIELDS
+RUN_TO_END: .#RUN_TO_END
+RunView: .#RunView
+SavedWorkflow: .#SavedWorkflow
+SkippedWorkflow: .#SkippedWorkflow
 WORKFLOW_ATTRIBUTES: .#WORKFLOW_ATTRIBUTES
 WORKFLOW_DURATION: .#WORKFLOW_DURATION
 WORKFLOW_DURATION_BUCKETS: .#WORKFLOW_DURATION_BUCKETS
 WORKFLOW_FAILURE_EVENT: .#WORKFLOW_FAILURE_EVENT
+WORKFLOW_HOST_MODULE_NAME: .#WORKFLOW_HOST_MODULE_NAME
 WORKFLOW_MODULE_NAME: .#WORKFLOW_MODULE_NAME
 WORKFLOW_SCOPE: .#WORKFLOW_SCOPE
 WorkflowCheckInput: .#WorkflowCheckInput
@@ -26,11 +47,42 @@ WorkflowChoicesOutputSchema: .#WorkflowChoicesOutputSchema
 WorkflowCreateInputSchema: .#WorkflowCreateInputSchema
 WorkflowCreateOutput: .#WorkflowCreateOutput
 WorkflowCreateOutputSchema: .#WorkflowCreateOutputSchema
+WorkflowFacts: .#WorkflowFacts
+WorkflowFactsSchema: .#WorkflowFactsSchema
 WorkflowHostOptions: .#WorkflowHostOptions
+WorkflowInput: .#WorkflowInput
+WorkflowListInputSchema: .#WorkflowListInputSchema
+WorkflowListOutput: .#WorkflowListOutput
+WorkflowListOutputSchema: .#WorkflowListOutputSchema
+WorkflowMode: .#WorkflowMode
 WorkflowOperationInput: .#WorkflowOperationInput
 WorkflowOperationOutputSchema: .#WorkflowOperationOutputSchema
 type WorkflowOutcome: .#WorkflowOutcome
+WorkflowReadInputSchema: .#WorkflowReadInputSchema
+WorkflowReadOutput: .#WorkflowReadOutput
+WorkflowReadOutputSchema: .#WorkflowReadOutputSchema
+WorkflowReadRunInput: .#WorkflowReadRunInput
+WorkflowReadRunInputSchema: .#WorkflowReadRunInputSchema
+WorkflowReadRunOutput: .#WorkflowReadRunOutput
+WorkflowReadRunOutputSchema: .#WorkflowReadRunOutputSchema
+WorkflowRemoveInputSchema: .#WorkflowRemoveInputSchema
+WorkflowRemoveOutput: .#WorkflowRemoveOutput
+WorkflowRemoveOutputSchema: .#WorkflowRemoveOutputSchema
+WorkflowRunInput: .#WorkflowRunInput
+WorkflowRunInputSchema: .#WorkflowRunInputSchema
+WorkflowRunOutput: .#WorkflowRunOutput
+WorkflowRunOutputSchema: .#WorkflowRunOutputSchema
+WorkflowSaveInput: .#WorkflowSaveInput
+WorkflowSaveInputSchema: .#WorkflowSaveInputSchema
+WorkflowSaveOutput: .#WorkflowSaveOutput
+WorkflowSaveOutputSchema: .#WorkflowSaveOutputSchema
+WorkflowServiceOptions: .#WorkflowServiceOptions
+WorkflowStore: .#WorkflowStore
+WorkspaceInput: .#WorkspaceInput
+builderOperations: .#builderOperations
 catalogOfCall: .#catalogOfCall
+createWorkflowHostModule: .#createWorkflowHostModule
+createWorkflowHostProcedures: .#createWorkflowHostProcedures
 createWorkflowModule: .#createWorkflowModule
 createWorkflowProcedures: .#createWorkflowProcedures
 operationInputSchema: .#operationInputSchema
@@ -62,14 +114,144 @@ workflowModule: .#workflowModule
 
 ## Declarations
 
+### .#BuilderOperation
+export interface BuilderOperation {
+    readonly id: string;
+    readonly procedure: string;
+    readonly access?: HostAccess;
+}
+
 ### .#CatalogSource
 export type CatalogSource = Catalog | ((ctx: ProcedureContext | undefined) => Catalog | Promise<Catalog>);
 
 ### .#FIELD_DESCRIPTIONS
 export declare const FIELD_DESCRIPTIONS: Readonly<Record<string, string>>;
 
+### .#HOST_OPERATIONS
+export declare const HOST_OPERATIONS: Readonly<Record<HostOperationId, HostOperationSpec>>;
+
+### .#HostAccess
+export type HostAccess = "read" | "write";
+
+### .#HostAccessAnswer
+export interface HostAccessAnswer {
+    readonly ok: boolean;
+    readonly why: string;
+}
+
+### .#HostAccessRequest
+export interface HostAccessRequest {
+    readonly operation: HostOperationId;
+    readonly access: HostAccess;
+    readonly workspace: string;
+    readonly principal?: Principal | undefined;
+}
+
+### .#HostOperationId
+export type HostOperationId = "list" | "read" | "save" | "remove" | "run" | "readRun";
+
+### .#HostOperationSpec
+export interface HostOperationSpec {
+    readonly on: "store" | "runner";
+    readonly access: HostAccess;
+    readonly summary: string;
+}
+
+### .#HostRefusal
+export interface HostRefusal {
+    readonly ok: false;
+    readonly code: HostRefusalCode;
+    readonly why: string;
+}
+
+### .#HostRefusalCode
+export type HostRefusalCode = "forbidden" | "not-found" | "invalid" | "conflict";
+
+### .#HostRunEnd
+export interface HostRunEnd extends HostRunEntry {
+    readonly status: string;
+    readonly why: string;
+    readonly time: number;
+    readonly outputs?: Readonly<Record<string, unknown>>;
+}
+
+### .#HostRunEntry
+export interface HostRunEntry {
+    readonly type: string;
+}
+
+### .#HostRunRecords
+export interface HostRunRecords<Entry extends HostRunEntry = HostRunEntry> {
+    readonly read: (run: string) => Promise<readonly Entry[]> | readonly Entry[];
+}
+
+### .#HostRunResult
+export interface HostRunResult {
+    readonly run: string;
+    readonly status: string;
+    readonly why: string;
+}
+
+### .#HostRunStart
+export interface HostRunStart extends HostRunEntry {
+    readonly owner: string;
+    readonly time: number;
+    readonly document?: string;
+}
+
+### .#HostRunner
+export interface HostRunner {
+    readonly runIdOf: (request: HostStartRequest) => string;
+    readonly start: (request: HostStartRequest) => Promise<HostRunResult>;
+}
+
+### .#HostStartRequest
+export interface HostStartRequest {
+    readonly doc: unknown;
+    readonly owner: string;
+    readonly trigger: {
+        readonly kind: string;
+        readonly id: string;
+        readonly caller?: string;
+        readonly data?: unknown;
+    };
+    readonly inputs?: Readonly<Record<string, unknown>>;
+    readonly document?: string;
+}
+
 ### .#RESERVED_FIELDS
 export declare const RESERVED_FIELDS: readonly string[];
+
+### .#RUN_TO_END
+export declare const RUN_TO_END = "workflows.run.toEnd";
+
+### .#RunView
+export interface RunView {
+    readonly run: string;
+    readonly workspace: string;
+    readonly workflow?: string;
+    readonly status: string;
+    readonly why?: string;
+    readonly started?: string;
+    readonly ended?: string;
+    readonly outputs?: Readonly<Record<string, unknown>>;
+}
+
+### .#SavedWorkflow
+export interface SavedWorkflow {
+    readonly id: string;
+    readonly name: string;
+    readonly mode: WorkflowMode;
+    readonly workspace: string;
+    readonly updated: string;
+    readonly doc: unknown;
+}
+
+### .#SkippedWorkflow
+export interface SkippedWorkflow {
+    readonly id: string;
+    readonly why: string;
+}
 
 ### .#WORKFLOW_ATTRIBUTES
 export declare const WORKFLOW_ATTRIBUTES: {
@@ -78,6 +260,7 @@ export declare const WORKFLOW_ATTRIBUTES: {
     readonly outcome: "procedures.workflow.outcome";
     readonly issues: "procedures.workflow.issues";
     readonly choices: "procedures.workflow.choices";
+    readonly runStatus: "procedures.workflow.run.status";
 };
 
 ### .#WORKFLOW_DURATION
@@ -88,6 +271,9 @@ export declare const WORKFLOW_DURATION_BUCKETS: readonly number[];
 
 ### .#WORKFLOW_FAILURE_EVENT
 export declare const WORKFLOW_FAILURE_EVENT = "procedures.workflow.failure";
+
+### .#WORKFLOW_HOST_MODULE_NAME
+export declare const WORKFLOW_HOST_MODULE_NAME = "@procedures/workflow/host";
 
 ### .#WORKFLOW_MODULE_NAME
 export declare const WORKFLOW_MODULE_NAME = "@procedures/workflow";
@@ -141,12 +327,39 @@ export interface WorkflowCreateOutput {
 ### .#WorkflowCreateOutputSchema
 export declare const WorkflowCreateOutputSchema: z.ZodType<WorkflowCreateOutput>;
 
+### .#WorkflowFacts
+export type WorkflowFacts = Omit<SavedWorkflow, "doc">;
+
+### .#WorkflowFactsSchema
+export declare const WorkflowFactsSchema: z.ZodType<WorkflowFacts>;
+
 ### .#WorkflowHostOptions
 export interface WorkflowHostOptions {
     readonly catalog?: CatalogSource;
     readonly operations?: OperationTable;
     readonly check?: Omit<WorkflowCheckOptions, "procedures">;
 }
+
+### .#WorkflowInput
+export interface WorkflowInput extends WorkspaceInput {
+    readonly workflow: string;
+}
+
+### .#WorkflowListInputSchema
+export declare const WorkflowListInputSchema: z.ZodType<WorkspaceInput>;
+
+### .#WorkflowListOutput
+export type WorkflowListOutput = HostRefusal | {
+    readonly ok: true;
+    readonly workflows: readonly WorkflowFacts[];
+    readonly skipped: readonly SkippedWorkflow[];
+};
+
+### .#WorkflowListOutputSchema
+export declare const WorkflowListOutputSchema: z.ZodType<WorkflowListOutput>;
+
+### .#WorkflowMode
+export type WorkflowMode = "general" | "github";
 
 ### .#WorkflowOperationInput
 export interface WorkflowOperationInput {
@@ -160,8 +373,124 @@ export declare const WorkflowOperationOutputSchema: z.ZodType<OperationResult>;
 ### .#WorkflowOutcome
 export type WorkflowOutcome = "ok" | "refused" | "problems" | "error";
 
+### .#WorkflowReadInputSchema
+export declare const WorkflowReadInputSchema: z.ZodType<WorkflowInput>;
+
+### .#WorkflowReadOutput
+export type WorkflowReadOutput = HostRefusal | {
+    readonly ok: true;
+    readonly workflow: SavedWorkflow;
+};
+
+### .#WorkflowReadOutputSchema
+export declare const WorkflowReadOutputSchema: z.ZodType<WorkflowReadOutput>;
+
+### .#WorkflowReadRunInput
+export interface WorkflowReadRunInput extends WorkspaceInput {
+    readonly run: string;
+    readonly entries?: boolean | undefined;
+}
+
+### .#WorkflowReadRunInputSchema
+export declare const WorkflowReadRunInputSchema: z.ZodType<WorkflowReadRunInput>;
+
+### .#WorkflowReadRunOutput
+export type WorkflowReadRunOutput = HostRefusal | {
+    readonly ok: true;
+    readonly run: RunView;
+    readonly entries?: readonly unknown[];
+};
+
+### .#WorkflowReadRunOutputSchema
+export declare const WorkflowReadRunOutputSchema: z.ZodType<WorkflowReadRunOutput>;
+
+### .#WorkflowRemoveInputSchema
+export declare const WorkflowRemoveInputSchema: z.ZodType<WorkflowInput>;
+
+### .#WorkflowRemoveOutput
+export type WorkflowRemoveOutput = HostRefusal | {
+    readonly ok: true;
+    readonly removed: string;
+};
+
+### .#WorkflowRemoveOutputSchema
+export declare const WorkflowRemoveOutputSchema: z.ZodType<WorkflowRemoveOutput>;
+
+### .#WorkflowRunInput
+export interface WorkflowRunInput extends WorkflowInput {
+    readonly inputs?: Readonly<Record<string, unknown>> | undefined;
+    readonly key?: string | undefined;
+    readonly wait?: boolean | undefined;
+    readonly waitMs?: number | undefined;
+}
+
+### .#WorkflowRunInputSchema
+export declare const WorkflowRunInputSchema: z.ZodType<WorkflowRunInput>;
+
+### .#WorkflowRunOutput
+export type WorkflowRunOutput = HostRefusal | {
+    readonly ok: true;
+    readonly run: RunView;
+    readonly started: boolean;
+};
+
+### .#WorkflowRunOutputSchema
+export declare const WorkflowRunOutputSchema: z.ZodType<WorkflowRunOutput>;
+
+### .#WorkflowSaveInput
+export interface WorkflowSaveInput extends WorkflowInput {
+    readonly doc: unknown;
+    readonly mode?: WorkflowMode | undefined;
+    readonly updated?: string | undefined;
+}
+
+### .#WorkflowSaveInputSchema
+export declare const WorkflowSaveInputSchema: z.ZodType<WorkflowSaveInput>;
+
+### .#WorkflowSaveOutput
+export type WorkflowSaveOutput = HostRefusal | {
+    readonly ok: true;
+    readonly workflow: WorkflowFacts;
+    readonly created: boolean;
+    readonly issues: readonly WorkflowIssue[];
+};
+
+### .#WorkflowSaveOutputSchema
+export declare const WorkflowSaveOutputSchema: z.ZodType<WorkflowSaveOutput>;
+
+### .#WorkflowServiceOptions
+export interface WorkflowServiceOptions<Entry extends HostRunEntry = HostRunEntry> extends Pick<WorkflowHostOptions, "catalog" | "check"> {
+    readonly store: (workspace: string) => WorkflowStore;
+    readonly runner: HostRunner;
+    readonly records: HostRunRecords<Entry>;
+    readonly endOf: (entries: readonly Entry[]) => HostRunEnd | undefined;
+    readonly access: (request: HostAccessRequest) => HostAccessAnswer | Promise<HostAccessAnswer>;
+    readonly now?: () => number;
+}
+
+### .#WorkflowStore
+export interface WorkflowStore {
+    list(): Promise<readonly SavedWorkflow[]>;
+    save(workflow: SavedWorkflow): Promise<unknown>;
+    remove(id: string): Promise<unknown>;
+}
+
+### .#WorkspaceInput
+export interface WorkspaceInput {
+    readonly workspace: string;
+}
+
+### .#builderOperations
+export declare function builderOperations(table?: OperationTable): readonly BuilderOperation[];
+
 ### .#catalogOfCall
 export declare function catalogOfCall(ctx?: ProcedureContext): Promise<Catalog>;
+
+### .#createWorkflowHostModule
+export declare function createWorkflowHostModule<Entry extends HostRunEntry>(options: WorkflowServiceOptions<Entry>): ProcedureModule;
+
+### .#createWorkflowHostProcedures
+export declare function createWorkflowHostProcedures<Entry extends HostRunEntry>(options: WorkflowServiceOptions<Entry>): AnyProcedure[];
 
 ### .#createWorkflowModule
 export declare function createWorkflowModule(options?: WorkflowHostOptions): ProcedureModule;
