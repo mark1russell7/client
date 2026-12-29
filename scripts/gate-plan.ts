@@ -12,6 +12,8 @@
 //   4. A deleted program of the folder of the gate is an input, because a text can still name it. With a deleted
 //      file that an import still names, the build fails.
 //   5. A change of the lock file is an input when it changes a package that the bundle imports.
+//   6. A new pin of an action of GitHub or of the template is no input. These actions set up the runner, keep the records
+//      and read the results of the jobs. They change no measured program, and the template tests each one of them.
 //
 // The gate starts when the pull request changes an input. Start it on the merge commit of a pull
 // request: node scripts/gate-plan.ts. It compares HEAD with its first parent. Each gate that starts
@@ -200,6 +202,14 @@ export function lockedPackages(diff: string): Set<string> {
   return new Set(names);
 }
 
+/** The pin of an action of GitHub, or of a shared action of the template. A shared workflow is not in the pattern. */
+const ACTION_PIN = /(\buses: (?:actions|mark1russell7\/template\/\.github\/actions)\/[\w-]+)@[0-9a-f]{40}\b.*$/gm;
+
+/** This function tells that a workflow or an action changed only the pins of these actions. */
+export function actionPinsOnly(path: string, before: string, after: string): boolean {
+  return path.startsWith(".github/") && before.replace(ACTION_PIN, "$1") === after.replace(ACTION_PIN, "$1");
+}
+
 /** This function gives the reason to start a gate: the first input that changed, or undefined. */
 export function reasonOf(gate: Gate, inputs: GateInputs, changed: readonly string[], locked: ReadonlySet<string>): string | undefined {
   const allowed = (path: string): boolean => gate.within === undefined || gate.within.some((start) => path.startsWith(start));
@@ -237,7 +247,9 @@ if (import.meta.main) {
     // HEAD is the merge of the pull request, and its first parent is the base of that merge
     const [base = "HEAD^1", head = "HEAD"] = line.positionals;
     const git = (...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 2 ** 28 });
-    const changed = git("diff", "--name-only", "--no-renames", base, head).split("\n").filter(Boolean);
+    const read = (commit: string, path: string): string => (git("ls-tree", "--name-only", commit, "--", path) === "" ? "" : git("show", `${commit}:${path}`));
+    const changed = git("diff", "--name-only", "--no-renames", base, head).split("\n")
+      .filter((path) => path !== "" && !(path.startsWith(".github/") && actionPinsOnly(path, read(base, path), read(head, path))));
     const locked = lockedPackages(changed.includes(LOCKFILE) ? git("diff", "--unified=0", base, head, "--", LOCKFILE) : "");
     const plan = await planOf(changed, locked);
     const lines = [...plan].map(([id, reason]) => `| ${id} | ${reason === undefined ? "no" : "yes"} | ${reason ?? "no input changed"} |`);

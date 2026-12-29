@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { GATES, inputsOf, lockedPackages, planOf } from "./gate-plan.ts";
+import { actionPinsOnly, GATES, inputsOf, lockedPackages, planOf } from "./gate-plan.ts";
 import { root } from "./lib/workspace.ts";
 
 const workflow = (id: string): string => readFileSync(join(root, ".github/workflows", `${id}.yml`), "utf8");
@@ -56,6 +56,24 @@ describe("the gates that a change starts", () => {
     assert.deepEqual([...locked], ["@mark1russell7/lag", "left-pad"]);
     assert.deepEqual(await started(["pnpm-lock.yaml"], locked), ["eventlog-gates"]);
     assert.deepEqual(await started(["pnpm-lock.yaml"], new Set(["left-pad"])), []);
+  });
+
+  it("reads a new pin of a shared action as no input, and each other change of a workflow as an input", () => {
+    const text = workflow("driver-speed");
+    const [path, pin] = [".github/workflows/driver-speed.yml", "0".repeat(40)];
+    const changed = (from: string | RegExp, to: string): boolean => {
+      const after = text.replace(from, to);
+      assert.notEqual(after, text, String(from));
+      return !actionPinsOnly(path, text, after);
+    };
+    assert.equal(changed(/(uses: actions\/checkout@)[0-9a-f]{40}/g, `$1${pin}`), false);
+    assert.equal(changed(/(template\/\.github\/actions\/[\w-]+@)[0-9a-f]{40}.*/g, `$1${pin} # v2`), false);
+    assert.equal(changed("runs-on: ubuntu-latest", "runs-on: ubuntu-22.04"), true);
+    // The commit of a shared workflow or of another action is an input
+    for (const used of ["mark1russell7/template/.github/workflows/reusable-a.yml", "docker/login-action"]) {
+      assert.equal(actionPinsOnly(path, `uses: ${used}@${pin}`, `uses: ${used}@${"1".repeat(40)}`), false, used);
+    }
+    assert.equal(actionPinsOnly("packages/a/a.yml", `uses: actions/checkout@${pin}`, `uses: actions/checkout@${"1".repeat(40)}`), false);
   });
 
   it("starts a gate when a program of its folder is gone, because a text can still name it", async () => {

@@ -99,6 +99,10 @@
         ],
         "reason": "packages/site/scripts/gen-data.ts gives it to readStatusBoard of site-pages"
       },
+      "site-check-in-ci": {
+        "gate": "${{ github.event.pull_request.draft && 'The fast checks of a draft' || 'CI OK' }}",
+        "reason": "the job CI OK has a different name on a draft, so a draft has no check that a merge can take for a pass. The rule reads the full text of the name"
+      },
       "source-main": {
         "main": "./dist/index.js",
         "reason": "the packages of client are built by design (D:/git/CLAUDE.md), so main is the build. The move to source packages is its own roadmap item"
