@@ -81,6 +81,7 @@
     "procedures": "./dist/register.js"
   },
   "dependencies": {
+    "@mark1russell7/files": "^0.0.18",
     "@mark1russell7/otel-ts": "^0.16.9",
     "@mark1russell7/sqlite": "^0.10.8",
     "@mark1russell7/text": "^0.0.49",

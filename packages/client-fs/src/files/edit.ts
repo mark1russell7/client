@@ -5,7 +5,7 @@
 
 import { readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { writeFileAtomic, type WriteFileAtomicOptions } from "./atomic.js";
+import { writeFileAtomic, type WriteFileAtomicOptions } from "@mark1russell7/files/atomic";
 import { KeyedLock } from "./lock.js";
 
 /** The options of `editFile()`. */

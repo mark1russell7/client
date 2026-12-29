@@ -131,6 +131,7 @@ export async function snapshotRestore(
           }
           rmSync(destination, { recursive: true, force: true });
         }
+        // A plain rename: an entry can be a folder, and its destination does not exist here.
         renameSync(join(staging, entry), destination);
       }
     } finally {
