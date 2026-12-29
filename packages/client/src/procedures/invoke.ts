@@ -515,7 +515,7 @@ function prepareInvocation(
  * and the handler's own error when the handler throws. The interceptors of the options run
  * around these steps.
  */
-export async function invokeProcedure<TOutput = unknown>(
+export function invokeProcedure<TOutput = unknown>(
   procedure: AnyProcedure,
   input: unknown,
   options: InvokeOptions = {},
@@ -531,7 +531,7 @@ export async function invokeProcedure<TOutput = unknown>(
     if (options.parent === undefined && (options.interceptors ?? []).some(makesApiSpans)) {
       recordServedCall(pathToKey(path), performance.now() - start, error, otelContext.active());
     }
-    throw error;
+    return Promise.reject(error);
   }
   if (interceptors.length === 0) return runInvocation<TOutput>(invocation, options);
 
@@ -541,18 +541,23 @@ export async function invokeProcedure<TOutput = unknown>(
   const dispatch = (index: number, current: Invocation): Promise<ProcedureOutput<unknown>> => {
     const interceptor = interceptors[index];
     if (!interceptor) return runInvocation(current, fixed);
-    return interceptor(current, (changes) => {
-      if (!changes) return dispatch(index + 1, current);
-      const changed: Invocation = {
-        ...current,
-        signal: changes.signal ?? current.signal,
-        metadata: changes.metadata ?? current.metadata,
-        capability: changes.capability
-          ? narrowCapability(current.capability, changes.capability, fixed.clearanceOrder)
-          : current.capability,
-      };
-      return dispatch(index + 1, changed);
-    });
+    try {
+      return interceptor(current, (changes) => {
+        if (!changes) return dispatch(index + 1, current);
+        const changed: Invocation = {
+          ...current,
+          signal: changes.signal ?? current.signal,
+          metadata: changes.metadata ?? current.metadata,
+          capability: changes.capability
+            ? narrowCapability(current.capability, changes.capability, fixed.clearanceOrder)
+            : current.capability,
+        };
+        return dispatch(index + 1, changed);
+      });
+    } catch (error) {
+      // An interceptor that is no async function can throw at once. The caller of `next()` always gets a promise
+      return Promise.reject(error);
+    }
   };
   return dispatch(0, invocation) as Promise<ProcedureOutput<TOutput>>;
 }
@@ -564,8 +569,21 @@ function usesRegistry(procedure: AnyProcedure): boolean {
   return names(effects?.reads) || names(effects?.writes);
 }
 
-/** The end of the chain: the admission of the call, then its run (`runAdmitted`). */
-async function runInvocation<TOutput>(invocation: Invocation, options: InvokeOptions): Promise<ProcedureOutput<TOutput>> {
+/**
+ * The end of the chain: the admission of the call, then its run (`runAdmitted`). It is no async function: each nested
+ * call goes through it, and an async function that only passes a promise on allocates a second one. An error is a rejection.
+ */
+function runInvocation<TOutput>(invocation: Invocation, options: InvokeOptions): Promise<ProcedureOutput<TOutput>> {
+  try {
+    examineCall(invocation, options);
+    return invocation.parent && options.admitNested ? runNested<TOutput>(invocation, options, options.admitNested) : runAdmitted<TOutput>(invocation, options);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+}
+
+/** This function throws the refusal of a call: its signal aborted, or its capability does not cover the procedure. */
+function examineCall(invocation: Invocation, options: InvokeOptions): void {
   const { procedure, path } = invocation;
   if (invocation.signal?.aborted) throw abortError(path, options.scope);
 
@@ -580,16 +598,18 @@ async function runInvocation<TOutput>(invocation: Invocation, options: InvokeOpt
     }
     if (refusal) throw new InvocationError("FORBIDDEN", refusal.message, path, refusal.reason);
   }
-  // The admission of a nested call by the host, for example its limits. A call of the host passed
-  // the admission of its face. Without a promise, the handler starts before an await.
-  let release: (() => Promise<void> | void) | void = undefined;
-  if (parent && options.admitNested) {
-    const admitted = options.admitNested(invocation);
-    release = typeof admitted === "function" || !admitted ? admitted : await admitted;
-    if (invocation.signal?.aborted) {
-      if (release) await release();
-      throw abortError(path, options.scope);
-    }
+}
+
+/**
+ * The admission of a nested call by the host, for example its limits. A call of the host passed
+ * the admission of its face. Without a promise, the handler starts before an await.
+ */
+async function runNested<TOutput>(invocation: Invocation, options: InvokeOptions, admitNested: NonNullable<InvokeOptions["admitNested"]>): Promise<ProcedureOutput<TOutput>> {
+  const admitted = admitNested(invocation);
+  const release = typeof admitted === "function" || !admitted ? admitted : await admitted;
+  if (invocation.signal?.aborted) {
+    if (release) await release();
+    throw abortError(invocation.path, options.scope);
   }
   if (!release) return runAdmitted<TOutput>(invocation, options);
   return releasedAfter(runAdmitted<TOutput>(invocation, options), release);
@@ -737,14 +757,25 @@ async function* admittedItems(
 }
 
 /** This function finds the procedure at a path in the registry of the options, then runs it. */
-export async function invokePath<TOutput = unknown>(
+export function invokePath<TOutput = unknown>(
   path: ProcedurePath,
   input: unknown,
   options: InvokeOptions = {},
 ): Promise<ProcedureOutput<TOutput>> {
-  const registry = options.registry ?? PROCEDURE_REGISTRY;
-  // A miss of a lazy registry loads the packages of the path (roadmap O93). A hit does not wait.
-  const procedure = registry.get(path) ?? (registry.lazy ? await registry.resolve(path) : undefined);
+  try {
+    const registry = options.registry ?? PROCEDURE_REGISTRY;
+    const procedure = registry.get(path);
+    if (procedure) return invokeProcedure<TOutput>(procedure, input, options);
+    // A miss of a lazy registry loads the packages of the path (roadmap O93). A hit does not wait.
+    return resolvedCall<TOutput>(registry, path, input, options);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+}
+
+/** The call of a procedure that the registry does not have yet: a lazy registry loads it, and another registry gives the error `NOT_FOUND`. */
+async function resolvedCall<TOutput>(registry: ProcedureRegistry, path: ProcedurePath, input: unknown, options: InvokeOptions): Promise<ProcedureOutput<TOutput>> {
+  const procedure = registry.lazy ? await registry.resolve(path) : undefined;
   if (!procedure) {
     throw new InvocationError("NOT_FOUND", `Procedure not found: ${pathToKey(path)}`, path);
   }
@@ -880,7 +911,8 @@ function registryClient(caller: AnyProcedure, optionsOf: () => InvokeOptions): P
   };
   return {
     async call<TInput, TOutput>(path: ProcedurePath, input: TInput, callOptions?: NestedCallOptions): Promise<TOutput> {
-      return outputValue(await start<TOutput>(path, input, callOptions), path);
+      const output = await start<TOutput>(path, input, callOptions);
+      return output.kind === "value" ? output.value : outputValue(output, path);
     },
     stream<TInput, TOutput>(path: ProcedurePath, input: TInput, callOptions?: NestedCallOptions): AsyncIterable<TOutput> {
       return streamOutput(() => start<TOutput>(path, input, callOptions));
