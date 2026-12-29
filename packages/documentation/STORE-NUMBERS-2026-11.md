@@ -300,6 +300,8 @@ A job at 200 writes a second reads these things, in this order:
 
 A job takes 12 rounds with a steady disk. When the first 12 rounds do not give them, the job takes more rounds, up to 24. After that its outcome is "no read: the disk of this runner". When the noise of the job gives no read in the first 12 rounds, the job takes 24 rounds and reads one more time. A case with no read gets a job on one more runner. "No read" is a warning, and the summary counts it. The nightly run on `main` fails when a case has no read in 7 days.
 
+A child can stop with an error, or take longer than its cap of 90 seconds. The job then drops the step of that child and starts the step again. Two such children of the head block, when no child of the base failed. Two such children of the base end the job with no read. A bench that completes no round has a fault, and that is red. A job starts no step after 32 minutes, because the limit of its job in CI is 45 minutes. No run of CI had 24 rounds yet.
+
 The rule is in `bench/partition-pairs.ts`, and the limits come from `bench/partition-power.ts`.
 
 ### The disk of the runner

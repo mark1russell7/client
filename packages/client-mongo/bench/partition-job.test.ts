@@ -14,7 +14,7 @@ afterEach(() => rmSync(folder, { recursive: true, force: true }));
 const LIMITS = { limit: 1.25, finds: 1.35 };
 const children = realChildren("200-p2", FAST_CPU);
 /** This function runs a job whose children add a real count, with the change of one test for each child by its number. */
-const run = async (change: (child: number, arm: string) => Partial<PairCount>, options: Partial<PartitionJobOptions> = {}): Promise<{ arms: string[]; out: string }> => {
+const run = async (change: (child: number, arm: string) => Partial<PairCount> | "stall", options: Partial<PartitionJobOptions> = {}): Promise<{ arms: string[]; out: string }> => {
   const arms: string[] = [];
   const out = join(folder, "job-1.json");
   await runPartitionJob({
@@ -29,8 +29,11 @@ const run = async (change: (child: number, arm: string) => Partial<PairCount>, o
     env: { cpu: FAST_CPU, cores: 4, os: "linux", arch: "x64", node: "24" },
     start: async (argv) => {
       const arm = argv[argv.indexOf("--arm") + 1]!;
-      const count = { ...children[arms.length % children.length]!, arm, ...change(arms.length, arm) };
+      const changed = change(arms.length, arm);
+      const count = { ...children[arms.length % children.length]!, arm, ...(changed === "stall" ? {} : changed) };
       arms.push(arm);
+      // A child over its cap leaves no count and no exit code
+      if (changed === "stall") return { stdout: "", stderr: "", code: null, timedOut: true };
       appendFileSync(argv[argv.indexOf("--counts") + 1]!, `${JSON.stringify(count)}\n`);
       return { stdout: `${JSON.stringify({ ms: count.p99Ms })}\n`, stderr: "", code: 0 };
     },
@@ -80,6 +83,42 @@ describe("runPartitionJob", () => {
   it("takes 3 rounds at another bound", async () => {
     await run(() => ({ writesInFlight: 16 }), { bound: 16 });
     expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ outcome: "pass", bound: 16, rounds: 3 });
+  });
+
+  it("starts a step again after one stalled child, and keeps the rounds before it", async () => {
+    // The children 2 to 10 are the first step, and the child 14 is in the second step
+    const { arms } = await run((child) => (child === 14 ? "stall" : {}));
+    expect(arms).toHaveLength(2 + 12 * 3 + 4);
+    const [job] = loadPartitionJobs([folder]).jobs;
+    expect(job!.failed).toHaveLength(1);
+    expect(job!.rounds.map((round) => round.round)).toEqual([...Array(12).keys()]);
+    expect(pairOf(job!, LIMITS)).toMatchObject({ outcome: "pass", rounds: 12, steady: 12 });
+  });
+
+  it("gives no read when children of the base stall, and blocks when only children of the head do", async () => {
+    await run((child, arm) => (child > 10 && arm === BASE_ARM ? "stall" : {}));
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ outcome: "no read", noRead: "child", rounds: 3 });
+    await run((child, arm) => (child > 10 && arm === HEAD_ARM ? "stall" : {}));
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ outcome: "block", noRead: null, rounds: 3 });
+  });
+
+  it("does not call a bench with no round a fault of the runner", async () => {
+    await expect(run(() => "stall")).rejects.toThrow(/took more than/);
+    expect(() => loadPartitionJobs([folder])).toThrow(/has no job/);
+  });
+
+  it("starts no step after its minutes, and reads the rounds that it has", async () => {
+    // Each read of the clock is one step of six minutes later
+    const clock = (minutes: number): (() => number) => {
+      let time = -minutes * 60_000;
+      return () => (time += minutes * 60_000);
+    };
+    // A noisy job goes on to 24 rounds. Its steps start at 6, 12, 18, 24 and 30 minutes, so it ends with 15 rounds
+    let head = 0;
+    await run((_, arm) => (arm === HEAD_ARM ? { p99Ms: head++ % 2 === 0 ? 4 : 12 } : {}), { now: clock(6) });
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ outcome: "no read", noRead: "noise", rounds: 15 });
+    await run(() => ({}), { now: clock(12) });
+    expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ outcome: "no read", noRead: "time", rounds: 6 });
   });
 
   it("writes no record when a child gives no count", async () => {

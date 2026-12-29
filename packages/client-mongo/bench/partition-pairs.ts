@@ -91,13 +91,21 @@ export interface PairJob {
   readonly at: string;
   readonly source: PairSource;
   readonly rounds: readonly PairRound[];
+  /** The id of the arm of each child that stopped with an error or took longer than its cap, in the order of the starts. */
+  readonly failed?: readonly string[];
 }
+
+/**
+ * The failed children of one side that end a job. The job starts the step of the first failed child again, because one stall
+ * tells nothing about the store.
+ */
+export const FAILED_CHILDREN = 2;
 
 /** The outcome of a job, a case or the gate. `no read` is not a pass. */
 export type PairOutcome = "pass" | "block" | "no read";
 
-/** The part of the runner that gives no read. */
-export type PairNoRead = "disk" | "driver" | "noise";
+/** The part of the runner that gives no read. The value `child` is failed children of the base, and `time` is a job that used its time. */
+export type PairNoRead = "disk" | "driver" | "noise" | "child" | "time";
 
 /** The state of one round: it counts, or a part of the runner removes it. */
 export type RoundState = "steady" | "disk" | "driver";
@@ -274,14 +282,24 @@ export function pairOf(job: PairJob, limits: PairLimit | null): PairRead {
   if (!(bound >= PAIR_BOUNDS.least && bound <= PAIR_BOUNDS.most)) throw new RangeError(`${job.file}: the rules hold for ${PAIR_BOUNDS.least} to ${PAIR_BOUNDS.most} writes in flight, not ${bound}`);
   // An abort needs no steady disk: no child of the records has one, also on a slow disk
   if (aborts > 0) return read("block", `${aborts} transactions of the head aborted, and the limit is 0`);
+  const failed = job.failed ?? [];
+  const failedHead = failed.filter((id) => id === HEAD_ARM).length;
+  const failedBase = failed.length - failedHead;
+  // The children of the base have the store that the change does not touch. When they fail too, the runner can be the cause
+  if (failedHead >= FAILED_CHILDREN && failedBase === 0) return read("block", `${failedHead} children of the head stopped with an error or took longer than their cap, and no child of the base did`);
+  if (failedHead >= FAILED_CHILDREN) return read("no read", `no read: the children of this runner. ${failedHead} children of the head and ${failedBase} of the base stopped with an error or took longer than their cap`, "child");
+  if (head.length < plan.need && job.rounds.length < plan.first) {
+    const why = failedBase >= FAILED_CHILDREN ? "child" : "time";
+    return read("no read", `no read: the ${why === "child" ? "children" : "time"} of this runner. The job ended after ${job.rounds.length} rounds, ${head.length} of them count, and the job needs ${plan.need}. ${failedBase} children of the base stopped with an error or took longer than their cap`, why);
+  }
   if (head.length < plan.need) {
     const slow = states.filter((state) => state === "disk").length;
     const late = states.filter((state) => state === "driver").length;
     const why = slow >= late ? "disk" : "driver";
     return read("no read", `no read: the ${why} of this runner. ${head.length} of ${job.rounds.length} rounds count, and the job needs ${plan.need}. In ${slow} rounds a sync of the journal took more than ${DISK_LIMIT_MS} ms, and in ${late} rounds a driver was late`, why);
   }
-  const failed = head.filter((row) => row.failures > 0).length;
-  if (failed > 0 && base.every((row) => row.failures === 0)) return read("block", `a write failed in ${failed} children of the head and in no child of the base`);
+  const failing = head.filter((row) => row.failures > 0).length;
+  if (failing > 0 && base.every((row) => row.failures === 0)) return read("block", `a write failed in ${failing} children of the head and in no child of the base`);
   const poor = head.filter((row) => readingOf([row]).outcome !== "provisional pass").length;
   const poorBase = base.filter((row) => readingOf([row]).outcome !== "provisional pass").length;
   // A base that fails too is not a fault of the change. When it is the store of main, the nightly goes red, because it has no read

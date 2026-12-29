@@ -118,6 +118,12 @@ describe("pairOf on the 12 real jobs with one store in both arms", () => {
     // The ratio of 1.47 is within this limit, and a head that is 1.5 times slower also gives such a job
     expect(pairOf(noisy, { limit: 1.48, finds: 1.5 })).toMatchObject({ outcome: "no read", noRead: "noise" });
   });
+
+  it("blocks two failed children of the head only when no child of the base failed", () => {
+    expect(pairOf({ ...realJob(), failed: [HEAD_ARM] }, LIMIT).outcome).toBe("pass");
+    expect(pairOf({ ...realJob(), failed: [HEAD_ARM, HEAD_ARM] }, LIMIT)).toMatchObject({ outcome: "block", note: expect.stringContaining("2 children of the head stopped") });
+    expect(pairOf({ ...realJob(), failed: [HEAD_ARM, BASE_ARM, HEAD_ARM] }, LIMIT)).toMatchObject({ outcome: "no read", noRead: "child" });
+  });
 });
 
 describe("pairOf at the other bounds", () => {

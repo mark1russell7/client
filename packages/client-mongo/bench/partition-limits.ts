@@ -104,8 +104,8 @@ export function loadPartitionJobs(folders: readonly string[]): PartitionRecords 
     const before = jobs.length + old.length;
     for (const name of names.filter((entry) => entry.endsWith(".json"))) {
       const file = join(folder, name);
-      const value = JSON.parse(readFileSync(file, "utf8")) as { form?: string; case: string; at: string; source: PairSource; env: { cpu: string }; rounds: PairRound[] };
-      if (value.form === PARTITION_FORM) jobs.push({ file, case: value.case, cpu: value.env.cpu.trim() || "unknown", at: value.at, source: value.source, rounds: value.rounds });
+      const value = JSON.parse(readFileSync(file, "utf8")) as { form?: string; case: string; at: string; source: PairSource; env: { cpu: string }; rounds: PairRound[]; failed?: string[] };
+      if (value.form === PARTITION_FORM) jobs.push({ file, case: value.case, cpu: value.env.cpu.trim() || "unknown", at: value.at, source: value.source, rounds: value.rounds, failed: value.failed ?? [] });
       else if (names.includes(`${name}.counts.jsonl`)) old.push(file);
     }
     if (jobs.length + old.length === before) throw new RangeError(`the folder ${folder} has no job of the gate row: a job is a JSON file of the form ${PARTITION_FORM}`);
@@ -144,8 +144,6 @@ export interface PartitionGateInput {
   readonly jobs: readonly PairJob[];
   /** The jobs at the other bounds, or null when the gate got no such jobs. */
   readonly bounds?: readonly PairJob[] | null;
-  /** With `true`, a job with the same source in both arms is right: a run on main compares main with itself. */
-  readonly sameSource?: boolean;
 }
 
 /** This function joins the reads of one case: a block blocks, one pass passes, and else there is no read. */
@@ -161,7 +159,7 @@ function joined(name: string, bound: number, reads: readonly PairRead[]): Partit
  * - A case with no job, a job with the wrong base and an absent file of limits are faults. A fault is red, because no runner makes it.
  * - A runner with no steady disk, with a late driver or with too much noise gives `no read`. This is a warning, and it is not red.
  */
-export function partitionGate({ limits, jobs, bounds = null, sameSource = false }: PartitionGateInput): PartitionGate {
+export function partitionGate({ limits, jobs, bounds = null }: PartitionGateInput): PartitionGate {
   const faults = limits === null ? [NO_LIMITS] : limitFaults(limits).map((fault) => `The file of the limits has a fault: ${fault}.`);
   const valid = faults.length === 0;
   const read = (own: readonly PairJob[]): PairRead[] => own.map((job) => pairOf(job, valid ? limits!.cases[job.case]! : null));
@@ -172,7 +170,7 @@ export function partitionGate({ limits, jobs, bounds = null, sameSource = false 
     ...(bounds === null ? [] : PARTITION_BOUNDS.map((bound) => joined(PARTITION_BOUND_CASE, bound, atBounds.filter((entry) => entry.case === PARTITION_BOUND_CASE && entry.bound === bound)))),
   ];
   for (const entry of cases) if (entry.reads.length === 0) faults.push(`The gate has no job of ${entry.case} at ${entry.bound} writes in flight.`);
-  if (!sameSource) for (const job of [...jobs, ...(bounds ?? [])]) if (job.source !== "base commit") faults.push(`${job.file} compares the store of this tree with itself, not with its base commit.`);
+  for (const job of [...jobs, ...(bounds ?? [])]) if (job.source !== "base commit") faults.push(`${job.file} compares the store of this tree with itself, not with its base commit.`);
   const warnings = [...reads, ...atBounds].filter((entry) => entry.outcome === "no read").map((entry) => `${entry.note}.`);
   const outcome: PairOutcome = cases.some((entry) => entry.outcome === "block") ? "block" : faults.length > 0 || cases.some((entry) => entry.outcome === "no read") ? "no read" : "pass";
   const total = reads.length + atBounds.length;

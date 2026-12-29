@@ -61,7 +61,6 @@ describe("partitionGate", () => {
     expect(gateOf({ bounds: boundsOf().slice(0, 1) })).toMatchObject({ exitCode: 2, faults: ["The gate has no job of 200-p2 at 16 writes in flight."] });
     const same = jobsOf({ job: { source: "same source" } });
     expect(gateOf({ jobs: same })).toMatchObject({ exitCode: 2, outcome: "no read" });
-    expect(gateOf({ jobs: same, sameSource: true })).toMatchObject({ exitCode: 0, outcome: "pass" });
   });
 
   it("blocks an abort at another bound", () => {

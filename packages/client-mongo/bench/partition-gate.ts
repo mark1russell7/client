@@ -1,8 +1,8 @@
 /**
- * The gate row of the partition store: `--jobs <folder> --out <file> [--bounds <folder>] [--rerun <file>] [--same-source]`.
+ * The gate row of the partition store: `--jobs <folder> --out <file> [--bounds <folder>] [--rerun <file>]`.
  * The folder of `--bounds` has the jobs at the other bounds of the writes in flight. With `--rerun`, this script writes the
  * cases with no read to that file, as `rerun=<JSON list>`, so the workflow starts one more job for each of these cases on
- * another runner. With `--same-source`, a job that compares a store with itself is right.
+ * another runner.
  * The exit code is 0 for a pass, 1 for a block and 2 for a fault of the gate. A runner with no read gives a warning and 0.
  */
 
@@ -11,7 +11,7 @@ import { parseArgs } from "node:util";
 import { loadPartitionJobs, partitionGate, readLimits } from "./partition-limits.js";
 
 const { values } = parseArgs({
-  options: { jobs: { type: "string" }, out: { type: "string" }, limits: { type: "string" }, bounds: { type: "string" }, rerun: { type: "string" }, "same-source": { type: "boolean", default: false } },
+  options: { jobs: { type: "string" }, out: { type: "string" }, limits: { type: "string" }, bounds: { type: "string" }, rerun: { type: "string" } },
 });
 if (values.jobs === undefined || values.out === undefined) throw new RangeError("this gate needs --jobs and --out");
 
@@ -20,7 +20,7 @@ const limits = readLimits(values.limits);
 const read = (jobs: string): ReturnType<typeof partitionGate> => {
   try {
     const bounds = values.bounds === undefined ? null : loadPartitionJobs([values.bounds]).jobs;
-    return partitionGate({ limits, jobs: loadPartitionJobs([jobs]).jobs, bounds, sameSource: values["same-source"] });
+    return partitionGate({ limits, jobs: loadPartitionJobs([jobs]).jobs, bounds });
   } catch (error) {
     const fault = error instanceof Error ? error.message : String(error);
     return { outcome: "no read", exitCode: 2, cases: [], faults: [fault], warnings: [], rerun: [], text: `The partition gate row has a fault: ${fault}` };
