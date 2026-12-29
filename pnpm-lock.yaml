@@ -209,13 +209,13 @@ importers:
         version: 1.1.0
       '@mark1russell7/api-report':
         specifier: ^0.7.3
-        version: 0.7.4(a3e53a0ee83305ee58ab5c47f600373b)
+        version: 0.7.3(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(@procedures/client@0.77.0(a800f653def7fb5f987527f2d13adb7d))(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@mark1russell7/boundaries':
         specifier: ^0.4.0
         version: 0.4.3(@swc/core@1.16.32)(dependency-cruiser@18.9.1)
       '@mark1russell7/conventions':
         specifier: ^0.74.9
-        version: 0.74.15(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(@procedures/client@0.77.0(a800f653def7fb5f987527f2d13adb7d))(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
+        version: 0.74.15(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(@procedures/client@0.77.0(a800f653def7fb5f987527f2d13adb7d))(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.9
@@ -1173,7 +1173,7 @@ importers:
     devDependencies:
       '@mark1russell7/api-report':
         specifier: ^0.7.3
-        version: 0.7.4(a3e53a0ee83305ee58ab5c47f600373b)
+        version: 0.7.3(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(@procedures/client@0.77.0(a800f653def7fb5f987527f2d13adb7d))(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.9
@@ -9202,8 +9202,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@mark1russell7/api-report@0.7.4':
-    resolution: {integrity: sha512-u/2sojkv8/3nOxE6YUQSy5eh7WgjceIex5zNAHdfbONwcg3sF/SkNyj5TKg1jv7wxxSS+vJySN+RoAWPzBoGYQ==}
+  '@mark1russell7/api-report@0.7.3':
+    resolution: {integrity: sha512-6JyRHb6TIbVqmOMpDNZw5YHzM49AH/zCYC99tmVtjJzNgWQQWPV7/ubU4+v6YgSyj85AilosX7RXG8vciy7Oqw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -9293,22 +9293,6 @@ packages:
       '@procedures/client': ^0.77.0
       zod: ^4.0.0
     peerDependenciesMeta:
-      '@procedures/client':
-        optional: true
-      zod:
-        optional: true
-
-  '@mark1russell7/conventions@0.74.19':
-    resolution: {integrity: sha512-CKcFypSqki/ydm4l7d/3sVgOzVchEhc1dI4BEi1850/QDiOJZlkBkfV3DuSlE24ar6zBkJR3pfwbxoudZB73IA==}
-    engines: {node: '>=22'}
-    hasBin: true
-    peerDependencies:
-      '@opentelemetry/api': ^1.10.0
-      '@procedures/client': ^0.77.0
-      zod: ^4.0.0
-    peerDependenciesMeta:
-      '@opentelemetry/api':
-        optional: true
       '@procedures/client':
         optional: true
       zod:
@@ -13815,17 +13799,13 @@ snapshots:
     dependencies:
       '@mark1russell7/conventions': 0.70.1
 
-  '@mark1russell7/api-report@0.7.4(a3e53a0ee83305ee58ab5c47f600373b)':
+  '@mark1russell7/api-report@0.7.3(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(@procedures/client@0.77.0(a800f653def7fb5f987527f2d13adb7d))(page-lifecycle-tracker@0.1.5)(zod@4.6.7)':
     dependencies:
-      '@mark1russell7/collections': 0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
-      '@mark1russell7/conventions': 0.74.19(a3e53a0ee83305ee58ab5c47f600373b)
+      '@mark1russell7/conventions': 0.74.15(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(@procedures/client@0.77.0(a800f653def7fb5f987527f2d13adb7d))(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@mark1russell7/text': 0.0.40
     transitivePeerDependencies:
       - '@grafana/faro-web-sdk'
-      - '@grpc/grpc-js'
       - '@mark1russell7/lag'
-      - '@mark1russell7/otel-ts'
-      - '@opentelemetry/api'
       - '@opentelemetry/auto-instrumentations-web'
       - '@opentelemetry/context-async-hooks'
       - '@opentelemetry/context-zone'
@@ -13846,13 +13826,8 @@ snapshots:
       - '@opentelemetry/sdk-trace'
       - '@opentelemetry/semantic-conventions'
       - '@procedures/client'
-      - amqplib
       - async-browser-context
-      - ioredis
-      - mongodb
       - page-lifecycle-tracker
-      - pg
-      - ws
       - zod
 
   '@mark1russell7/backup@0.1.0(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(pg@8.23.1)(playwright-core@1.66.1)(ws@8.23.4)(zod@4.6.7)':
@@ -14112,7 +14087,7 @@ snapshots:
       acorn: 8.19.2
       yaml: 2.9.1
 
-  '@mark1russell7/conventions@0.74.15(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(@procedures/client@0.77.0(a800f653def7fb5f987527f2d13adb7d))(page-lifecycle-tracker@0.1.5)(zod@4.6.7)':
+  '@mark1russell7/conventions@0.74.15(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(@procedures/client@0.77.0(a800f653def7fb5f987527f2d13adb7d))(page-lifecycle-tracker@0.1.5)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/code-shape': 0.0.4
       '@mark1russell7/collections': 0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
@@ -14150,54 +14125,6 @@ snapshots:
       - '@opentelemetry/semantic-conventions'
       - async-browser-context
       - page-lifecycle-tracker
-
-  '@mark1russell7/conventions@0.74.19(a3e53a0ee83305ee58ab5c47f600373b)':
-    dependencies:
-      '@mark1russell7/code-shape': 0.0.4
-      '@mark1russell7/collections': 0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
-      '@mark1russell7/files': 0.0.13
-      '@mark1russell7/optional': 1.10.1
-      '@mark1russell7/rigor-generators': 0.2.13
-      '@mark1russell7/service': 0.13.9(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5))(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(pg@8.23.1)(ws@8.23.4)(zod@4.6.7)
-      '@mark1russell7/text': 0.0.40
-      acorn: 8.19.2
-      semver: 7.8.6
-      yaml: 2.9.1
-    optionalDependencies:
-      '@opentelemetry/api': 1.10.0
-      '@procedures/client': 0.77.0(a800f653def7fb5f987527f2d13adb7d)
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@grafana/faro-web-sdk'
-      - '@grpc/grpc-js'
-      - '@mark1russell7/lag'
-      - '@mark1russell7/otel-ts'
-      - '@opentelemetry/auto-instrumentations-web'
-      - '@opentelemetry/context-async-hooks'
-      - '@opentelemetry/context-zone'
-      - '@opentelemetry/core'
-      - '@opentelemetry/exporter-logs-otlp-http'
-      - '@opentelemetry/exporter-logs-otlp-proto'
-      - '@opentelemetry/exporter-metrics-otlp-http'
-      - '@opentelemetry/exporter-metrics-otlp-proto'
-      - '@opentelemetry/exporter-trace-otlp-http'
-      - '@opentelemetry/exporter-trace-otlp-proto'
-      - '@opentelemetry/instrumentation'
-      - '@opentelemetry/instrumentation-long-task'
-      - '@opentelemetry/instrumentation-runtime-node'
-      - '@opentelemetry/resources'
-      - '@opentelemetry/sdk-logs'
-      - '@opentelemetry/sdk-metrics'
-      - '@opentelemetry/sdk-node'
-      - '@opentelemetry/sdk-trace'
-      - '@opentelemetry/semantic-conventions'
-      - amqplib
-      - async-browser-context
-      - ioredis
-      - mongodb
-      - page-lifecycle-tracker
-      - pg
-      - ws
 
   '@mark1russell7/cue@2.1.9':
     dependencies:
