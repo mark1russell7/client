@@ -207,6 +207,20 @@ describe("the runner operations", () => {
     const answer = (await call("list", { workspace: "team" })) as unknown as { workflows: { id: string }[]; skipped: { id: string; why: string }[] };
     expect(answer.workflows.map(({ id }) => id)).toEqual(["nightly"]);
     expect(answer.skipped).toEqual([{ id: "old", why: expect.stringContaining("updated") }]);
+    const old = { workspace: "team", workflow: "old" };
+    for (const id of ["read", "run"]) expect(await call(id, old)).toMatchObject({ ok: false, code: "invalid", why: expect.stringContaining("updated") });
+    // A save repairs the record
+    expect(await call("save", { ...old, doc: DOC })).toMatchObject({ ok: true, created: false, workflow: { mode: "general" } });
+    expect(await call("list", { workspace: "team" })).toMatchObject({ workflows: [{ id: "nightly" }, { id: "old" }], skipped: [] });
+  });
+
+  it("does not lose the good workflows of a store with an empty record", async () => {
+    const saved = memoryStores();
+    const store: typeof saved = (workspace) => ({ ...saved(workspace), save: (workflow) => saved(workspace).save(workflow), remove: (id) => saved(workspace).remove(id), list: async () => [null as never, { id: 7 } as never, ...(await saved(workspace).list())] });
+    const { call } = hostOf({ store });
+    await call("save", { ...at, doc: DOC });
+    expect(await call("list", { workspace: "team" })).toMatchObject({ workflows: [{ id: "nightly" }], skipped: [{ id: "" }, { id: "" }] });
+    expect(runOf(await call("run", { ...at, wait: true })).status).toBe("succeeded");
   });
 
   it("hides a run of a different workspace", async () => {
@@ -292,11 +306,54 @@ describe("the runner operations", () => {
     expect(runOf(await call("readRun", { workspace: "team", run })).status).toBe("running");
   });
 
-  it("gives an error for a run that ended with no record", async () => {
-    const runner = { ...testRunner(), start: async () => ({ run: "x", status: "succeeded", why: "" }) };
+  it("gives the reason of the runner for a start that it refused before the first record", async () => {
+    const runner = { ...testRunner(), start: async () => ({ run: "x", status: "refused", why: "No grant." }) };
     const { call } = hostOf({}, runner);
     await call("save", { ...at, doc: DOC });
-    await expect(call("run", at)).rejects.toThrow(/has no record/);
+    const answer = await call("run", at);
+    expect(answer).toMatchObject({ ok: true, started: true, run: { status: "refused", why: "No grant." } });
+    expect(runOf(answer)).not.toHaveProperty("started");
+  });
+
+  it("ends a wait for a run with no record at the time limit and at the abort of the caller", async () => {
+    const caller = new AbortController();
+    let starts = 0;
+    const runner = {
+      ...testRunner(),
+      start: () => {
+        // The caller of the second run goes away after the start
+        if (++starts === 2) caller.abort();
+        return new Promise<never>(() => undefined);
+      },
+    };
+    const { call } = hostOf({}, runner);
+    await call("save", { ...at, doc: DOC });
+    expect(await call("run", { ...at, wait: true, waitMs: 1 })).toMatchObject({ ok: true, run: { status: "starting", workflow: "nightly" } });
+    expect(await call("run", { ...at, wait: true }, { principal: { id: "writer", via: "test" }, signal: caller.signal })).toMatchObject({ run: { status: "starting" } });
+  });
+
+  it("starts a run one time when the first read of the record is slow", async () => {
+    const runner = testRunner();
+    const slow = Promise.withResolvers<void>();
+    let reads = 0;
+    // The first read sees no record, and it answers only after the second call is in work
+    const records = {
+      read: async (run: string) => {
+        const entries = await runner.records.read(run);
+        reads += 1;
+        if (reads === 1) await slow.promise;
+        return entries;
+      },
+    };
+    const { call } = hostOf({ records }, runner);
+    await call("save", { ...at, doc: DOC });
+    const calls = [call("run", { ...at, key: "k", wait: true }), call("run", { ...at, key: "k", wait: true })];
+    await expect.poll(() => reads).toBeGreaterThan(0);
+    slow.resolve();
+    const answers = (await Promise.all(calls)) as unknown as { started: boolean; run: RunView }[];
+    expect(answers.map(({ started }) => started).sort()).toEqual([false, true]);
+    expect(answers.map(({ run }) => run.status)).toEqual(["succeeded", "succeeded"]);
+    expect(runner.starts()).toBe(1);
   });
 
   it("reads a run that started with no saved workflow", async () => {

@@ -123,7 +123,7 @@ const registry = createRegistry(workflowModule, host);
 
 - **Refusal:** a caller with no right gets `{ ok: false, code: "forbidden", why }`. This is an answer, not an error. The other codes are `not-found`, `invalid` and `conflict`.
 - **Concurrent saves:** a save with the field `updated` of a read is safe. The answer is `conflict` when a different save came after that read. Two saves at the same instant can both pass, because the store has no atomic compare.
-- **Bad records:** `workflows.list` gives the good workflows, and `skipped` names each record of the store that does not fit.
+- **Bad records:** `workflows.list` gives the good workflows, and `skipped` names each record of the store that does not fit. To read or run such a record gives the refusal `invalid`.
 - **Trigger:** the runner gets a trigger of the kind `call` with the workspace as its caller. The field `data.caller` has the id of the principal. The grant port of the runner decides about the workspace.
 - **Lost connection:** a run belongs to the runner, not to the connection of its caller. The run goes on, and each caller with the read right reads its state.
 - **Second call:** the same workflow with the same `key` gives the same run. This is true while the saved document does not change. An edit of the document between two calls gives a new run. The field `started` is `false` when the call gives an old run, and that run keeps its first inputs.

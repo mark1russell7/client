@@ -92,6 +92,7 @@ export interface WorkflowServiceOptions<Entry extends HostRunEntry = HostRunEntr
 interface PlatformGlobals {
   setTimeout(run: () => void, ms: number): unknown;
   readonly crypto: { randomUUID(): string };
+  readonly performance: { now(): number };
 }
 const PLATFORM = globalThis as unknown as PlatformGlobals;
 
@@ -100,6 +101,29 @@ const NO_CATALOG: Catalog = { entries: [], problems: [] };
 const refused = (code: HostRefusal["code"], why: string): HostRefusal => ({ ok: false, code, why });
 const noWorkflow = (id: string, workspace: string): HostRefusal => refused("not-found", `The workspace ${workspace} has no workflow ${id}.`);
 const report = (answer: { readonly ok: boolean }): CallReport => ({ outcome: answer.ok ? "ok" : "refused" });
+/** A run that this host has in work. */
+interface Work {
+  /** True when no record of the run was there, so this work starts the run. */
+  readonly free: Promise<boolean>;
+  /** The run to its end, or nothing when a record was there. */
+  readonly run: Promise<HostRunResult | undefined>;
+}
+
+/** A record of the store, after the test of its form. */
+interface StoredRecord {
+  readonly id: string;
+  readonly saved?: SavedWorkflow;
+  readonly why: string;
+}
+
+/** This function tests a record of the store. The id is empty when the record has none. */
+function storedRecordOf(record: unknown): StoredRecord {
+  const facts = WorkflowFactsSchema.safeParse(record);
+  if (facts.success) return { id: facts.data.id, saved: { ...facts.data, doc: (record as SavedWorkflow).doc }, why: "" };
+  const { id } = (record ?? {}) as { readonly id?: unknown };
+  return { id: typeof id === "string" ? id : "", why: facts.error.issues.map(({ path, message }) => [...path, message].join(": ")).join(", ") };
+}
+
 const factsOf = ({ id, name, mode, workspace, updated }: SavedWorkflow): WorkflowFacts => ({ id, name, mode, workspace, updated });
 const isoOf = (time: number): string => new Date(time).toISOString();
 
@@ -132,7 +156,7 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
   const { runner, records, endOf, now = Date.now } = options;
   const source = options.catalog ?? catalogOfCall;
   /** The runs that this host has in work, by id. */
-  const live = new Map<string, Promise<HostRunResult>>();
+  const live = new Map<string, Work>();
 
   /** This function asks the host for the right of the call, and then does the call. A refusal does not start it. */
   async function guarded<T>(operation: HostOperationId, workspace: string, ctx: ProcedureContext | undefined, run: () => Promise<T>): Promise<T | HostRefusal> {
@@ -140,7 +164,16 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
     return right.ok ? run() : refused("forbidden", right.why);
   }
 
-  const find = async (workspace: string, id: string): Promise<SavedWorkflow | undefined> => (await options.store(workspace).list()).find((saved) => saved.id === id);
+  /** This function reads the store of a workspace. A record that does not fit is a part of the answer, and stops nothing. */
+  const recordsOf = async (workspace: string): Promise<StoredRecord[]> => ((await options.store(workspace).list()) as readonly unknown[]).map(storedRecordOf);
+  const find = async (workspace: string, id: string): Promise<StoredRecord | undefined> => (await recordsOf(workspace)).find((record) => record.id === id);
+
+  /** This function gives a saved workflow, or the refusal for no workflow and for a record that does not fit. */
+  async function open({ workspace, workflow }: WorkflowInput): Promise<{ readonly ok: true; readonly workflow: SavedWorkflow } | HostRefusal> {
+    const record = await find(workspace, workflow);
+    if (record === undefined) return noWorkflow(workflow, workspace);
+    return record.saved === undefined ? refused("invalid", `The record of the workflow ${workflow} is not a saved workflow: ${record.why}.`) : { ok: true, workflow: record.saved };
+  }
 
   /** This function gives the state of a run from its record, or nothing when the workspace has no such run. */
   function viewOf(run: string, workspace: string, entries: readonly Entry[]): RunView | undefined {
@@ -158,23 +191,31 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
     };
   }
 
+  /** This function gives the state of a run from the record store. */
+  const stateOf = async (run: string, workspace: string): Promise<RunView | undefined> => viewOf(run, workspace, await records.read(run));
+
   /**
    * This function starts a run and keeps it to its end. The run does not get the signal of the call, so a lost caller
    * does not stop it. No caller waits for a run in the background, so its span and its failure record tell its fate.
+   *
+   * The work is in `live` before the first read of the record, so two calls with one key cannot both start the run. A run
+   * that already has a record does not start again: to continue a run that stopped with its host is work of the host.
    */
-  function launch(id: string, request: HostStartRequest): Promise<HostRunResult> {
-    const run = observedRun(() => runner.start(request));
-    live.set(id, run);
+  function launch(id: string, request: HostStartRequest): Work {
+    const free = stateOf(id, request.owner).then((known) => known === undefined);
+    const run = free.then((yes) => (yes ? observedRun(() => runner.start(request)) : undefined));
+    const work: Work = { free, run };
+    live.set(id, work);
     const forget = (): void => void live.delete(id);
     run.then(forget, forget);
-    return run;
+    return work;
   }
 
   async function startRun(input: WorkflowRunInput, ctx: ProcedureContext | undefined): Promise<WorkflowRunOutput> {
     const { workspace } = input;
-    const saved = await find(workspace, input.workflow);
-    if (saved === undefined) return noWorkflow(input.workflow, workspace);
-    const { id: workflow, doc } = saved;
+    const opened = await open(input);
+    if (!opened.ok) return opened;
+    const { id: workflow, doc } = opened.workflow;
     const key = input.key ?? PLATFORM.crypto.randomUUID();
     const request: HostStartRequest = {
       doc,
@@ -191,28 +232,25 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
       ...(input.inputs === undefined ? {} : { inputs: input.inputs }),
     };
     const id = runner.runIdOf(request);
-    const state = async (): Promise<RunView | undefined> => viewOf(id, workspace, await records.read(id));
-    const known = await state();
-    // A key that already has a run gives that run. To continue a run that stopped with its host is work of the host
     const working = live.get(id);
-    const started = working === undefined && known === undefined;
-    const run = started ? launch(id, request) : working;
-    const over = run?.then(() => "over" as const);
-    // An error of the runner during the wait is the error of this call. After the answer, only the failure record tells it
-    over?.catch(() => undefined);
+    const work = working ?? launch(id, request);
+    const free = await work.free;
+    const started = free && working === undefined;
     const left = abortOf(ctx?.signal).then(() => "left" as const);
-    let ended = false;
+    const from = PLATFORM.performance.now();
+    const remaining = (): number => (input.waitMs ?? Infinity) - (PLATFORM.performance.now() - from);
+    let result: HostRunResult | undefined;
     let gone = false;
-    let waited = 0;
     // A run of a different process has no promise here, so the wait reads the record until it has its end
     for (let ms = FIRST_PAUSE_MS; ; ms = Math.min(2 * ms, LONGEST_PAUSE_MS)) {
-      const view = await state();
-      if (view !== undefined && (input.wait !== true || view.ended !== undefined || ended || gone)) return { ok: true, run: view, started };
-      if (ended) throw Object.assign(new Error(`The run ${id} has no record.`), { code: "RUN_NOT_RECORDED" });
-      const next: "over" | "left" | void = await Promise.race<"over" | "left" | void>([pause(ms), ...(over === undefined ? [] : [over]), ...(gone ? [] : [left])]);
-      ended = next === "over";
-      waited += ms;
-      gone ||= next === "left" || waited >= (input.waitMs ?? Infinity);
+      const view = await stateOf(id, workspace);
+      if (view !== undefined && (input.wait !== true || view.ended !== undefined)) return { ok: true, run: view, started };
+      // A runner can refuse or queue a start before the first record. Then the answer has the facts that are known
+      if (result !== undefined || gone || remaining() <= 0)
+        return { ok: true, run: view ?? { run: id, workspace, workflow, ...(result === undefined ? { status: "starting" } : { status: result.status, why: result.why }) }, started };
+      const next = await Promise.race<HostRunResult | "left" | void>([pause(Math.min(ms, remaining())), left, ...(free ? [work.run as Promise<HostRunResult>] : [])]);
+      gone = next === "left";
+      result = typeof next === "object" ? next : undefined;
     }
   }
 
@@ -239,10 +277,9 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
             const workflows: WorkflowFacts[] = [];
             const skipped: SkippedWorkflow[] = [];
             // One bad record does not hide the good ones: the answer names it
-            for (const saved of await options.store(workspace).list()) {
-              const facts = WorkflowFactsSchema.safeParse(factsOf(saved));
-              if (facts.success) workflows.push(facts.data);
-              else skipped.push({ id: String(saved.id), why: facts.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`).join(". ") });
+            for (const { id, saved, why } of await recordsOf(workspace)) {
+              if (saved === undefined) skipped.push({ id, why });
+              else workflows.push(factsOf(saved));
             }
             return { ok: true, workflows: workflows.sort((a, b) => (a.id < b.id ? -1 : 1)), skipped };
           }),
@@ -261,8 +298,7 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
         "workflows.read",
         () =>
           guarded("read", input.workspace, ctx, async (): Promise<WorkflowReadOutput> => {
-            const saved = await find(input.workspace, input.workflow);
-            return saved === undefined ? noWorkflow(input.workflow, input.workspace) : { ok: true, workflow: { ...factsOf(saved), doc: saved.doc } };
+            return open(input);
           }),
         report,
       ),
@@ -286,7 +322,8 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
             if (form !== undefined || !placed.ok) return refused("invalid", form?.message ?? `The workspace ${input.workspace} is not a name.`);
             const catalog = typeof source === "function" ? await source(ctx) : source;
             const issues = checkWorkflow(placed.doc, { ...options.check, procedures: proceduresOfCatalog(catalog) });
-            const before = await find(input.workspace, input.workflow);
+            const replaced = await find(input.workspace, input.workflow);
+            const before = replaced?.saved;
             if (input.updated !== undefined && input.updated !== before?.updated)
               return refused("conflict", `The workflow ${input.workflow} has ${before === undefined ? "no saved document" : `a save of ${before.updated}`}, and your read is of ${input.updated}. Read it again.`);
             const workflow: SavedWorkflow = {
@@ -298,7 +335,7 @@ export function createWorkflowHostProcedures<Entry extends HostRunEntry>(options
               doc: placed.doc,
             };
             await options.store(input.workspace).save(workflow);
-            return { ok: true, workflow: factsOf(workflow), created: before === undefined, issues };
+            return { ok: true, workflow: factsOf(workflow), created: replaced === undefined, issues };
           }),
         report,
       ),

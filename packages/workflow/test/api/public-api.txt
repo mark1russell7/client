@@ -197,7 +197,7 @@ export interface RunView {
     readonly workflow?: string;
     readonly status: string;
     readonly why?: string;
-    readonly started: string;
+    readonly started?: string;
     readonly ended?: string;
     readonly outputs?: Readonly<Record<string, unknown>>;
 }

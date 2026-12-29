@@ -2,7 +2,7 @@
 "@procedures/workflow": patch
 ---
 
-An agent can now save and run a workflow with the same operations that a person has in the builder.
+A host can now give an agent the operations of a workflow builder: list, read, save, remove, run and read a run. The host gives its ports to `createWorkflowHostModule`. No server of this release has these procedures by default.
 
 - `createWorkflowHostModule` gives the procedures `workflows.list`, `read`, `save`, `remove`, `run` and `readRun`. The host gives its store, its runner, its run records and its access decision.
 - A caller with no right gets an answer with the reason, not an error.

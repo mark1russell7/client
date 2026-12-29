@@ -159,18 +159,19 @@ export interface RunView {
   readonly workspace: string;
   /** The id of the saved workflow, when the record has it. */
   readonly workflow?: string;
-  /** `running`, or the status that the runner gave at the end. */
+  /** `starting` before the first record, `running`, or the status that the runner gave at the end. */
   readonly status: string;
   /** The reason of the status, after the end. */
   readonly why?: string;
-  /** The time of the start, as ISO 8601 text. */
-  readonly started: string;
+  /** The time of the start, as ISO 8601 text. A run with no record yet has none. */
+  readonly started?: string;
   readonly ended?: string;
   readonly outputs?: Readonly<Record<string, unknown>>;
 }
 
 /** A record of the store that is not a saved workflow. */
 export interface SkippedWorkflow {
+  /** The id of the record, or an empty text when it has none. */
   readonly id: string;
   /** The field that does not fit, and the reason. */
   readonly why: string;
@@ -213,9 +214,9 @@ const runView = z.object({
   run: z.string().describe("The id of the run. Give it to workflows.readRun"),
   workspace: z.string(),
   workflow: z.string().optional().describe("The id of the saved workflow"),
-  status: z.string().describe("running, or the status at the end, for example succeeded, failed or refused"),
+  status: z.string().describe("starting before the first record, running, or the status at the end, for example succeeded, failed or refused"),
   why: z.string().optional().describe("The reason of the status, after the end"),
-  started: z.string().describe("The time of the start, as ISO 8601 text"),
+  started: z.string().optional().describe("The time of the start, as ISO 8601 text. A run with no record yet has none"),
   ended: z.string().optional().describe("The time of the end, as ISO 8601 text"),
   outputs: z.record(z.string(), z.unknown()).optional().describe("The outputs of the workflow, after the end"),
 });
