@@ -9,7 +9,7 @@ import { readSlowLimits, slowLimits, slowReads, slowVerdict, type SlowReport } f
 
 const STAMP = { commit: "0123456789abcdef", date: "2026-12-28" };
 
-const ratios = (one: number | null, some: number | null, many: number | null) => [{ case: "slow-1", ratio: one }, { case: "slow-32", ratio: some }, { case: "slow-100", ratio: many }];
+const ratios = (one: number | null, some: number | null, many: number | null) => [{ case: "slow-1", ratio: one }, { case: "slow-32", ratio: some }, { case: "slow-100", ratio: many }, { case: "new-32", ratio: some }, { case: "new-100", ratio: many }];
 
 /** One run with two jobs. The tree with no slow places waits for whole slow passes. */
 const report = (run: string, after: number, before = 20): SlowReport => ({
@@ -26,9 +26,9 @@ const FIVE = [1.1, 1.2, 1.15, 1.05, 1.1].map((after, index) => report(`run-${ind
 
 describe("the limits of the slow partition bench", () => {
   it("reads the worst job of a run, and gives no read when a job has no ratio", () => {
-    expect(slowReads(FIVE[1]!, "after").map((read) => [read.case, read.value])).toEqual([["slow-1", 1.2], ["slow-32", 1.2], ["slow-100", 1.2]]);
+    expect(slowReads(FIVE[1]!, "after").map((read) => [read.case, read.value])).toEqual([["slow-1", 1.2], ["slow-32", 1.2], ["slow-100", 1.2], ["new-32", 1.2], ["new-100", 1.2]]);
     const lost: SlowReport = { run: "lost", overQuiet: [...FIVE[0]!.overQuiet, { job: "3", arm: "after", ratios: ratios(1, null, 1) }] };
-    expect(slowReads(lost, "after").map((read) => read.case)).toEqual(["slow-1", "slow-100"]);
+    expect(slowReads(lost, "after").map((read) => read.case)).toEqual(["slow-1", "slow-100", "new-100"]);
   });
 
   it("makes no limit from fewer than five runs, and counts two reports of one run as a fault", () => {
@@ -44,7 +44,7 @@ describe("the limits of the slow partition bench", () => {
     const limits = slowLimits(FIVE, STAMP);
     expect(slowVerdict(limits, report("next", 1.12))).toMatchObject({ exitCode: 0, missing: [] });
     expect(slowVerdict(limits, report("fault", 20)).exitCode).toBe(1);
-    expect(slowVerdict(limits, { run: "empty", overQuiet: [] })).toEqual({ exitCode: 2, reads: [], missing: ["slow-1", "slow-32", "slow-100"] });
+    expect(slowVerdict(limits, { run: "empty", overQuiet: [] })).toEqual({ exitCode: 2, reads: [], missing: ["slow-1", "slow-32", "slow-100", "new-32", "new-100"] });
   });
 
   it("reads the frozen file again, gives nothing with no file, and refuses a limit that its runs do not give", () => {

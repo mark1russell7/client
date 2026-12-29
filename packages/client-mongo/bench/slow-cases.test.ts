@@ -1,12 +1,19 @@
 /** The tests of the cases and the ratios of the slow partition bench. The times are data, so the tests do not depend on the computer. */
 
 import { describe, expect, it } from "vitest";
-import { parseSlowCase, PARTITIONS, PROBES, SLOW_CASES, SLOW_MS, slowRatios, slowStages } from "./slow-cases.js";
+import { NEW_CASES, parseSlowCase, parseTimedCase, PARTITIONS, PROBES, SLOW_CASES, SLOW_MS, slowRatios, slowStages, TIMED_CASES } from "./slow-cases.js";
 
 describe("the cases of the slow partition bench", () => {
   it("reads the slow partitions of each case, and leaves a normal partition for each change", () => {
     expect(SLOW_CASES.map(parseSlowCase)).toEqual([0, 1, 32, 100]);
     for (const id of SLOW_CASES) expect(parseSlowCase(id) + PROBES).toBeLessThanOrEqual(PARTITIONS);
+  });
+
+  it("reads the cases with partitions that become slow after the start", () => {
+    expect(NEW_CASES.map(parseTimedCase)).toEqual([{ slow: 32, isNew: true }, { slow: 100, isNew: true }]);
+    expect(SLOW_CASES.map((id) => parseTimedCase(id).isNew)).toEqual([false, false, false, false]);
+    expect(TIMED_CASES).toEqual([...SLOW_CASES, ...NEW_CASES]);
+    for (const id of ["new-", "new-1", "new-slow-32"]) expect(() => parseTimedCase(id)).toThrow(RangeError);
   });
 
   it("refuses a case that the bench does not have", () => {
@@ -24,7 +31,7 @@ describe("slowRatios", () => {
 
   it("gives the 95th percentile of each case over the case with no slow partition", () => {
     const ratios = slowRatios([row("slow-0", [100, 100]), row("slow-1", [100, 100]), row("slow-32", [300]), row("slow-32", [300]), row("slow-100", [500, 500])]);
-    expect(ratios).toEqual([{ case: "slow-1", ratio: 1 }, { case: "slow-32", ratio: 3 }, { case: "slow-100", ratio: 5 }]);
+    expect(ratios).toEqual([{ case: "slow-1", ratio: 1 }, { case: "slow-32", ratio: 3 }, { case: "slow-100", ratio: 5 }, { case: "new-32", ratio: null }, { case: "new-100", ratio: null }]);
   });
 
   it("counts a lost change with the cap, so it does not leave the figures", () => {
@@ -32,7 +39,7 @@ describe("slowRatios", () => {
   });
 
   it("gives no ratio for a case with no changes", () => {
-    expect(slowRatios([row("slow-0", [100])]).map(({ ratio }) => ratio)).toEqual([null, null, null]);
+    expect(slowRatios([row("slow-0", [100])]).map(({ ratio }) => ratio)).toEqual([null, null, null, null, null]);
     expect(slowRatios([row("slow-1", [100])])[0]).toEqual({ case: "slow-1", ratio: null });
   });
 });

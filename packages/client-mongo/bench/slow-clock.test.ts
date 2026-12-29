@@ -13,7 +13,7 @@ const NO_WAIT_MS = 120;
 
 describe("the time of a change in a normal partition, on a fake clock", () => {
   it.each(SLOW_CASES.map(parseSlowCase))("has no wait beside %i partitions with a known slow view", async (slow) => {
-    expect(await slowClock({ arm: "both", kind: "known", slow })).toMatchObject({ p50: NO_WAIT_MS, p95: NO_WAIT_MS, p99: NO_WAIT_MS, worst: NO_WAIT_MS });
+    expect(await slowClock({ arm: "limited", kind: "known", slow })).toMatchObject({ p50: NO_WAIT_MS, p95: NO_WAIT_MS, p99: NO_WAIT_MS, worst: NO_WAIT_MS });
   });
 
   it.each([32, 100])("waits for whole slow passes beside %i slow partitions with one queue, so the gate sees the fault", async (slow) => {
@@ -27,12 +27,17 @@ describe("the time of a change in a normal partition, on a fake clock", () => {
     [100, 3],
   ])("waits at most the rounds of short holds beside %i partitions with many short views", async (slow, rounds) => {
     const limit = NO_WAIT_MS + rounds * 2 * SLOW_RUN_MS;
-    expect((await slowClock({ arm: "both", kind: "many", slow })).worst).toBeLessThanOrEqual(limit);
+    expect((await slowClock({ arm: "limited", kind: "many", slow })).worst).toBeLessThanOrEqual(limit);
     expect((await slowClock({ arm: "slow-places", kind: "many", slow })).worst).toBeGreaterThan(limit);
   });
 
-  it("states what no form repairs: 100 views that become slow at the same time hold each place one time", async () => {
-    const { worst } = await slowClock({ arm: "both", kind: "new", slow: 100 });
-    expect(worst).toBe(NO_WAIT_MS + 3 * SLOW_MS);
+  // 100 passes on 32 places are 3 full rounds. With the limit of a run, a round is SLOW_RUN_MS and not the time of the slow view
+  it.each([
+    [32, 1],
+    [100, 3],
+  ])("waits at most the rounds of the limit of a run beside %i partitions that become slow", async (slow, rounds) => {
+    const limit = NO_WAIT_MS + rounds * SLOW_RUN_MS;
+    expect((await slowClock({ arm: "limited", kind: "new", slow })).worst).toBeLessThanOrEqual(limit);
+    expect((await slowClock({ arm: "both", kind: "new", slow })).worst).toBe(NO_WAIT_MS + rounds * SLOW_MS);
   });
 });

@@ -6,7 +6,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { candidateLimits, checkModelLimits, freezeLimits, modelLimitRead, type ModelLimitRead, type ModelLimitsFile, type ModelRead } from "@mark1russell7/rigor-bench";
-import { SLOW_CASES, type SlowRatio } from "./slow-cases.js";
+import { TIMED_CASES, type SlowRatio } from "./slow-cases.js";
 
 /** The measure of the file of limits. */
 export const SLOW_MEASURE = "the p95 of a change in a normal partition over the p95 with no slow partition, in the worst job of a run";
@@ -15,10 +15,10 @@ export const SLOW_MEASURE = "the p95 of a change in a normal partition over the 
 const EACH_MODEL = "each model";
 
 /** The cases of a limit: each case with a slow partition. */
-const LIMIT_CASES: readonly string[] = SLOW_CASES.filter((id) => id !== "slow-0");
+const LIMIT_CASES: readonly string[] = TIMED_CASES.filter((id) => id !== "slow-0");
 
 /** The cases in which the slow passes can hold all places. The tree with no slow places must break the limit there. */
-const HELD_CASES: readonly string[] = ["slow-32", "slow-100"];
+const HELD_CASES: readonly string[] = ["slow-32", "slow-100", "new-32", "new-100"];
 
 /** The part of a report of `slow-report.ts` that a limit reads. */
 export interface SlowReport {

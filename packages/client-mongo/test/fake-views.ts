@@ -1,12 +1,12 @@
 /**
  * A real `ViewMaterializer` on a fake database and a fake clock. Only its method `run` is a fake: it waits on that clock, and
- * then it gives the outcome of the test. So a test holds each pass for an exact time, with no server and no wait of the computer.
+ * then it gives the outcome of the test. At the time limit of its place, it stops as a run on a server does. So a test holds each pass for an exact time, with no server and no wait of the computer.
  */
 
 import { EventEmitter } from "node:events";
 import type { Db, Document } from "mongodb";
 import { fakeClock } from "@mark1russell7/service/testing";
-import { ViewMaterializer } from "../src/storage/materializer.js";
+import { RunStopped, ViewMaterializer } from "../src/storage/materializer.js";
 
 type FakeStream = EventEmitter & { close(): Promise<void> };
 
@@ -19,6 +19,8 @@ export interface FakeRun {
   readonly view: string;
   readonly start: number;
   end: number;
+  /** `true` when the time limit of the place stopped the run. */
+  stopped: boolean;
 }
 
 /** The parts of the fake. */
@@ -31,12 +33,14 @@ export interface FakeViewsOptions {
   readonly sources?: Readonly<Record<string, readonly string[]>>;
   /** The outcome of a run: `true` when the rows of the view changed. A throw is a failed run. The default is `false`. */
   outcome?(partition: string, view: string): boolean;
+  /** `true` when a stopped run wrote a part of its rows. The default is `false`. */
+  readonly partly?: boolean;
   /** The size of the pool. The default gives 32 places. */
   readonly poolSize?: number;
 }
 
 /** The materializer after its start. The runs of the start take no time, and `runs` does not have them. */
-export async function fakeViews({ views, runMs, sources = {}, outcome = () => false, poolSize = 100 }: FakeViewsOptions) {
+export async function fakeViews({ views, runMs, sources = {}, outcome = () => false, partly = false, poolSize = 100 }: FakeViewsOptions) {
   const clock = fakeClock();
   const streams = new Map<string, FakeStream>();
   const runs: FakeRun[] = [];
@@ -57,12 +61,16 @@ export async function fakeViews({ views, runMs, sources = {}, outcome = () => fa
   });
   const db = { databaseName: "fake", client: { options: { maxPoolSize: poolSize } }, collection, listCollections: () => ({ toArray: async () => [] }) } as unknown as Db;
   const materializer = new ViewMaterializer({ db: () => db, clock, logger: { log: (_level, message) => void logs.push(message) } });
-  materializer["run"] = async ({ _id: view }, partition) => {
+  materializer["run"] = async ({ _id: view }, partition, until = Number.POSITIVE_INFINITY) => {
     if (!started) return false;
-    const run: FakeRun = { partition, view, start: clock.now(), end: Number.NaN };
+    const run: FakeRun = { partition, view, start: clock.now(), end: Number.NaN, stopped: false };
     runs.push(run);
-    await new Promise<void>((resolve) => clock.after(runMs(partition, view), resolve));
+    const own = runMs(partition, view);
+    const left = until - run.start;
+    run.stopped = own > left;
+    await new Promise<void>((resolve) => clock.after(Math.min(own, left), resolve));
     run.end = clock.now();
+    if (run.stopped) throw Object.assign(new RunStopped("the fake run is over the limit of its place"), { wrote: partly });
     return outcome(partition, view);
   };
   await materializer.start();

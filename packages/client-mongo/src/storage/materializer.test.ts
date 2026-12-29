@@ -13,6 +13,7 @@ import { backoffBand, backoffDelay } from "@mark1russell7/service/backoff";
 import { CONFLICT_BACKOFF, ViewMaterializer, identityPartition, viewFilter, type MaterializedView, type ViewPartitionOf, type ViewStorageSource } from "./materializer.js";
 import { DEFAULT_STORED_FORM, type StoredForm } from "./document-storage.js";
 import { scopePipeline } from "./pipeline-scope.js";
+import { sleepStages } from "../../test/slow-stages.js";
 import { PASS_ARMS, type PassArm } from "../../test/pass-arms.js";
 
 const url = process.env["MONGO_TEST_URL"];
@@ -1104,6 +1105,8 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     readonly partitions: number;
     readonly views: number;
     readonly runMs: number;
+    /** `true` when the views become slow after the start, so the materializer does not know it before the changes. */
+    readonly isNew?: boolean;
     /** The form of the places. Without a form, the test uses the places of the package. */
     readonly arm?: PassArm;
   }
@@ -1112,7 +1115,7 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
    * This function gives the count of the slow runs that end before the pass of a normal partition ends. All slow partitions change
    * first. A pool of 6 gives 2 places, and 1 of them is a slow place. Each run sleeps, so the count has only a small part from the speed of the server.
    */
-  async function slowRunsBefore({ partitions, views: viewsOfEach, runMs, arm }: SlowSet): Promise<{ before: number; logs: string[] }> {
+  async function slowRunsBefore({ partitions, views: viewsOfEach, runMs, isNew = false, arm }: SlowSet): Promise<{ before: number; logs: string[] }> {
     const name = newDb().databaseName;
     const db = client!.db(name);
     const slow = Array.from({ length: partitions }, (_, index) => `slow${index}`);
@@ -1122,6 +1125,7 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     const own = new MongoClient(url!, { maxPoolSize: 6 });
     await own.connect();
     const logs: string[] = [];
+    let sleeps = !isNew;
     const views = new ViewMaterializer({
       db: () => own.db(name),
       debounce: ms(20),
@@ -1130,7 +1134,8 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
       scope: (pipeline, partition, view, match) => {
         const [filter, ...rest] = scopePipeline(pipeline, { match, collections: view.collections });
         const slept = { $function: { body: `function() { sleep(${runMs}); return 1; }`, args: [], lang: "js" } };
-        return partition === "normal" ? [filter!, ...rest] : [filter!, { $limit: 1 }, { $match: { $expr: { $eq: [slept, 1] } } }, ...rest];
+        if (partition === "normal" || !sleeps) return [filter!, ...rest];
+        return isNew ? [filter!, ...sleepStages(runMs), ...rest] : [filter!, { $limit: 1 }, { $match: { $expr: { $eq: [slept, 1] } } }, ...rest];
       },
     });
     let sent = Number.POSITIVE_INFINITY;
@@ -1139,6 +1144,7 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
       // The start runs each view, so the materializer knows the slow ones
       await views.start();
       if (arm) views["passes"] = PASS_ARMS[arm](2, realClock) as (typeof views)["passes"];
+      sleeps = true;
       sent = Date.now();
       await db.collection("items").insertMany(slow.map((partition) => ({ _part: partition, kind: "a", n: 10 })));
       // The passes of the slow partitions are in their queue before the change of the normal one
@@ -1161,6 +1167,8 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     { name: "5 partitions with one slow view", partitions: 5, views: 1, runMs: 1_200, most: 2, fault: "one-queue", faultLeast: 4, noted: 5 },
     // 4 passes of 6 short views on 2 places. A normal place comes back after 3 views, so 12 runs end before the normal pass, and all 24 with the fault
     { name: "4 partitions with 6 short views", partitions: 4, views: 6, runMs: 400, most: 17, fault: "slow-places", faultLeast: 20, noted: 0 },
+    // Each run on a normal place stops after 1 s, so the normal pass ends after about 2 s. With the fault, 2 full rounds of 2 runs end before it
+    { name: "5 partitions with one view that becomes slow", partitions: 5, views: 1, runMs: 3_000, isNew: true, most: 1, fault: "both", faultLeast: 3, noted: 5 },
   ])("ends the pass of a normal partition before most runs of $name, and the places with no such rule do not", { timeout: POOL_USE_TIMEOUT_MS }, async ({ most, fault, faultLeast, noted, name: _name, ...set }, context) => {
     if (!replicaSet) return context.skip?.("change streams need a replica set");
     const now = await slowRunsBefore(set);

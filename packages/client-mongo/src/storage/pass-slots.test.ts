@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeClock } from "@mark1russell7/service/testing";
-import { PassSlots, SLOW_RUN_MS, type NextView } from "./pass-slots.js";
+import { NORMAL_RUN_MS, PassSlots, SLOW_RUN_MS, type NextView } from "./pass-slots.js";
 
 /** A pass that the test ends, with a note of its start. */
 function held(started: string[], name: string): { pass: () => Promise<void>; end: () => void } {
@@ -75,6 +75,34 @@ describe("PassSlots", () => {
     expect(started).toEqual(["b", "a, normal"]);
     slow.end();
     await Promise.all(work);
+  });
+
+  it("keeps a slow view slow until a run of at most half the limit, so a view near the limit does not change each time", async () => {
+    const slots = new PassSlots(1);
+    const limitOf = (): Promise<number | undefined> => slots.run("a", (next) => next());
+    expect(await limitOf()).toBe(SLOW_RUN_MS);
+    slots.note("a", "v", SLOW_RUN_MS + 1);
+    expect(await limitOf()).toBeUndefined();
+    expect(slots.note("a", "v", NORMAL_RUN_MS + 1)).toBe(false);
+    expect(await limitOf()).toBeUndefined();
+    slots.note("a", "v", NORMAL_RUN_MS);
+    expect(await limitOf()).toBe(SLOW_RUN_MS);
+  });
+
+  it("moves a pass to a slow place at once when its partition becomes slow", async () => {
+    const slots = new PassSlots(1);
+    const kinds: string[] = [];
+    await slots.run(
+      "a",
+      async (next) => {
+        expect(await next()).toBe(SLOW_RUN_MS);
+        slots.note("a", "v", SLOW_RUN_MS + 1);
+        expect(await next()).toBeUndefined();
+        expect(await next()).toBeUndefined();
+      },
+      (kind) => void kinds.push(kind)
+    );
+    expect(kinds).toEqual(["normal", "slow"]);
   });
 
   it("moves a pass to a slow place before its next view, only when it held a normal place for more than the limit", async () => {

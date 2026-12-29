@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { benchEnv, freshRun } from "@mark1russell7/rigor-bench/fresh";
-import { SLOW_CASES } from "./slow-cases.js";
+import { TIMED_CASES } from "./slow-cases.js";
 
 const { values } = parseArgs({ options: { job: { type: "string" }, rounds: { type: "string" }, cap: { type: "string" }, out: { type: "string" } } });
 const job = Number(values.job);
@@ -23,7 +23,7 @@ const arm = (id: string): { id: string; command: string[] } => ({ id, command: [
 const run = await freshRun({
   base: arm("before"),
   candidates: [arm("after")],
-  cases: [...SLOW_CASES],
+  cases: [...TIMED_CASES],
   rounds,
   roundOffset: (job - 1) * rounds,
   job: String(job),

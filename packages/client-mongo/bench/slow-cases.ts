@@ -1,6 +1,7 @@
 /**
  * The cases of the slow partition bench. The case `slow-<n>` has `n` slow partitions
- * in `PARTITIONS` partitions on one source.
+ * in `PARTITIONS` partitions on one source, and the materializer knows them from the start. In the case `new-<n>`, the views of
+ * `n` partitions become slow after the start.
  */
 
 import { quantile } from "@mark1russell7/rigor-statistics";
@@ -20,7 +21,10 @@ export const PROBES = 40;
 /** The time between two changes in normal partitions. */
 export const PROBE_EVERY_MS = 500;
 
-/** All cases. */
+/** The partitions that become slow in the cases `new-<n>`: as many as the places of the passes, and more. */
+const NEW_COUNTS = [32, 100] as const;
+
+/** The cases with known slow partitions. */
 export const SLOW_CASES: readonly string[] = SLOW_COUNTS.map((count) => `slow-${count}`);
 
 /** This function reads the slow partitions of a case. */
@@ -28,6 +32,17 @@ export function parseSlowCase(id: string): number {
   const count = Number(id.replace("slow-", ""));
   if (!SLOW_CASES.includes(id)) throw new RangeError(`this case is not known: ${id}`);
   return count;
+}
+
+/** The cases with partitions that become slow. */
+export const NEW_CASES: readonly string[] = NEW_COUNTS.map((count) => `new-${count}`);
+
+/** All cases of the timed bench. */
+export const TIMED_CASES: readonly string[] = [...SLOW_CASES, ...NEW_CASES];
+
+/** This function reads a case of the timed bench: the count of the slow partitions, and `true` when they become slow after the start. */
+export function parseTimedCase(id: string): { readonly slow: number; readonly isNew: boolean } {
+  return NEW_CASES.includes(id) ? { slow: Number(id.replace("new-", "")), isNew: true } : { slow: parseSlowCase(id), isNew: false };
 }
 
 /**
@@ -57,7 +72,7 @@ export function slowRatios(counts: readonly Pick<SlowCount, "case" | "probeMs" |
     return times.length === 0 ? undefined : quantile(times, 0.95);
   };
   const quiet = p95("slow-0");
-  return SLOW_CASES.filter((id) => id !== "slow-0").map((id) => {
+  return TIMED_CASES.filter((id) => id !== "slow-0").map((id) => {
     const own = p95(id);
     return { case: id, ratio: quiet === undefined || own === undefined ? null : own / quiet };
   });

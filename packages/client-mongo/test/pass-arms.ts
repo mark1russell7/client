@@ -1,5 +1,5 @@
 /**
- * The forms of the places of the passes that `bench/slow-clock.ts` compares. The form `both` is the form of the package. The other
+ * The forms of the places of the passes that `bench/slow-clock.ts` compares. The form `limited` is the form of the package. The other
  * forms are here only, for the comparison and for the tests that show the fault.
  */
 
@@ -20,10 +20,12 @@ function oneQueue(places: number, clock: Clock, givesBack: boolean): Places {
       let release = await all.acquire();
       let since = clock.now();
       const next: NextView = async () => {
-        if (clock.now() - since <= SLOW_RUN_MS) return;
-        release();
-        release = await all.acquire();
-        since = clock.now();
+        if (clock.now() - since > SLOW_RUN_MS) {
+          release();
+          release = await all.acquire();
+          since = clock.now();
+        }
+        return undefined;
       };
       try {
         return await pass(givesBack ? next : NO_NEXT);
@@ -36,11 +38,11 @@ function oneQueue(places: number, clock: Clock, givesBack: boolean): Places {
   };
 }
 
-/** The slow places of the package, with no pass that gives its place back. */
-function slowPlaces(places: number, clock: Clock): Places {
+/** The slow places of the package, with no limit of a run. Without `givesBack`, no pass gives its place back. */
+function slowPlaces(places: number, clock: Clock, givesBack: boolean): Places {
   const slots = new PassSlots(places, clock);
   return {
-    run: (partition, pass, onPlace) => slots.run(partition, () => pass(NO_NEXT), onPlace),
+    run: (partition, pass, onPlace) => slots.run(partition, (next) => pass(givesBack ? async () => void (await next()) : NO_NEXT), onPlace),
     note: (partition, view, runMs) => slots.note(partition, view, runMs),
     forget: (partition, view) => slots.forget(partition, view),
   };
@@ -49,9 +51,10 @@ function slowPlaces(places: number, clock: Clock): Places {
 /** The forms, by name. */
 export const PASS_ARMS = {
   "one-queue": (places: number, clock: Clock): Places => oneQueue(places, clock, false),
-  "slow-places": slowPlaces,
+  "slow-places": (places: number, clock: Clock): Places => slowPlaces(places, clock, false),
   "give-back": (places: number, clock: Clock): Places => oneQueue(places, clock, true),
-  both: (places: number, clock: Clock): Places => new PassSlots(places, clock),
+  both: (places: number, clock: Clock): Places => slowPlaces(places, clock, true),
+  limited: (places: number, clock: Clock): Places => new PassSlots(places, clock),
 } as const;
 
 /** The name of a form. */

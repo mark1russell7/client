@@ -1,0 +1,121 @@
+/**
+ * The time limit of a run of a live view on a normal place, at the calls to the driver. The database is a fake, so these tests hold the
+ * options and the errors of the driver. `materializer.test.ts` holds the same limit on a real MongoDB.
+ */
+
+import { describe, expect, it } from "vitest";
+import { MongoServerError, ObjectId, type Db, type Document } from "mongodb";
+import { fakeClock } from "@mark1russell7/service/testing";
+import { ms } from "@procedures/client";
+import { RunStopped, ViewMaterializer, type MaterializedView } from "./materializer.js";
+import { SLOW_RUN_MS } from "./pass-slots.js";
+
+const VIEW: MaterializedView = { _id: "v", collections: ["items"], pipeline: [], targetCollection: "out" };
+
+/** The error of a server that stops an operation at its `maxTimeMS`. */
+const overTime = (): MongoServerError => new MongoServerError({ message: "operation exceeded time limit", code: 50, codeName: "MaxTimeMSExpired" });
+
+/** A materializer on a fake database. Each read of a row takes `rowMs`, and then gives a row, the end or an error. */
+function limited(rows: number, { rowMs = 0, error, maxTime }: { rowMs?: number; error?: Error; maxTime?: number } = {}) {
+  const clock = fakeClock();
+  const limits: unknown[] = [];
+  let closed = 0;
+  let read = 0;
+  const cursor = {
+    next: async () => {
+      clock.block(rowMs);
+      if (read < rows) return { _id: `r${read++}`, n: 1 };
+      if (error) throw error;
+      return null;
+    },
+    close: async () => void closed++,
+  };
+  const db = { collection: () => ({ aggregate: (_pipeline: Document[], options: Document) => (limits.push(options["maxTimeMS"]), cursor) }) } as unknown as Db;
+  const materializer = new ViewMaterializer({ db: () => db, clock, log: () => undefined, ...(maxTime === undefined ? {} : { maxTime: ms(maxTime) }) });
+  materializer["db"] = db;
+  return {
+    clock,
+    limits,
+    closed: () => closed,
+    /** This function reads the groups of a run that must stop after `leftMs`. It gives the size of each group. */
+    async groups(leftMs?: number, writeMs = 0): Promise<number[]> {
+      const sizes: number[] = [];
+      for await (const group of materializer["resultGroups"](VIEW, "t1", [], new ObjectId(), leftMs === undefined ? undefined : clock.now() + leftMs)) {
+        sizes.push(group.length);
+        clock.block(writeMs);
+      }
+      return sizes;
+    },
+  };
+}
+
+describe("the limit of a run on a normal place", () => {
+  it("gives the server the time that is left, and the limit of the host on a place with no limit", async () => {
+    const run = limited(1);
+    await run.groups(SLOW_RUN_MS);
+    await run.groups(250);
+    await run.groups();
+    expect(run.limits).toEqual([SLOW_RUN_MS, 250, 30_000]);
+  });
+
+  it("stops when the server stops the pipeline at that time, and closes the cursor", async () => {
+    const run = limited(3, { error: overTime() });
+    await expect(run.groups(SLOW_RUN_MS)).rejects.toBeInstanceOf(RunStopped);
+    expect(run.closed()).toBe(1);
+  });
+
+  it.each([
+    ["the limit of the host is shorter", SLOW_RUN_MS, overTime(), 200],
+    ["the place has no limit", undefined, overTime(), undefined],
+    ["the error is another one", SLOW_RUN_MS, new Error("no such stage"), undefined],
+  ])("is an error of the view when %s", async (_when, leftMs, error, maxTime) => {
+    const run = limited(0, { error, ...(maxTime === undefined ? {} : { maxTime }) });
+    const failure = await run.groups(leftMs).catch((caught: unknown) => caught);
+    expect(failure).not.toBeInstanceOf(RunStopped);
+    expect(String(failure)).toContain("the pipeline: ");
+  });
+
+  it("starts no pipeline when no time is left", async () => {
+    const run = limited(1);
+    await expect(run.groups(0)).rejects.toBeInstanceOf(RunStopped);
+    expect(run.limits).toEqual([]);
+  });
+
+  it("counts the time of the writes: a run stops before its next group, and not after its last one", async () => {
+    await expect(limited(1_500).groups(SLOW_RUN_MS, SLOW_RUN_MS + 1)).rejects.toBeInstanceOf(RunStopped);
+    expect(await limited(1_500).groups(SLOW_RUN_MS, SLOW_RUN_MS / 2)).toEqual([1_000, 500]);
+    expect(await limited(500).groups(SLOW_RUN_MS, SLOW_RUN_MS + 1)).toEqual([500]);
+    expect(await limited(1_500).groups(undefined, SLOW_RUN_MS + 1)).toEqual([1_000, 500]);
+  });
+});
+
+describe("a stopped run in groups of a target in a stored form", () => {
+  it.each([
+    [1, true],
+    [0, false],
+  ])("tells if it wrote a part of its rows (%i rows changed), and ends its lease", async (writes, wrote) => {
+    const { materializer, released } = storageRun(writes);
+    const stopped = await materializer["runStorageInGroups"](VIEW, "t1", {} as never, STORAGE, new ObjectId(), [], 1).catch((caught: unknown) => caught);
+    expect(stopped).toBeInstanceOf(RunStopped);
+    expect((stopped as RunStopped).wrote).toBe(wrote);
+    expect(released()).toBe(1);
+  });
+});
+
+/** The storage of the run below: it keeps no document. */
+const STORAGE = { writer: { withPendingNumbers: async () => undefined } } as never;
+
+/** A run whose first group has `writes` changed rows, and that stops before its second group. */
+function storageRun(writes: number) {
+  const materializer = new ViewMaterializer({ db: () => ({}) as Db, log: () => undefined });
+  let released = 0;
+  materializer["takeLease"] = async () => true;
+  materializer["renewLease"] = async () => true;
+  materializer["releaseLease"] = async () => void released++;
+  materializer["storageWrites"] = async () => Array.from({ length: writes }, () => ({}) as never);
+  materializer["resultGroups"] = async function* () {
+    yield [];
+    throw new RunStopped("the run is over the limit of its place");
+  };
+  return { materializer, released: () => released };
+}

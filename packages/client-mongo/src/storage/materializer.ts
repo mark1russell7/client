@@ -65,7 +65,7 @@ import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { collectionChangeTopic, ms, optionalMs, realClock, writeLog, type Cancel, type Clock, type CollectionChangeEvent, type Duration, type LogFields, type Logger } from "@procedures/client";
 import { errorTypeOf } from "@procedures/client/observed";
 import { DEFAULT_STORED_FORM, DOCUMENT_STORAGE_FIELDS, MongoDocumentStorage, TOMBSTONE_FIELD, storageWriteTarget, type StorageWriteTarget, type StoredForm } from "./document-storage.js";
-import { PassSlots, type NextView } from "./pass-slots.js";
+import { PassSlots, SLOW_RUN_MS, type NextView } from "./pass-slots.js";
 import { observePass, type ObservedPass } from "./pass-telemetry.js";
 import { scopePipeline } from "./pipeline-scope.js";
 import { poolShare } from "./pool-share.js";
@@ -282,6 +282,21 @@ export function viewFilter(view: MaterializedView, options: { partitionField?: s
 
 /** An error of the result of a view (the pipeline, the size, a row): a pass in groups gives it too. */
 class ViewRunError extends Error {}
+
+/** The limit of the place of a pass stopped the run. It is no error of the view: the pass runs the view again on a slow place. */
+export class RunStopped extends ViewRunError {
+  /** `true` when the run in groups wrote a part of its rows in place. The second run sees no change in these rows. */
+  wrote = false;
+}
+
+/** The time at which a run of a view must stop, on the clock of the materializer. It is `undefined` for a run with no limit of its place. */
+type RunEnd = number | undefined;
+
+/** True when the server stopped an operation at its `maxTimeMS` (code 50). */
+function isTimeLimit(error: unknown): boolean {
+  const value = error as { code?: unknown; codeName?: unknown } | null;
+  return value?.code === 50 || value?.codeName === "MaxTimeMSExpired";
+}
 
 /** A pass that another process supersedes (its lease, or a newer generation): it gives way, with no error of the view. */
 class PassSuperseded extends Error {}
@@ -1277,7 +1292,7 @@ export class ViewMaterializer {
   /**
    * A pass of a partition: each active view whose sources changed, in the order of the dependencies. Before each view, `next`
    * can give the place of the pass back and wait for a slow place. The work of the partition stays in `serial` during that wait, so the order
-   * of its runs does not change.
+   * of its runs does not change. A view that becomes slow stops at the limit of a normal place, and runs again in the same pass on a slow place.
    */
   private async pass(partition: string, next: NextView, observed: ObservedPass): Promise<void> {
     const dirty = this.dirty.get(partition);
@@ -1293,24 +1308,36 @@ export class ViewMaterializer {
     let failure: string | undefined;
     for (const view of this.order(partition).sorted) {
       if (!isDue(view)) continue;
-      await next();
+      const limitMs = await next();
       // The view can go away or change during the wait for a place: then its own rebalance runs it
       if (!isDue(view)) continue;
-      const { changed, failed } = await this.runAndWriteStatus(view, partition);
-      failure ??= failed;
+      let result = await this.runAndWriteStatus(view, partition, limitMs);
+      if (result.stopped) {
+        observed.stopped();
+        if (result.changed) dirty.add(view.targetCollection);
+        // The partition is slow now, so the pass gives its normal place back. The second run has no limit of a place
+        await next();
+        if (!isDue(view)) continue;
+        result = await this.runAndWriteStatus(view, partition);
+      }
+      failure ??= result.failed;
       // A view whose result changed makes its target dirty: the views after it run in this pass
-      if (changed) dirty.add(view.targetCollection);
+      if (result.changed) dirty.add(view.targetCollection);
     }
     observed.ended(this.clock.now() - since, failure);
   }
 
-  /** This method runs a view, and writes its status. A failed view does not make its target dirty, and it gives the class of its failure. */
-  private async runAndWriteStatus(view: MaterializedView, partition: string): Promise<{ changed: boolean; failed?: string }> {
+  /**
+   * This method runs a view, and writes its status. A failed view does not make its target dirty, and it gives the class of its failure.
+   * A run that `limitMs` stopped writes no status, because the view runs again.
+   */
+  private async runAndWriteStatus(view: MaterializedView, partition: string, limitMs?: number): Promise<{ changed: boolean; failed?: string; stopped?: boolean }> {
     try {
-      const changed = await this.timed(view, partition);
+      const changed = await this.timed(view, partition, limitMs);
       await this.writeStatus(view, partition, { state: "ok", at: Date.now() });
       return { changed };
     } catch (error) {
+      if (error instanceof RunStopped) return { changed: error.wrote, stopped: true };
       if (error instanceof PassSuperseded) {
         // Not an error of the view: another process builds it now. A pass comes back after `rewatch`
         this.log("info", "The pass gave way: the view runs again later", { view: view._id, partition, reason: error.message }, `${view._id}: ${error.message}: the view runs again later`);
@@ -1324,13 +1351,20 @@ export class ViewMaterializer {
     }
   }
 
-  /** This method runs a view, and notes its time: a pass of a partition with a slow view takes one of the slow places. A run that fails has a time too. */
-  private async timed(view: MaterializedView, partition: string): Promise<boolean> {
+  /**
+   * This method runs a view, and notes its time: a pass of a partition with a slow view takes one of the slow places. A run that fails has
+   * a time too. A run that its limit stopped is slow, also when the clock of the server is a little faster than the clock of the process.
+   */
+  private async timed(view: MaterializedView, partition: string, limitMs: number | undefined): Promise<boolean> {
     const began = this.clock.now();
+    let least = 0;
     try {
-      return await this.run(view, partition);
+      return await this.run(view, partition, limitMs === undefined ? undefined : began + limitMs);
+    } catch (error) {
+      if (error instanceof RunStopped) least = SLOW_RUN_MS + 1;
+      throw error;
     } finally {
-      const runMs = this.clock.now() - began;
+      const runMs = Math.max(least, this.clock.now() - began);
       // A change of the view document during the run replaced this view: the time of the old pipeline tells nothing about the new one
       if (this.running.get(this.keyOf(partition, view._id))?.view === view && this.passes.note(partition, view._id, runMs)) {
         this.log("info", "The view is slow: its partition waits for a slow place", { view: view._id, partition, runMs }, `${view._id}: a run took ${String(Math.round(runMs))} ms: the passes of ${partition} wait for a slow place`);
@@ -1340,9 +1374,9 @@ export class ViewMaterializer {
 
   /**
    * One run of a view. It gives true when the rows of the view changed: then the views that read
-   * its target run after it, in the same pass.
+   * its target run after it, in the same pass. A run that is not at its end at the time `until` is a `RunStopped`.
    */
-  private async run(view: MaterializedView, partition: string): Promise<boolean> {
+  private async run(view: MaterializedView, partition: string, until?: RunEnd): Promise<boolean> {
     const target = this.db!.collection(view.targetCollection);
     const storage = this.targetPartition(view, partition);
     const { status, now } = await this.statusOf(view, partition);
@@ -1362,8 +1396,8 @@ export class ViewMaterializer {
       for (let attempt = 1; ; attempt++) {
         try {
           return storage
-            ? await this.runStorageInTransaction(view, partition, target, storage, current, generations)
-            : await this.runInTransaction(view, partition, target, current, generations);
+            ? await this.runStorageInTransaction(view, partition, target, storage, current, generations, until)
+            : await this.runInTransaction(view, partition, target, current, generations, until);
         } catch (error) {
           if (error instanceof ViewRunError || error instanceof PassSuperseded) throw error;
           if (isWriteConflict(error)) {
@@ -1379,8 +1413,8 @@ export class ViewMaterializer {
         }
       }
     }
-    if (storage) return this.runStorageInGroups(view, partition, target, storage, current, generations);
-    await this.runInGroups(view, partition, target, current, generations);
+    if (storage) return this.runStorageInGroups(view, partition, target, storage, current, generations, until);
+    await this.runInGroups(view, partition, target, current, generations, until);
     return true;
   }
 
@@ -1474,25 +1508,32 @@ export class ViewMaterializer {
     }
   }
 
-  /** The rows of the result, in groups of 1000. A failure of the pipeline, a row without `_id` and too many rows are a `ViewRunError`. */
-  private async *resultGroups(view: MaterializedView, partition: string, generations: readonly ObjectId[], generation: ObjectId, storage?: TargetPartition): AsyncGenerator<StoredRow[]> {
+  /** The rows of the result, in groups of 1000. A failure of the pipeline, a row without `_id` and too many rows are a `ViewRunError`. At the time `until` it is a `RunStopped`. */
+  private async *resultGroups(view: MaterializedView, partition: string, generations: readonly ObjectId[], generation: ObjectId, until: RunEnd, storage?: TargetPartition): AsyncGenerator<StoredRow[]> {
     let pipeline: Document[];
     try {
       pipeline = this.scoped(view.pipeline, partition, view, generations);
     } catch (error) {
       throw new ViewRunError(`the guard: ${String((error as Error)?.message ?? error)}`);
     }
+    // The time that is left for the run on its place. A shorter `maxTime` of the host is a limit of the view, and it stays an error
+    const left = until === undefined ? Number.POSITIVE_INFINITY : Math.ceil(until - this.clock.now());
+    const stop = (): RunStopped => new RunStopped("the run is over the limit of its place");
+    if (left <= 0) throw stop();
     const cursor = this.db!
       .collection(view.collections[0]!)
-      .aggregate([...pipeline, { $limit: this.maxRows + 1 }], { maxTimeMS: this.maxTimeMS, batchSize: WRITE_GROUP });
+      .aggregate([...pipeline, { $limit: this.maxRows + 1 }], { maxTimeMS: Math.min(this.maxTimeMS, left), batchSize: WRITE_GROUP });
     let count = 0;
     let group: StoredRow[] = [];
     try {
       for (;;) {
+        // After the write of a group: the time of the writes is not in the time of the pipeline on the server
+        if (until !== undefined && count > 0 && group.length === 0 && this.clock.now() > until) throw stop();
         let row: Document | null;
         try {
           row = await cursor.next();
         } catch (error) {
+          if (left < this.maxTimeMS && isTimeLimit(error)) throw stop();
           throw new ViewRunError(`the pipeline: ${String((error as Error)?.message ?? error)}`);
         }
         if (row === null) break;
@@ -1582,7 +1623,7 @@ export class ViewMaterializer {
    * new generation can miss a change that only this pass saw. The change also made the partition
    * dirty in the other process, so its next pass computes the view again, and the view converges.
    */
-  private async runInTransaction(view: MaterializedView, partition: string, target: Collection, current: ObjectId | undefined, generations: readonly ObjectId[]): Promise<boolean> {
+  private async runInTransaction(view: MaterializedView, partition: string, target: Collection, current: ObjectId | undefined, generations: readonly ObjectId[], until: RunEnd): Promise<boolean> {
     const generation = current ?? new ObjectId();
     const session = this.db!.client.startSession();
     let changed = current === undefined;
@@ -1594,7 +1635,7 @@ export class ViewMaterializer {
       const now = (fresh?.[this.statusField] as Partial<MaterializedViewStatus> | undefined)?.generation;
       if (!(now === undefined ? current === undefined : current !== undefined && now.equals(current))) throw new PassSuperseded("another process changed the generation of the view");
       const seen = new Set<string>();
-      for await (const group of this.resultGroups(view, partition, generations, generation)) {
+      for await (const group of this.resultGroups(view, partition, generations, generation, until)) {
         const stored = await target
           .find({ _id: { $in: group.map((row) => row.doc["_id"]) }, [this.partitionField]: partition } as Document, { projection: { [VIEW_HASH_FIELD]: 1 }, session })
           .toArray();
@@ -1663,13 +1704,13 @@ export class ViewMaterializer {
    * it. The readers of `viewFilter` move to it at once. The rows of no generation go at once: no
    * reader of a generation reads them.
    */
-  private async runInGroups(view: MaterializedView, partition: string, target: Collection, current: ObjectId | undefined, generations: readonly ObjectId[]): Promise<void> {
+  private async runInGroups(view: MaterializedView, partition: string, target: Collection, current: ObjectId | undefined, generations: readonly ObjectId[], until: RunEnd): Promise<void> {
     const generation = new ObjectId();
     const owner = generation.toHexString();
     if (!(await this.takeLease(view, partition, owner, generation))) throw new PassSuperseded("a pass of another process holds the view");
     try {
       let checked = false;
-      for await (const group of this.resultGroups(view, partition, generations, generation)) {
+      for await (const group of this.resultGroups(view, partition, generations, generation, until)) {
         if (!checked) {
           checked = true;
           const first = group[0]!;
@@ -1812,7 +1853,8 @@ export class ViewMaterializer {
     target: Collection,
     storage: TargetPartition,
     current: ObjectId | undefined,
-    generations: readonly ObjectId[]
+    generations: readonly ObjectId[],
+    until: RunEnd
   ): Promise<boolean> {
     const generation = current ?? new ObjectId();
     const db = this.db!;
@@ -1826,7 +1868,7 @@ export class ViewMaterializer {
       if (!(now === undefined ? current === undefined : current !== undefined && now.equals(current))) throw new PassSuperseded("another process changed the generation of the view");
       const seen = new Set<string>();
       const writes: StorageWrite[] = [];
-      for await (const group of this.resultGroups(view, partition, generations, generation, storage)) {
+      for await (const group of this.resultGroups(view, partition, generations, generation, until, storage)) {
         writes.push(...(await this.storageWrites(target, storage, group, seen, session)));
         if (writes.length > this.maxTransactionRows) throw new Error(`more than ${this.maxTransactionRows} rows to write`);
       }
@@ -1866,7 +1908,8 @@ export class ViewMaterializer {
     target: Collection,
     storage: TargetPartition,
     current: ObjectId | undefined,
-    generations: readonly ObjectId[]
+    generations: readonly ObjectId[],
+    until: RunEnd
   ): Promise<boolean> {
     const generation = current ?? new ObjectId();
     const owner = new ObjectId().toHexString();
@@ -1876,7 +1919,7 @@ export class ViewMaterializer {
     let removed = false;
     try {
       const seen = new Set<string>();
-      for await (const group of this.resultGroups(view, partition, generations, generation, storage)) {
+      for await (const group of this.resultGroups(view, partition, generations, generation, until, storage)) {
         const writes = await this.storageWrites(target, storage, group, seen, undefined);
         if (writes.length > 0) {
           changed = true;
@@ -1898,6 +1941,7 @@ export class ViewMaterializer {
         await this.releaseLease(view, partition, owner);
       }
     } catch (error) {
+      if (error instanceof RunStopped) error.wrote = changed;
       await this.releaseLease(view, partition, owner).catch(() => undefined);
       throw error;
     } finally {

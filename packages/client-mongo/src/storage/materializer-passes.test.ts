@@ -5,7 +5,8 @@ import { metrics, SpanStatusCode, trace, type Attributes, type Context, type Met
 import { random } from "@mark1russell7/rigor-generators";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { fakeViews, type FakeRun } from "../../test/fake-views.js";
-import { CHANGE_DELAY, PASS_ATTRIBUTES, PASS_SPAN, PASS_WAIT } from "./pass-telemetry.js";
+import { SLOW_RUN_MS } from "./pass-slots.js";
+import { CHANGE_DELAY, PASS_ATTRIBUTES, PASS_SPAN, PASS_WAIT, RUN_STOPS } from "./pass-telemetry.js";
 
 /** The debounce of the materializer. */
 const DEBOUNCE_MS = 100;
@@ -37,11 +38,16 @@ describe("the order of the runs inside one partition", () => {
     for (const partition of partitions) {
       const runs: FakeRun[] = views.runs.filter((run) => run.partition === partition);
       runs.slice(1).forEach((run, index) => expect(run.start).toBeGreaterThanOrEqual(runs[index]!.end));
+      // The next run after a stopped run is the same view, with no limit
+      runs.forEach((run, index) => {
+        if (run.stopped) expect(runs[index + 1]).toMatchObject({ view: run.view, stopped: false });
+      });
       // Each pass is one whole round of the views, also when it gave its place back
+      const ended = runs.filter((run) => !run.stopped);
       const round = order.get(partition)!;
-      expect(runs.length).toBeGreaterThan(0);
-      expect(runs.map((run) => run.view)).toEqual(runs.map((_, index) => round[index % round.length]));
-      expect(runs.length % round.length).toBe(0);
+      expect(ended.length).toBeGreaterThan(0);
+      expect(ended.map((run) => run.view)).toEqual(ended.map((_, index) => round[index % round.length]));
+      expect(ended.length % round.length).toBe(0);
     }
   });
 
@@ -61,7 +67,70 @@ describe("the order of the runs inside one partition", () => {
     running.set(key, { ...running.get(key)!, view: { ...running.get(key)!.view, pipeline: [{ $match: {} }] } });
     await settle(views);
     await views.end();
-    expect(views.runs.filter((run) => run.partition === "a").map((run) => run.view)).toEqual(["v0"]);
+    expect(views.runs.filter((run) => run.partition === "a").map((run) => [run.view, run.stopped])).toEqual([["v0", true], ["v0", false]]);
+  });
+});
+
+describe("a view that becomes slow", () => {
+  it("stops at the limit of its normal place, gives the place to the next partition, and runs one time in full", async () => {
+    // A pool of 6 gives 2 places, and 1 of them is a slow place
+    const views = await fakeViews({ views: new Map([["a", ["v"]], ["b", ["v"]], ["normal", ["v"]]]), poolSize: 6, runMs: (partition) => (partition === "normal" ? 20 : 5_000) });
+    const began = views.clock.now();
+    views.change("a", "b", "normal");
+    await settle(views);
+    await views.end();
+    const runs = views.runs.map((run) => [run.partition, run.stopped, run.start - began, run.end - began]);
+    const cut = DEBOUNCE_MS + SLOW_RUN_MS;
+    expect(runs).toEqual([
+      ["a", true, DEBOUNCE_MS, cut],
+      ["b", true, DEBOUNCE_MS, cut],
+      ["normal", false, cut, cut + 20],
+      ["a", false, cut, cut + 5_000],
+      ["b", false, cut + 5_000, cut + 10_000],
+    ]);
+    expect(views.logs.filter((line) => line.includes("The view is slow"))).toHaveLength(2);
+  });
+
+  it("loses the work of one run only: a view near the limit does not stop each time", async () => {
+    const times = [1_100, 1_100, 900, 1_100, 900, 1_100];
+    let run = 0;
+    // The first run is the stopped one, and the second run of the same pass takes the same time. A run after the list is one stop too many
+    const views = await fakeViews({ views: new Map([["a", ["v"]]]), runMs: () => times[run++] ?? 1 });
+    for (let pass = 0; pass < times.length - 1; pass++) {
+      views.change("a");
+      await settle(views);
+    }
+    await views.end();
+    expect(views.runs.map((entry) => entry.stopped)).toEqual([true, false, false, false, false, false]);
+  });
+
+  it("writes no status for the stopped run, and does not run a view whose document changed after the stop", async () => {
+    const views = await fakeViews({ views: new Map([["a", ["v"]]]), runMs: () => 5_000 });
+    const written: unknown[] = [];
+    views.materializer["writeStatus"] = async (_view, _partition, status) => void written.push(status);
+    views.change("a");
+    await settle(views);
+    expect(written).toEqual([expect.objectContaining({ state: "ok" })]);
+    const running = views.materializer["running"];
+    views.materializer["passes"].forget("a", "v");
+    views.change("a");
+    await views.clock.advance(DEBOUNCE_MS + SLOW_RUN_MS - 1);
+    running.set("a::v", { ...running.get("a::v")!, view: { ...running.get("a::v")!.view, pipeline: [{ $match: {} }] } });
+    await settle(views);
+    await views.end();
+    expect(views.runs.map((entry) => entry.stopped)).toEqual([true, false, true]);
+    expect(written).toHaveLength(1);
+  });
+
+  it.each([
+    [true, [["first", true], ["first", false], ["second", false]]],
+    [false, [["first", true], ["first", false]]],
+  ])("runs a view on its target when the stopped run wrote a part of its rows (%s), and the second run sees no change", async (partly, order) => {
+    const views = await fakeViews({ views: new Map([["a", ["second", "first"]]]), sources: { second: ["out-first"] }, runMs: (_partition, view) => (view === "first" ? 5_000 : 20), partly });
+    views.change("a");
+    await settle(views);
+    await views.end();
+    expect(views.runs.map((entry) => [entry.view, entry.stopped])).toEqual(order);
   });
 });
 
@@ -74,7 +143,7 @@ describe("the views after a changed view", () => {
     views.change("a");
     await settle(views);
     await views.end();
-    expect(views.runs.map((run) => run.view)).toEqual(order);
+    expect(views.runs.filter((run) => !run.stopped).map((run) => run.view)).toEqual(order);
   });
 });
 
@@ -120,6 +189,8 @@ describe("the telemetry of a pass", () => {
       ["slow", "slow", 0, "RangeError", SpanStatusCode.ERROR, undefined],
       ["slow", "slow", 0, "RangeError", SpanStatusCode.ERROR, undefined],
     ]);
+    // Only the first pass of `slow` has a run on a normal place
+    expect(spans.map((span) => span.attributes[PASS_ATTRIBUTES.stops])).toEqual([0, 1, 0]);
   });
 
   it("measures the wait for each place and the delay of a change, with no partition in the attributes", async () => {
@@ -129,10 +200,16 @@ describe("the telemetry of a pass", () => {
     expect(read).toEqual([
       [PASS_WAIT, { [PASS_ATTRIBUTES.place]: "normal" }, 2, 0],
       [PASS_WAIT, { [PASS_ATTRIBUTES.place]: "slow" }, 2, 0],
-      // The debounce and the views: 0.12 s, and two times 3.1 s
+      // The debounce and the views: 0.12 s, two times 3.1 s, and the stopped run of 1 s
       [CHANGE_DELAY, { [PASS_ATTRIBUTES.place]: "normal" }, 1, 0.12],
-      [CHANGE_DELAY, { [PASS_ATTRIBUTES.place]: "slow", "error.type": "RangeError" }, 2, 6.2],
+      [CHANGE_DELAY, { [PASS_ATTRIBUTES.place]: "slow", "error.type": "RangeError" }, 2, 7.2],
     ]);
+  });
+
+  it("counts the runs that the limit of a normal place stopped, with no partition in the attributes", async () => {
+    await passes();
+    const own = (await capture.metricPoints()).filter((point) => point.name === RUN_STOPS);
+    expect(own.map((point) => [point.attributes, point.value])).toEqual([[{}, 1]]);
   });
 
   it("records the wait of a pass that finds no place", async () => {
@@ -147,7 +224,7 @@ describe("the telemetry of a pass", () => {
   it("records each point in the context of the span of its pass, so the partition is an exemplar", async () => {
     const real = metrics.getMeterProvider();
     const provider: MeterProvider = {
-      getMeter: () => ({ createHistogram: (name: string) => ({ record: (value: number, attributes: Attributes = {}, from?: Context) => void points.push({ name, attributes, value, spanId: from && trace.getSpanContext(from)?.spanId }) }) }) as unknown as Meter,
+      getMeter: () => ({ createCounter: () => ({ add: () => undefined }), createHistogram: (name: string) => ({ record: (value: number, attributes: Attributes = {}, from?: Context) => void points.push({ name, attributes, value, spanId: from && trace.getSpanContext(from)?.spanId }) }) }) as unknown as Meter,
     };
     metrics.disable();
     metrics.setGlobalMeterProvider(provider);
