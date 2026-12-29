@@ -46,6 +46,8 @@ export function urlTemplate(path: string): string {
   const out = parts.map((part, i) => {
     if (parts[0] === "repos" && i === 1) return "{owner}";
     if (parts[0] === "repos" && i === 2) return "{repo}";
+    if (parts[0] === "orgs" && i === 1) return "{org}";
+    if (parts[0] === "users" && i === 1) return "{username}";
     if (/^[0-9a-f]{40}$/i.test(part)) return "{sha}";
     if (part.includes("...")) return "{basehead}";
     if (/^\d+$/.test(part)) return "{number}";

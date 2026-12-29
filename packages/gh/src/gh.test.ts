@@ -102,7 +102,7 @@ describe("the gh procedures (R42)", () => {
   it("declare the effects and the call of shell.run of each procedure", () => {
     const { registry } = fake();
     const all = registry.getAll().filter((procedure) => procedure.path[0] === "gh");
-    expect(all).toHaveLength(36);
+    expect(all).toHaveLength(39);
     // gh.run.change reads the environment, the event file and git of its own process, and it calls no procedure.
     const step = all.find((procedure) => procedure.path.join(".") === "gh.run.change")!;
     expect(effectsOf(step)).toMatchObject({ reads: ["env", "fs", "network"], writes: [] });

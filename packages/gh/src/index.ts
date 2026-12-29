@@ -7,6 +7,8 @@ export * from "./rest.js";
 export * from "./billing.js";
 // The lists of the REST API: all the pages of a list, the login of a token and the repositories of an account
 export * from "./lists.js";
+// The loop over the pages of a list, for a list of the REST API and a connection of GraphQL
+export * from "./pages.js";
 // The installation tokens of a GitHub App: pure requests and readers. The JWT is in the entry /app-token/node
 export * from "./app-token.js";
 // The merge rule of a pull request that is behind its base branch, and the action after the merge

@@ -287,6 +287,52 @@ export interface GhRunLogError extends GhRunLogLine {
   marked: boolean;
 }
 
+export type GhAccountLoginInput = Omit<GhCommonInput, "repo">;
+export interface GhAccountLoginOutput {
+  /** The login of the user of the token */
+  login: string;
+}
+
+export interface GhAccountReposInput extends Omit<GhCommonInput, "repo"> {
+  /** The login of an organization */
+  organization?: string | undefined;
+  /** The login of a user. GitHub gives only the public repositories of this list */
+  user?: string | undefined;
+  /** The repositories to give (default all) */
+  visibility?: "all" | "public" | "private" | undefined;
+  /** The most pages of 100 repositories (default 30) */
+  mostPages?: number | undefined;
+}
+export interface GhAccountRepo {
+  name: string;
+  fullName: string;
+  private: boolean;
+  archived: boolean;
+  disabled: boolean;
+}
+export interface GhAccountReposOutput {
+  repositories: GhAccountRepo[];
+  total: number;
+}
+
+export interface GhCommitRollupInput extends GhCommonInput {
+  /** The repository as owner/name */
+  repo: string;
+  /** The SHA of the commit */
+  sha: string;
+}
+export interface GhCommitRollupOutput {
+  sha: string;
+  /** The state from the newest run of each check: SUCCESS, FAILURE, ERROR, PENDING, EXPECTED or NONE */
+  state: string;
+  /** The state of GitHub, which counts each replaced run. Null for a commit with no check */
+  github: string | null;
+  /** The names of the red checks */
+  failed: string[];
+  /** The count of the checks */
+  total: number;
+}
+
 export interface GhRunWaitingInput extends GhCommonInput {
   /** The repository as owner/name */
   repo: string;

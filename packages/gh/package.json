@@ -102,6 +102,11 @@
       "import": "./dist/checks.js",
       "default": "./dist/checks.js"
     },
+    "./rollup": {
+      "types": "./dist/rollup.d.ts",
+      "import": "./dist/rollup.js",
+      "default": "./dist/rollup.js"
+    },
     "./stack": {
       "types": "./dist/stack.d.ts",
       "import": "./dist/stack.js",

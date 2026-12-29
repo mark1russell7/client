@@ -33,6 +33,9 @@ import { PULL_COMMITS_MAX } from "./states.js";
 import { ghPrCreate } from "./procedures/gh/pr/create.js";
 import { ghPrMergeable } from "./procedures/gh/pr/mergeable.js";
 import { ghCommitPulls } from "./procedures/gh/commit/pulls.js";
+import { ghCommitRollup } from "./procedures/gh/commit/rollup.js";
+import { ghAccountLogin } from "./procedures/gh/account/login.js";
+import { ghAccountRepos } from "./procedures/gh/account/repos.js";
 import { ghRunList } from "./procedures/gh/run/list.js";
 import { ghRunView } from "./procedures/gh/run/view.js";
 import { ghRunRerun } from "./procedures/gh/run/rerun.js";
@@ -89,6 +92,9 @@ const late = {
   reads: z.number().int().min(1).max(60).optional().describe("The most reads (default 5)"),
   waitMs: z.number().int().min(0).max(600_000).optional().describe("The wait between two reads, in milliseconds (default 10000)"),
 };
+/** The input of a read of an account: it names no repository. */
+const account = { cwd: common.cwd, timeoutMs: common.timeoutMs };
+const login = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/, "a login of GitHub").optional();
 const reads = z.number().describe("The reads that the procedure made");
 const limit = z.number().int().min(1).max(1000).optional().describe("The most items (default 30)");
 const list = z.object({ items: z.array(z.record(z.string(), z.unknown())).describe("The JSON objects that gh gives") });
@@ -463,6 +469,60 @@ const procedures: AnyProcedure[] = [
     READS,
     ghCommitPulls,
     ["sha"],
+  ),
+  gh(
+    ["gh", "commit", "rollup"],
+    "The state of all the checks of a commit, also of more than 100 checks. A check counts with its newest run, so a cancelled run with a newer green run is not red",
+    z.object({
+      ...common,
+      repo: common.repo.unwrap().describe("The repository as owner/name"),
+      sha: z.string().regex(/^[0-9a-f]{7,64}$/i, "the SHA of a commit").describe("The SHA of the commit"),
+    }),
+    z.object({
+      sha: z.string().describe("The SHA of the commit"),
+      state: z.string().describe("SUCCESS, FAILURE, ERROR, PENDING, EXPECTED, or NONE for a commit with no check"),
+      github: z.string().nullable().describe("The state of GitHub, which counts each replaced run"),
+      failed: z.array(z.string()).describe("The names of the red checks"),
+      total: z.number().describe("The count of the checks"),
+    }),
+    READS,
+    ghCommitRollup,
+    ["repo", "sha"],
+  ),
+  gh(
+    ["gh", "account", "login"],
+    "The login of the user of the token of gh",
+    z.object(account),
+    z.object({ login: z.string().describe("The login") }),
+    READS,
+    ghAccountLogin,
+  ),
+  gh(
+    ["gh", "account", "repos"],
+    "All the repositories of the user of the token, of an organization or of a user. A list that is not whole is an error",
+    z.object({
+      ...account,
+      organization: login.describe("The login of an organization"),
+      user: login.describe("The login of a user. GitHub gives only the public repositories"),
+      visibility: z.enum(["all", "public", "private"]).optional().describe("The repositories to give (default all)"),
+      mostPages: z.number().int().min(1).max(1000).optional().describe("The most pages of 100 repositories (default 30)"),
+    }),
+    z.object({
+      repositories: z
+        .array(
+          z.object({
+            name: z.string().describe("The name without the owner"),
+            fullName: z.string().describe("The name with the owner"),
+            private: z.boolean().describe("True for a repository that is not public"),
+            archived: z.boolean().describe("True for an archived repository"),
+            disabled: z.boolean().describe("True for a repository that GitHub disabled"),
+          }),
+        )
+        .describe("The repositories, in the order of GitHub"),
+      total: z.number().describe("The count of the repositories"),
+    }),
+    READS,
+    ghAccountRepos,
   ),
   gh(
     ["gh", "run", "list"],

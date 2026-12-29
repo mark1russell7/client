@@ -41,6 +41,11 @@ GITHUB_API_URL: dist/rest.d.ts#GITHUB_API_URL
 GITHUB_API_VERSION: dist/rest.d.ts#GITHUB_API_VERSION
 GITHUB_POINTS: dist/rest.d.ts#GITHUB_POINTS
 GITHUB_POINTS_PER_MINUTE: dist/rest.d.ts#GITHUB_POINTS_PER_MINUTE
+GhAccountLoginInput: dist/types.d.ts#GhAccountLoginInput
+GhAccountLoginOutput: dist/types.d.ts#GhAccountLoginOutput
+GhAccountRepo: dist/types.d.ts#GhAccountRepo
+GhAccountReposInput: dist/types.d.ts#GhAccountReposInput
+GhAccountReposOutput: dist/types.d.ts#GhAccountReposOutput
 GhApiFieldValue: dist/types.d.ts#GhApiFieldValue
 GhApiInput: dist/types.d.ts#GhApiInput
 GhApiMethod: dist/types.d.ts#GhApiMethod
@@ -49,6 +54,8 @@ GhCallParseInput: dist/types.d.ts#GhCallParseInput
 GhCallParseOutput: dist/types.d.ts#GhCallParseOutput
 GhCommitPullsInput: dist/types.d.ts#GhCommitPullsInput
 GhCommitPullsOutput: dist/types.d.ts#GhCommitPullsOutput
+GhCommitRollupInput: dist/types.d.ts#GhCommitRollupInput
+GhCommitRollupOutput: dist/types.d.ts#GhCommitRollupOutput
 GhCommonInput: dist/types.d.ts#GhCommonInput
 GhCreatedOutput: dist/types.d.ts#GhCreatedOutput
 GhFaultKindInput: dist/types.d.ts#GhFaultKindInput
@@ -145,9 +152,12 @@ LONGEST_RATE_WAIT_MS: dist/rest.d.ts#LONGEST_RATE_WAIT_MS
 LateGet: dist/late-reads.d.ts#LateGet
 LateReadIo: dist/late-reads.d.ts#LateReadIo
 LateReadPolicy: dist/late-reads.d.ts#LateReadPolicy
+ListPage: dist/pages.d.ts#ListPage
 LoggedTestFile: dist/test-log.d.ts#LoggedTestFile
 MergeableRead: dist/late-reads.d.ts#MergeableRead
 MergeableState: dist/late-reads.d.ts#MergeableState
+PAGES_METRIC: dist/pages.d.ts#PAGES_METRIC
+PAGES_SCOPE: dist/pages.d.ts#PAGES_SCOPE
 PULL_COMMITS_MAX: dist/states.d.ts#PULL_COMMITS_MAX
 PULL_REF_FORMS: dist/pull-ref.d.ts#PULL_REF_FORMS
 PullAddress: dist/late-reads.d.ts#PullAddress
@@ -170,11 +180,14 @@ RestClient: dist/rest.d.ts#RestClient
 RestClientOptions: dist/rest.d.ts#RestClientOptions
 RestClientState: dist/rest.d.ts#RestClientState
 RestExchange: dist/rest.d.ts#RestExchange
+RestList: dist/lists.d.ts#RestList
+RestListQuery: dist/lists.d.ts#RestListQuery
 RestMethod: dist/rest.d.ts#RestMethod
 RestPagesOptions: dist/lists.d.ts#RestPagesOptions
 RestRateError: dist/rest.d.ts#RestRateError
 RestReply: dist/rest.d.ts#RestReply
 RestRequest: dist/rest.d.ts#RestRequest
+RestRequester: dist/lists.d.ts#RestRequester
 RestTransport: dist/rest.d.ts#RestTransport
 RetryPolicy: dist/retry.d.ts#RetryPolicy
 RetryReadOptions: dist/retry.d.ts#RetryReadOptions
@@ -196,10 +209,12 @@ commitPlaceOfRefusal: dist/states.d.ts#commitPlaceOfRefusal
 comparePath: dist/behind-merge.d.ts#comparePath
 createInstallationToken: dist/app-token.d.ts#createInstallationToken
 createRestClient: dist/rest.d.ts#createRestClient
+extractAccountRepositories: dist/lists.d.ts#extractAccountRepositories
 extractBillingUsage: dist/billing.d.ts#extractBillingUsage
 extractInstallationId: dist/app-token.d.ts#extractInstallationId
 extractInstallationToken: dist/app-token.d.ts#extractInstallationToken
 extractOrganizationBudgets: dist/billing.d.ts#extractOrganizationBudgets
+extractRestPage: dist/lists.d.ts#extractRestPage
 extractViewerLogin: dist/lists.d.ts#extractViewerLogin
 faultOfError: dist/retry.d.ts#faultOfError
 fileKey: dist/states.d.ts#fileKey
@@ -248,12 +263,14 @@ readCommitPulls: dist/late-reads.d.ts#readCommitPulls
 readJobLog: dist/job-log.d.ts#readJobLog
 readMergeable: dist/late-reads.d.ts#readMergeable
 readOrganizationBudgets: dist/billing.d.ts#readOrganizationBudgets
+readPages: dist/pages.d.ts#readPages
 readPullCommits: dist/states.d.ts#readPullCommits
 readRestPages: dist/lists.d.ts#readRestPages
 readViewerLogin: dist/lists.d.ts#readViewerLogin
 registerGhProcedures: dist/module.d.ts#registerGhProcedures
 repositoryInstallationRequest: dist/app-token.d.ts#repositoryInstallationRequest
 restBehindMergeGet: dist/behind-merge.d.ts#restBehindMergeGet
+restPageRequest: dist/lists.d.ts#restPageRequest
 retryRead: dist/retry.d.ts#retryRead
 stampOf: dist/job-log.d.ts#stampOf
 testFileOfLine: dist/test-log.d.ts#testFileOfLine
@@ -462,10 +479,23 @@ StateRollup: dist/checks.d.ts#StateRollup
 checkName: dist/checks.d.ts#checkName
 checkVerdict: dist/checks.d.ts#checkVerdict
 effectiveRollupState: dist/checks.d.ts#effectiveRollupState
+isRedRollup: dist/checks.d.ts#isRedRollup
 latestChecks: dist/checks.d.ts#latestChecks
 newestResults: dist/checks.d.ts#newestResults
 newestState: dist/checks.d.ts#newestState
 rollupState: dist/checks.d.ts#rollupState
+
+## ./rollup (dist/rollup.d.ts): names
+
+CommitRef: dist/rollup.d.ts#CommitRef
+GraphqlRequest: dist/rollup.d.ts#GraphqlRequest
+GraphqlSend: dist/rollup.d.ts#GraphqlSend
+ROLLUP_MOST_PAGES: dist/rollup.d.ts#ROLLUP_MOST_PAGES
+RollupOptions: dist/rollup.d.ts#RollupOptions
+extractRollupPage: dist/rollup.d.ts#extractRollupPage
+readRollup: dist/rollup.d.ts#readRollup
+readRollupState: dist/rollup.d.ts#readRollupState
+rollupPageRequest: dist/rollup.d.ts#rollupPageRequest
 
 ## ./stack (dist/stack.d.ts): names
 
@@ -1037,6 +1067,10 @@ export interface StateRollup {
     state: string;
     contexts: {
         totalCount?: number;
+        pageInfo?: {
+            hasNextPage: boolean;
+            endCursor: string | null;
+        };
         nodes: RollupContext[];
     };
 }
@@ -1049,6 +1083,9 @@ export declare function checkVerdict(rollup: unknown): CheckVerdict;
 
 ### dist/checks.d.ts#effectiveRollupState
 export declare function effectiveRollupState(roll: StateRollup | null | undefined): string | null;
+
+### dist/checks.d.ts#isRedRollup
+export declare function isRedRollup(state: string): boolean;
 
 ### dist/checks.d.ts#latestChecks
 export declare function latestChecks<C extends RollupCheck>(checks: readonly C[]): C[];
@@ -1940,27 +1977,48 @@ export type RepositoryOwner = {
     readonly login: string;
 };
 
-### dist/lists.d.ts#RestPagesOptions
-export interface RestPagesOptions {
+### dist/lists.d.ts#RestList
+export interface RestList extends RestListQuery {
+    readonly path: string;
+}
+
+### dist/lists.d.ts#RestListQuery
+export interface RestListQuery {
     readonly query?: Readonly<Record<string, string>> | undefined;
     readonly key?: string | undefined;
+}
+
+### dist/lists.d.ts#RestPagesOptions
+export interface RestPagesOptions extends RestListQuery {
     readonly mostPages?: number | undefined;
 }
 
+### dist/lists.d.ts#RestRequester
+export type RestRequester = Pick<RestClient, "request">;
+
 ### dist/lists.d.ts#accountRepositoriesList
 export declare function accountRepositoriesList(owner: RepositoryOwner, visibility?: "all" | "public" | "private"): AccountRepositoriesList;
+
+### dist/lists.d.ts#extractAccountRepositories
+export declare function extractAccountRepositories(items: readonly unknown[]): readonly AccountRepository[] | undefined;
+
+### dist/lists.d.ts#extractRestPage
+export declare function extractRestPage(answer: RestAnswer, list: RestList, page: number): ListPage<unknown, number> | undefined;
 
 ### dist/lists.d.ts#extractViewerLogin
 export declare function extractViewerLogin(answer: RestAnswer): string | undefined;
 
 ### dist/lists.d.ts#readAccountRepositories
-export declare function readAccountRepositories(client: RestClient, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined>;
+export declare function readAccountRepositories(client: RestRequester, owner: RepositoryOwner, options: AccountRepositoriesOptions, signal: AbortSignal): Promise<readonly AccountRepository[] | undefined>;
 
 ### dist/lists.d.ts#readRestPages
-export declare function readRestPages(client: RestClient, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined>;
+export declare function readRestPages(client: RestRequester, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined>;
 
 ### dist/lists.d.ts#readViewerLogin
-export declare function readViewerLogin(client: RestClient, signal: AbortSignal): Promise<string | undefined>;
+export declare function readViewerLogin(client: RestRequester, signal: AbortSignal): Promise<string | undefined>;
+
+### dist/lists.d.ts#restPageRequest
+export declare function restPageRequest(list: RestList, page: number): RestRequest;
 
 ### dist/lists.d.ts#viewerRequest
 export declare function viewerRequest(): RestRequest;
@@ -1989,6 +2047,21 @@ export declare const ghModule: ProcedureModule;
 
 ### dist/module.d.ts#registerGhProcedures
 export declare const registerGhProcedures: PackageDefinition["register"];
+
+### dist/pages.d.ts#ListPage
+export interface ListPage<T, C> {
+    readonly items: readonly T[];
+    readonly next?: C | undefined;
+}
+
+### dist/pages.d.ts#PAGES_METRIC
+export declare const PAGES_METRIC = "gh.list.reads";
+
+### dist/pages.d.ts#PAGES_SCOPE
+export declare const PAGES_SCOPE = "@procedures/gh";
+
+### dist/pages.d.ts#readPages
+export declare function readPages<T, C>(list: string, first: C, mostPages: number, read: (page: C) => Promise<ListPage<T, C> | undefined>): Promise<readonly T[] | undefined>;
 
 ### dist/pull-ref.d.ts#FindPullRefsOptions
 export interface FindPullRefsOptions {
@@ -2267,6 +2340,45 @@ export declare function isReadCall(args: readonly string[]): boolean;
 
 ### dist/retry.d.ts#retryRead
 export declare function retryRead<T>(args: readonly string[], read: (attempt: number) => Promise<T>, options?: RetryReadOptions): Promise<T>;
+
+### dist/rollup.d.ts#CommitRef
+export interface CommitRef {
+    readonly repo: string;
+    readonly sha: string;
+}
+
+### dist/rollup.d.ts#GraphqlRequest
+export interface GraphqlRequest {
+    readonly query: string;
+    readonly variables: Readonly<Record<string, string>>;
+}
+
+### dist/rollup.d.ts#GraphqlSend
+export type GraphqlSend = (request: GraphqlRequest) => Promise<unknown>;
+
+### dist/rollup.d.ts#ROLLUP_MOST_PAGES
+export declare const ROLLUP_MOST_PAGES = 20;
+
+### dist/rollup.d.ts#RollupOptions
+export interface RollupOptions {
+    readonly first?: StateRollup | null | undefined;
+    readonly mostPages?: number | undefined;
+}
+
+### dist/rollup.d.ts#extractRollupPage
+export declare function extractRollupPage(body: unknown): {
+    readonly roll: StateRollup | null;
+    readonly next: string | undefined;
+} | undefined;
+
+### dist/rollup.d.ts#readRollup
+export declare function readRollup(send: GraphqlSend, ref: CommitRef, options?: RollupOptions): Promise<StateRollup | null | undefined>;
+
+### dist/rollup.d.ts#readRollupState
+export declare function readRollupState(send: GraphqlSend, ref: CommitRef, options?: RollupOptions): Promise<string | null | undefined>;
+
+### dist/rollup.d.ts#rollupPageRequest
+export declare function rollupPageRequest(ref: CommitRef, after?: string): GraphqlRequest;
 
 ### dist/run-change.d.ts#BodyRead
 export interface BodyRead {
@@ -2709,6 +2821,37 @@ export declare function ghChildEnv(env?: Readonly<ChildEnv>, platform?: string):
 ### dist/time-zone.d.ts#ghTimeZoneEnv
 export declare function ghTimeZoneEnv(env?: Readonly<ChildEnv>, platform?: string): Record<string, string>;
 
+### dist/types.d.ts#GhAccountLoginInput
+export type GhAccountLoginInput = Omit<GhCommonInput, "repo">;
+
+### dist/types.d.ts#GhAccountLoginOutput
+export interface GhAccountLoginOutput {
+    login: string;
+}
+
+### dist/types.d.ts#GhAccountRepo
+export interface GhAccountRepo {
+    name: string;
+    fullName: string;
+    private: boolean;
+    archived: boolean;
+    disabled: boolean;
+}
+
+### dist/types.d.ts#GhAccountReposInput
+export interface GhAccountReposInput extends Omit<GhCommonInput, "repo"> {
+    organization?: string | undefined;
+    user?: string | undefined;
+    visibility?: "all" | "public" | "private" | undefined;
+    mostPages?: number | undefined;
+}
+
+### dist/types.d.ts#GhAccountReposOutput
+export interface GhAccountReposOutput {
+    repositories: GhAccountRepo[];
+    total: number;
+}
+
 ### dist/types.d.ts#GhApiFieldValue
 export type GhApiFieldValue = string | number | boolean | null;
 
@@ -2759,6 +2902,21 @@ export interface GhCommitPullsOutput {
     state: CommitPullsRead["state"];
     pulls: CommitPull[];
     reads: number;
+}
+
+### dist/types.d.ts#GhCommitRollupInput
+export interface GhCommitRollupInput extends GhCommonInput {
+    repo: string;
+    sha: string;
+}
+
+### dist/types.d.ts#GhCommitRollupOutput
+export interface GhCommitRollupOutput {
+    sha: string;
+    state: string;
+    github: string | null;
+    failed: string[];
+    total: number;
 }
 
 ### dist/types.d.ts#GhCommonInput

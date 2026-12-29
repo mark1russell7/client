@@ -27,6 +27,9 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.pr.create` | Open a pull request | writes |
 | `gh.pr.mergeable` | The mergeable state of a pull request, read again until GitHub has it: pr, reads, waitMs | reads |
 | `gh.commit.pulls` | The pull requests of a commit, read again until GitHub lists one: sha, reads, waitMs | reads |
+| `gh.commit.rollup` | The state of all the checks of a commit, also of more than 100 checks: repo, sha | reads |
+| `gh.account.login` | The login of the user of the token | reads |
+| `gh.account.repos` | All the repositories of the user of the token, of an organization or of a user: organization, user, visibility, mostPages | reads |
 | `gh.run.list` | The workflow runs: workflow, branch, status, limit | reads |
 | `gh.run.view` | One workflow run with its jobs | reads |
 | `gh.run.rerun` | Run a workflow run again, or only its failed jobs | writes |
@@ -240,6 +243,9 @@ const secrets = await readRestPages(github, "/repos/octo/app/actions/secrets", {
 - GitHub gives only the public repositories of a user by the login. For your private repositories, use the kind `viewer`.
 - `readViewerLogin` gives the login of the user of the token.
 - A read gives `undefined` for a list that it cannot read to its end. It does not give a part of a list.
+- For a transport of your own, `restPageRequest` gives the request of one page and `extractRestPage` gives its items and its next page.
+- `readPages` is the loop over the pages. It also reads a connection of GraphQL, with a cursor as the name of a page.
+- The metric `gh.list.reads` counts the lists by their outcome. A list with no whole read writes a WARN record.
 - A list has at most 30 pages. `mostPages` changes this count.
 
 ### The installation tokens of a GitHub App
@@ -404,6 +410,7 @@ These entries hold the rules of the procedures above. They have pure functions o
 | Entry | What it gives |
 |---|---|
 | `@procedures/gh/checks` | `checkVerdict` gives one word for a list of checks. `latestChecks` removes the older runs of the same check. `effectiveRollupState` gives the state of a head from its GraphQL rollup. |
+| `@procedures/gh/rollup` | `readRollupState` gives the state of a commit from all the pages of its checks. `rollupPageRequest` and `extractRollupPage` are the request and the answer of one page. The caller gives the send of a GraphQL request. |
 | `@procedures/gh/stack` | `stackTrees` puts the open pull requests in trees. `retargetPlan` gives the steps for the children of a parent. `openPrListArgs` and `parentViewArgs` give the arguments of `gh`. |
 | `@procedures/gh/green-skips` | `greenSkipOf` finds the skipped jobs of a green run. `countGreenSkips` and `longestSkipStreak` count them over many runs. |
 | `@procedures/gh/hot-spots` | `rankHotSpots` ranks the files that many pull requests change. `prCommitsOf` reads the log of git in `PR_LOG_FORMAT`. |
