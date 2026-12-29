@@ -1,0 +1,443 @@
+The full move of the reader of the datastore to `readsOfQuery` and `readsOfProgram` of `@mark1russell7/coeval/query`.
+
+The patch deletes `queryReads` and `programReads` from `src/catalog/reads.ts`. The old reader becomes a fixture of the tests in
+`test/old-reads.ts`, and the tests compare it with coeval on generated documents.
+
+It waits for one decision: the entries `./catalog` and `./define` of `@procedures/datastore` then load coeval in a browser. They load no
+coeval now. The measured cost, minified: `./catalog` goes from 190,905 to 191,075 bytes, and `./define` from 16,595 to 16,705 bytes.
+
+Apply it from the root of the repository: `git apply notes/datastore-reads-of-coeval.patch`
+
+diff --git a/packages/datastore/src/catalog/check.ts b/packages/datastore/src/catalog/check.ts
+index e99dd8444..a8d0aed0b 100644
+--- a/packages/datastore/src/catalog/check.ts
++++ b/packages/datastore/src/catalog/check.ts
+@@ -7,7 +7,8 @@
+ 
+ import type { Path } from "@mark1russell7/optional/read";
+ import { pointerText } from "@mark1russell7/optional/schema";
+-import { programReads, queryReads, unreadParts, type Read } from "./reads.js";
++import { readsOfProgram, readsOfQuery, type QueryRead as Read } from "@mark1russell7/coeval/query";
++import { unreadParts } from "./reads.js";
+ import { groupsOf, liveMap, liveOf, place, repeated, type Found, type NameUse, type Placed } from "./placed.js";
+ import { FORMULA_TYPE, REF_TYPE, SIDES, type Catalog, type CatalogRecord, type ColumnRecord, type LinkRecord, type Side, type TableRecord } from "./records.js";
+ import { SHAPE_RULES, shapeProblems } from "./shape-check.js";
+@@ -230,7 +231,7 @@ function* liveReads({ tables, columns, live }: Index): Generator<Found> {
+       if (record.kind === "view" || record.kind === "kept-view") yield { record: record.id, path, message: "A view has a query." };
+       continue;
+     }
+-    const reads = [...queryReads(record.query)];
++    const reads = readsOfQuery(record.query);
+     if (reads[0]?.path[0] !== "from") yield { record: record.id, path: at, message: "The query names no first table." };
+     for (const read of reads) if (!live[read.kind].has(read.id)) yield dead(record.id, [...at, ...read.path], read);
+     for (const part of unreadParts(record.query)) yield { record: record.id, path: [...at, ...part], message: `The catalog cannot read the ids in the part "${pointerText(part)}" of a query. Remove the part from the view.` };
+@@ -240,7 +241,7 @@ function* liveReads({ tables, columns, live }: Index): Generator<Found> {
+       if (record.type === FORMULA_TYPE) yield { record: record.id, path, message: "A formula has a program." };
+       continue;
+     }
+-    for (const read of programReads(record.program)) {
++    for (const read of readsOfProgram(record.program)) {
+       const at = [...path, "program", ...read.path];
+       const column = live.columns.get(read.id);
+       if (column === undefined) yield dead(record.id, at, read);
+diff --git a/packages/datastore/src/catalog/readers.ts b/packages/datastore/src/catalog/readers.ts
+index 807bae95c..9d02402aa 100644
+--- a/packages/datastore/src/catalog/readers.ts
++++ b/packages/datastore/src/catalog/readers.ts
+@@ -1,6 +1,6 @@
+ /** The readers of a record: the live views and formulas that read it. A drop of a record with a reader is refused. */
+ 
+-import { programReads, queryReads } from "./reads.js";
++import { readsOfProgram, readsOfQuery } from "@mark1russell7/coeval/query";
+ import { isLive, type Catalog } from "./records.js";
+ 
+ /** A live view or formula that reads a record. */
+@@ -20,14 +20,14 @@ export function readersOf(catalog: Catalog, records: Iterable<string>): Reader[]
+   const readsOf = (reads: Iterable<{ readonly id: string }>): string[] => [...new Set(Array.from(reads, ({ id }) => id))].filter((id) => asked.has(id));
+   const names = new Map(catalog.tables.map(({ id, name }) => [id, name]));
+   const views = catalog.tables.map(
+-    (table): Reader => ({ id: table.id, kind: "view", words: `the view "${table.name}"`, reads: isLive(table) && table.query !== undefined ? readsOf(queryReads(table.query)) : [] }),
++    (table): Reader => ({ id: table.id, kind: "view", words: `the view "${table.name}"`, reads: isLive(table) && table.query !== undefined ? readsOf(readsOfQuery(table.query)) : [] }),
+   );
+   const formulas = catalog.columns.map(
+     (column): Reader => ({
+       id: column.id,
+       kind: "formula",
+       words: `the formula "${column.name}" of "${names.get(column.table) ?? column.table}"`,
+-      reads: isLive(column) && column.program !== undefined ? readsOf(programReads(column.program)) : [],
++      reads: isLive(column) && column.program !== undefined ? readsOf(readsOfProgram(column.program)) : [],
+     }),
+   );
+   return [...views, ...formulas].filter(({ id, reads }) => reads.length > 0 && !asked.has(id));
+diff --git a/packages/datastore/src/catalog/reads.test.ts b/packages/datastore/src/catalog/reads.test.ts
+index 616fa7f85..78289e86d 100644
+--- a/packages/datastore/src/catalog/reads.test.ts
++++ b/packages/datastore/src/catalog/reads.test.ts
+@@ -2,7 +2,8 @@ import { nameProgram, readsOfProgram, readsOfQuery, type QueryCatalog } from "@m
+ import { pointerText } from "@mark1russell7/optional/schema";
+ import fc from "fast-check";
+ import { describe, expect, it } from "vitest";
+-import { programReads, queryReads, unreadParts } from "./reads.js";
++import { programReads, queryReads } from "../../test/old-reads.js";
++import { unreadParts } from "./reads.js";
+ 
+ /** This function gives each read as one text: its collection, its id and its path. */
+ const words = (reads: Iterable<{ kind: string; id: string; path: readonly (string | number)[] }>): string[] => Array.from(reads, ({ kind, id, path }) => `${kind} ${id} ${path.join("/")}`);
+diff --git a/packages/datastore/src/catalog/reads.ts b/packages/datastore/src/catalog/reads.ts
+index f7c6e5456..e57c55447 100644
+--- a/packages/datastore/src/catalog/reads.ts
++++ b/packages/datastore/src/catalog/reads.ts
+@@ -1,110 +1,20 @@
+ /**
+- * The ids that a stored query and a formula read, each with its path. The check C9 compares them with the live records.
++ * The parts of a stored query that the function `readsOfQuery` of `@mark1russell7/coeval/query` does not read. The check C9 refuses a view
++ * with such a part, because the reads of the view are not complete.
+  *
+- * - A stored query is a `query/1` document with ids: `from.table` and `joins[].table` are tables, and `joins[].via` is a link.
+- *   A column is `<short name>.<column id>`. A name with no dot is a calculated column, thus it is not an id.
+- * - A formula is a Vex program as JSON data. A node `{ tag: "ref", path: [id] }` reads a column.
+- *
+- * These functions do not check the form of a query or of a program. The owners of the two languages do that.
+- *
+- * The change of the names of a formula to ids, and back, is `bindProgram` and `nameProgram` of `@mark1russell7/coeval/query`.
+- * That entry also exports the reads of a stored document: `readsOfQuery` and `readsOfProgram`. The two functions here have the same
+- * answers, and a test compares them on generated documents. They stay because a browser loads the entries `./catalog` and
+- * `./define`, and these entries do not load coeval. An entry that loads coeval uses its functions.
++ * These functions do not check the form of a query. The owner of the language does that.
+  */
+ 
+ import { isRecord, type Path } from "@mark1russell7/optional/read";
+ 
+-/** The collection of the record that a read names. */
+-export type ReadKind = "tables" | "columns" | "links";
+-
+-/** One read: the id, the collection of its record, and the path from the root of the document. */
+-export interface Read {
+-  readonly kind: ReadKind;
+-  readonly id: string;
+-  readonly path: Path;
+-}
+-
+-/** The column with the id of a row. It is in each table, and it has no record. */
+-const ROW_ID = "_id";
+-
+-/** The operators that hold a list of filters. */
+-const FILTER_LISTS: ReadonlySet<string> = new Set(["$and", "$or", "$nor"]);
+-
+ /** This function gives the items of a list with their paths. A value that is not a list has no item. */
+ function* itemsOf(value: unknown, path: Path): Generator<readonly [item: unknown, path: Path]> {
+   if (Array.isArray(value)) for (const [index, item] of value.entries()) yield [item, [...path, index]];
+ }
+ 
+-/** The parts of a query that `queryReads` knows. A mark or a limit has no read. */
++/** The parts of a query that `readsOfQuery` knows. A mark or a limit has no read. */
+ const KNOWN_PARTS: ReadonlySet<string> = new Set(["format", "bound", "from", "joins", "compute", "where", "group", "order", "limit", "select", "distinct", "sets"]);
+ 
+-/** This function gives the read of a table or a link. */
+-function* idRead(kind: ReadKind, value: unknown, path: Path): Generator<Read> {
+-  if (typeof value === "string") yield { kind, id: value, path };
+-}
+-
+-/** This function gives the read of a column name `<short name>.<column id>`. */
+-function* columnRead(value: unknown, path: Path): Generator<Read> {
+-  if (typeof value !== "string") return;
+-  const dot = value.indexOf(".");
+-  const id = value.slice(dot + 1);
+-  if (dot !== -1 && id !== ROW_ID) yield { kind: "columns", id, path };
+-}
+-
+-/** This function gives the reads of the field `column` of each item of a list. */
+-function* columnReads(list: unknown, path: Path): Generator<Read> {
+-  for (const [item, at] of itemsOf(list, path)) if (isRecord(item)) yield* columnRead(item["column"], [...at, "column"]);
+-}
+-
+-/** This function gives the reads of a filter. A key is a column, or an operator with a list of filters. */
+-function* filterReads(filter: unknown, path: Path): Generator<Read> {
+-  if (!isRecord(filter)) return;
+-  for (const [key, value] of Object.entries(filter)) {
+-    if (FILTER_LISTS.has(key)) for (const [item, at] of itemsOf(value, [...path, key])) yield* filterReads(item, at);
+-    else yield* columnRead(key, [...path, key]);
+-  }
+-}
+-
+-/** This function gives the reads of an expression: a column, a fixed value, or an operation with its arguments. */
+-function* expressionReads(expression: unknown, path: Path): Generator<Read> {
+-  if (!isRecord(expression)) return;
+-  yield* columnRead(expression["column"], [...path, "column"]);
+-  for (const [item, at] of itemsOf(expression["args"], [...path, "args"])) yield* expressionReads(item, at);
+-}
+-
+-/** This function gives the reads of a list of calculated columns. */
+-function* computeReads(list: unknown, path: Path): Generator<Read> {
+-  for (const [item, at] of itemsOf(list, path)) if (isRecord(item)) yield* expressionReads(item["value"], [...at, "value"]);
+-}
+-
+-/** This function gives each id that a stored query reads, in the order of the parts of a query. The queries of `sets` come last. */
+-export function* queryReads(query: Readonly<Record<string, unknown>>, path: Path = []): Generator<Read> {
+-  if (isRecord(query["from"])) yield* idRead("tables", query["from"]["table"], [...path, "from", "table"]);
+-  for (const [join, at] of itemsOf(query["joins"], [...path, "joins"])) {
+-    if (!isRecord(join)) continue;
+-    yield* idRead("tables", join["table"], [...at, "table"]);
+-    yield* idRead("links", join["via"], [...at, "via"]);
+-    for (const [pair, pairAt] of itemsOf(join["on"], [...at, "on"])) {
+-      if (!isRecord(pair)) continue;
+-      yield* columnRead(pair["left"], [...pairAt, "left"]);
+-      yield* columnRead(pair["right"], [...pairAt, "right"]);
+-    }
+-  }
+-  yield* computeReads(query["compute"], [...path, "compute"]);
+-  yield* filterReads(query["where"], [...path, "where"]);
+-  if (isRecord(query["group"])) {
+-    const group = query["group"];
+-    for (const [name, at] of itemsOf(group["by"], [...path, "group", "by"])) yield* columnRead(name, at);
+-    yield* columnReads(group["totals"], [...path, "group", "totals"]);
+-    yield* computeReads(group["compute"], [...path, "group", "compute"]);
+-    yield* filterReads(group["having"], [...path, "group", "having"]);
+-  }
+-  yield* columnReads(query["order"], [...path, "order"]);
+-  yield* columnReads(query["select"], [...path, "select"]);
+-  for (const [set, at] of itemsOf(query["sets"], [...path, "sets"])) if (isRecord(set) && isRecord(set["query"])) yield* queryReads(set["query"], [...at, "query"]);
+-}
+-
+ /** This function gives the path of each query in a filter. Only `$in` and `$nin` can have one, also below `$not`. */
+ function* filterQueries(filter: unknown, path: Path): Generator<Path> {
+   if (Array.isArray(filter)) for (const [item, at] of itemsOf(filter, path)) yield* filterQueries(item, at);
+@@ -117,7 +27,7 @@ function* filterQueries(filter: unknown, path: Path): Generator<Path> {
+ }
+ 
+ /**
+- * This function gives the path of each part that `queryReads` does not read. Such a part comes from a newer version of the
++ * This function gives the path of each part that `readsOfQuery` does not read. Such a part comes from a newer version of the
+  * language, or it is a query in a different place than `sets`. The reads of a query with such a part are not complete.
+  */
+ export function* unreadParts(query: Readonly<Record<string, unknown>>, path: Path = []): Generator<Path> {
+@@ -130,17 +40,3 @@ export function* unreadParts(query: Readonly<Record<string, unknown>>, path: Pat
+   if (isRecord(query["group"])) yield* filterQueries(query["group"]["having"], [...path, "group", "having"]);
+   for (const [set, at] of itemsOf(query["sets"], [...path, "sets"])) if (isRecord(set) && isRecord(set["query"])) yield* unreadParts(set["query"], [...at, "query"]);
+ }
+-
+-/** This function gives each column that a program reads, in the order of the document. It uses a stack, so a program of each depth has an answer. */
+-export function* programReads(program: unknown): Generator<Read> {
+-  const todo: { readonly value: unknown; readonly path: Path }[] = [{ value: program, path: [] }];
+-  for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
+-    const { value, path } = next;
+-    // A literal is data of a person, and it can have the form of a node.
+-    if (!Array.isArray(value) && (!isRecord(value) || value["tag"] === "lit")) continue;
+-    if (!Array.isArray(value) && value["tag"] === "ref" && Array.isArray(value["path"])) yield* idRead("columns", value["path"][0], [...path, "path", 0]);
+-    const parts = Array.isArray(value) ? Array.from(itemsOf(value, path), ([item, at]) => ({ value: item, path: at })) : Object.entries(value).map(([key, item]) => ({ value: item, path: [...path, key] }));
+-    // The last part goes on the stack first, so the reads keep the order of the document.
+-    for (const part of parts.reverse()) todo.push(part);
+-  }
+-}
+diff --git a/packages/datastore/src/define/part.ts b/packages/datastore/src/define/part.ts
+index 82bc243ca..58a941c02 100644
+--- a/packages/datastore/src/define/part.ts
++++ b/packages/datastore/src/define/part.ts
+@@ -7,7 +7,7 @@
+  * - A setting that names a hidden field goes too. So the part of a correct catalog is a correct catalog.
+  */
+ 
+-import { programReads, queryReads } from "../catalog/reads.js";
++import { readsOfProgram, readsOfQuery } from "@mark1russell7/coeval/query";
+ import { isLive, type Catalog, type ColumnRecord, type TableRecord } from "../catalog/records.js";
+ import { refsOf } from "../catalog/shape-refs.js";
+ import { recordsIn, SHAPE_COLLECTION_NAMES, type ContainerRecord, type FieldRecord, type ShapeCollection, type ShapeRecords } from "../catalog/shapes.js";
+@@ -40,8 +40,8 @@ function needsOf(catalog: Catalog): Needs {
+   // A link needs each column that holds it, and its join table.
+   const parts = Map.groupBy([...tables, ...columns].filter(({ link }) => link !== undefined), ({ link }) => link!);
+   return new Map<string, readonly string[]>([
+-    ...tables.map(({ id, query, link }) => [id, [...(link === undefined ? [] : [link]), ...(query === undefined ? [] : idsOf(queryReads(query)))]] as const),
+-    ...columns.map(({ id, table, link, program }) => [id, [table, ...(link === undefined ? [] : [link]), ...(program === undefined ? [] : idsOf(programReads(program)))]] as const),
++    ...tables.map(({ id, query, link }) => [id, [...(link === undefined ? [] : [link]), ...(query === undefined ? [] : idsOf(readsOfQuery(query)))]] as const),
++    ...columns.map(({ id, table, link, program }) => [id, [table, ...(link === undefined ? [] : [link]), ...(program === undefined ? [] : idsOf(readsOfProgram(program)))]] as const),
+     ...catalog.links.filter(isLive).map(({ id, left, right }) => [id, [left.table, right.table, ...idsOf(parts.get(id) ?? [])]] as const),
+     ...SHAPE_COLLECTION_NAMES.filter((one) => one !== "containers" && one !== "namespaces" && one !== "features").flatMap((collection) => liveIn(catalog, collection).map((record) => [record.id, idsOf(refsOf(collection, record))] as const)),
+     ...liveContainers(catalog).map(({ id }) => [id, []] as const),
+diff --git a/packages/datastore/src/query-names.contract.test.ts b/packages/datastore/src/query-names.contract.test.ts
+index eb3681ebf..9f3522474 100644
+--- a/packages/datastore/src/query-names.contract.test.ts
++++ b/packages/datastore/src/query-names.contract.test.ts
+@@ -2,21 +2,20 @@
+  * The contract between the stored form of a query in coeval and the reader of saved queries of the datastore.
+  *
+  * - The procedures `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` wrap the functions of coeval.
+- * - `queryReads` and the check C9 read the stored query of a view. They must find each id that coeval writes, and only ids.
++ * - `readsOfQuery` and the check C9 read the stored query of a view. They must find each id that coeval writes, and only ids.
+  * - A saved query goes to ids and back with no change. After a rename of a table, a column and a link, it gives the same rows.
+- * - `programReads` and the check C9 read the stored program of a formula. They must find exactly the places that coeval writes.
++ * - `readsOfProgram` and the check C9 read the stored program of a formula. They must find exactly the places that coeval writes.
+  *
+  * A change of the stored form in coeval, or of the reader here, makes one of these tests fail.
+  */
+ 
+-import { nameProgram } from "@mark1russell7/coeval/query";
++import { nameProgram, readsOfProgram, readsOfQuery, type QueryRead } from "@mark1russell7/coeval/query";
+ import { seedOf } from "@mark1russell7/rigor-generators";
+ import { createRegistry, describeRegistry, invokePath, outputValue } from "@procedures/client";
+ import fc from "fast-check";
+ import { describe, expect, it } from "vitest";
+ import { schemaDocuments, WORKSPACE } from "../test/schema-documents.js";
+ import { checkCatalog, readersOf, schemaAlgebra, type Catalog, type SchemaChange } from "./catalog/index.js";
+-import { programReads, queryReads, type ReadKind } from "./catalog/reads.js";
+ import { openDatastore, type Datastore, type DatastoreRow, type StoreRead } from "./contract/index.js";
+ import { memoryAdapter } from "./memory/index.js";
+ import { createDatastoreModule, datastoreModule } from "./module.js";
+@@ -131,15 +130,15 @@ async function rowsOf(garden: Awaited<ReturnType<typeof openGarden>>, query: obj
+ }
+ 
+ /** The collection of each record of a catalog, by its id. */
+-function kindsOf(catalog: Catalog): Map<string, ReadKind> {
+-  return new Map((["tables", "columns", "links"] as const).flatMap((kind) => catalog[kind].map(({ id }): [string, ReadKind] => [id, kind])));
++function kindsOf(catalog: Catalog): Map<string, QueryRead["kind"]> {
++  return new Map((["tables", "columns", "links"] as const).flatMap((kind) => catalog[kind].map(({ id }): [string, QueryRead["kind"]] => [id, kind])));
+ }
+ 
+ /**
+  * This function gives each id of a record that a document holds, with no knowledge of the form: a text that is an id, or that
+  * ends with a dot and an id, as a value or as a key.
+  */
+-function idsIn(document: unknown, kinds: ReadonlyMap<string, ReadKind>): Set<string> {
++function idsIn(document: unknown, kinds: ReadonlyMap<string, QueryRead["kind"]>): Set<string> {
+   const found = new Set<string>();
+   const look = (text: string): void => {
+     for (const id of kinds.keys()) if (text === id || text.endsWith(`.${id}`)) found.add(id);
+@@ -206,7 +205,7 @@ describe("the contract of the stored form of coeval and the reader of the datast
+     const garden = await openGarden();
+     const stored = queryOf(await garden.call("bind", { store: "garden", query }));
+     const kinds = kindsOf(CONTRACT_CATALOG);
+-    const reads = [...queryReads(stored)];
++    const reads = [...readsOfQuery(stored)];
+     for (const { kind, id } of reads) expect([id, kinds.get(id)]).toEqual([id, kind]);
+     expect(new Set(reads.map(({ id }) => id))).toEqual(idsIn(stored, kinds));
+     // The stored form holds no name of a table, a column or a link of the catalog where the reader looks for an id.
+@@ -218,7 +217,7 @@ describe("the contract of the stored form of coeval and the reader of the datast
+     const stored = queryOf(await garden.call("bind", { store: "garden", query }));
+     expect(await garden.store.change([{ op: "add-view", id: "tbl-view000000", name: "saved", title: "Saved", query: stored }])).toMatchObject({ ok: true });
+     expect(checkCatalog(garden.store.catalog).problems).toEqual([]);
+-    const reads = new Set([...queryReads(stored)].map(({ id }) => id));
++    const reads = new Set([...readsOfQuery(stored)].map(({ id }) => id));
+     expect(reads.size).toBeGreaterThan(0);
+     for (const id of reads) expect(readersOf(garden.store.catalog, [id]).map(({ id: reader }) => reader)).toContain("tbl-view000000");
+   });
+@@ -296,7 +295,7 @@ describe("the contract of the stored program of a formula of coeval and the read
+           if (program === undefined) continue;
+           const named = nameProgram(program, table, catalog);
+           expect(named).toMatchObject({ ok: true });
+-          const own = Array.from(programReads(program), ({ path }) => path.join("/"));
++          const own = Array.from(readsOfProgram(program), ({ path }) => path.join("/"));
+           reads += own.length;
+           expect(changedPaths(program, (named as { program: unknown }).program).sort()).toEqual(own.sort());
+         }
+diff --git a/packages/datastore/test/old-reads.ts b/packages/datastore/test/old-reads.ts
+new file mode 100644
+index 000000000..ac48dffd3
+--- /dev/null
++++ b/packages/datastore/test/old-reads.ts
+@@ -0,0 +1,107 @@
++/**
++ * The old reader of the datastore for the ids of a stored query and of a formula. The tests compare it with the reader of
++ * `@mark1russell7/coeval/query`, thus a change of the answers there makes a test fail.
++ */
++
++import { isRecord, type Path } from "@mark1russell7/optional/read";
++
++/** The collection of the record that a read names. */
++export type ReadKind = "tables" | "columns" | "links";
++
++/** One read: the id, the collection of its record, and the path from the root of the document. */
++export interface Read {
++  readonly kind: ReadKind;
++  readonly id: string;
++  readonly path: Path;
++}
++
++/** The column with the id of a row. It is in each table, and it has no record. */
++const ROW_ID = "_id";
++
++/** The operators that hold a list of filters. */
++const FILTER_LISTS: ReadonlySet<string> = new Set(["$and", "$or", "$nor"]);
++
++/** This function gives the items of a list with their paths. A value that is not a list has no item. */
++function* itemsOf(value: unknown, path: Path): Generator<readonly [item: unknown, path: Path]> {
++  if (Array.isArray(value)) for (const [index, item] of value.entries()) yield [item, [...path, index]];
++}
++
++/** This function gives the read of a table or a link. */
++function* idRead(kind: ReadKind, value: unknown, path: Path): Generator<Read> {
++  if (typeof value === "string") yield { kind, id: value, path };
++}
++
++/** This function gives the read of a column name `<short name>.<column id>`. */
++function* columnRead(value: unknown, path: Path): Generator<Read> {
++  if (typeof value !== "string") return;
++  const dot = value.indexOf(".");
++  const id = value.slice(dot + 1);
++  if (dot !== -1 && id !== ROW_ID) yield { kind: "columns", id, path };
++}
++
++/** This function gives the reads of the field `column` of each item of a list. */
++function* columnReads(list: unknown, path: Path): Generator<Read> {
++  for (const [item, at] of itemsOf(list, path)) if (isRecord(item)) yield* columnRead(item["column"], [...at, "column"]);
++}
++
++/** This function gives the reads of a filter. A key is a column, or an operator with a list of filters. */
++function* filterReads(filter: unknown, path: Path): Generator<Read> {
++  if (!isRecord(filter)) return;
++  for (const [key, value] of Object.entries(filter)) {
++    if (FILTER_LISTS.has(key)) for (const [item, at] of itemsOf(value, [...path, key])) yield* filterReads(item, at);
++    else yield* columnRead(key, [...path, key]);
++  }
++}
++
++/** This function gives the reads of an expression: a column, a fixed value, or an operation with its arguments. */
++function* expressionReads(expression: unknown, path: Path): Generator<Read> {
++  if (!isRecord(expression)) return;
++  yield* columnRead(expression["column"], [...path, "column"]);
++  for (const [item, at] of itemsOf(expression["args"], [...path, "args"])) yield* expressionReads(item, at);
++}
++
++/** This function gives the reads of a list of calculated columns. */
++function* computeReads(list: unknown, path: Path): Generator<Read> {
++  for (const [item, at] of itemsOf(list, path)) if (isRecord(item)) yield* expressionReads(item["value"], [...at, "value"]);
++}
++
++/** This function gives each id that a stored query reads, in the order of the parts of a query. The queries of `sets` come last. */
++export function* queryReads(query: Readonly<Record<string, unknown>>, path: Path = []): Generator<Read> {
++  if (isRecord(query["from"])) yield* idRead("tables", query["from"]["table"], [...path, "from", "table"]);
++  for (const [join, at] of itemsOf(query["joins"], [...path, "joins"])) {
++    if (!isRecord(join)) continue;
++    yield* idRead("tables", join["table"], [...at, "table"]);
++    yield* idRead("links", join["via"], [...at, "via"]);
++    for (const [pair, pairAt] of itemsOf(join["on"], [...at, "on"])) {
++      if (!isRecord(pair)) continue;
++      yield* columnRead(pair["left"], [...pairAt, "left"]);
++      yield* columnRead(pair["right"], [...pairAt, "right"]);
++    }
++  }
++  yield* computeReads(query["compute"], [...path, "compute"]);
++  yield* filterReads(query["where"], [...path, "where"]);
++  if (isRecord(query["group"])) {
++    const group = query["group"];
++    for (const [name, at] of itemsOf(group["by"], [...path, "group", "by"])) yield* columnRead(name, at);
++    yield* columnReads(group["totals"], [...path, "group", "totals"]);
++    yield* computeReads(group["compute"], [...path, "group", "compute"]);
++    yield* filterReads(group["having"], [...path, "group", "having"]);
++  }
++  yield* columnReads(query["order"], [...path, "order"]);
++  yield* columnReads(query["select"], [...path, "select"]);
++  for (const [set, at] of itemsOf(query["sets"], [...path, "sets"])) if (isRecord(set) && isRecord(set["query"])) yield* queryReads(set["query"], [...at, "query"]);
++}
++
++/** This function gives each column that a program reads, in the order of the document. It uses a stack, so a program of each depth has an answer. */
++export function* programReads(program: unknown): Generator<Read> {
++  const todo: { readonly value: unknown; readonly path: Path }[] = [{ value: program, path: [] }];
++  for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
++    const { value, path } = next;
++    // A literal is data of a person, and it can have the form of a node.
++    if (!Array.isArray(value) && (!isRecord(value) || value["tag"] === "lit")) continue;
++    if (!Array.isArray(value) && value["tag"] === "ref" && Array.isArray(value["path"])) yield* idRead("columns", value["path"][0], [...path, "path", 0]);
++    const parts = Array.isArray(value) ? Array.from(itemsOf(value, path), ([item, at]) => ({ value: item, path: at })) : Object.entries(value).map(([key, item]) => ({ value: item, path: [...path, key] }));
++    // The last part goes on the stack first, so the reads keep the order of the document.
++    for (const part of parts.reverse()) todo.push(part);
++  }
++}
