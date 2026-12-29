@@ -19,6 +19,7 @@ export const catalogCounts: CatalogCount[] = countsJson as unknown as CatalogCou
 export const packageDirs: string[] = [...new Set(catalogCounts.map((count) => count.pkg))].sort((a, b) => a.localeCompare(b));
 
 /** The module of each package, by its file: "./generated/summaries/client-git.js". */
+// Stryker disable next-line StringLiteral: Vite reads the pattern as text when it builds, so a mutant of it cannot start
 const modules = import.meta.glob<{ default: unknown }>("./generated/summaries/*.js");
 
 /** The loads that started, by the folder of the package. */

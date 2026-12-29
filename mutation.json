@@ -1486,6 +1486,40 @@
         "!src/index.ts",
         "!src/register.ts"
       ]
+    },
+    "site": {
+      "dir": "packages/site",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/**/*.d.ts",
+        "!src/data/generated/**"
+      ],
+      "vitestConfig": "vitest.mutation.config.ts",
+      "notRead": {
+        "e2e/cookie-session.spec.ts": "Playwright starts it in a browser, and only the job of the site starts it",
+        "e2e/docs.spec.ts": "Playwright starts it in a browser, and only the job of the site starts it",
+        "e2e/seo.spec.ts": "Playwright starts it in a browser, and only the job of the site starts it",
+        "e2e/smoke.spec.ts": "Playwright starts it in a browser, and only the job of the site starts it",
+        "e2e/upload-resume.spec.ts": "Playwright starts it in a browser, and only the job of the site starts it",
+        "src/build-time/docs-data.test.ts": "it tests a script of the build, and it loads no source of the lane",
+        "src/build-time/measured-record.test.ts": "it tests a script of the build, and it loads no source of the lane",
+        "src/build-time/measured.test.ts": "it tests a script of the build, and it loads no source of the lane",
+        "src/lib/kpi-data.test.ts": "it tests a script of the build, and it loads no source of the lane",
+        "src/lib/status.test.ts": "it tests a script of the build, and it loads no source of the lane"
+      },
+      "stryker": {
+        "ignoreStatic": true
+      },
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 2
+        }
+      }
     }
   }
 }

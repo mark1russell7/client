@@ -74,7 +74,7 @@ describe("the jobs that a change starts", () => {
   });
 
   it("starts no job for a text, a changeset, another workflow, a tool of the checks or a package that no job uses", () => {
-    const paths = ["README.md", "packages/datastore/README.md", "packages/datastore/test/api/index.api.md", "packages/datastore/coverage-floor.json", ".changeset/a.md", ".github/workflows/security.yml", "scripts/gate-plan.ts", "packages/weather/src/index.ts"];
+    const paths = ["README.md", "mutation-costs.json", "mutation-disables.json", "mutation-gaps.json", "packages/datastore/README.md", "packages/datastore/test/api/index.api.md", "packages/datastore/coverage-floor.json", ".changeset/a.md", ".github/workflows/security.yml", "scripts/gate-plan.ts", "packages/weather/src/index.ts"];
     assert.deepEqual(started(plan(paths)), []);
     assert.equal(plan(paths).lane.size, 0);
   });

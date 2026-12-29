@@ -37,12 +37,6 @@
       "packages": [
         "packages/documentation"
       ]
-    },
-    {
-      "reason": "It is the private website. Its tests read files that its build makes, and that build needs a browser. The job of the lane has no browser.",
-      "packages": [
-        "packages/site"
-      ]
     }
   ],
   "noGate": {
@@ -117,6 +111,7 @@
       "server",
       "service",
       "signaldb",
+      "site",
       "snapshot",
       "speech",
       "splay",

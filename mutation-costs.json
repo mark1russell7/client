@@ -14158,6 +14158,823 @@
       }
     }
   },
+  "site": {
+    "src/build-time/llms.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 15000,
+        "@2": 0
+      }
+    },
+    "src/build-time/module-size-plugin.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "FolderSize": 0,
+        "folderOf": 3813,
+        "segments": 2608,
+        "sizeByFolder": 2401,
+        "FileSize": 0,
+        "fileOf": 3803,
+        "largestFiles": 2000,
+        "LINES": 4000,
+        "@10": 0
+      }
+    },
+    "src/build-time/og-image.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 400,
+        "ogCard": 6200,
+        "Node": 0,
+        "node": 10400,
+        "callTree": 5000,
+        "ogImageHtml": 400,
+        "position": 0,
+        "@8": 200,
+        "@9": 0
+      }
+    },
+    "src/build-time/prerender-default.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "prerenderDefault": 2002,
+        "@2": 0
+      }
+    },
+    "src/build-time/start-chunks-plugin.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "CATALOG": 0,
+        "PAGE_RULES": 0,
+        "EagerModule": 0,
+        "startChunks": 400,
+        "chunksFrom": 3014,
+        "@6": 402,
+        "modulePath": 803,
+        "eagerModules": 200,
+        "eagerPageModules": 602,
+        "holdsModule": 602,
+        "modulesIn": 2809,
+        "@12": 0,
+        "unmatchedPatterns": 1202,
+        "startChunksPlugin": 9207,
+        "@15": 0
+      }
+    },
+    "src/build-time/static-routes.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "siteFacts": 5406,
+        "siteHeadOptions": 1402,
+        "launchChromium": 1400,
+        "@5": 0,
+        "sitePages": 3000,
+        "STATIC_SITE": 200
+      }
+    },
+    "src/data/all-procedures.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0
+      }
+    },
+    "src/data/composer.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "browser": 3721,
+        "categoryOfKey": 480,
+        "@4": 0
+      }
+    },
+    "src/data/doc-routes.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "DocRoute": 0,
+        "docRoutes": 1200,
+        "@3": 0
+      }
+    },
+    "src/data/docs-content.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "modules": 400,
+        "loadDoc": 1000,
+        "@3": 0
+      }
+    },
+    "src/data/docs.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "DocMeta": 0,
+        "DocHeading": 0,
+        "DocSegment": 0,
+        "BASE_MARKER": 1000,
+        "neighbours": 4600,
+        "@6": 0
+      }
+    },
+    "src/data/index.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "Field": 0,
+        "ProcedureSummary": 0,
+        "ProcedureSchemas": 0,
+        "PackageInfo": 0,
+        "JsonSchema": 0,
+        "type": 0,
+        "catalog": 200,
+        "FindingStatus": 0,
+        "Finding": 0,
+        "StatusArea": 0,
+        "RoadmapItem": 0,
+        "JulyRegister": 0,
+        "StatusData": 0,
+        "ReleaseKind": 0,
+        "Release": 0,
+        "ReleasesData": 0,
+        "ReleaseEntry": 0,
+        "ReleasesIndex": 0,
+        "@19": 0
+      }
+    },
+    "src/data/packages.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "packages": 0
+      }
+    },
+    "src/data/release-changes.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "releaseChanges": 0
+      }
+    },
+    "src/data/releases.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "releases": 0
+      }
+    },
+    "src/data/route-catalog.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 1773,
+        "@2": 0
+      }
+    },
+    "src/data/schema-texts.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "schemaDescriptions": 7622,
+        "dataModuleValue": 200,
+        "packageTexts": 400,
+        "holdsText": 2002,
+        "@5": 200,
+        "ownTexts": 3003,
+        "packagesInCode": 1401,
+        "@8": 0,
+        "@9": 0
+      }
+    },
+    "src/data/schemas.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "modules": 6548,
+        "@3": 0
+      }
+    },
+    "src/data/site.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "LoadFailure": 0,
+        "BuildInfo": 0,
+        "SiteMetrics": 0,
+        "SiteCounts": 0,
+        "SiteExamples": 0,
+        "SiteData": 0,
+        "site": 1000
+      }
+    },
+    "src/data/status-board.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "statusBoard": 0
+      }
+    },
+    "src/data/status.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "status": 0
+      }
+    },
+    "src/data/summaries.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 4267,
+        "loadPackages": 1992,
+        "packagesOfKey": 3921,
+        "findProcedure": 1949,
+        "@5": 0
+      }
+    },
+    "src/lib/analysis.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 1934,
+        "controlFlowName": 3433,
+        "RefUse": 0,
+        "Analysis": 0,
+        "Walker": 0,
+        "inScope": 2638,
+        "definedKeys": 3893,
+        "@8": 5245,
+        "@9": 229,
+        "withNames": 1356,
+        "walkValue": 5215,
+        "@12": 902,
+        "@13": 4688,
+        "@14": 229,
+        "walkOperand": 1107,
+        "walkRaw": 3744,
+        "@17": 1839,
+        "@18": 1098,
+        "walkSteps": 4483,
+        "walkCall": 5174,
+        "@21": 1598,
+        "at": 19753,
+        "@23": 1099,
+        "@24": 0,
+        "analyzeProgram": 5639,
+        "@26": 0,
+        "@27": 0
+      }
+    },
+    "src/lib/base.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "normalizeBase": 6800,
+        "basePath": 1003,
+        "@3": 0
+      }
+    },
+    "src/lib/catalog-load.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "CatalogFailure": 0,
+        "CatalogLoad": 0,
+        "CatalogEvent": 2003,
+        "catalogScope": 400,
+        "catalogFor": 800,
+        "catalogFailureFor": 1002,
+        "@7": 0
+      }
+    },
+    "src/lib/catalog-texts.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "@1": 0,
+        "CatalogTexts": 1201,
+        "joinTexts": 1601,
+        "@4": 0
+      }
+    },
+    "src/lib/catalog.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "CatalogFilters": 0,
+        "matchesExceptPackage": 7088,
+        "matchesFilters": 1411,
+        "narrows": 3004,
+        "PackageBar": 0,
+        "packageBars": 4242,
+        "@8": 1414,
+        "visibleBars": 3201,
+        "CatalogCount": 0,
+        "namespaceOf": 1198,
+        "countCatalog": 4527,
+        "@13": 1235,
+        "needsProcedures": 2400,
+        "NamespaceCount": 0,
+        "kept": 1207,
+        "namespaceCounts": 2815,
+        "@18": 603,
+        "countBars": 2626,
+        "@20": 1413,
+        "@21": 0
+      }
+    },
+    "src/lib/display.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "DISPLAY_BUDGET": 0,
+        "isTruncated": 3676,
+        "scalarText": 8932,
+        "@4": 2640,
+        "containerOf": 3641,
+        "@6": 2002,
+        "@7": 2605,
+        "State": 0,
+        "inline": 5108,
+        "brace": 1426,
+        "block": 4070,
+        "const": 3269,
+        "@13": 614,
+        "formatValue": 615,
+        "previewValue": 1800,
+        "specialValues": 11800,
+        "@17": 0,
+        "snapshot": 45248,
+        "@19": 0
+      }
+    },
+    "src/lib/edits.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "shortName": 2007,
+        "LIST_FIELDS": 1201,
+        "names": 2402,
+        "@5": 0,
+        "wrapField": 1201,
+        "required": 1202,
+        "insertChoices": 4012,
+        "choices": 8007,
+        "@10": 801,
+        "wrapInChain": 2000,
+        "focusAfterRemoval": 2600,
+        "@13": 0
+      }
+    },
+    "src/lib/event-options.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 1416,
+        "withValue": 608,
+        "withParam": 1012,
+        "paramValue": 2024,
+        "conflictOf": 1401,
+        "queryOf": 4249,
+        "@7": 0,
+        "optionsOfQuery": 8292,
+        "@9": 0,
+        "@10": 0
+      }
+    },
+    "src/lib/examples.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "Example": 0,
+        "call": 0
+      }
+    },
+    "src/lib/graph.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "GraphEdge": 0,
+        "Graph": 0,
+        "placeLabel": 1614,
+        "startsWith": 2411,
+        "buildGraph": 14711,
+        "@7": 1000,
+        "stepOf": 5425,
+        "enclosing": 16258,
+        "widthOf": 8470,
+        "width": 3427,
+        "edgeGeometry": 4400,
+        "@13": 2600,
+        "y1": 4000,
+        "y2": 3000,
+        "@16": 0
+      }
+    },
+    "src/lib/journey-client.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 2200,
+        "run": 3800,
+        "dispose": 1000,
+        "@4": 0,
+        "@5": 0
+      }
+    },
+    "src/lib/journey-info.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "Host": 7249,
+        "@2": 0,
+        "JourneyStep": 0,
+        "Journey": 0,
+        "@5": 0
+      }
+    },
+    "src/lib/journey-worker.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 4400
+      }
+    },
+    "src/lib/journey.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "Record_": 2639,
+        "money": 204,
+        "receiptProcedure": 23196,
+        "probe": 6077,
+        "itemProbe": 4036,
+        "tracing": 8677,
+        "wireId": 1809,
+        "host": 402,
+        "@10": 24926,
+        "close": 0,
+        "inner": 404,
+        "@13": 2424,
+        "close#2": 0,
+        "registryWith": 1019,
+        "runJourney": 2645,
+        "record": 3038,
+        "client": 5666,
+        "@19": 0,
+        "runMcp": 10609,
+        "values": 4204,
+        "record#2": 3806,
+        "@23": 0
+      }
+    },
+    "src/lib/json-parse.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "QUOTE": 2433,
+        "parseJson": 1872,
+        "skipSpace": 7323,
+        "expectChar": 2135,
+        "readString": 15414,
+        "readKey": 2130,
+        "stack": 40549,
+        "@8": 0,
+        "@9": 0
+      }
+    },
+    "src/lib/json-text.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "oneLine": 4408,
+        "@2": 400,
+        "compactJson": 4809,
+        "entries": 1202,
+        "@5": 0
+      }
+    },
+    "src/lib/lab-info.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "LayerId": 0,
+        "DEFAULT_SETTINGS": 0,
+        "DEFAULT_FAULTS": 638,
+        "@4": 0
+      }
+    },
+    "src/lib/lab.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 1263,
+        "wait": 3702,
+        "errorItem": 827,
+        "codeOf": 4445,
+        "faults": 426,
+        "@6": 14858,
+        "close": 0,
+        "probe": 5252,
+        "middlewareOf": 2659,
+        "@10": 0,
+        "Lab": 1886,
+        "report": 1063,
+        "inFlight": 200,
+        "send": 4423,
+        "abortAll": 400,
+        "dispose": 600,
+        "@17": 0,
+        "@18": 0
+      }
+    },
+    "src/lib/media.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 3200,
+        "PHONE_QUERY": 200
+      }
+    },
+    "src/lib/prerender-handoff.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "HandoffTimes": 0,
+        "HANDOFF_ID_PREFIX": 6200,
+        "mountApp": 3600,
+        "live": 2200,
+        "@6": 0
+      }
+    },
+    "src/lib/procedure-lookup.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "FoundProcedure": 0,
+        "LookupState": 0,
+        "createProcedureLookup": 10252,
+        "@4": 0
+      }
+    },
+    "src/lib/procedures-manifest.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "MARK_HOST": 0,
+        "RepositoryManifest": 0,
+        "hostOf": 800,
+        "repositoryManifest": 3405,
+        "manifestProblems": 7408,
+        "@6": 0
+      }
+    },
+    "src/lib/program.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 608,
+        "isProcRef": 7651,
+        "isOutputRef": 2739,
+        "inputOf": 200,
+        "keyOf": 539,
+        "defaultValue": 8401,
+        "isEmptyValue": 8018,
+        "newCall": 1402,
+        "@9": 401,
+        "countCalls": 3316,
+        "@11": 0,
+        "LIMITS": 14278,
+        "@13": 0,
+        "nestsDeeperThan": 13827,
+        "@15": 262,
+        "syntaxProblem": 1231,
+        "@17": 0,
+        "parseProgram": 2311,
+        "@19": 1611,
+        "parsed": 1083,
+        "problem": 1724,
+        "IDENTIFIER": 2891,
+        "@23": 2668,
+        "@24": 0,
+        "tsValue": 7817,
+        "@26": 5071,
+        "@27": 6318,
+        "@28": 0,
+        "callKeys": 8160,
+        "@30": 0,
+        "toTypeScript": 4771,
+        "@32": 8360,
+        "encodeProgram": 234,
+        "readProgram": 2921,
+        "json": 3427,
+        "@36": 0,
+        "decodeProgram": 228,
+        "Location": 229,
+        "parseLocation": 3416,
+        "@40": 0,
+        "ownValue": 218,
+        "getAt": 3040,
+        "@43": 0,
+        "canSetAt": 13022,
+        "@45": 205,
+        "constructor": 600,
+        "@47": 0,
+        "setIn": 4291,
+        "object": 1834,
+        "@50": 205,
+        "setAt": 1020,
+        "renameKey": 1200,
+        "renameProblem": 3000,
+        "INLINE_WIDTH": 5990,
+        "formatJson": 6164,
+        "entries": 1999,
+        "@57": 0
+      }
+    },
+    "src/lib/readiness.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "LOADING_SELECTOR": 0
+      }
+    },
+    "src/lib/releases.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "DAY_MS": 603,
+        "shortDate": 402,
+        "longDate": 1000,
+        "dayRange": 1806,
+        "ReleaseSummary": 0,
+        "releaseSummary": 5204,
+        "oldestFirst": 1605,
+        "TimelineOptions": 0,
+        "TimelineBand": 0,
+        "TimelineMark": 0,
+        "TimelineLayout": 0,
+        "PLOT_TOP": 800,
+        "timelineLayout": 2604,
+        "halfOf": 2609,
+        "firstDay": 4816,
+        "unit": 10032,
+        "@18": 0
+      }
+    },
+    "src/lib/router.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "BASE": 600,
+        "@3": 0,
+        "parseLocation": 5609,
+        "@5": 1402,
+        "routePath": 1800,
+        "legacyHashUrl": 4000,
+        "currentRoute": 200,
+        "currentUrl": 400,
+        "NAVIGATE_EVENT": 2000,
+        "href": 5200,
+        "docHref": 3000,
+        "OWN_STATE": 2000,
+        "isOwnEntry": 2600,
+        "navigate": 1400,
+        "redirect": 600,
+        "routableUrl": 9400,
+        "interceptLinks": 2000,
+        "@19": 0
+      }
+    },
+    "src/lib/run-worker.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 1000,
+        "@2": 0,
+        "runItems": 5600,
+        "@4": 0,
+        "runs": 4400
+      }
+    },
+    "src/lib/runner.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "stoppedResult": 1200,
+        "ProgramRunner": 200,
+        "running": 800,
+        "spawn": 3200,
+        "settle": 1800,
+        "kill": 1600,
+        "read": 7200,
+        "run": 2400,
+        "stop": 1400,
+        "dispose": 400,
+        "@12": 0,
+        "@13": 0
+      }
+    },
+    "src/lib/runtime.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "RunResult": 0,
+        "registerClientProcedures": 0,
+        "runProgram": 6369,
+        "traced": 17295,
+        "client": 3817,
+        "@7": 0,
+        "linkConsumers": 8310,
+        "@9": 0,
+        "@10": 0
+      }
+    },
+    "src/lib/saved-programs.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "StoreModule": 1601,
+        "@3": 401,
+        "opened": 400,
+        "NAME": 3205,
+        "isCall": 3005,
+        "toStoredProgram": 3004,
+        "@8": 0
+      }
+    },
+    "src/lib/search.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "isWordStart": 12662,
+        "@2": 201,
+        "fuzzyScore": 12248,
+        "@4": 601,
+        "Searchable": 0,
+        "search": 2602,
+        "@7": 1002,
+        "@8": 0
+      }
+    },
+    "src/lib/seo.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 0,
+        "SECTIONS": 2415,
+        "clip": 4551,
+        "fixedPages": 7582,
+        "docDescriptions": 400,
+        "docPage": 2449,
+        "CatalogData": 0,
+        "CatalogIndex": 0,
+        "indexes": 3019,
+        "@10": 0,
+        "procedurePage": 9049,
+        "packagePage": 3813,
+        "needsCatalog": 3834,
+        "metaOf": 4970,
+        "@15": 823,
+        "NOT_FOUND_META": 5789,
+        "@17": 0
+      }
+    },
+    "src/lib/status-board.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "StatusClass": 0,
+        "BoardItem": 0,
+        "CheckState": 0,
+        "BoardIssue": 0,
+        "StatusBoardData": 0,
+        "plural": 1204,
+        "listText": 2207,
+        "MONTHS": 1605,
+        "relativeTime": 7600,
+        "shortCommit": 402,
+        "leadLine": 3612,
+        "commit": 1002,
+        "slugOf": 2803,
+        "BoardSection": 0,
+        "sectionsOf": 3002,
+        "@16": 200,
+        "BoardFilters": 0,
+        "NO_FILTERS": 2000,
+        "filtersOf": 2200,
+        "queryOf": 1200,
+        "ItemGroup": 0,
+        "openGroups": 5804,
+        "doneItems": 2602,
+        "classCounts": 600,
+        "@25": 0
+      }
+    },
+    "src/lib/theme.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "import": 3000,
+        "@2": 0,
+        "current": 3800,
+        "@4": 0,
+        "getTheme": 200,
+        "setTheme": 600,
+        "NEXT_THEME": 2000,
+        "subscribe": 600,
+        "useTheme": 600,
+        "@10": 0
+      }
+    },
+    "src/lib/usage.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "exampleValue": 3000,
+        "valueOfType": 7721,
+        "exampleInput": 3591,
+        "required": 1404,
+        "inputCode": 4065,
+        "usageCode": 5571,
+        "@7": 0
+      }
+    },
+    "src/lib/versions.ts": {
+      "run": "estimate-2026-12-29",
+      "segments": {
+        "partsOf": 1201,
+        "compareVersions": 2401,
+        "@3": 0,
+        "newerVersion": 2401,
+        "@5": 0
+      }
+    }
+  },
   "store": {
     "src/browser.ts": {
       "run": "estimate-2026-12-29",
