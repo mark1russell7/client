@@ -57,6 +57,8 @@ function expressionOf(expression: QueryExpression): Expression {
   const { op } = expression;
   const parts = expression.args.map(expressionOf);
   if (op === "concat") return { $concat: parts };
+  // `storeKnows` gives a query with this operation to the core.
+  if (op === "bucket") throw new TypeError("The server does not get the operation bucket.");
   // The server stops at a division by zero, so the zero becomes an empty part.
   const divisor = (part: Expression): Expression => (op === "divide" ? withValue(part, (v) => ({ $cond: [{ $eq: [v, 0] }, null, v] })) : part);
   return parts.reduce((left, right) => finite({ [OPERATORS[op]]: [left, divisor(right)] }));

@@ -5,6 +5,7 @@
  */
 
 import type { QueryDocument, QueryExpression } from "@mark1russell7/coeval/query";
+import { unreadParts } from "../catalog/reads.js";
 
 /** The parts that give the rows of one query: the document, or one query of its `sets`. */
 export type QueryRows = Omit<QueryDocument, "format" | "order" | "limit" | "sets">;
@@ -20,6 +21,9 @@ const STORE_OPERATIONS: readonly unknown[] = ["add", "subtract", "multiply", "di
 /** This function tells if a part has only the names of a list. A name with no value is not a part, and `false` is the default of a mark. */
 const hasOnly = (part: object, names: readonly string[]): boolean => Object.entries(part).every(([name, value]) => value === undefined || value === false || names.includes(name));
 
+/** This function tells if no part of a query holds a query, other than `sets`. The rows of an inner query come from the core. */
+const hasNoInnerQuery = (query: QueryDocument): boolean => unreadParts({ ...query }).next().done === true;
+
 /** This function tells if a store knows each operation of an expression. */
 const knowsExpression = (value: QueryExpression): boolean => !("op" in value) || (STORE_OPERATIONS.includes(value.op) && value.args.every(knowsExpression));
 
@@ -29,6 +33,7 @@ export function storeKnows(query: QueryDocument): boolean {
   const { totals = [], compute: later = [] } = group ?? {};
   return (
     hasOnly(query, STORE_PARTS) &&
+    hasNoInnerQuery(query) &&
     joins.every((join) => hasOnly(join, ["table", "as", "kind", "on"]) && STORE_JOINS.includes(join.kind)) &&
     hasOnly(group ?? {}, ["by", "totals", "compute", "having"]) &&
     totals.every((total) => hasOnly(total, ["as", "fn", "column"]) && STORE_TOTALS.includes(total.fn)) &&
@@ -45,5 +50,6 @@ export const keepsRight = ({ joins = [] }: QueryRows): boolean => joins.some(({ 
 /**
  * This function tells if the core can read fewer rows by the conditions of each `where`. A condition of a store refuses an empty
  * cell, so a row that it drops has no effect on a join of each kind. The effect of a part that is not known here is not known.
+ * An inner query can read the same table, and it needs the rows that the condition of the outer query drops.
  */
-export const canNarrow = (query: QueryDocument): boolean => hasOnly(query, [...STORE_PARTS, "distinct", "sets"]) && (query.sets ?? []).every((set) => hasOnly(set.query, [...ROW_PARTS, "distinct"]));
+export const canNarrow = (query: QueryDocument): boolean => hasOnly(query, [...STORE_PARTS, "distinct", "sets"]) && hasNoInnerQuery(query) && (query.sets ?? []).every((set) => hasOnly(set.query, [...ROW_PARTS, "distinct"]));

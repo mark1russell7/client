@@ -10,7 +10,7 @@ const ENTRIES: Readonly<Record<string, { readonly packages: readonly string[]; r
   time: { packages: ["@mark1russell7/optional/read", "@mark1russell7/rigor-generators"], most: 7_600 },
   frames: { packages: ["@mark1russell7/optional/read", "@mark1russell7/rigor-generators", "@mark1russell7/text/base64", "@mark1russell7/text/search"], most: 7_000 },
   "query-text": { packages: ["@mark1russell7/text/english"], most: 1_500 },
-  define: { packages: ["@mark1russell7/optional/read", "@mark1russell7/rigor-generators"], most: 7_000 },
+  define: { packages: ["@mark1russell7/coeval/query", "@mark1russell7/optional/read", "@mark1russell7/rigor-generators"], most: 7_000 },
 };
 
 /** The parts that a page must not load: the schemas, the adapters and the procedures. */
