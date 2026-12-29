@@ -225,6 +225,14 @@ describe("ci.yml", () => {
     for (const id of all) assert.ok(env("ALLOW_SKIP").includes(id), id);
   });
 
+  it("lets each job of ci-ok be skipped that the plan or the kind of the run can leave out", () => {
+    const needs = /\n {4}needs: \[([^\]]+)\]\n/.exec(job("ci-ok"))![1]!.split(", ");
+    const conditional = needs.filter((id) => /\n {4}if: .*(?:needs\.|github\.event_name)/.test(job(id)));
+    assert.ok(conditional.includes("mongo-partition-bounds"));
+    assert.deepEqual(env("ALLOW_SKIP").filter((id) => !needs.includes(id)), []);
+    assert.deepEqual(conditional.filter((id) => !env("ALLOW_SKIP").includes(id)), []);
+  });
+
   it("starts the dry run of the mutation lane for a ready pull request only", () => {
     assert.match(job("mutation"), /\n {6}dry-run: \$\{\{ github\.event_name == 'pull_request' && !github\.event\.pull_request\.draft && needs\.plan\.outputs\.mutation == 'true' \}\}\n/);
   });

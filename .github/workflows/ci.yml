@@ -1142,7 +1142,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           # The jobs that their own if may skip, separated by spaces. Each other job must pass.
-          ALLOW_SKIP: "plan mongo sql stores windows mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok mongo-partition mongo-partition-look mongo-partition-more mongo-partition-verdict mongo-partition-ok"
+          ALLOW_SKIP: "plan mongo sql stores windows mongo-speed mongo-speed-look mongo-speed-more mongo-speed-verdict mongo-speed-ok mongo-partition mongo-partition-bounds mongo-partition-look mongo-partition-more mongo-partition-verdict mongo-partition-ok"
           # The jobs that a draft leaves for the run of the ready pull request
           DRAFT_SKIP: ${{ github.event.pull_request.draft && 'coverage coverage-floors site' || '' }}
           # The jobs of ALLOW_SKIP that this run starts: from the plan, and each of them on a push. A draft starts none
