@@ -1,5 +1,5 @@
 /**
- * The telemetry of the procedures `workflow.*`, with the API of OpenTelemetry. The host registers the providers, for
+ * The telemetry of the procedures `workflow.*` and `workflows.*`, with the API of OpenTelemetry. The host registers the providers, for
  * example with `@mark1russell7/otel-ts`. With no provider, the API does nothing.
  *
  * - Each call is one span of kind INTERNAL, with the name of the procedure, for example `workflow.addJob`. Its parent
@@ -8,6 +8,9 @@
  *   the rate. The points with `error.type` give the errors. The values give the durations.
  * - A refusal of an operation is an answer, not an error. Its outcome is `refused`. A check that finds an error in a
  *   document has the outcome `problems`.
+ * - A run that a call starts has one more span, `workflows.run.toEnd`, from its start to its end. Its
+ *   attribute `procedures.workflow.run.status` has the status of the end. The histogram has no point for it, because a
+ *   run can take hours. The runner gives the spans of the jobs and the steps.
  * - Each failure is a log record of severity ERROR in the context of its span, so the record has the trace link.
  * - No span, point or record holds a value of a document or the text of an error, because they can hold private data.
  */
@@ -35,6 +38,8 @@ export const WORKFLOW_ATTRIBUTES = {
   issues: "procedures.workflow.issues",
   /** The count of the choices that `workflow.outputChoices` gives. Only the span has it. */
   choices: "procedures.workflow.choices",
+  /** The status of a run at its end, for example `succeeded` or `failed`. Only the span `workflows.run.toEnd` has it. */
+  runStatus: "procedures.workflow.run.status",
 } as const;
 
 /** The bucket boundaries of the histogram, in seconds: from 0.1 millisecond to 10 seconds. */
@@ -65,3 +70,17 @@ const telemetry = createProcedureTelemetry<Exclude<WorkflowOutcome, "error">>({
  * @param report - This function gives the outcome and the span attributes of the result.
  */
 export const observed = <T>(method: string, run: () => T | Promise<T>, report: (value: T) => CallReport): Promise<T> => telemetry.observed(method, run, report);
+
+/** The name of the span of a run that a call started, from its start to its end. */
+export const RUN_TO_END = "workflows.run.toEnd";
+
+/**
+ * This function observes a run from its start to its end in an active span. No caller waits for a run in the background,
+ * so the span and the log record of a failure tell its fate.
+ */
+export const observedRun = <T extends { readonly status: string }>(run: () => Promise<T>): Promise<T> =>
+  telemetry.observedPart({ name: RUN_TO_END, words: "A run that a call started failed" }, async (span) => {
+    const result = await run();
+    span.setAttribute(WORKFLOW_ATTRIBUTES.runStatus, result.status);
+    return result;
+  });
