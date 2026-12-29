@@ -32,11 +32,12 @@ import type {
   RepositoryProvider,
   ResourcesOf,
 } from "./types.js";
-import { context as otelContext } from "@opentelemetry/api";
+import { context as otelContext, type Context } from "@opentelemetry/api";
 import { pathToKey } from "./types.js";
+import { keyOfProcedurePath } from "./path-key.js";
 import { stepsIn } from "../tracing/otel.js";
 import { recordDeadlineHit, recordHandler, recordRefusal, recordServedCall } from "../tracing/call-metrics.js";
-import { validateSchema } from "./schema.js";
+import { validateSchema, type SchemaResult } from "./schema.js";
 import type { ProcedureRegistry } from "./registry.js";
 import { PROCEDURE_REGISTRY } from "./registry.js";
 import { nestedCallRefusal } from "./policy.js";
@@ -640,11 +641,11 @@ async function releasedAfter<TOutput>(running: Promise<ProcedureOutput<TOutput>>
 function openCallScope(outer: Scope, invocation: Invocation): Scope {
   const { capability, parent, path, principal, signal } = invocation;
   const own = capability.deadline === undefined ? undefined : Math.max(0, capability.deadline - Date.now());
-  const scope = outer.child("call", pathToKey(path), {
-    // The two clocks can differ by a part of a millisecond, so an equal deadline makes no timer
-    ...(own !== undefined && own < outer.remaining() - 1 ? { timeout: own } : {}),
-    ...(principal !== undefined && parent === undefined ? { bind: [{ key: PRINCIPAL as ScopeKey<unknown>, value: principal }] } : {}),
-  });
+  // The two clocks can differ by a part of a millisecond, so an equal deadline makes no timer
+  const timeout = own !== undefined && own < outer.remaining() - 1 ? { timeout: own } : undefined;
+  const bind = principal !== undefined && parent === undefined ? { bind: [{ key: PRINCIPAL as ScopeKey<unknown>, value: principal }] } : undefined;
+  // Most nested calls have neither
+  const scope = outer.child("call", keyOfProcedurePath(path), timeout || bind ? { ...timeout, ...bind } : undefined);
   follow(scope, signal);
   return scope;
 }
@@ -657,68 +658,116 @@ function runAdmitted<TOutput>(invocation: Invocation, options: InvokeOptions): P
 
 /**
  * The steps of an admitted call: the validation, the context, the handler and the output. The scope of the call closes at
- * the value, at the error, or at the end of the stream.
+ * the value, at the error, or at the end of the stream. Each nested call goes through here, so it is no async function:
+ * an async function keeps all its variables on the heap while it waits.
  */
-async function runHandler<TOutput>(invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): Promise<ProcedureOutput<TOutput>> {
-  let streams = false;
-  try {
-    const { procedure, path, input } = invocation;
-    const handler = procedure.handler!;
-    let data: unknown = input;
-    if (!options.inputValidated) {
-      // A synchronous schema gives its result at once, so the handler starts before an await
-      let parsed = validateSchema(procedure.input, input);
-      if (parsed instanceof Promise) parsed = await parsed;
-      if (!parsed.ok) {
-        throw new InvocationError(
-          "VALIDATION_ERROR",
-          `Input validation failed for ${pathToKey(path)}: ${parsed.message}`,
-          path,
-        );
-      }
-      // A parse makes a new object, without the hidden scope of a raw input (`withScope()`). The
-      // scope goes onto the parsed data, so a runner with a Zod schema can read the names of the
-      // caller (docs review DOC-10: before, each runner needed its own workaround).
-      data = parsed.value === input ? input : withScope(parsed.value, scopeOf(input));
-    }
+function runHandler<TOutput>(invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): Promise<ProcedureOutput<TOutput>> {
+  return handlerResult(invocation, options, scope).then(
+    (result) => outputOf<TOutput>(result, invocation, options, scope),
+    (error: unknown) => {
+      if (scope !== undefined) endScope(scope);
+      throw error;
+    },
+  );
+}
 
+/** This function validates the input and starts the handler. The handler starts at once, unless its schema or its registry has a wait. */
+function handlerResult(invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): Promise<unknown> {
+  const { procedure, input } = invocation;
+  try {
+    const parsed = options.inputValidated ? undefined : validateSchema(procedure.input, input);
     // A procedure that declares a read or a write of the registry sees each procedure of a lazy
     // registry (roadmap O93). An eager registry does not wait here.
-    const registry = options.registry;
-    if (registry?.lazy && usesRegistry(procedure)) await registry.loadAll();
+    if (parsed instanceof Promise || (options.registry?.lazy && usesRegistry(procedure))) return waitedResult(parsed, invocation, options, scope);
+    return Promise.resolve(startHandler(parsed === undefined ? input : acceptedInput(parsed, invocation), invocation, options, scope));
+  } catch (error) {
+    return Promise.reject(error);
+  }
+}
 
-    // The handler starts here, before the first await (the site's trace depends on it)
-    const run = (): unknown => handler(data, contextOf(procedure, options, invocation, invocation, scope));
-    const start = (): unknown => (invocation.depth === 0 ? timedHandler(path, run) : run());
-    // With a scope, it is the active scope of the handler: a client of the service reads it there
-    const active = scope === undefined ? otelContext.active() : withActiveScope(otelContext.active(), scope);
-    const result: unknown = await (scope === undefined ? start() : otelContext.with(active, start));
+/** The result of a handler that starts after the wait for its schema or for its registry. */
+async function waitedResult(parsing: SchemaResult<unknown> | Promise<SchemaResult<unknown>> | undefined, invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): Promise<unknown> {
+  const parsed = await parsing;
+  const data = parsed === undefined ? invocation.input : acceptedInput(parsed, invocation);
+  if (options.registry?.lazy && usesRegistry(invocation.procedure)) await options.registry.loadAll();
+  return startHandler(data, invocation, options, scope);
+}
+
+/** This function makes the output of a call from the result of its handler, and closes the scope of the call. */
+function outputOf<TOutput>(result: unknown, invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): ProcedureOutput<TOutput> | Promise<ProcedureOutput<TOutput>> {
+  const { procedure } = invocation;
+  // The scope of a stream closes at the end of the stream, and the scope of a value with a wait after that wait
+  let later = false;
+  try {
+    if (isAsyncIterable(result)) {
+      const output: ProcedureOutput<TOutput> = { kind: "stream", items: streamOf<TOutput>(result, invocation, options, scope) };
+      later = true;
+      return output;
+    }
+    const valid = validateOutput(procedure, result);
     // The output filter examines only what leaves the host
     const admit = invocation.depth === 0 ? options.admitItem : undefined;
-    if (isAsyncIterable(result)) {
-      // The reader takes the items after this call returned, in its own context. Thus each step of the
-      // handler runs in the context of its call, as the handler of a single value does.
-      const steps = stepsIn(active, result);
-      // A reader that closes the stream before its first item closes the result of the handler too
-      const items = closableUnread(validatedItems(procedure, steps, invocation.signal), steps);
-      const admitted = (admit ? closableUnread(admittedItems(items, admit, invocation), items) : items) as AsyncGenerator<TOutput, void, undefined>;
-      if (scope === undefined) return { kind: "stream", items: admitted };
-      const stream: ProcedureOutput<TOutput> = { kind: "stream", items: releasedAtEnd(admitted, () => endScope(scope)) };
-      streams = true;
-      return stream;
+    if (valid instanceof Promise || admit) {
+      later = true;
+      return admittedOutput<TOutput>(valid, admit, invocation, scope);
     }
-    // The mark of the untrusted fields goes with the value, also into the output of a caller
-    let valid = validateOutput(procedure, result);
-    if (valid instanceof Promise) valid = await valid;
-    const value = markUntrusted(valid, untrustedFieldsOf(procedure));
+    return { kind: "value", value: markedOutput(procedure, valid) as TOutput };
+  } finally {
+    if (scope !== undefined && !later) endScope(scope);
+  }
+}
+
+/** The mark of the untrusted fields goes with the value, also into the output of a caller. */
+function markedOutput(procedure: AnyProcedure, valid: unknown): unknown {
+  return markUntrusted(valid, untrustedFieldsOf(procedure));
+}
+
+/** The output of a call that has an asynchronous schema or an output filter. */
+async function admittedOutput<TOutput>(validating: unknown, admit: InvokeOptions["admitItem"], invocation: Invocation, scope: Scope | undefined): Promise<ProcedureOutput<TOutput>> {
+  try {
+    const { path, procedure } = invocation;
+    const value = markedOutput(procedure, validating instanceof Promise ? await validating : validating);
     if (admit && !(await admit(value, invocation))) {
       throw new InvocationError("FORBIDDEN", `The clearance of the call does not permit the output of ${pathToKey(path)}`, path, "clearance");
     }
     return { kind: "value", value: value as TOutput };
   } finally {
-    // The scope of a stream closes at the end of the stream
-    if (scope !== undefined && !streams) endScope(scope);
+    if (scope !== undefined) endScope(scope);
   }
+}
+
+/** This function gives the data of a parsed input. It throws the error `VALIDATION_ERROR` for a refused input. */
+function acceptedInput(parsed: SchemaResult<unknown>, { input, path }: Invocation): unknown {
+  if (!parsed.ok) throw new InvocationError("VALIDATION_ERROR", `Input validation failed for ${pathToKey(path)}: ${parsed.message}`, path);
+  // A parse makes a new object, without the hidden scope of a raw input (`withScope()`). The
+  // scope goes onto the parsed data, so a runner with a Zod schema can read the names of the
+  // caller (docs review DOC-10: before, each runner needed its own workaround).
+  return parsed.value === input ? input : withScope(parsed.value, scopeOf(input));
+}
+
+/** The context of OpenTelemetry of a handler. With a scope, it is the active scope: a client of the service reads it there. */
+function handlerContext(scope: Scope | undefined): Context {
+  return scope === undefined ? otelContext.active() : withActiveScope(otelContext.active(), scope);
+}
+
+/** This function starts the handler of a call in its context, and gives what the handler returns. */
+function startHandler(data: unknown, invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): unknown {
+  const { procedure } = invocation;
+  const run = (): unknown => procedure.handler!(data, contextOf(procedure, options, invocation, invocation, scope));
+  const start = invocation.depth === 0 ? (): unknown => timedHandler(invocation.path, run) : run;
+  return scope === undefined ? start() : otelContext.with(handlerContext(scope), start);
+}
+
+/** The items of a handler that gives a stream. The scope of the call closes at their end. */
+function streamOf<TOutput>(result: AsyncIterable<unknown>, invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): AsyncGenerator<TOutput, void, undefined> {
+  // The reader takes the items after this call returned, in its own context. Thus each step of the
+  // handler runs in the context of its call, as the handler of a single value does.
+  const steps = stepsIn(handlerContext(scope), result);
+  // A reader that closes the stream before its first item closes the result of the handler too
+  const items = closableUnread(validatedItems(invocation.procedure, steps, invocation.signal), steps);
+  const admit = invocation.depth === 0 ? options.admitItem : undefined;
+  const admitted = (admit ? closableUnread(admittedItems(items, admit, invocation), items) : items) as AsyncGenerator<TOutput, void, undefined>;
+  return scope === undefined ? admitted : releasedAtEnd(admitted, () => endScope(scope));
 }
 
 /**
@@ -889,33 +938,34 @@ const EMPTY_RESOURCES = Object.freeze({});
 
 /** The client of a procedure's context: it runs the nested calls from the registry. The first call makes the options. */
 function registryClient(caller: AnyProcedure, optionsOf: () => InvokeOptions): ProcedureClient {
-  const start = <TOutput>(path: ProcedurePath, input: unknown, callOptions?: NestedCallOptions): Promise<ProcedureOutput<TOutput>> => {
-    const options = optionsOf();
-    // The call policy of the host, with the immediate caller (BUGS-2026-07 H18, deep dive MCP-3).
-    // It runs before the lookup, so a refused path tells nothing about the procedure.
-    const refusal = nestedCallRefusal(caller, path, options);
-    if (refusal) {
-      // The refusal comes before the invocation and its interceptors, so it records its own point
-      return Promise.reject(refused(new InvocationError(refusal.code, refusal.message, path), options.parent ? options.parent.depth + 1 : 1));
-    }
-    // A nested call gets the capability of its caller, or a narrower one that it asks for
-    const narrow = callOptions?.narrow;
-    if (!narrow) return invokePath<TOutput>(path, input, options);
-    let capability: Capability;
-    try {
-      capability = narrowCapability(options.capability, narrow, options.clearanceOrder);
-    } catch (error) {
-      return Promise.reject(error);
-    }
-    return invokePath<TOutput>(path, input, { ...options, capability });
-  };
   return {
     async call<TInput, TOutput>(path: ProcedurePath, input: TInput, callOptions?: NestedCallOptions): Promise<TOutput> {
-      const output = await start<TOutput>(path, input, callOptions);
+      const output = await startNested<TOutput>(caller, optionsOf(), path, input, callOptions);
       return output.kind === "value" ? output.value : outputValue(output, path);
     },
     stream<TInput, TOutput>(path: ProcedurePath, input: TInput, callOptions?: NestedCallOptions): AsyncIterable<TOutput> {
-      return streamOutput(() => start<TOutput>(path, input, callOptions));
+      return streamOutput(() => startNested<TOutput>(caller, optionsOf(), path, input, callOptions));
     },
   };
+}
+
+/** This function starts a nested call of `caller`. */
+function startNested<TOutput>(caller: AnyProcedure, options: InvokeOptions, path: ProcedurePath, input: unknown, callOptions: NestedCallOptions | undefined): Promise<ProcedureOutput<TOutput>> {
+  // The call policy of the host, with the immediate caller (BUGS-2026-07 H18, deep dive MCP-3).
+  // It runs before the lookup, so a refused path tells nothing about the procedure.
+  const refusal = nestedCallRefusal(caller, path, options);
+  if (refusal) {
+    // The refusal comes before the invocation and its interceptors, so it records its own point
+    return Promise.reject(refused(new InvocationError(refusal.code, refusal.message, path), options.parent ? options.parent.depth + 1 : 1));
+  }
+  // A nested call gets the capability of its caller, or a narrower one that it asks for
+  const narrow = callOptions?.narrow;
+  if (!narrow) return invokePath<TOutput>(path, input, options);
+  let capability: Capability;
+  try {
+    capability = narrowCapability(options.capability, narrow, options.clearanceOrder);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return invokePath<TOutput>(path, input, { ...options, capability });
 }

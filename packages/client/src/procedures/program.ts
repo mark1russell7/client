@@ -255,7 +255,8 @@ export interface DocumentOrigin {
  * input, so the kernel gets no part of it and compiles nothing for it.
  */
 interface PlannedOrigin extends DocumentOrigin {
-  readonly plan?: FillPlan | undefined;
+  /** `callDoc()` and `rawCallDoc()` set it on the new origin of their call. */
+  plan?: FillPlan | undefined;
 }
 
 const ORIGINS = new WeakMap<object, PlannedOrigin>();
@@ -557,6 +558,9 @@ function combine(original: object, keys: readonly string[] | undefined, walk: Wa
   const outs = new Array<Out>(length);
   let documents = false;
   let shaped = false;
+  let planned = 0;
+  // The document of a reference does not need its place here (`refDoc()`)
+  const plain = walk.settings.scoped && !walk.settings.expand && !walk.deferred && walk.dataDepth < MAX_DATA_DEPTH;
   for (let index = 0; index < length; index += 1) {
     const key = keys ? keys[index]! : index;
     const item = source[key];
@@ -564,10 +568,13 @@ function combine(original: object, keys: readonly string[] | undefined, walk: Wa
       outs[index] = PRIMITIVE;
       continue;
     }
-    const out = desugarValue(item, child(walk, original, key));
+    // A reference has no parts, so it needs no walk of its own
+    const out = plain && isOutputRef(item) && !isLiteral(item) ? { doc: refDoc(item, walk) } : desugarValue(item, child(walk, original, key));
     outs[index] = out;
     if (!("data" in out)) documents = true;
     else if (out.shaped) shaped = true;
+    else continue;
+    planned += 1;
   }
   if (!documents) return { data: original, shaped: shaped || isEnvelope(original) };
   const itemAt = (index: number, form: (out: Out) => unknown): unknown => {
@@ -576,13 +583,15 @@ function combine(original: object, keys: readonly string[] | undefined, walk: Wa
   };
   const plan = (template: unknown): FillNode | undefined => {
     if (!walk.settings.plans) return undefined;
-    const places: Array<FillNode["places"][number]> = [];
+    // The count comes first: the first push to an empty array allocates the space of 17 items
+    const places = new Array<FillNode["places"][number]>(planned);
+    let count = 0;
     for (let index = 0; index < length; index += 1) {
       const out = outs[index]!;
       if ("data" in out && !out.shaped) continue;
       const of = planOf(out);
       if (of === undefined) return undefined;
-      places.push({ key: keys ? keys[index]! : index, plan: of });
+      places[count++] = { key: keys ? keys[index]! : index, plan: of };
     }
     return { template, places };
   };
@@ -591,7 +600,7 @@ function combine(original: object, keys: readonly string[] | undefined, walk: Wa
     return { template: list, plan: plan(list) };
   }
   const template: Record<string, unknown> = {};
-  keys.forEach((key, index) => setOwn(template, key, itemAt(index, embed)));
+  for (let index = 0; index < length; index += 1) setOwn(template, keys[index]!, itemAt(index, embed));
   if (!isEnvelope(template)) return { template, plan: plan(template) };
   // An object with the shape of an envelope is a record document: each field is one part
   const record: Record<string, unknown> = {};
@@ -653,9 +662,12 @@ function desugarRef(value: AnyProcedureRef, walk: Walk, synthesized = false): Ou
 }
 
 /** This function makes the document of a call that gets its input hydrated. An input with a plan is not in the document. */
-function callDoc(ref: { readonly path: ProcedurePath; readonly input: unknown }, input: Out, origin: DocumentOrigin, settings: Settings, name: string | undefined): ProgramDocument {
+function callDoc(ref: { readonly path: ProcedurePath; readonly input: unknown }, input: Out, origin: PlannedOrigin, settings: Settings, name: string | undefined): ProgramDocument {
   const plan = !settings.plans || ref.input === undefined ? undefined : "data" in input ? lit(input.data) : planOf(input);
-  if (plan !== undefined) return makeDoc(callType(ref.path), null, { ...origin, plan }, name);
+  if (plan !== undefined) {
+    origin.plan = plan;
+    return makeDoc(callType(ref.path), null, origin, name);
+  }
   return makeDoc(callType(ref.path), inputValue(ref.input, input), origin, name);
 }
 
@@ -663,9 +675,10 @@ function callDoc(ref: { readonly path: ProcedurePath; readonly input: unknown },
  * This function makes the document of a call of a procedure that takes its input raw. In a run, the input is the plan of
  * the document. The registry decides again at the time of the call, and a call that is not raw then gets the same input.
  */
-function rawCallDoc(ref: { readonly path: ProcedurePath; readonly input: unknown }, origin: DocumentOrigin, settings: Settings, name: string | undefined, inputPointer?: (key: string) => string): ProgramDocument {
+function rawCallDoc(ref: { readonly path: ProcedurePath; readonly input: unknown }, origin: PlannedOrigin, settings: Settings, name: string | undefined, inputPointer?: (key: string) => string): ProgramDocument {
   if (!settings.plans) return makeDoc(callType(ref.path), rawValue(ref, settings, origin.pointer, inputPointer), origin, name);
-  return makeDoc(callType(ref.path), null, ref.input === undefined ? origin : { ...origin, plan: lit(ref.input) }, name);
+  if (ref.input !== undefined) origin.plan = lit(ref.input);
+  return makeDoc(callType(ref.path), null, origin, name);
 }
 
 /**
@@ -735,13 +748,12 @@ function desugarOperand(value: unknown, settings: Settings, pointer: string): Ou
   const ref = normalizeRef(value);
   const name = headerName(ref.$name);
   if (getRefWhen(value) === WHEN_NEVER) return { doc: lit(value, name) };
-  return { doc: operandCall(value, settings, pointer, name) };
+  return { doc: operandCall(value, ref, settings, pointer, name) };
 }
 
 /** This function makes the document of a call whose input is a new hydration: an operand call, or the root call of a program. */
-function operandCall(value: AnyProcedureRef, settings: Settings, pointer: string, name?: string): ProgramDocument {
-  const ref = normalizeRef(value);
-  const origin: DocumentOrigin = { source: value, pointer, scoped: settings.scoped, call: ref };
+function operandCall(value: AnyProcedureRef, ref: ReturnType<typeof normalizeRef>, settings: Settings, pointer: string, name?: string): ProgramDocument {
+  const origin: PlannedOrigin = { source: value, pointer, scoped: settings.scoped, call: ref, plan: undefined };
   if (settings.rawInput(ref.path)) return rawCallDoc(ref, origin, settings, name);
   const inputPointer = settings.pointer(pointer, "input");
   return callDoc(ref, desugarValue(ref.input, rootWalk(settings, inputPointer)), origin, settings, name);
@@ -854,7 +866,8 @@ export function desugarProgram(program: AnyProcedureRef, options: DesugarOptions
 }
 
 function programDoc(program: AnyProcedureRef, settings: Settings): ProgramDocument {
-  return operandCall(program, settings, "", headerName(normalizeRef(program).$name));
+  const ref = normalizeRef(program);
+  return operandCall(program, ref, settings, "", headerName(ref.$name));
 }
 
 // =============================================================================
@@ -908,10 +921,10 @@ function traceOf(context: Context): TraceContext | undefined {
 }
 
 /** This function gives `context` with the trace context of `span`. */
-function withStep(context: Context, span: StepSpan): Context {
-  if (span.trace === undefined) return context;
-  const traced: TracedContext = { ...context, trace: span.trace };
-  return traced;
+function withStep(context: TracedContext, span: StepSpan): Context {
+  // The context is the new object of `operandContext()`, so a second copy is not necessary
+  if (span.trace !== undefined) (context as { trace?: TraceContext }).trace = span.trace;
+  return context;
 }
 
 /** The value that a step span records for a failed result: the error of the host, else the reason. */
@@ -971,14 +984,19 @@ function hostError(error: unknown): unknown {
 }
 
 /** This function does a call of the host. It changes a `Failure` that the call throws, or that its promise rejects with (`hostError()`). */
-function hostCall(start: () => unknown): unknown {
+function hostCall(start: () => unknown, trace: TraceContext | undefined): unknown {
   let done: unknown;
   try {
-    done = start();
+    done = trace === undefined ? start() : otelContext.with(trace, start);
   } catch (error) {
     throw hostError(error);
   }
-  return done instanceof Promise ? done.catch((error: unknown) => Promise.reject(hostError(error))) : done;
+  return done instanceof Promise ? done.catch(rejectHostError) : done;
+}
+
+/** This function rejects with the error of the host. */
+function rejectHostError(error: unknown): Promise<never> {
+  return Promise.reject(hostError(error));
 }
 
 /** The message of a failed result, as the control-flow procedures read an error. */
@@ -1112,7 +1130,7 @@ export function programMachine(host: ProgramHost): Machine {
     }
     if (raw) value = withScope(value, scope);
     const trace = traceOf(context);
-    const effect: CallEffect = { position, input: value, source, consumer: origin?.consumer, ...(trace === undefined ? {} : { trace }) };
+    const effect: CallEffect = { position, input: value, source, consumer: origin?.consumer, trace };
     return yield* input.effect(ref.path as readonly Key[], effect);
   }
 
@@ -1152,7 +1170,8 @@ export function programMachine(host: ProgramHost): Machine {
     const results: unknown[] = [];
     for (const [index, step] of steps.entries()) {
       const stepSource = sourceSteps[index];
-      const call = isAnyProcedureRef(stepSource) ? normalizeRef(stepSource) : undefined;
+      // The document of a planned step has its call already
+      const call = (shared && plannedOriginOf(step)?.call) ?? (isAnyProcedureRef(stepSource) ? normalizeRef(stepSource) : undefined);
       const name = headerName(call?.$name);
       const span = startStepSpan(STEP_SPAN_NAMES.chain, traceOf(input.context), stepAttributes(index, name, call?.path));
       let result: Result | undefined;
@@ -1465,7 +1484,7 @@ export async function runDocument(doc: ProgramDocument, options: RunDocumentOpti
     const rootExecutor = payload.position === "root" ? options.rootExecutor : undefined;
     const start = (): unknown => (rootExecutor ? rootExecutor(path, payload.input) : options.executor(path, payload.input));
     // A call of a step starts in the trace context of the step span: it is a child of that span
-    return hostCall(payload.trace === undefined ? start : () => otelContext.with(payload.trace!, start));
+    return hostCall(start, payload.trace);
   };
   const shared = isSharedChain(doc);
   const plan = shared ? sharedChainPlan(machine) : prepare(machine, doc);

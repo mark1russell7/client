@@ -9,6 +9,7 @@
 import { errorMessage } from "@mark1russell7/text";
 import { InvocationError, closableUnread, type Interceptor, type Invocation, type ProcedureOutput } from "./invoke.js";
 import { pathToKey, type ProcedurePath } from "./types.js";
+import { keyOfProcedurePath } from "./path-key.js";
 import { toMs, type Duration } from "../duration.js";
 import { realClock, type Cancel } from "../clock.js";
 import { deadlinePassed, type Scope } from "../call-scope.js";
@@ -270,7 +271,7 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
   return (invocation, next) => {
     const outer = invocation.parent ? open.get(invocation.parent.id) : undefined;
     const parent = outer?.span;
-    const key = pathToKey(invocation.path);
+    const key = keyOfProcedurePath(invocation.path);
     // With no SDK, the API gives no ids, so the call reads no parent for it
     const api = options.apiSpans !== false && hasApiTracer();
     // With an SDK, the span of the API gives the ids (roadmap C8 of otel-ts, D5). The parent is the
@@ -513,7 +514,7 @@ export function metricsInterceptor(options: MetricsInterceptorOptions = {}): Met
     );
   return {
     interceptor: (invocation, next) => {
-      const key = pathToKey(invocation.path);
+      const key = keyOfProcedurePath(invocation.path);
       const request = invocation.depth === 0;
       const call: OpenCall = { key, start: now(), request, idleAtStart: request ? idle() : undefined, steps: key === CHAIN_KEY ? stepsOf(invocation.input) : undefined };
       return recorded(call, next());

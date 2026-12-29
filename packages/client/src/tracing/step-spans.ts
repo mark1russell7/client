@@ -63,10 +63,10 @@ export function startStepSpan(name: string, parent: Context | undefined, attribu
 
 /** The attributes of the step `index` of a composed procedure. `id` is its `$name`, `method` its procedure path. */
 export function stepAttributes(index: number | undefined, id: string | undefined, method: readonly string[] | undefined): Attributes {
-  return {
-    ...(index === undefined ? {} : { [STEP_ATTRIBUTES.index]: index }),
-    [STEP_ATTRIBUTES.id]: id ?? String(index),
-    ...(method === undefined ? {} : { [STEP_ATTRIBUTES.method]: pathToKey(method) }),
-  };
+  const attributes: Attributes = {};
+  if (index !== undefined) attributes[STEP_ATTRIBUTES.index] = index;
+  attributes[STEP_ATTRIBUTES.id] = id ?? String(index);
+  if (method !== undefined) attributes[STEP_ATTRIBUTES.method] = pathToKey(method);
+  return attributes;
 }
 
