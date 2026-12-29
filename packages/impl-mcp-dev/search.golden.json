@@ -1,5 +1,5 @@
 {
-  "about": "The golden queries of the tool search. Each query is a task in the words of a model, and expect lists the tools that answer it. The first 48 queries were written from the tool names before the first run. The last 20 were written on 2026-11-16 before the first run of the synonyms, as a held-out set. The 5 queries of the sink tools were written on 2026-11-28 before their first run. The 6 queries of the pnpm tools were written on 2026-12-06 in one change with the descriptions of these tools, so they are not a held-out set. The 5 queries of the workflow tools were written on 2026-12-20 before their first run. The query of `workflow.outputChoices` was written on 2026-12-20 with its procedure. The test search-quality.test.ts ranks each query over the tools of the dev-tools server and holds the floors: a drop fails, and a gain fails until the floors record it.",
+  "about": "The golden queries of the tool search. Each query is a task in the words of a model, and expect lists the tools that answer it. The first 48 queries were written from the tool names before the first run. The last 20 were written on 2026-11-16 before the first run of the synonyms, as a held-out set. The 5 queries of the sink tools were written on 2026-11-28 before their first run. The 6 queries of the pnpm tools were written on 2026-12-06 in one change with the descriptions of these tools, so they are not a held-out set. The 5 queries of the workflow tools were written on 2026-12-20 before their first run. The query of `workflow.outputChoices` was written on 2026-12-20 with its procedure. The test search-quality.test.ts ranks each query over the tools of the dev-tools server and holds the floors: a drop fails, and a gain fails until the floors record it. The field first is the first hit of the query: a different first hit fails until the file records it.",
   "floors": {
     "queries": 85,
     "hit1": 72,
@@ -11,514 +11,599 @@
       "query": "list running containers",
       "expect": [
         "docker.ps"
-      ]
+      ],
+      "first": "docker.exec"
     },
     {
       "query": "show the logs of a container",
       "expect": [
         "docker.logs",
         "docker.compose.logs"
-      ]
+      ],
+      "first": "docker.logs"
     },
     {
       "query": "start the services of a compose file",
       "expect": [
         "docker.compose.up"
-      ]
+      ],
+      "first": "docker.compose.up"
     },
     {
       "query": "stop and remove the compose stack",
       "expect": [
         "docker.compose.down"
-      ]
+      ],
+      "first": "docker.compose.down"
     },
     {
       "query": "build a docker image from a Dockerfile",
       "expect": [
         "docker.build",
         "docker.compose.build"
-      ]
+      ],
+      "first": "docker.build"
     },
     {
       "query": "download an image from a registry",
       "expect": [
         "docker.pull"
-      ]
+      ],
+      "first": "docker.pull"
     },
     {
       "query": "run a command inside a running container",
       "expect": [
         "docker.exec"
-      ]
+      ],
+      "first": "docker.exec"
     },
     {
       "query": "create a volume",
       "expect": [
         "docker.volume.create"
-      ]
+      ],
+      "first": "docker.volume.create"
     },
     {
       "query": "stop a container",
       "expect": [
         "docker.stop"
-      ]
+      ],
+      "first": "docker.stop"
     },
     {
       "query": "find documents in a mongo collection",
       "expect": [
         "mongo.documents.find"
-      ]
+      ],
+      "first": "mongo.documents.find"
     },
     {
       "query": "count the documents that match a filter",
       "expect": [
         "mongo.documents.count"
-      ]
+      ],
+      "first": "mongo.documents.count"
     },
     {
       "query": "insert a document into mongodb",
       "expect": [
         "mongo.documents.insert"
-      ]
+      ],
+      "first": "mongo.documents.insert"
     },
     {
       "query": "run an aggregation pipeline",
       "expect": [
         "mongo.documents.aggregate"
-      ]
+      ],
+      "first": "mongo.documents.aggregate"
     },
     {
       "query": "check that the database answers",
       "expect": [
         "mongo.database.ping"
-      ]
+      ],
+      "first": "mongo.database.ping"
     },
     {
       "query": "create an index on a collection",
       "expect": [
         "mongo.indexes.create"
-      ]
+      ],
+      "first": "mongo.indexes.create"
     },
     {
       "query": "delete documents",
       "expect": [
         "mongo.documents.delete"
-      ]
+      ],
+      "first": "mongo.documents.delete"
     },
     {
       "query": "explain the query plan",
       "expect": [
         "mongo.documents.explain"
-      ]
+      ],
+      "first": "mongo.documents.explain"
     },
     {
       "query": "list the tables of a sqlite database",
       "expect": [
         "sqlite.tables"
-      ]
+      ],
+      "first": "sqlite.tables"
     },
     {
       "query": "run a SQL select query",
       "expect": [
         "sqlite.query"
-      ]
+      ],
+      "first": "sqlite.query"
     },
     {
       "query": "the schema of a sqlite table",
       "expect": [
         "sqlite.schema"
-      ]
+      ],
+      "first": "sqlite.schema"
     },
     {
       "query": "run the unit tests",
       "expect": [
         "vitest.run"
-      ]
+      ],
+      "first": "vitest.run"
     },
     {
       "query": "test coverage report",
       "expect": [
         "vitest.coverage"
-      ]
+      ],
+      "first": "vitest.coverage"
     },
     {
       "query": "parse a yaml file",
       "expect": [
         "yaml.parse"
-      ]
+      ],
+      "first": "yaml.parse"
     },
     {
       "query": "turn an object into yaml text",
       "expect": [
         "yaml.stringify"
-      ]
+      ],
+      "first": "yaml.parse"
     },
     {
       "query": "the difference between two json documents",
       "expect": [
         "json.diff"
-      ]
+      ],
+      "first": "json.diff"
     },
     {
       "query": "apply a json patch",
       "expect": [
         "json.patch"
-      ]
+      ],
+      "first": "json.patch"
     },
     {
       "query": "validate json against a schema",
       "expect": [
         "json.validate"
-      ]
+      ],
+      "first": "json.validate"
     },
     {
       "query": "deep merge two objects",
       "expect": [
         "json.merge"
-      ]
+      ],
+      "first": "json.merge"
     },
     {
       "query": "query a json value with a path expression",
       "expect": [
         "json.query"
-      ]
+      ],
+      "first": "json.query"
     },
     {
       "query": "make a new package in the monorepo",
       "expect": [
         "lib.new"
-      ]
+      ],
+      "first": "lib.new"
     },
     {
       "query": "find import cycles between packages",
       "expect": [
         "lib.importCycles"
-      ]
+      ],
+      "first": "lib.importCycles"
     },
     {
       "query": "the dependency graph of the workspace packages",
       "expect": [
         "lib.graph"
-      ]
+      ],
+      "first": "lib.graph"
     },
     {
       "query": "check every package against the template",
       "expect": [
         "lib.audit"
-      ]
+      ],
+      "first": "json.validate"
     },
     {
       "query": "rename a package",
       "expect": [
         "lib.rename"
-      ]
+      ],
+      "first": "lib.rename"
     },
     {
       "query": "scaffold a new procedure",
       "expect": [
         "procedure.new"
-      ]
+      ],
+      "first": "procedure.new"
     },
     {
       "query": "find a procedure by words",
       "expect": [
         "procedure.search"
-      ]
+      ],
+      "first": "procedure.search"
     },
     {
       "query": "list all the registered procedures",
       "expect": [
         "procedure.list"
-      ]
+      ],
+      "first": "procedure.list"
     },
     {
       "query": "remove a procedure",
       "expect": [
         "procedure.delete"
-      ]
+      ],
+      "first": "procedure.delete"
     },
     {
       "query": "run steps in sequence",
       "expect": [
         "client.chain"
-      ]
+      ],
+      "first": "client.trace"
     },
     {
       "query": "run calls at the same time",
       "expect": [
         "client.parallel"
-      ]
+      ],
+      "first": "program.compile"
     },
     {
       "query": "if then else on a condition",
       "expect": [
         "client.conditional"
-      ]
+      ],
+      "first": "client.conditional"
     },
     {
       "query": "catch an error and run a fallback",
       "expect": [
         "client.tryCatch"
-      ]
+      ],
+      "first": "client.tryCatch"
     },
     {
       "query": "apply a call to each item of a list",
       "expect": [
         "client.map"
-      ]
+      ],
+      "first": "handle.list"
     },
     {
       "query": "check a program for errors before it runs",
       "expect": [
         "program.check"
-      ]
+      ],
+      "first": "program.check"
     },
     {
       "query": "draw a diagram of a program",
       "expect": [
         "program.diagram"
-      ]
+      ],
+      "first": "program.diagram"
     },
     {
       "query": "generate the config files from cue",
       "expect": [
         "cue.generate"
-      ]
+      ],
+      "first": "cue.generate"
     },
     {
       "query": "add a feature to the package configuration",
       "expect": [
         "cue.add"
-      ]
+      ],
+      "first": "cue.add"
     },
     {
       "query": "search the stored log lines",
       "expect": [
         "logs.query"
-      ]
+      ],
+      "first": "logs.query"
     },
     {
       "query": "kill a running container",
       "expect": [
         "docker.stop"
-      ]
+      ],
+      "first": "docker.stop"
     },
     {
       "query": "fetch the latest image of a service",
       "expect": [
         "docker.pull"
-      ]
+      ],
+      "first": "docker.pull"
     },
     {
       "query": "execute a shell inside a container",
       "expect": [
         "docker.exec"
-      ]
+      ],
+      "first": "docker.exec"
     },
     {
       "query": "erase the documents that match a filter",
       "expect": [
         "mongo.documents.delete"
-      ]
+      ],
+      "first": "mongo.documents.delete"
     },
     {
       "query": "add a new record to a mongo collection",
       "expect": [
         "mongo.documents.insert"
-      ]
+      ],
+      "first": "mongo.collections.create"
     },
     {
       "query": "modify the documents that match a query",
       "expect": [
         "mongo.documents.update"
-      ]
+      ],
+      "first": "mongo.documents.update"
     },
     {
       "query": "compare two json values",
       "expect": [
         "json.diff"
-      ]
+      ],
+      "first": "json.diff"
     },
     {
       "query": "combine two json objects into one",
       "expect": [
         "json.merge"
-      ]
+      ],
+      "first": "json.merge"
     },
     {
       "query": "convert a yaml string to an object",
       "expect": [
         "yaml.parse"
-      ]
+      ],
+      "first": "yaml.stringify"
     },
     {
       "query": "execute the test suite",
       "expect": [
         "vitest.run"
-      ]
+      ],
+      "first": "sqlite.execute"
     },
     {
       "query": "remove a mongo collection",
       "expect": [
         "mongo.collections.drop"
-      ]
+      ],
+      "first": "mongo.collections.drop"
     },
     {
       "query": "show the images on this machine",
       "expect": [
         "docker.images"
-      ]
+      ],
+      "first": "docker.images"
     },
     {
       "query": "tear down the compose project",
       "expect": [
         "docker.compose.down"
-      ]
+      ],
+      "first": "docker.compose.down"
     },
     {
       "query": "fold a list into one value",
       "expect": [
         "client.reduce"
-      ]
+      ],
+      "first": "json.diff"
     },
     {
       "query": "verify that a json document matches a schema",
       "expect": [
         "json.validate"
-      ]
+      ],
+      "first": "json.validate"
     },
     {
       "query": "remove an index from a collection",
       "expect": [
         "mongo.indexes.drop"
-      ]
+      ],
+      "first": "mongo.indexes.drop"
     },
     {
       "query": "run several calls concurrently",
       "expect": [
         "client.parallel"
-      ]
+      ],
+      "first": "client.parallel"
     },
     {
       "query": "look up one procedure by its path",
       "expect": [
         "procedure.get"
-      ]
+      ],
+      "first": "docker.compose.up"
     },
     {
       "query": "store a log line",
       "expect": [
         "logs.store"
-      ]
+      ],
+      "first": "logs.store"
     },
     {
       "query": "the stats of a mongo collection",
       "expect": [
         "mongo.collections.stats"
-      ]
+      ],
+      "first": "mongo.collections.stats"
     },
     {
       "query": "the slowest spans of the last hour",
       "expect": [
         "sink.slowest"
-      ]
+      ],
+      "first": "sink.slowest"
     },
     {
       "query": "the failed requests and the error logs of a service",
       "expect": [
         "sink.errors"
-      ]
+      ],
+      "first": "sink.errors"
     },
     {
       "query": "the error rate of each service",
       "expect": [
         "sink.services"
-      ]
+      ],
+      "first": "sink.services"
     },
     {
       "query": "show all the spans of one trace id",
       "expect": [
         "sink.trace"
-      ]
+      ],
+      "first": "sink.trace"
     },
     {
       "query": "how much telemetry does the sink store",
       "expect": [
         "sink.stats"
-      ]
+      ],
+      "first": "sink.stats"
     },
     {
       "query": "install the dependencies of a project",
       "expect": [
         "pnpm.install"
-      ]
+      ],
+      "first": "pnpm.install"
     },
     {
       "query": "add a dev dependency",
       "expect": [
         "pnpm.add"
-      ]
+      ],
+      "first": "pnpm.add"
     },
     {
       "query": "uninstall a package",
       "expect": [
         "pnpm.remove"
-      ]
+      ],
+      "first": "pnpm.remove"
     },
     {
       "query": "why is this package in node_modules",
       "expect": [
         "pnpm.why"
-      ]
+      ],
+      "first": "pnpm.why"
     },
     {
       "query": "which dependencies have a newer version",
       "expect": [
         "pnpm.outdated"
-      ]
+      ],
+      "first": "pnpm.outdated"
     },
     {
       "query": "list installed packages",
       "expect": [
         "pnpm.list"
-      ]
+      ],
+      "first": "pnpm.list"
     },
     {
       "query": "make a new workflow",
       "expect": [
         "workflow.create"
-      ]
+      ],
+      "first": "workflow.create"
     },
     {
       "query": "add a job to a workflow document",
       "expect": [
         "workflow.addJob"
-      ]
+      ],
+      "first": "workflow.addJob"
     },
     {
       "query": "make one job wait for another job",
       "expect": [
         "workflow.setNeed"
-      ]
+      ],
+      "first": "workflow.moveStep"
     },
     {
       "query": "add a step that calls a procedure to a job",
       "expect": [
         "workflow.addProcedureStep",
         "workflow.addStep"
-      ]
+      ],
+      "first": "workflow.addProcedureStep"
     },
     {
       "query": "find the problems of a workflow document",
       "expect": [
         "workflow.check"
-      ]
+      ],
+      "first": "mongo.documents.find"
     },
     {
       "query": "which outputs of earlier jobs can this step input use",
       "expect": [
         "workflow.outputChoices"
-      ]
+      ],
+      "first": "workflow.outputChoices"
     }
   ]
 }
