@@ -6,7 +6,8 @@
 import { ROOT_CONTEXT, context, createContextKey, type Context, type ContextManager } from "@opentelemetry/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
-import type { invokeProcedure as invokeFunction } from "./invoke.js";
+import type * as CallMetrics from "../tracing/call-metrics.js";
+import type { Interceptor, invokeProcedure as invokeFunction } from "./invoke.js";
 import type { AnyProcedure } from "./types.js";
 
 const MARK = createContextKey("mark");
@@ -44,12 +45,20 @@ describe("the first narrowed call loads the rules of the narrowing", () => {
   let loads: number;
   let open: () => void;
   let failing: boolean;
+  /** The calls that the metric `rpc.server.call.duration` counts: the name, the error and the mark of the context. */
+  let served: unknown[][];
+  let tracing: Interceptor;
 
   beforeEach(async () => {
     vi.resetModules();
     runs = 0;
     loads = 0;
     failing = false;
+    served = [];
+    vi.doMock("../tracing/call-metrics.js", async (original) => ({
+      ...(await original<typeof CallMetrics>()),
+      recordServedCall: (...[method, , error, from]: Parameters<typeof CallMetrics.recordServedCall>) => void served.push([method, String(error), from.getValue(MARK)]),
+    }));
     const gate = new Promise<void>((resolve) => (open = resolve));
     vi.doMock("./narrowing.js", async (original) => {
       loads++;
@@ -59,6 +68,7 @@ describe("the first narrowed call loads the rules of the narrowing", () => {
     });
     const { createProcedure } = await import("./define.js");
     ({ invokeProcedure } = await import("./invoke.js"));
+    tracing = (await import("./interceptors.js")).tracingInterceptor({ onSpan: () => {} });
     write = createProcedure()
       .path(["notes", "write"])
       .input(z.object({}))
@@ -73,6 +83,7 @@ describe("the first narrowed call loads the rules of the narrowing", () => {
 
   afterEach(() => {
     vi.doUnmock("./narrowing.js");
+    vi.doUnmock("../tracing/call-metrics.js");
     vi.resetModules();
     context.disable();
   });
@@ -105,6 +116,19 @@ describe("the first narrowed call loads the rules of the narrowing", () => {
     await expect(invokeProcedure(write, {}, { narrow: NO_WRITES })).rejects.toThrow();
     // Also a narrowing that permits the call does not run without its rules
     await expect(invokeProcedure(write, {}, { narrow: { effects: { writes: ["fs"] } } })).rejects.toThrow();
+    expect(runs).toBe(0);
+  });
+
+  it("counts a call of the host whose rules do not load, in the context of its caller", async () => {
+    context.setGlobalContextManager(new SyncContexts());
+    failing = true;
+    open();
+    const call = (options: object): Promise<unknown> => context.with(ROOT_CONTEXT.setValue(MARK, "caller"), () => invokeProcedure(write, {}, { narrow: NO_WRITES, ...options }));
+    await expect(call({ interceptors: [tracing] })).rejects.toThrow();
+    expect(served).toEqual([["notes.write", expect.stringContaining("Error"), "caller"]]);
+    // A call with no tracing is not a call that the host counts
+    await expect(call({})).rejects.toThrow();
+    expect(served).toHaveLength(1);
     expect(runs).toBe(0);
   });
 

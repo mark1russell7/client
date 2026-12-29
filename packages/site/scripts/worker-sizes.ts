@@ -9,10 +9,14 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { createPrinter } from "@mark1russell7/text/print";
 import { build, type Rollup } from "vite";
 import { SCRIPT_ESBUILD, WORKER_FORMAT, WORKER_ROLLUP } from "../src/build-time/worker-build.ts";
 import { LIMIT, gzipSize, moduleBytes, sizeProblems, type WorkerSize, type WorkerSizes } from "../src/build-time/worker-sizes.ts";
+
+// An unknown flag is an error, before the build
+const { values: flags } = parseArgs({ options: { write: { type: "boolean" }, table: { type: "boolean" } } });
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const RECORD = join(SITE, "worker-sizes.json");
@@ -65,11 +69,11 @@ function examineShipped(name: string, measured: number): void {
 
 const print = createPrinter({ out: process.stdout, err: process.stderr });
 const sizes: WorkerSizes = Object.fromEntries(await Promise.all(WORKERS.map(async (name) => [name, await sizeOf(name)] as const)));
-if (process.argv.includes("--write")) writeFileSync(RECORD, `${JSON.stringify(sizes, null, 2)}\n`);
+if (flags.write) writeFileSync(RECORD, `${JSON.stringify(sizes, null, 2)}\n`);
 const record: WorkerSizes = existsSync(RECORD) ? (JSON.parse(readFileSync(RECORD, "utf8")) as WorkerSizes) : {};
 for (const [name, { gzip, later, modules }] of Object.entries(sizes)) {
   print.line(`${name}: ${gzip} bytes after gzip (the record has ${record[name]?.gzip ?? "none"}), and ${later} bytes in scripts that load later`);
-  if (process.argv.includes("--table")) print.table(Object.entries(modules).map(([module, bytes]) => [bytes, module]), { align: ["end", "start"] });
+  if (flags.table) print.table(Object.entries(modules).map(([module, bytes]) => [bytes, module]), { align: ["end", "start"] });
 }
 const problems = sizeProblems(record, sizes);
 for (const problem of problems) print.status("fail", problem);

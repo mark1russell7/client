@@ -527,6 +527,15 @@ function prepareInvocation(
 }
 
 /**
+ * This function records the point of a call of the host that ends before its interceptors. The tracing interceptor
+ * does not run for such a call, so it records no point.
+ */
+function recordUnstarted(procedure: AnyProcedure, options: InvokeOptions, start: number, error: unknown, from: Context): void {
+  if (options.parent !== undefined || !(options.interceptors ?? []).some(makesApiSpans)) return;
+  recordServedCall(pathToKey(procedure.path), performance.now() - start, error, from);
+}
+
+/**
  * This function runs a procedure: it validates the input, makes the context, runs the handler
  * and validates the output. It throws an `InvocationError` for an invocation that cannot run,
  * and the handler's own error when the handler throws. The interceptors of the options run
@@ -537,24 +546,25 @@ export function invokeProcedure<TOutput = unknown>(
   input: unknown,
   options: InvokeOptions = {},
 ): Promise<ProcedureOutput<TOutput>> {
+  const start = performance.now();
   if (!narrowingRules && asksForNarrowing(options)) {
+    const from = otelContext.active();
     // The rules load with the first call that narrows. A failed load rejects the call, so no call runs without its narrowing
-    return afterLoad(import("./narrowing.js"), (rules) => {
+    const load = import("./narrowing.js").catch((error: unknown) => {
+      recordUnstarted(procedure, options, start, error, from);
+      throw error;
+    });
+    return afterLoad(load, (rules) => {
       narrowingRules = rules;
       return invokeProcedure<TOutput>(procedure, input, options);
     });
   }
-  const { path } = procedure;
-  const start = performance.now();
   let invocation: Invocation;
   let interceptors: readonly Interceptor[];
   try {
     ({ invocation, interceptors, options } = prepareInvocation(procedure, input, options));
   } catch (error) {
-    // The interceptors do not run, so the tracing interceptor records no point of the call of the host
-    if (options.parent === undefined && (options.interceptors ?? []).some(makesApiSpans)) {
-      recordServedCall(pathToKey(path), performance.now() - start, error, otelContext.active());
-    }
+    recordUnstarted(procedure, options, start, error, otelContext.active());
     return Promise.reject(error);
   }
   if (interceptors.length === 0) return runInvocation<TOutput>(invocation, options);
@@ -685,8 +695,10 @@ function runAdmitted<TOutput>(invocation: Invocation, options: InvokeOptions): P
  * an async function keeps all its variables on the heap while it waits.
  */
 function runHandler<TOutput>(invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): Promise<ProcedureOutput<TOutput>> {
+  // A browser has no context after the wait, so the steps of a stream get the context from here
+  const from = otelContext.active();
   return handlerResult(invocation, options, scope).then(
-    (result) => outputOf<TOutput>(result, invocation, options, scope),
+    (result) => outputOf<TOutput>(result, invocation, options, scope, from),
     (error: unknown) => {
       if (scope !== undefined) endScope(scope);
       throw error;
@@ -717,13 +729,13 @@ async function waitedResult(parsing: SchemaResult<unknown> | Promise<SchemaResul
 }
 
 /** This function makes the output of a call from the result of its handler, and closes the scope of the call. */
-function outputOf<TOutput>(result: unknown, invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): ProcedureOutput<TOutput> | Promise<ProcedureOutput<TOutput>> {
+function outputOf<TOutput>(result: unknown, invocation: Invocation, options: InvokeOptions, scope: Scope | undefined, from: Context): ProcedureOutput<TOutput> | Promise<ProcedureOutput<TOutput>> {
   const { procedure } = invocation;
   // The scope of a stream closes at the end of the stream, and the scope of a value with a wait after that wait
   let later = false;
   try {
     if (isAsyncIterable(result)) {
-      const output: ProcedureOutput<TOutput> = { kind: "stream", items: streamOf<TOutput>(result, invocation, options, scope) };
+      const output: ProcedureOutput<TOutput> = { kind: "stream", items: streamOf<TOutput>(result, invocation, options, scope, from) };
       later = true;
       return output;
     }
@@ -768,9 +780,9 @@ function acceptedInput(parsed: SchemaResult<unknown>, { input, path }: Invocatio
   return parsed.value === input ? input : withScope(parsed.value, scopeOf(input));
 }
 
-/** The context of OpenTelemetry of a handler. With a scope, it is the active scope: a client of the service reads it there. */
-function handlerContext(scope: Scope | undefined): Context {
-  return scope === undefined ? otelContext.active() : withActiveScope(otelContext.active(), scope);
+/** The context of a handler in the context `from` of its call. With a scope, it is the active scope: a client of the service reads it there. */
+function handlerContext(from: Context, scope: Scope | undefined): Context {
+  return scope === undefined ? from : withActiveScope(from, scope);
 }
 
 /** This function starts the handler of a call in its context, and gives what the handler returns. */
@@ -778,14 +790,14 @@ function startHandler(data: unknown, invocation: Invocation, options: InvokeOpti
   const { procedure } = invocation;
   const run = (): unknown => procedure.handler!(data, contextOf(procedure, options, invocation, invocation, scope));
   const start = invocation.depth === 0 ? (): unknown => timedHandler(invocation.path, run) : run;
-  return scope === undefined ? start() : otelContext.with(handlerContext(scope), start);
+  return scope === undefined ? start() : otelContext.with(handlerContext(otelContext.active(), scope), start);
 }
 
 /** The items of a handler that gives a stream. The scope of the call closes at their end. */
-function streamOf<TOutput>(result: AsyncIterable<unknown>, invocation: Invocation, options: InvokeOptions, scope: Scope | undefined): AsyncGenerator<TOutput, void, undefined> {
+function streamOf<TOutput>(result: AsyncIterable<unknown>, invocation: Invocation, options: InvokeOptions, scope: Scope | undefined, from: Context): AsyncGenerator<TOutput, void, undefined> {
   // The reader takes the items after this call returned, in its own context. Thus each step of the
   // handler runs in the context of its call, as the handler of a single value does.
-  const steps = stepsIn(handlerContext(scope), result);
+  const steps = stepsIn(handlerContext(from, scope), result);
   // A reader that closes the stream before its first item closes the result of the handler too
   const items = closableUnread(validatedItems(invocation.procedure, steps, invocation.signal), steps);
   const admit = invocation.depth === 0 ? options.admitItem : undefined;

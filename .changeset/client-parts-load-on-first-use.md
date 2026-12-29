@@ -2,7 +2,7 @@
 "@procedures/client": patch
 ---
 
-Some parts of the client load at their first use. Thus a browser bundle has fewer bytes at its start. In the two workers of the documentation site, the size after gzip is 101474 and 102237 bytes, and it was 115219 and 111490 bytes.
+Some parts of the client load at their first use. Thus a browser bundle has fewer bytes at its start. In the two workers of the documentation site, the size after gzip is 101517 and 102268 bytes, and it was 115219 and 111490 bytes.
 
 - These parts load later: the subscriber of the remote events, the code of `route()` and `routeStream()`, the rules of the narrowing, and the code of `procedure.search`, `procedure.manifest` and `procedure.get`. No export changes.
 - The first subscription starts its call at once. The events that arrive during the load go to the handler after the load, one time and in their sequence.
