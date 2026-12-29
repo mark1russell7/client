@@ -378,10 +378,10 @@ importers:
         specifier: ^0.5.0
         version: 0.5.40
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -579,10 +579,10 @@ importers:
         specifier: ^0.3.38
         version: 0.3.38(esbuild@0.28.2)
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -668,10 +668,10 @@ importers:
         specifier: ^0.4.3
         version: 0.4.3(@swc/core@1.16.32)(dependency-cruiser@18.9.1)
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -973,10 +973,10 @@ importers:
         specifier: ^0.5.0
         version: 0.5.2
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -2490,10 +2490,10 @@ importers:
         specifier: ^0.39.9
         version: 0.39.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
       zod:
         specifier: ^4.6.5
@@ -2847,10 +2847,10 @@ importers:
         specifier: ^0.69.1
         version: 0.69.1
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -3559,10 +3559,10 @@ importers:
         specifier: ^0.0.13
         version: 0.0.13
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -4170,10 +4170,10 @@ importers:
         specifier: ^1.10.1
         version: 1.10.1
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/shell':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client-shell
       zod:
         specifier: ^4.6.5
@@ -4283,10 +4283,10 @@ importers:
         specifier: ^1.10.1
         version: 1.10.1
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/shell':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client-shell
       zod:
         specifier: ^4.6.5
@@ -4890,10 +4890,10 @@ importers:
         specifier: ^0.12.7
         version: 0.12.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -5137,13 +5137,13 @@ importers:
         specifier: ^1.9.0
         version: 1.10.0
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
       '@procedures/shell':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client-shell
       zod:
         specifier: ^4.6.5
@@ -5522,10 +5522,10 @@ importers:
         specifier: ^0.1.4
         version: 0.1.4(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.302.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -5790,10 +5790,10 @@ importers:
         specifier: ^1.10.0
         version: 1.10.0
       '@procedures/access':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../access
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       zod:
         specifier: ^4.6.5
@@ -5995,10 +5995,10 @@ importers:
         specifier: ^0.5.3
         version: 0.5.5(zod@4.6.7)
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -6041,10 +6041,10 @@ importers:
   packages/ps:
     dependencies:
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/shell':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client-shell
       zod:
         specifier: ^4.6.5
@@ -6531,10 +6531,10 @@ importers:
         specifier: ^0.15.1
         version: 0.15.7(75b785763e20789c67038c830d2de4f4)
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -7099,10 +7099,10 @@ importers:
         specifier: ^0.9.9
         version: 0.9.9(@types/react@19.3.4)(react@19.3.1)
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -7319,10 +7319,10 @@ importers:
         specifier: ^0.12.0
         version: 0.12.5
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -7371,10 +7371,10 @@ importers:
         specifier: ^0.1.4
         version: 0.1.8
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
       zod:
         specifier: ^4.6.5
@@ -7426,10 +7426,10 @@ importers:
         specifier: ^0.1.3
         version: 0.1.3
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -7619,10 +7619,10 @@ importers:
         specifier: ^0.3.0
         version: 0.3.10(@mark1russell7/rigor-chaos@0.5.2)(@mark1russell7/rigor-proxy@0.5.5(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':
@@ -7897,10 +7897,10 @@ importers:
         specifier: ^0.20.5
         version: 0.20.5(zod@4.6.7)
       '@procedures/client':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../client
       '@procedures/compiler':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../compiler
     devDependencies:
       '@mark1russell7/cue':

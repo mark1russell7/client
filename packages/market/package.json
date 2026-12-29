@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/market",
   "version": "0.77.0",
-  "private": true,
   "description": "The functions of @mark1russell7/market as procedures, made from its types: products, offers and price history.",
   "keywords": [
     "market",
@@ -69,8 +68,8 @@
   },
   "dependencies": {
     "@mark1russell7/market": "^0.12.7",
-    "@procedures/client": "workspace:*",
-    "@procedures/compiler": "workspace:*"
+    "@procedures/client": "workspace:^",
+    "@procedures/compiler": "workspace:^"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

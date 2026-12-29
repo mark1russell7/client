@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/kube",
   "version": "0.77.0",
-  "private": true,
   "description": "kubectl and kind as typed procedures: read a cluster as records, apply, wait, roll out and delete, and make and remove a kind cluster.",
   "keywords": [
     "kubernetes",
@@ -70,8 +69,8 @@
   },
   "dependencies": {
     "@mark1russell7/optional": "^1.10.1",
-    "@procedures/client": "workspace:*",
-    "@procedures/shell": "workspace:*",
+    "@procedures/client": "workspace:^",
+    "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"
   },
   "devDependencies": {
