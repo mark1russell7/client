@@ -31,7 +31,7 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 | `gh.run.view` | One workflow run with its jobs | reads |
 | `gh.run.rerun` | Run a workflow run again, or only its failed jobs | writes |
 | `gh.run.download` | Download the artifacts of a run: names, patterns, folder | writes `fs` |
-| `gh.run.log` | The steps and the output lines of one job, without the echo of each script: job, contains, limit | reads |
+| `gh.run.log` | The steps, the error lines and the output lines of one job, without the echo of each script: job, contains, limit | reads |
 | `gh.run.waiting` | The runs of a workflow that wait and that a merge can cancel, with the reason to hold the merge: repo, workflow | reads |
 | `gh.run.tests` | The time of each test file of a run, from the logs of its jobs: run, name | reads |
 | `gh.run.merged` | The open runs that test a commit of a merged pull request: pr | reads |
@@ -383,15 +383,19 @@ GitHub prints the script of each run step in the log, in a group that starts wit
 - `firstOutput(lines, pattern)` gives the first output line that matches a pattern.
 - `jobLogGroups(lines)` gives each group: its title, its first line and its last line.
 - `jobLogSteps(lines)` gives the span of each step: its title, its lines and its seconds.
+- `jobLogErrors(lines, rule)` gives the error lines: each text one time, with its step and its time stamp. `JOB_LOG_ERROR_RULE` is the usual rule.
 - `stampOf(line)` and `logLineText(line)` read one line.
 
+A log can have many megabytes. `readJobLog(chunks, rule)` takes the log as a stream of texts or bytes, for example the body of a `fetch` answer. It gives the groups, the steps and the error lines, and it keeps no line. The places of the cuts do not change the result. When the stream breaks, the function throws the error of the stream. `jobLogLineReader()` gives the lines of such a stream.
+
 ```typescript
-import { firstOutput, jobLogLines } from "@procedures/gh/job-log";
+import { firstOutput, jobLogLines, readJobLog } from "@procedures/gh/job-log";
 
 const pushed = firstOutput(jobLogLines(log), /^Pushed (\S+)/)?.match[1];
+const { steps, errors } = await readJobLog(answer.body);
 ```
 
-The procedure `gh.run.log` reads the log of a job through `gh` and gives the same output lines. `gh.run.view` gives the ids of the jobs.
+The procedure `gh.run.log` reads the log of a job through `gh` and gives the same output lines, with the first 20 error lines. `gh.run.view` gives the ids of the jobs.
 
 ### The checks, the stacks and the runs as data
 

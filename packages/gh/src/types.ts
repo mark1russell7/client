@@ -281,6 +281,12 @@ export interface GhRunLogLine {
   step: number;
 }
 
+/** An error line of gh.run.log. Its text has no mark of GitHub. */
+export interface GhRunLogError extends GhRunLogLine {
+  /** True for a line with the mark `##[error]` of GitHub */
+  marked: boolean;
+}
+
 export interface GhRunWaitingInput extends GhCommonInput {
   /** The repository as owner/name */
   repo: string;
@@ -489,6 +495,8 @@ export interface GhRunLogInput extends GhCommonInput {
 export interface GhRunLogOutput {
   job: number;
   steps: GhRunLogStep[];
+  /** The first error lines of the log (at most 20), one time each */
+  errors: GhRunLogError[];
   lines: GhRunLogLine[];
   /** The count of the matching lines before the limit */
   total: number;

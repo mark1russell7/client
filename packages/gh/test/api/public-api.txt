@@ -101,6 +101,7 @@ GhRunHeadMinutesInput: dist/types.d.ts#GhRunHeadMinutesInput
 GhRunHeadMinutesOutput: dist/types.d.ts#GhRunHeadMinutesOutput
 GhRunListInput: dist/types.d.ts#GhRunListInput
 GhRunListOutput: dist/types.d.ts#GhRunListOutput
+GhRunLogError: dist/types.d.ts#GhRunLogError
 GhRunLogInput: dist/types.d.ts#GhRunLogInput
 GhRunLogLine: dist/types.d.ts#GhRunLogLine
 GhRunLogOutput: dist/types.d.ts#GhRunLogOutput
@@ -131,8 +132,13 @@ GhWorkflowScheduleOutput: dist/types.d.ts#GhWorkflowScheduleOutput
 INSTALLATION_TOKEN_MAX_REPOSITORIES: dist/app-token.d.ts#INSTALLATION_TOKEN_MAX_REPOSITORIES
 InstallationToken: dist/app-token.d.ts#InstallationToken
 InstallationTokenInput: dist/app-token.d.ts#InstallationTokenInput
+JOB_LOG_ERROR_RULE: dist/job-log.d.ts#JOB_LOG_ERROR_RULE
+JobLogError: dist/job-log.d.ts#JobLogError
+JobLogErrorRule: dist/job-log.d.ts#JobLogErrorRule
 JobLogGroup: dist/job-log.d.ts#JobLogGroup
 JobLogLine: dist/job-log.d.ts#JobLogLine
+JobLogLineReader: dist/job-log.d.ts#JobLogLineReader
+JobLogRead: dist/job-log.d.ts#JobLogRead
 JobLogStep: dist/job-log.d.ts#JobLogStep
 LATE_READ_DEFAULTS: dist/late-reads.d.ts#LATE_READ_DEFAULTS
 LONGEST_RATE_WAIT_MS: dist/rest.d.ts#LONGEST_RATE_WAIT_MS
@@ -216,7 +222,9 @@ isPullRef: dist/states.d.ts#isPullRef
 isRateRefusal: dist/rest.d.ts#isRateRefusal
 isReadCall: dist/retry.d.ts#isReadCall
 isRepoRef: dist/states.d.ts#isRepoRef
+jobLogErrors: dist/job-log.d.ts#jobLogErrors
 jobLogGroups: dist/job-log.d.ts#jobLogGroups
+jobLogLineReader: dist/job-log.d.ts#jobLogLineReader
 jobLogLines: dist/job-log.d.ts#jobLogLines
 jobLogSteps: dist/job-log.d.ts#jobLogSteps
 lateRead: dist/late-reads.d.ts#lateRead
@@ -237,6 +245,7 @@ readAccountRepositories: dist/lists.d.ts#readAccountRepositories
 readBehindMerge: dist/behind-merge.d.ts#readBehindMerge
 readBillingUsage: dist/billing.d.ts#readBillingUsage
 readCommitPulls: dist/late-reads.d.ts#readCommitPulls
+readJobLog: dist/job-log.d.ts#readJobLog
 readMergeable: dist/late-reads.d.ts#readMergeable
 readOrganizationBudgets: dist/billing.d.ts#readOrganizationBudgets
 readPullCommits: dist/states.d.ts#readPullCommits
@@ -291,15 +300,23 @@ readPullCommits: dist/states.d.ts#readPullCommits
 
 ## ./job-log (dist/job-log.d.ts): names
 
+JOB_LOG_ERROR_RULE: dist/job-log.d.ts#JOB_LOG_ERROR_RULE
+JobLogError: dist/job-log.d.ts#JobLogError
+JobLogErrorRule: dist/job-log.d.ts#JobLogErrorRule
 JobLogGroup: dist/job-log.d.ts#JobLogGroup
 JobLogLine: dist/job-log.d.ts#JobLogLine
+JobLogLineReader: dist/job-log.d.ts#JobLogLineReader
+JobLogRead: dist/job-log.d.ts#JobLogRead
 JobLogStep: dist/job-log.d.ts#JobLogStep
 firstOutput: dist/job-log.d.ts#firstOutput
+jobLogErrors: dist/job-log.d.ts#jobLogErrors
 jobLogGroups: dist/job-log.d.ts#jobLogGroups
+jobLogLineReader: dist/job-log.d.ts#jobLogLineReader
 jobLogLines: dist/job-log.d.ts#jobLogLines
 jobLogSteps: dist/job-log.d.ts#jobLogSteps
 logLineText: dist/job-log.d.ts#logLineText
 outputLines: dist/job-log.d.ts#outputLines
+readJobLog: dist/job-log.d.ts#readJobLog
 stampOf: dist/job-log.d.ts#stampOf
 
 ## ./log-read (dist/log-read.d.ts): names
@@ -1724,6 +1741,22 @@ export declare function prCommitsOf(log: string, skip?: (file: string) => boolea
 ### dist/hot-spots.d.ts#rankHotSpots
 export declare function rankHotSpots(commits: readonly PrCommit[], conflicts: readonly PrConflict[], options?: RankOptions): HotSpotRow[];
 
+### dist/job-log.d.ts#JOB_LOG_ERROR_RULE
+export declare const JOB_LOG_ERROR_RULE: JobLogErrorRule;
+
+### dist/job-log.d.ts#JobLogError
+export interface JobLogError extends JobLogLine {
+    readonly step: number;
+    readonly marked: boolean;
+}
+
+### dist/job-log.d.ts#JobLogErrorRule
+export interface JobLogErrorRule {
+    readonly error: RegExp;
+    readonly noise: RegExp;
+    readonly most: number;
+}
+
 ### dist/job-log.d.ts#JobLogGroup
 export interface JobLogGroup {
     readonly title: string;
@@ -1737,6 +1770,20 @@ export interface JobLogLine {
     readonly index: number;
     readonly at: string | null;
     readonly text: string;
+}
+
+### dist/job-log.d.ts#JobLogLineReader
+export interface JobLogLineReader {
+    push(chunk: string | Uint8Array): JobLogLine[];
+    end(): JobLogLine[];
+}
+
+### dist/job-log.d.ts#JobLogRead
+export interface JobLogRead {
+    readonly lines: number;
+    readonly groups: JobLogGroup[];
+    readonly steps: JobLogStep[];
+    readonly errors: JobLogError[];
 }
 
 ### dist/job-log.d.ts#JobLogStep
@@ -1755,8 +1802,14 @@ export declare function firstOutput(lines: readonly JobLogLine[], pattern: RegEx
     readonly match: RegExpExecArray;
 } | null;
 
+### dist/job-log.d.ts#jobLogErrors
+export declare function jobLogErrors(lines: readonly JobLogLine[], rule?: Partial<JobLogErrorRule>): JobLogError[];
+
 ### dist/job-log.d.ts#jobLogGroups
 export declare function jobLogGroups(lines: readonly JobLogLine[]): JobLogGroup[];
+
+### dist/job-log.d.ts#jobLogLineReader
+export declare function jobLogLineReader(): JobLogLineReader;
 
 ### dist/job-log.d.ts#jobLogLines
 export declare function jobLogLines(log: string): JobLogLine[];
@@ -1769,6 +1822,9 @@ export declare function logLineText(line: string): string;
 
 ### dist/job-log.d.ts#outputLines
 export declare function outputLines(lines: readonly JobLogLine[]): JobLogLine[];
+
+### dist/job-log.d.ts#readJobLog
+export declare function readJobLog(chunks: Iterable<string | Uint8Array> | AsyncIterable<string | Uint8Array>, rule?: Partial<JobLogErrorRule>): Promise<JobLogRead>;
 
 ### dist/job-log.d.ts#stampOf
 export declare function stampOf(line: string): string | null;
@@ -3029,6 +3085,11 @@ export interface GhRunListInput extends GhCommonInput {
 ### dist/types.d.ts#GhRunListOutput
 export type GhRunListOutput = GhListOutput;
 
+### dist/types.d.ts#GhRunLogError
+export interface GhRunLogError extends GhRunLogLine {
+    marked: boolean;
+}
+
 ### dist/types.d.ts#GhRunLogInput
 export interface GhRunLogInput extends GhCommonInput {
     job: number;
@@ -3047,6 +3108,7 @@ export interface GhRunLogLine {
 export interface GhRunLogOutput {
     job: number;
     steps: GhRunLogStep[];
+    errors: GhRunLogError[];
     lines: GhRunLogLine[];
     total: number;
 }

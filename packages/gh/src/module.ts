@@ -569,6 +569,16 @@ const procedures: AnyProcedure[] = [
     z.object({
       job: z.number().describe("The id of the job"),
       steps: z.array(z.object({ title: z.string().describe("The first line of the script, or the action"), seconds: z.number().nullable().describe("The time from the first line to the last line") })).describe("The steps, in the order of the log"),
+      errors: z
+        .array(
+          z.object({
+            at: z.string().nullable().describe("The time stamp of GitHub"),
+            text: z.string().describe("The error line, with no mark of GitHub"),
+            step: z.number().describe("The place of its step in steps"),
+            marked: z.boolean().describe("True for a line with the mark ##[error] of GitHub"),
+          }),
+        )
+        .describe("The first error lines of the log (at most 20), one time each"),
       lines: z
         .array(z.object({ at: z.string().nullable().describe("The time stamp of GitHub"), text: z.string().describe("The line, with no time stamp and no color code"), step: z.number().describe("The place of its step in steps") }))
         .describe("The output lines"),
