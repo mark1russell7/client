@@ -14,9 +14,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
-import { heldTextWithout, openManifest, orderTextWith, ORDER_FILE, readPublishOrder, releaseChangeset, takeBack } from "./lib/first-publish.ts";
+import { heldTextWithout, openManifest, orderTextWith, ORDER_FILE, readPublishOrder, releaseChangeset, takeBack, waitingLine } from "./lib/first-publish.ts";
 import { HELD_FILE, isOnNpm, readHeldInput } from "./lib/held-packages.ts";
-import { trustsWorkflow, WORKFLOW } from "./lib/npm-trust.ts";
+import { readTrust } from "./lib/npm-trust.ts";
 import { root, workspacePackages, type WorkspacePackage } from "./lib/workspace.ts";
 
 const line = readCommandLine(process.argv.slice(2), { values: ["open", "release"] }, "node scripts/first-publish.ts [--open <group> | --release <group>]");
@@ -65,11 +65,12 @@ if (opened !== undefined) {
   const answers = await Promise.all(waits.map(async (name) => [name, await isOnNpm(name)] as const));
   const onNpm = new Set(answers.filter(([, has]) => has).map(([name]) => name));
   // A release that takes a package with no trusted publisher fails, after it published other packages
-  const ready = new Set([...onNpm].filter(trustsWorkflow));
+  const trusts = new Map([...onNpm].map((name) => [name, readTrust(name)]));
+  const ready = new Set([...onNpm].filter((name) => trusts.get(name)?.state === "trusts"));
   const { published, freed, waiting } = takeBack(names, input, ready);
-  for (const name of waiting) console.log(`wait  ${name}: ${onNpm.has(name) ? `it does not trust ${WORKFLOW}. Start node scripts/npm-bootstrap.ts --group ${released} --trust` : "npm does not have it"}`);
+  for (const name of waiting) console.log(waitingLine(name, trusts.get(name), released));
   if (published.length === 0) {
-    console.log("No held package of this group is on npm with its trust. Nothing changed.");
+    console.log("No held package of this group is on npm with a trust that the script read. Nothing changed.");
     process.exit(waiting.length > 0 ? 1 : 0);
   }
   const back = [...published, ...freed];
