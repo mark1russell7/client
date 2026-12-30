@@ -368,6 +368,7 @@ valueOfColumn: ./catalog#valueOfColumn
 AdapterProblem: ./contract#AdapterProblem
 type AsideReason: ./contract#AsideReason
 type AsideValue: ./contract#AsideValue
+AsyncLiveSource: ./contract#AsyncLiveSource
 type Bucket: ./contract#Bucket
 CAPABILITIES: ./contract#CAPABILITIES
 CAPABILITY_GROUPS: ./contract#CAPABILITY_GROUPS
@@ -582,6 +583,7 @@ type TableSource: ./contract#TableSource
 type TransactionLevel: ./contract#TransactionLevel
 adapterProblems: ./contract#adapterProblems
 applyLiveMessage: ./contract#applyLiveMessage
+asyncLiveOpening: ./contract#asyncLiveOpening
 builtOn: ./contract#builtOn
 capabilityLine: ./contract#capabilityLine
 capabilityRows: ./contract#capabilityRows
@@ -725,8 +727,10 @@ eventLogDraft: ./events#eventLogDraft
 ## ./eventlog (dist/eventlog/index.d.ts): names
 
 DEFAULT_LIVE_MAX_EVENTS: ./eventlog#DEFAULT_LIVE_MAX_EVENTS
+EventBackendLiveSourceOptions: ./eventlog#EventBackendLiveSourceOptions
 EventLogLiveSourceOptions: ./eventlog#EventLogLiveSourceOptions
 LiveValues: ./eventlog#LiveValues
+eventBackendLiveSource: ./eventlog#eventBackendLiveSource
 eventLogLiveSource: ./eventlog#eventLogLiveSource
 
 ## ./faults (dist/faults/index.d.ts): names
@@ -3146,6 +3150,13 @@ export interface AsideValue {
     readonly reason: AsideReason;
 }
 
+### ./contract#AsyncLiveSource
+export interface AsyncLiveSource extends Pick<LiveSource, "log" | "wait"> {
+    head(): number | Promise<number>;
+    snapshot(): LiveSnapshot | Promise<LiveSnapshot>;
+    changesSince(since: number): LiveChangesSince | Promise<LiveChangesSince>;
+}
+
 ### ./contract#Bucket
 export interface Bucket {
     get(name: string, options?: FileGetOptions): Promise<FileContent | undefined>;
@@ -4154,7 +4165,7 @@ export interface LivePollOptions {
 ### ./contract#LiveQueryProceduresOptions
 export interface LiveQueryProceduresOptions {
     readonly path: readonly string[];
-    readonly sourceOf: (context: ProcedureContext) => LiveSource | Promise<LiveSource>;
+    readonly sourceOf: (context: ProcedureContext) => AsyncLiveSource | Promise<AsyncLiveSource>;
     readonly beatMs?: number | undefined;
     readonly words?: string | undefined;
 }
@@ -4864,6 +4875,9 @@ export declare function adapterProblems(adapter: StoreAdapter): AdapterProblem[]
 ### ./contract#applyLiveMessage
 export declare function applyLiveMessage(state: LiveState, message: LiveMessage): LiveApplied;
 
+### ./contract#asyncLiveOpening
+export declare function asyncLiveOpening(source: AsyncLiveSource, since: number | undefined, log?: string): Promise<LiveMessage[]>;
+
 ### ./contract#builtOn
 export declare function builtOn(capability: CapabilityId): readonly CapabilityId[];
 
@@ -4927,7 +4941,7 @@ export declare function linesWithout<G extends CapabilityGroup>(words: Readonly<
 export declare function liveAbort(): LiveAbort;
 
 ### ./contract#liveAnswer
-export declare function liveAnswer(source: LiveSource, since: number | undefined, waitMs?: number, signal?: LiveSignal, log?: string): Promise<LiveMessage[]>;
+export declare function liveAnswer(source: AsyncLiveSource, since: number | undefined, waitMs?: number, signal?: LiveSignal, log?: string): Promise<LiveMessage[]>;
 
 ### ./contract#liveOpening
 export declare function liveOpening(source: LiveSource, since: number | undefined, log?: string): LiveMessage[];
@@ -4942,7 +4956,7 @@ export declare function liveQueryRemote(strategy: LiveStrategy, options?: LiveQu
 export declare function liveRows(state: LiveState): LiveRow[];
 
 ### ./contract#liveSession
-export declare function liveSession(source: LiveSource, options?: LiveSessionOptions): AsyncGenerator<LiveMessage>;
+export declare function liveSession(source: AsyncLiveSource, options?: LiveSessionOptions): AsyncGenerator<LiveMessage>;
 
 ### ./contract#liveSince
 export declare function liveSince(state: LiveState): number | undefined;
@@ -5341,6 +5355,11 @@ export declare function etcdRecords(options: EtcdAdapterOptions, start: string):
 ### ./eventlog#DEFAULT_LIVE_MAX_EVENTS
 export declare const DEFAULT_LIVE_MAX_EVENTS = 5000;
 
+### ./eventlog#EventBackendLiveSourceOptions
+export interface EventBackendLiveSourceOptions extends Omit<EventLogLiveSourceOptions, "log"> {
+    readonly log: Pick<EventBackend, "id" | "head" | "read">;
+}
+
 ### ./eventlog#EventLogLiveSourceOptions
 export interface EventLogLiveSourceOptions {
     readonly log: Pick<Log, "id" | "head" | "read">;
@@ -5356,6 +5375,9 @@ export interface EventLogLiveSourceOptions {
 
 ### ./eventlog#LiveValues
 export type LiveValues = Readonly<Record<string, unknown>>;
+
+### ./eventlog#eventBackendLiveSource
+export declare function eventBackendLiveSource(options: EventBackendLiveSourceOptions): AsyncLiveSource;
 
 ### ./eventlog#eventLogLiveSource
 export declare function eventLogLiveSource(options: EventLogLiveSourceOptions): LiveSource;

@@ -1231,6 +1231,20 @@ const sourceOf = (context) =>
 - A position before a prune gives a reset, and so does a position of another log. A snapshot names its log, and the reader gives the name back with its position.
 - `readable`, `rows` and `row` hold the access rule of one reader. Make one source for each reader.
 
+One setting can pick the backend of the log. `eventBackendLiveSource` takes the log of `openEventBackend`: memory, a SQLite file, NATS, Redis or Kafka. A new address moves the live query, and the code stays the same:
+
+```ts
+import { openEventBackend } from "@procedures/eventlog/brokers";
+import { eventBackendLiveSource } from "@procedures/datastore/eventlog";
+
+const { log, doorbell } = await openEventBackend({ address: process.env.EVENTS_ADDRESS, catalog, now: Date.now });
+const sourceOf = (context) =>
+  eventBackendLiveSource({ log, doorbell, table: "asks", readable: workspacesOf(context), rows: () => openAsks(context), row: (id) => openAsk(context, id) });
+```
+
+- The new log has a new id. Each reader thus gets a reset and a snapshot one time, and then only the changes.
+- When the broker does not answer, the session ends with an error. The reader opens a new session from its position.
+
 A store with no log of its changes uses `readLiveSource`. The host reads the whole query again after a sign of a change, and the source finds the difference:
 
 ```ts
