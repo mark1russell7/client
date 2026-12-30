@@ -123,6 +123,17 @@ DocumentSearchInput: .#DocumentSearchInput
 DocumentSearchInputSchema: .#DocumentSearchInputSchema
 DocumentSpanInput: .#DocumentSpanInput
 DocumentSpanInputSchema: .#DocumentSpanInputSchema
+EntriesDeleteInput: .#EntriesDeleteInput
+EntriesDeleteInputSchema: .#EntriesDeleteInputSchema
+EntriesDeleteOutput: .#EntriesDeleteOutput
+EntriesDeleteOutputSchema: .#EntriesDeleteOutputSchema
+type EntriesHost: .#EntriesHost
+EntriesRefusal: .#EntriesRefusal
+EntriesSaveInput: .#EntriesSaveInput
+EntriesSaveInputSchema: .#EntriesSaveInputSchema
+EntriesSaveOutput: .#EntriesSaveOutput
+EntriesSaveOutputSchema: .#EntriesSaveOutputSchema
+type EntriesUse: .#EntriesUse
 ExplainInput: .#ExplainInput
 ExplainInputSchema: .#ExplainInputSchema
 ExplainOutput: .#ExplainOutput
@@ -368,6 +379,7 @@ valueOfColumn: ./catalog#valueOfColumn
 AdapterProblem: ./contract#AdapterProblem
 type AsideReason: ./contract#AsideReason
 type AsideValue: ./contract#AsideValue
+AsyncLiveSource: ./contract#AsyncLiveSource
 type Bucket: ./contract#Bucket
 CAPABILITIES: ./contract#CAPABILITIES
 CAPABILITY_GROUPS: ./contract#CAPABILITY_GROUPS
@@ -383,6 +395,8 @@ CapabilityId: ./contract#CapabilityId
 CapabilityLevel: ./contract#CapabilityLevel
 CapabilityLine: ./contract#CapabilityLine
 CapabilityList: ./contract#CapabilityList
+CapabilityRow: ./contract#CapabilityRow
+CapabilityRowsOptions: ./contract#CapabilityRowsOptions
 CatalogChange: ./contract#CatalogChange
 CatalogChanges: ./contract#CatalogChanges
 ChangeOptions: ./contract#ChangeOptions
@@ -580,7 +594,10 @@ type TableSource: ./contract#TableSource
 type TransactionLevel: ./contract#TransactionLevel
 adapterProblems: ./contract#adapterProblems
 applyLiveMessage: ./contract#applyLiveMessage
+asyncLiveOpening: ./contract#asyncLiveOpening
 builtOn: ./contract#builtOn
+capabilityLine: ./contract#capabilityLine
+capabilityRows: ./contract#capabilityRows
 catalogHash: ./contract#catalogHash
 changeNeeds: ./contract#changeNeeds
 compareNames: ./contract#compareNames
@@ -595,6 +612,7 @@ featureRecords: ./contract#featureRecords
 finishDocuments: ./contract#finishDocuments
 isDatastoreRefusal: ./contract#isDatastoreRefusal
 keyDocuments: ./contract#keyDocuments
+linesWithout: ./contract#linesWithout
 liveAbort: ./contract#liveAbort
 liveAnswer: ./contract#liveAnswer
 liveOpening: ./contract#liveOpening
@@ -614,6 +632,7 @@ prepareDocumentQuery: ./contract#prepareDocumentQuery
 readLiveMessage: ./contract#readLiveMessage
 readLiveQuery: ./contract#readLiveQuery
 readLiveSource: ./contract#readLiveSource
+readOnlyList: ./contract#readOnlyList
 refusedWrite: ./contract#refusedWrite
 rowsOfDocument: ./contract#rowsOfDocument
 storeFaultCode: ./contract#storeFaultCode
@@ -626,6 +645,8 @@ withMappedTables: ./contract#withMappedTables
 ## ./define (dist/define/index.d.ts): names
 
 type CatalogReads: ./define#CatalogReads
+type DescribedColumn: ./define#DescribedColumn
+type DescribedTable: ./define#DescribedTable
 type DocumentNames: ./define#DocumentNames
 type DocumentProblem: ./define#DocumentProblem
 type PlainContainer: ./define#PlainContainer
@@ -634,6 +655,7 @@ type ReadChanges: ./define#ReadChanges
 type StoredDocument: ./define#StoredDocument
 changedRecords: ./define#changedRecords
 containersById: ./define#containersById
+describedTables: ./define#describedTables
 fieldsUnder: ./define#fieldsUnder
 liveContainers: ./define#liveContainers
 namedDocument: ./define#namedDocument
@@ -642,7 +664,29 @@ problemText: ./define#problemText
 readChanges: ./define#readChanges
 readablePart: ./define#readablePart
 storedDocument: ./define#storedDocument
+storedFields: ./define#storedFields
 withoutStamp: ./define#withoutStamp
+
+## ./entries (dist/entries/index.d.ts): names
+
+DeletedEntry: ./entries#DeletedEntry
+ENTRY_WORDS: ./entries#ENTRY_WORDS
+type EntryPage: ./entries#EntryPage
+EntryRefusal: ./entries#EntryRefusal
+EntryRefusalCode: ./entries#EntryRefusalCode
+type EntryShape: ./entries#EntryShape
+type EntrySource: ./entries#EntrySource
+type EntryStore: ./entries#EntryStore
+EntryWork: ./entries#EntryWork
+type EntryWrite: ./entries#EntryWrite
+MOST_FILE_BYTES: ./entries#MOST_FILE_BYTES
+SaveWork: ./entries#SaveWork
+SavedEntry: ./entries#SavedEntry
+type StoreEntry: ./entries#StoreEntry
+deleteEntries: ./entries#deleteEntries
+entrySource: ./entries#entrySource
+isEntryShape: ./entries#isEntryShape
+saveEntries: ./entries#saveEntries
 
 ## ./definition-text (dist/definition-text/index.d.ts): names
 
@@ -694,8 +738,10 @@ eventLogDraft: ./events#eventLogDraft
 ## ./eventlog (dist/eventlog/index.d.ts): names
 
 DEFAULT_LIVE_MAX_EVENTS: ./eventlog#DEFAULT_LIVE_MAX_EVENTS
+EventBackendLiveSourceOptions: ./eventlog#EventBackendLiveSourceOptions
 EventLogLiveSourceOptions: ./eventlog#EventLogLiveSourceOptions
 LiveValues: ./eventlog#LiveValues
+eventBackendLiveSource: ./eventlog#eventBackendLiveSource
 eventLogLiveSource: ./eventlog#eventLogLiveSource
 
 ## ./faults (dist/faults/index.d.ts): names
@@ -903,6 +949,9 @@ memoryAdapter: ./memory#memoryAdapter
 
 ## ./migrate (dist/migrate/index.d.ts): names
 
+DraftCheck: ./migrate#DraftCheck
+DraftOptions: ./migrate#DraftOptions
+DraftReach: ./migrate#DraftReach
 LockTable: ./migrate#LockTable
 MIGRATION_FORMAT: ./migrate#MIGRATION_FORMAT
 MigrationPlan: ./migrate#MigrationPlan
@@ -921,6 +970,7 @@ type StepLoss: ./migrate#StepLoss
 StepNeed: ./migrate#StepNeed
 type StepRows: ./migrate#StepRows
 StepState: ./migrate#StepState
+checkDraft: ./migrate#checkDraft
 planMigration: ./migrate#planMigration
 runMigration: ./migrate#runMigration
 
@@ -1139,6 +1189,23 @@ encodeRow: ./sql#encodeRow
 readSqliteCatalog: ./sqlite#readSqliteCatalog
 sqlTables: ./sqlite#sqlTables
 sqliteAdapter: ./sqlite#sqliteAdapter
+
+## ./sqlite-file (dist/folder/sqlite-file/index.d.ts): names
+
+EntryEndsOptions: ./sqlite-file#EntryEndsOptions
+FILE_BUSY_MS: ./sqlite-file#FILE_BUSY_MS
+OpenSqliteFile: ./sqlite-file#OpenSqliteFile
+SQLITE_FILE_CAPABILITIES: ./sqlite-file#SQLITE_FILE_CAPABILITIES
+SqliteFileOptions: ./sqlite-file#SqliteFileOptions
+TestSqliteFileOptions: ./sqlite-file#TestSqliteFileOptions
+entryEnds: ./sqlite-file#entryEnds
+filesFolderOf: ./sqlite-file#filesFolderOf
+foreignNameIn: ./sqlite-file#foreignNameIn
+makeSqliteFile: ./sqlite-file#makeSqliteFile
+sqliteFaultReason: ./sqlite-file#sqliteFaultReason
+sqliteFileAdapter: ./sqlite-file#sqliteFileAdapter
+testSqliteFile: ./sqlite-file#testSqliteFile
+withSqliteFile: ./sqlite-file#withSqliteFile
 
 ## ./testing (dist/testing/index.d.ts): names
 
@@ -1699,6 +1766,7 @@ export interface DatastoreHostOptions extends OwnerHostOptions {
     readonly files?: FileCellHost;
     readonly dataOf?: DataHost;
     readonly openStoreOf?: OpenStoreHost;
+    readonly entriesOf?: EntriesHost;
     readonly uploadsOf?: UploadHost;
     readonly graphqlOf?: GraphqlHost;
     readonly callerOf?: CallerOf;
@@ -1774,6 +1842,60 @@ export interface DocumentSpanInput extends DocumentPlace, DocumentSpan {
 
 ### .#DocumentSpanInputSchema
 export declare const DocumentSpanInputSchema: z.ZodType<DocumentSpanInput>;
+
+### .#EntriesDeleteInput
+export interface EntriesDeleteInput extends DocumentPlace {
+    readonly entries: readonly DeletedEntry[];
+}
+
+### .#EntriesDeleteInputSchema
+export declare const EntriesDeleteInputSchema: z.ZodType<EntriesDeleteInput>;
+
+### .#EntriesDeleteOutput
+export type EntriesDeleteOutput = {
+    readonly ok: true;
+    readonly count: number;
+} | EntriesRefusal | OpenStoreRefusal;
+
+### .#EntriesDeleteOutputSchema
+export declare const EntriesDeleteOutputSchema: z.ZodType<EntriesDeleteOutput>;
+
+### .#EntriesHost
+export type EntriesHost = (use: EntriesUse, context: ProcedureContext) => SaveWork | undefined | Promise<SaveWork | undefined>;
+
+### .#EntriesRefusal
+export interface EntriesRefusal {
+    readonly ok: false;
+    readonly code: EntryRefusalCode;
+    readonly message: string;
+    readonly field?: {
+        readonly id: string;
+        readonly name: string;
+    };
+}
+
+### .#EntriesSaveInput
+export interface EntriesSaveInput extends DocumentPlace {
+    readonly entries: readonly SavedEntry[];
+}
+
+### .#EntriesSaveInputSchema
+export declare const EntriesSaveInputSchema: z.ZodType<EntriesSaveInput>;
+
+### .#EntriesSaveOutput
+export type EntriesSaveOutput = {
+    readonly ok: true;
+    readonly ids: readonly string[];
+} | EntriesRefusal | OpenStoreRefusal;
+
+### .#EntriesSaveOutputSchema
+export declare const EntriesSaveOutputSchema: z.ZodType<EntriesSaveOutput>;
+
+### .#EntriesUse
+export interface EntriesUse extends DocumentPlace {
+    readonly use: "save" | "delete";
+    readonly ids: readonly string[];
+}
 
 ### .#ExplainInput
 export interface ExplainInput {
@@ -3094,6 +3216,13 @@ export interface AsideValue {
     readonly reason: AsideReason;
 }
 
+### ./contract#AsyncLiveSource
+export interface AsyncLiveSource extends Pick<LiveSource, "log" | "wait"> {
+    head(): number | Promise<number>;
+    snapshot(): LiveSnapshot | Promise<LiveSnapshot>;
+    changesSince(since: number): LiveChangesSince | Promise<LiveChangesSince>;
+}
+
 ### ./contract#Bucket
 export interface Bucket {
     get(name: string, options?: FileGetOptions): Promise<FileContent | undefined>;
@@ -3480,6 +3609,19 @@ export interface CapabilityLine {
 ### ./contract#CapabilityList
 export type CapabilityList = Readonly<Record<CapabilityId, CapabilityLine>>;
 
+### ./contract#CapabilityRow
+export interface CapabilityRow extends CapabilityLine {
+    readonly id: CapabilityId;
+    readonly group: CapabilityGroup;
+    readonly title: string;
+}
+
+### ./contract#CapabilityRowsOptions
+export interface CapabilityRowsOptions {
+    readonly shapes: readonly Shape[];
+    readonly without?: readonly CapabilityGroup[];
+}
+
 ### ./contract#CatalogChange
 export type CatalogChange = {
     readonly ok: true;
@@ -3580,6 +3722,7 @@ export type DataWrite = {
 export interface Datastore<C = never> {
     readonly catalog: Catalog;
     readonly system: string;
+    readonly observed: <T>(operation: "save-entries" | "delete-entries", entries: number, run: () => Promise<T>, isRefusal: (error: unknown) => boolean) => Promise<T>;
     readonly capabilities: CapabilityList;
     readonly readOnly?: string;
     data(container: string): ContainerData;
@@ -4089,7 +4232,7 @@ export interface LivePollOptions {
 ### ./contract#LiveQueryProceduresOptions
 export interface LiveQueryProceduresOptions {
     readonly path: readonly string[];
-    readonly sourceOf: (context: ProcedureContext) => LiveSource | Promise<LiveSource>;
+    readonly sourceOf: (context: ProcedureContext) => AsyncLiveSource | Promise<AsyncLiveSource>;
     readonly beatMs?: number | undefined;
     readonly words?: string | undefined;
 }
@@ -4799,8 +4942,17 @@ export declare function adapterProblems(adapter: StoreAdapter): AdapterProblem[]
 ### ./contract#applyLiveMessage
 export declare function applyLiveMessage(state: LiveState, message: LiveMessage): LiveApplied;
 
+### ./contract#asyncLiveOpening
+export declare function asyncLiveOpening(source: AsyncLiveSource, since: number | undefined, log?: string): Promise<LiveMessage[]>;
+
 ### ./contract#builtOn
 export declare function builtOn(capability: CapabilityId): readonly CapabilityId[];
+
+### ./contract#capabilityLine
+export declare const capabilityLine: (level: CapabilityLevel, how: string, evidence?: CapabilityLine["evidence"]) => CapabilityLine;
+
+### ./contract#capabilityRows
+export declare function capabilityRows(list: CapabilityList, { shapes, without }: CapabilityRowsOptions): CapabilityRow[];
 
 ### ./contract#catalogHash
 export declare function catalogHash(catalog: Catalog): string;
@@ -4847,11 +4999,16 @@ export declare function isDatastoreRefusal(error: unknown): boolean;
 ### ./contract#keyDocuments
 export declare function keyDocuments(keys: StoreKeySpace, now?: () => number): StoreDocuments;
 
+### ./contract#linesWithout
+export declare function linesWithout<G extends CapabilityGroup>(words: Readonly<Record<G, string>>, evidence?: CapabilityLine["evidence"]): Readonly<Record<{
+    [Id in CapabilityId]: (typeof CAPABILITIES)[Id]["group"] extends G ? Id : never;
+}[CapabilityId], CapabilityLine>>;
+
 ### ./contract#liveAbort
 export declare function liveAbort(): LiveAbort;
 
 ### ./contract#liveAnswer
-export declare function liveAnswer(source: LiveSource, since: number | undefined, waitMs?: number, signal?: LiveSignal, log?: string): Promise<LiveMessage[]>;
+export declare function liveAnswer(source: AsyncLiveSource, since: number | undefined, waitMs?: number, signal?: LiveSignal, log?: string): Promise<LiveMessage[]>;
 
 ### ./contract#liveOpening
 export declare function liveOpening(source: LiveSource, since: number | undefined, log?: string): LiveMessage[];
@@ -4866,7 +5023,7 @@ export declare function liveQueryRemote(strategy: LiveStrategy, options?: LiveQu
 export declare function liveRows(state: LiveState): LiveRow[];
 
 ### ./contract#liveSession
-export declare function liveSession(source: LiveSource, options?: LiveSessionOptions): AsyncGenerator<LiveMessage>;
+export declare function liveSession(source: AsyncLiveSource, options?: LiveSessionOptions): AsyncGenerator<LiveMessage>;
 
 ### ./contract#liveSince
 export declare function liveSince(state: LiveState): number | undefined;
@@ -4904,6 +5061,9 @@ export declare function readLiveQuery(strategy: LiveStrategy, options?: LiveRead
 ### ./contract#readLiveSource
 export declare function readLiveSource(options?: ReadLiveSourceOptions): ReadLiveSource;
 
+### ./contract#readOnlyList
+export declare function readOnlyList(list: CapabilityList, how: string): CapabilityList;
+
 ### ./contract#refusedWrite
 export declare const refusedWrite: (more?: string) => DatastoreRefusal;
 
@@ -4930,6 +5090,22 @@ export declare function withMappedTables(catalog: Catalog, mapping: DocumentMapp
 
 ### ./define#CatalogReads
 export type CatalogReads = (container: TableRecord | ContainerRecord, field?: ColumnRecord | FieldRecord) => boolean;
+
+### ./define#DescribedColumn
+export interface DescribedColumn {
+    readonly name: string;
+    readonly type: string;
+    readonly required?: true;
+    readonly pointsTo?: string;
+}
+
+### ./define#DescribedTable
+export interface DescribedTable {
+    readonly table: string;
+    readonly title: string;
+    readonly stored: string;
+    readonly columns: readonly DescribedColumn[];
+}
 
 ### ./define#DocumentNames
 export interface DocumentNames {
@@ -4985,6 +5161,9 @@ export declare function changedRecords<K extends CollectionName>(before: Catalog
 ### ./define#containersById
 export declare const containersById: (catalog: Catalog) => ReadonlyMap<string, TableRecord | ContainerRecord>;
 
+### ./define#describedTables
+export declare function describedTables({ tables, columns, links }: Catalog): DescribedTable[];
+
 ### ./define#fieldsUnder
 export declare const fieldsUnder: (catalog: Catalog, container: string, parent?: string) => readonly FieldRecord[];
 
@@ -5008,6 +5187,9 @@ export declare function readablePart(catalog: Catalog, reads: CatalogReads): Cat
 
 ### ./define#storedDocument
 export declare function storedDocument(names: DocumentNames, value: unknown, current?: unknown): StoredDocument;
+
+### ./define#storedFields
+export declare const storedFields: (catalog: Catalog) => readonly string[];
 
 ### ./define#withoutStamp
 export declare function withoutStamp(change: SchemaChange): SchemaChange;
@@ -5099,6 +5281,111 @@ export interface DuckdbStatement {
 ### ./duckdb#duckdbAdapter
 export declare function duckdbAdapter({ catalog, instance, files }: DuckdbAdapterOptions): Promise<StoreAdapter>;
 
+### ./entries#DeletedEntry
+export interface DeletedEntry {
+    readonly id: string;
+    readonly version: string | number;
+}
+
+### ./entries#ENTRY_WORDS
+export declare const ENTRY_WORDS: Readonly<Record<EntryShape, string>>;
+
+### ./entries#EntryPage
+export interface EntryPage {
+    readonly prefix?: string;
+    readonly after?: string;
+    readonly limit: number;
+}
+
+### ./entries#EntryRefusal
+export declare class EntryRefusal extends Error {
+    readonly name = "EntryRefusal";
+    readonly retryable = false;
+    readonly code: EntryRefusalCode;
+    readonly field?: FieldRecord;
+    constructor(code: EntryRefusalCode, message: string, { field, ...options }?: ErrorOptions & {
+        readonly field?: FieldRecord | undefined;
+    });
+}
+
+### ./entries#EntryRefusalCode
+export type EntryRefusalCode = "CONFLICT" | "NO_RIGHT" | "BAD_ENTRY";
+
+### ./entries#EntryShape
+export type EntryShape = Extract<Shape, "document" | "key" | "file">;
+
+### ./entries#EntrySource
+export interface EntrySource {
+    readonly page: (page: EntryPage) => Promise<readonly StoreEntry[]>;
+    readonly current: (id: string) => Promise<Pick<StoreEntry, "version" | "value"> | undefined>;
+    readonly set: (id: string, entry: EntryWrite) => Promise<void>;
+    readonly delete: (id: string, expectedVersion: string) => Promise<boolean>;
+}
+
+### ./entries#EntryStore
+export type EntryStore = Pick<Datastore, "bucket" | "documents" | "keySpace"> & Partial<Pick<Datastore, "observed">>;
+
+### ./entries#EntryWork
+export interface EntryWork {
+    readonly store: EntryStore;
+    readonly catalog: Catalog;
+    readonly part: Catalog;
+    readonly container: ContainerRecord & {
+        readonly shape: EntryShape;
+    };
+    readonly canWrite?: (field: FieldRecord) => boolean;
+    readonly reasonOf?: (error: unknown) => StoreReason | undefined;
+}
+
+### ./entries#EntryWrite
+export interface EntryWrite {
+    readonly value?: unknown;
+    readonly bytes?: Uint8Array;
+    readonly type?: string;
+    readonly seconds?: number;
+    readonly expectedVersion: string | null;
+}
+
+### ./entries#MOST_FILE_BYTES
+export declare const MOST_FILE_BYTES: number;
+
+### ./entries#SaveWork
+export interface SaveWork extends EntryWork {
+    readonly ends?: ReadonlyMap<string, number>;
+    readonly most?: number;
+    readonly newId?: () => string;
+    readonly now?: () => number;
+}
+
+### ./entries#SavedEntry
+export interface SavedEntry extends EntryValue {
+    readonly id?: string | undefined;
+    readonly version?: string | number | undefined;
+}
+
+### ./entries#StoreEntry
+export interface StoreEntry {
+    readonly id: string;
+    readonly version: string;
+    readonly value?: unknown;
+    readonly type?: string;
+    readonly size?: number;
+}
+
+### ./entries#deleteEntries
+export declare function deleteEntries(work: EntryWork, entries: readonly DeletedEntry[]): Promise<number>;
+
+### ./entries#entrySource
+export declare function entrySource(store: EntryStore, { id, shape }: Pick<ContainerRecord, "id"> & {
+    readonly shape: EntryShape;
+}): EntrySource;
+
+### ./entries#isEntryShape
+export declare const isEntryShape: (shape: Shape) => shape is EntryShape;
+
+### ./entries#saveEntries
+export declare function saveEntries(work: SaveWork, entries: readonly SavedEntry[]): Promise<readonly string[]>;
+
 ### ./etcd#ETCD_CAPABILITIES
 export declare const ETCD_CAPABILITIES: CapabilityList;
 
@@ -5135,6 +5422,11 @@ export declare function etcdRecords(options: EtcdAdapterOptions, start: string):
 ### ./eventlog#DEFAULT_LIVE_MAX_EVENTS
 export declare const DEFAULT_LIVE_MAX_EVENTS = 5000;
 
+### ./eventlog#EventBackendLiveSourceOptions
+export interface EventBackendLiveSourceOptions extends Omit<EventLogLiveSourceOptions, "log"> {
+    readonly log: Pick<EventBackend, "id" | "head" | "read">;
+}
+
 ### ./eventlog#EventLogLiveSourceOptions
 export interface EventLogLiveSourceOptions {
     readonly log: Pick<Log, "id" | "head" | "read">;
@@ -5150,6 +5442,9 @@ export interface EventLogLiveSourceOptions {
 
 ### ./eventlog#LiveValues
 export type LiveValues = Readonly<Record<string, unknown>>;
+
+### ./eventlog#eventBackendLiveSource
+export declare function eventBackendLiveSource(options: EventBackendLiveSourceOptions): AsyncLiveSource;
 
 ### ./eventlog#eventLogLiveSource
 export declare function eventLogLiveSource(options: EventLogLiveSourceOptions): LiveSource;
@@ -5374,6 +5669,7 @@ export interface FolderAdapterOptions {
     readonly root: string;
     readonly chunkBytes?: number | undefined;
     readonly now?: Clock | undefined;
+    readonly busyTimeoutMs?: number | undefined;
 }
 
 ### ./folder#LocalFilesOptions
@@ -5383,7 +5679,7 @@ export interface LocalFilesOptions {
 }
 
 ### ./folder#folderAdapter
-export declare function folderAdapter({ root: folder, chunkBytes, now }: FolderAdapterOptions): Promise<StoreAdapter>;
+export declare function folderAdapter({ root: folder, chunkBytes, now, busyTimeoutMs }: FolderAdapterOptions): Promise<StoreAdapter>;
 
 ### ./folder#localFiles
 export declare function localFiles(bucket: Pick<Bucket, "stream">, { names, folder }: LocalFilesOptions): Promise<readonly string[]>;
@@ -6062,6 +6358,37 @@ export interface MemoryAdapterOptions {
 ### ./memory#memoryAdapter
 export declare function memoryAdapter({ versionOf, now }?: MemoryAdapterOptions): StoreAdapter;
 
+### ./migrate#DraftCheck
+export type DraftCheck = {
+    readonly ok: true;
+    readonly changes: readonly SchemaChange[];
+    readonly after: Catalog;
+} | {
+    readonly ok: false;
+    readonly refused: "form";
+    readonly problem: string;
+} | {
+    readonly ok: false;
+    readonly refused: "store" | "part";
+} | {
+    readonly ok: false;
+    readonly refused?: undefined;
+    readonly problems: readonly MigrationProblem[];
+};
+
+### ./migrate#DraftOptions
+export interface DraftOptions {
+    readonly reach?: DraftReach | undefined;
+    readonly rule?: ((before: Catalog, after: Catalog, change: SchemaChange) => string | undefined) | undefined;
+}
+
+### ./migrate#DraftReach
+export interface DraftReach {
+    readonly reads: CatalogReads;
+    readonly defines: (container?: TableRecord | ContainerRecord) => boolean;
+    readonly partOf?: (catalog: Catalog) => Catalog;
+}
+
 ### ./migrate#LockTable
 export type LockTable = Readonly<Partial<Record<CapabilityId, StepLock>>>;
 
@@ -6178,6 +6505,9 @@ export interface StepRows {
 
 ### ./migrate#StepState
 export type StepState = (typeof STEP_STATES)[number];
+
+### ./migrate#checkDraft
+export declare function checkDraft(catalog: Catalog, values: readonly unknown[], { reach, rule }?: DraftOptions): DraftCheck;
 
 ### ./migrate#planMigration
 export declare function planMigration(store: Datastore<SchemaChange>, changes: readonly SchemaChange[], { locks }?: PlanOptions): Promise<MigrationPlanning>;
@@ -7057,6 +7387,70 @@ export declare const sqlTables: (catalog: Catalog) => ReadonlyMap<string, SqlTab
 
 ### ./sqlite#sqliteAdapter
 export declare function sqliteAdapter({ catalog, path, foreign, open, now }: SqliteAdapterOptions): StoreAdapter;
+
+### ./sqlite-file#EntryEndsOptions
+export interface EntryEndsOptions {
+    readonly path: string;
+    readonly container: Pick<ContainerRecord, "id" | "shape">;
+    readonly names: readonly string[];
+    readonly busyTimeoutMs?: number;
+    readonly now?: Clock;
+}
+
+### ./sqlite-file#FILE_BUSY_MS
+export declare const FILE_BUSY_MS = 100;
+
+### ./sqlite-file#OpenSqliteFile
+export interface OpenSqliteFile {
+    readonly full: Datastore<SchemaChange>;
+    readonly cut: (part: Catalog) => Datastore;
+    readonly versionOf: (row: DatastoreRow) => string;
+    readonly revisionOf: (row: DatastoreRow) => number;
+}
+
+### ./sqlite-file#SQLITE_FILE_CAPABILITIES
+export declare const SQLITE_FILE_CAPABILITIES: CapabilityList;
+
+### ./sqlite-file#SqliteFileOptions
+export interface SqliteFileOptions {
+    readonly path: string;
+    readonly catalog: Catalog;
+    readonly write?: boolean;
+    readonly foreign?: ForeignRule;
+    readonly capabilities?: Partial<CapabilityList>;
+    readonly busyTimeoutMs?: number;
+    readonly now?: Clock;
+}
+
+### ./sqlite-file#TestSqliteFileOptions
+export interface TestSqliteFileOptions {
+    readonly write?: boolean;
+    readonly busyTimeoutMs?: number;
+}
+
+### ./sqlite-file#entryEnds
+export declare function entryEnds({ path, container, names, busyTimeoutMs, now }: EntryEndsOptions): Promise<ReadonlyMap<string, number>>;
+
+### ./sqlite-file#filesFolderOf
+export declare const filesFolderOf: (path: string) => string;
+
+### ./sqlite-file#foreignNameIn
+export declare function foreignNameIn(catalog: Catalog, foreign: readonly string[]): string | undefined;
+
+### ./sqlite-file#makeSqliteFile
+export declare function makeSqliteFile(path: string): boolean;
+
+### ./sqlite-file#sqliteFaultReason
+export declare const sqliteFaultReason: (error: unknown) => StoreReason;
+
+### ./sqlite-file#sqliteFileAdapter
+export declare function sqliteFileAdapter({ path, catalog, write, foreign, capabilities, busyTimeoutMs, now }: SqliteFileOptions): StoreAdapter;
+
+### ./sqlite-file#testSqliteFile
+export declare function testSqliteFile(path: string, { write, busyTimeoutMs }?: TestSqliteFileOptions): StoreReason;
+
+### ./sqlite-file#withSqliteFile
+export declare function withSqliteFile<T>(options: SqliteFileOptions, work: (file: OpenSqliteFile) => Promise<T>): Promise<T>;
 
 ### ./testing#AdapterContractCase
 export interface AdapterContractCase extends ContractCase {

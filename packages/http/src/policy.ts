@@ -16,6 +16,7 @@
  * On some machines, a public name resolves to a loopback address for a time. After an answer with
  * only such addresses, the check looks the name up again for at most 30 seconds (`lookup-again.ts`).
  * It does not connect to a loopback address, and a last answer with only such addresses is a refusal.
+ * A name of `allow` keeps its loopback addresses. With `loopbackNames: false`, a public name of `allow` gets the new lookups too.
  */
 
 import { lookup } from "node:dns/promises";
@@ -49,6 +50,11 @@ export interface HostPolicyOptions {
   readonly allow?: readonly string[] | undefined;
   /** False: only the hosts of `allow`. The default is true: each public host too. */
   readonly publicHosts?: boolean | undefined;
+  /**
+   * False: a public name that `allow` names does not keep a loopback address. The check looks such a name up again, as each other
+   * public name. A name of the local network, for example `localhost`, and an entry with an IP address keep it. The default is true.
+   */
+  readonly loopbackNames?: boolean | undefined;
   /** The resolver of host names. The default is `dns.lookup` with all the addresses. */
   readonly resolve?: HostResolver | undefined;
   /**
@@ -75,6 +81,8 @@ type AllowEntry =
 export interface HostPolicy {
   readonly entries: readonly AllowEntry[];
   readonly publicHosts: boolean;
+  /** False: a public name of `allow` does not keep a loopback address. The default is true. */
+  readonly loopbackNames?: boolean | undefined;
   readonly resolve: HostResolver;
   /** The longest time of the new lookups after a loopback answer, in milliseconds. The default is `MAX_LOOPBACK_WAIT_MS`. */
   readonly loopbackWaitMs?: number | undefined;
@@ -123,6 +131,7 @@ export function createHostPolicy(options: HostPolicyOptions = {}): HostPolicy {
   return {
     entries: (options.allow ?? []).map(parseEntry),
     publicHosts: options.publicHosts ?? true,
+    loopbackNames: options.loopbackNames ?? true,
     resolve: options.resolve ?? systemResolver,
     loopbackWaitMs,
     clock,
@@ -198,20 +207,23 @@ function isPublicName(hostname: string): boolean {
   return hostname.replace(/\.$/, "").includes(".") && !isLocalName(hostname);
 }
 
-/** This function examines each address of an answer. A name that `allow` names keeps each address. */
+/** This function examines each address of an answer. A name that `allow` names keeps each address, but see `loopbackNames`. */
 function examineAnswer(policy: HostPolicy, hostname: string, port: number, resolved: readonly ResolvedAddress[]): HostAnswer {
   const addresses = resolved.map((entry) => entry.address);
-  if (nameAllowed(policy, hostname, port)) return { addresses, allowed: resolved, refusals: [], usable: true, loopback: false };
+  const named = nameAllowed(policy, hostname, port);
+  if (named && (policy.loopbackNames !== false || !isPublicName(hostname))) return { addresses, allowed: resolved, refusals: [], usable: true, loopback: false };
   const allowed: ResolvedAddress[] = [];
   const refusals: string[] = [];
   let loopback = true;
   for (const entry of resolved) {
     const bytes = parseAddress(entry.address);
-    const refusal = bytes ? addressRefusal(policy, bytes, port) : `${entry.address} is not an IP address`;
+    // The class of an IPv6 address that holds an IPv4 address is "loopback (in IPv6)"
+    const own = bytes !== undefined && specialClass(bytes)?.startsWith("loopback") === true;
+    // A name of `allow` keeps each address that is not a loopback address
+    const refusal = named && !own ? undefined : bytes ? addressRefusal(policy, bytes, port) : `${entry.address} is not an IP address`;
     if (refusal === undefined) allowed.push(entry);
     else refusals.push(refusal);
-    // The class of an IPv6 address that holds an IPv4 address is "loopback (in IPv6)"
-    if (refusal === undefined || !bytes || !specialClass(bytes)?.startsWith("loopback")) loopback = false;
+    if (refusal === undefined || !own) loopback = false;
   }
   return { addresses, allowed, refusals, usable: allowed.length > 0, loopback };
 }
@@ -225,7 +237,8 @@ function lookupWords(policy: HostPolicy, lookups: number, elapsedMs: number): st
 /**
  * This function examines the host of a URL. It gives the addresses that the connection can use,
  * or it throws `FORBIDDEN` with the reason `host-not-allowed`. A name that `allow` names keeps
- * each address. For another name, each address must be public or in a range of `allow`. The
+ * each address, and with `loopbackNames: false` a public name keeps each address that is not a loopback address.
+ * For another name, each address must be public or in a range of `allow`. The
  * connection uses only the addresses that pass, and the check fails when none passes.
  *
  * When a public name has only loopback addresses, the check looks it up again after a wait, for at
@@ -258,7 +271,7 @@ export async function checkHost(policy: HostPolicy, url: URL, procedure: Procedu
   let lookups = 1;
   let elapsedMs = 0;
   const { loopbackWaitMs: limitMs = MAX_LOOPBACK_WAIT_MS, clock, random } = policy;
-  if (answer.loopback && limitMs > 0 && policy.publicHosts && isPublicName(hostname)) {
+  if (answer.loopback && limitMs > 0 && (policy.publicHosts || nameAllowed(policy, hostname, port)) && isPublicName(hostname)) {
     // Only this path needs the retry and its telemetry
     const { lookUpAgain } = await import("./lookup-again.js");
     ({ answer, lookups, elapsedMs } = await lookUpAgain({ hostname, first: answer, lookUp, limitMs, clock, random, ...options }));

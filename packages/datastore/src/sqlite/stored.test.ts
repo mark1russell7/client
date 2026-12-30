@@ -155,6 +155,55 @@ describe("the option foreign", () => {
     await open().close();
     expect(await readSqliteCatalog({ path, workspace })).toEqual({ catalog: undefined, foreign: [] });
   });
+
+  /** This function opens the file two times, and gives its people each time. The second open finds a file that follows the catalog. */
+  async function peopleOfTwoOpens(): Promise<unknown[]> {
+    const found: unknown[] = [];
+    for (const _ of [1, 2]) {
+      const store = open();
+      found.push(await store.collection("people").getAll());
+      await store.close();
+    }
+    return found;
+  }
+
+  it("use opens an empty table with no column of the catalog", async () => {
+    write('CREATE TABLE "s-people" (a, b)');
+    expect(await peopleOfTwoOpens()).toEqual([[], []]);
+    const store = open();
+    await store.collection("people").set("p1", PEOPLE[0]!);
+    expect(await store.collection("people").getAll()).toEqual([PEOPLE[0]]);
+    await store.close();
+  });
+
+  it.each([
+    ["no column of the catalog", 'CREATE TABLE "s-people" (a, b)'],
+    ["no id", `CREATE TABLE "s-people" (a, "s_name" TEXT)`],
+  ])("use refuses a table that has rows and %s, and keeps the rows", (_name, text) => {
+    write(text, 'INSERT INTO "s-people" (a) VALUES (7)');
+    expect(() => open()).toThrow(expect.objectContaining({ code: "FOREIGN_TABLE", message: expect.stringContaining('no column "_id"') }));
+    const db = openDatabase(path, { wal: false });
+    expect(db.prepare('SELECT a FROM "s-people"').all().map(({ a }) => a)).toEqual([7]);
+    db.close();
+  });
+
+  it.each([
+    ["the table", "S-People", "_id", "s_name"],
+    ["a column", "s-people", "_id", "S_NAME"],
+    ["the table, the id and a column", "S-PEOPLE", "_ID", "S_NAME"],
+  ])("use keeps the rows of a file with other cases of the letters of %s", async (_name, table, id, column) => {
+    write(`CREATE TABLE "${table}" ("${id}" TEXT, "${column}" TEXT)`, `INSERT INTO "${table}" VALUES ('p1', 'Ada')`);
+    const ada = { id: "p1", values: { s_name: "Ada" } };
+    expect(await peopleOfTwoOpens()).toEqual([[ada], [ada]]);
+    expect(names()).toContain("s-people");
+  });
+
+  it("knows that a store has two names for two letters that are not from A to Z", async () => {
+    const catalog: Catalog = { ...CONTRACT_CATALOG, tables: CONTRACT_CATALOG.tables.map((table) => (table.stored === "s-people" ? { ...table, stored: "é" } : table)) };
+    write('CREATE TABLE "É" (a)', 'INSERT INTO "É" VALUES (1)');
+    for (const rule of ["refuse", "use"] as const) await open(catalog, rule).close();
+    expect(names()).toEqual(expect.arrayContaining(["É", "é"]));
+  });
 });
 
 describe("an open for reads only", () => {

@@ -693,6 +693,7 @@ startsOnNoPullRequest: ./workflow-rules#startsOnNoPullRequest
 ## ./run-change (dist/run-change.d.ts): names
 
 BodyRead: ./run-change#BodyRead
+GithubGetOptions: ./run-change#GithubGetOptions
 LiveBodyReads: ./run-change#LiveBodyReads
 RUN_CHANGE_TELEMETRY: ./run-change#RUN_CHANGE_TELEMETRY
 RunChange: ./run-change#RunChange
@@ -3452,6 +3453,9 @@ export interface BodyRead {
     readonly note: string;
 }
 
+### ./run-change#GithubGetOptions
+export type GithubGetOptions = Pick<HostPolicyOptions, "allow" | "resolve" | "clock" | "random">;
+
 ### ./run-change#LiveBodyReads
 export interface LiveBodyReads {
     readonly env: StepEnv;
@@ -3492,7 +3496,7 @@ export type StepEnv = Readonly<Record<string, string | undefined>>;
 export declare function changeOfRun(reads?: RunChangeReads): RunChange | null;
 
 ### ./run-change#githubGet
-export declare function githubGet(env?: StepEnv): LiveBodyReads["get"];
+export declare function githubGet(env?: StepEnv, options?: GithubGetOptions): LiveBodyReads["get"];
 
 ### ./run-change#liveBodyOf
 export declare function liveBodyOf(change: RunPullRequest, reads?: LiveBodyReads): Promise<BodyRead>;

@@ -29,7 +29,7 @@ describe("the gates that a change starts", () => {
     "mongo-contract-repeat": ["packages/client-mongo/src/storage/document-storage.ts", "packages/client-mongo/test/contract-it.ts", "packages/client-collections/src/testing/storage-contract.ts"],
     "eventlog-gates": ["packages/eventlog/bench/gates.ts", "packages/eventlog/src/index.ts"],
     "live-query-delay": ["packages/datastore/bench/live-rig.ts", "packages/datastore/src/contract/live/session.ts", "packages/client/src/adapters/websocket/client/transport.ts"],
-    "event-brokers": ["packages/eventlog/bench/backends.ts", "packages/eventlog/src/brokers/nats.ts", "packages/eventlog/src/conformance.test.ts", "packages/eventlog/test/broker-targets.ts"],
+    "event-brokers": ["packages/eventlog/bench/backends.ts", "packages/eventlog/src/brokers/nats.ts", "packages/eventlog/src/conformance.test.ts", "packages/eventlog/test/broker-targets.ts", "packages/datastore/src/eventlog/backend-live-source.test.ts", "packages/datastore/src/eventlog/index.ts"],
     "mcp-cold-start": ["scripts/mcp-cold-start.ts", "packages/client-mcp/src/bin.ts", "packages/client-mcp/src/lean.ts", "packages/client-mcp/src/standalone.ts", "packages/client-mcp/scripts/bundle.ts", "packages/client-mcp/package.json"],
   };
 

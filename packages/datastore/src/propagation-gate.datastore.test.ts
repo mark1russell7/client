@@ -3,13 +3,13 @@
  * `datastore.catalog.toSchemas`, `datastore.catalog.fromText`, `datastore.catalog.toText`, `datastore.data.get`, `datastore.data.stream`, `datastore.explain`,
  * `datastore.file.list`, `datastore.file.read`, `datastore.store.*`, `datastore.migration.*`, `datastore.search`, `datastore.document.search`,
  * `datastore.document.query`, `datastore.document.toNames`, `datastore.document.toStored`, `datastore.catalog.part`, `datastore.fault.list`, `datastore.catalog.tables`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set`, `datastore.key.set`,
- * `datastore.bucket.read`, `datastore.bucket.put` and `datastore.graphql.*`.
+ * `datastore.bucket.read`, `datastore.bucket.put`, `datastore.entries.*` and `datastore.graphql.*`.
  * One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
  * must fail.
  *
  * The calls of `datastore.capabilities`, `datastore.data.get`, `datastore.data.stream` and `datastore.explain` reach the gate in the host function that gives the store. The call of `datastore.search` reaches it in the function that gives the search. The calls of
- * `datastore.file.*` reach it in the host function that gives the row. The calls that use an open store reach it in `openStoreOf`. The calls of the
+ * `datastore.file.*` reach it in the host function that gives the row. The calls that use an open store reach it in `openStoreOf`, and `datastore.entries.*` in `entriesOf`. The calls of the
  * owner of a store reach it in `ownerOf`, and each of them has a new store, so the plan of a run fits each time. The procedures of the move, of the mapping and of the names are
  * pure and call no host function, so an interceptor reaches the gate in the context of their call. For each procedure, the
  * gate also reads the span that the procedure makes: it must be in the trace of the caller, with the context id. A search has
@@ -106,6 +106,8 @@ const CALLS = {
   "datastore.key.set": { input: { store: STORE, container: "visits", key: "day:1", value: 1 }, answer: { ok: true } },
   "datastore.bucket.read": { input: { store: STORE, container: "photos", name: "a.png" }, answer: { ok: true, file: { offset: 0, base64: "bGVhZg==" } } },
   "datastore.bucket.put": { input: { store: STORE, container: "photos", name: "b.png", type: "image/png", base64: "bGVhZg==" }, answer: { ok: true, info: { name: "b.png", size: 4 } } },
+  "datastore.entries.save": { input: { store: STORE, container: "visits", entries: [{ id: "day:2", value: 2 }] }, answer: { ok: true, ids: ["day:2"] } },
+  "datastore.entries.delete": { input: { store: STORE, container: "visits", entries: [{ id: "day:1", version: "1" }] }, answer: { ok: true, count: 1 } },
   "datastore.graphql.schema": { input: { store: STORE }, answer: { ok: true } },
   "datastore.graphql.query": { input: { store: STORE, query: "{ people { name } }" }, answer: { data: { people: [{ name: "Ada" }] } } },
   "datastore.graphql.mutate": { input: { store: STORE, query: 'mutation { people_delete(_id: "p1") }' }, answer: { data: { people_delete: true } } },
@@ -121,13 +123,14 @@ type Method = keyof typeof CALLS;
 const METHODS = Object.keys(CALLS) as Method[];
 
 /** The definitions of a key space and of a bucket. */
+const VISITS = { id: "ctr-visits0000", shape: "key", name: "visits", title: "Visits", stored: "visits", valueType: { type: "number" } } as const;
 const KEPT: Catalog = {
   workspace: "gate",
   tables: [],
   columns: [],
   links: [],
   containers: [
-    { id: "ctr-visits0000", shape: "key", name: "visits", title: "Visits", stored: "visits", valueType: { type: "number" } },
+    VISITS,
     { id: "ctr-photos0000", shape: "file", name: "photos", title: "Photos", stored: "photos" },
   ],
 };
@@ -195,6 +198,12 @@ const datastore = createDatastoreModule({
     const docs = openDatastore({ catalog: WORDS, adapter: memoryAdapter(), changes: schemaAlgebra("docs") });
     await docs.documents("docs").set("a", { title: "Fern" });
     return docs;
+  },
+  entriesOf: async () => {
+    await reached();
+    const kept = openDatastore({ catalog: KEPT, adapter: memoryAdapter() });
+    await kept.keySpace("visits").set("day:1", 1);
+    return { store: kept, catalog: KEPT, part: KEPT, container: VISITS };
   },
   ownerOf: async (id) => {
     await reached();
@@ -331,7 +340,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(176);
+    expect(report.lines).toHaveLength(186);
     expect(report.ok).toBe(true);
   });
 });

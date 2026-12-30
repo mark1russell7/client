@@ -1,5 +1,10 @@
 {
   "homes": {
-    "@mark1russell7/highways": {}
+    "@mark1russell7/highways": {
+      "./simple": {
+        "kind": "root-entry",
+        "reason": "Its three functions aroundRoutes, elbowRoutes and straightRoutes are functions of the root entry too, and the root entry has their procedures."
+      }
+    }
   }
 }

@@ -1,10 +1,11 @@
 /**
  * The verdict of the speed gate of the store (roadmap CLI-94), as data. The claim of the gate is "the head is not slower
  * than the base by more than the limit of the case". `notSlowerVerdict` of `rigor-bench` reads it with a sign test over the pairs of each
- * job, so a stall of the runner counts as one pair. Each of 2 jobs needs the bound, and a look of 24 rounds follows a case with no outcome.
+ * job, so a stall of the runner counts as one pair. Each of 2 jobs needs the bound. A case with no outcome gets one second look, and
+ * the rule of that look is `secondRounds` of `rigor-bench`: two times the rounds, only after a no read.
  */
 
-import { notSlowerVerdict, type GateOutcome, type GateRecordCase, type JobRecords, type NotSlowerVerdict } from "@mark1russell7/rigor-bench";
+import { notSlowerVerdict, SECOND_READ_FACTOR, secondRounds, type GateOutcome, type GateRecordCase, type JobRecords, type NotSlowerVerdict } from "@mark1russell7/rigor-bench";
 import { wilson } from "@mark1russell7/rigor-statistics";
 
 /** The read cases of the gate. A read is on one `Db` object, with no transaction. */
@@ -13,8 +14,11 @@ export const READ_CASES: readonly string[] = ["first-1", "none-1", "one-1"];
 /** The write cases of the gate, on the default connection and in transactions. */
 export const WRITE_CASES: readonly string[] = ["one-10", "many-1", "part-1"];
 
+/** The rounds of the first look, in each job. */
+export const STORE_ROUNDS = 12;
+
 /** The looks of the gate, in rounds of each job. The level of the family has an equal share at each look. The second look is the budget of a job. */
-export const STORE_LOOKS: readonly number[] = [12, 24];
+export const STORE_LOOKS: readonly number[] = [STORE_ROUNDS, STORE_ROUNDS * SECOND_READ_FACTOR];
 
 /** The level of the family of the cases of the gate, the default of `notSlowerVerdict`. */
 const STORE_LEVEL = 0.05;
@@ -210,6 +214,25 @@ export function shortOfLastLook(jobs: readonly JobRecords[]): string[] {
     for (const row of job.candidate) pairs.set(row.case, (pairs.get(row.case) ?? 0) + 1);
     return [...READ_CASES, ...WRITE_CASES].filter((name) => (pairs.get(name) ?? 0) < last).map((name) => `job ${job.job}, ${name}: ${pairs.get(name) ?? 0} of ${last} rounds`);
   });
+}
+
+/** The second look of the gate: the work that each job adds to its first look. */
+export interface SecondLook {
+  readonly cases: readonly string[];
+  /** The first round of the look, after the rounds of the first look. */
+  readonly from: number;
+  /** The rounds that the look adds. */
+  readonly rounds: number;
+}
+
+/**
+ * This function gives the second look after a first look, or undefined when the first look is the verdict. `secondRounds` of
+ * `rigor-bench` has the rule. The jobs of the two looks are different processes, so the gate cannot use `readTwice`. The verdict reads the
+ * rounds of the two looks together. Thus the look adds only the rounds that the first look does not have.
+ */
+export function secondLook({ outcome, more }: Pick<StoreGate, "outcome" | "more">): SecondLook | undefined {
+  const rounds = secondRounds(outcome, STORE_ROUNDS);
+  return rounds === undefined || more.length === 0 ? undefined : { cases: more, from: STORE_ROUNDS, rounds: rounds - STORE_ROUNDS };
 }
 
 /** One try of the gate on a pull request, from its report. */
