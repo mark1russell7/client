@@ -75,6 +75,7 @@ const registry = createRegistry(createHttpModule({ allow: ["localhost:11434", "1
 |---|---|
 | `allow` | More hosts: a host name, a wildcard (`*.example.com`), an IP address or a CIDR range. Each entry can end with a port. |
 | `publicHosts` | `false`: only the hosts of `allow`. The default is `true`. |
+| `loopbackNames` | `false`: a public name of `allow` does not keep a loopback address, and it gets the new lookups. The default is `true`. |
 | `maxRequestBytes` | The largest body of a request. The default is 10 MiB. |
 | `maxResponseBytes` | The largest body of a response, and the maximum of each input. The default is 10 MiB. |
 | `resolve` | The resolver of host names. The default is `dns.lookup`. A test gives its own resolver. |
@@ -83,7 +84,7 @@ const registry = createRegistry(createHttpModule({ allow: ["localhost:11434", "1
 
 ### Rules
 
-- A host name in `allow` lets the procedures reach each address of that name. A wildcard lets them reach the names under it, not the name itself.
+- A host name in `allow` lets the procedures reach each address of that name. `loopbackNames: false` removes the loopback addresses of a public name. A wildcard lets them reach the names under it, not the name itself.
 - An IP address or a range in `allow` lets the procedures reach that address, also when a host name resolves to it.
 - An entry without a port applies to each port. An entry with a port applies only to that port.
 - The check resolves the host name and examines each address. The connection uses only the addresses that pass the check, so a second DNS answer cannot change the address.

@@ -12,7 +12,7 @@ import { CATALOG_PREFIX, type Catalog } from "../catalog/records.js";
 import type { CatalogRow, StoredCatalogRows } from "../catalog/self.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { DATASTORE_ATTRIBUTES, datastoreTelemetry } from "../telemetry.js";
-import { followPlan, META_TABLE, metaTable, type FollowPlan } from "./definitions.js";
+import { checkCopies, foldedName, followPlan, META_TABLE, metaTable, type FollowPlan } from "./definitions.js";
 import { tableName, type SqlDialect } from "./dialect.js";
 import { FEATURES_TABLE, readUnits } from "./features/plan.js";
 import { read, type SqlProgram } from "./program.js";
@@ -60,15 +60,21 @@ export function* storedParts(form: StoredForm): SqlProgram<StoredParts> {
  */
 function* checkForeign(form: StoredForm, rule: ForeignRule, { tables }: SqlSchema): SqlProgram<void> {
   if (rule === "use") return;
-  const foreign = new Set((yield* storedParts(form)).foreign.map((name) => name.toLowerCase()));
-  const taken = [...Object.keys(ownColumns(form)), ...tables.keys()].find((name) => foreign.has(name.toLowerCase()));
+  const foreign = new Set((yield* storedParts(form)).foreign.map(foldedName));
+  const taken = [...Object.keys(ownColumns(form)), ...tables.keys()].find((name) => foreign.has(foldedName(name)));
   if (taken !== undefined) throw new DatastoreRefusal("FOREIGN_TABLE", `The store has a table or a view "${taken}" of a different program, and the adapter makes a table with this name. Use a different stored name or a different store`);
 }
 
-/** This function gives the plan of `followPlan` after the check of the foreign tables. */
+/**
+ * This function gives the plan of `followPlan` after the check of the foreign tables.
+ *
+ * @throws DatastoreRefusal with the code `FOREIGN_TABLE`, also with the rule `use` for a table that has rows with no id
+ */
 export function* checkedPlan(form: StoredForm, rule: ForeignRule, schema: SqlSchema): SqlProgram<FollowPlan> {
   yield* checkForeign(form, rule, schema);
-  return yield* followPlan(form.dialect, schema);
+  const plan = yield* followPlan(form.dialect, schema);
+  yield* checkCopies(form.dialect, schema, plan.state);
+  return plan;
 }
 
 /** The refusal of an open for reads only of a store that needs a change. */

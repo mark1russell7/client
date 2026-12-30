@@ -175,8 +175,38 @@ describe("one lookup only", () => {
     expect(await check([LOOP], { allow: ["127.0.0.0/8"] })).toMatchObject({ value: { addresses: [{ address: "127.0.0.2" }] }, at: [0] });
   });
 
+  it("allows a loopback address of a name of the local network that allow names, also with loopbackNames: false", async () => {
+    const options = { allow: ["localhost", "printer.local"], publicHosts: false, loopbackNames: false };
+    for (const name of ["localhost", "printer.local"]) expect(await check([LOOP], options, {}, `http://${name}/`)).toMatchObject({ value: { addresses: [{ address: "127.0.0.2" }] }, at: [0] });
+  });
+
   it.each([-1, MAX_LOOPBACK_WAIT_MS + 1, Number.NaN])("refuses loopbackWaitMs: %d at the start", (loopbackWaitMs) => {
     expect(() => createHostPolicy({ loopbackWaitMs })).toThrow(RangeError);
+  });
+});
+
+describe("a public name of allow with loopbackNames: false", () => {
+  const NAMED = { allow: [HOST], publicHosts: false, loopbackNames: false };
+
+  it("uses the good answer of the second lookup", async () => {
+    expect(await check([LOOP, GOOD], NAMED)).toMatchObject({ value: { addresses: [{ address: "93.184.216.34", family: 4 }] }, at: [0, 1_000] });
+    expect(await check([["::1"], GOOD], { ...NAMED, allow: ["*.example.com"] })).toMatchObject({ value: { addresses: [{ address: "93.184.216.34" }] }, at: [0, 1_000] });
+  });
+
+  it("refuses the name when no answer is good", async () => {
+    expect((await check([LOOP], NAMED)).error).toMatchObject({ ...forbidden, message: expect.stringContaining("127.0.0.2 is a loopback address (the resolver of the host policy, 7 lookups in 29 s)") });
+    expect(await check([LOOP, GOOD], { ...NAMED, loopbackWaitMs: 0 })).toMatchObject({ error: forbidden, at: [0] });
+  });
+
+  it("keeps a private address, and only that address of a mix with a loopback address", async () => {
+    expect(await check([["10.0.0.5"]], NAMED)).toMatchObject({ value: { addresses: [{ address: "10.0.0.5" }] }, at: [0] });
+    const mix = await check([["127.0.0.2", "10.0.0.5"]], NAMED);
+    expect(mix).toMatchObject({ value: { addresses: [{ address: "10.0.0.5" }] }, at: [0] });
+    expect(mix.value!.addresses).toHaveLength(1);
+  });
+
+  it("keeps a loopback address that a range of allow has", async () => {
+    expect(await check([LOOP], { ...NAMED, allow: [HOST, "127.0.0.0/8"] })).toMatchObject({ value: { addresses: [{ address: "127.0.0.2" }] }, at: [0] });
   });
 });
 

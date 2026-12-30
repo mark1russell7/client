@@ -8,12 +8,14 @@
  *   and no value. The source reads the current rows from the host.
  * - A position before a prune gives the reset `too-old`. A position of another log or after the head gives the reset `ahead`.
  * - Each read of the log applies the access rule of the reader (`readable`).
+ * - `eventBackendLiveSource` takes each backend of `openEventBackend`, also a message broker. The address of the backend is
+ *   then the one setting that moves a query to another log.
  * - The doorbell only wakes the source. A lost ring delays a change by the backstop time, and loses nothing.
  */
 
-import { CURSOR_PRUNED, DOCUMENT_CHANGED, FOLLOW_BACKSTOP_MS, MAX_READ_EVENTS, changedRows, decodeCursor, encodeCursor, followStep, type Doorbell, type EventEnvelope, type Log, type WaitOptions } from "@procedures/eventlog";
+import { CURSOR_PRUNED, DOCUMENT_CHANGED, FOLLOW_BACKSTOP_MS, MAX_READ_EVENTS, changedRows, decodeCursor, encodeCursor, followBackendStep, followStep, type Doorbell, type EventBackend, type EventEnvelope, type FollowRequest, type FollowStep, type Log, type WaitOptions } from "@procedures/eventlog";
 import { realClock, type Clock } from "@procedures/client";
-import type { LiveChangesSince, LiveOut, LiveRow, LiveSource } from "../contract/live/index.js";
+import type { AsyncLiveSource, LiveChangesSince, LiveOut, LiveRow, LiveSignal, LiveSnapshot, LiveSource } from "../contract/live/index.js";
 
 /** The cells of one row. */
 export type LiveValues = Readonly<Record<string, unknown>>;
@@ -43,11 +45,84 @@ export interface EventLogLiveSourceOptions {
   readonly clock?: Clock | undefined;
 }
 
+/** The options of a source over a backend. The log can be in another process, so the source awaits it. */
+export interface EventBackendLiveSourceOptions extends Omit<EventLogLiveSourceOptions, "log"> {
+  /** The log of `openEventBackend`, or each other backend, with the events `db.document.changed`. */
+  readonly log: Pick<EventBackend, "id" | "head" | "read">;
+}
+
 /** This function gives the position of a cursor of the log. */
 function positionOf(cursor: string): number {
   const value = decodeCursor(cursor);
   if (value === undefined) throw new TypeError("The log gave a text that is not a cursor");
   return value.position;
+}
+
+/** The parts of a source that do not read the log. */
+interface SourceParts {
+  /** This function gives the snapshot at a position. Read the head before this call. A write between the two then comes one time more, as a change after the snapshot. */
+  readonly snapshotAt: (position: number) => LiveSnapshot;
+  /** This function starts the read of the changes after a position. */
+  readonly changesAfter: (since: number) => ChangesRead;
+  /** This function waits for a head after a position. */
+  readonly waitFor: (head: () => number | Promise<number>, position: number, ms: number, signal: LiveSignal | undefined) => Promise<boolean>;
+}
+
+/** The read of the changes after a position, step by step. */
+interface ChangesRead {
+  /** This function gives the request of the next step. */
+  readonly request: () => FollowRequest;
+  /** This function takes a step. It gives the answer after the last step, else `undefined`. */
+  readonly take: (step: FollowStep) => LiveChangesSince | undefined;
+}
+
+/** This function gives the parts that the two kinds of a source share. */
+function sourceParts(options: Omit<EventLogLiveSourceOptions, "log">, logId: string): SourceParts {
+  const { doorbell, table, readable, maxEvents = DEFAULT_LIVE_MAX_EVENTS, backstopMs = FOLLOW_BACKSTOP_MS, clock = realClock } = options;
+  const topic = { types: [DOCUMENT_CHANGED], subjectPrefix: `${table}/` };
+
+  /** This function gives the changes of some events, with the current cells of each row. */
+  const changesOf = (events: readonly EventEnvelope[], from: number, position: number): LiveChangesSince => {
+    const rows: LiveRow[] = [];
+    const out: LiveOut[] = [];
+    for (const { id, sequence } of changedRows(events, table)) {
+      const version = Number(sequence);
+      const values = options.row(id);
+      if (values === undefined) out.push({ id, version });
+      else rows.push({ id, version, values });
+    }
+    return { ok: true, changes: { type: "changes", from, position, rows, out } };
+  };
+
+  return {
+    snapshotAt: (position) => ({ type: "snapshot", position, log: logId, rows: [...options.rows()].map(([id, values]): LiveRow => ({ id, version: position, values })) }),
+    changesAfter(since) {
+      const events: EventEnvelope[] = [];
+      let cursor = encodeCursor({ log: logId, position: since });
+      return {
+        request: () => ({ topic, cursor, readable, limit: MAX_READ_EVENTS }),
+        take(step) {
+          if (step.kind === "reset") return { ok: false, reason: step.reason === CURSOR_PRUNED ? "too-old" : "ahead" };
+          for (const event of step.events) events.push(event);
+          if (events.length > maxEvents) return { ok: false, reason: "too-old" };
+          cursor = step.cursor;
+          return step.caughtUp ? changesOf(events, since, positionOf(cursor)) : undefined;
+        },
+      };
+    },
+    async waitFor(head, position, ms, signal) {
+      const end = clock.now() + ms;
+      // no-raw-loop: a wait of one caller with a time limit (ends when the event log has this wait)
+      while (true) {
+        // The count comes before the head, so a ring between the two is not lost.
+        const seen = doorbell.count();
+        if ((await head()) > position) return true;
+        const left = end - clock.now();
+        if (left <= 0 || signal?.aborted === true) return false;
+        await doorbell.wait(seen, { ms: Math.min(left, backstopMs), clock, signal: signal as WaitOptions["signal"] });
+      }
+    },
+  };
 }
 
 /**
@@ -58,51 +133,44 @@ function positionOf(cursor: string): number {
  * workspace too, so that the row leaves the query of its readers.
  */
 export function eventLogLiveSource(options: EventLogLiveSourceOptions): LiveSource {
-  const { log, doorbell, table, readable, maxEvents = DEFAULT_LIVE_MAX_EVENTS, backstopMs = FOLLOW_BACKSTOP_MS, clock = realClock } = options;
-  const topic = { types: [DOCUMENT_CHANGED], subjectPrefix: `${table}/` };
+  const { log } = options;
+  const { snapshotAt, changesAfter, waitFor } = sourceParts(options, log.id);
   const head = (): number => positionOf(log.head());
-
   return {
     log: log.id,
     head,
-    snapshot() {
-      // The head comes before the rows. A write between the two comes one time more, as a change after the snapshot.
-      const position = head();
-      const rows = [...options.rows()].map(([id, values]): LiveRow => ({ id, version: position, values }));
-      return { type: "snapshot", position, log: log.id, rows };
+    snapshot: () => snapshotAt(head()),
+    changesSince(since) {
+      const read = changesAfter(since);
+      let answer: LiveChangesSince | undefined;
+      while (answer === undefined) answer = read.take(followStep(log, read.request()));
+      return answer;
     },
-    changesSince(since): LiveChangesSince {
-      const events: EventEnvelope[] = [];
-      let cursor = encodeCursor({ log: log.id, position: since });
-      let caughtUp = false;
-      while (!caughtUp) {
-        const step = followStep(log as Log, { topic, cursor, readable, limit: MAX_READ_EVENTS });
-        if (step.kind === "reset") return { ok: false, reason: step.reason === CURSOR_PRUNED ? "too-old" : "ahead" };
-        for (const event of step.events) events.push(event);
-        if (events.length > maxEvents) return { ok: false, reason: "too-old" };
-        ({ cursor, caughtUp } = step);
-      }
-      const rows: LiveRow[] = [];
-      const out: LiveOut[] = [];
-      for (const { id, sequence } of changedRows(events, table)) {
-        const version = Number(sequence);
-        const values = options.row(id);
-        if (values === undefined) out.push({ id, version });
-        else rows.push({ id, version, values });
-      }
-      return { ok: true, changes: { type: "changes", from: since, position: positionOf(cursor), rows, out } };
+    wait: (position, ms, signal) => waitFor(head, position, ms, signal),
+  };
+}
+
+/**
+ * This function gives a source of a live query over a backend of `openEventBackend`: the memory, a SQLite file or a message
+ * broker. The rules of `eventLogLiveSource` apply. A reader that moves to another backend gets a reset and a snapshot,
+ * because a position is good in its own log only.
+ *
+ * A call of a broker that is away rejects, so the session ends. The reader then starts again from its position.
+ */
+export function eventBackendLiveSource(options: EventBackendLiveSourceOptions): AsyncLiveSource {
+  const { log } = options;
+  const { snapshotAt, changesAfter, waitFor } = sourceParts(options, log.id);
+  const head = async (): Promise<number> => positionOf(await log.head());
+  return {
+    log: log.id,
+    head,
+    snapshot: async () => snapshotAt(await head()),
+    async changesSince(since) {
+      const read = changesAfter(since);
+      let answer: LiveChangesSince | undefined;
+      while (answer === undefined) answer = read.take(await followBackendStep(log, read.request()));
+      return answer;
     },
-    async wait(position, ms, signal) {
-      const end = clock.now() + ms;
-      // no-raw-loop: a wait of one caller with a time limit (ends when the event log has this wait)
-      while (true) {
-        // The count comes before the head, so a ring between the two is not lost.
-        const seen = doorbell.count();
-        if (head() > position) return true;
-        const left = end - clock.now();
-        if (left <= 0 || signal?.aborted === true) return false;
-        await doorbell.wait(seen, { ms: Math.min(left, backstopMs), clock, signal: signal as WaitOptions["signal"] });
-      }
-    },
+    wait: (position, ms, signal) => waitFor(head, position, ms, signal),
   };
 }

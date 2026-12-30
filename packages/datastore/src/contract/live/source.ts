@@ -5,6 +5,8 @@
  * messages of a stream from a source, and `liveAnswer` makes the messages of one read. The two give the same messages, so
  * each transport has one format.
  *
+ * An `AsyncLiveSource` is a source whose log is in another process, for example a message broker. A session takes the two kinds.
+ *
  * `memoryLiveSource` is a source in memory. Its positions are the count of its writes, so the change counter of a host
  * fits it.
  */
@@ -32,28 +34,52 @@ export interface LiveSource {
   wait(position: number, ms: number, signal?: LiveSignal): Promise<boolean>;
 }
 
+/** A source that can await its log and its rows. Each `LiveSource` is one too. A rejected call ends the session, and its reader starts again from its position. */
+export interface AsyncLiveSource extends Pick<LiveSource, "log" | "wait"> {
+  /** This method gives the position of the last change. */
+  head(): number | Promise<number>;
+  /** This method gives each row of the query at the head. */
+  snapshot(): LiveSnapshot | Promise<LiveSnapshot>;
+  /** This method gives the changes of the query after `since`, up to the head. */
+  changesSince(since: number): LiveChangesSince | Promise<LiveChangesSince>;
+}
+
+/** The answer for a position of another log. */
+const OTHER_LOG: LiveChangesSince = { ok: false, reason: "ahead" };
+
+/** This function tells that the last snapshot of a reader came from another log. */
+const isOtherLog = (source: Pick<LiveSource, "log">, log: string | undefined): boolean => log !== undefined && source.log !== undefined && log !== source.log;
+
+/** This function gives the messages of the changes after `since`. */
+const changeMessages = (changes: LiveChanges, since: number): LiveMessage[] => [...(changes.position > since ? [changes] : []), { type: "caught-up", position: changes.position }];
+
+/** This function gives the messages of a snapshot. With a reason, a reset comes first. */
+const snapshotMessages = (snapshot: LiveSnapshot, reason?: LiveResetReason): LiveMessage[] => [
+  ...(reason === undefined ? [] : [{ type: "reset", reason } as const]),
+  snapshot,
+  { type: "caught-up", position: snapshot.position },
+];
+
 /**
  * This function gives the messages of the start of a session or of a read from `since`. `log` is the log of the last
  * snapshot of the reader. A position of another log gives a reset. When the head moved with no change of the query, the
  * changes have no row, so that the position of the reader moves too.
  */
 export function liveOpening(source: LiveSource, since: number | undefined, log?: string): LiveMessage[] {
-  if (since !== undefined) {
-    const other = log !== undefined && source.log !== undefined && log !== source.log;
-    const found: LiveChangesSince = other ? { ok: false, reason: "ahead" } : source.changesSince(since);
-    if (found.ok) {
-      const { changes } = found;
-      return [...(changes.position > since ? [changes] : []), { type: "caught-up", position: changes.position }];
-    }
-    const snapshot = source.snapshot();
-    return [{ type: "reset", reason: found.reason }, snapshot, { type: "caught-up", position: snapshot.position }];
-  }
-  const snapshot = source.snapshot();
-  return [snapshot, { type: "caught-up", position: snapshot.position }];
+  if (since === undefined) return snapshotMessages(source.snapshot());
+  const found = isOtherLog(source, log) ? OTHER_LOG : source.changesSince(since);
+  return found.ok ? changeMessages(found.changes, since) : snapshotMessages(source.snapshot(), found.reason);
 }
 
-/** This function gives the position after some messages: the position of the last message with a position. */
-function positionAfter(messages: readonly LiveMessage[], before: number | undefined): number | undefined {
+/** This function is `liveOpening` for a source that can await its log. */
+export async function asyncLiveOpening(source: AsyncLiveSource, since: number | undefined, log?: string): Promise<LiveMessage[]> {
+  if (since === undefined) return snapshotMessages(await source.snapshot());
+  const found = isOtherLog(source, log) ? OTHER_LOG : await source.changesSince(since);
+  return found.ok ? changeMessages(found.changes, since) : snapshotMessages(await source.snapshot(), found.reason);
+}
+
+/** This function gives the position after an opening: the position of its last message with a position. Each opening ends with `caught-up`. */
+function positionAfter(messages: readonly LiveMessage[], before: number): number {
   let position = before;
   for (const message of messages) if (message.type !== "reset") position = message.position;
   return position;
@@ -78,11 +104,11 @@ export const DEFAULT_LIVE_BEAT_MS = 15_000;
  * This function gives the messages of one stream session. The session starts with a snapshot or the changes after `since`,
  * then `caught-up`. Then it sends the changes of each write, and a beat when no write comes in `beatMs`. It ends at the abort.
  */
-export async function* liveSession(source: LiveSource, options: LiveSessionOptions = {}): AsyncGenerator<LiveMessage> {
+export async function* liveSession(source: AsyncLiveSource, options: LiveSessionOptions = {}): AsyncGenerator<LiveMessage> {
   const { beatMs = DEFAULT_LIVE_BEAT_MS, signal } = options;
-  const opening = liveOpening(source, options.since, options.log);
+  const opening = await asyncLiveOpening(source, options.since, options.log);
   yield* opening;
-  let sent = positionAfter(opening, options.since) ?? source.head();
+  let sent = positionAfter(opening, options.since ?? 0);
   const aborted = (): boolean => signal?.aborted === true;
   // no-raw-loop: the items of one stream, which its reader pulls (ends when the reader stops the stream)
   while (!aborted()) {
@@ -92,17 +118,17 @@ export async function* liveSession(source: LiveSource, options: LiveSessionOptio
       yield { type: "beat", position: sent };
       continue;
     }
-    const next = liveOpening(source, sent);
+    const next = await asyncLiveOpening(source, sent);
     // The opening ends with caught-up. In a running session, the changes alone are enough.
     yield* next.filter((message) => message.type !== "caught-up");
-    sent = positionAfter(next, sent) ?? sent;
+    sent = positionAfter(next, sent);
   }
 }
 
 /** This function gives the answer of one read from `since`. With `waitMs`, it waits for a change after `since` first. */
-export async function liveAnswer(source: LiveSource, since: number | undefined, waitMs = 0, signal?: LiveSignal, log?: string): Promise<LiveMessage[]> {
-  if (since !== undefined && waitMs > 0 && source.head() === since) await source.wait(since, waitMs, signal);
-  return liveOpening(source, since, log);
+export async function liveAnswer(source: AsyncLiveSource, since: number | undefined, waitMs = 0, signal?: LiveSignal, log?: string): Promise<LiveMessage[]> {
+  if (since !== undefined && waitMs > 0 && (await source.head()) === since) await source.wait(since, waitMs, signal);
+  return asyncLiveOpening(source, since, log);
 }
 
 /** One write of a memory source: a row, or the delete of an id. */

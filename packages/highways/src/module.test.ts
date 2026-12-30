@@ -12,7 +12,9 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod, tracingInterceptor } from "@procedures/client";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { graphFault } from "./graph-faults.js";
 import { highwaysManifest, highwaysModule } from "./module.js";
+import { readyRoute } from "./route.js";
 
 const registry = createRegistry(highwaysModule);
 const call = async <T>(name: string, input: unknown): Promise<T> => {
@@ -42,6 +44,31 @@ const GRAPH: home.Graph = {
   ],
   edges: [{ id: "ab", source: { node: "a" }, target: { node: "b" } }],
 };
+
+/** This function routes a graph with the plain functions of the library. A step with no routes of its own has a strategy that carries it. */
+function plainRoute(graph: home.Graph, key: string): object {
+  const found = home.strategyOfKey(key);
+  if (!found.ok) throw new Error(found.reason);
+  const { strategy } = found;
+  const whole = (options: object): object => {
+    const { graph: board, result } = home.getStrategy(home.KEYED_STRATEGIES, "whole", strategy.step === "whole" ? strategy.name : "pipeline").run(graph, options);
+    return { ...result, board };
+  };
+  if (strategy.step === "router") return home.asRouter(strategy).route(graph);
+  if (strategy.step === "group") return home.sectionsRouter({ name: "sections", group: strategy }).route(graph);
+  if (strategy.step === "room") return whole({ room: strategy });
+  if (strategy.step === "whole") return whole({});
+  if (strategy.step !== "curve") return home.asRouter(home.stepRouterStrategy(strategy)).route(graph);
+  const result = home.cornersRouter({ name: "corners" }).route(graph);
+  const boxOf = (id: string): home.Box => graph.nodes.find((node) => node.id === id)!.box;
+  const curves = result.routes.map(({ edge, points: way }) => {
+    const { source, target } = graph.edges.find(({ id }) => id === edge)!;
+    const startNormal = home.SIDE_NORMAL[home.nearestSide(boxOf(source.node), way[0]!)];
+    const endNormal = home.SIDE_NORMAL[home.nearestSide(boxOf(target.node), way.at(-1)!)];
+    return { edge, segments: strategy.run({ points: way, startNormal, endNormal, space: home.curveSpace(graph.nodes.map(({ box }) => box)) }, {}) };
+  });
+  return { ...result, curves };
+}
 
 describe("the generated procedures of highways", () => {
   it("gives the curves of generated routes as the home does", async () => {
@@ -99,15 +126,85 @@ describe("highways.route", () => {
     await expect(call("route", { graph: GRAPH, strategy: "router/corners", options: { nope: 1 } })).rejects.toThrow('has no option "nope"');
   });
 
-  it("gives the reason for a key with no routes", async () => {
-    await expect(call("route", { graph: GRAPH, strategy: "router/none" })).rejects.toThrow("no strategy none");
-    await expect(call("route", { graph: GRAPH, strategy: "curve/rounded" })).rejects.toThrow("The strategies of the step curve give no routes.");
+  it("runs each strategy of highways.strategies, and gives the result of the plain functions", async () => {
+    const { graph } = home.highwaysRegistry().generate("tiny-uniform", 1);
+    const { strategies } = await call<{ strategies: { key: string }[] }>("strategies", {});
+    for (const { key } of strategies) expect(await call("route", { graph, strategy: key }), key).toEqual(json(plainRoute(graph, key)));
+    expect(strategies.length).toBeGreaterThan(190);
+  }, 60_000);
+
+  it("takes the key of a strategy in an option, with the options of that strategy", async () => {
+    const group = home.getStrategy(home.KEYED_STRATEGIES, "group", "kd");
+    const options = { group: "group/kd", groupOptions: { cap: 1 } };
+    expect(await call("route", { graph: GRAPH, strategy: "router/sections", options })).toEqual(json(home.sectionsRouter({ name: "sections", group, groupOptions: { cap: 1 } }).route(GRAPH)));
+    // A strategy in the options of a member
+    const router = "router/corners";
+    const plug = home.getStrategy(home.KEYED_STRATEGIES, "plugs", "spread");
+    const whole = await call<home.Result>("route", { graph: GRAPH, strategy: "whole/pipeline", options: { router, routerOptions: { plug: "plugs/spread" } } });
+    expect(whole.routes).toEqual(json(home.cornersRouter({ name: "corners", plug }).route(GRAPH).routes));
+  });
+
+  it("gives the path of each wrong field", async () => {
+    const [a, b, c] = GRAPH.nodes;
+    const broken = { ...GRAPH, nodes: [a, b, { ...c, box: { ...c!.box, w: "60" } }] };
+    const corners = { graph: GRAPH, strategy: "router/corners" };
+    const sections = { graph: GRAPH, strategy: "router/sections" };
+    const whole = { graph: GRAPH, strategy: "whole/pipeline" };
+    for (const [input, text] of [
+      [{ graph: broken }, "graph.nodes[2].box.w: Invalid input: expected number, received string"],
+      [{ graph: { ...GRAPH, edges: [{ id: "ab", source: { node: "a" } }] } }, "graph.edges[0].target: Invalid input"],
+      [{ graph: GRAPH, router: "router/corners" }, 'Unrecognized key: "router"'],
+      [{ graph: GRAPH, strategy: "router/none" }, "strategy: The library has no strategy with this key."],
+      [{ graph: GRAPH, strategy: "corners" }, "strategy: The library has no strategy with this key."],
+      [{ ...corners, options: { nope: 1 } }, 'options.nope: The strategy "corners" has no option "nope".'],
+      [{ ...corners, options: { margin: "5" } }, 'options.margin: The option "margin" takes a number.'],
+      [{ graph: GRAPH, options: { rule: "none" } }, 'options.rule: The option "rule" takes collection, all.'],
+      [{ ...sections, options: { group: {} } }, "options.group: The value is the key of a strategy, a text."],
+      [{ ...sections, options: { group: "plugs/spread" } }, "options.group: The strategy is not of the step group."],
+      [{ ...sections, options: { groupOptions: 1 } }, "options.groupOptions: The option"],
+      [{ ...whole, options: { routerOptions: { margin: "5" } } }, 'options.routerOptions.margin: The option "margin" takes a number.'],
+    ] as const) {
+      const error = await call("route", input).then(() => undefined, (thrown: unknown) => thrown);
+      expect(error, text).toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringContaining(`Input validation failed for highways.route: ${text}`) as unknown });
+    }
+  });
+});
+
+describe("a graph that the library refuses", () => {
+  const [a, b, c] = GRAPH.nodes as [home.Node, home.Node, home.Node];
+  const plug = (port: Omit<home.Port, "id">): home.Graph => ({ ...GRAPH, nodes: [a, { ...b, ports: [{ id: "free" }, { id: "p", ...port }] }, c] });
+  const inner: home.Graph = { nodes: [{ ...a, ports: [{ id: "p" }] }, { ...b, parent: "a" }], edges: [{ id: "ab", source: { node: "a", port: "p" }, target: { node: "b" } }] };
+
+  it.each([
+    ["an along value outside the side", plug({ side: "east", along: 5 }), "graph.nodes[1].ports[1].along: The along value is a number from 0 to 1."],
+    ["an along value with no side", plug({ along: 0.5 }), "graph.nodes[1].ports[1].along: The along value"],
+    ["a range with its start after its end", plug({ range: [0.9, 0.1] }), "graph.nodes[1].ports[1].range: The range is two numbers"],
+    ["a negative row height", plug({ rowHeight: -1 }), "graph.nodes[1].ports[1].rowHeight: The row height"],
+    ["a parent that names no node", { ...GRAPH, nodes: [a, { ...b, parent: "s3cr3t" }, c] }, "graph.nodes[1].parent: The parent names no node of the graph."],
+    ["a cycle of parents", { ...GRAPH, nodes: [{ ...a, parent: "b" }, { ...b, parent: "a" }, c] }, "graph.nodes: The parents of a node make a cycle."],
+    ["a box outside its frame", inner, "graph.nodes[1].box: The box is not in the box of its parent."],
+  ])("names the field of %s, as the plain function refuses it", async (_, graph, text) => {
+    expect(() => plainRoute(graph, "router/corners")).toThrow(RangeError);
+    const error = await call("route", { graph, strategy: "router/corners" }).then(() => undefined, (thrown: unknown) => thrown);
+    expect(error).toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringContaining(`Input validation failed for highways.route: ${text}`) as unknown });
+  });
+
+  it("gives the path of the graph for a fault with no known field", () => {
+    const held = { ...GRAPH, nodes: [a, { ...b, parent: "a", box: { x: 10, y: 10, w: 20, h: 20 } }, c] };
+    expect(graphFault(held).field).toBe("graph");
+    expect(graphFault({ ...held, nodes: [a, { ...b, parent: "a", box: { x: 10, y: 10, w: 20, h: 200 } }, c] }).field).toBe("graph.nodes[1].box");
+    expect(graphFault(GRAPH)).toEqual({ field: "graph", reason: "The library refuses the graph with this strategy and these options." });
+  });
+
+  it("lets a fault that is not of the graph through", () => {
+    const broken = { ...GRAPH, get nodes(): never { throw new TypeError("not of the graph"); } };
+    expect(() => readyRoute("router/corners").route(broken)).toThrow(TypeError);
   });
 });
 
 describe("highways.strategies", () => {
   interface Listed {
-    strategies: { key: string; step: string; name: string; routes: boolean; options: { key: string; value?: unknown }[] }[];
+    strategies: { key: string; step: string; name: string; carrier?: string; maxNodes?: number; options: { key: string; value?: unknown }[] }[];
   }
 
   it("lists each strategy of the registry with a key of its own", async () => {
@@ -119,13 +216,56 @@ describe("highways.strategies", () => {
 
   it("gives the default value of each option", async () => {
     const { strategies } = await call<Listed>("strategies", { step: "router" });
-    expect(strategies.every(({ step, routes }) => step === "router" && routes)).toBe(true);
+    expect(strategies.every(({ step, carrier }) => step === "router" && carrier === undefined)).toBe(true);
     const corners = strategies.find(({ name }) => name === "corners")!;
     expect(corners.options.find(({ key }) => key === "margin")!.value).toBe(5);
   });
 
-  it("tells that a curve gives no routes", async () => {
-    expect((await call<Listed>("strategies", { step: "curve" })).strategies.some(({ routes }) => routes)).toBe(false);
+  it("names the strategy that carries a step with no routes", async () => {
+    const { strategies } = await call<Listed>("strategies", {});
+    const carriers = new Map(strategies.map(({ step, carrier }) => [step, carrier]));
+    expect(Object.fromEntries([...carriers].filter(([, carrier]) => carrier !== undefined))).toEqual({ group: "router/sections", curve: "router/corners", room: "whole/pipeline" });
+    expect(strategies.find(({ key }) => key === "router/corners")!.maxNodes).toBe(home.getStrategy(home.KEYED_STRATEGIES, "router", "corners").maxNodes);
+  });
+
+  it("gives data only: a key for a strategy, and a name for a function", async () => {
+    const { strategies } = await call<Listed>("strategies", {});
+    const values = strategies.flatMap(({ key, options }) => options.map((option) => [`${key} ${option.key}`, option.value] as const));
+    expect(values.filter(([, value]) => typeof value === "function" || typeof (value as { run?: unknown } | undefined)?.run === "function")).toEqual([]);
+    const defaults = new Map(values);
+    expect(defaults.get("whole/pipeline router")).toBe("router/corners");
+    expect(defaults.get("router/shared rule")).toBe("collection");
+    expect(defaults.get("group/keys key")).toBeUndefined();
+  });
+});
+
+describe("highways.families and highways.board", () => {
+  it("lists each family, and makes its default board as the library does", async () => {
+    const plain = home.createFamilyRegistry([...home.HIGHWAYS_FAMILIES, ...home.CELL_FAMILIES]);
+    const { families } = await call<{ families: { name: string; dimensions: unknown }[] }>("families", {});
+    expect(families.map(({ name }) => name)).toEqual(plain.families().map(({ name }) => name));
+    for (const { name, dimensions } of families) {
+      expect(dimensions, name).toEqual(json(plain.family(name).dimensions));
+      expect(await call("board", { family: name }), name).toEqual(json(plain.generate(name, 1)));
+    }
+  });
+
+  it("takes the seed and the dimensions, and the board goes to highways.route", async () => {
+    const input = { family: "tiny-uniform", seed: 7, dims: { nodes: 4 } };
+    const { graph } = await call<home.HighwaysBoard>("board", input);
+    expect(graph).toEqual(json(home.highwaysRegistry().generate("tiny-uniform", 7, { nodes: 4 }).graph));
+    expect((await call<home.Result>("route", { graph })).routes).toHaveLength(graph.edges.length);
+  });
+
+  it("gives the path of each wrong field", async () => {
+    for (const [input, text] of [
+      [{ family: "nope" }, "family: The library has no family with this name."],
+      [{ family: "tiny-uniform", seed: 1.5 }, "seed: Invalid input"],
+      [{ family: "tiny-uniform", dims: { nodes: 1e9 } }, 'dims: The family "tiny-uniform" version 1: the dimension "nodes" is bad'],
+      [{ family: "tiny-uniform", dims: { nodes: [] } }, "dims.nodes: Invalid input"],
+    ] as const) {
+      await expect(call("board", input), text).rejects.toThrow(`Input validation failed for highways.board: ${text}`);
+    }
   });
 });
 

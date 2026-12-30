@@ -3,7 +3,7 @@
  * the store, so a second plan after the statements is empty.
  *
  * - A dialect with the way `copy` keeps the text of each table in a table of the adapter. A new column at the end is an
- *   `ALTER TABLE`. Each other difference copies the table to a new table.
+ *   `ALTER TABLE`. Each other difference copies the table to a new table. Such a store compares names with no case, so the plan does it too.
  * - The other ways compare the types of the columns with the types that the store names. They need no table of the adapter.
  * - The name of an index, a key or a trigger changes with its text. Thus the plan compares the names only.
  * - A table whose namespace changes moves to the schema of the new one before each other step. Its indexes, keys and triggers go with it.
@@ -12,11 +12,12 @@
  *   are one statement, because a store with no rollback commits each statement.
  */
 
+import { DatastoreRefusal } from "../contract/refusal.js";
 import { firstName, kindOf, quotedName, tableName, type SqlDialect, type SqlKind, type SqlObject } from "./dialect.js";
 import { featurePlan, readFeatureState, undoUnits } from "./features/plan.js";
 import type { FeatureUnit } from "./features/units.js";
 import { define, read, write, type SqlProgram, type SqlRecord, type SqlStatement } from "./program.js";
-import { cellColumns, type SqlIndex, type SqlSchema, type SqlTable } from "./tables.js";
+import { cellColumns, ID_COLUMN, type SqlIndex, type SqlSchema, type SqlTable } from "./tables.js";
 
 /** The table of the adapter that keeps the SQL text of each table that it made. Only a dialect with the way `copy` has it. */
 export const META_TABLE = "_datastore_tables";
@@ -65,6 +66,16 @@ export function* readState(dialect: SqlDialect): SqlProgram<SqlState> {
   return { tables, objects, places, known: new Map(made.map(({ stored, ddl, columns }) => [String(stored), { ddl: String(ddl), columns: JSON.parse(String(columns)) as string[] }])) };
 }
 
+/** This function gives a name in the form that a store with no case compares: only the letters from A to Z have two cases. */
+export const foldedName = (name: string): string => name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+
+/** This function gives a search of a name in the names of a store. In a dialect with the way `copy`, a name with other cases of its letters is the same name. */
+function nameFinder({ retype }: SqlDialect, names: Iterable<string>): (name: string) => string | undefined {
+  const form = retype === "copy" ? foldedName : (name: string) => name;
+  const byForm = new Map([...names].map((name) => [form(name), name]));
+  return (name) => byForm.get(form(name));
+}
+
 /** The name of a table or a column that a change makes before it drops the old one. */
 const nextName = (name: string): string => `${name}:new`;
 
@@ -86,23 +97,40 @@ const remember = (dialect: SqlDialect, table: SqlTable): SqlStatement =>
 /** This function gives the statement that adds a column at the end of a table. */
 const addColumn = (dialect: SqlDialect, table: SqlTable, name: string, definition: string): SqlStatement => define(`ALTER TABLE ${tableName(dialect, table.stored)} ADD COLUMN ${quotedName(dialect, name)} ${definition}`);
 
-/** This function gives the steps that copy the rows of a table to a new table with the columns of the catalog. */
+/** This function gives the steps that copy the rows of a table to a new table with the columns of the catalog. A table with no `_id` has no row: refer to `checkCopies`. */
 function copySteps(dialect: SqlDialect, table: SqlTable, have: ReadonlyMap<string, string>): SqlStatement[] {
   const [own, temporary] = [tableName(dialect, table.stored), tableName(dialect, nextName(table.stored))];
-  const common = cellColumns(table).filter((name) => have.has(name)).map((name) => quotedName(dialect, name)).join(", ");
+  const columnIn = nameFinder(dialect, have.keys());
+  const common = cellColumns(table).filter((name) => columnIn(name) !== undefined).map((name) => quotedName(dialect, name)).join(", ");
   return [
     define(`DROP TABLE IF EXISTS ${temporary}`),
     define(table.createAs(nextName(table.stored))),
-    define(`INSERT INTO ${temporary} (${common}) SELECT ${common} FROM ${own}`),
+    ...(columnIn(ID_COLUMN) === undefined ? [] : [define(`INSERT INTO ${temporary} (${common}) SELECT ${common} FROM ${own}`)]),
     define(`DROP TABLE ${own}`),
     define(`ALTER TABLE ${temporary} RENAME TO ${quotedName(dialect, table.stored)}`),
   ];
 }
 
-/** This function gives the steps of a table in a dialect that copies a table with a different column. */
-function copyPlan(dialect: SqlDialect, table: SqlTable, { tables, known }: SqlState): TablePlan {
-  const have = tables.get(table.stored);
-  const before = known.get(table.stored);
+/**
+ * This function refuses a table that has rows and no column of the id. A copy cannot keep such rows.
+ *
+ * @throws DatastoreRefusal with the code `FOREIGN_TABLE`
+ */
+export function* checkCopies(dialect: SqlDialect, schema: SqlSchema, { tables }: SqlState): SqlProgram<void> {
+  const tableIn = nameFinder(dialect, tables.keys());
+  for (const stored of schema.tables.keys()) {
+    const name = tableIn(stored);
+    if (name === undefined || nameFinder(dialect, tables.get(name)!.keys())(ID_COLUMN) !== undefined) continue;
+    const { rows } = yield read(`SELECT 1 AS one FROM ${tableName(dialect, name)} LIMIT 1`);
+    if (rows.length > 0) throw new DatastoreRefusal("FOREIGN_TABLE", `The table "${name}" of a different program has rows and no column "${ID_COLUMN}", so its rows cannot follow the catalog. Use a different stored name or a different store`);
+  }
+}
+
+/** This function gives the steps of a table in a dialect that copies a table with a different column. `name` is its name in the store. */
+function copyPlan(dialect: SqlDialect, table: SqlTable, name: string | undefined, { tables, known }: SqlState): TablePlan {
+  const have = name === undefined ? undefined : tables.get(name);
+  // A table whose name has other cases of its letters gets the name of the catalog, so it needs a copy.
+  const before = name === table.stored ? known.get(name) : undefined;
   if (have === undefined) return { steps: [define(table.create), remember(dialect, table)] };
   if (before?.ddl === table.create) return { steps: [] };
   const columns = columnWords(table);
@@ -205,13 +233,14 @@ function wholeTable(dialect: SqlDialect, table: SqlTable, ready: (stored: string
 /** This function gives the two parts of the statements that make a store follow the tables of a catalog. */
 function placedPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState): PlacedPlan {
   const made = new Set(state.tables.keys());
+  const tableIn = nameFinder(dialect, state.tables.keys());
   const plans = [...tables.values()].map((table) => {
     if (dialect.wholeTables === true && dialect.retype !== "copy" && !made.has(table.stored)) {
       const { plan, have, later } = wholeTable(dialect, table, (stored) => made.has(stored));
       made.add(table.stored);
       return { table, plan, first: [], have, later, last: [] };
     }
-    const plan = dialect.retype === "copy" ? copyPlan(dialect, table, state) : alterPlan(dialect, table, state);
+    const plan = dialect.retype === "copy" ? copyPlan(dialect, table, tableIn(table.stored), state) : alterPlan(dialect, table, state);
     const wanted = new Set([...table.indexes, ...table.keys, ...table.triggers].map(({ name }) => name));
     const have = [...(state.objects.get(table.stored) ?? [])].sort((a, b) => dropPlace(a) - dropPlace(b));
     const drops = (names: readonly string[]): SqlStatement[] => names.map((name) => dropObject(dialect, table.stored, name));
@@ -221,7 +250,7 @@ function placedPlan(dialect: SqlDialect, { tables }: SqlSchema, state: SqlState)
   });
   return {
     copies: plans.some(({ plan }) => plan.copies === true),
-    changes: plans.some(({ table, plan }) => plan.steps.length > 0 && state.tables.has(table.stored)),
+    changes: plans.some(({ table, plan }) => plan.steps.length > 0 && tableIn(table.stored) !== undefined),
     moves: [...missing(dialect.objects, state.objects.get("")), ...moveSteps(dialect, [...tables.keys()], state)],
     steps: [
       ...plans.flatMap(({ first, plan }) => [...first, ...plan.steps]),

@@ -782,6 +782,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       more: ${{ steps.look.outputs.more }}
+      from: ${{ steps.look.outputs.from }}
+      rounds: ${{ steps.look.outputs.rounds }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -819,7 +821,9 @@ jobs:
           job: ${{ matrix.job }}
           artifact: store-gate-more-${{ matrix.job }}
           out: job-${{ matrix.job }}-more.json
-          from: "12"
+          # secondLook of bench/gate-verdict.ts gives the rounds of the second look
+          from: ${{ needs.mongo-speed-look.outputs.from }}
+          rounds: ${{ needs.mongo-speed-look.outputs.rounds }}
           cases: ${{ needs.mongo-speed-look.outputs.more }}
 
   mongo-speed-verdict:

@@ -61,10 +61,11 @@ export const READ_EFFECTS: Effects = { reads: ["datastore"], writes: [], idempot
 /** A change can drop a container with its data. */
 const DEFINE: Effects = { reads: ["datastore"], writes: ["datastore"], idempotent: false, destructive: true };
 
-const NOT_FOUND: OpenStoreRefusal = { ok: false, code: "NOT_FOUND", message: "The host gives no such store or container to this caller" };
+/** The answer for a store or a container that the host does not give. */
+export const OPEN_NOT_FOUND: OpenStoreRefusal = { ok: false, code: "NOT_FOUND", message: "The host gives no such store or container to this caller" };
 
 /** This function gives the refusal of an error, or throws the error again when it is a fault. */
-function refusalOf(error: unknown): OpenStoreRefusal {
+export function openRefusalOf(error: unknown): OpenStoreRefusal {
   const { code, message } = error as { readonly code?: unknown; readonly message: string };
   const known = OPEN_STORE_CODES.find((one) => one === code);
   if (known === undefined || !isDatastoreRefusal(error)) throw error;
@@ -112,7 +113,7 @@ export const openProcedures =
           pathToKey(path),
           async () => {
             const store = await openStoreOf?.(useOf(own), context);
-            return store === undefined ? NOT_FOUND : run(store, own, context).catch(refusalOf);
+            return store === undefined ? OPEN_NOT_FOUND : run(store, own, context).catch(openRefusalOf);
           },
           (answer) => reportOf(answer, count),
         ),
