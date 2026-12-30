@@ -140,6 +140,7 @@ export interface NodeRunOutput {
     exitCode: number;
     stdout: string;
     stderr: string;
+    signal?: string | undefined;
     truncated?: boolean | undefined;
 }
 

@@ -107,7 +107,8 @@ The script runs with the Node.js of the host (`process.execPath`). The signal of
 |-------|------|-------------|
 | `stdout` | `string` | Standard output |
 | `stderr` | `string` | Standard error |
-| `exitCode` | `number` | Process exit code |
+| `exitCode` | `number` | Process exit code. It is 1 when a signal ended the script. |
+| `signal` | `string` | Present when a signal ended the script |
 | `truncated` | `boolean` | Present when an output stream was longer than `maxOutputBytes` |
 
 ### node.spawn

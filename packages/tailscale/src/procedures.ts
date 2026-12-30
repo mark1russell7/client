@@ -13,7 +13,7 @@
 
 import { existsSync } from "node:fs";
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { defineCliTool } from "@procedures/shell/cli";
+import { commandOutcomeFields, defineCliTool, outcomeOf, type CommandOutcome } from "@procedures/shell/cli";
 import * as z from "zod";
 import { buildArgv, parseJsonOutput, type ArgValue } from "./argv.js";
 
@@ -47,8 +47,9 @@ const RunInputSchema = z.object({
 });
 type RunInput = z.infer<typeof RunInputSchema>;
 
-interface RunOutput {
+interface RunOutput extends CommandOutcome {
   exitCode: number;
+  /** True when tailscale ended by itself with the exit code 0 */
   success: boolean;
   stdout: string;
   stderr: string;
@@ -63,6 +64,7 @@ const RunOutputSchema = z.object({
   stderr: z.string(),
   json: z.unknown().optional(),
   actionUrl: z.string().optional(),
+  ...commandOutcomeFields,
 });
 
 /**
@@ -112,11 +114,12 @@ export function createTailscaleProcedures(options: TailscaleProceduresOptions = 
       const actionUrl = /https:\/\/login\.tailscale\.com\/\S+/.exec(`${result.stdout}\n${result.stderr}`)?.[0];
       return {
         exitCode: result.exitCode,
-        success: result.exitCode === 0,
+        success: result.success,
         stdout: result.stdout,
         stderr: result.stderr,
         ...(json !== undefined ? { json } : {}),
         ...(actionUrl !== undefined ? { actionUrl } : {}),
+        ...outcomeOf(result),
       };
     })
     .build();

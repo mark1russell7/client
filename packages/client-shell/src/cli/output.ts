@@ -4,16 +4,21 @@
  */
 
 import * as z from "zod";
+import type { CommandOutcome } from "../command/outcome.js";
+import { commandOutcomeFields, type CommandOutcomeFields } from "../outcome-schema.js";
 
-/** The result of one command of a CLI tool. */
-export interface CliToolOutput {
-  /** The exit code of the program (0 is success) */
+/**
+ * The result of one command of a CLI tool: its output, and how it ended (`CommandOutcome`). The exit code is an answer of
+ * the program only when the program ended by itself. `stopWords()` gives the reason when it did not.
+ */
+export interface CliToolOutput extends CommandOutcome {
+  /** The exit code of the program (0 is success, 1 when a signal ended the program or when it did not start) */
   exitCode: number;
   /** The standard output */
   stdout: string;
   /** The standard error, or the error message when the program did not start */
   stderr: string;
-  /** True when the exit code is 0 */
+  /** True when the program ended by itself with the exit code 0 */
   success: boolean;
   /** The time of the command, in milliseconds */
   duration: number;
@@ -26,7 +31,7 @@ export interface CliToolJsonOutput extends CliToolOutput {
 }
 
 /** The fields of the output schema of a tool, as a shape for `z.looseObject()`. */
-export interface CliToolOutputFields {
+export interface CliToolOutputFields extends CommandOutcomeFields {
   exitCode: z.ZodNumber;
   stdout: z.ZodString;
   stderr: z.ZodString;
@@ -40,8 +45,9 @@ export function cliToolOutputFields(program: string): CliToolOutputFields {
     exitCode: z.number().describe(`The exit code of ${program} (0 is success)`),
     stdout: z.string().describe(`The standard output of ${program}`),
     stderr: z.string().describe(`The standard error of ${program}, or the error message when ${program} did not start`),
-    success: z.boolean().describe("True when the exit code is 0"),
+    success: z.boolean().describe(`True when ${program} ended by itself with the exit code 0`),
     duration: z.number().describe("The time of the command, in milliseconds"),
+    ...commandOutcomeFields,
   };
 }
 

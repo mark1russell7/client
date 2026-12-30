@@ -339,6 +339,7 @@ export interface GitTryResult {
     readonly timedOut: boolean;
     readonly truncated: boolean;
     readonly error?: string | undefined;
+    readonly signal?: string | undefined;
 }
 
 ### .#classifyStatus

@@ -25,16 +25,21 @@ type CliToolOptions: .#CliToolOptions
 type CliToolOutput: .#CliToolOutput
 type CliToolOutputFields: .#CliToolOutputFields
 type CommandEnd: .#CommandEnd
+type CommandExitItem: .#CommandExitItem
 type CommandLineRead: .#CommandLineRead
 type CommandLineReason: .#CommandLineReason
 type CommandOptions: .#CommandOptions
+type CommandOutcome: .#CommandOutcome
+type CommandOutcomeFields: .#CommandOutcomeFields
 type CommandResult: .#CommandResult
 type CommandSecrets: .#CommandSecrets
 type CommandSpan: .#CommandSpan
 type CommandStreamItem: .#CommandStreamItem
 DEFAULT_MAX_LINE_LENGTH: .#DEFAULT_MAX_LINE_LENGTH
 DEFAULT_MAX_OUTPUT_BYTES: .#DEFAULT_MAX_OUTPUT_BYTES
+END_GRACE_MS: .#END_GRACE_MS
 EXEC_MAX_BUFFER: .#EXEC_MAX_BUFFER
+type EndCommandOptions: .#EndCommandOptions
 type ExecProgramError: .#ExecProgramError
 type ExecProgramOptions: .#ExecProgramOptions
 type ExecProgramSyncOptions: .#ExecProgramSyncOptions
@@ -46,6 +51,7 @@ HOMEBREW_FOLDERS: .#HOMEBREW_FOLDERS
 type LineSplitter: .#LineSplitter
 type LineSplitterOptions: .#LineSplitterOptions
 type ManagedProcessInfo: .#ManagedProcessInfo
+NO_END_CODE: .#NO_END_CODE
 type OtherProgram: .#OtherProgram
 OutputLimitError: .#OutputLimitError
 type ProcessFollowItem: .#ProcessFollowItem
@@ -81,14 +87,19 @@ type StartProcessOptions: .#StartProcessOptions
 type StopResult: .#StopResult
 type StreamCommandOptions: .#StreamCommandOptions
 TRACE_ENV: .#TRACE_ENV
+answerCode: .#answerCode
 buildArgv: .#buildArgv
 cliArg: .#cliArg
 cliToolErrorType: .#cliToolErrorType
 cliToolJsonOutputSchema: .#cliToolJsonOutputSchema
 cliToolOutputFields: .#cliToolOutputFields
 cliToolOutputSchema: .#cliToolOutputSchema
+commandFailure: .#commandFailure
+commandOutcomeFields: .#commandOutcomeFields
 createLineSplitter: .#createLineSplitter
 defineCliTool: .#defineCliTool
+endCommand: .#endCommand
+endWords: .#endWords
 execPathProgram: .#execPathProgram
 execProgram: .#execProgram
 execProgramSync: .#execProgramSync
@@ -97,6 +108,7 @@ findProgram: .#findProgram
 killTree: .#killTree
 limitError: .#limitError
 nodeScript: .#nodeScript
+outcomeOf: .#outcomeOf
 parseJsonDocument: .#parseJsonDocument
 parseJsonOutput: .#parseJsonOutput
 processes: .#processes
@@ -117,6 +129,7 @@ shellWhich: .#shellWhich
 spawnProgram: .#spawnProgram
 spawnProgramSync: .#spawnProgramSync
 startCommandSpan: .#startCommandSpan
+stopWords: .#stopWords
 streamCommand: .#streamCommand
 withinLimit: .#withinLimit
 
@@ -135,16 +148,20 @@ shellModule: ./module#shellModule
 
 COMMAND_SPAN_ATTRIBUTES: .#COMMAND_SPAN_ATTRIBUTES
 type CommandEnd: .#CommandEnd
+type CommandExitItem: .#CommandExitItem
 type CommandLineRead: .#CommandLineRead
 type CommandLineReason: .#CommandLineReason
 type CommandOptions: .#CommandOptions
+type CommandOutcome: .#CommandOutcome
 type CommandResult: .#CommandResult
 type CommandSecrets: .#CommandSecrets
 type CommandSpan: .#CommandSpan
 type CommandStreamItem: .#CommandStreamItem
 DEFAULT_MAX_LINE_LENGTH: .#DEFAULT_MAX_LINE_LENGTH
 DEFAULT_MAX_OUTPUT_BYTES: .#DEFAULT_MAX_OUTPUT_BYTES
+END_GRACE_MS: .#END_GRACE_MS
 EXEC_MAX_BUFFER: .#EXEC_MAX_BUFFER
+type EndCommandOptions: .#EndCommandOptions
 type ExecProgramError: .#ExecProgramError
 type ExecProgramOptions: .#ExecProgramOptions
 type ExecProgramSyncOptions: .#ExecProgramSyncOptions
@@ -153,6 +170,7 @@ type FollowOptions: .#FollowOptions
 type LineSplitter: .#LineSplitter
 type LineSplitterOptions: .#LineSplitterOptions
 type ManagedProcessInfo: .#ManagedProcessInfo
+NO_END_CODE: .#NO_END_CODE
 OutputLimitError: .#OutputLimitError
 type ProcessFollowItem: .#ProcessFollowItem
 type ProcessOutputChunk: .#ProcessOutputChunk
@@ -166,11 +184,15 @@ type StartProcessOptions: .#StartProcessOptions
 type StopResult: .#StopResult
 type StreamCommandOptions: .#StreamCommandOptions
 TRACE_ENV: .#TRACE_ENV
+answerCode: .#answerCode
 createLineSplitter: .#createLineSplitter
+endCommand: .#endCommand
+endWords: .#endWords
 execProgram: .#execProgram
 execProgramSync: .#execProgramSync
 killTree: .#killTree
 limitError: .#limitError
+outcomeOf: .#outcomeOf
 processes: .#processes
 programError: .#programError
 readCommandLine: .#readCommandLine
@@ -179,6 +201,7 @@ runCommand: .#runCommand
 spawnProgram: .#spawnProgram
 spawnProgramSync: .#spawnProgramSync
 startCommandSpan: .#startCommandSpan
+stopWords: .#stopWords
 streamCommand: .#streamCommand
 withinLimit: .#withinLimit
 
@@ -238,6 +261,8 @@ type CliToolJsonOutput: .#CliToolJsonOutput
 type CliToolOptions: .#CliToolOptions
 type CliToolOutput: .#CliToolOutput
 type CliToolOutputFields: .#CliToolOutputFields
+type CommandOutcome: .#CommandOutcome
+type CommandOutcomeFields: .#CommandOutcomeFields
 FLAG_NAME: .#FLAG_NAME
 type FindProgramOptions: .#FindProgramOptions
 HOMEBREW_FOLDERS: .#HOMEBREW_FOLDERS
@@ -245,23 +270,29 @@ type OtherProgram: .#OtherProgram
 type ProgramEnv: .#ProgramEnv
 ProgramMissingError: .#ProgramMissingError
 type ProgramSpec: .#ProgramSpec
+answerCode: .#answerCode
 buildArgv: .#buildArgv
 cliArg: .#cliArg
 cliToolErrorType: .#cliToolErrorType
 cliToolJsonOutputSchema: .#cliToolJsonOutputSchema
 cliToolOutputFields: .#cliToolOutputFields
 cliToolOutputSchema: .#cliToolOutputSchema
+commandFailure: .#commandFailure
+commandOutcomeFields: .#commandOutcomeFields
 defineCliTool: .#defineCliTool
+endWords: .#endWords
 execPathProgram: .#execPathProgram
 findInPath: .#findInPath
 findProgram: .#findProgram
 nodeScript: .#nodeScript
+outcomeOf: .#outcomeOf
 parseJsonDocument: .#parseJsonDocument
 parseJsonOutput: .#parseJsonOutput
 programCandidates: .#programCandidates
 programFilesFolders: .#programFilesFolders
 programNotFound: .#programNotFound
 requireProgram: .#requireProgram
+stopWords: .#stopWords
 
 ## ./testing (dist/testing.d.ts): names
 
@@ -338,6 +369,7 @@ export declare const COMMAND_SPAN_ATTRIBUTES: {
     readonly pid: "process.pid";
     readonly exitCode: "process.exit.code";
     readonly errorType: "error.type";
+    readonly signal: "shell.command.signal";
 };
 
 ### .#CliProgram
@@ -387,8 +419,9 @@ export type CliToolContext = Pick<ProcedureContext, "client"> & Partial<Pick<Pro
 export declare class CliToolError extends Error {
     readonly exitCode: number;
     readonly stderr: string;
+    readonly end: CommandOutcome;
     readonly name: string;
-    constructor(message: string, exitCode: number, stderr: string);
+    constructor(message: string, exitCode: number, stderr: string, end?: CommandOutcome);
 }
 
 ### .#CliToolJsonOutput
@@ -400,14 +433,14 @@ export interface CliToolJsonOutput extends CliToolOutput {
 export interface CliToolOptions {
     readonly name: string;
     readonly resolve?: (() => CliProgram | string) | undefined;
-    readonly error?: ((message: string, exitCode: number, stderr: string) => Error) | undefined;
+    readonly error?: ((message: string, exitCode: number, stderr: string, end: CommandOutcome) => Error) | undefined;
     readonly operation?: ((args: readonly string[]) => string | undefined) | undefined;
     readonly answerExitCode?: ((exitCode: number, args: readonly string[]) => boolean) | undefined;
     readonly attributes?: Readonly<Record<string, CliToolAttributeValue>> | undefined;
 }
 
 ### .#CliToolOutput
-export interface CliToolOutput {
+export interface CliToolOutput extends CommandOutcome {
     exitCode: number;
     stdout: string;
     stderr: string;
@@ -416,7 +449,7 @@ export interface CliToolOutput {
 }
 
 ### .#CliToolOutputFields
-export interface CliToolOutputFields {
+export interface CliToolOutputFields extends CommandOutcomeFields {
     exitCode: z.ZodNumber;
     stdout: z.ZodString;
     stderr: z.ZodString;
@@ -430,8 +463,17 @@ export interface CommandEnd {
     readonly signal?: string | null | undefined;
     readonly timedOut?: boolean | undefined;
     readonly aborted?: boolean | undefined;
+    readonly stoppedAtLimit?: boolean | undefined;
+    readonly outputFailed?: boolean | undefined;
     readonly answer?: boolean | undefined;
     readonly startError?: unknown;
+}
+
+### .#CommandExitItem
+export interface CommandExitItem extends CommandOutcome {
+    type: "exit";
+    exitCode: number;
+    duration: number;
 }
 
 ### .#CommandLineRead
@@ -452,6 +494,7 @@ export type CommandLineReason = "expansion" | "glob" | "operator" | "redirect" |
 export interface CommandOptions extends SpawnOptions {
     input?: string | Buffer | Readable | undefined;
     timeout?: number | undefined;
+    killGraceMs?: number | undefined;
     signal?: AbortSignal | undefined;
     maxOutputBytes?: number | undefined;
     maxStdoutBytes?: number | undefined;
@@ -464,23 +507,44 @@ export interface CommandOptions extends SpawnOptions {
     isAnswer?: ((result: Pick<CommandResult, "exitCode" | "stdout" | "stderr">) => boolean) | undefined;
 }
 
+### .#CommandOutcome
+export interface CommandOutcome {
+    signal?: string | undefined;
+    timedOut?: boolean | undefined;
+    timeLimitMs?: number | undefined;
+    aborted?: boolean | undefined;
+    truncated?: {
+        stdout: boolean;
+        stderr: boolean;
+    } | undefined;
+    stoppedAtLimit?: boolean | undefined;
+    error?: string | undefined;
+    errorCode?: string | undefined;
+}
+
+### .#CommandOutcomeFields
+export interface CommandOutcomeFields {
+    signal: z.ZodOptional<z.ZodString>;
+    timedOut: z.ZodOptional<z.ZodBoolean>;
+    timeLimitMs: z.ZodOptional<z.ZodNumber>;
+    aborted: z.ZodOptional<z.ZodBoolean>;
+    truncated: z.ZodOptional<z.ZodObject<{
+        stdout: z.ZodBoolean;
+        stderr: z.ZodBoolean;
+    }>>;
+    stoppedAtLimit: z.ZodOptional<z.ZodBoolean>;
+    error: z.ZodOptional<z.ZodString>;
+    errorCode: z.ZodOptional<z.ZodString>;
+}
+
 ### .#CommandResult
-export interface CommandResult {
+export interface CommandResult extends CommandOutcome {
     exitCode: number;
     stdout: string;
     stderr: string;
     success: boolean;
     duration: number;
-    signal?: string;
-    timedOut?: boolean;
-    aborted?: boolean;
-    truncated?: {
-        stdout: boolean;
-        stderr: boolean;
-    };
-    stoppedAtLimit?: boolean;
     outputError?: string;
-    error?: string;
 }
 
 ### .#CommandSecrets
@@ -503,14 +567,7 @@ export interface CommandSpan {
 export type CommandStreamItem = {
     type: "stdout" | "stderr";
     line: string;
-} | {
-    type: "exit";
-    exitCode: number;
-    duration: number;
-    signal?: string;
-    timedOut?: boolean;
-    aborted?: boolean;
-};
+} | CommandExitItem;
 
 ### .#DEFAULT_MAX_LINE_LENGTH
 export declare const DEFAULT_MAX_LINE_LENGTH: number;
@@ -518,11 +575,21 @@ export declare const DEFAULT_MAX_LINE_LENGTH: number;
 ### .#DEFAULT_MAX_OUTPUT_BYTES
 export declare const DEFAULT_MAX_OUTPUT_BYTES: number;
 
+### .#END_GRACE_MS
+export declare const END_GRACE_MS = 5000;
+
 ### .#EXEC_MAX_BUFFER
 export declare const EXEC_MAX_BUFFER: number;
 
+### .#EndCommandOptions
+export interface EndCommandOptions {
+    readonly signal?: NodeJS.Signals | number | undefined;
+    readonly graceMs?: number | undefined;
+    readonly noEnd?: (() => void) | undefined;
+}
+
 ### .#ExecProgramError
-export interface ExecProgramError extends Error {
+export interface ExecProgramError extends Error, Pick<CommandOutcome, "timedOut" | "timeLimitMs" | "aborted" | "truncated"> {
     code?: number | string | null;
     signal?: NodeJS.Signals | null;
     killed?: boolean;
@@ -532,10 +599,13 @@ export interface ExecProgramError extends Error {
 }
 
 ### .#ExecProgramOptions
-export interface ExecProgramOptions extends Omit<NodeSpawnOptions, "shell" | "stdio" | "timeout" | "killSignal"> {
+export interface ExecProgramOptions extends Omit<NodeSpawnOptions, "shell" | "stdio" | "timeout" | "killSignal" | "signal"> {
     readonly input?: string | Buffer | undefined;
     readonly timeout?: number | undefined;
     readonly killSignal?: NodeJS.Signals | number | undefined;
+    readonly killGraceMs?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly detached?: boolean | undefined;
     readonly maxBuffer?: number | undefined;
     readonly encoding?: BufferEncoding | undefined;
 }
@@ -594,6 +664,9 @@ export interface ManagedProcessInfo {
     signal?: string;
     error?: string;
 }
+
+### .#NO_END_CODE
+export declare const NO_END_CODE = "ERR_NO_END";
 
 ### .#OtherProgram
 export interface OtherProgram {
@@ -710,13 +783,12 @@ export declare const ShellExecInputSchema: z.ZodObject<{
 }>;
 
 ### .#ShellExecOutput
-export interface ShellExecOutput {
+export interface ShellExecOutput extends CommandOutcome {
     exitCode: number;
     stdout: string;
     stderr: string;
     success: boolean;
     duration: number;
-    signal?: string | undefined;
 }
 
 ### .#ShellLockReadInput
@@ -770,13 +842,12 @@ export declare const ShellRunInputSchema: z.ZodObject<{
 }>;
 
 ### .#ShellRunOutput
-export interface ShellRunOutput {
+export interface ShellRunOutput extends CommandOutcome {
     exitCode: number;
     stdout: string;
     stderr: string;
     success: boolean;
     duration: number;
-    signal?: string | undefined;
 }
 
 ### .#ShellStreamInput
@@ -796,12 +867,11 @@ export declare const ShellStreamInputSchema: z.ZodObject<{
 export type ShellStreamItem = {
     type: "stdout" | "stderr";
     line: string;
-} | {
+} | ({
     type: "exit";
     exitCode: number;
     duration: number;
-    signal?: string | undefined;
-};
+} & CommandOutcome);
 
 ### .#ShellWhichInput
 export type ShellWhichInput = z.infer<typeof ShellWhichInputSchema>;
@@ -843,6 +913,7 @@ export interface StopResult {
 export interface StreamCommandOptions extends SpawnOptions {
     input?: string | Buffer | Readable | undefined;
     timeout?: number | undefined;
+    killGraceMs?: number | undefined;
     signal?: AbortSignal | undefined;
     answerExitCodes?: readonly number[] | undefined;
     secrets?: readonly string[] | undefined;
@@ -856,6 +927,11 @@ export declare const TRACE_ENV: {
     readonly traceparent: "TRACEPARENT";
     readonly tracestate: "TRACESTATE";
 };
+
+### .#answerCode
+export declare function answerCode(end: CommandOutcome & {
+    readonly exitCode: number;
+}): number | undefined;
 
 ### .#buildArgv
 export declare function buildArgv(input: {
@@ -880,11 +956,25 @@ export declare function cliToolOutputFields(program: string): CliToolOutputField
 ### .#cliToolOutputSchema
 export declare function cliToolOutputSchema(program: string): z.ZodType<CliToolOutput>;
 
+### .#commandFailure
+export declare function commandFailure(what: string, result: CliToolOutput, text?: string): CliToolError;
+
+### .#commandOutcomeFields
+export declare const commandOutcomeFields: CommandOutcomeFields;
+
 ### .#createLineSplitter
 export declare function createLineSplitter(options?: LineSplitterOptions): LineSplitter;
 
 ### .#defineCliTool
 export declare function defineCliTool(options: CliToolOptions): CliTool;
+
+### .#endCommand
+export declare function endCommand(child: ChildProcess, options?: EndCommandOptions): void;
+
+### .#endWords
+export declare function endWords(end: CommandOutcome & {
+    readonly exitCode: number;
+}): string;
 
 ### .#execPathProgram
 export declare function execPathProgram(match: {
@@ -912,13 +1002,16 @@ export declare function findProgram(spec: ProgramSpec, options?: FindProgramOpti
 }): string | undefined;
 
 ### .#killTree
-export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals): void;
+export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals | number): void;
 
 ### .#limitError
 export declare function limitError(error: unknown, command: string, maxBuffer: number): OutputLimitError | undefined;
 
 ### .#nodeScript
 export declare function nodeScript(script: string): CliProgram;
+
+### .#outcomeOf
+export declare function outcomeOf(end: CommandOutcome): CommandOutcome;
 
 ### .#parseJsonDocument
 export declare function parseJsonDocument(stdout: string): unknown;
@@ -995,6 +1088,9 @@ export declare function spawnProgramSync(command: string, args: readonly string[
 
 ### .#startCommandSpan
 export declare function startCommandSpan(command: string, run?: CommandSecrets): CommandSpan;
+
+### .#stopWords
+export declare function stopWords(end: CommandOutcome): string | undefined;
 
 ### .#streamCommand
 export declare function streamCommand(command: string, options?: StreamCommandOptions): AsyncGenerator<CommandStreamItem, void, undefined>;
@@ -1093,6 +1189,7 @@ export interface SweepIo {
     now(): number;
     pause(ms: number): Promise<unknown>;
     signal(pid: number, signal: "SIGTERM" | "SIGKILL"): void;
+    startTime?(pid: number): number | null;
 }
 
 ### ./leftovers#SweepOptions
@@ -1305,11 +1402,10 @@ export interface FakeShellOptions {
 }
 
 ### ./testing#FakeShellResult
-export interface FakeShellResult {
+export interface FakeShellResult extends CommandOutcome {
     exitCode?: number | undefined;
     stdout?: string | undefined;
     stderr?: string | undefined;
-    signal?: string | undefined;
 }
 
 ### ./testing#FakeShellResults

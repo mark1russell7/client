@@ -41,6 +41,14 @@ describe("ps.list", () => {
     await expect(list(fakeShell({ exitCode: 1 }), {})).rejects.toThrow("ps failed (exit 1)");
   });
 
+  it("reads no answer from a ps that a time limit or a signal stopped", async () => {
+    // The exit code of a stopped ps is 1 with no output: the form of the answer "no process with these ids"
+    const late = fakeShell({ timedOut: true, timeLimitMs: 50, signal: "SIGTERM" });
+    await expect(list(late, { pids: [99] })).rejects.toMatchObject({ message: "ps failed (the time limit of 50 ms stopped it):", end: { timedOut: true } });
+    await expect(list(fakeShell({ signal: "SIGKILL" }), { pids: [99] })).rejects.toThrow("the signal SIGKILL ended it");
+    await expect(list(fakeShell({ exitCode: 0, stdout: COLUMNS, timedOut: true, signal: "SIGTERM" }), { pids: [42] })).rejects.toThrow("the time limit stopped it");
+  });
+
   it("refuses a program of the input, a bad id and Windows", async () => {
     const shell = fakeShell();
     await expect(list(shell, { executable: "/tmp/ps" })).rejects.toThrow("from the host");

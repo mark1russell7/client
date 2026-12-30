@@ -3,9 +3,11 @@
  */
 
 import * as z from "zod";
+import type { CommandOutcome } from "./command/outcome.js";
 import type { CommandLineRead } from "./command/parse.js";
 import type { ProgramCalls, StartEstimate } from "./estimate.js";
 import type { LockFreeReason, LockOwner } from "./lock.js";
+import { commandOutcomeFields } from "./outcome-schema.js";
 
 /** The exit codes that are an answer, for each procedure that runs a command */
 const answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>> = z
@@ -35,8 +37,8 @@ export const ShellRunInputSchema: z.ZodObject<{
   cwd: z.string().optional().describe("Working directory"),
   /** Environment variables to set */
   env: z.record(z.string(), z.string()).optional().describe("Environment variables to set"),
-  /** Timeout in milliseconds */
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  /** Timeout in milliseconds. At the timeout, the program and its children end. 0 is no limit. */
+  timeout: z.number().min(0).optional().describe("Timeout in milliseconds. At the timeout, the program and its children end. 0 is no limit."),
   /** Encoding for output (default: utf8). An encoding that `Buffer` does not know is refused. */
   encoding: z
     .string()
@@ -54,19 +56,18 @@ export const ShellRunInputSchema: z.ZodObject<{
 
 export type ShellRunInput = z.infer<typeof ShellRunInputSchema>;
 
-export interface ShellRunOutput {
-  /** Exit code */
+/** The result of shell.run: the output, and how the command ended (`CommandOutcome`). */
+export interface ShellRunOutput extends CommandOutcome {
+  /** Exit code. It is 1 when a signal ended the program, or when the program did not start. */
   exitCode: number;
   /** Standard output */
   stdout: string;
   /** Standard error */
   stderr: string;
-  /** Whether command succeeded (exit code 0) */
+  /** True when the program ended by itself with the exit code 0 */
   success: boolean;
   /** Duration in milliseconds */
   duration: number;
-  /** The signal that ended the process, if it was killed (for example by the timeout) */
-  signal?: string | undefined;
 }
 
 // =============================================================================
@@ -89,8 +90,8 @@ export const ShellExecInputSchema: z.ZodObject<{
   cwd: z.string().optional().describe("Working directory"),
   /** Environment variables */
   env: z.record(z.string(), z.string()).optional().describe("Environment variables"),
-  /** Timeout in milliseconds. At the timeout, the shell and the programs that it started are killed. */
-  timeout: z.number().optional().describe("Timeout in milliseconds. At the timeout, the shell and the programs that it started are killed."),
+  /** Timeout in milliseconds. At the timeout, the shell and the programs that it started end. 0 is no limit. */
+  timeout: z.number().min(0).optional().describe("Timeout in milliseconds. At the timeout, the shell and the programs that it started end. 0 is no limit."),
   /** Shell to use: a path, or `true` for the system shell (`cmd.exe` or `/bin/sh`). `false` is the same as `true`. */
   shell: z.union([z.boolean(), z.string()]).default(true).describe("Shell to use: a path, or `true` for the system shell (`cmd.exe` or `/bin/sh`). `false` is the same as `true`."),
   /** The most bytes kept of each output stream (default: 64 MiB). The procedure drops the rest. */
@@ -103,14 +104,13 @@ export const ShellExecInputSchema: z.ZodObject<{
 
 export type ShellExecInput = z.infer<typeof ShellExecInputSchema>;
 
-export interface ShellExecOutput {
+/** The result of shell.exec: the output, and how the command ended (`CommandOutcome`). */
+export interface ShellExecOutput extends CommandOutcome {
   exitCode: number;
   stdout: string;
   stderr: string;
   success: boolean;
   duration: number;
-  /** Signal that terminated the process (if any) */
-  signal?: string | undefined;
 }
 
 // =============================================================================
@@ -149,7 +149,7 @@ export const ShellStreamInputSchema: z.ZodObject<{
   args: z.array(z.string()).default([]).describe("The arguments of the program"),
   cwd: z.string().optional().describe("Working directory"),
   env: z.record(z.string(), z.string()).optional().describe("Environment variables (added to the environment of the host)"),
-  timeout: z.number().optional().describe("Timeout in milliseconds. At the timeout, the program and its children are killed."),
+  timeout: z.number().min(0).optional().describe("Timeout in milliseconds. At the timeout, the program and its children end. 0 is no limit."),
   answerExitCodes,
 });
 
@@ -158,7 +158,7 @@ export type ShellStreamInput = z.infer<typeof ShellStreamInputSchema>;
 /** One item of shell.stream: an output line, or the exit of the command (the last item). */
 export type ShellStreamItem =
   | { type: "stdout" | "stderr"; line: string }
-  | { type: "exit"; exitCode: number; duration: number; signal?: string | undefined };
+  | ({ type: "exit"; exitCode: number; duration: number } & CommandOutcome);
 
 // =============================================================================
 // shell.parse Types - Read a command line into argument lists, with no shell
@@ -247,12 +247,12 @@ export type ShellLockReadOutput =
 // remove it when the output is validated).
 
 const commandResult = {
-  exitCode: z.number().describe("The exit code (0 is success, -1 when a signal ended the program)"),
+  exitCode: z.number().describe("The exit code (0 is success, 1 when a signal ended the program or when it did not start)"),
   stdout: z.string().describe("The standard output"),
   stderr: z.string().describe("The standard error"),
-  success: z.boolean().describe("True when the exit code is 0"),
+  success: z.boolean().describe("True when the program ended by itself with the exit code 0"),
   duration: z.number().describe("The time of the command, in milliseconds"),
-  signal: z.string().optional().describe("The signal that ended the program (for example at the timeout)"),
+  ...commandOutcomeFields,
 };
 
 export const ShellRunOutputSchema: z.ZodType<ShellRunOutput> = z.looseObject(commandResult);
@@ -310,8 +310,8 @@ export const ShellStreamItemSchema: z.ZodType<ShellStreamItem> = z.union([
   }),
   z.looseObject({
     type: z.literal("exit").describe("The end of the stream (the last item)"),
-    exitCode: z.number().describe("The exit code (-1 when a signal ended the program)"),
+    exitCode: z.number().describe("The exit code (1 when a signal ended the program)"),
     duration: z.number().describe("The time of the command, in milliseconds"),
-    signal: z.string().optional().describe("The signal that ended the program"),
+    ...commandOutcomeFields,
   }),
 ]);

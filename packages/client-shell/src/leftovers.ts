@@ -141,6 +141,11 @@ export interface SweepIo {
   pause(ms: number): Promise<unknown>;
   /** This function sends a signal to a process. It does not throw for a process that ended. */
   signal(pid: number, signal: "SIGTERM" | "SIGKILL"): void;
+  /**
+   * This function gives the start time of a process that is alive, or null for a process that ended. With it, the sweep keeps
+   * each process that got a signal until that process ends. A process that lost its marked parent is not in the list any more.
+   */
+  startTime?(pid: number): number | null;
 }
 
 /** The options of a sweep. */
@@ -155,6 +160,17 @@ export interface SweepOptions {
   readonly tracer?: Tracer;
 }
 
+/**
+ * This function gives the start time from the text of `/proc/<pid>/stat`, in clock ticks after the boot. It gives null for a
+ * process that ended, also for one that its parent did not read yet (a zombie). The id and the start time name one process.
+ */
+function startTimeOf(stat: string | null): number | null {
+  if (stat === null) return null;
+  const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  const time = Number(fields[19]);
+  return fields[0] === "Z" || fields[0] === "X" || !Number.isFinite(time) ? null : time;
+}
+
 const realSweep: SweepIo = {
   now: () => performance.now(),
   pause: (ms) => sleep(ms),
@@ -165,26 +181,31 @@ const realSweep: SweepIo = {
       // The process ended before the signal.
     }
   },
+  startTime: (pid) => startTimeOf(procReads.read(pid, "stat")),
 };
 
 /**
  * This function ends each process of `list`, and it waits for their ends. It reads the list again at each step, because a
- * process can start another one while it ends. It gives its result after `limitMs` at the latest.
+ * process can start another one while it ends. A process that got a signal counts until it ends, also when the list does not
+ * have it any more. It gives its result after `limitMs` at the latest.
  *
  * The span `processes sweep` has the counts. Its status is an error when a process did not end.
  */
 export async function sweepProcesses(list: () => readonly number[], options: SweepOptions = {}): Promise<SweepEnd> {
   const { graceMs = SWEEP_GRACE_MS, limitMs = SWEEP_LIMIT_MS, io = realSweep, tracer = trace.getTracer(SHELL_TRACER_NAME) } = options;
   const span = tracer.startSpan("processes sweep");
-  const asked = new Set<number>();
+  // The processes that got SIGTERM, with their start times
+  const asked = new Map<number, number | null>();
   const killed = new Set<number>();
   try {
     const started = io.now();
     for (;;) {
-      const alive = list();
+      const listed = list();
+      const lost = [...asked].filter(([pid, time]) => time !== null && !listed.includes(pid) && io.startTime?.(pid) === time);
+      const alive = [...listed, ...lost.map(([pid]) => pid)];
       const ms = io.now() - started;
       if (alive.length === 0 || ms >= limitMs) {
-        const end: SweepEnd = { left: new Set([...asked, ...killed]).size, killed: killed.size, alive };
+        const end: SweepEnd = { left: new Set([...asked.keys(), ...killed]).size, killed: killed.size, alive };
         span.setAttributes({ [SWEEP_ATTRIBUTES.left]: end.left, [SWEEP_ATTRIBUTES.killed]: end.killed, [SWEEP_ATTRIBUTES.alive]: alive.length });
         if (alive.length > 0) {
           span.setAttribute("error.type", "timeout");
@@ -197,7 +218,7 @@ export async function sweepProcesses(list: () => readonly number[], options: Swe
           killed.add(pid);
           io.signal(pid, "SIGKILL");
         } else if (!asked.has(pid)) {
-          asked.add(pid);
+          asked.set(pid, io.startTime?.(pid) ?? null);
           io.signal(pid, "SIGTERM");
         }
       }
@@ -214,7 +235,10 @@ export async function sweepProcesses(list: () => readonly number[], options: Swe
 
 /** This function ends each process that the run `mark` left. */
 export function sweepRun(mark: RunMark, options: ProcessesOfRunOptions & SweepOptions = {}): Promise<SweepEnd> {
-  return sweepProcesses(() => processesOfRun(mark, options), options);
+  const { reads = procReads, io = realSweep } = options;
+  const startTime = (pid: number): number | null => (options.io?.startTime === undefined ? startTimeOf(reads.read(pid, "stat")) : options.io.startTime(pid));
+  const acts: SweepIo = { now: () => io.now(), pause: (ms) => io.pause(ms), signal: (pid, signal) => io.signal(pid, signal), startTime };
+  return sweepProcesses(() => processesOfRun(mark, options), { ...options, io: acts });
 }
 
 /** This function gives the text of a sweep for a person, or null for a run that left no process. */
