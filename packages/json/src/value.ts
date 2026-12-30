@@ -29,7 +29,15 @@ export type JsonErrorCode =
   /** The JSON Schema is not a schema. */
   | "INVALID_SCHEMA"
   /** The CSV text is not valid, or a row or an option of the CSV writer is not valid. */
-  | "INVALID_CSV";
+  | "INVALID_CSV"
+  /** The work or the depth of a call is more than its limit, for example `maxSteps`. */
+  | "LIMIT";
+
+/**
+ * The most levels of arrays and objects that a function of this package reads. A deeper value gives
+ * the error `LIMIT`, and not an overflow of the stack.
+ */
+export const DEFAULT_MAX_DEPTH = 1000;
 
 /** An error of a procedure of this package. A server sends it with its own code, for example `NOT_JSON`. */
 export class JsonError extends Error {
@@ -44,6 +52,18 @@ export class JsonError extends Error {
     super(message);
     this.code = code;
   }
+}
+
+/** The limit of a call: the given count, or the default. A count that is not a whole number of 1 or more, or `Infinity`, throws a `RangeError`. */
+export function limitOf(given: number | undefined, byDefault: number, label: string): number {
+  const limit = given ?? byDefault;
+  if (limit !== Infinity && (!Number.isSafeInteger(limit) || limit < 1)) throw new RangeError(`${label} is ${String(limit)}, not a whole number of 1 or more`);
+  return limit;
+}
+
+/** The error of a value with too many levels. */
+export function tooDeep(label: string, maxDepth: number = DEFAULT_MAX_DEPTH): JsonError {
+  return new JsonError("LIMIT", `${label}: the value has more than ${maxDepth} levels of arrays and objects`);
 }
 
 /** This function gives true for an object whose prototype is `Object.prototype` or null. An array, a class instance and null give false. */
@@ -101,26 +121,41 @@ function notJson(value: unknown): string | undefined {
   }
 }
 
+/** The place of a part of a value: its last token, and the place of the array or the object that holds it. */
+interface Trail {
+  readonly up: Trail | undefined;
+  readonly token: string | number;
+}
+
+/** The JSON Pointer of a place. */
+function pointerOf(trail: Trail | undefined): string {
+  const tokens: (string | number)[] = [];
+  for (let at = trail; at !== undefined; at = at.up) tokens.push(at.token);
+  return formatPointer(tokens.reverse());
+}
+
 /**
  * This function throws `NOT_JSON` when a part of the value is not JSON. The message has the JSON
- * Pointer of the part. `label` starts the message: the procedure and the field.
+ * Pointer of the part. `label` starts the message: the procedure and the field. A value with more
+ * than `maxDepth` levels of arrays and objects throws `LIMIT`.
  */
-export function assertJson(value: unknown, label: string): asserts value is JsonValue {
-  const stack: Array<{ value: unknown; tokens: (string | number)[] }> = [{ value, tokens: [] }];
+export function assertJson(value: unknown, label: string, maxDepth: number = DEFAULT_MAX_DEPTH): asserts value is JsonValue {
+  const stack: Array<{ value: unknown; trail: Trail | undefined; depth: number }> = [{ value, trail: undefined, depth: 1 }];
   const seen = new Set<object>();
   while (stack.length > 0) {
-    const { value: current, tokens } = stack.pop()!;
+    const { value: current, trail, depth } = stack.pop()!;
     const problem = notJson(current);
     if (problem !== undefined) {
-      throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" is ${problem}, which JSON does not have`);
+      throw new JsonError("NOT_JSON", `${label}: the value at "${pointerOf(trail)}" is ${problem}, which JSON does not have`);
     }
     if (current === null || typeof current !== "object") continue;
-    if (seen.has(current)) throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" refers to itself`);
+    if (seen.has(current)) throw new JsonError("NOT_JSON", `${label}: the value at "${pointerOf(trail)}" refers to itself`);
+    if (depth > maxDepth) throw tooDeep(label, maxDepth);
     seen.add(current);
     if (Array.isArray(current)) {
-      for (let index = current.length - 1; index >= 0; index--) stack.push({ value: current[index], tokens: [...tokens, index] });
+      for (let index = current.length - 1; index >= 0; index--) stack.push({ value: current[index], trail: { up: trail, token: index }, depth: depth + 1 });
     } else {
-      for (const key of Object.keys(current)) stack.push({ value: (current as Record<string, unknown>)[key], tokens: [...tokens, key] });
+      for (const key of Object.keys(current)) stack.push({ value: (current as Record<string, unknown>)[key], trail: { up: trail, token: key }, depth: depth + 1 });
     }
   }
 }

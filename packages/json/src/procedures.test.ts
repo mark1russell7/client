@@ -120,6 +120,22 @@ describe("json.validate", () => {
       unchecked: [],
     });
   });
+
+  it("takes more schema documents and a limit of steps", async () => {
+    const schemas = { "https://example.com/n": { type: "number" } };
+    const schema = { items: { $ref: "https://example.com/n" } };
+    expect(await call<JsonValidateOutput>("json.validate", { value: [1, 2], schema, schemas })).toEqual({ valid: true, errors: [], unchecked: [] });
+    expect(await call<JsonValidateOutput>("json.validate", { value: [1, 2], schema, schemas, maxSteps: 2 })).toMatchObject({ valid: false, unchecked: ["maxSteps"], stoppedAt: "maxSteps" });
+    expect(await failure(call("json.validate", { value: 1, schema, schemas: { a: { default: Number.NaN } } }))).toMatchObject({ code: "NOT_JSON" });
+    // A caller can only make the limit smaller
+    expect(await failure(call("json.validate", { value: 1, schema: true, maxSteps: 1e9 }))).toBeInstanceOf(Error);
+  });
+
+  it("gives a value with too many levels a verdict and not an overflow of the stack", async () => {
+    let value: unknown = 1;
+    for (let level = 0; level < 20_000; level++) value = [value];
+    expect(await call<JsonValidateOutput>("json.validate", { value, schema: { items: { $ref: "#" } } })).toMatchObject({ valid: false, stoppedAt: "maxDepth" });
+  });
 });
 
 describe("yaml.parse and yaml.stringify", () => {

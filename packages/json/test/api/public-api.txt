@@ -14,6 +14,7 @@ type CsvRecord: .#CsvRecord
 CsvStringifyInput: .#CsvStringifyInput
 type CsvStringifyOptions: .#CsvStringifyOptions
 CsvStringifyOutput: .#CsvStringifyOutput
+DEFAULT_CHECK_STEPS: .#DEFAULT_CHECK_STEPS
 JsonDiffInput: .#JsonDiffInput
 JsonDiffOutput: .#JsonDiffOutput
 JsonError: .#JsonError
@@ -28,7 +29,6 @@ JsonValidateInput: .#JsonValidateInput
 JsonValidateOutput: .#JsonValidateOutput
 type JsonValue: .#JsonValue
 type Lookup: .#Lookup
-NOT_EXAMINED: .#NOT_EXAMINED
 PROTOTYPE_KEYS: .#PROTOTYPE_KEYS
 type PatchOperation: .#PatchOperation
 type PathMatch: .#PathMatch
@@ -36,6 +36,7 @@ type PathStep: .#PathStep
 type ThreeWayConflict: .#ThreeWayConflict
 type ThreeWayResult: .#ThreeWayResult
 type ValidationIssue: .#ValidationIssue
+type ValidationOptions: .#ValidationOptions
 type ValidationResult: .#ValidationResult
 YamlParseInput: .#YamlParseInput
 type YamlParseOptions: .#YamlParseOptions
@@ -162,6 +163,9 @@ export interface CsvStringifyOutput {
     text: string;
 }
 
+### .#DEFAULT_CHECK_STEPS
+export declare const DEFAULT_CHECK_STEPS = 3000000;
+
 ### .#JsonDiffInput
 export interface JsonDiffInput {
     from: unknown;
@@ -189,7 +193,8 @@ export type JsonErrorCode =
  | "TEST_FAILED"
  | "INVALID_YAML"
  | "INVALID_SCHEMA"
- | "INVALID_CSV";
+ | "INVALID_CSV"
+ | "LIMIT";
 
 ### .#JsonMergeInput
 export interface JsonMergeInput {
@@ -234,6 +239,8 @@ export interface JsonQueryOutput {
 export interface JsonValidateInput {
     value: unknown;
     schema: unknown;
+    schemas?: Record<string, unknown> | undefined;
+    maxSteps?: number | undefined;
 }
 
 ### .#JsonValidateOutput
@@ -244,6 +251,7 @@ export interface JsonValidateOutput {
         message: string;
     }>;
     unchecked: string[];
+    stoppedAt?: "maxSteps" | "maxDepth" | undefined;
 }
 
 ### .#JsonValue
@@ -258,9 +266,6 @@ export type Lookup = {
 } | {
     readonly found: false;
 };
-
-### .#NOT_EXAMINED
-export declare const NOT_EXAMINED: readonly string[];
 
 ### .#PROTOTYPE_KEYS
 export declare const PROTOTYPE_KEYS: ReadonlySet<string>;
@@ -313,11 +318,21 @@ export interface ValidationIssue {
     readonly message: string;
 }
 
+### .#ValidationOptions
+export interface ValidationOptions {
+    readonly schemas?: Readonly<Record<string, unknown>> | undefined;
+    readonly patterns?: "linear" | "any" | undefined;
+    readonly maxSteps?: number | undefined;
+    readonly maxDepth?: number | undefined;
+    readonly maxErrors?: number | undefined;
+}
+
 ### .#ValidationResult
 export interface ValidationResult {
     readonly valid: boolean;
     readonly errors: readonly ValidationIssue[];
     readonly unchecked: readonly string[];
+    readonly stoppedAt?: "maxSteps" | "maxDepth";
 }
 
 ### .#YamlParseInput
@@ -363,7 +378,7 @@ export declare function applyPatch(value: JsonValue, operations: readonly PatchO
 export declare function arrayIndex(token: string): number | undefined;
 
 ### .#assertJson
-export declare function assertJson(value: unknown, label: string): asserts value is JsonValue;
+export declare function assertJson(value: unknown, label: string, maxDepth?: number): asserts value is JsonValue;
 
 ### .#cloneJson
 export declare function cloneJson<T extends JsonValue>(value: T): T;
@@ -453,7 +468,7 @@ export declare function stringifyCsv(rows: readonly (readonly CsvCell[])[] | rea
 export declare function stringifyYaml(value: JsonValue, options?: YamlStringifyOptions): string;
 
 ### .#validateJson
-export declare function validateJson(value: JsonValue, schema: unknown): ValidationResult;
+export declare function validateJson(value: JsonValue, schema: unknown, options?: ValidationOptions): ValidationResult;
 
 ### .#yamlParse
 export declare function yamlParse(input: YamlParseInput): Promise<YamlParseOutput>;

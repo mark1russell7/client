@@ -149,7 +149,7 @@ const LlmStructuredOutputSchema = z.object({
   model: z.string().describe("The model that gave the value"),
   attempts: z.number().int().describe("The number of calls to the model"),
   usage,
-  unchecked: z.array(z.string()).describe("The keywords of the schema that the check does not examine fully"),
+  unchecked: z.array(z.string()).describe("The words of the schema that are not keywords of draft 2020-12"),
 });
 
 const LlmStreamInputSchema = z.object({ ...requestFields, ...toolFields, ...procedureFields });

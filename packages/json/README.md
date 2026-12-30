@@ -83,16 +83,24 @@ mergeThreeWay({ a: 1 }, { a: 2 }, { a: 3 });
 
 ## The schema check
 
-`json.validate` uses the validator of [`@procedures/compiler`](../compiler), the validator that `program.check` uses. It examines a subset of JSON Schema:
+`json.validate` uses the checker of [`@mark1russell7/optional/schema`](https://www.npmjs.com/package/@mark1russell7/optional). It examines each keyword of draft 2020-12. The official JSON Schema Test Suite runs in the CI of this package.
 
-- `type`, `enum`, `const` and `$ref` to the same schema
-- `allOf`, `anyOf` and `oneOf`. The check examines `oneOf` as `anyOf`, so a value that agrees with two branches passes.
-- `properties`, `required`, `additionalProperties` and `patternProperties`
-- `items`, `prefixItems`, `additionalItems`, `minItems` and `maxItems`
-- `minLength`, `maxLength` and `pattern`. The lengths count UTF-16 code units.
-- `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and `multipleOf`
+```ts
+import { validateJson } from "@procedures/json";
 
-The check ignores `format` and the other annotations, as the standard tells. The output field `unchecked` lists each keyword of the schema that the check does not examine. Examples are `not`, `if`, `uniqueItems`, `minProperties` and a `$ref` to another document. When `unchecked` is empty, the verdict is complete. A `oneOf` in the schema goes into `unchecked` too, because its check is not complete.
+validateJson({ name: "a" }, { type: "object", required: ["name", "email"] });
+// { valid: false, errors: [{ pointer: "/email", message: "the value has no such key, and the schema requires it" }], unchecked: [] }
+```
+
+- A verdict is complete when `unchecked` is empty.
+- `unchecked` lists each word of the schema that is not a keyword of the draft. Examples are a typing error (`minLenght`), `nullable` and the words of a vendor. The check ignores these words.
+- `format` and the other annotations refuse no value, as the standard tells. They are not in `unchecked`.
+- A schema that is not valid gives the error `INVALID_SCHEMA`. Examples are a `$ref` with no target, a pattern that is not a regular expression and a `$schema` of another draft.
+- `schemas` gives more documents, each at its address. A `$ref` can refer to them. The check fetches nothing.
+- A length counts code points, so one emoji has the length 1. A pattern has the flag `u`.
+- The check refuses a pattern whose time can grow faster than the text. An example is a repeat in a repeat, or a pattern that starts with no `^` and has a repeat. The function has the option `patterns: "any"` for a schema that the program trusts.
+
+The check has limits: `maxSteps`, `maxDepth` and `maxErrors`. A check that stops before it has a verdict gives `valid: false`. The field `stoppedAt` names the limit, and the limit is in `unchecked` too.
 
 ## YAML
 
@@ -160,11 +168,12 @@ Each error is a `JsonError`. A server sends it with its code and its message, an
 | `INVALID_PATCH` | An operation is not correct, or its location does not exist. |
 | `TEST_FAILED` | A `test` operation found another value. |
 | `INVALID_YAML` | The YAML text is not correct, or it has a value that JSON does not have. |
-| `INVALID_SCHEMA` | The schema is not an object or a boolean. |
+| `INVALID_SCHEMA` | The schema is not valid. The message has the pointer of each problem. |
+| `LIMIT` | A value or a schema has too many levels, or a call needs more steps than its limit. |
 | `INVALID_CSV` | The CSV text is not correct, for example a quote without its closing quote. A row, a field or a delimiter of the writer is not correct. The message tells the line or the row. |
 
 ## Related packages
 
 - [`@procedures/client`](../client): the core, with `PURE_EFFECTS`.
-- [`@procedures/compiler`](../compiler): the validator of the schema check.
+- [`@mark1russell7/optional`](https://github.com/mark1russell7/optional): the checker of JSON Schema.
 - [`@procedures/http`](../http): the HTTP procedures.

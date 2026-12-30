@@ -82,16 +82,22 @@ export interface JsonMergeOutput {
 
 export interface JsonValidateInput {
   value: unknown;
-  /** The JSON Schema: an object or a boolean. */
+  /** The JSON Schema of draft 2020-12: an object or a boolean. */
   schema: unknown;
+  /** More schema documents, each at its address. A `$ref` of the schema can refer to them. */
+  schemas?: Record<string, unknown> | undefined;
+  /** The most steps of the check: 1 to 3,000,000. The default is 3,000,000. */
+  maxSteps?: number | undefined;
 }
 
 export interface JsonValidateOutput {
   valid: boolean;
   /** Each problem: the JSON Pointer of the part of the value, and a message. */
   errors: Array<{ pointer: string; message: string }>;
-  /** The keywords of the schema that the check does not examine. Empty: the verdict is complete. */
+  /** The words of the schema that are not keywords, and the limit that stopped the check. Empty: the verdict is complete. */
   unchecked: string[];
+  /** The limit that stopped the check before it had a verdict. In this case `valid` is false, and the value can be valid. */
+  stoppedAt?: "maxSteps" | "maxDepth" | undefined;
 }
 
 // =============================================================================

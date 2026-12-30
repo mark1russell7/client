@@ -1,12 +1,11 @@
 /**
- * YAML to JSON and back, and the JSON Schema check. A property test with fast-check: the parse of
+ * YAML to JSON and back. A property test with fast-check: the parse of
  * the text of a JSON value gives the value again.
  */
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { parse } from "yaml";
-import { validateJson } from "./schema.js";
 import { hasOwn, jsonEqual, type JsonValue } from "./value.js";
 import { parseYaml, stringifyYaml } from "./yaml.js";
 
@@ -124,49 +123,5 @@ describe("stringifyYaml", () => {
       }),
       { numRuns: 500 },
     );
-  });
-});
-
-describe("validateJson", () => {
-  const schema = {
-    type: "object",
-    properties: {
-      name: { type: "string", minLength: 1 },
-      age: { type: "integer", minimum: 0 },
-      tags: { type: "array", items: { enum: ["a", "b"] }, maxItems: 2 },
-      kind: { $ref: "#/$defs/kind" },
-    },
-    required: ["name"],
-    additionalProperties: false,
-    $defs: { kind: { anyOf: [{ const: "x" }, { type: "number" }] } },
-  };
-
-  it("finds no problem in a valid value, and says that the verdict is complete", () => {
-    expect(validateJson({ name: "n", age: 3, tags: ["a"], kind: "x" }, schema)).toEqual({ valid: true, errors: [], unchecked: [] });
-    expect(validateJson("anything", true)).toEqual({ valid: true, errors: [], unchecked: [] });
-  });
-
-  it("gives each problem with the JSON Pointer of the part", () => {
-    const result = validateJson({ age: -1.5, tags: ["a", "c", "b"], kind: "y", extra: 1 }, schema);
-    expect(result.valid).toBe(false);
-    expect(result.errors.map((error) => error.pointer).sort()).toEqual(["", "/age", "/extra", "/kind", "/tags", "/tags/1"]);
-    expect(result.errors.find((error) => error.pointer === "/age")?.message).toBe("expected integer, got number");
-    expect(validateJson(1, false)).toMatchObject({ valid: false, errors: [{ pointer: "", message: "no value is valid here" }] });
-  });
-
-  it("lists the keywords that the check does not examine", () => {
-    const partial = {
-      type: "object",
-      not: { required: ["x"] },
-      properties: { list: { type: "array", uniqueItems: true }, choice: { oneOf: [{ type: "string" }, { type: "number" }] } },
-      $defs: { remote: { $ref: "https://example.com/schema.json" } },
-      minProperties: 1,
-    };
-    expect(validateJson({ list: [1, 1] }, partial).unchecked).toEqual(["$ref https://example.com/schema.json", "minProperties", "not", "oneOf (examined as anyOf)", "uniqueItems"]);
-  });
-
-  it("refuses a schema that is not an object or a boolean", () => {
-    expect(() => validateJson(1, "string")).toThrow(expect.objectContaining({ code: "INVALID_SCHEMA" }));
-    expect(() => validateJson(1, [{}])).toThrow(expect.objectContaining({ code: "INVALID_SCHEMA" }));
   });
 });

@@ -18,6 +18,7 @@ import { yamlParse } from "./procedures/yaml/parse.js";
 import { yamlStringify } from "./procedures/yaml/stringify.js";
 import { csvParse } from "./procedures/csv/parse.js";
 import { csvStringify } from "./procedures/csv/stringify.js";
+import { DEFAULT_CHECK_STEPS } from "./schema.js";
 import type {
   CsvParseInput,
   CsvParseOutput,
@@ -45,6 +46,10 @@ import type {
 
 /** A JSON value. The handler examines it, so a key `__proto__` of the data reaches the check. */
 const json = (description: string) => z.unknown().describe(description);
+
+/** The limit of work of one call. The default is the maximum, so a caller can only make the limit smaller. */
+const steps = (byDefault: number, unit: string, over: string) =>
+  z.number().int().min(1).max(byDefault).optional().describe(`The most steps of the call (default and maximum: ${byDefault}). ${unit}. ${over}`);
 
 const operation = z.object({
   op: z.enum(["add", "remove", "replace", "move", "copy", "test"]).describe("The operation"),
@@ -90,13 +95,16 @@ const JsonMergeOutputSchema: z.ZodType<JsonMergeOutput> = z.object({ value: json
 
 const JsonValidateInputSchema = z.object({
   value: json("The JSON value to examine"),
-  schema: json("The JSON Schema: an object or a boolean"),
+  schema: json("The JSON Schema of draft 2020-12: an object or a boolean. Each pattern must have a linear time"),
+  schemas: z.record(z.string(), z.unknown()).optional().describe("More schema documents, each at its address. A $ref of the schema can refer to them"),
+  maxSteps: steps(DEFAULT_CHECK_STEPS, "One schema on one part of the value is one step", "A check that needs more gives valid: false, with maxSteps in unchecked"),
 });
 
 const JsonValidateOutputSchema = z.object({
   valid: z.boolean().describe("True when the check found no problem"),
   errors: z.array(z.object({ pointer: z.string().describe("The JSON Pointer of the part"), message: z.string().describe("The problem") })).describe("Each problem"),
-  unchecked: z.array(z.string()).describe("The keywords of the schema that the check does not examine. Empty: the verdict is complete"),
+  unchecked: z.array(z.string()).describe("The words of the schema that are not keywords, and the limit that stopped the check. Empty: the verdict is complete"),
+  stoppedAt: z.enum(["maxSteps", "maxDepth"]).optional().describe("The limit that stopped the check before it had a verdict"),
 });
 
 const YamlParseInputSchema = z.object({

@@ -215,10 +215,13 @@ A request that fails with `retryable: true` gets a new try.
 - With `constrained: true` (the default), the API constrains the output to the schema (structured outputs).
 - The structured outputs of the API do not support some keywords: `minimum`, `maximum`, `multipleOf`, `minLength`, `maxLength`, `minItems`, `maxItems` and others. The procedure removes them from the schema that the API gets, and closes each object with `additionalProperties: false`.
 - After the answer, the procedure examines the value against the full schema with `validateJson` of `@procedures/json`.
+- A schema that is not valid gives `INVALID_SCHEMA` before the first request. An example is a `$ref` with no target.
 - With `constrained: false`, the system text gives the schema. Use it for a schema that the API refuses, for example a recursive schema.
 - An answer that is not JSON, or that the schema refuses, gets a new try. The next request has the answer, unchanged, and a user turn with the problems. The input `retries` sets the number of new tries: 0 to 2, and the default is 2.
 - After the last try, the error is `INVALID_OUTPUT`. An answer that stopped at `maxTokens` gives `MAX_TOKENS` at once, because a new try with the same limit can fail again.
-- The output has `attempts`, the usage of all the calls, and `unchecked`: the keywords of the schema that the check does not examine fully.
+- The output has `attempts`, the usage of all the calls, and `unchecked`: the words of the schema that are not keywords of draft 2020-12.
+- The check has a limit of steps and of levels. When it stops at the limit, the error is `INVALID_OUTPUT`, with no new try.
+- The check accepts each regular expression of the schema. Do not take the schema from a caller that you do not trust: some patterns need a very long time.
 
 ## Limits and time
 

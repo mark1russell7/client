@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import * as z from "zod";
 import { createRegistry, effectsOf, InvocationError, invokePath, isDataDriven, outputValue, takesRawInput, type Capability } from "@procedures/client";
 import { createLlmModule, llmModule, type LlmModuleOptions } from "./module.js";
 import { LlmError } from "./errors.js";
@@ -304,10 +305,34 @@ describe("llm.structured", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("lists the keywords that the check does not examine", async () => {
-    const { call } = setup([message([text("[1,2]")])]);
-    const result = await call<LlmStructuredOutput>("llm.structured", { prompt: "x", schema: { type: "array", uniqueItems: true } });
-    expect(result.unchecked).toEqual(["uniqueItems"]);
+  it("examines each keyword of the draft, and lists a word that is not a keyword", async () => {
+    const { call, sent } = setup([message([text("[1,1]")]), message([text("[1,2]")])]);
+    const result = await call<LlmStructuredOutput>("llm.structured", { prompt: "x", schema: { type: "array", uniqueItems: true, minItem: 1 } });
+    expect(result).toMatchObject({ value: [1, 2], attempts: 2, unchecked: ["minItem"] });
+    expect(JSON.stringify(sent[1]!.body)).toContain("items that are all different");
+  });
+
+  it("names the missing keys in the new request", async () => {
+    const { call, sent } = setup([message([text("{}")]), message([text('{"name":"Ada","age":36}')])]);
+    await call("llm.structured", { prompt: "Who?", schema });
+    const body = sent[1]!.body as { messages: Array<{ content: unknown }> };
+    expect(String(body.messages[2]!.content)).toMatch(/\/name: .*\/age: /s);
+  });
+
+  it("refuses a bad schema before the first request, and accepts the pattern of an email", async () => {
+    const { call, sent } = setup([message([text('"ada@example.com"')])]);
+    await expect(call("llm.structured", { prompt: "x", schema: { $ref: "#/$defs/nope" } })).rejects.toMatchObject({ code: "INVALID_SCHEMA" });
+    expect(sent).toHaveLength(0);
+    const email = z.toJSONSchema(z.email()) as Record<string, unknown>;
+    expect(await call<LlmStructuredOutput>("llm.structured", { prompt: "x", schema: email })).toMatchObject({ value: "ada@example.com", unchecked: [] });
+  });
+
+  it("makes no new request when the check of the answer stops at a limit", async () => {
+    const deep = `${"[".repeat(3000)}1${"]".repeat(3000)}`;
+    const { call, sent } = setup([message([text(deep)])]);
+    const error = await call("llm.structured", { prompt: "x", schema: { items: { $ref: "#" } } }).catch((reason: unknown) => reason);
+    expect(error).toMatchObject({ code: "INVALID_OUTPUT", message: expect.stringContaining("maxDepth") });
+    expect(sent).toHaveLength(1);
   });
 });
 

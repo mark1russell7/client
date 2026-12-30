@@ -6,7 +6,7 @@
  * the answer (its content, unchanged) and a user turn with the problems. At most 2 new tries.
  */
 
-import { validateJson, type JsonValue } from "@procedures/json";
+import { validateJson, type JsonValue, type ValidationResult } from "@procedures/json";
 import { LlmError } from "../../errors.js";
 import { addUsage, DEFAULT_LLM_SETTINGS, NO_USAGE, sendWithRetries, textOf, type CallLimits, type LlmSettings, type MessagesRequest } from "../../anthropic.js";
 import { baseRequest, retriesOf, timeoutOf } from "../../request.js";
@@ -25,10 +25,22 @@ function instruction(input: LlmStructuredInput, constrained: boolean): string {
   return lines.join("\n");
 }
 
+/**
+ * The verdict of the check. The schema is the one of the caller, and the patterns of common libraries
+ * (an email, a host name) do not have a linear time, so each pattern is allowed.
+ */
+function checkOf(value: unknown, schema: Record<string, unknown>): ValidationResult {
+  return validateJson(value as JsonValue, schema, { patterns: "any" });
+}
+
 /** The problems of a value against the schema, as one text, or undefined for a valid value. */
 function problemsOf(value: unknown, schema: Record<string, unknown>): { problems: string | undefined; unchecked: string[] } {
-  const result = validateJson(value as JsonValue, schema);
+  const result = checkOf(value, schema);
   if (result.valid) return { problems: undefined, unchecked: [...result.unchecked] };
+  // A new try costs money, and it does not help: the check gave no verdict
+  if (result.stoppedAt !== undefined) {
+    throw new LlmError("INVALID_OUTPUT", `llm.structured: the check of the answer against the schema stopped at its limit ${result.stoppedAt}, so the answer has no verdict`);
+  }
   const problems = result.errors
     .slice(0, 20)
     .map((issue) => `${issue.pointer === "" ? "(root)" : issue.pointer}: ${issue.message}`)
@@ -40,6 +52,8 @@ function problemsOf(value: unknown, schema: Record<string, unknown>): { problems
  * Send a prompt and a JSON Schema to a language model and give a value that the schema accepts
  */
 export async function llmStructured(input: LlmStructuredInput, ctx?: CallLimits["ctx"], settings: LlmSettings = DEFAULT_LLM_SETTINGS): Promise<LlmStructuredOutput> {
+  // A schema that is not valid throws here, before the first request that costs money
+  checkOf(null, input.schema);
   const constrained = input.constrained ?? true;
   const retries = Math.min(Math.max(input.retries ?? MAX_RETRIES, 0), MAX_RETRIES);
   const requestRetries = retriesOf(input.requestRetries, settings);
