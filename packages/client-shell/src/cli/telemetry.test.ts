@@ -186,6 +186,8 @@ describe("the telemetry of a command, with an SDK", () => {
     { end: { exitCode: 1, signal: "SIGTERM", aborted: true }, type: "aborted" },
     { end: { exitCode: 1, signal: "SIGKILL" }, type: "SIGKILL" },
     { end: { exitCode: 1, error: "spawn tool ENOENT", errorCode: "ENOENT" }, type: "ENOENT" },
+    // The time limit is the cause of a program that did not end after SIGKILL
+    { end: { exitCode: 1, timedOut: true, error: "the process 7 did not end after SIGKILL", errorCode: "ERR_NO_END" }, type: "timeout" },
   ])("tells the cause of a command that did not end by itself: $type", async ({ end, type }) => {
     const { tool, ctx } = setup(end);
     await tool.run(["check"], {}, ctx);

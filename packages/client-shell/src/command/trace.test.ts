@@ -339,6 +339,7 @@ describe("the parts of the span", () => {
     expect(commandErrorType({ code: null, signal: "SIGKILL" })).toBe("SIGKILL");
     expect(commandErrorType({ code: null })).toBe("_OTHER");
     expect(commandErrorType({ code: null, timedOut: true })).toBe("timeout");
+    expect(commandErrorType({ code: null, timedOut: true, startError: { code: "ERR_NO_END" } })).toBe("timeout");
     expect(commandErrorType({ code: 1, aborted: true })).toBe("aborted");
     expect(commandErrorType({ code: null, startError: Object.assign(new Error("spawn x ENOENT"), { code: "ENOENT" }) })).toBe("ENOENT");
     expect(commandErrorType({ code: null, startError: new Error("no code") })).toBe("_OTHER");

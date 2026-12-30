@@ -98,14 +98,15 @@ export function traceEnv(span: SpanContext): Record<string, string> {
 
 /** This function gives the value of `error.type` of the end of a command, or undefined for a success or an answer. */
 export function commandErrorType(end: CommandEnd): string | undefined {
-  if (end.startError !== undefined) {
-    const code = (end.startError as { code?: unknown } | null)?.code;
-    return typeof code === "string" && code !== "" ? code : "_OTHER";
-  }
   if (end.timedOut === true) return "timeout";
   if (end.aborted === true) return "aborted";
   if (end.stoppedAtLimit === true) return "output_limit";
   if (end.outputFailed === true) return "output_error";
+  // After the causes of a stop: a program that did not end after SIGKILL has the cause of the stop and an error too
+  if (end.startError !== undefined) {
+    const code = (end.startError as { code?: unknown } | null)?.code;
+    return typeof code === "string" && code !== "" ? code : "_OTHER";
+  }
   if (end.code === null) return end.signal ?? "_OTHER";
   return end.code === 0 || end.answer === true ? undefined : String(end.code);
 }

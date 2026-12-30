@@ -57,7 +57,7 @@ describe.skipIf(process.platform === "win32")("a git that a signal ended", () =>
     end("rev-parse");
     await expect(gitBranchDelete({ ...run, name: "main" })).rejects.toThrow(ENDED);
     end("merge-file");
-    await expect(gitMergeFile({ ours: "a\n", base: "b\n", theirs: "c\n" })).rejects.toThrow(GitError);
+    await expect(gitMergeFile({ ours: "a\n", base: "b\n", theirs: "c\n" })).rejects.toThrow(ENDED);
   });
 
   it("gives no answer to a question, and the record names the signal", async () => {
