@@ -4,7 +4,7 @@
 
 import * as z from "zod";
 import type { CommandLineRead } from "./command/parse.js";
-import type { StartEstimate } from "./estimate.js";
+import type { ProgramCalls, StartEstimate } from "./estimate.js";
 import type { LockFreeReason, LockOwner } from "./lock.js";
 
 /** The exit codes that are an answer, for each procedure that runs a command */
@@ -194,6 +194,7 @@ export const ShellEstimateOutputSchema: z.ZodType<ShellEstimateOutput> = z.loose
   starts: z.number().describe("The estimated process starts: two for each program, and one for each other fork"),
   programs: z.number().describe("The runs of programs that are not bash builtins"),
   forks: z.number().describe("The forks of builtins only: pipeline stages, substitutions, subshells and background jobs"),
+  exact: z.boolean().describe("False when the text has a form that the reader does not know. The counts can then be too high"),
 });
 
 // =============================================================================
@@ -211,13 +212,11 @@ export const ShellWordsInputSchema: z.ZodObject<{
 export type ShellWordsInput = z.infer<typeof ShellWordsInputSchema>;
 
 /** The result of shell.words. */
-export interface ShellWordsOutput {
-  /** The words of each call after the name of the program, in the order of the text. */
-  readonly calls: string[][];
-}
+export type ShellWordsOutput = ProgramCalls;
 
 export const ShellWordsOutputSchema: z.ZodType<ShellWordsOutput> = z.looseObject({
   calls: z.array(z.array(z.string())).describe("The words of each call after the name of the program, in the order of the text"),
+  exact: z.boolean().describe("False when the text has a form that the reader does not know, or a name that bash makes at run time. Some of the calls are then no call of the program"),
 });
 
 // =============================================================================

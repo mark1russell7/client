@@ -100,16 +100,15 @@ const result = await runCommand("git", { args: ["status", "--porcelain"], cwd, s
 ```typescript
 import { estimateStarts } from "@procedures/shell/estimate";
 
-estimateStarts("git log | head -3"); // { starts: 4, programs: 2, forks: 0 }
+estimateStarts("git log | head -3"); // { starts: 4, programs: 2, forks: 0, exact: true }
 ```
 
-The same entry has the parts of a guard that reads the calls of one program. `maskHeredocs` and `maskQuotes` hide the text that is no command. The mask keeps the length of the command, so an index of the masked text is an index of the command. `commandWords(raw, masked, start)` gives the words of the call from the end of its program name.
+The same entry has the parts of a guard that reads the calls of one program. `readCommandText(text)` gives two texts. `raw` hides the bodies of the here-documents. `masked` also hides quotes and comments. The two texts have the length of the command, so an index of one is an index of the other. The substitutions that bash runs stay, also in double quotes and in the body of a here-document. `commandWords(raw, masked, start)` gives the words of the call from the end of its program name.
 
 ```typescript
-import { commandWords, maskHeredocs, maskQuotes } from "@procedures/shell/estimate";
+import { commandWords, readCommandText } from "@procedures/shell/estimate";
 
-const raw = maskHeredocs("echo 'git' && git commit -m 'a | b'");
-const masked = maskQuotes(raw);
+const { raw, masked } = readCommandText("echo 'git' && git commit -m 'a | b'");
 const call = /\bgit\b/.exec(masked)!;
 commandWords(raw, masked, call.index + call[0].length); // ["commit", "-m", "a | b"]
 ```
@@ -121,6 +120,10 @@ import { programCalls } from "@procedures/shell/estimate";
 
 programCalls("git push $(echo origin) --force; git log", "git"); // [["push", "$(echo origin)", "--force"], ["log"]]
 ```
+
+A name that bash makes at run time, for example `$TOOL a`, reads as a call of each program that it can be. A program that another program or a builtin starts is no call, for example `env git`, `exec git` or `sh -c git`.
+
+The readers know quotes, comments, arithmetic, substitutions, here-strings and here-documents. For another form, for example a quote with no end, they hide no text after it. Thus a guard sees too many calls, not too few. The field `exact` of `readCommandText`, `readProgramCalls` and `estimateStarts` is then `false`. `readProgramCalls(text, program)` gives `{ calls, exact }`.
 
 #### The processes that a job left
 
@@ -470,7 +473,7 @@ Estimate the process starts of a bash command from its text. No program starts.
 
 ```typescript
 await client.exec(["shell", "estimate"], { command: "git log | head -3" });
-// { starts: 4, programs: 2, forks: 0 }
+// { starts: 4, programs: 2, forks: 0, exact: true }
 ```
 
 A builtin alone starts no process. A loop counts its body one time, and the children of a program do not count. The function `estimateStarts` of `@procedures/shell/estimate` gives the same result without a client.
@@ -483,10 +486,10 @@ Read the words of each call of one program in the text of a bash command. No pro
 
 ```typescript
 await client.exec(["shell", "words"], { command: "git log -3 | head", program: "git" });
-// { calls: [["log", "-3"]] }
+// { calls: [["log", "-3"]], exact: true }
 ```
 
-A name that is an argument or is in quotes is no call. The function `programCalls` of `@procedures/shell/estimate` gives the same calls without a client.
+A name that is an argument, or that is in the text of a quote, is no call. The field `exact` is `false` when some of the calls are not sure. The function `readProgramCalls` of `@procedures/shell/estimate` gives the same result without a client.
 
 ---
 
