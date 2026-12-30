@@ -1,5 +1,17 @@
 # @procedures/comments
 
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [965ab80]
+- Updated dependencies [965ab80]
+- Updated dependencies [965ab80]
+  - @procedures/client@0.77.2
+  - @procedures/datastore@0.78.1
+  - @procedures/access@0.77.1
+
 ## 0.77.1
 
 ### Patch Changes

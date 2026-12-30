@@ -1,5 +1,18 @@
 # @procedures/eventlog
 
+## 0.77.2
+
+### Patch Changes
+
+- 965ab80: A call to Kafka goes to the leader again when the partition has no leader or a new one, up to the time limit of the call. Before, a read or a write directly after the start of a topic could fail with "The Kafka partition was not ready". A server that is not the leader writes nothing, so the second try adds no second record.
+- 965ab80: One setting now moves a live query from one event backend to another.
+  
+  - `eventBackendLiveSource` of `@procedures/datastore/eventlog` makes a live query over the log of `openEventBackend`: memory, a SQLite file, NATS, Redis or Kafka. The old `eventLogLiveSource` stays, for a log in the same process.
+  - `liveQueryProcedures` also takes a source that answers with promises (`AsyncLiveSource`).
+  - `followBackendStep` of `@procedures/eventlog` gives one step of a follow over each backend, with the same span and the same reset as `followStep`.
+- Updated dependencies
+  - @procedures/client@0.77.2
+
 ## 0.77.1
 
 ### Patch Changes

@@ -1,5 +1,23 @@
 # @procedures/gh
 
+## 0.78.1
+
+### Patch Changes
+
+- 0403197: The error of a failed `gh` command has the field `end`, which tells how the command ended, for example `end.timedOut`. The retry of a read uses this field. Before, it compared the duration with the time limit.
+- 965ab80: A read of the GitHub API survives a wrong first lookup of its name.
+  
+  - `@procedures/http`: the host policy has the new option `loopbackNames`. With `false`, a public name of `allow` does not keep a loopback address. The check looks the name up again, as it does for each other public name. The default is `true`, as before.
+  - `@procedures/gh`: `githubGet` uses this option, and it sends its GET through the procedure `http.request`. Thus the GET has a span, and each new lookup is an event of that span. A second parameter gives more hosts, a resolver, a clock and a random part.
+  
+  PATCH: new optional parameters, before 1.0.0.
+- Updated dependencies
+- Updated dependencies [965ab80]
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/http@0.77.2
+  - @procedures/shell@0.78.0
+
 ## 0.78.0
 
 ### Minor Changes

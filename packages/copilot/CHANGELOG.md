@@ -1,5 +1,15 @@
 # @procedures/copilot
 
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/shell@0.78.0
+  - @procedures/mcp-server@0.77.1
+
 ## 0.77.1
 
 ### Patch Changes

@@ -1,5 +1,36 @@
 # @procedures/datastore
 
+## 0.78.1
+
+### Patch Changes
+
+- 965ab80: The checked save and the checked delete of entries are procedures. A SQLite file with the tables of a different program opens in more cases.
+  
+  - `datastore.entries.save` and `datastore.entries.delete` give the results and the refusals of `saveEntries` and `deleteEntries` to a caller over HTTP, WebSocket or MCP. The host gives the store, the container and the rights with its new option `entriesOf`. In `@procedures/access`, the right `tables.write` permits the two procedures.
+  - With `foreign: "use"`, the SQLite adapter opens a file whose table has no row and no column of the catalog. Before, the open stopped with a syntax error.
+  - With `foreign: "use"`, two names that differ only in the case of their letters are one name, as in SQLite. Before, the values of such a column were lost, and a table with such a name stopped the open.
+  - A table that has rows and no column `_id` gives the refusal `FOREIGN_TABLE`, and its rows stay.
+- 965ab80: A host with pages over its stores needs fewer functions of its own.
+  
+  - The new entry `./sqlite-file` has a SQLite file as a full store with tables, keys, documents and files. `withSqliteFile` opens it for one work. `testSqliteFile` tells in one reason if a file is good, and `entryEnds` gives the end times of entries.
+  - The new entry `./entries` has the save and the delete of documents, keys and files. `saveEntries` and `deleteEntries` check each entry before the first write, and a refusal has words for a person. A change of a time limit needs the right of a delete.
+  - `checkDraft` of `./migrate` checks the changes of a define form against the rights of a person, before a plan and with no open store.
+  - `capabilityRows`, `capabilityLine`, `linesWithout` and `readOnlyList` of `./contract` give the capability list of a store as the rows of a page.
+  - `describedTables` and `storedFields` of `./define` give the tables of a catalog and the fields of its containers.
+  - The telemetry has the new operations `open`, `save-entries` and `delete-entries`. An open datastore has the method `observed` for the last two.
+  - `folderAdapter` has the new option `busyTimeoutMs`, the time that a call waits for a second process.
+  - The capability list has the graph lines `graph-swap` and `graph-ends` as writes.
+- 965ab80: One setting now moves a live query from one event backend to another.
+  
+  - `eventBackendLiveSource` of `@procedures/datastore/eventlog` makes a live query over the log of `openEventBackend`: memory, a SQLite file, NATS, Redis or Kafka. The old `eventLogLiveSource` stays, for a log in the same process.
+  - `liveQueryProcedures` also takes a source that answers with promises (`AsyncLiveSource`).
+  - `followBackendStep` of `@procedures/eventlog` gives one step of a follow over each backend, with the same span and the same reset as `followStep`.
+- Updated dependencies
+- Updated dependencies [965ab80]
+- Updated dependencies [965ab80]
+  - @procedures/client@0.77.2
+  - @procedures/eventlog@0.77.2
+
 ## 0.78.0
 
 ### Minor Changes
