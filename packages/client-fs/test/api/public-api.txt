@@ -95,11 +95,13 @@ rootRulesOf: .#rootRulesOf
 OUTSIDE_ROOT: .#OUTSIDE_ROOT
 ResolvedRoot: ./root#ResolvedRoot
 type RootHoldMode: ./root#RootHoldMode
+entryInRoot: ./root#entryInRoot
 holdRoots: ./root#holdRoots
 inRoot: ./root#inRoot
 isInside: @mark1russell7/files#isInside (external)
 isOtherShare: ./root#isOtherShare
 isOutsideRoot: .#isOutsideRoot
+isSamePath: ./root#isSamePath
 outsideRoot: ./root#outsideRoot
 realPathIsInside: ./root#realPathIsInside
 realPathOf: ./root#realPathOf
@@ -329,6 +331,11 @@ export interface ResolvedRoot {
 ### ./root#RootHoldMode
 export type RootHoldMode = "shared" | "exclusive";
 
+### ./root#entryInRoot
+export declare function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, options?: {
+    allowRoot?: boolean;
+}): Promise<string>;
+
 ### ./root#holdRoots
 export declare function holdRoots<T>(mode: RootHoldMode, work: () => T | PromiseLike<T>): Promise<T>;
 
@@ -337,6 +344,9 @@ export declare function inRoot(root: ResolvedRoot, path: string, procedure: Proc
 
 ### ./root#isOtherShare
 export declare function isOtherShare(root: ResolvedRoot, absolute: string, platform?: NodeJS.Platform): boolean;
+
+### ./root#isSamePath
+export declare function isSamePath(left: string, right: string): boolean;
 
 ### ./root#outsideRoot
 export declare function outsideRoot(procedure: ProcedurePath, message: string): InvocationError;

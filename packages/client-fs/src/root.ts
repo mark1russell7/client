@@ -19,6 +19,9 @@
  *   an open of a network path connects to its host.
  * - The procedure gets the absolute path, so the paths of the output are absolute.
  *
+ * A delete, a move and a copy change the entry at a path and not the target of its last link. So
+ * `entryInRoot()` examines the entry itself, and it refuses the root as the entry.
+ *
  * On Windows, the comparison ignores the case of the letters, and `/` and `\` are the same.
  *
  * A check and the operation of a call start in one hold of the roots (`root-hold.ts`). So the
@@ -135,6 +138,11 @@ export async function resolveRoot(root: string, owner = "the file procedures"): 
   }
 }
 
+/** This function tells if two real paths are the same. On Windows, the case of the letters is not significant. */
+export function isSamePath(left: string, right: string): boolean {
+  return isInside(left, right) && isInside(right, left);
+}
+
 /** The `FORBIDDEN` error for a path outside the root. */
 export function outsideRoot(procedure: ProcedurePath, message: string): InvocationError {
   return new InvocationError("FORBIDDEN", `${procedure.join(".")}: ${message}`, procedure, OUTSIDE_ROOT);
@@ -174,6 +182,27 @@ export async function inRoot(root: ResolvedRoot, path: string, procedure: Proced
   }
   if (!isInside(root.real, real)) {
     throw outsideRoot(procedure, `the path ${JSON.stringify(path)} leads out of the root ${root.folder} through a symlink`);
+  }
+  return absolute;
+}
+
+/**
+ * This function gives the absolute path of an entry that a procedure removes, moves or replaces.
+ * It does the check of `inRoot()`, and it also examines the entry itself, because these operations
+ * do not follow the last link of the path:
+ * - The entry must be in the root. A link outside the root that leads into the root is refused.
+ * - The entry must not be the root. With `allowRoot`, the root is a correct entry: a copy into the
+ *   root adds entries and removes nothing.
+ */
+export async function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, options: { allowRoot?: boolean } = {}): Promise<string> {
+  const absolute = await inRoot(root, path, procedure);
+  const isFolder = isSamePath(absolute, root.folder);
+  const entry = isFolder ? root.real : join(await realPathOf(dirname(absolute)), basename(absolute));
+  if (!isInside(root.real, entry)) {
+    throw outsideRoot(procedure, `the entry ${JSON.stringify(path)} is a symlink outside the root ${root.folder}`);
+  }
+  if (options.allowRoot !== true && isSamePath(entry, root.real)) {
+    throw outsideRoot(procedure, `the path ${JSON.stringify(path)} is the root ${root.folder} itself, and this procedure cannot remove, move or replace it`);
   }
   return absolute;
 }

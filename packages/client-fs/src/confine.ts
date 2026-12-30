@@ -8,7 +8,9 @@
  * - **confined**: the procedure names its path inputs. The host examines each of them before the
  *   handler starts. A working folder that the call does not give is the root. A path of `paths`
  *   starts at the root, and the handler gets it absolute. A path of `names` starts at the working
- *   folder, and the handler gets it as the caller gave it (a program resolves it the same way).
+ *   folder, and the handler gets it as the caller gave it. A program reads the names of such a path
+ *   one by one, so a `..` after a link goes up from the target of the link. The host refuses a path
+ *   that a program reads as another path than the check.
  *   The handler gets the root in `ctx.fsRoot`, so a program that it starts can stay in the root.
  * - **program**: the procedure starts the program of its input (`shell.run`). The host refuses a
  *   call of a client. It accepts the nested call of a confined procedure that names the program
@@ -37,7 +39,8 @@ import {
   type ProcedurePath,
   type ProcedureRegistry,
 } from "@procedures/client";
-import { inRoot, outsideRoot, resolveRoot, type ResolvedRoot } from "./root.js";
+import { followNames } from "./link-target.js";
+import { inRoot, isSamePath, outsideRoot, realPathOf, resolveRoot, type ResolvedRoot } from "./root.js";
 import { holdRoots, type RootHoldMode } from "./root-hold.js";
 
 /** What a root does to a procedure. */
@@ -157,6 +160,19 @@ function pathValues(value: unknown, name: string, at: ProcedurePath): string[] {
 }
 
 /**
+ * This function examines a path that the handler gets as the caller gave it. The check reads a `..`
+ * as text: it removes the name before it. A program that starts in `base` follows the links first.
+ * The two readings must give the same real path, so the program uses the path of the check.
+ */
+async function nameInRoot(root: ResolvedRoot, path: string, at: ProcedurePath, base: string): Promise<void> {
+  const checked = await realPathOf(await inRoot(root, path, at, base));
+  const read = await realPathOf(await followNames(await realPathOf(base), path));
+  if (!isSamePath(checked, read)) {
+    throw outsideRoot(at, `the path ${JSON.stringify(path)} has a ".." after a symlink, so a program reads another path than the root check: give the path without ".."`);
+  }
+}
+
+/**
  * This function gives the input with each path in the root. The working folder that the call does
  * not give is the root. Each path of `paths` starts at the root and becomes absolute. A path of
  * `names` starts at the working folder, and it stays as it is.
@@ -194,7 +210,7 @@ async function confinedInput(input: unknown, rules: FsRootRules, root: ResolvedR
   for (const name of rules.names ?? []) {
     const value = given[name];
     if (value === undefined || value === null) continue;
-    for (const path of pathValues(value, name, at)) if (!kept.has(path)) await inRoot(root, path, at, base);
+    for (const path of pathValues(value, name, at)) if (!kept.has(path)) await nameInRoot(root, path, at, base);
   }
   // A runner reads the scope of its raw input: the copy keeps it (DOC-10)
   return withScope(next, scopeOf(input));

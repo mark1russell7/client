@@ -18,13 +18,13 @@ import { readdir } from "./procedures/fs/readdir.js";
 import { stat } from "./procedures/fs/stat.js";
 import { copy } from "./procedures/fs/copy.js";
 import { move } from "./procedures/fs/move.js";
-import { glob } from "./procedures/fs/glob.js";
+import { searchInRoot } from "./procedures/fs/search.js";
 import { readJson } from "./procedures/fs/json.js";
 import { fsWriteJson } from "./procedures/fs/write-json.js";
 import { fsHash } from "./procedures/fs/hash.js";
 import { fsTemp } from "./procedures/fs/temp.js";
 import { openWatch } from "./procedures/fs/watch.js";
-import { inRoot, isOutsideRoot, outsideRoot, realPathIsInside, resolveRoot, type ResolvedRoot } from "./root.js";
+import { entryInRoot, inRoot, isOutsideRoot, isSamePath, outsideRoot, realPathOf, resolveRoot, type ResolvedRoot } from "./root.js";
 import { holdRoots } from "./root-hold.js";
 import type {
   ReadInput,
@@ -103,12 +103,21 @@ export const HANDLER_NAMES: Readonly<Record<string, keyof FsHandlers>> = {
 /**
  * True for a glob pattern that can match outside its folder: an absolute pattern, a pattern that
  * goes up with `..` (also in a brace or a group), or a pattern that starts with a drive on Windows.
- * The handler also removes each match outside the root, so this check only gives a clear error.
+ * The search opens no folder outside the root, so this check only gives a clear error.
  */
 function patternLeavesFolder(pattern: string): boolean {
   if (isAbsolute(pattern) || pattern.startsWith("/") || pattern.startsWith("\\")) return true;
   if (platform === "win32" && /^[a-zA-Z]:/.test(pattern)) return true;
   return pattern.split(/[\\/{},()|]/).includes("..");
+}
+
+/** The check of the paths of one call. */
+interface PathCheck {
+  readonly root: ResolvedRoot;
+  /** The absolute path of a path in the root. */
+  readonly inside: (path: string) => Promise<string>;
+  /** The absolute path of an entry that the call removes, moves or replaces. */
+  readonly entry: (path: string, options?: { allowRoot?: boolean }) => Promise<string>;
 }
 
 /**
@@ -119,10 +128,14 @@ function patternLeavesFolder(pattern: string): boolean {
 export function rootedHandlers(root: string): FsHandlers {
   const folder = resolve(root);
   /** The root of one call (its real path can change between two calls), and the check of its paths. */
-  const check = async (...procedure: string[]): Promise<{ root: ResolvedRoot; inside: (path: string) => Promise<string> }> => {
+  const check = async (...procedure: string[]): Promise<PathCheck> => {
     const resolved = await resolveRoot(folder);
     const at: ProcedurePath = ["fs", ...procedure];
-    return { root: resolved, inside: (path) => inRoot(resolved, path, at) };
+    return {
+      root: resolved,
+      inside: (path) => inRoot(resolved, path, at),
+      entry: (path, options) => entryInRoot(resolved, path, at, options),
+    };
   };
   /** The handler of a call that cannot make a link: its check and its operation start in a shared hold of the roots. */
   const shared =
@@ -153,8 +166,8 @@ export function rootedHandlers(root: string): FsHandlers {
       return mkdir({ ...input, path: await inside(input.path) });
     }),
     rm: shared(async (input) => {
-      const { inside } = await check("rm");
-      return rm({ ...input, path: await inside(input.path) });
+      const { entry } = await check("rm");
+      return rm({ ...input, path: await entry(input.path) });
     }),
     stat: shared(async (input) => {
       const { inside } = await check("stat");
@@ -165,8 +178,13 @@ export function rootedHandlers(root: string): FsHandlers {
       return readJson({ ...input, path: await inside(input.path) });
     }),
     writeJson: shared(async (input) => {
-      const { inside } = await check("write", "json");
-      return fsWriteJson({ ...input, path: await inside(input.path) });
+      const { root: resolved, inside } = await check("write", "json");
+      const path = await inside(input.path);
+      // The write makes a file next to its target. The file next to the root is outside the root.
+      if (isSamePath(await realPathOf(path), resolved.real)) {
+        throw outsideRoot(["fs", "write", "json"], `the path ${JSON.stringify(input.path)} is the root ${folder} itself, and a root is not a file`);
+      }
+      return fsWriteJson({ ...input, path });
     }),
     hash: shared(async (input) => {
       const { inside } = await check("hash");
@@ -186,12 +204,12 @@ export function rootedHandlers(root: string): FsHandlers {
       yield* changes;
     },
     copy: exclusive(async (input) => {
-      const { inside } = await check("copy");
-      return copy({ ...input, src: await inside(input.src), dest: await inside(input.dest) });
+      const { inside, entry } = await check("copy");
+      return copy({ ...input, src: await inside(input.src), dest: await entry(input.dest, { allowRoot: true }) });
     }),
     move: exclusive(async (input) => {
-      const { inside } = await check("move");
-      return move({ ...input, src: await inside(input.src), dest: await inside(input.dest) });
+      const { entry } = await check("move");
+      return move({ ...input, src: await entry(input.src), dest: await entry(input.dest) });
     }),
     readdir: shared(async (input) => {
       const { inside } = await check("readdir");
@@ -216,14 +234,8 @@ export function rootedHandlers(root: string): FsHandlers {
       if (patternLeavesFolder(input.pattern)) {
         throw outsideRoot(["fs", "glob"], `the pattern ${JSON.stringify(input.pattern)} can match outside the folder ${cwd}`);
       }
-      // A match through a symlink whose target is outside the root is left out
-      const found = await glob({ ...input, cwd, absolute: false });
-      const matches: string[] = [];
-      for (const match of found.matches) {
-        const absolute = resolve(cwd, match);
-        if (await realPathIsInside(resolved, absolute)) matches.push(input.absolute ? absolute : match);
-      }
-      return { pattern: input.pattern, matches };
+      const matches = await searchInRoot(input, cwd, resolved);
+      return { pattern: input.pattern, matches: input.absolute ? matches.map((match) => resolve(cwd, match)) : matches };
     }),
   };
 }

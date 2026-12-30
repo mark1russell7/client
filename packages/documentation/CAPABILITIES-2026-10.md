@@ -209,7 +209,7 @@ The three hosts start `confineToRoot(registry, root)` of `@procedures/fs` after 
 The declaration is `FsRootRules` of the core: `cwd`, `paths`, `names`, `required`, `values`, `refuse` and `program`. The guide [CAPABILITIES.md](../client/docs/CAPABILITIES.md#declare-the-paths-of-a-procedure) tells what each field does. These rules apply:
 
 - A path of `paths` starts at the root, and the handler gets the absolute path. A procedure in the process resolves a path against the working folder of the process, which is not the root.
-- A name of `names` starts at the working folder. The handler gets it as the caller gave it, because the procedure or its program resolves it in the same way.
+- A name of `names` starts at the working folder. The handler gets it as the caller gave it, because the procedure or its program resolves it. A program reads a `..` after a symbolic link from the target of the link. The root refuses a name when the two readings give two paths.
 - The check is the check of the `fs.*` procedures (`inRoot()` of `@procedures/fs/root`). It follows each symbolic link and junction.
 - A program procedure operates only for a confined caller. That caller chose the program and its arguments, and the root examined the paths of the caller. The core gives the caller to the handler as `ctx.caller`, so an input cannot give it. This is one level: a program procedure cannot start another one.
 - The context of the call holds the caller, so the rule also holds for a stream (`docker.logs` with `follow` starts `shell.stream`).

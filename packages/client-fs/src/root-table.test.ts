@@ -1,0 +1,191 @@
+/**
+ * The table of the root: each file procedure with each kind of path, and the answer of each cell.
+ *
+ * A row is a procedure and one place of a path in its input. A procedure with no row makes the first
+ * test fail, so a new procedure cannot come without its answers. The answers are:
+ * - `ok`: the call gives a result.
+ * - `none`: a search gives no match.
+ * - `error`: the call gives an error of the file system.
+ * - `refused`: the call gives `FORBIDDEN` with the reason `outside-root`, and it changes nothing.
+ *
+ * After each cell, the folder outside the root is the same as before, and the root is still there.
+ */
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { pathToKey } from "@procedures/client";
+import { HANDLER_NAMES, rootedHandlers, type FsHandlers } from "./handlers.js";
+import { fsModule } from "./module.js";
+import { isOutsideRoot } from "./root.js";
+
+const WINDOWS = process.platform === "win32";
+
+let base: string;
+let root: string;
+let outside: string;
+let handlers: FsHandlers;
+
+/** The kinds of path: the text that the caller gives. The columns of the table have this order. */
+const KINDS = {
+  file: () => "a.json",
+  folder: () => "sub",
+  missing: () => "nothing",
+  /** A link in the root that leads to the root. */
+  selfLink: () => "self",
+  /** A link in the root that leads out. */
+  linkOut: () => "door",
+  /** A file behind that link. */
+  behindLink: () => "door/secret.json",
+  /** A link that lies outside the root and leads into it. */
+  linkBack: () => "door/back",
+  parent: () => "../outside/secret.json",
+  absolute: () => join(outside, "secret.json"),
+  /** A folder whose name starts with the name of the root. */
+  sibling: () => "../root2",
+  rootEmpty: () => "",
+  rootDot: () => ".",
+  rootUp: () => "sub/..",
+  rootAbsolute: () => root,
+} satisfies Record<string, () => string>;
+
+type Kind = keyof typeof KINDS;
+type Answer = "ok" | "none" | "error" | "refused";
+
+const COLUMNS = Object.keys(KINDS) as Kind[];
+
+/** One row: how to start the procedure with the path in one place of its input, and its answers. */
+interface Row {
+  readonly start: (path: string) => Promise<unknown>;
+  readonly answers: string;
+}
+
+/** This function gives the first change of a watcher. It writes in the root until the watcher tells. */
+async function firstChange(path: string): Promise<unknown> {
+  const stream = handlers.watch({ path });
+  let settled = false;
+  const first = stream.next().finally(() => {
+    settled = true;
+  });
+  first.catch(() => undefined);
+  while (!settled) {
+    await delay(5);
+    writeFileSync(join(root, "a.json"), "{}");
+    writeFileSync(join(root, "sub", "in.json"), "{}");
+  }
+  const result = await first;
+  await stream.return();
+  return result;
+}
+
+/** The rows, by the key of the procedure and the place of the path. */
+const ROWS: Record<string, Row> = {
+  //                                                                                   file   folder missing self   linkOut behind  back    parent  absolute sibling root: "" . up absolute
+  "fs.read path":       { start: (path) => handlers.read({ path, encoding: "utf8" }),        answers: "ok    error  error   error  refused refused error   refused refused refused error error error error" },
+  "fs.read.json path":  { start: (path) => handlers.readJson({ path }),                      answers: "ok    error  error   error  refused refused error   refused refused refused error error error error" },
+  "fs.hash path":       { start: (path) => handlers.hash({ path }),                          answers: "ok    error  error   error  refused refused error   refused refused refused error error error error" },
+  "fs.stat path":       { start: (path) => handlers.stat({ path }),                          answers: "ok    ok     error   ok     refused refused ok      refused refused refused ok ok ok ok" },
+  "fs.exists path":     { start: (path) => handlers.exists({ path }),                        answers: "ok    ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok" },
+  "fs.readdir path":    { start: (path) => handlers.readdir({ path, recursive: false, includeStats: false }), answers: "error ok error ok refused refused ok refused refused refused ok ok ok ok" },
+  "fs.watch path":      { start: firstChange,                                                answers: "ok    ok     error   ok     refused refused ok      refused refused refused ok ok ok ok" },
+  "fs.glob cwd":        { start: (cwd) => handlers.glob({ pattern: "*", cwd, absolute: false, dot: false }), answers: "none ok none ok refused refused ok refused refused refused ok ok ok ok" },
+  "fs.glob pattern":    { start: (pattern) => handlers.glob({ pattern, absolute: false, dot: false }), answers: "ok ok none ok none none none refused refused refused none none refused refused" },
+  "fs.glob dot":        { start: (pattern) => handlers.glob({ pattern, absolute: false, dot: true }),  answers: "ok ok none ok none none none refused refused refused none none refused refused" },
+  "fs.write path":      { start: (path) => handlers.write({ path, content: "x", encoding: "utf8", mode: "write" }), answers: "ok error ok error refused refused error refused refused refused error error error error" },
+  // The write makes a file next to the target, so the root itself is refused, also through a link
+  "fs.write.json path": { start: (path) => handlers.writeJson({ path, value: 1 }),           answers: "ok    error  ok      refused refused refused error  refused refused refused refused refused refused refused" },
+  "fs.mkdir path":      { start: (path) => handlers.mkdir({ path, recursive: true }),        answers: "error ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok" },
+  "fs.rm path":         { start: (path) => handlers.rm({ path, recursive: true, force: true }), answers: "ok ok     ok      ok     refused refused refused refused refused refused refused refused refused refused" },
+  "fs.copy src":        { start: (src) => handlers.copy({ src, dest: "copied", recursive: true, overwrite: false }), answers: "ok ok error ok refused refused ok refused refused refused error error error error" },
+  // A copy into the root itself adds entries and removes nothing
+  "fs.copy dest":       { start: (dest) => handlers.copy({ src: "other", dest, recursive: true, overwrite: true }), answers: "error ok ok error refused refused refused refused refused refused ok ok ok ok" },
+  "fs.move src":        { start: (src) => handlers.move({ src, dest: "moved", overwrite: false }), answers: "ok ok error ok refused refused refused refused refused refused refused refused refused refused" },
+  "fs.move dest":       { start: (dest) => handlers.move({ src: "other", dest, overwrite: true }), answers: "error error ok error refused refused refused refused refused refused refused refused refused refused" },
+  // fs.temp takes no path: its folder is .tmp of the root, and the path is the target of a link there
+  "fs.temp .tmp":       { start: (path) => tempThrough(path),                                answers: "error ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok" },
+};
+
+/** This function makes a temporary folder when `.tmp` of the root is a link to the path. */
+async function tempThrough(path: string): Promise<unknown> {
+  if (path !== KINDS.missing()) linkFolder(resolve(root, path), join(root, ".tmp"));
+  return handlers.temp({});
+}
+
+/** A link to a folder: a junction on Windows (no privilege needed), a symlink elsewhere. */
+function linkFolder(target: string, path: string): void {
+  symlinkSync(target, path, WINDOWS ? "junction" : "dir");
+}
+
+/** The entries under a folder with the content of each file. It does not follow a link. */
+function treeOf(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true })
+    .flatMap((entry) => {
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) return [`${path}/`, ...treeOf(path)];
+      return [entry.isFile() ? `${path}=${readFileSync(path, "utf8")}` : `${path}@`];
+    })
+    .sort();
+}
+
+/** This function starts one cell and gives its answer. */
+async function answerOf(row: Row, path: string): Promise<Answer> {
+  try {
+    const result = (await row.start(path)) as { matches?: string[] };
+    return result.matches?.length === 0 ? "none" : "ok";
+  } catch (error) {
+    return isOutsideRoot(error) ? "refused" : "error";
+  }
+}
+
+beforeEach(() => {
+  base = realpathSync(mkdtempSync(join(tmpdir(), "client-fs-table-")));
+  root = join(base, "root");
+  outside = join(base, "outside");
+  for (const folder of [root, outside, join(root, "sub"), join(root, "other"), join(base, "root2")]) mkdirSync(folder);
+  writeFileSync(join(root, "a.json"), "{}");
+  writeFileSync(join(root, "sub", "in.json"), "{}");
+  writeFileSync(join(root, "other", "new.json"), "{}");
+  writeFileSync(join(outside, "secret.json"), "{}");
+  linkFolder(outside, join(root, "door"));
+  linkFolder(root, join(root, "self"));
+  linkFolder(join(root, "sub"), join(outside, "back"));
+  handlers = rootedHandlers(root);
+});
+
+afterEach(() => {
+  rmSync(base, { recursive: true, force: true });
+});
+
+describe("the table of the root", () => {
+  it("has a row for each procedure of the module", () => {
+    const keys = fsModule.procedures.map((procedure) => pathToKey(procedure.path)).sort();
+    expect(keys).toHaveLength(15);
+    expect([...new Set(Object.keys(ROWS).map((row) => row.split(" ")[0]))].sort()).toEqual(keys);
+    expect(Object.keys(HANDLER_NAMES).sort()).toEqual(keys);
+  });
+
+  it.each(Object.keys(ROWS))("has one answer for each kind of path: %s", (name) => {
+    const answers = ROWS[name]!.answers.split(/\s+/);
+    expect(answers).toHaveLength(COLUMNS.length);
+    for (const answer of answers) expect(["ok", "none", "error", "refused"]).toContain(answer);
+  });
+
+  const cells = Object.entries(ROWS).flatMap(([name, row]) =>
+    row.answers.split(/\s+/).map((answer, index) => ({ name, row, kind: COLUMNS[index]!, answer })),
+  );
+  // Windows has its own rules for a rename or a copy over a junction
+  const linkOperation = (cell: { name: string; kind: Kind }): boolean => WINDOWS && cell.kind === "selfLink" && /write\.json|copy|move/.test(cell.name);
+
+  it.each(cells.filter((cell) => !linkOperation(cell)))("$name, $kind: $answer", async ({ row, kind, answer }) => {
+    const path = KINDS[kind]();
+    const before = { outside: treeOf(outside), sibling: treeOf(join(base, "root2")), root: treeOf(root) };
+    expect(await answerOf(row, path)).toBe(answer);
+    expect(treeOf(outside)).toEqual(before.outside);
+    expect(treeOf(join(base, "root2"))).toEqual(before.sibling);
+    expect(lstatSync(root).isDirectory()).toBe(true);
+    // A refused call changes nothing in the root. The link .tmp of the row fs.temp comes from the test.
+    if (answer === "refused") expect(treeOf(root).filter((entry) => !entry.includes(".tmp"))).toEqual(before.root);
+  });
+});

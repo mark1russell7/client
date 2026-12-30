@@ -128,6 +128,7 @@ const { root, fs, confined, programs, refused, unchanged } = confineToRoot(regis
 - Each `fs.*` procedure gets the handler of `createFsModule({ root })`.
 - Each other procedure gets the decision of `rootDecisionOf(procedure)`. The decision reads the rules of `metadata.fsRoot`, or the effects of a procedure without rules.
 - A confined procedure gets each path of its rules in the root. A procedure that the root cannot confine gives `FORBIDDEN` with the reason `outside-root`, as a path outside the root does.
+- A program reads a `..` after a symlink from the target of the symlink. `confineToRoot()` refuses such a name when the check reads another path.
 - The handler of a confined procedure and of a program procedure gets the root in `ctx.fsRoot`. A procedure that starts a program uses it to keep the program in the root, as `git.*` does.
 - A nested call of another procedure finds the new handler in the registry. Thus `lib.scan`, which calls `fs.readdir`, reads only the folders in the root.
 - The root must be a folder that exists. Otherwise the function throws, and the host does not start.
@@ -152,7 +153,11 @@ The entry `@procedures/fs/root` has the rules of the root without the procedures
 - For a path that does not exist, the check uses the real path of the nearest folder above it. Thus a write or `fs.mkdir` cannot go out of the root through a symlinked folder.
 - The check follows a symlink to its target, also when the target does not exist, because a write follows the symlink too.
 - Each path input of each procedure gets the check: `path`, `src`, `dest` and the `cwd` of `fs.glob`.
-- `fs.glob` refuses an absolute pattern, a pattern that starts with a drive and a pattern with a `..` segment. It also removes each match whose real path is outside the root.
+- `fs.glob` refuses an absolute pattern, a pattern that starts with a drive and a pattern with a `..` segment.
+- The search of `fs.glob` opens no folder outside the root. The names before the first wildcard can go through a symlink in the root. A wildcard and a brace group do not enter a symlink.
+- `fs.glob` leaves out a symlink that goes out of the root, and a symlink that has no real path.
+- `fs.rm` and `fs.move` refuse the root itself: `.`, an empty path, `sub/..` and the absolute path of the root. `fs.write.json` refuses it too.
+- `fs.rm`, `fs.move` and the destination of `fs.copy` refuse a symlink outside the root, also when it goes into the root.
 - `fs.readdir` with `includeStats` gives no stats for an entry that goes out of the root.
 - The procedures get the absolute path, so the paths of the output are absolute.
 - On Windows, the check ignores the case of the letters, and `/` and `\` are equal.
@@ -598,7 +603,7 @@ interface MoveOutput {
 
 #### `fs.glob`
 
-Find files matching a glob pattern using the Node.js `fs.glob` API (`node:fs/promises`, requires Node >= 22).
+Find files matching a glob pattern using the Node.js `fs.glob` API (`node:fs/promises`, requires Node >= 22). With a root, the procedure uses its own walk with the same matches, because the walk of Node.js enters symlinks.
 
 With `dot: true`, the walk uses the glob matcher of `@mark1russell7/files`. Each wildcard matches a name that starts with `.`, and a brace group can hold a dot name, for example `{.github,docs}/**`. The matcher knows `*`, `**`, `?`, sets and brace groups.
 

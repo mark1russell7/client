@@ -58,9 +58,18 @@ export async function linkDestination(link: string, target: string, rule: LinkRu
   // The folder of the link exists: the system read the link in it
   const folder = await realpath(dirname(link));
   if (rule === "text") return resolve(folder, target);
-  const { root } = parse(target);
+  return followNames(folder, target);
+}
+
+/**
+ * This function gives the path that a POSIX system reads for `path` from the real folder `folder`.
+ * Each name before the last name goes to its real path, so a `..` after a link goes up from the
+ * target of that link. The function does not follow the last name.
+ */
+export async function followNames(folder: string, path: string): Promise<string> {
+  const { root } = parse(path);
   let current = root === "" ? folder : resolve(folder, root);
-  const names = target
+  const names = path
     .slice(root.length)
     .split(sep === "\\" ? /[\\/]/ : "/")
     .filter((name) => name !== "" && name !== ".");
