@@ -1,5 +1,20 @@
 # @procedures/bundle-dev
 
+## 0.77.1
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [0403197]
+- Updated dependencies [0403197]
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/git@0.78.0
+  - @procedures/shell@0.78.0
+  - @procedures/pnpm@0.77.2
+  - @procedures/lib@0.77.2
+  - @procedures/cli-run@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

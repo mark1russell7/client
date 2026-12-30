@@ -1,5 +1,15 @@
 # @procedures/browser
 
+## 0.77.2
+
+### Patch Changes
+
+- 0403197: A browser that does not end on SIGTERM gets SIGKILL after a grace, and the close of the session waits for its end. Before, such a browser continued to run.
+- Updated dependencies [965ab80]
+- Updated dependencies [0403197]
+  - @procedures/http@0.77.2
+  - @procedures/shell@0.78.0
+
 ## 0.77.1
 
 ### Patch Changes

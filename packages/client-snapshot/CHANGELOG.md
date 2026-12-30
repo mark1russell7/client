@@ -1,5 +1,16 @@
 # @procedures/snapshot
 
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [0403197]
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/git@0.78.0
+  - @procedures/pnpm@0.77.2
+
 ## 0.77.1
 
 ### Patch Changes
