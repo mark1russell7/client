@@ -10,8 +10,9 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
+import { mkdir, open, readFile, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
+import { renameWithRetry } from "@mark1russell7/files/atomic";
 import { ArchiveError } from "../../errors.js";
 import { DEFAULT_ARCHIVE_SETTINGS, formatOfName, type ArchiveSettings } from "../../format.js";
 import { entryParts } from "../../paths.js";
@@ -88,7 +89,7 @@ async function createInRoot(input: ArchiveCreateInput, settings: ArchiveSettings
         format === "tar.gz",
       );
     }
-    await rename(temporary, output);
+    await renameWithRetry(temporary, output);
   } catch (error) {
     await rm(temporary, { force: true });
     throw error;

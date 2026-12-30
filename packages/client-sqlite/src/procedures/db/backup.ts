@@ -11,8 +11,9 @@
  */
 
 import { existsSync } from "node:fs";
-import { rename, stat, unlink } from "node:fs/promises";
+import { stat, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
+import { renameWithRetry } from "@mark1russell7/files/atomic";
 import type { DbBackupInput, DbBackupOutput } from "../../types.js";
 import { databasePath, withDatabase } from "./shared.js";
 
@@ -47,7 +48,7 @@ export async function dbBackup(input: DbBackupInput): Promise<DbBackupOutput> {
     const integrity = await withDatabase(temporary, check, (db, sqlite) => sqlite.checkIntegrity(db));
     if (!integrity.ok) throw new Error(`sqlite.backup: the copy is not valid: ${integrity.problems.join("; ")}`);
     if (existsSync(target)) throw targetExists(target);
-    await rename(temporary, target);
+    await renameWithRetry(temporary, target);
   } catch (error) {
     await unlink(temporary).catch(() => undefined);
     throw error;
