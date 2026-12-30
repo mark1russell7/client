@@ -17,6 +17,10 @@
         "kind": "root-entry",
         "reason": "The root entry has its 2 functions, and each one gives a clock with methods."
       },
+      "./day-log": {
+        "kind": "object-output",
+        "reason": "`DayLog` is a log with methods, and it takes the parser of its caller. `readOrEmpty` reads one text file, and the procedures of `@procedures/fs` read a file."
+      },
       "./elected": {
         "kind": "object-output",
         "reason": "Each function gives a voter, a holder or a disk with methods, for the life of its process."
