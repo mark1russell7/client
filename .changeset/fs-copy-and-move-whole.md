@@ -13,6 +13,7 @@
 - Fixed: without `overwrite`, two calls at the same time do not write over each other. The system refuses the second name.
 - Fixed: a copy or a move that fails or stops leaves no part, and the destination is as it was. Thus the same call can start again.
 - Fixed: a move to a second disk keeps the relative symlinks and the times. It deletes the source only after the whole copy has its name.
+- Fixed: a move of a hard link onto another link of the same file removes the old name. Before, the call gave no error and the old name stayed.
 
 Migration:
 

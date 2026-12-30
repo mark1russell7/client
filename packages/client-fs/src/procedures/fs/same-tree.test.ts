@@ -461,6 +461,27 @@ describe("the options of fs.copy", () => {
     expect(treeOf(join(base, "one", "source"))).toEqual(before);
   });
 
+  it("removes the old name when a hard link moves onto another link of its file", async () => {
+    const [from, to] = [join(base, "one", "a.txt"), join(base, "one", "b.txt")];
+    writeFileSync(from, "a");
+    linkSync(from, to);
+    await TRANSFERS.move(from, to, true);
+    expect(readdirSync(join(base, "one"))).toEqual(["b.txt"]);
+    expect(readFileSync(to, "utf8")).toBe("a");
+  });
+
+  it("keeps a file with two hard links that moves to its own name, also through a second path of its folder", async () => {
+    const path = join(base, "one", "a.txt");
+    writeFileSync(path, "a");
+    linkSync(path, join(base, "two", "b.txt"));
+    await TRANSFERS.move(path, path, true);
+    if (!WINDOWS) {
+      symlinkSync(join(base, "one"), join(base, "one", "again"));
+      await TRANSFERS.move(path, join(base, "one", "again", "a.txt"), true);
+    }
+    expect(readFileSync(path, "utf8")).toBe("a");
+  });
+
   it("removes the folders that a failed copy made above its destination", async () => {
     faults.before = (operation) => {
       if (operation === "copyFile") throw systemError("ENOSPC", operation);
