@@ -261,6 +261,14 @@ describe.each(CASES)("fs.$name $place", ({ name, place }) => {
     expect([...restsIn(dirname(from)), ...restsIn(dirname(dest))]).toEqual([]);
   });
 
+  it("keeps the time of a new file to a hundredth of a millisecond", async () => {
+    const file = join(base, "one", "new.txt");
+    writeFileSync(file, "new");
+    const before = lstatSync(file).mtimeMs;
+    await TRANSFERS[name](file, dest, false);
+    expect(Math.abs(lstatSync(dest).mtimeMs - before)).toBeLessThan(0.01);
+  });
+
   it.each(["file", "folder"])("gives a destination to one of two calls at the same time: a %s", async (kind) => {
     for (let round = 0; round < 20; round++) {
       const target = `${dest}-${round}`;
@@ -319,7 +327,12 @@ describe.each(
       mkdirSync(from);
       mkdirSync(to);
       const [src, dest] = [join(from, "source"), join(to, "result")];
-      const make = (path: string, content: string): void => (kind === "folder" ? makeTree(path, content) : writeFileSync(path, content));
+      const make = (path: string, content: string): void => {
+        if (kind === "folder") return makeTree(path, content);
+        writeFileSync(path, content);
+        // A time in whole seconds, because some systems and Node versions write a time less exactly than they read it
+        lutimesSync(path, OLD, OLD);
+      };
       make(src, "new");
       if (overwrite) make(dest, "old");
       if (overwrite && kind === "folder") writeFileSync(join(dest, "only-old.txt"), "old");

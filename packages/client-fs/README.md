@@ -642,7 +642,7 @@ interface MoveOutput {
 
 #### The rules of a copy and a move
 
-**The same tree.** A symlink stays a symlink with the same target text. Each entry keeps its times and its mode. A move to another disk gives the same result as a move on one disk.
+**The same tree.** A symlink stays a symlink with the same target text. Each entry keeps its times and its mode. Some systems and Node.js versions round a time when they write it, so its last digits can differ. A move to another disk gives the same result as a move on one disk.
 
 **An existing destination.** Without `overwrite`, it is an error with the code `EEXIST`, and the call changes nothing. The system refuses the name, so this is also true when another process makes the entry during the call.
 
