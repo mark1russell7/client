@@ -140,6 +140,24 @@ describe("git.changeNotes", () => {
     expect((await readChangeNotes("HEAD", { cwd: repos.repo })).map(({ path }) => path)).toEqual([".changeset/next.md"]);
   });
 
+  it("counts the notes of a prerelease again when the prerelease mode ends, from the time when each one came", async () => {
+    write("named.md", '---\n"a": patch\n---\n');
+    write("moved.md", '---\n"b": patch\n---\n');
+    commitAt("2026-06-01T12:00:00Z");
+    mkdirSync(join(repos.repo, ".changeset", "pre"));
+    git(repos.repo, "mv", ".changeset/moved.md", ".changeset/pre/moved.md");
+    write("pre.json", JSON.stringify({ mode: "pre", tag: "next", initialVersions: {}, changesets: ["named"] }));
+    commitAt("2026-06-05T12:00:00Z");
+    expect(await readChangeNotes("HEAD", { cwd: repos.repo })).toEqual([]);
+    write("pre.json", JSON.stringify({ mode: "exit", tag: "next", initialVersions: {}, changesets: ["named"] }));
+    commitAt("2026-06-09T12:00:00Z");
+    const addedAt = "2026-06-01T12:00:00.000Z";
+    expect(await readChangeNotes("HEAD", { cwd: repos.repo })).toEqual([
+      { path: ".changeset/named.md", addedAt, packages: ["a"] },
+      { path: ".changeset/pre/moved.md", addedAt, packages: ["b"] },
+    ]);
+  });
+
   it("names a note that it cannot read", async () => {
     write("bad.md", "No front matter\n");
     commitAt("2026-06-01T12:00:00Z");

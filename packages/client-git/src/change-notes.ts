@@ -5,7 +5,8 @@
  * and nobody sees it. These functions give the wait from git, with no registry and no clock of their own.
  *
  * - A release deletes the notes that it takes. Thus a note in the tree of the branch waits for a release.
- * - In the prerelease mode, a release keeps its notes and names them in `pre.json`. The reader leaves those notes out.
+ * - In the prerelease mode, a release keeps its notes: it names them in `pre.json`, or it moves them to the folder `pre`.
+ *   The reader leaves those notes out. When the mode is `exit`, they wait for the stable release, so the reader takes them.
  * - The time of a note is the time when it came to the branch: the commit of the first-parent history that added it.
  *   A merge gives the time of the merge, and not the time of the commit on the merged branch.
  * - An empty note names no package. It asks for no release, so `oldestChangeNote` does not count it.
@@ -80,10 +81,19 @@ export function oldestChangeNote(notes: readonly ChangeNote[], now: number): Wai
 /** The state of the prerelease mode of Changesets. */
 const PRERELEASE_FILE = `${CHANGE_NOTE_FOLDER}/pre.json`;
 
-/** This function gives the paths of the notes that a prerelease took, from the text of `pre.json`. */
-function usedNotes(text: string): Set<string> {
-  const { changesets } = JSON.parse(text) as { readonly changesets?: readonly string[] };
-  return new Set((changesets ?? []).map((name) => `${CHANGE_NOTE_FOLDER}/${name}.md`));
+/** The folder of the notes that a prerelease took, for Changesets 3. */
+const USED_FOLDER = `${CHANGE_NOTE_FOLDER}/pre/`;
+
+/** This function gives the path that a note had before a prerelease moved it. */
+const pathBeforeMove = (path: string): string => (path.startsWith(USED_FOLDER) ? `${CHANGE_NOTE_FOLDER}/${path.slice(USED_FOLDER.length)}` : path);
+
+/** This function gives the notes of the files that wait for a release. `prerelease` is the text of `pre.json`, when there is one. */
+function waitingPaths(files: readonly string[], prerelease: string | undefined): string[] {
+  const { mode, changesets = [] } = JSON.parse(prerelease ?? "{}") as { readonly mode?: string; readonly changesets?: readonly string[] };
+  // The stable release after the prerelease mode takes each note again
+  if (mode === "exit") return files.filter((path) => isChangeNote(pathBeforeMove(path)));
+  const used = new Set(changesets.map((name) => `${CHANGE_NOTE_FOLDER}/${name}.md`));
+  return files.filter((path) => isChangeNote(path) && !used.has(path));
 }
 
 /** This function reads the output of the log in `readChangeNotes`: the last time that each path was added, in seconds. */
@@ -104,10 +114,9 @@ function parseAddedTimes(output: string): Map<string, number> {
 export async function readChangeNotes(ref: string, options: { readonly cwd?: string | undefined } = {}, ctx: GitContext = {}): Promise<ChangeNote[]> {
   const run = { cwd: options.cwd, signal: ctx.signal };
   const commit = (await git(["rev-parse", "--verify", "--end-of-options", `${gitArg("ref", ref)}^{commit}`], run)).trim();
-  const listed = await git(["ls-tree", "-z", "--name-only", "--full-tree", commit, `${CHANGE_NOTE_FOLDER}/`], run);
+  const listed = await git(["ls-tree", "-r", "-z", "--name-only", "--full-tree", commit, `${CHANGE_NOTE_FOLDER}/`], run);
   const files = listed.split("\0");
-  const used = files.includes(PRERELEASE_FILE) ? usedNotes(await git(["cat-file", "blob", `${commit}:${PRERELEASE_FILE}`], run)) : new Set<string>();
-  const paths = files.filter((path) => isChangeNote(path) && !used.has(path));
+  const paths = waitingPaths(files, files.includes(PRERELEASE_FILE) ? await git(["cat-file", "blob", `${commit}:${PRERELEASE_FILE}`], run) : undefined);
   if (paths.length === 0) return [];
   if ((await git(["rev-parse", "--is-shallow-repository"], run)).trim() === "true") {
     throw new Error("The clone is shallow, so its history does not have the time of each change note. Start git fetch --unshallow first");
@@ -117,7 +126,7 @@ export async function readChangeNotes(ref: string, options: { readonly cwd?: str
   const objects = await readObjects(paths.map((path) => `${commit}:${path}`), run);
   if (objects === null) throw new GitError(["cat-file", "--batch"], 1, "", "git gave no complete answer");
   return paths.map((path) => {
-    const time = times.get(path), text = objects.get(`${commit}:${path}`)?.body?.toString("utf8");
+    const time = times.get(pathBeforeMove(path)) ?? times.get(path), text = objects.get(`${commit}:${path}`)?.body?.toString("utf8");
     if (time === undefined) throw new Error(`The history of ${ref} has no commit that added ${path}`);
     if (text === undefined) throw new Error(`git gave no text of ${path}`);
     try {
