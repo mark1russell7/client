@@ -12,6 +12,7 @@ import { open, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, parse, relative, sep } from "node:path";
 import { createRegistry, defineModule, InvocationError, invokePath, outputValue, type ProcedureRegistry } from "@procedures/client";
+import { holdRoot } from "@procedures/fs/root";
 import { archiveModule, createArchiveModule, registerArchiveProcedures } from "./module.js";
 import { isInside, isOutsideRoot, OUTSIDE_ROOT, outsideRoot, realPathOf, resolveRoot } from "./root.js";
 import { writeZip } from "./zip.js";
@@ -345,5 +346,41 @@ describe("the functions of the root", () => {
     const rooted = createRegistry(createArchiveModule({ root: relativeRoot }));
     expect((await call<ArchiveListOutput>("archive.list", { archive: "in.zip" }, rooted)).entries).toHaveLength(1);
     expect((await resolveRoot(relativeRoot)).folder).toBe(root);
+  });
+});
+
+describe("the hold of the root of a call", () => {
+  /** The three calls. Each of them is correct in the root. */
+  const CALLS: Record<string, object> = {
+    "archive.create": { output: "new.zip", source: "sub" },
+    "archive.extract": { archive: "in.zip", target: "extracted" },
+    "archive.list": { archive: "in.zip" },
+  };
+
+  it.each(Object.keys(CALLS))("does not make %s wait for a call in another folder", async (key) => {
+    // The hold of the other folder ends only after the call
+    await holdRoot(outside, "exclusive", async () => undefined);
+    let end!: () => void;
+    const other = holdRoot(outside, "exclusive", () => new Promise<void>((resolve) => (end = resolve)));
+    expect(await call(key, CALLS[key])).toBeDefined();
+    end();
+    await other;
+  });
+
+  it.each(Object.keys(CALLS))("ends the wait of %s at the abort of its signal", async (key) => {
+    let end!: () => void;
+    let started!: () => void;
+    const start = new Promise<void>((resolve) => (started = resolve));
+    const other = holdRoot(root, "exclusive", () => {
+      started();
+      return new Promise<void>((resolve) => (end = resolve));
+    });
+    await start;
+    const control = new AbortController();
+    const wait = invokePath(key.split("."), CALLS[key], { registry, signal: control.signal });
+    setImmediate(() => control.abort());
+    await expect(wait).rejects.toMatchObject({ code: "ABORTED" });
+    end();
+    await other;
   });
 });

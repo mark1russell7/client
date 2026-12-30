@@ -17,7 +17,7 @@ File system operations as RPC procedures. Read, write, copy, move, glob files an
 - **JSON utilities**: Read and parse JSON files
 - **Zod validation**: Runtime type safety on all inputs
 
-The package has 11 procedures. Its register entry (`import "@procedures/fs/register"`) registers them:
+The package has 15 procedures. Its register entry (`import "@procedures/fs/register"`) registers them:
 `fs.read`, `fs.write`, `fs.exists`, `fs.stat`, `fs.mkdir`, `fs.rm`, `fs.readdir`, `fs.copy`, `fs.move`, `fs.glob`, `fs.read.json`, `fs.write.json`, `fs.hash`, `fs.temp`, `fs.watch`
 
 ## Architecture
@@ -165,11 +165,52 @@ The entry `@procedures/fs/root` has the rules of the root without the procedures
 - If the root does not exist, each procedure fails with the code `ENOENT`.
 - Without a root, the procedures operate on each path as before. `createFsModule()` gives `fsModule`.
 
+### The hold of the root
+
+The check of a path and its operation start in one hold of the root. The hold keeps the links of the root the same between the two steps, for the calls of one process.
+
+- `fs.copy` and `fs.move` can move a link, so they have the root alone. The other procedures share the root.
+- The hold covers one tree: the root, the folders in it, and the symlinks that its path goes through. Calls of two different folders do not wait for each other.
+- `fs.read`, `fs.read.json` and `fs.hash` hold the root only until the file is open. A slow read thus does not stop the other calls.
+- A wait for the root has a limit. At the limit, the call gives an `InvocationError` with the code `TIMEOUT`.
+- The default limit is 60,000 milliseconds. Set another limit with the option `waitMs` of `createFsModule()` or `confineToRoot()`. With `waitMs: 0`, a call does not wait.
+- Two loaded copies of this package in one process share the hold.
+
+```ts
+import { confineToRoot, createFsModule } from "@procedures/fs/module";
+
+const files = createFsModule({ root: "/work/project", waitMs: 5_000 });
+const result = confineToRoot(registry, "/work/project", { waitMs: 5_000 });
+```
+
+Another package takes the hold with `holdRoot(root, mode, work, options)` of `@procedures/fs/root`. The `mode` is `shared`, or `exclusive` for work that can make a link.
+
+Each hold gives a measurement of the histogram `procedure.root_hold.wait.duration`, with the mode and the end of the wait. Each wait also gives a span `root_hold.wait`. They hold no path.
+
 ### Limits
 
-- The check and the operation are two steps. The check does not see a symlink that a process changes between the two steps.
+- The check and the operation are two steps. The check does not see a symlink that another process changes between the two steps.
+- A path in the root can go through a folder outside the root and back into the root. The hold does not cover the links in that other folder.
 - `createFsModule({ root })` and `confineFsProcedures()` confine only the `fs.*` procedures and their nested calls. `confineToRoot()` also confines or refuses the other procedures.
 - The root does not replace the permissions of the operating system.
+
+## The stop of a call
+
+Each file procedure ends at the abort of the signal of its call. The error has the code `ABORTED`. When a time limit stopped the signal, the code is `TIMEOUT`. The stream of `fs.watch` ends without an error.
+
+- The caller gets the answer at the abort, also when the file system gives no answer.
+- An operation that the system started continues to its end, because Node.js cannot stop it. The call starts no new operation after the abort.
+- The call keeps the hold of its root until that operation ends.
+- A long work stops between two parts: a read, a hash, a walk, a copy or a delete of a folder. A stopped copy or delete leaves the parts that it did.
+- A stopped `fs.write` can leave a part of the content. `fs.write.json` leaves the old file or the new file.
+- `fs.glob` with `dot: true` and without a root stops only after its walk. The caller still gets the answer at the abort.
+
+## A pipe, a socket and a device
+
+The open of a pipe waits for its other side, and Node.js cannot stop that wait. Thus the procedures refuse such a path at once, with the code `ERR_FS_NOT_A_FILE`:
+
+- `fs.read`, `fs.read.json`, `fs.hash` and the source of `fs.copy` refuse a pipe, a socket and a device.
+- `fs.write` and the destination of a copy of one file refuse a pipe and a socket. They accept a device, for example `/dev/null`.
 
 ## File helpers
 
@@ -720,7 +761,7 @@ await client.exec(["fs", "write", "json"], { path: "./data.json", value: { a: 1 
 
 #### `fs.hash`
 
-The procedure gives the hash of a file as hexadecimal text: `sha256` (the default), `sha512`, `sha1` or `md5`. It reads the file as a stream.
+The procedure gives the hash of a file as hexadecimal text: `sha256` (the default), `sha512`, `sha1` or `md5`. It reads the file in parts, so a large file does not fill the memory.
 
 ```typescript
 const { hash, size } = await client.exec(["fs", "hash"], { path: "./archive.tgz" });
@@ -1022,6 +1063,8 @@ import "@procedures/cli-run/register"; // registers its procedures
 ### Runtime Dependencies
 
 - **@procedures/client** - Core client procedure system
+- **@mark1russell7/files** - Paths, glob matching and the atomic write
+- **@opentelemetry/api** - The span and the histogram of the wait for a root
 - **zod** (^3.24.0) - Runtime type validation
 
 ### Implicit Dependencies
@@ -1046,7 +1089,9 @@ client-fs/
 │   ├── index.ts                  # Main entry point
 │   ├── module.ts                 # fsModule, createFsModule({ root })
 │   ├── root.ts                   # The check of a path against the root (the ./root entry)
+│   ├── root-hold.ts              # The hold of a root: the lock, its wait and its limit
 │   ├── handlers.ts               # The handlers with a root
+│   ├── stop.ts                   # The end of a call at the abort of its signal
 │   ├── confine.ts                # The root for the other procedures of a registry
 │   ├── files/                    # The file helpers (the ./files entry): atomic write, NDJSON tail, lock, edit
 │   ├── procedures/

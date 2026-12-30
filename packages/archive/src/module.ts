@@ -20,6 +20,7 @@ import {
   type ProcedureModule,
   type ProcedureRegistry,
 } from "@procedures/client";
+import type { CallContext } from "./root.js";
 import { archiveCreate } from "./procedures/archive/create.js";
 import { archiveExtract } from "./procedures/archive/extract.js";
 import { archiveList } from "./procedures/archive/list.js";
@@ -117,7 +118,7 @@ function archiveProcedures(settings: ArchiveSettings): AnyProcedure[] {
       // A root of the host examines the archive, the source, the base folder and each file
       fsRoot: { cwd: "cwd", paths: ["output", "source"], names: ["files"] },
     })
-    .handler(async (input: ArchiveCreateInput): Promise<ArchiveCreateOutput> => archiveCreate(input, settings))
+    .handler(async (input: ArchiveCreateInput, ctx?: CallContext): Promise<ArchiveCreateOutput> => archiveCreate(input, settings, ctx))
     .build();
 
   const archiveExtractProcedure = createProcedure()
@@ -134,7 +135,7 @@ function archiveProcedures(settings: ArchiveSettings): AnyProcedure[] {
       // The checks of the entries keep the extract in the target
       fsRoot: { paths: ["archive", "target"] },
     })
-    .handler(async (input: ArchiveExtractInput): Promise<ArchiveExtractOutput> => archiveExtract(input, settings))
+    .handler(async (input: ArchiveExtractInput, ctx?: CallContext): Promise<ArchiveExtractOutput> => archiveExtract(input, settings, ctx))
     .build();
 
   const archiveListProcedure = createProcedure()
@@ -150,7 +151,7 @@ function archiveProcedures(settings: ArchiveSettings): AnyProcedure[] {
       effects: READS_FS,
       fsRoot: { paths: ["archive"] },
     })
-    .handler(async (input: ArchiveListInput): Promise<ArchiveListOutput> => archiveList(input, settings))
+    .handler(async (input: ArchiveListInput, ctx?: CallContext): Promise<ArchiveListOutput> => archiveList(input, settings, ctx))
     .build();
 
   return [archiveCreateProcedure, archiveExtractProcedure, archiveListProcedure];

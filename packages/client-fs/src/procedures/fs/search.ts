@@ -15,7 +15,9 @@ import { posix, resolve } from "node:path";
 import { matchesGlob, toPosix } from "@mark1russell7/files";
 import type { GlobInput } from "../../types.js";
 import { realPathIsInside, type ResolvedRoot } from "../../root.js";
+import { throwIfStopped } from "../../stop.js";
 import { entriesUnder } from "./entries.js";
+import { GLOB } from "./glob.js";
 
 /** A name of a pattern that is not only text: a wildcard, a set, braces, a group or an escape. */
 const WILDCARD = /[*?[{\\]|[!+@]\(/;
@@ -59,9 +61,9 @@ async function leadsInside(root: ResolvedRoot, path: string): Promise<boolean> {
 
 /**
  * This function gives the matches of a pattern under `cwd`, relative to `cwd`, in sorted order. The
- * caller did the check of `cwd`.
+ * caller did the check of `cwd`. The search stops between two entries at the abort of the signal.
  */
-export async function searchInRoot(input: GlobInput, cwd: string, root: ResolvedRoot): Promise<string[]> {
+export async function searchInRoot(input: GlobInput, cwd: string, root: ResolvedRoot, signal?: AbortSignal): Promise<string[]> {
   const parts = partsOf(process.platform === "win32" ? toPosix(input.pattern) : input.pattern);
   if (parts === undefined) return [];
   const dot = input.dot === true;
@@ -102,6 +104,7 @@ export async function searchInRoot(input: GlobInput, cwd: string, root: Resolved
   };
   if (rest === "**" && (folder.length > 0 || !dot)) found.push(folder.join("/") || ".");
   for await (const { relative, entry } of entriesUnder(start, { enter, skipUnreadable: true })) {
+    throwIfStopped(signal, GLOB);
     const isMatch = matches(relative, rest) || (alsoFolder !== undefined && !entry.isFile() && matches(relative, alsoFolder));
     if (isMatch) await add(under(relative), entry);
   }

@@ -8,6 +8,8 @@
  * - `error`: the call gives an error of the file system.
  * - `refused`: the call gives `FORBIDDEN` with the reason `outside-root`, and it changes nothing.
  *
+ * A second table has the hold of each procedure (`HOLDS`).
+ *
  * After each cell, the folder outside the root is the same as before, and the root is still there.
  */
 
@@ -19,7 +21,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { pathToKey } from "@procedures/client";
 import { HANDLER_NAMES, rootedHandlers, type FsHandlers } from "./handlers.js";
 import { fsModule } from "./module.js";
-import { isOutsideRoot } from "./root.js";
+import { holdRoot, isOutsideRoot, type RootHoldMode } from "./root.js";
 
 const WINDOWS = process.platform === "win32";
 
@@ -107,6 +109,28 @@ const ROWS: Record<string, Row> = {
   "fs.temp .tmp":       { start: (path) => tempThrough(path),                                answers: "error ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok" },
 };
 
+/**
+ * The hold that each procedure takes for its check and its operation. A call that can move or copy a
+ * link is alone in its root. Each other call shares the root.
+ */
+const HOLDS: Record<string, RootHoldMode> = {
+  "fs.read": "shared",
+  "fs.read.json": "shared",
+  "fs.hash": "shared",
+  "fs.stat": "shared",
+  "fs.exists": "shared",
+  "fs.readdir": "shared",
+  "fs.watch": "shared",
+  "fs.glob": "shared",
+  "fs.write": "shared",
+  "fs.write.json": "shared",
+  "fs.mkdir": "shared",
+  "fs.rm": "shared",
+  "fs.temp": "shared",
+  "fs.copy": "exclusive",
+  "fs.move": "exclusive",
+};
+
 /** This function makes a temporary folder when `.tmp` of the root is a link to the path. */
 async function tempThrough(path: string): Promise<unknown> {
   if (path !== KINDS.missing()) linkFolder(resolve(root, path), join(root, ".tmp"));
@@ -187,5 +211,49 @@ describe("the table of the root", () => {
     expect(lstatSync(root).isDirectory()).toBe(true);
     // A refused call changes nothing in the root. The link .tmp of the row fs.temp comes from the test.
     if (answer === "refused") expect(treeOf(root).filter((entry) => !entry.includes(".tmp"))).toEqual(before.root);
+  });
+});
+
+describe("the hold of each procedure", () => {
+  it("is in the table for each procedure of the module", () => {
+    expect(Object.keys(HOLDS).sort()).toEqual(Object.keys(HANDLER_NAMES).sort());
+  });
+
+  /** This function starts each procedure while another call has a hold of the root, and gives the procedures that must wait. */
+  async function waitingFor(mode: RootHoldMode): Promise<string[]> {
+    let end!: () => void;
+    const open = new Promise<void>((resolve) => (end = resolve));
+    let started!: () => void;
+    const start = new Promise<void>((resolve) => (started = resolve));
+    const work = holdRoot(root, mode, async () => {
+      started();
+      await open;
+    });
+    await start;
+    // A call that must wait gives TIMEOUT at once
+    handlers = rootedHandlers(root, { waitMs: 0 });
+    const waiting = new Set<string>();
+    for (const [name, row] of Object.entries(ROWS)) {
+      const code = await row.start("sub").then(
+        () => undefined,
+        (error: { code?: string }) => error.code,
+      );
+      if (code === "TIMEOUT") waiting.add(name.split(" ")[0]!);
+    }
+    end();
+    await work;
+    return [...waiting].sort();
+  }
+
+  it("makes each procedure wait for an exclusive hold", async () => {
+    expect(await waitingFor("exclusive")).toEqual(Object.keys(HOLDS).sort());
+  });
+
+  it("makes only an exclusive procedure wait for a shared hold", async () => {
+    expect(await waitingFor("shared")).toEqual(
+      Object.keys(HOLDS)
+        .filter((key) => HOLDS[key] === "exclusive")
+        .sort(),
+    );
   });
 });

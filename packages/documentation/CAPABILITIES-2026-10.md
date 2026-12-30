@@ -217,7 +217,7 @@ The declaration is `FsRootRules` of the core: `cwd`, `paths`, `names`, `required
 
 ### The hold of the roots
 
-The check of a path and the operation read the links of the path at two times. A hold of the roots (`holdRoots()` of `@procedures/fs/root`) keeps these links the same between the two reads, for the calls of the process:
+The check of a path and the operation read the links of the path at two times. A hold of the root (`holdRoot()` of `@procedures/fs/root`) keeps these links the same between the two reads, for the calls of the process:
 
 | Calls | Hold |
 | --- | --- |
@@ -230,9 +230,14 @@ The check of a path and the operation read the links of the path at two times. A
 
 - Shared holds start together. An exclusive hold starts alone. The calls get the hold in the order that they came.
 - A call holds from the check of its paths to the end of its operation. A walk (`fs.glob`, `fs.copy`, `fs.rm`) holds for the time of the walk.
+- `fs.read`, `fs.read.json` and `fs.hash` hold only until the file is open, because an open file stays the same file.
 - A nested call starts in the hold of its caller. A program procedure starts in the hold of its confined caller.
 - A stream holds until its handler gives the stream. `fs.watch` opens its watcher in the hold.
-- One hold covers all roots of the process. While a confined procedure that writes files works, for example `git.clone`, the other calls wait.
+- One hold covers one tree: the root, the folders in it, and the symlinks that its path goes through. Calls of two different folders do not wait for each other.
+- While a confined procedure that writes files works, for example `git.clone`, the other calls of the same tree wait.
+- Each wait has a limit: 60,000 milliseconds, or the option `waitMs` of `confineToRoot()`. At the limit, the call gives the code `TIMEOUT`.
+- An abort of the call ends its wait. The call gives the code `ABORTED`.
+- All loaded copies of `@procedures/fs` in the process share one lock.
 
 ### The default for a procedure without rules
 

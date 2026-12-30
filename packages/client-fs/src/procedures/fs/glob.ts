@@ -10,10 +10,15 @@
  * `node:fs` glob has no such options (deep dive DATA-7).
  */
 
+import type { ProcedurePath } from "@procedures/client";
 import { glob as nodeGlob } from "node:fs/promises";
 import { posix, relative as relativePath, resolve } from "node:path";
 import { findEntriesAsync, matchesGlob, toPosix } from "@mark1russell7/files";
 import type { GlobInput, GlobOutput } from "../../types.js";
+import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+
+/** The path of the procedure, for its errors. */
+export const GLOB: ProcedurePath = ["fs", "glob"];
 
 /** This function tells if an ignore pattern matches `path`, with the rules of `node:fs` glob. */
 function ignored(path: string, ignore: readonly string[]): boolean {
@@ -42,10 +47,8 @@ async function walkWithDots(root: string, pattern: string, ignore: readonly stri
   });
 }
 
-/**
- * Find files matching glob pattern
- */
-export async function glob(input: GlobInput): Promise<GlobOutput> {
+/** This function gives the matches of a pattern with no root. It stops between two matches at the abort of the signal. */
+async function findMatches(input: GlobInput, signal?: AbortSignal): Promise<GlobOutput> {
   const { pattern, absolute, dot } = input;
   const ignore = input.ignore ?? [];
   const root = resolve(input.cwd ?? process.cwd());
@@ -56,6 +59,7 @@ export async function glob(input: GlobInput): Promise<GlobOutput> {
   } else {
     relative = [];
     for await (const match of nodeGlob(pattern, { cwd: root, exclude: [...ignore] })) {
+      throwIfStopped(signal, GLOB);
       const path = toPosix(match);
       // The exclude list of node:fs prunes folders. This check also covers the Node versions
       // that ignore it.
@@ -66,4 +70,11 @@ export async function glob(input: GlobInput): Promise<GlobOutput> {
   relative.sort();
   const matches = absolute ? relative.map((path) => resolve(root, path)) : relative;
   return { pattern, matches };
+}
+
+/**
+ * Find files matching glob pattern
+ */
+export function glob(input: GlobInput, ctx?: StopContext): Promise<GlobOutput> {
+  return endAtStop(ctx?.signal, GLOB, () => findMatches(input, ctx?.signal));
 }

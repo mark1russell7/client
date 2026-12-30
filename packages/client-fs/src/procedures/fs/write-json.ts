@@ -7,15 +7,21 @@
 
 import { writeFileAtomic } from "@mark1russell7/files/atomic";
 import type { FsWriteJsonInput, FsWriteJsonOutput } from "../../types.js";
+import { endAtStop, type StopContext } from "../../stop.js";
 
-/**
- * Write a value as a JSON file, with a rename at the end
- */
-export async function fsWriteJson(input: FsWriteJsonInput): Promise<FsWriteJsonOutput> {
+/** This function writes a value as a JSON file. The atomic write has no stop: the file is the old file or the new file. */
+export async function writeJsonFile(input: FsWriteJsonInput): Promise<FsWriteJsonOutput> {
   const text = JSON.stringify(input.value ?? null, null, input.indent ?? 2);
   if (text === undefined) throw new Error("fs.write.json: the value has no JSON form");
   const content = `${text}\n`;
   // writeFileAtomic flushes the file, tries the rename again on Windows and removes the temporary file after a failure
   await writeFileAtomic(input.path, content, { encoding: "utf8" });
   return { path: input.path, bytesWritten: Buffer.byteLength(content, "utf8") };
+}
+
+/**
+ * Write a value as a JSON file, with a rename at the end
+ */
+export function fsWriteJson(input: FsWriteJsonInput, ctx?: StopContext): Promise<FsWriteJsonOutput> {
+  return endAtStop(ctx?.signal, ["fs", "write", "json"], () => writeJsonFile(input));
 }

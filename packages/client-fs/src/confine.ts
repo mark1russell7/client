@@ -40,8 +40,8 @@ import {
   type ProcedureRegistry,
 } from "@procedures/client";
 import { followNames } from "./link-target.js";
-import { inRoot, isSamePath, outsideRoot, realPathOf, resolveRoot, type ResolvedRoot } from "./root.js";
-import { holdRoots, type RootHoldMode } from "./root-hold.js";
+import { holdRoot, inRoot, isSamePath, outsideRoot, realPathOf, resolveRoot, type ResolvedRoot } from "./root.js";
+import type { RootHoldMode } from "./root-hold.js";
 
 /** What a root does to a procedure. */
 export type RootKind = "fs" | "confined" | "program" | "refused" | "unchanged";
@@ -231,8 +231,9 @@ function withRoot(ctx: ProcedureContext | undefined, root: ResolvedRoot): Proced
  * This function applies the decision of each procedure of the registry, except `fs.*`, to a root
  * that exists. It replaces the handler of each confined, program and refused procedure, and it
  * adds no procedure. `confineToRoot()` of the module starts it after the `fs.*` procedures.
+ * `waitMs` is the longest wait of a call for the hold of the root.
  */
-export function confineOtherProcedures(registry: ProcedureRegistry, folder: string): Omit<ConfinedRegistry, "root" | "fs"> {
+export function confineOtherProcedures(registry: ProcedureRegistry, folder: string, waitMs?: number): Omit<ConfinedRegistry, "root" | "fs"> {
   const result: Omit<ConfinedRegistry, "root" | "fs"> = { confined: [], programs: [], refused: [], unchanged: [] };
   // All decisions first: a rule that is not correct throws before the registry changes
   const decisions = registry
@@ -276,10 +277,12 @@ export function confineOtherProcedures(registry: ProcedureRegistry, folder: stri
     } else {
       // The check of the paths and the work of the procedure start in one hold of the roots
       const hold = rootHoldOf(procedure);
-      handler = (async (input: unknown, ctx: ProcedureContext) =>
-        holdRoots(hold, async () => {
-          const resolved = await root();
-          return original(await confinedInput(input, rules, resolved, procedure.path), withRoot(ctx, resolved));
+      handler = (async (input: unknown, ctx: ProcedureContext | undefined) =>
+        holdRoot(folder, hold, async (resolved) => original(await confinedInput(input, rules, resolved, procedure.path), withRoot(ctx, resolved)), {
+          // The signal ends the wait. The handler gets the same signal for its work.
+          signal: ctx?.signal,
+          waitMs,
+          procedure: procedure.path,
         })) as Handler;
       result.confined.push(key);
     }
