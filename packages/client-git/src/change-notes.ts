@@ -5,6 +5,7 @@
  * and nobody sees it. These functions give the wait from git, with no registry and no clock of their own.
  *
  * - A release deletes the notes that it takes. Thus a note in the tree of the branch waits for a release.
+ * - In the prerelease mode, a release keeps its notes and names them in `pre.json`. The reader leaves those notes out.
  * - The time of a note is the time when it came to the branch: the commit of the first-parent history that added it.
  *   A merge gives the time of the merge, and not the time of the commit on the merged branch.
  * - An empty note names no package. It asks for no release, so `oldestChangeNote` does not count it.
@@ -74,6 +75,15 @@ export function oldestChangeNote(notes: readonly ChangeNote[], now: number): Wai
   return oldest === undefined ? undefined : { ...oldest, ageMs: Math.max(0, now - Date.parse(oldest.addedAt)) };
 }
 
+/** The state of the prerelease mode of Changesets. */
+const PRERELEASE_FILE = `${CHANGE_NOTE_FOLDER}/pre.json`;
+
+/** This function gives the paths of the notes that a prerelease took, from the text of `pre.json`. */
+function usedNotes(text: string): Set<string> {
+  const { changesets } = JSON.parse(text) as { readonly changesets?: readonly string[] };
+  return new Set((changesets ?? []).map((name) => `${CHANGE_NOTE_FOLDER}/${name}.md`));
+}
+
 /** This function reads the output of the log in `readChangeNotes`: the last time that each path was added, in seconds. */
 function parseAddedTimes(output: string): Map<string, number> {
   const times = new Map<string, number>();
@@ -93,7 +103,9 @@ export async function readChangeNotes(ref: string, options: { readonly cwd?: str
   const run = { cwd: options.cwd, signal: ctx.signal };
   const commit = (await git(["rev-parse", "--verify", "--end-of-options", `${gitArg("ref", ref)}^{commit}`], run)).trim();
   const listed = await git(["ls-tree", "-z", "--name-only", "--full-tree", commit, `${CHANGE_NOTE_FOLDER}/`], run);
-  const paths = listed.split("\0").filter(isChangeNote);
+  const files = listed.split("\0");
+  const used = files.includes(PRERELEASE_FILE) ? usedNotes(await git(["cat-file", "blob", `${commit}:${PRERELEASE_FILE}`], run)) : new Set<string>();
+  const paths = files.filter((path) => isChangeNote(path) && !used.has(path));
   if (paths.length === 0) return [];
   if ((await git(["rev-parse", "--is-shallow-repository"], run)).trim() === "true") {
     throw new Error("The clone is shallow, so its history does not have the time of each change note. Start git fetch --unshallow first");
@@ -109,7 +121,7 @@ export async function readChangeNotes(ref: string, options: { readonly cwd?: str
     try {
       return { path, addedAt: new Date(time * 1000).toISOString(), packages: changeNotePackages(text) };
     } catch (error) {
-      throw new Error(`No read of ${path}`, { cause: error });
+      throw new Error(`No read of ${path}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
     }
   });
 }

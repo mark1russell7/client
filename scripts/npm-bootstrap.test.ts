@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { failureText, wantsSecondFactor, wasInterrupted } from "./lib/npm-call.ts";
-import { lockPlan, lockTextWith, readLocks } from "./lib/npm-locks.ts";
+import { LOCK_FILE, lockPlan, lockTextWith, readLocks } from "./lib/npm-locks.ts";
 import { waitingLine } from "./lib/first-publish.ts";
 import { readTrust } from "./lib/npm-trust.ts";
 import { readHeldPackages, releasedPackages } from "./lib/held-packages.ts";
@@ -184,16 +184,42 @@ else process.exitCode = answer.code ?? 0;
     assert.equal(readFileSync(file, "utf8"), before);
   });
 
-  it("--lock names a held package that is on npm, and no package that waits for its first publish", async () => {
+  it("--lock names each held package that npm has, and only those", async () => {
     const held = readHeldPackages();
-    const names = (reason: string): string[] => Object.keys(held).filter((name) => held[name]?.reason === reason);
-    const { stdout } = await start([], "--lock", "--dry-run", "--lock-record", lockRecord("held", {}));
+    const waiting = Object.keys(held).filter((name) => held[name]?.reason === "first-publish");
+    const [arrived] = waiting;
+    const file = lockRecord("held", {});
+    const answers: [string, Answer][] = [...waiting.filter((name) => name !== arrived).map((name): [string, Answer] => [`view ${name}@`, { stderr: "npm error code E404", code: 1 }])];
+    const { code, stdout } = await start(answers, "--lock", "--dry-run", "--lock-record", file);
+    assert.equal(code, 0);
     const open = [...stdout.matchAll(/^no lock {2}(\S+)$/gm)].map(([, name]) => name);
-    assert.deepEqual([...open].sort(), [...releasedPackages().map(({ name }) => name), ...names("needs-held")].sort());
-    for (const name of names("needs-held")) {
-      const one = await start([], "--lock", "--dry-run", "--lock-record", lockRecord("held", {}), "--only", name);
-      assert.match(one.stdout, new RegExp(`^no lock  ${name}$`, "m"));
-    }
+    const others = Object.keys(held).filter((name) => !waiting.includes(name));
+    assert.deepEqual([...open].sort(), [...releasedPackages().map(({ name }) => name), ...others, ...(arrived === undefined ? [] : [arrived])].sort());
+    assert.equal(stdout.match(/^wait {2}\S+: npm does not have it yet$/gm)?.length ?? 0, Math.max(0, waiting.length - 1));
+    for (const name of others) assert.match((await start([], "--lock", "--dry-run", "--lock-record", file, "--only", name)).stdout, new RegExp(`^no lock  ${name}$`, "m"));
+  });
+
+  it("--lock stops when npm does not tell if a held package is there", async (test) => {
+    const [name] = Object.entries(readHeldPackages()).find(([, { reason }]) => reason === "first-publish") ?? [];
+    if (name === undefined) return test.skip("no package waits for its first publish");
+    const { code, stdout, stderr } = await start([["view ", { stderr: "npm error code ETIMEDOUT", code: 1 }]], "--lock", "--dry-run", "--lock-record", lockRecord("down", {}), "--only", name);
+    assert.equal(code, 1);
+    assert.match(stderr, /npm gave no answer for /);
+    assert.doesNotMatch(stdout, /Confirmations left/);
+  });
+
+  it("a staged publish sends nothing while the staged versions are not known", async () => {
+    const { code, stderr, commands } = await start([["stage list", { stderr: EOTP, code: 1 }]], "--only", first);
+    assert.deepEqual([code, commands], [1, ["stage list --json"]]);
+    assert.match(stderr, /^no read {2}the staged versions: npm wants the second factor/m);
+  });
+
+  it("the record in git has the form that the script reads", () => {
+    const file = join(root, LOCK_FILE);
+    const locks = readLocks(file);
+    for (const [name, day] of Object.entries(locks)) assert.match(day, /^\d{4}-\d{2}-\d{2}$/, name);
+    const { about } = JSON.parse(readFileSync(file, "utf8")) as { about: string };
+    assert.equal((JSON.parse(lockTextWith(locks, first, "2026-12-30")) as { about: string }).about, about);
   });
 
   it("--lock writes each lock into the record, and a second start asks for no confirmation", async () => {

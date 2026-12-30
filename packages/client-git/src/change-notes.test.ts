@@ -125,10 +125,19 @@ describe("git.changeNotes", () => {
     expect((await readChangeNotes("HEAD", { cwd: join(repos.repo, ".changeset") })).map(({ path }) => path)).toEqual([".changeset/a.md"]);
   });
 
+  it("leaves out a note that a prerelease took already", async () => {
+    write("used.md", '---\n"a": patch\n---\n');
+    write("pre.json", JSON.stringify({ mode: "pre", tag: "next", initialVersions: {}, changesets: ["used"] }));
+    commitAt("2026-06-01T12:00:00Z");
+    write("next.md", '---\n"b": patch\n---\n');
+    commitAt("2026-06-10T11:00:00Z");
+    expect((await readChangeNotes("HEAD", { cwd: repos.repo })).map(({ path }) => path)).toEqual([".changeset/next.md"]);
+  });
+
   it("names a note that it cannot read", async () => {
     write("bad.md", "No front matter\n");
     commitAt("2026-06-01T12:00:00Z");
-    await expect(readChangeNotes("HEAD", { cwd: repos.repo })).rejects.toThrow("No read of .changeset/bad.md");
+    await expect(readChangeNotes("HEAD", { cwd: repos.repo })).rejects.toThrow("No read of .changeset/bad.md: The change note has no front matter");
   });
 
   it("starts each git command in the trace of its caller, and a refused read is an error in that trace", async () => {

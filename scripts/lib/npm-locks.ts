@@ -19,7 +19,7 @@ export const LOCK_FILE = ".changeset/npm-locks.json";
 export type Locks = Readonly<Record<string, string>>;
 
 const ABOUT =
-  "The packages that require the second factor for each publish and refuse tokens, with the day of the lock. scripts/npm-bootstrap.ts --lock writes this file, because npm has no command that reads the setting. A package with no line has no known lock.";
+  "The packages that require the second factor for each publish and refuse tokens, with the day of the lock. scripts/npm-bootstrap.ts --lock writes this file, because npm has no command that reads the setting. A package with no line has no known lock. Its form is \"<name>\": \"YYYY-MM-DD\" in locked.";
 
 /** This function reads the record. An absent file has no lock. */
 export function readLocks(file: string): Locks {

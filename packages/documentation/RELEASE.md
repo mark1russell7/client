@@ -136,7 +136,7 @@ The script starts `npm trust github <package> --file release.yml --repo mark1rus
   node scripts/npm-bootstrap.ts --lock
   ```
 
-  npm has no command that reads this setting. Thus the script writes the day of each lock into `.changeset/npm-locks.json`, and it skips the packages of that file. Commit the file after the sitting. If you locked a package on npmjs.com, add its line by hand before the first `--lock`. The step also names a held package with the reason `needs-held`, because its old versions are on npm.
+  npm has no command that reads this setting. Thus the script writes the day of each lock into `.changeset/npm-locks.json`, and it skips the packages of that file. Commit the file after the sitting. If you locked a package on npmjs.com, add its line to `locked` by hand before the first `--lock`: `"<name>": "YYYY-MM-DD"`. The step also names each held package that npm has. For a package with the reason `first-publish`, it asks npm first.
 
   npm asks for one confirmation for each package. The option to skip the second factor for 5 minutes is documented only for [`npm trust`](https://docs.npmjs.com/cli/v11/commands/npm-trust), in "Bulk Usage". [`npm access set`](https://docs.npmjs.com/cli/v12/commands/npm-access) takes one package.
 

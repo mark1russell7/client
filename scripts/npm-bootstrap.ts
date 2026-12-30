@@ -51,7 +51,7 @@ import { join, resolve } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
 import { archiveVerdict, readArchive } from "./lib/archive.ts";
 import { ORDER_FILE, readPublishOrder, sittingProblems } from "./lib/first-publish.ts";
-import { groupPackages, lockablePackages, readHeldPackages, releasedPackages } from "./lib/held-packages.ts";
+import { groupPackages, lockablePackages, readHeldPackages, releasedPackages, type HeldPackage } from "./lib/held-packages.ts";
 import { failureText, INTERRUPTED, wantsSecondFactor, wasInterrupted, type CommandEnd } from "./lib/npm-call.ts";
 import { LOCK_FILE, lockPlan, lockTextWith, readLocks } from "./lib/npm-locks.ts";
 import { readTrust, REPO, WORKFLOW } from "./lib/npm-trust.ts";
@@ -106,9 +106,7 @@ if (group !== undefined && only !== undefined) {
 }
 /** The part of the packages, for the next command that the script prints. */
 const part = group !== undefined ? `--group ${group} ` : only !== undefined ? `--only ${only.join(",")} ` : "";
-/** This function gives the packages that `--only` can name: also a held package with old versions on npm, for `--lock`. */
-const named = (): PublicPackage[] => (lock ? [...publicPackages(), ...lockablePackages().filter(({ manifest }) => manifest.private === true)] : publicPackages());
-const packages = group !== undefined ? packagesOf(group) : only !== undefined ? named().filter((p) => only.includes(p.name)) : lock ? lockablePackages() : releasedPackages();
+const packages = group !== undefined ? packagesOf(group) : only !== undefined ? (lock ? lockablePackages() : publicPackages()).filter((p) => only.includes(p.name)) : lock ? lockablePackages() : releasedPackages();
 if (packages.length === 0) {
   console.error(group === undefined ? "No package to work on. Examine --only." : `The group ${group} has no package to work on.`);
   process.exit(1);
@@ -279,9 +277,14 @@ if (lock) {
   const file = record === undefined ? join(root, LOCK_FILE) : resolve(record);
   const shown = record ?? LOCK_FILE;
   const locks = readLocks(file);
-  const { open, locked, absent } = lockPlan(packages.map(({ name }) => name), locks, readHeldPackages());
+  // A package stays on the list of the first publishes until the release step, so npm tells if it is there already
+  const held: Record<string, HeldPackage> = { ...readHeldPackages() };
+  for (const { name } of packages) {
+    if (!Object.hasOwn(locks, name) && held[name]?.reason === "first-publish" && (await npmHas(name, ">0.0.0"))) delete held[name];
+  }
+  const { open, locked, absent } = lockPlan(packages.map(({ name }) => name), locks, held);
   for (const name of locked) console.log(`skip  ${name}: locked on ${locks[name]}`);
-  for (const name of absent) console.log(`wait  ${name}: it waits for its first publish`);
+  for (const name of absent) console.log(`wait  ${name}: npm does not have it yet`);
   for (const name of open) console.log(`no lock  ${name}`);
   console.log(`\n${open.length} of ${packages.length} packages have no lock in ${shown}. Confirmations left: ${open.length}. npm asks for one for each package, and its window of 5 minutes is only for \`npm trust\`.`);
   // npm tells no lock, so the script must not show its record as the state of npm
@@ -421,7 +424,14 @@ const waiting: string[] = [];
 const failed: string[] = [];
 let limited = 0;
 const stagedNow = dryRun ? [] : stagedVersions();
-if (typeof stagedNow === "string") console.log(`no read  the staged versions: ${stagedNow}`);
+if (typeof stagedNow === "string") {
+  // A second staged publish of a version fails, so the script sends nothing while it does not know the staged versions
+  if (!publishDirect) {
+    console.error(`no read  the staged versions: ${stagedNow}`);
+    process.exit(1);
+  }
+  console.log("no read  the staged versions: the script goes on, and npm refuses a version that waits for an approval.");
+}
 const alreadyStaged = new Set((typeof stagedNow === "string" ? [] : stagedNow).map((s) => `${s.packageName}@${s.version}`));
 try {
   for (const pkg of packages) {

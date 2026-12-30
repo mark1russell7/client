@@ -991,7 +991,7 @@ if (changed) {
 |---|---|---|---|
 | `git.changeNotes` | `ref` (default `HEAD`) | `notes`: `path`, `addedAt`, `packages`. `oldest`: the same fields and `ageMs` | reads |
 
-- A release deletes the notes that it takes. Thus each Markdown file in `.changeset` waits for a release.
+- A release deletes the notes that it takes. Thus each Markdown file in `.changeset` waits for a release. In the prerelease mode, the notes in `pre.json` are out already, so the call leaves them out.
 - `addedAt` is the time when the note came to the branch. For a merge, it is the time of the merge.
 - `oldest` is the note with a package that waits the longest. An empty note asks for no release, so `oldest` does not count it.
 - The call fetches nothing. It fails for a shallow clone, because that history does not have the time of each note. It also fails for a note that it cannot read.
