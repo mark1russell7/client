@@ -13,7 +13,7 @@
 #
 # The base is the Node image of the procedures subject that the harness ships, by the same digest.
 # Thus a difference between the two subjects is a difference of the release, not of Node.
-FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 ENV CI=true
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -28,7 +28,7 @@ RUN rm -rf packages/client/dist packages/client/*.tsbuildinfo \
   && pnpm --filter @procedures/client build \
   && pnpm --filter @procedures/client deploy --prod /opt/subject
 
-FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 WORKDIR /opt/subject
 COPY --from=build /opt/subject ./
 COPY harness/procedures-subject/lines.ts harness/procedures-subject/client-ws.ts harness/procedures-subject/server-ws.ts ./
