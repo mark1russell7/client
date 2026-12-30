@@ -134,7 +134,7 @@ export interface SqliteFileOptions {
  */
 export function sqliteFileAdapter({ path, catalog, write = false, foreign = "refuse", capabilities, busyTimeoutMs = FILE_BUSY_MS, now = Date.now }: SqliteFileOptions): StoreAdapter {
   const tables = sqliteAdapter({ catalog, path, foreign, now, open: { readOnly: !write, wal: false, busyTimeoutMs } });
-  const files = lateFiles({ path, write, now });
+  const files = lateFiles({ path, write, now, busyTimeoutMs });
   return {
     ...tables,
     capabilities: { ...SQLITE_FILE_CAPABILITIES, ...capabilities },
@@ -218,5 +218,5 @@ export async function entryEnds({ path, container, names, busyTimeoutMs = FILE_B
     } finally {
       db.close();
     }
-  });
+  }, { alone: true });
 }

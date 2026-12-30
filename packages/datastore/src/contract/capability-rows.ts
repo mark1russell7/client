@@ -20,7 +20,7 @@ const ROW_SHAPES: Readonly<Partial<Record<CapabilityId, Shape>>> = { "event-rows
 const WRITE_GROUPS: ReadonlySet<CapabilityGroup> = new Set(["write", "transaction", "define"]);
 
 /** The lines that only write, in the groups that also read. */
-const WRITE_LINES: ReadonlySet<CapabilityId> = new Set(["key-swap", "key-count", "document-swap", "document-guard", "file-swap", "file-grace", "native-write"]);
+const WRITE_LINES: ReadonlySet<CapabilityId> = new Set(["key-swap", "key-count", "document-swap", "document-guard", "file-swap", "file-grace", "graph-swap", "graph-ends", "native-write"]);
 
 /** This function makes a line of a host. The evidence of a host is its own use of the store, so the default is `product`. */
 export const capabilityLine = (level: CapabilityLevel, how: string, evidence: CapabilityLine["evidence"] = "product"): CapabilityLine => ({ level, how, evidence });

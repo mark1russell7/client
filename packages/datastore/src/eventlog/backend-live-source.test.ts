@@ -177,6 +177,22 @@ describe("a source that awaits its log", () => {
     expect(await sourceOf(backend, rows).changesSince(0)).toEqual({ ok: false, reason: "too-old" });
   });
 
+  it("reads each page of the changes, and counts the events of all pages for the limit", async () => {
+    const backend = await openMemoryBroker();
+    const rows: Rows = new Map();
+    for (const id of ["a1", "a2", "a3", "a4", "a5"]) await write(backend, rows, id, { status: "open" });
+    let reads = 0;
+    const read = (request: Parameters<EventBackend["read"]>[0]): ReturnType<EventBackend["read"]> => {
+      reads += 1;
+      return backend.log.read({ ...request, limit: 2 });
+    };
+    const paged = { doorbell: backend.doorbell, log: { id: backend.log.id, read, head: backend.log.head } as EventBackend };
+    const found = await sourceOf(paged, rows).changesSince(0);
+    expect(found.ok ? found.changes.rows.map(({ id, version }) => [id, version]) : found.reason).toEqual([["a1", 1], ["a2", 2], ["a3", 3], ["a4", 4], ["a5", 5]]);
+    expect(reads).toBe(3);
+    expect(await sourceOf(paged, rows, { maxEvents: 3 }).changesSince(0)).toEqual({ ok: false, reason: "too-old" });
+  });
+
   it("ends the session when the log is away, and the next session continues from the position", async () => {
     const rows: Rows = new Map();
     const backend = await openMemoryBroker();

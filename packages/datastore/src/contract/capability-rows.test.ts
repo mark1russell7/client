@@ -37,10 +37,13 @@ describe("the lines of a host", () => {
   it("gives a list with no write for a store that a host only reads", () => {
     const closed = readOnlyList(list, "The host only reads.");
     const changed = CAPABILITY_IDS.filter((id) => closed[id] !== list[id]);
-    const writes = CAPABILITY_IDS.filter((id) => ["write", "transaction", "define"].includes(CAPABILITIES[id].group) || /-(swap|count|grace|guard)$|^native-write$/.test(id));
+    const writes = CAPABILITY_IDS.filter((id) => ["write", "transaction", "define"].includes(CAPABILITIES[id].group) || /-(swap|count|grace|guard|ends)$|^native-write$/.test(id));
     expect(changed).toEqual(writes.filter((id) => list[id].level !== "none"));
     expect(changed.length).toBeGreaterThan(5);
     for (const id of changed) expect(closed[id]).toEqual({ level: "none", how: "The host only reads.", evidence: "product" });
+    // Each shape has its write lines. The list of the test has no graph, so a list with each level checks them all.
+    const all = Object.fromEntries(CAPABILITY_IDS.map((id) => [id, capabilityLine("store", "The store does it.")])) as typeof list;
+    expect(CAPABILITY_IDS.filter((id) => readOnlyList(all, "")[id].level === "none")).toEqual(writes);
     // A line with no level stays as it is, so its words tell the cause in the store.
     expect(readOnlyList(closed, "A second host.")).toEqual(closed);
   });

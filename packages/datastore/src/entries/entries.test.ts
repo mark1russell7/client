@@ -1,6 +1,7 @@
 /** The tests of the save and the delete of entries: each check before the first write, and the words of a stop in the middle. */
 
 import { seedOf } from "@mark1russell7/rigor-generators";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Catalog, ContainerRecord, FieldRecord, SchemaChange } from "../catalog/index.js";
@@ -8,6 +9,7 @@ import { schemaAlgebra } from "../catalog/index.js";
 import { DatastoreRefusal, openDatastore, type Datastore } from "../contract/index.js";
 import { StoreUnavailable } from "../faults/index.js";
 import { memoryAdapter } from "../memory/index.js";
+import { DATASTORE_ATTRIBUTES, DATASTORE_OPERATION_DURATION } from "../telemetry.js";
 import { deleteEntries, ENTRY_WORDS, EntryRefusal, entrySource, isEntryShape, saveEntries, type EntryShape, type EntryStore, type EntryWork, type SaveWork } from "./index.js";
 
 const text = { type: "string" } as const;
@@ -39,7 +41,7 @@ function failsAt(store: EntryStore, id: string, error: unknown): EntryStore {
     set: async (name: string, ...rest: never[]) => (name === id ? Promise.reject(error) : (source.set as (...values: unknown[]) => Promise<unknown>)(name, ...rest)),
     delete: async (name: string, ...rest: never[]) => (name === id ? Promise.reject(error) : (source.delete as (...values: unknown[]) => Promise<unknown>)(name, ...rest)),
   });
-  return { documents: (one) => guarded(store.documents(one)), keySpace: (one) => guarded(store.keySpace(one)), bucket: (one) => store.bucket(one) } as EntryStore;
+  return { observed: store.observed, documents: (one) => guarded(store.documents(one)), keySpace: (one) => guarded(store.keySpace(one)), bucket: (one) => store.bucket(one) } as EntryStore;
 }
 const bound = <T extends object>(source: T): T => new Proxy(source, { get: (target, name) => { const value: unknown = Reflect.get(target, name, target); return typeof value === "function" ? value.bind(target) : value; }, ownKeys: (target) => Reflect.ownKeys(target) });
 
@@ -132,6 +134,36 @@ describe("saveEntries", () => {
     expect((await store.bucket(FILES.id).get("a"))?.info).toMatchObject({ type: "image/png", size: 2 });
     time += 61_000;
     expect(await store.bucket(FILES.id).get("a")).toBeUndefined();
+  });
+
+  it("keeps the metadata of a file in each save, and its type in a save with new bytes and no type", async () => {
+    const store = newStore();
+    const files = store.bucket(FILES.id);
+    await files.put("fern.png", Uint8Array.from([1]), { type: "image/png", metadata: { plant: "fern" } });
+    const save = async (entry: object): Promise<unknown> => saveEntries(work(store, FILES), [{ id: "fern.png", version: await versionOf(store, FILES, "fern.png"), ...entry }]);
+    await save({ seconds: 3_600 });
+    expect(await files.get("fern.png")).toMatchObject({ bytes: Uint8Array.from([1]), info: { type: "image/png", metadata: { plant: "fern" } } });
+    await save({ data: "AQI=" });
+    expect(await files.get("fern.png")).toMatchObject({ bytes: Uint8Array.from([1, 2]), info: { type: "image/png", metadata: { plant: "fern" } } });
+    await save({ data: "AQ==", type: "image/gif" });
+    expect(await files.get("fern.png")).toMatchObject({ info: { type: "image/gif", metadata: { plant: "fern" } } });
+  });
+
+  it("needs the right of a delete for a change of the time limit, because a limit ends the full entry", async () => {
+    const store = newStore();
+    await saveEntries(work(store), [{ id: "a", value: { Name: "Ada", Age: 36 } }]);
+    const version = await versionOf(store, PEOPLE, "a");
+    const partly = { canWrite: ({ id }: FieldRecord) => id === NAME.id };
+    const words = 'You have no right to write a field of "People", so you cannot change the time limit of its entries. Nothing changed.';
+    for (const seconds of [0.001, null]) {
+      await expect(saveEntries(work(store, PEOPLE, partly), [{ id: "a", version, seconds }])).rejects.toMatchObject({ ...refusal("NO_RIGHT", words), field: AGE });
+      await expect(saveEntries(work(store, PEOPLE, partly), [{ id: "a", version, value: { Name: "Ada", Age: 36 }, seconds }])).rejects.toMatchObject(refusal("NO_RIGHT", words));
+    }
+    // The refusal gives no field that the caller does not see.
+    await expect(saveEntries(work(store, PEOPLE, { part: without(AGE.id) }), [{ id: "a", version, seconds: 1 }])).rejects.toMatchObject({ ...refusal("NO_RIGHT", words), field: undefined });
+    expect(await versionOf(store, PEOPLE, "a")).toBe(version);
+    // A new entry of the caller can have a limit.
+    await expect(saveEntries(work(store, PEOPLE, partly), [{ id: "b", value: { Name: "Bea" }, seconds: 60 }])).resolves.toEqual(["b"]);
   });
 
   it("refuses a field that the caller cannot write, and permits a save that does not change it", async () => {
@@ -235,6 +267,14 @@ describe("deleteEntries", () => {
     expect([await deleteEntries(work(store, KEYS), [a!, b!]), await entriesOf(store, KEYS)]).toEqual([2, []]);
   });
 
+  it("refuses an id that is in the call two times, before the first delete", async () => {
+    const store = newStore();
+    await saveEntries(work(store, KEYS), [{ id: "a", value: 1 }]);
+    const version = await versionOf(store, KEYS, "a");
+    await expect(deleteEntries(work(store, KEYS), [{ id: "a", version }, { id: "a", version }])).rejects.toMatchObject(refusal("BAD_ENTRY", 'The call has the key "a" two times. Nothing changed.'));
+    expect(await versionOf(store, KEYS, "a")).toBe(version);
+  });
+
   it("needs the right to write each field, and gives no name of a field that the caller does not see", async () => {
     const store = await filled(PEOPLE);
     const entries = await entriesOf(store, PEOPLE);
@@ -246,5 +286,29 @@ describe("deleteEntries", () => {
     expect(hidden).toBeInstanceOf(EntryRefusal);
     expect((hidden as EntryRefusal).field).toBeUndefined();
     expect(await entriesOf(store, PEOPLE)).toHaveLength(2);
+  });
+});
+
+describe("the telemetry of a save and a delete", () => {
+  it("gives one operation to each call, also to a refusal before the first write, and no id or value", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      const store = newStore();
+      await saveEntries(work(store, KEYS), [{ id: "secret-a", value: "secret-1" }, { id: "secret-b", value: 2 }]);
+      await expect(saveEntries(work(store, KEYS), [{ id: "secret-a", value: "secret-3" }])).rejects.toMatchObject({ code: "CONFLICT" });
+      await deleteEntries(work(store, KEYS), [{ id: "secret-a", version: await versionOf(store, KEYS, "secret-a") }]);
+      await expect(deleteEntries(work(store, PEOPLE, { canWrite: () => false }), [{ id: "secret-a", version: "1" }])).rejects.toMatchObject({ code: "NO_RIGHT" });
+      await expect(saveEntries(work(failsAt(store, "secret-c", new Error("secret-4")), KEYS), [{ id: "secret-c", value: 1 }])).rejects.toThrow("secret-4");
+
+      const points = (await capture.metricPoints()).filter(({ name, attributes }) => name === DATASTORE_OPERATION_DURATION && /-entries$/.test(String(attributes[DATASTORE_ATTRIBUTES.operation])));
+      expect(points.map(({ attributes }) => [attributes[DATASTORE_ATTRIBUTES.operation], attributes[DATASTORE_ATTRIBUTES.outcome]].join(" ")).sort()).toEqual(["delete-entries ok", "delete-entries refused", "save-entries error", "save-entries ok", "save-entries refused"]);
+      const spans = (await capture.spans()).filter(({ name }) => /-entries$/.test(name));
+      expect(spans.map(({ name, attributes }) => [name, attributes[DATASTORE_ATTRIBUTES.batchSize]])).toEqual([["datastore.save-entries", 2], ["datastore.save-entries", undefined], ["datastore.delete-entries", 1], ["datastore.delete-entries", undefined], ["datastore.save-entries", undefined]]);
+      expect(JSON.stringify([points.map(({ attributes }) => attributes), spans.map(({ name, attributes, events }) => [name, attributes, events])])).not.toContain("secret");
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
   });
 });

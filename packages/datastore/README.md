@@ -1545,6 +1545,8 @@ await deleteEntries(work, [{ id: "ben", version }]);
 - Each entry has its check before the first write: its id, its version, its value and the right to write each changed field.
 - `EntryRefusal` has the code `CONFLICT`, `NO_RIGHT` or `BAD_ENTRY`, and words for a person. The words do not name a field that the person does not see.
 - A store has no transaction over documents, keys or files. A stop in the middle keeps the entries before it, and the words tell their count.
+- A change of the time limit of an entry needs the same right as a delete, because a time limit can end the full entry.
+- A save of a file keeps its metadata. With no `type`, it also keeps its type.
 - With no `value` and with `seconds`, a save changes only the time limit. With `ends`, a save of a document keeps an end of its own.
 
 ### A store that does not answer
@@ -1810,7 +1812,7 @@ The name of a span of a call to the store is the operation and the id of the tab
 
 | Metric | What it holds |
 | --- | --- |
-| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `search`, `explain`, `change`, `check`, `definitions`, `features`, `open`, `stored-catalog`, `native-read`, `native-write` and `path`. A `check` is a change with `dryRun`. |
+| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `search`, `explain`, `change`, `check`, `definitions`, `features`, `open`, `stored-catalog`, `native-read`, `native-write`, `save-entries`, `delete-entries` and `path`. A `check` is a change with `dryRun`. |
 | `db.client.operation.duration` | The duration of each call to the store. |
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 

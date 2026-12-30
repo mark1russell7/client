@@ -55,6 +55,8 @@ export interface FolderAdapterOptions {
   readonly chunkBytes?: number | undefined;
   /** The clock of the time limits, in milliseconds. The default is `Date.now`. A test gives its own clock. */
   readonly now?: Clock | undefined;
+  /** The time in milliseconds that a call waits for a second process with the same folder. The default is 5,000. */
+  readonly busyTimeoutMs?: number | undefined;
 }
 
 /** The file of the index, with the two files that SQLite puts next to it. */
@@ -95,10 +97,10 @@ function guardedBytes(root: ResolvedRoot): ByteStore {
  *
  * @throws DatastoreRefusal when a link at the place of the index leads out of the folder
  */
-export async function folderAdapter({ root: folder, chunkBytes, now = Date.now }: FolderAdapterOptions): Promise<StoreAdapter> {
+export async function folderAdapter({ root: folder, chunkBytes, now = Date.now, busyTimeoutMs = BUSY_MS }: FolderAdapterOptions): Promise<StoreAdapter> {
   const root = await resolveRoot(folder, "the folder adapter");
   const bytes = guardedBytes(root);
-  const db = await guarded(root, INDEX_FILES, async () => openDatabase(join(root.folder, INDEX_FILE), { busyTimeoutMs: BUSY_MS }));
+  const db = await guarded(root, INDEX_FILES, async () => openDatabase(join(root.folder, INDEX_FILE), { busyTimeoutMs }));
   const index = sqliteKeys(db, { now });
   /** This function gives the bytes of the files of a container. The byte store removes files only, so a drop removes the empty folders too. */
   const filesOf = (place: string): FileBytes => {

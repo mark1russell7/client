@@ -183,6 +183,21 @@ describe("the files of a store", () => {
     expect(existsSync(filesFolderOf(path))).toBe(false);
   });
 
+  it("waits for a lock on the index of the folder only for the time of the options", async () => {
+    await on(async ({ full }) => full.bucket("papers").put("a", bytes, { type }));
+    const other = openDatabase(join(filesFolderOf(path), "index.db"), { wal: false });
+    other.exec("BEGIN IMMEDIATE");
+    const start = performance.now();
+    try {
+      await expect(on(async ({ full }) => full.bucket("papers").put("b", bytes, { type }), { busyTimeoutMs: 20 })).rejects.toThrow("A different program holds a lock");
+      // With no option, the wait is 5,000 milliseconds.
+      expect(performance.now() - start).toBeLessThan(4_000);
+    } finally {
+      other.exec("ROLLBACK");
+      other.close();
+    }
+  });
+
   it("gives the error of a folder that does not open, and tries it again at the next call", async () => {
     await on(async ({ full }) => {
       const papers = full.bucket("papers");
@@ -218,5 +233,21 @@ describe("the end times of entries", () => {
     expect(await ends("ctr-cache00000", "key", ["long"], () => start + 60_000)).toEqual([]);
     expect(await entryEnds({ path, container: { id: "ctr-cache00000", shape: "key" }, names: [] })).toEqual(new Map());
     expect(await entryEnds({ path: join(folder, "none.db"), container: { id: "ctr-cache00000", shape: "key" }, names: ["a"] })).toEqual(new Map());
+  });
+
+  it("gives a log record with no path when the read of the end times fails", async () => {
+    writeFileSync(path, "a file that is not a database, with text for its first page".repeat(20));
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      await expect(entryEnds({ path, container: { id: "ctr-cache00000", shape: "key" }, names: ["secret"] })).rejects.toThrow();
+      const logs = (await capture.logRecords()).map(({ body, severityText, attributes }) => ({ body, severityText, attributes }));
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toMatchObject({ severityText: "ERROR", body: expect.stringContaining("The call ends of the store") });
+      expect(JSON.stringify(logs)).not.toMatch(new RegExp(`secret|${folder}`));
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
   });
 });

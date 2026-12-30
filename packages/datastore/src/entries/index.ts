@@ -8,9 +8,10 @@
  * - A store has no transaction over documents, keys or files. A stop in the middle keeps the entries before it, and the words tell their count.
  * - A document has the names of its fields as a person sees them, and the store has the stored names.
  * - A save with no value and with `seconds` changes only the time limit. The value `null` gives the limit of the container.
+ * - A time limit can end an entry. So a change of the limit needs the same right as a delete: the right to write each field.
  * - A save of the value of a document keeps an end that the limit of its container cannot give.
  *
- * The functions are plain and operate in a browser. Each operation on the store gives its signals through `openDatastore`.
+ * The functions are plain and operate in a browser. Over an open datastore, each save and each delete is one operation in the telemetry, also when it is refused.
  */
 
 import type { Catalog } from "../catalog/records.js";
@@ -136,6 +137,17 @@ async function eachEntry<T extends { readonly id: string }>({ container, part, r
   throw reason === undefined ? cause : new StoreUnavailable(reason, { done: words }, { cause });
 }
 
+/** This function refuses a work that can remove a full entry, when the caller cannot write each field. A field that the caller does not see is one of them. */
+function needEachField({ catalog, part, container, canWrite = permitAll }: EntryWork, what: string): void {
+  const seen = new Set(fieldsUnder(part, container.id).map(({ id }) => id));
+  const field = fieldsUnder(catalog, container.id).find((one) => !seen.has(one.id) || !canWrite(one));
+  if (field !== undefined) throw new EntryRefusal("NO_RIGHT", `You have no right to write a field of "${container.name}", so you cannot ${what}. ${NOTHING}`, { field: seen.has(field.id) ? field : undefined });
+}
+
+/** This function does a save or a delete as one operation of the telemetry of the store. The outcome `refused` is for a refusal of an entry. */
+const operation = <T>({ store }: EntryWork, name: "save-entries" | "delete-entries", entries: number, run: () => Promise<T>): Promise<T> =>
+  store.observed === undefined ? run() : store.observed(name, entries, run, (error) => error instanceof EntryRefusal);
+
 /** This function checks one entry of a save, and gives the part of it that the store writes. */
 function readyEntry(work: SaveWork, id: string, entry: SavedEntry, old: Awaited<ReturnType<EntrySource["current"]>>): EntryWrite {
   const { catalog, part, container, canWrite = permitAll, ends, most = MOST_FILE_BYTES, now = Date.now } = work;
@@ -144,11 +156,12 @@ function readyEntry(work: SaveWork, id: string, entry: SavedEntry, old: Awaited<
   const base = { expectedVersion: old?.version ?? null, ...(typeof entry.seconds === "number" ? { seconds: entry.seconds } : {}) };
   const fault = entryFault(shape, entry, old !== undefined);
   if (fault !== undefined) throw bad(FAULT_WORDS[fault](name));
+  if (old !== undefined && entry.seconds !== undefined) needEachField(work, "change the time limit of its entries");
   if (shape === "file") {
     if (entry.data === undefined) return base;
     const read = fileBytes(entry.data, { size: entry.size, most });
     if (!read.ok) throw bad(`${name}: ${read.problem}`);
-    return { ...base, bytes: read.bytes, type: entry.type ?? "application/octet-stream" };
+    return { ...base, bytes: read.bytes, ...(entry.type === undefined ? {} : { type: entry.type }) };
   }
   if (!Object.hasOwn(entry, "value")) return { ...base, value: old?.value };
   if (shape === "key") return { ...base, value: entry.value };
@@ -171,7 +184,12 @@ const randomId = (): string => (globalThis as unknown as { readonly crypto: { ra
  * @throws EntryRefusal when an entry has an old version, a bad value, or a field that the caller cannot write
  * @throws StoreUnavailable when the store stops after the first write, and `reasonOf` knows the fault
  */
-export async function saveEntries(work: SaveWork, entries: readonly SavedEntry[]): Promise<readonly string[]> {
+export function saveEntries(work: SaveWork, entries: readonly SavedEntry[]): Promise<readonly string[]> {
+  return operation(work, "save-entries", entries.length, () => save(work, entries));
+}
+
+/** This function is `saveEntries` with no telemetry of its own. */
+async function save(work: SaveWork, entries: readonly SavedEntry[]): Promise<readonly string[]> {
   const { store, container, newId = randomId } = work;
   const word = ENTRY_WORDS[container.shape];
   const source = entrySource(store, container);
@@ -192,16 +210,25 @@ export async function saveEntries(work: SaveWork, entries: readonly SavedEntry[]
  * This function deletes entries of one container, and gives their count. A delete takes each field of an entry. So the caller needs
  * the right to write each field, also a field that it does not see.
  *
- * @throws EntryRefusal when an entry has an old version, or a field that the caller cannot write
+ * @throws EntryRefusal when an entry has an old version or is in the call two times, or when the caller cannot write a field
  * @throws StoreUnavailable when the store stops after the first delete, and `reasonOf` knows the fault
  */
-export async function deleteEntries(work: EntryWork, entries: readonly DeletedEntry[]): Promise<number> {
-  const { store, catalog, part, container, canWrite = permitAll } = work;
-  const seen = new Set(fieldsUnder(part, container.id).map(({ id }) => id));
-  const field = fieldsUnder(catalog, container.id).find((one) => !seen.has(one.id) || !canWrite(one));
-  if (field !== undefined) throw new EntryRefusal("NO_RIGHT", `You have no right to write a field of "${container.name}", so you cannot delete its entries. ${NOTHING}`, { field: seen.has(field.id) ? field : undefined });
+export function deleteEntries(work: EntryWork, entries: readonly DeletedEntry[]): Promise<number> {
+  return operation(work, "delete-entries", entries.length, () => remove(work, entries));
+}
+
+/** This function is `deleteEntries` with no telemetry of its own. */
+async function remove(work: EntryWork, entries: readonly DeletedEntry[]): Promise<number> {
+  const { store, container } = work;
+  needEachField(work, "delete its entries");
+  const word = ENTRY_WORDS[container.shape];
   const source = entrySource(store, container);
-  for (const { id, version } of entries) if ((await source.current(id))?.version !== String(version)) throw conflict(ENTRY_WORDS[container.shape], id, false);
+  const seen = new Set<string>();
+  for (const { id, version } of entries) {
+    if (seen.has(id)) throw bad(`The call has the ${word} "${id}" two times.`);
+    seen.add(id);
+    if ((await source.current(id))?.version !== String(version)) throw conflict(word, id, false);
+  }
   await eachEntry(work, entries, ({ id, version }) => source.delete(id, String(version)));
   return entries.length;
 }

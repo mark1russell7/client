@@ -20,6 +20,8 @@ export interface LateFilesOptions {
   /** With `false`, each write is refused and no folder is made. */
   readonly write: boolean;
   readonly now: Clock;
+  /** The time in milliseconds that a call waits for a lock on the index of the folder. */
+  readonly busyTimeoutMs: number;
 }
 
 /** The buckets of a store whose folder opens at the first call for a file. */
@@ -29,7 +31,7 @@ export interface LateFiles {
 }
 
 /** This function gives the buckets of a SQLite store. A store with no folder has no files, and a read of it makes nothing. */
-export function lateFiles({ path, write, now }: LateFilesOptions): LateFiles {
+export function lateFiles({ path, write, now, busyTimeoutMs }: LateFilesOptions): LateFiles {
   const root = filesFolderOf(path);
   let opened: Promise<StoreAdapter> | undefined;
   /** This function opens the folder one time. With `make`, it makes a folder that is not there. */
@@ -37,7 +39,7 @@ export function lateFiles({ path, write, now }: LateFilesOptions): LateFiles {
     if (opened !== undefined) return opened;
     if (make) mkdirSync(root, { recursive: true, mode: 0o700 });
     if (!existsSync(root)) return undefined;
-    opened = folderAdapter({ root, now });
+    opened = folderAdapter({ root, now, busyTimeoutMs });
     // The next call tries a folder that did not open again.
     opened.catch(() => (opened = undefined));
     return opened;

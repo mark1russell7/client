@@ -3656,6 +3656,7 @@ export type DataWrite = {
 export interface Datastore<C = never> {
     readonly catalog: Catalog;
     readonly system: string;
+    readonly observed: <T>(operation: "save-entries" | "delete-entries", entries: number, run: () => Promise<T>, isRefusal: (error: unknown) => boolean) => Promise<T>;
     readonly capabilities: CapabilityList;
     readonly readOnly?: string;
     data(container: string): ContainerData;
@@ -5256,7 +5257,7 @@ export interface EntrySource {
 }
 
 ### ./entries#EntryStore
-export type EntryStore = Pick<Datastore, "bucket" | "documents" | "keySpace">;
+export type EntryStore = Pick<Datastore, "bucket" | "documents" | "keySpace"> & Partial<Pick<Datastore, "observed">>;
 
 ### ./entries#EntryWork
 export interface EntryWork {
@@ -5602,6 +5603,7 @@ export interface FolderAdapterOptions {
     readonly root: string;
     readonly chunkBytes?: number | undefined;
     readonly now?: Clock | undefined;
+    readonly busyTimeoutMs?: number | undefined;
 }
 
 ### ./folder#LocalFilesOptions
@@ -5611,7 +5613,7 @@ export interface LocalFilesOptions {
 }
 
 ### ./folder#folderAdapter
-export declare function folderAdapter({ root: folder, chunkBytes, now }: FolderAdapterOptions): Promise<StoreAdapter>;
+export declare function folderAdapter({ root: folder, chunkBytes, now, busyTimeoutMs }: FolderAdapterOptions): Promise<StoreAdapter>;
 
 ### ./folder#localFiles
 export declare function localFiles(bucket: Pick<Bucket, "stream">, { names, folder }: LocalFilesOptions): Promise<readonly string[]>;

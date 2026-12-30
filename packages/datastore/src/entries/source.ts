@@ -1,8 +1,9 @@
 /** The documents, the keys and the files of a container in one form. */
 
 import type { ContainerRecord, Shape } from "../catalog/shapes.js";
-import type { DocumentValue } from "../contract/documents.js";
+import type { FileInfo } from "../contract/bucket.js";
 import type { Datastore } from "../contract/datastore.js";
+import type { DocumentValue } from "../contract/documents.js";
 
 /** The shapes whose entries have one form here. */
 export type EntryShape = Extract<Shape, "document" | "key" | "file">;
@@ -25,7 +26,7 @@ export interface StoreEntry {
   readonly size?: number;
 }
 
-/** What a write of one entry gives to the store. A file with no bytes or no type keeps the ones that it has. */
+/** What a write of one entry gives to the store. A file with no bytes or no type keeps the ones that it has, and it always keeps its metadata. */
 export interface EntryWrite {
   readonly value?: unknown;
   readonly bytes?: Uint8Array;
@@ -52,22 +53,29 @@ export interface EntrySource {
   readonly delete: (id: string, expectedVersion: string) => Promise<boolean>;
 }
 
-/** The part of an open datastore that the entries need. */
-export type EntryStore = Pick<Datastore, "bucket" | "documents" | "keySpace">;
+/** The part of an open datastore that the entries need. With no `observed`, a save and a delete have no operation of their own in the telemetry. */
+export type EntryStore = Pick<Datastore, "bucket" | "documents" | "keySpace"> & Partial<Pick<Datastore, "observed">>;
 
 /** This function gives the entries of a container of an open datastore in one form. */
 export function entrySource(store: EntryStore, { id, shape }: Pick<ContainerRecord, "id"> & { readonly shape: EntryShape }): EntrySource {
   const limitOf = ({ expectedVersion, seconds }: EntryWrite): { readonly expectedVersion: string | null; readonly seconds?: number } => ({ expectedVersion, ...(seconds === undefined ? {} : { seconds }) });
   if (shape === "file") {
     const files = store.bucket(id);
+    // A list of one name reads no bytes. The name itself is the first name that starts with it.
+    const infoOf = async (name: string): Promise<FileInfo | undefined> => (await files.list({ prefix: name, limit: 1 })).find((one) => one.name === name);
     return {
       page: async (page) => (await files.list(page)).map(({ name, version, type, size }) => ({ id: name, version, type, size })),
-      // A list of one name reads no bytes. The name itself is the first name that starts with it.
-      current: async (name) => (await files.list({ prefix: name, limit: 1 })).filter((one) => one.name === name).map(({ version }) => ({ version }))[0],
+      current: async (name) => {
+        const info = await infoOf(name);
+        return info === undefined ? undefined : { version: info.version };
+      },
       set: async (name, entry) => {
         const { bytes, type } = entry;
-        const old = bytes === undefined || type === undefined ? await files.get(name) : undefined;
-        await files.put(name, bytes ?? old?.bytes ?? new Uint8Array(), { type: type ?? old?.info.type ?? "application/octet-stream", ...limitOf(entry) });
+        const old = bytes === undefined ? await files.get(name) : undefined;
+        const info = old?.info ?? (entry.expectedVersion === null ? undefined : await infoOf(name));
+        // A put replaces the metadata, and no part of an entry shows it. So a write gives it again.
+        const metadata = info?.metadata === undefined ? {} : { metadata: info.metadata };
+        await files.put(name, bytes ?? old?.bytes ?? new Uint8Array(), { type: type ?? info?.type ?? "application/octet-stream", ...metadata, ...limitOf(entry) });
       },
       delete: (name, expectedVersion) => files.delete(name, { expectedVersion }),
     };
