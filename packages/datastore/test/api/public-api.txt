@@ -123,6 +123,17 @@ DocumentSearchInput: .#DocumentSearchInput
 DocumentSearchInputSchema: .#DocumentSearchInputSchema
 DocumentSpanInput: .#DocumentSpanInput
 DocumentSpanInputSchema: .#DocumentSpanInputSchema
+EntriesDeleteInput: .#EntriesDeleteInput
+EntriesDeleteInputSchema: .#EntriesDeleteInputSchema
+EntriesDeleteOutput: .#EntriesDeleteOutput
+EntriesDeleteOutputSchema: .#EntriesDeleteOutputSchema
+type EntriesHost: .#EntriesHost
+EntriesRefusal: .#EntriesRefusal
+EntriesSaveInput: .#EntriesSaveInput
+EntriesSaveInputSchema: .#EntriesSaveInputSchema
+EntriesSaveOutput: .#EntriesSaveOutput
+EntriesSaveOutputSchema: .#EntriesSaveOutputSchema
+type EntriesUse: .#EntriesUse
 ExplainInput: .#ExplainInput
 ExplainInputSchema: .#ExplainInputSchema
 ExplainOutput: .#ExplainOutput
@@ -1755,6 +1766,7 @@ export interface DatastoreHostOptions extends OwnerHostOptions {
     readonly files?: FileCellHost;
     readonly dataOf?: DataHost;
     readonly openStoreOf?: OpenStoreHost;
+    readonly entriesOf?: EntriesHost;
     readonly uploadsOf?: UploadHost;
     readonly graphqlOf?: GraphqlHost;
     readonly callerOf?: CallerOf;
@@ -1830,6 +1842,60 @@ export interface DocumentSpanInput extends DocumentPlace, DocumentSpan {
 
 ### .#DocumentSpanInputSchema
 export declare const DocumentSpanInputSchema: z.ZodType<DocumentSpanInput>;
+
+### .#EntriesDeleteInput
+export interface EntriesDeleteInput extends DocumentPlace {
+    readonly entries: readonly DeletedEntry[];
+}
+
+### .#EntriesDeleteInputSchema
+export declare const EntriesDeleteInputSchema: z.ZodType<EntriesDeleteInput>;
+
+### .#EntriesDeleteOutput
+export type EntriesDeleteOutput = {
+    readonly ok: true;
+    readonly count: number;
+} | EntriesRefusal | OpenStoreRefusal;
+
+### .#EntriesDeleteOutputSchema
+export declare const EntriesDeleteOutputSchema: z.ZodType<EntriesDeleteOutput>;
+
+### .#EntriesHost
+export type EntriesHost = (use: EntriesUse, context: ProcedureContext) => SaveWork | undefined | Promise<SaveWork | undefined>;
+
+### .#EntriesRefusal
+export interface EntriesRefusal {
+    readonly ok: false;
+    readonly code: EntryRefusalCode;
+    readonly message: string;
+    readonly field?: {
+        readonly id: string;
+        readonly name: string;
+    };
+}
+
+### .#EntriesSaveInput
+export interface EntriesSaveInput extends DocumentPlace {
+    readonly entries: readonly SavedEntry[];
+}
+
+### .#EntriesSaveInputSchema
+export declare const EntriesSaveInputSchema: z.ZodType<EntriesSaveInput>;
+
+### .#EntriesSaveOutput
+export type EntriesSaveOutput = {
+    readonly ok: true;
+    readonly ids: readonly string[];
+} | EntriesRefusal | OpenStoreRefusal;
+
+### .#EntriesSaveOutputSchema
+export declare const EntriesSaveOutputSchema: z.ZodType<EntriesSaveOutput>;
+
+### .#EntriesUse
+export interface EntriesUse extends DocumentPlace {
+    readonly use: "save" | "delete";
+    readonly ids: readonly string[];
+}
 
 ### .#ExplainInput
 export interface ExplainInput {

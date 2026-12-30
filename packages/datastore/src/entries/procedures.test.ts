@@ -1,6 +1,6 @@
 /**
- * The tests of `datastore.entries.save` and `datastore.entries.delete`. Each call runs on two equal stores, one time through the function
- * and one time through the procedure: the result, the refusal and the entries after it are the same.
+ * The tests of `datastore.entries.save` and `datastore.entries.delete`. Each test has two equal stores. One gets the function, and
+ * the other one gets the procedure. The result, the refusal and the entries after it are the same.
  */
 
 import { rejects } from "@mark1russell7/rigor-testkit";
