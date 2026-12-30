@@ -1,6 +1,6 @@
 /**
  * The JSON Schemas of the hand-written procedures. They refer to the definitions of the manifest, so a graph has one
- * schema in each procedure, and a change of the types of the library comes with the next manifest.
+ * schema in each procedure. A change of the types of the library comes with the next manifest.
  */
 
 import { InvocationError, lazySchema } from "@procedures/client";
