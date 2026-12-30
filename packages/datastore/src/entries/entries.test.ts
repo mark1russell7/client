@@ -124,6 +124,16 @@ describe("saveEntries", () => {
     expect((await entrySource(store, FILES).page({ limit: 9 })).map(({ type, size }) => [type, size])).toEqual([["application/octet-stream", 2], ["image/png", 2]]);
   });
 
+  it("changes only the time limit of a file with no bytes in the entry", async () => {
+    let time = 1_000_000;
+    const store = newStore(() => time);
+    await saveEntries(work(store, FILES), [{ id: "a", data: "AQI=", type: "image/png" }]);
+    await saveEntries(work(store, FILES), [{ id: "a", version: await versionOf(store, FILES, "a"), seconds: 60 }]);
+    expect((await store.bucket(FILES.id).get("a"))?.info).toMatchObject({ type: "image/png", size: 2 });
+    time += 61_000;
+    expect(await store.bucket(FILES.id).get("a")).toBeUndefined();
+  });
+
   it("refuses a field that the caller cannot write, and permits a save that does not change it", async () => {
     const store = newStore();
     await saveEntries(work(store), [{ id: "a", value: { Name: "Ada", Age: 36 } }]);
