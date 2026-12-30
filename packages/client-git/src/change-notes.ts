@@ -46,12 +46,14 @@ export function isChangeNote(path: string): boolean {
  * It throws for a text that it cannot read: such a note is not an empty note, and its wait must not disappear.
  */
 export function changeNotePackages(text: string): string[] {
-  const front = /^\uFEFF?\s*---([\s\S]*?)\n\s*---[ \t]*(?:\r?\n|$)/.exec(text)?.[1];
-  if (front === undefined) throw new Error("The change note has no front matter between two lines ---");
-  return front.split("\n").flatMap((line) => {
-    if (/^\s*(?:#.*)?$/.test(line)) return [];
-    const [, , name, , bump] = /^\s*(["']?)([^"':\s]+)\1\s*:\s*(["']?)(major|minor|patch|none)\3\s*(?:#.*)?$/.exec(line) ?? [];
-    if (name === undefined) throw new Error(`The change note has a line that is no package with a bump: ${line.trim()}`);
+  // Line by line: one expression over the whole text needs a time that grows with the square of its empty lines.
+  const lines = text.trimStart().split("\n").map((line) => line.trim());
+  const end = lines.indexOf("---", 1);
+  if (lines[0] !== "---" || end === -1) throw new Error("The change note has no front matter between two lines ---");
+  return lines.slice(1, end).flatMap((line) => {
+    if (line === "" || line.startsWith("#")) return [];
+    const [, , name, , bump] = /^(["']?)([^"':\s]+)\1\s*:\s*(["']?)(major|minor|patch|none)\3\s*(?:#.*)?$/.exec(line) ?? [];
+    if (name === undefined) throw new Error(`The change note has a line that is no package with a bump: ${line}`);
     return bump === "none" ? [] : [name];
   });
 }

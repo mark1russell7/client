@@ -57,6 +57,12 @@ describe("the files of the change notes", () => {
     for (const text of ["", "a: patch\n", '---\n"a": patch\n', '---\n{ "a": patch }\n---\n', '---\n"a": big\n---\n']) expect(() => changeNotePackages(text), text).toThrow(/change note has/);
   });
 
+  it("reads a text with very many empty lines in a time that grows with its length only", () => {
+    const empty = "\n".repeat(200_000);
+    expect(() => changeNotePackages(`---\n${empty}`)).toThrow(/no front matter/);
+    expect(changeNotePackages(`${empty}---\n${empty}"a": patch\n---\n${empty}`)).toEqual(["a"]);
+  });
+
   it("knows a note from the other files of the folder", () => {
     expect([".changeset/a.md", ".changeset/README.md", ".changeset/config.json", ".changeset/x/a.md", "docs/a.md"].filter(isChangeNote)).toEqual([".changeset/a.md"]);
   });
