@@ -33,9 +33,6 @@ export async function nodeRun(
     maxOutputBytes,
   });
 
-  if (result.error) {
-    throw new Error(`node did not start: ${result.error}`);
-  }
   if (result.timedOut) {
     const output = `${result.stdout}${result.stderr}`.slice(-ERROR_OUTPUT_CHARS);
     throw new Error(`Process timed out after ${timeout}ms${output ? `. Output:\n${output}` : ""}`);
@@ -44,6 +41,11 @@ export async function nodeRun(
     const error = new Error("node.run was aborted");
     error.name = "AbortError";
     throw error;
+  }
+
+  // After the checks of a stop: a script that a stop could not end has an error too
+  if (result.error) {
+    throw new Error(`node did not start: ${result.error}`);
   }
 
   const output: NodeRunOutput = {

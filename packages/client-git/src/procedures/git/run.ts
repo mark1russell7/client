@@ -6,7 +6,7 @@
  * not stop git. Now each call is async, the signal kills git, and the output has a limit.
  */
 
-import { runCommand } from "@procedures/shell/command";
+import { answerCode, runCommand } from "@procedures/shell/command";
 import { GIT_MAX_BUFFER } from "./args.js";
 import { currentGitLimits, limitedGitCommand } from "./limits.js";
 import { confinedGitCommand, currentGitRoot } from "./root.js";
@@ -77,8 +77,8 @@ export interface GitTryResult {
  * an exit code as an answer uses it, because a git that something stopped has the exit code 1 too.
  */
 export function gitAnswerCode(result: GitTryResult): number | undefined {
-  const ended = !result.aborted && !result.timedOut && !result.truncated && result.error === undefined && result.signal === undefined;
-  return ended ? result.exitCode : undefined;
+  const { exitCode, aborted, timedOut, error, signal } = result;
+  return result.truncated ? undefined : answerCode({ exitCode, aborted, timedOut, error, signal });
 }
 
 /** This function makes the error of a git that failed: an `AbortError`, a `GitError` for an exit code, or an error that names the end. */

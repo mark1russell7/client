@@ -9,7 +9,7 @@
 
 import type { ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
-import { endCommand, spawnProgram, startCommandSpan } from "@procedures/shell/command";
+import { END_GRACE_MS, endCommand, spawnProgram, startCommandSpan } from "@procedures/shell/command";
 
 /** The connection to one browser process. Each message is one JSON text. */
 export interface CdpTransport {
@@ -148,10 +148,10 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
       if (running(child)) await wait(grace);
       if (running(child)) {
         killed = true;
-        // A browser that ignores SIGTERM gets SIGKILL after the grace time, and its exit comes a moment later
+        // A browser that ignores SIGTERM gets SIGKILL after the grace time. Its exit then comes soon, and later on a busy machine
         endCommand(child, { graceMs: grace });
         await wait(grace);
-        if (running(child)) await wait(EXIT_DRAIN_MS);
+        if (running(child)) await wait(END_GRACE_MS);
       }
       toBrowser.destroy();
       fromBrowser.destroy();
