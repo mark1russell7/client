@@ -74,7 +74,7 @@ withJsonValue('{\n  "a": 1.0,\n  "b": { "c": 2 }\n}\n', ["b", "c"], 3);
 ```
 
 - `path` is a list of keys. An index of an array is not possible.
-- A key that is not there becomes a new member at the end of its object, with the indent and the line ends of the text.
+- A key that is not there becomes a new member at the end of its object. It gets the indent and the line ends of the text.
 - When an object has a key two times, the edit changes the last one, because `JSON.parse` reads that one.
 - The function gives `undefined` for a text that is not a JSON object, and for a path through another value.
 - In these two cases, the procedure fails with the code `INVALID_EDIT`.
