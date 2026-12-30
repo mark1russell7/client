@@ -207,6 +207,17 @@ describe("the pace and a refusal of the host policy", () => {
     expect(clock.pending).toBe(0);
   });
 
+  it("gives the fetch the time limit of the request", async () => {
+    const { pace } = testPace();
+    const limits: (number | undefined)[] = [];
+    const plain: GeoFetch = async (_url, init) => {
+      limits.push(init.timeoutMs);
+      return { ok: true, status: 200, headers: {}, text: async () => "{}", json: async () => ({}) };
+    };
+    await geoSend({ fetch: plain, pace }, { source: "Test server", what: "a page", exchange: { method: "GET", url: itemsUrl, headers: {}, body: null }, timeoutMs: 1_000 });
+    expect(limits).toEqual([1_000]);
+  });
+
   it("keeps the pace of a fetch with no check", async () => {
     const { clock, pace } = testPace();
     const plain: GeoFetch = async () => ({ ok: true, status: 200, headers: {}, text: async () => "{}", json: async () => ({}) });

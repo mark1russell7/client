@@ -548,6 +548,7 @@ export declare const FIRST_ZCTA_GAZETTEER_YEAR = 2012;
 export type FetchJson = (url: string, init: {
     headers: Record<string, string>;
     signal: AbortSignal;
+    timeoutMs?: number;
 }) => Promise<{
     ok: boolean;
     status: number;
@@ -714,6 +715,7 @@ export interface GeoFeatureOutput {
 export type GeoFetch = ((url: string, init: {
     headers: Record<string, string>;
     signal: AbortSignal;
+    timeoutMs?: number;
     redirect?: "manual";
     method?: "POST";
     body?: string;
@@ -1681,7 +1683,7 @@ export declare function drivingRoute(from: Point, to: Point, options: {
 }): Promise<RouteResult>;
 
 ### .#fetchLikeOf
-export declare function fetchLikeOf(fetch: GeoFetch, readOnlyPost?: boolean): FetchLike;
+export declare function fetchLikeOf(fetch: GeoFetch, readOnlyPost?: boolean, timeoutMs?: number): FetchLike;
 
 ### .#fitZoom
 export declare const fitZoom: (points: ReadonlyArray<{

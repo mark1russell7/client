@@ -16,7 +16,7 @@ import { forecastUrl, readForecast, type Forecast } from "./weather.js";
  */
 export type FetchForecast = (
   url: string,
-  init: { headers: Record<string, string>; signal: AbortSignal }
+  init: { headers: Record<string, string>; signal: AbortSignal; timeoutMs?: number }
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 /** The settings of the host for the procedures of this package. The procedure input cannot change them. */
@@ -80,7 +80,7 @@ export function createWeatherProcedures(options: WeatherProceduresOptions = {}):
       const signals = [AbortSignal.timeout(input.timeoutMs), ...(ctx?.signal ? [ctx.signal] : [])];
       let response: Awaited<ReturnType<FetchForecast>>;
       try {
-        response = await fetchForecast(forecastUrl(input), { signal: AbortSignal.any(signals), headers: { accept: "application/json" } });
+        response = await fetchForecast(forecastUrl(input), { signal: AbortSignal.any(signals), timeoutMs: input.timeoutMs, headers: { accept: "application/json" } });
       } catch (error) {
         // A refusal of the host policy keeps its code and its reason
         if (isHostNotAllowed(error)) throw error;

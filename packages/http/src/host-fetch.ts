@@ -23,8 +23,11 @@
 
 import type { HttpModuleOptions } from "./module.js";
 import { httpSettings } from "./module.js";
-import { checkHost, hostNotAllowed, isHostNotAllowed, portOf } from "./policy.js";
+import { checkHost, hostNotAllowed, isHostNotAllowed, MAX_LOOPBACK_WAIT_MS, portOf } from "./policy.js";
 import { httpRequest } from "./procedures/http/request.js";
+
+/** The time before the limit of the caller that the new lookups keep free, in milliseconds. */
+const LOOKUP_MARGIN_MS = 1_000;
 
 /** The longest time of a request of `http.request`: the signal of the caller is the real limit. */
 const LONGEST_MS = 86_400_000;
@@ -42,6 +45,11 @@ export interface HostFetchInit {
   readonly body?: string | undefined;
   /** The signal that stops the request. */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * The time limit that the signal has, in milliseconds. It does not stop the request. The new lookups after a loopback answer end
+   * before it, so the caller gets the refusal and not a time-out. The default is no limit.
+   */
+  readonly timeoutMs?: number | undefined;
 }
 
 /** The options of `createHostFetch()`: the options of `createHttpModule()`, and the hosts of a POST that only reads. */
@@ -106,12 +114,6 @@ export interface HostFetchResponse {
   json(): Promise<unknown>;
 }
 
-/** The options of one check of a `HostFetch`. */
-export interface HostFetchCheckInit extends Pick<HostFetchInit, "method" | "signal"> {
-  /** The time limit of the request, in milliseconds. The new lookups after a loopback answer end before it. The default is no limit of the caller. */
-  readonly timeoutMs?: number | undefined;
-}
-
 /**
  * This function examines a URL and a method with the host policy of a `HostFetch`, and sends no
  * request. It throws the `FORBIDDEN` refusal that the fetch throws. For each other fault, for
@@ -120,7 +122,7 @@ export interface HostFetchCheckInit extends Pick<HostFetchInit, "method" | "sign
  * A caller with a pace examines a URL before it takes a turn of the host. Thus a refusal does not wait for a turn, and the host gets no rest.
  * The new lookups after a loopback answer are a part of the check. The signal of `init` stops them, and the check then throws its reason.
  */
-export type HostFetchCheck = (url: string, init?: HostFetchCheckInit) => Promise<void>;
+export type HostFetchCheck = (url: string, init?: Pick<HostFetchInit, "method" | "signal" | "timeoutMs">) => Promise<void>;
 
 /**
  * A `fetch` for GET and HEAD requests, and for a POST that only reads, through the host policy. The
@@ -183,6 +185,10 @@ export function createHostFetch(options: HostFetchOptions = {}): HostFetch & { r
         throw hostNotAllowed(REQUEST_PATH, `the host ${bareHostname(target)}:${portOf(target)} takes no POST: it is not in readOnlyPost of createHostFetch`);
       }
     }
+    const { policy } = settings;
+    const { loopbackWaitMs = MAX_LOOPBACK_WAIT_MS } = policy;
+    // The least wait is 1 ms: with 0, the check writes no telemetry of a loopback answer
+    const waitMs = init.timeoutMs === undefined ? loopbackWaitMs : Math.min(loopbackWaitMs, Math.max(1, init.timeoutMs - LOOKUP_MARGIN_MS));
     let output;
     try {
       output = await httpRequest(
@@ -197,7 +203,7 @@ export function createHostFetch(options: HostFetchOptions = {}): HostFetch & { r
           timeoutMs: LONGEST_MS,
         },
         { signal: init.signal },
-        settings,
+        { ...settings, policy: { ...policy, loopbackWaitMs: waitMs } },
       );
     } catch (error) {
       if (init.signal?.aborted) throw init.signal.reason;

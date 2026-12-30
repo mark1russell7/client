@@ -126,7 +126,7 @@ type FetchInput = z.infer<typeof FetchInputSchema>;
 /** The part of `fetch` that `fetchCalendar` uses. A test or a host gives its own with the option `fetch`. */
 export type FetchText = (
   url: string,
-  init: { headers: Record<string, string>; signal: AbortSignal }
+  init: { headers: Record<string, string>; signal: AbortSignal; timeoutMs?: number }
 ) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
 
 /**
@@ -158,7 +158,7 @@ export async function fetchCalendar(
   const fetchText: FetchText = options.fetch ?? fetch;
   let response: Awaited<ReturnType<FetchText>>;
   try {
-    response = await fetchText(url, { signal: AbortSignal.any(signals), headers: { accept: "text/calendar, */*" } });
+    response = await fetchText(url, { signal: AbortSignal.any(signals), timeoutMs, headers: { accept: "text/calendar, */*" } });
   } catch (error) {
     // A refusal of the host policy keeps its code and its reason. Its message can name the
     // address of a redirect, so the new message does not.

@@ -102,6 +102,8 @@ On some machines, the name of a public host resolves to a loopback address for a
 - The error names the host, its addresses, the resolver and the count of the lookups. An example is `127.0.0.2 is a loopback address (the resolver of the operating system, 7 lookups in 28 s)`.
 - The policy proxy looks each host up one time, because a page can have many blocked hosts.
 
+A caller of `createHostFetch()` gives its time limit as `timeoutMs`, next to its signal. The lookups then end before that limit.
+
 A server that takes the URLs of its users can set `loopbackWaitMs: 0`. Then a name with a loopback address gets its refusal at once.
 
 The API of OpenTelemetry gets each lookup of such a name. The scope is `@procedures/http`:

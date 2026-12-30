@@ -73,6 +73,16 @@ describe("geo.route", () => {
 });
 
 describe("the fetch option", () => {
+  it("gives the fetch the time limit of the request", async () => {
+    const limits: (number | undefined)[] = [];
+    const fetchJson: FetchJson = async (_url, init) => {
+      limits.push(init.timeoutMs);
+      return { ok: true, status: 200, json: async () => [] };
+    };
+    await geocode("x", { userAgent: "my-app/1.0", timeoutMs: 1_000, fetch: fetchJson });
+    expect(limits).toEqual([1_000]);
+  });
+
   it("uses the fetch of the caller in place of the global fetch", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("the global fetch was used"))));
     const urls: string[] = [];

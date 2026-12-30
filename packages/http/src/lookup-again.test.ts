@@ -5,6 +5,7 @@
  */
 
 import { fakeClock, type FakeClock } from "@mark1russell7/algebra/clock";
+import { seedOf } from "@mark1russell7/rigor-generators";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SeverityNumber, SpanStatusCode, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
@@ -99,7 +100,7 @@ describe("a public name with a loopback answer", () => {
         expect(end.ms).toBeLessThanOrEqual(loopbackWaitMs + 100);
         expect(end.at.length).toBeLessThanOrEqual(12);
       }),
-      { seed: 0x7f0002, numRuns: 60 },
+      { seed: seedOf("the waits after a loopback answer"), numRuns: 60 },
     );
   });
 
@@ -307,6 +308,15 @@ describe("http.request and createHostFetch", () => {
     expect(await settle(clock, examine(`https://${HOST}/`, { signal: caller.signal }))).toMatchObject({ error: reason, ms: 500 });
     expect(at).toEqual([0]);
     expect((await settle(fakeClock(0), examine("http://10.0.0.1/", { signal: new AbortController().signal }))).error).toMatchObject(forbidden);
+  });
+
+  it("ends the lookups of the fetch of createHostFetch before the time limit of the caller", async () => {
+    const clock = fakeClock(0);
+    const { resolve, at } = falseResolver(clock, LOOP);
+    const end = await settle(clock, createHostFetch({ resolve, clock, random: () => 0 })(`https://${HOST}/`, { timeoutMs: 5_000 }));
+    expect(end.error).toMatchObject(forbidden);
+    expect(end.ms).toBeLessThan(5_000);
+    expect(at).toEqual([0, 1_000, 3_000]);
   });
 
   it("ends the lookups of the member check before the time limit of the caller", async () => {

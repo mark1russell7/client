@@ -39,7 +39,7 @@ export interface GeoFetchResponse {
  */
 export type GeoFetch = ((
   url: string,
-  init: { headers: Record<string, string>; signal: AbortSignal; redirect?: "manual"; method?: "POST"; body?: string }
+  init: { headers: Record<string, string>; signal: AbortSignal; timeoutMs?: number; redirect?: "manual"; method?: "POST"; body?: string }
 ) => Promise<GeoFetchResponse>) & {
   /**
    * This method examines a URL with the host policy of the fetch, and sends nothing. It throws the
@@ -78,8 +78,9 @@ function methodRefusal(method: string, readOnlyPost: boolean): ApiError | undefi
  * of the fetch has it, so an exchange with `read: "bytes"` gets the bytes of the body.
  *
  * @param readOnlyPost - True when each POST of the transport only reads. The default is false: no POST.
+ * @param timeoutMs - The time limit that the signal of each request has. A fetch with a host policy ends its lookups before it.
  */
-export function fetchLikeOf(fetch: GeoFetch, readOnlyPost = false): FetchLike {
+export function fetchLikeOf(fetch: GeoFetch, readOnlyPost = false, timeoutMs?: number): FetchLike {
   return async (url, init) => {
     const post = init.method === "POST" && readOnlyPost;
     const refusal = methodRefusal(init.method, readOnlyPost);
@@ -88,6 +89,7 @@ export function fetchLikeOf(fetch: GeoFetch, readOnlyPost = false): FetchLike {
       headers: { ...init.headers },
       signal: init.signal,
       redirect: init.redirect,
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       ...(post ? { method: "POST" as const, ...(init.body !== undefined ? { body: init.body } : {}) } : {}),
     });
     // A `FetchJson` has only json(): the transport then reads the body as JSON text, as `geo.geocode` and `geo.route` did before the pace
@@ -112,7 +114,7 @@ export function fetchLikeOf(fetch: GeoFetch, readOnlyPost = false): FetchLike {
  * @param readOnlyPost - True when each POST of the call only reads (`fetchLikeOf`). The default is false: no POST.
  */
 export function geoTransport(fetch: GeoFetch, timeoutMs: number, readOnlyPost = false): Transport {
-  return fetchTransport({ userAgent: TRANSPORT_AGENT, timeoutMs, fetch: fetchLikeOf(fetch, readOnlyPost) });
+  return fetchTransport({ userAgent: TRANSPORT_AGENT, timeoutMs, fetch: fetchLikeOf(fetch, readOnlyPost, timeoutMs) });
 }
 
 let processPace: Pace | undefined;
