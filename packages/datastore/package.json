@@ -57,6 +57,11 @@
       "import": "./dist/define/index.js",
       "default": "./dist/define/index.js"
     },
+    "./entries": {
+      "types": "./dist/entries/index.d.ts",
+      "import": "./dist/entries/index.js",
+      "default": "./dist/entries/index.js"
+    },
     "./definition-text": {
       "types": "./dist/definition-text/index.d.ts",
       "import": "./dist/definition-text/index.js",
@@ -212,6 +217,11 @@
       "import": "./dist/sqlite/index.js",
       "default": "./dist/sqlite/index.js"
     },
+    "./sqlite-file": {
+      "types": "./dist/folder/sqlite-file/index.d.ts",
+      "import": "./dist/folder/sqlite-file/index.js",
+      "default": "./dist/folder/sqlite-file/index.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",
@@ -341,6 +351,7 @@
       "./catalog",
       "./contract",
       "./define",
+      "./entries",
       "./events",
       "./faults",
       "./file-cell",

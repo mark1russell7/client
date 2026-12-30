@@ -6,5 +6,6 @@
  */
 
 export { fieldsUnder, liveContainers, plainContainers, readablePart, type CatalogReads, type PlainContainer, type PlainField } from "./part.js";
+export { describedTables, storedFields, type DescribedColumn, type DescribedTable } from "./describe.js";
 export { namedDocument, problemText, storedDocument, type DocumentNames, type DocumentProblem, type StoredDocument } from "./names.js";
 export { changedRecords, containersById, readChanges, withoutStamp, type ReadChanges } from "./changes.js";

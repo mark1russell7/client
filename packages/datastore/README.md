@@ -12,6 +12,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./define` | The part of a catalog that a reader sees, the names in a document, and the changes of a define form. It operates in a browser. |
 | `./definition-text` | The definitions of a catalog as a text in GraphQL, SQL or JSON Schema, and the typed changes of a new text. |
 | `./duckdb` | An adapter that keeps the tables of a catalog in a DuckDB database, and reads Parquet, CSV and JSON files as tables. The caller gives an instance of `@duckdb/node-api`. |
+| `./entries` | The save and the delete of documents, keys and files that a person changes on a page. It operates in a browser. |
 | `./etcd` | An adapter that keeps keys in etcd. It operates in Node.js. |
 | `./events` | An adapter that gives an event log as tables. It reads the log of `@procedures/eventlog`, or an other log with the same form. |
 | `./eventlog` | A source of a live query over the durable log of `@procedures/eventlog`. A reader resumes after a restart of the host. |
@@ -37,6 +38,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 | `./source` | The common part of the adapters of others: the import of their definitions, and the reads in pages. |
 | `./sql` | The SQL layer of the SQL adapters, for an adapter of a different SQL store. |
 | `./sqlite` | An adapter that keeps the tables and the keys of a catalog in one SQLite file. It operates in Node.js, and it needs `@mark1russell7/sqlite`. |
+| `./sqlite-file` | A SQLite file as a full store of a host, with its keys, documents and files. It operates in Node.js, and it needs the packages of `./folder`. |
 | `./testing` | The contract tests. They operate in Node.js, and they need `@mark1russell7/rigor-testkit`. |
 | `./time` | The pages of an event log and of a series, with the newest entry first, and a log with only the events that a reader sees. It operates in a browser. |
 
@@ -621,6 +623,21 @@ The planner does not compare the cost of two good plans.
 
 An adapter with the method `select` gets the plain conditions of a query, and it can give fewer rows. The core does the filter again, so a rough answer is permitted. The field `conditions` of a plan names the program that filters with each condition first, with the reason for the core.
 
+### A draft of changes
+
+```ts
+import { checkDraft, planMigration } from "@procedures/datastore/migrate";
+
+const draft = checkDraft(catalog, changes, { reach: { reads, defines }, rule });
+if (draft.ok) await planMigration(store, draft.changes);
+```
+
+`checkDraft` checks the changes of a define form before a plan. It uses the catalog only, so a host does it before it opens the store.
+
+- `refused: "form"` is for a value that is not a change. `refused: "store"` is for a change that needs the right in the full store.
+- `refused: "part"` is for a container that the person does not define, or does not read as a whole. The answer does not name it.
+- `problems` has the step and the words of the first change that breaks a rule. A `rule` of the host gives a problem too.
+
 ## Search
 
 An index of the kind `text` finds rows by words. An index of the kind `vector` finds the nearest vectors, and it has the model of its vectors.
@@ -683,6 +700,25 @@ const adapter = sqliteAdapter({ catalog: catalog ?? first, path: "garden.db", fo
 - `foreign: "refuse"` stops an open or a change that needs the name of a table or a view of a different program. The refusal is `FOREIGN_TABLE`, and the file stays as it was.
 - The default is `foreign: "use"`: such a table follows the catalog, and a column that the catalog does not have goes.
 - With `open: { readOnly: true }`, the adapter makes no table. A file that does not have the tables of the catalog gives the refusal `OLD_DEFINITIONS`.
+
+### A file of a host
+
+```ts
+import { makeSqliteFile, testSqliteFile, withSqliteFile } from "@procedures/datastore/sqlite-file";
+
+makeSqliteFile("garden.db");
+const reason = testSqliteFile("garden.db", { write: true });
+const rows = await withSqliteFile({ path: "garden.db", catalog }, ({ cut }) => cut(part).collection("plants").getAll());
+```
+
+A host with many stores opens a file for one call, and then closes it. `withSqliteFile` does this. `full` knows the full catalog, and `cut` knows only the part that a person reads.
+
+- The file keeps tables, keys, documents and files. A document is the JSON value of a key. The files are in the folder `garden.db.files`, and the first file makes it.
+- `testSqliteFile` gives one reason of `@procedures/datastore/faults`, or `ok`. It writes nothing.
+- The file can be of a different program, so the entry keeps its journal mode. The default is `foreign: "refuse"`, and `foreignNameIn` gives the taken name before an open.
+- A wait for a lock holds the process, so a call waits 100 milliseconds at most. `busyTimeoutMs` gives a different time.
+- `revisionOf` gives the version of a row as a number, for a form that has a number.
+- `entryEnds` gives the end times of keys, documents and files.
 
 `SQLITE_CAPABILITIES` gives its list. The core checks the values. The store does the reads, the commit, the versions, the unique values, the links and the feed.
 
@@ -1466,6 +1502,37 @@ if (written.stopped) show(writtenText(written, `the document "${written.stopped.
 - `failureCode` gives the code of a failure for telemetry. It gives no text of a person.
 - `typeTables` gives the tables that a query reads from the containers. The procedure `datastore.catalog.tables` does the same.
 
+### The tables and the capabilities of a store
+
+```ts
+import { capabilityRows, linesWithout, readOnlyList } from "@procedures/datastore/contract";
+import { describedTables } from "@procedures/datastore/define";
+
+const tables = describedTables(part);
+const rows = capabilityRows(readOnlyList(store.capabilities, "This page only reads."), { shapes: ["table", "key"], without: ["native"] });
+```
+
+- `describedTables` gives each live table with its columns, their types and the table of each link.
+- `storedFields` gives the stored names of the first level of each container. For an event log, they are the types of its events.
+- `capabilityRows` gives the lines of the shapes of a store, with the group and the title of each line.
+- `linesWithout` gives the level `none` to each line of a group, for a host that has no call for it. `readOnlyList` does it for each line that writes.
+
+### The entries of a container
+
+```ts
+import { deleteEntries, saveEntries } from "@procedures/datastore/entries";
+
+const work = { store, catalog, part, container, canWrite: (field) => canWrite(field), reasonOf };
+const ids = await saveEntries(work, [{ id: "ada", version, value: { Name: "Ada" } }]);
+await deleteEntries(work, [{ id: "ben", version }]);
+```
+
+- An entry is a document, a key or a file. `entrySource` gives the reads and the writes of a container in one form for the three shapes.
+- Each entry has its check before the first write: its id, its version, its value and the right to write each changed field.
+- `EntryRefusal` has the code `CONFLICT`, `NO_RIGHT` or `BAD_ENTRY`, and words for a person. The words do not name a field that the person does not see.
+- A store has no transaction over documents, keys or files. A stop in the middle keeps the entries before it, and the words tell their count.
+- With no `value` and with `seconds`, a save changes only the time limit. With `ends`, a save of a document keeps an end of its own.
+
 ### A store that does not answer
 
 ```ts
@@ -1729,13 +1796,15 @@ The name of a span of a call to the store is the operation and the id of the tab
 
 | Metric | What it holds |
 | --- | --- |
-| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `search`, `explain`, `change`, `check`, `definitions`, `features`, `stored-catalog`, `native-read`, `native-write` and `path`. A `check` is a change with `dryRun`. |
+| `procedures.datastore.operation.duration` | The duration of each `write`, `query`, `search`, `explain`, `change`, `check`, `definitions`, `features`, `open`, `stored-catalog`, `native-read`, `native-write` and `path`. A `check` is a change with `dryRun`. |
 | `db.client.operation.duration` | The duration of each call to the store. |
 | `procedures.datastore.core.rows` | The count of the rows that the core reads for its work. |
 
 The span of a search has the count of the rows, or the code of the refusal. No signal has the words or the vector.
 
 An error of the feed of a service gives one log record with the class of the error, because no caller waits for it.
+
+The operation `datastore.open` is the open of a file by `withSqliteFile`. No signal has the path of the file.
 
 The span of `datastore.stored-catalog` has the count of the tables of the catalog. The span of `datastore.catalog.fromRows` has the counts of its tables, columns and links, or the codes of the problems.
 

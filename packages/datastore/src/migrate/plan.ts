@@ -6,14 +6,15 @@
 import type { SchemaChange } from "../catalog/change.js";
 import { changeText } from "../catalog/algebra.js";
 import { applyEach, undoOne } from "../catalog/changes.js";
-import type { Catalog, CatalogRecord } from "../catalog/records.js";
-import { containersOf, type CollectionName, type ContainerView } from "../catalog/shapes.js";
+import type { Catalog } from "../catalog/records.js";
+import { containersOf, type ContainerView } from "../catalog/shapes.js";
 import type { CapabilityId, CapabilityLine } from "../contract/capabilities.js";
 import type { Datastore } from "../contract/datastore.js";
 import { catalogHash, changedRecords, changeNeeds, formProblems, type ChangedRecord } from "../contract/definitions.js";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { definitionsHash } from "../import/definitions.js";
 import { countsOf, lostParts, type StepLoss, type StepRows } from "./count.js";
+import { holdersOf } from "./holders.js";
 import { STORE_LOCKS, type LockTable, type StepLock } from "./locks.js";
 
 /** The format of a plan. */
@@ -76,17 +77,6 @@ export interface PlanOptions {
 
 /** The capabilities whose change reads or writes each row of a container. */
 const READS_ROWS: ReadonlySet<CapabilityId> = new Set<CapabilityId>(["define-type", "define-key", "define-link", "define-rule", "define-index", "define-relation"]);
-
-/** This function gives the ids of the containers of a record. */
-function holdersOf(collection: CollectionName, record: CatalogRecord): string[] {
-  const { id, table, container, left, right } = record as CatalogRecord & { readonly table?: string; readonly container?: string; readonly left?: Side; readonly right?: Side };
-  if (collection === "tables" || collection === "containers") return [id];
-  return [table, container, left?.table, left?.container, right?.table, right?.container].filter((holder) => holder !== undefined);
-}
-interface Side {
-  readonly table?: string;
-  readonly container?: string;
-}
 
 /** This function tells if a changed record makes the store or the core read each row. A new column that must have a value is a new rule for each row. */
 const readsRows = ({ before, after, needs }: ChangedRecord): boolean => needs.some((need) => READS_ROWS.has(need)) || (before === undefined && needs.length > 0 && (after as { readonly required?: boolean }).required === true);
