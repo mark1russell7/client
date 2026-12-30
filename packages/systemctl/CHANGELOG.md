@@ -1,5 +1,14 @@
 # @procedures/systemctl
 
+## 0.77.3
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [3af6331]
+  - @procedures/client@0.77.3
+  - @procedures/shell@0.78.1
+
 ## 0.77.2
 
 ### Patch Changes
