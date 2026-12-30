@@ -6,9 +6,9 @@
 npm install @procedures/npm
 ```
 
-The npm registry as procedures. The package reads the fields and the dist-tags of a package, and gives the user name of the login. It also lists the files of a tarball, and deprecates versions.
+The npm registry as procedures. The package reads the fields and the dist-tags of a package, and gives the user name of the login. It also lists the files of a tarball, deprecates versions, and reads the security advisories of packages from OSV.
 
-Each procedure but `npm.lag` starts the npm CLI through `shell.run` of `@procedures/shell`. It gives an argument list to npm, and no shell reads it. The options come first, then `--`, then the values. After `--`, the CLI reads no option, so a value that starts with `-` stays a value.
+Each procedure but `npm.lag` and `npm.advisories` starts the npm CLI through `shell.run` of `@procedures/shell`. It gives an argument list to npm, and no shell reads it. The options come first, then `--`, then the values. After `--`, the CLI reads no option, so a value that starts with `-` stays a value.
 
 ## The procedures
 
@@ -22,8 +22,10 @@ Each procedure but `npm.lag` starts the npm CLI through `shell.run` of `@procedu
 | `npm.pack` | `dryRun` (default `true`), `destination` | `data`: the JSON of `npm pack --json` | writes fs and process |
 | `npm.deprecate` | `package`, `message`, `confirm`, `otp`, `registry` | the result of npm | writes network, not destructive, idempotent |
 | `npm.lag` | `repo`, `lock`, `facts` | the counts of one repository, and `behind`: each dependency that is behind | none |
+| `npm.advisories` | `packages`, `timeout` | `advisories`: the ids of the OSV advisories of each package | reads network |
 
-- Each input also takes `cwd` and `timeout`, but not that of `npm.lag`. That procedure is a calculation on its input.
+- Each input also takes `cwd` and `timeout`, but not that of `npm.lag` and `npm.advisories`. `npm.lag` is a calculation on its input.
+- `npm.advisories` sends its requests through `http.request` of `@procedures/http`, so the host policy of that module applies.
 - The result of npm has `exitCode`, `stdout`, `stderr`, `success` and `duration`. A failed command does not throw: `success` is `false`.
 - The npm CLI reads its configuration on the disk (`.npmrc`), so the reads of the registry also read `fs`.
 
@@ -125,6 +127,29 @@ const row = repoLag("site", depLags(lockDeps(lock), (name) => facts[name as "zod
 // row.minor is 1, and row.lagDaysSum is 10
 ```
 
+## The advisories of packages
+
+[OSV](https://osv.dev) is a public database of vulnerabilities and malicious packages. The entry `@procedures/npm/osv` reads it for npm packages. It has no Node built-in.
+
+| Export | What it gives |
+|---|---|
+| `osvBatchRequest(queries, api?)` | The request of one batch: the method, the URL, the headers and the body. A batch has at most `OSV_BATCH_LIMIT` queries. |
+| `osvBatch(answer, queries)` | The `rows` of a parsed answer, the `next` queries, and the count of the `bad` parts. An error body gives `null`. |
+| `readOsvAdvisories(fetch, packages, api?)` | One row for each package, over all batches and pages. |
+
+- A caller with its own pace uses the first two functions. When `next` has queries, the caller sends them in a new batch.
+- A read that is not complete gives an `OsvError` and no rows. A package with a lost advisory looks like a safe package.
+- The codes are `OSV_STATUS`, `OSV_ANSWER` and `OSV_PAGES`. The message names no package. The function sends no failed request again.
+- The ids are those of all versions of a package. The record of an id tells which versions it affects.
+- OSV gets the names of the packages. Do not send the name of a private package.
+
+```typescript
+import { readOsvAdvisories } from "@procedures/npm/osv";
+
+const rows = await readOsvAdvisories(fetch, ["minimist", "zod"]);
+// [{ package: "minimist", ids: ["GHSA-..."] }, { package: "zod", ids: [] }]
+```
+
 ## An install that starts again
 
 Sometimes a pnpm install stops with "concurrent package import did not settle". `installOrCopy(args, start)` of `@procedures/npm/install` starts such an install one more time, with the import method `copy`. Each other failure gets no second start. `start` is a function of the caller that starts pnpm and gives its exit code and its output.
@@ -136,5 +161,6 @@ On Windows, `npm` is a `.cmd` file, and Node starts a `.cmd` file only through a
 ## Related packages
 
 - [`@procedures/shell`](../client-shell): the shell module that runs npm.
+- [`@procedures/http`](../http): the HTTP module that sends the requests of `npm.advisories`.
 - [`@procedures/pnpm`](../client-pnpm): pnpm as procedures.
 - [`@procedures/client`](../client): the core.

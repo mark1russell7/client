@@ -5306,6 +5306,9 @@ importers:
       '@procedures/client':
         specifier: workspace:^
         version: link:../client
+      '@procedures/http':
+        specifier: workspace:^
+        version: link:../http
       '@procedures/json':
         specifier: workspace:^
         version: link:../json

@@ -230,7 +230,7 @@ describe("npm.lag", () => {
 describe("the module", () => {
   const READS_REGISTRY: Effects = { reads: ["fs", "network"], writes: [] };
 
-  it("declares the effects of each procedure, and calls only shell.run", () => {
+  it("declares the effects of each procedure, and the procedures that it calls", () => {
     const declared = Object.fromEntries(npmModule.procedures.map((procedure) => [procedure.path.join("."), procedure.metadata.effects]));
     expect(declared).toEqual({
       "npm.view": READS_REGISTRY,
@@ -241,8 +241,13 @@ describe("the module", () => {
       "npm.pack": { reads: ["fs"], writes: ["fs", "process"] },
       "npm.deprecate": { reads: ["fs", "network"], writes: ["network"], destructive: false, idempotent: true },
       "npm.lag": { reads: [], writes: [] },
+      "npm.advisories": { reads: ["network"], writes: [] },
     });
-    for (const procedure of npmModule.procedures) expect(procedure.metadata.calls).toEqual(procedure.path[1] === "lag" ? undefined : ["shell.run"]);
+    const calls: Record<string, string[] | undefined> = { lag: undefined, advisories: ["http.request"] };
+    for (const procedure of npmModule.procedures) {
+      const name = procedure.path[1]!;
+      expect(procedure.metadata.calls).toEqual(name in calls ? calls[name] : ["shell.run"]);
+    }
   });
 
   it("registers its procedures and the shell module in a registry", () => {

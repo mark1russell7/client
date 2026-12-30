@@ -6,6 +6,10 @@
 
 ## . (dist/index.d.ts): names
 
+NpmAdvisoriesInput: .#NpmAdvisoriesInput
+NpmAdvisoriesInputSchema: .#NpmAdvisoriesInputSchema
+NpmAdvisoriesOutput: .#NpmAdvisoriesOutput
+NpmAdvisoriesOutputSchema: .#NpmAdvisoriesOutputSchema
 NpmCommandOutput: .#NpmCommandOutput
 NpmCommandOutputSchema: .#NpmCommandOutputSchema
 NpmDeprecateInput: .#NpmDeprecateInput
@@ -42,6 +46,7 @@ NpmWhoamiInput: .#NpmWhoamiInput
 NpmWhoamiInputSchema: .#NpmWhoamiInputSchema
 NpmWhoamiOutput: .#NpmWhoamiOutput
 NpmWhoamiOutputSchema: .#NpmWhoamiOutputSchema
+npmAdvisories: .#npmAdvisories
 npmDeprecate: .#npmDeprecate
 npmDistTagsAdd: .#npmDistTagsAdd
 npmDistTagsList: .#npmDistTagsList
@@ -140,6 +145,22 @@ repoLag: ./lag#repoLag
 updateKind: ./lag#updateKind
 versionGap: ./lag#versionGap
 
+## ./osv (dist/osv.d.ts): names
+
+OSV_API: ./osv#OSV_API
+OSV_BATCH_LIMIT: ./osv#OSV_BATCH_LIMIT
+OSV_PAGE_LIMIT: ./osv#OSV_PAGE_LIMIT
+OsvBatch: ./osv#OsvBatch
+OsvError: ./osv#OsvError
+OsvErrorCode: ./osv#OsvErrorCode
+OsvFetch: ./osv#OsvFetch
+OsvQuery: ./osv#OsvQuery
+OsvRequest: ./osv#OsvRequest
+OsvRow: ./osv#OsvRow
+osvBatch: ./osv#osvBatch
+osvBatchRequest: ./osv#osvBatchRequest
+readOsvAdvisories: ./osv#readOsvAdvisories
+
 ## ./install (dist/install.d.ts): names
 
 IMPORT_AGAIN_LINE: ./install#IMPORT_AGAIN_LINE
@@ -150,6 +171,23 @@ installOrCopy: ./install#installOrCopy
 isImportRace: ./install#isImportRace
 
 ## Declarations
+
+### .#NpmAdvisoriesInput
+export type NpmAdvisoriesInput = z.infer<typeof NpmAdvisoriesInputSchema>;
+
+### .#NpmAdvisoriesInputSchema
+export declare const NpmAdvisoriesInputSchema: z.ZodObject<{
+    packages: z.ZodArray<z.ZodString>;
+    timeout: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### .#NpmAdvisoriesOutput
+export interface NpmAdvisoriesOutput {
+    advisories: OsvRow[];
+}
+
+### .#NpmAdvisoriesOutputSchema
+export declare const NpmAdvisoriesOutputSchema: z.ZodType<NpmAdvisoriesOutput>;
 
 ### .#NpmCommandOutput
 export interface NpmCommandOutput extends CliToolOutput {
@@ -314,6 +352,9 @@ export interface NpmWhoamiOutput extends NpmCommandOutput {
 
 ### .#NpmWhoamiOutputSchema
 export declare const NpmWhoamiOutputSchema: z.ZodType<NpmWhoamiOutput>;
+
+### .#npmAdvisories
+export declare function npmAdvisories(input: NpmAdvisoriesInput, ctx: ProcedureContext): Promise<NpmAdvisoriesOutput>;
 
 ### .#npmDeprecate
 export declare function npmDeprecate(input: NpmDeprecateInput, ctx: ProcedureContext): Promise<NpmDeprecateOutput>;
@@ -707,3 +748,71 @@ export declare function releasedLatest(distTags: unknown): string | null;
 
 ### ./measures#tarballIntegrity
 export declare function tarballIntegrity(dist: Pick<RegistryDist, "integrity" | "shasum">): string | null;
+
+### ./osv#OSV_API
+export declare const OSV_API = "https://api.osv.dev";
+
+### ./osv#OSV_BATCH_LIMIT
+export declare const OSV_BATCH_LIMIT = 1000;
+
+### ./osv#OSV_PAGE_LIMIT
+export declare const OSV_PAGE_LIMIT = 20;
+
+### ./osv#OsvBatch
+export interface OsvBatch {
+    readonly rows: readonly OsvRow[];
+    readonly next: readonly OsvQuery[];
+    readonly bad: number;
+}
+
+### ./osv#OsvError
+export declare class OsvError extends Error {
+    readonly code: OsvErrorCode;
+    readonly name = "OsvError";
+    constructor(code: OsvErrorCode, message: string);
+}
+
+### ./osv#OsvErrorCode
+export type OsvErrorCode =
+"OSV_STATUS"
+ | "OSV_ANSWER"
+ | "OSV_PAGES";
+
+### ./osv#OsvFetch
+export type OsvFetch = (url: string, init: {
+    readonly method: "POST";
+    readonly headers: Record<string, string>;
+    readonly body: string;
+}) => Promise<{
+    readonly status: number;
+    readonly text: () => Promise<string>;
+}>;
+
+### ./osv#OsvQuery
+export interface OsvQuery {
+    readonly package: string;
+    readonly page: string | null;
+}
+
+### ./osv#OsvRequest
+export interface OsvRequest {
+    readonly method: "POST";
+    readonly url: string;
+    readonly headers: Record<string, string>;
+    readonly body: string;
+}
+
+### ./osv#OsvRow
+export interface OsvRow {
+    readonly package: string;
+    readonly ids: readonly string[];
+}
+
+### ./osv#osvBatch
+export declare function osvBatch(answer: unknown, queries: readonly OsvQuery[]): OsvBatch | null;
+
+### ./osv#osvBatchRequest
+export declare function osvBatchRequest(queries: readonly OsvQuery[], api?: string): OsvRequest;
+
+### ./osv#readOsvAdvisories
+export declare function readOsvAdvisories(fetch: OsvFetch, packages: readonly string[], api?: string): Promise<OsvRow[]>;
