@@ -699,6 +699,7 @@ const adapter = sqliteAdapter({ catalog: catalog ?? first, path: "garden.db", fo
 - `catalog` is `undefined` when the file has no record of a catalog. Records that break a rule give the refusal `BAD_CATALOG`.
 - `foreign: "refuse"` stops an open or a change that needs the name of a table or a view of a different program. The refusal is `FOREIGN_TABLE`, and the file stays as it was.
 - The default is `foreign: "use"`: such a table follows the catalog, and a column that the catalog does not have goes.
+- With `use`, two names that differ only in the case of their letters are one name, as in SQLite. A table that has rows and no column `_id` gives the refusal `FOREIGN_TABLE`.
 - With `open: { readOnly: true }`, the adapter makes no table. A file that does not have the tables of the catalog gives the refusal `OLD_DEFINITIONS`.
 
 ### A file of a host
@@ -1549,6 +1550,18 @@ await deleteEntries(work, [{ id: "ben", version }]);
 - A save of a file keeps its metadata. With no `type`, it also keeps its type.
 - With no `value` and with `seconds`, a save changes only the time limit. With `ends`, a save of a document keeps an end of its own.
 
+The procedures `datastore.entries.save` and `datastore.entries.delete` do the same for a caller in a different process. The host gives the work of each caller:
+
+```ts
+const module = createDatastoreModule({
+  entriesOf: async ({ store, container, use, ids }, context) => workOf(store, container, use, ids, context),
+});
+```
+
+- `entriesOf` gives the store, the container and the rights of the caller. It gives `undefined` for a caller with no right, and the answer is `NOT_FOUND`.
+- `ids` are the ids of the call. A host with a SQLite file reads the end times of these entries for `ends`.
+- A refusal is the answer `{ ok: false, code, message, field }` with the words of the `EntryRefusal`. A fault of the store is an error.
+
 ### A store that does not answer
 
 ```ts
@@ -1703,6 +1716,8 @@ Each run also has an arm with a planted delay. A gate that does not see the dela
 | `datastore.bucket.delete` | `{ store, container, name, graceSeconds, expectedVersion }` | It gives `{ ok, changed }`. The bytes stay for `graceSeconds`. |
 | `datastore.bucket.restore` | `{ store, container, name }` | It gives `{ ok, changed }`: a file in its grace time comes back. |
 | `datastore.bucket.sweep` | `{ store, container }` | It gives `{ ok, count }`: the count of the files whose bytes it removed. |
+| `datastore.entries.save` | `{ store, container, entries }`, each entry with `id`, `version`, `value`, `data`, `type`, `size`, `seconds` | It saves documents, keys or files after a check of each one, and gives `{ ok, ids }`. |
+| `datastore.entries.delete` | `{ store, container, entries }`, each entry with `id` and `version` | It deletes documents, keys or files after a check of each one, and gives `{ ok, count }`. |
 | `datastore.catalog.fromRows` | `{ workspace, rows }` | It gives `{ ok, catalog }` from the rows of the tables of a catalog, or `{ ok, problems }`. It reads no store. |
 | `datastore.catalog.fromSchemas` | `{ workspace, documents }` | It gives `{ ok, counts, refusals, catalog }`. It writes nothing, so a call is a dry run of the move. |
 | `datastore.catalog.toSchemas` | `{ catalog }` | It gives `{ ok, counts, refusals, documents }`. |
