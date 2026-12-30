@@ -18,7 +18,7 @@ import { fakeShell } from "@procedures/shell/testing";
 import { NOISE, SILENT, wavOf } from "../test/recordings.js";
 import { createSpeechModule, type SpeechTranscribeOutput } from "./index.js";
 import { isSilentRecording, SILENT_PEAK, wavSamples } from "./silence.js";
-import { REMOVAL_REASON, SEGMENTS_REMOVED } from "./telemetry.js";
+import { REMOVAL_REASON, SEGMENTS_REMOVED, SILENCE_CHECK } from "./telemetry.js";
 
 const folder = mkdtempSync(join(tmpdir(), "speech-silence-"));
 const model = join(folder, "ggml-base.bin");
@@ -89,6 +89,17 @@ describe("the telemetry of a removal", () => {
     expect(JSON.stringify([records[0]!.body, records[0]!.attributes, marked[0]!.attributes])).not.toMatch(/Thank|Ana|recording-/);
   });
 
+  it.each([
+    ["silent", wavOf(SILENT[0]!.samples)],
+    ["sound", wavOf(NOISE[0]!.samples)],
+    ["unread", Buffer.from("ID3 made-up audio")],
+  ])("puts the answer of the rule on the span of the call: %s", async (answer, bytes) => {
+    const file = fileOf(bytes);
+    await capture.reset();
+    await transcribe(file, INVENTED);
+    expect((await capture.spans()).map((span) => span.attributes[SILENCE_CHECK]).filter((value) => value !== undefined)).toEqual([answer]);
+  });
+
   it("counts nothing for a recording with sound", async () => {
     const file = fileOf(wavOf(NOISE[0]!.samples));
     await capture.reset();
@@ -140,6 +151,7 @@ describe("a file that the rule cannot read", () => {
   it.each([
     ["no WAV file", Buffer.from("ID3 made-up audio")],
     ["an empty file", Buffer.alloc(0)],
+    ["a header with the length 0, as a stopped recorder leaves it", changed(40, [0, 0, 0, 0])],
     ["float samples", changed(20, [3, 0])],
     ["8-bit samples", changed(34, [8, 0])],
     ["a header that is cut", good.subarray(0, 30)],

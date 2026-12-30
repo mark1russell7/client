@@ -54,7 +54,7 @@ A speech model can write words for a recording with no sound, for example "Thank
 
 The rule does not remove the words that the engine writes for noise, for example of a fan. The level of the audio does not tell noise from speech.
 
-The counter `procedures.speech.segments.removed` gives the number of removed segments. The attribute `procedures.speech.removal.reason` names the rule. The span of the call and one log record have the same values, and no text.
+The counter `procedures.speech.segments.removed` gives the number of removed segments. The attribute `procedures.speech.removal.reason` names the rule. The span of the call and one log record have the same values, and no text. The attribute `procedures.speech.silence.check` of the span is `silent`, `sound` or `unread`.
 
 `bench/record.ts` makes recordings with no speech from seeds. With an engine and a model, it writes what the engine gives for each one.
 

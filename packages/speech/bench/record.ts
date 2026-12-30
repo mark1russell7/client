@@ -6,6 +6,9 @@
  * With `--engine` and `--model` it also runs `whisper-cli` and keeps the raw JSON of each run. The
  * folder of `--speech` adds clips with speech: WAV files with 16-bit samples, mono at 16 kHz.
  *
+ * `notes/speech-record-workflow.patch` holds the workflow that runs this script with an engine, a
+ * model and ten clips. A maintainer applies the patch, because each workflow change is a decision.
+ *
  * node packages/speech/bench/record.ts --out <folder> [--engine <whisper-cli> --model <file.bin>] [--speech <folder>] [--tool "whisper-cli b5907"]
  */
 import { execFileSync } from "node:child_process";

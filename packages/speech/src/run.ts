@@ -23,7 +23,7 @@ import { whisperArgs } from "./engine.js";
 import { parseWhisperJson } from "./parse.js";
 import { requireModel, WHISPER_CLI, type FindSpeechEngineOptions } from "./programs.js";
 import { isSilentRecording } from "./silence.js";
-import { segmentsRemoved } from "./telemetry.js";
+import { segmentsRemoved, silenceChecked } from "./telemetry.js";
 import type { Transcript } from "./transcript.js";
 
 /** The default time limit of one run, in milliseconds. A long recording needs more. */
@@ -62,7 +62,10 @@ export interface TranscribeResult extends Transcript {
  * as it is.
  */
 async function withoutSilence(transcript: Transcript, file: string): Promise<Transcript> {
-  if (transcript.segments.length === 0 || (await isSilentRecording(file)) !== true) return transcript;
+  if (transcript.segments.length === 0) return transcript;
+  const silent = await isSilentRecording(file);
+  silenceChecked(silent);
+  if (silent !== true) return transcript;
   segmentsRemoved(transcript.segments.length, "silence");
   return { ...transcript, segments: [] };
 }

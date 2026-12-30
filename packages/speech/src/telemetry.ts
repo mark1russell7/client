@@ -18,6 +18,17 @@ export const REMOVAL_REASON = "procedures.speech.removal.reason";
 /** The rules that remove a segment. `silence`: the recording has no sound. */
 export type RemovalReason = "silence";
 
+/** The attribute of the span of the call with the answer of the rule for silence. */
+export const SILENCE_CHECK = "procedures.speech.silence.check";
+
+/**
+ * This function records the answer of the rule for silence on the active span. `unread` tells that
+ * the rule did not read the recording, so the text of the engine stayed with no check.
+ */
+export function silenceChecked(silent: boolean | undefined): void {
+  trace.getActiveSpan()?.setAttribute(SILENCE_CHECK, silent === undefined ? "unread" : silent ? "silent" : "sound");
+}
+
 /** The counter of each meter provider. A test or a host can replace the global provider. */
 const counters = new WeakMap<MeterProvider, Counter>();
 

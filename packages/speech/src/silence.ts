@@ -62,7 +62,7 @@ const READ_BYTES = 65_536;
 
 /**
  * This function tells whether a recording has no sound: no sample is larger than `SILENT_PEAK`. It
- * gives `undefined` when it cannot read the samples. The read ends at the first larger sample, so
+ * gives `undefined` when it cannot read the samples, or when the file has none. The read ends at the first larger sample, so
  * a recording with sound costs one short read.
  */
 export async function isSilentRecording(path: string): Promise<boolean | undefined> {
@@ -78,14 +78,16 @@ export async function isSilentRecording(path: string): Promise<boolean | undefin
     const head = await file.read(buffer, 0, READ_BYTES, 0);
     const samples = wavSamples(buffer.subarray(0, head.bytesRead));
     if (samples === undefined) return undefined;
-    for (let at = samples.start; at < samples.end; ) {
+    let at = samples.start;
+    while (at < samples.end) {
       const { bytesRead } = await file.read(buffer, 0, Math.min(READ_BYTES, samples.end - at), at);
       const whole = bytesRead - (bytesRead % 2);
       if (whole === 0) break;
       for (let offset = 0; offset < whole; offset += 2) if (Math.abs(buffer.readInt16LE(offset)) > SILENT_PEAK) return false;
       at += whole;
     }
-    return true;
+    // A program that stops early leaves the length 0 in the header, and the file can have speech
+    return at > samples.start ? true : undefined;
   } catch {
     return undefined;
   } finally {

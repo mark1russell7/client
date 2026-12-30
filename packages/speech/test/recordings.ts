@@ -38,6 +38,7 @@ export const SILENT: readonly Recording[] = [
   made("silence, 1 s", 1, () => 0),
   made("silence, 10 s", 10, () => 0),
   made("dither of 1 step, 3 s", 3, (_, r) => r.int(-1, 1)),
+  made("hum of 50 Hz at the limit, 3 s", 3, (at) => 3 * Math.sin((2 * Math.PI * 50 * at) / RATE)),
 ];
 
 /** The recordings with sound and no speech. The rule for silence does not reach them. */
