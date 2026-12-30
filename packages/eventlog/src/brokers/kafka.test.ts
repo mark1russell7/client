@@ -356,7 +356,7 @@ describe("the log on Kafka", () => {
   ])("gives the error code of the answer %i, and works again after it", async (answer, code) => {
     let call: string | undefined;
     const server = await start({ answer: (one) => (one === call ? String(answer) : undefined) });
-    const topic = await events(server);
+    const topic = await events(server, 300);
     call = "Produce probe-events";
     expect(await codeOf(topic.publish("a", "one", 0))).toBe(code);
     call = "Fetch probe-events";
@@ -371,6 +371,20 @@ describe("the log on Kafka", () => {
     const topic = await events(server);
     expect(refused).toBeLessThan(0);
     expect(await topic.head()).toBe(0);
+  });
+
+  it.each([5, 6])("does the call again on the leader after the answer %i, and writes one record", async (answer) => {
+    let refused = 0;
+    let call: string | undefined;
+    const server = await start({ answer: (one) => (one === call && (refused -= 1) >= 0 ? String(answer) : undefined) });
+    const topic = await events(server);
+    [call, refused] = ["Produce probe-events", 2];
+    expect(await topic.publish("a", "one", 0)).toEqual({ kind: "published", position: 1 });
+    expect(refused).toBeLessThan(0);
+    [call, refused] = ["Fetch probe-events", 2];
+    expect(await topic.read(0, 10)).toEqual([row(1, "a", "one")]);
+    expect(refused).toBeLessThan(0);
+    expect(server.records("probe-events")).toHaveLength(1);
   });
 
   it("gives the refusal of a topic at once", async () => {
