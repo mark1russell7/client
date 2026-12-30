@@ -306,12 +306,16 @@ fakeShell: ./testing#fakeShell
 ## ./estimate (dist/estimate.d.ts): names
 
 BASH_BUILTINS: ./estimate#BASH_BUILTINS
+CommandText: ./estimate#CommandText
+ProgramCalls: ./estimate#ProgramCalls
 StartEstimate: ./estimate#StartEstimate
 commandWords: ./estimate#commandWords
 estimateStarts: ./estimate#estimateStarts
 maskHeredocs: ./estimate#maskHeredocs
 maskQuotes: ./estimate#maskQuotes
 programCalls: ./estimate#programCalls
+readCommandText: ./estimate#readCommandText
+readProgramCalls: ./estimate#readProgramCalls
 
 ## ./leftovers (dist/leftovers.d.ts): names
 
@@ -1099,15 +1103,29 @@ export declare function withinLimit<Run extends {
 ### ./estimate#BASH_BUILTINS
 export declare const BASH_BUILTINS: ReadonlySet<string>;
 
+### ./estimate#CommandText
+export interface CommandText {
+    readonly raw: string;
+    readonly masked: string;
+    readonly exact: boolean;
+}
+
+### ./estimate#ProgramCalls
+export interface ProgramCalls {
+    readonly calls: string[][];
+    readonly exact: boolean;
+}
+
 ### ./estimate#StartEstimate
 export interface StartEstimate {
     readonly starts: number;
     readonly programs: number;
     readonly forks: number;
+    readonly exact: boolean;
 }
 
 ### ./estimate#commandWords
-export declare function commandWords(raw: string, masked: string, start: number): string[];
+export declare function commandWords(raw: string, _masked: string, start: number): string[];
 
 ### ./estimate#estimateStarts
 export declare function estimateStarts(cmd: unknown): StartEstimate;
@@ -1120,6 +1138,12 @@ export declare function maskQuotes(cmd: string): string;
 
 ### ./estimate#programCalls
 export declare function programCalls(cmd: string, program: string): string[][];
+
+### ./estimate#readCommandText
+export declare function readCommandText(cmd: string): CommandText;
+
+### ./estimate#readProgramCalls
+export declare function readProgramCalls(cmd: string, program: string): ProgramCalls;
 
 ### ./leftovers#ProcessReads
 export interface ProcessReads {

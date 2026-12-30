@@ -11,7 +11,7 @@ import { shellWhich } from "./procedures/shell/which.js";
 import { shellStream } from "./procedures/shell/stream.js";
 import { shellLockRead } from "./procedures/shell/lock/read.js";
 import { readCommandLine } from "./command/parse.js";
-import { estimateStarts, programCalls } from "./estimate.js";
+import { estimateStarts, readProgramCalls } from "./estimate.js";
 import {
   ShellRunInputSchema,
   ShellExecInputSchema,
@@ -169,7 +169,7 @@ const shellWordsProcedure = createProcedure()
     effects: { reads: [], writes: [] },
     fsRoot: {},
   })
-  .handler(async (input: ShellWordsInput): Promise<ShellWordsOutput> => ({ calls: programCalls(input.command, input.program) }))
+  .handler(async (input: ShellWordsInput): Promise<ShellWordsOutput> => readProgramCalls(input.command, input.program))
   .build();
 
 const shellLockReadProcedure = createProcedure()
