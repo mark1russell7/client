@@ -44,7 +44,7 @@ export async function copyEntry(input: CopyInput, signal?: AbortSignal): Promise
   if (folder && !recursive) throw Object.assign(new Error(`${src} is a folder. Set recursive to copy it.`), { code: "EISDIR", path: src });
 
   const there = await refuseDestination(folder, dest, overwrite, COPY);
-  if (there !== undefined && isSameEntry(source, there)) {
+  if (there !== undefined && (await isSameEntry(src, dest))) {
     throw Object.assign(new Error(`The source and the destination are the same entry: ${dest}`), { code: "EINVAL", path: dest });
   }
   if (folder) await refuseNested(src, dest);

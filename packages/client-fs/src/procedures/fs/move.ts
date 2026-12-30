@@ -69,7 +69,7 @@ async function renameToSameEntry(source: Stats, src: string, dest: string): Prom
   // A file with one name never loses it here
   if (source.isDirectory() || source.nlink < 2) return;
   const [from, to] = [resolve(src), resolve(dest)];
-  const isOneName = basename(from) === basename(to) && isSameEntry(await stat(dirname(from)), await stat(dirname(to)));
+  const isOneName = basename(from) === basename(to) && (await isSameEntry(dirname(from), dirname(to), stat));
   if (!isOneName && (await readdir(dirname(from))).includes(basename(from))) await unlink(from);
 }
 
@@ -88,7 +88,7 @@ export async function moveEntry(input: MoveInput, signal?: AbortSignal): Promise
   const source = await lstat(src);
   const there = await refuseDestination(source.isDirectory(), dest, overwrite, MOVE);
   throwIfStopped(signal, MOVE);
-  if (there !== undefined && isSameEntry(source, there)) {
+  if (there !== undefined && (await isSameEntry(src, dest))) {
     // One entry with two names: two hard links, or a disk that ignores the case of the letters
     await renameToSameEntry(source, src, dest);
     return { src, dest };

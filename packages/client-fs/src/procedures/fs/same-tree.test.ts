@@ -30,7 +30,7 @@ import { dirname, join, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { copy } from "./copy.js";
 import { move } from "./move.js";
-import { leadsToFolder } from "./tree.js";
+import { isSameEntry, leadsToFolder } from "./tree.js";
 
 const WINDOWS = process.platform === "win32";
 
@@ -38,6 +38,7 @@ const WINDOWS = process.platform === "win32";
 const faults = vi.hoisted(() => ({
   disks: undefined as string | undefined,
   before: undefined as ((name: string, paths: string[]) => void) | undefined,
+  numberOf: undefined as ((path: string) => bigint) | undefined,
 }));
 
 /** This function gives an error of the system. */
@@ -59,8 +60,12 @@ vi.mock("node:fs/promises", async (importOriginal) => {
           faults.before?.(name, paths);
           if ((name === "rename" || name === "link") && diskOf(paths[0]!) !== diskOf(paths[1]!)) throw systemError("EXDEV", name);
           const result = await start(...values);
+          if (name !== "lstat" && name !== "stat") return result;
+          const stats = result as { dev: number | bigint; ino: number | bigint };
+          const like = (exact: bigint): number | bigint => (typeof stats.ino === "bigint" ? exact : Number(exact));
           // The second disk has a device number of its own
-          if ((name === "lstat" || name === "stat") && diskOf(paths[0]!) === "two") (result as { dev: number }).dev += 1;
+          if (diskOf(paths[0]!) === "two") stats.dev = like(BigInt(stats.dev) + 1n);
+          if (faults.numberOf !== undefined) stats.ino = like(faults.numberOf(paths[0]!));
           return result;
         },
       ];
@@ -127,6 +132,7 @@ beforeEach(() => {
 
 afterEach(() => {
   faults.before = undefined;
+  faults.numberOf = undefined;
   faults.disks = undefined;
   for (const folder of [base, extra]) {
     if (folder === undefined) continue;
@@ -511,6 +517,22 @@ describe("leadsToFolder", () => {
   });
 });
 
+describe("isSameEntry", () => {
+  it("is true for two hard links of a file, and false for two files and for a path with no entry", async () => {
+    const [file, link, other] = ["file", "link", "other"].map((name) => join(base, "one", name)) as [string, string, string];
+    writeFileSync(file, "a");
+    linkSync(file, link);
+    writeFileSync(other, "a");
+    expect(await isSameEntry(file, link)).toBe(true);
+    expect(await isSameEntry(file, other)).toBe(false);
+    expect(await isSameEntry(file, join(base, "nothing"))).toBe(false);
+    faults.before = (operation) => {
+      if (operation === "lstat") throw systemError("EIO", operation);
+    };
+    await expect(isSameEntry(file, link)).rejects.toMatchObject({ code: "EIO" });
+  });
+});
+
 describe("the options of fs.copy", () => {
   it("copies one file or one link without recursive, and refuses a folder", async () => {
     const src = join(base, "one", "source");
@@ -535,6 +557,20 @@ describe("the options of fs.copy", () => {
     const before = treeOf(join(base, "one", "source"));
     await TRANSFERS.move(join(base, "one", "source"), join(base, "one", `source${sep}`), true);
     expect(treeOf(join(base, "one", "source"))).toEqual(before);
+  });
+
+  it.each(["copy", "move"] as const)("%s replaces an entry whose long file number is the same only after the rounding", async (name) => {
+    for (const kind of ["file", "folder"]) {
+      const [src, dest] = [join(base, "one", `${kind}-source`), join(base, "one", `${kind}-result`)] as const;
+      if (kind === "folder") [src, dest].forEach((path) => makeTree(path, path === src ? "new" : "old"));
+      else [src, dest].forEach((path) => writeFileSync(path, path === src ? "new" : "old"));
+      // A number of Windows. As a JavaScript number, the two are equal
+      faults.numberOf = (path) => 2n ** 60n + (path === src ? 1n : path === dest ? 2n : 3n);
+      expect(Number(faults.numberOf(src))).toBe(Number(faults.numberOf(dest)));
+      await TRANSFERS[name](src, dest, true);
+      faults.numberOf = undefined;
+      expect(readFileSync(kind === "folder" ? join(dest, "real.txt") : dest, "utf8")).toBe("new");
+    }
   });
 
   it("removes the old name when a hard link moves onto another link of its file", async () => {

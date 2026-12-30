@@ -34,9 +34,21 @@ export async function entryAt(path: string): Promise<Stats | undefined> {
   }
 }
 
-/** This function tells if the stats of two paths are of one entry, for example of two hard links of one file. */
-export function isSameEntry(left: Stats, right: Stats): boolean {
-  return left.dev === right.dev && left.ino === right.ino;
+/**
+ * This function tells if two paths are of one entry, for example of two hard links of one file. A path with
+ * no entry is not the same as another path. With `stat` as `read`, it follows a symlink.
+ *
+ * It compares the exact numbers. A file number of Windows has 64 bits, and a JavaScript number keeps 53
+ * of them. Thus two different files can have the same `ino` in the usual stats.
+ */
+export async function isSameEntry(left: string, right: string, read: typeof lstat | typeof stat = lstat): Promise<boolean> {
+  try {
+    const [one, other] = await Promise.all([read(left, { bigint: true }), read(right, { bigint: true })]);
+    return one.dev === other.dev && one.ino === other.ino;
+  } catch (error) {
+    if (isMissing(error)) return false;
+    throw error;
+  }
 }
 
 /** This function tells if a path leads to a folder. It follows a symlink. */
