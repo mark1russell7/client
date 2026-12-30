@@ -387,6 +387,14 @@ describe("the log on Kafka", () => {
     expect(server.records("probe-events")).toHaveLength(1);
   });
 
+  it.each([19, 20])("does not repeat a write after the answer %i, because the record can be in the topic", async (answer) => {
+    let calls = 0;
+    const server = await start({ answer: (call) => (call === "Produce probe-events" && (calls += 1) > 0 ? String(answer) : undefined) });
+    const topic = await events(server);
+    expect(await codeOf(topic.publish("a", "one", 0))).toBe("DISCONNECTED");
+    expect(calls).toBe(1);
+  });
+
   it("gives the refusal of a topic at once", async () => {
     const server = await start({ answer: (call) => (call.startsWith("Metadata") ? "29" : undefined) });
     await expect(events(server)).rejects.toThrow("Kafka refused a topic with the code 29.");
