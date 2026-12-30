@@ -172,6 +172,51 @@
       },
       "stepRouters": {
         "exempt": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+      },
+      "discountedCorridorPlan": {
+        "exempt": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "drainageEnergy": {
+        "exempt": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "drainageNetwork": {
+        "exempt": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "drainageTree": {
+        "exempt": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "glideCurve": {
+        "exempt": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "linkCurrents": {
+        "exempt": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "opticalCurve": {
+        "exempt": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "riverCurve": {
+        "exempt": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+      },
+      "angleCrossRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "aroundRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "borderWalkRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "imageRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "ripUpRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "rulesRouter": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "routerOfConfig": {
+        "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
       }
     }
   },
