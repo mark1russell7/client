@@ -8,7 +8,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate as tick } from "node:timers/promises";
-import { WINDOWS_RENAME_RETRY_MS } from "./atomic.js";
+import { WINDOWS_RENAME_RETRY_MS } from "@mark1russell7/files/atomic";
 import { editFile } from "./edit.js";
 
 /**

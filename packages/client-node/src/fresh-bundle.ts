@@ -244,6 +244,7 @@ export async function build(spec: FreshBundleSpec): Promise<void> {
     const id = sha256(JSON.stringify([FORMAT, Object.entries(inputs).sort()])).slice(0, 16);
     const dir = join(spec.outDir, id);
     try {
+      // A plain rename: `tmp` is a folder, and an error here tells that the build exists. A second try has no use.
       renameSync(tmp, dir);
     } catch (error) {
       // Another launch made the same build first. Its build is this build.

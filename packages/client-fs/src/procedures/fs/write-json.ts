@@ -5,7 +5,7 @@
  * so a reader sees the old file or the whole new file, never a half-written one.
  */
 
-import { writeFileAtomic } from "../../files/atomic.js";
+import { writeFileAtomic } from "@mark1russell7/files/atomic";
 import type { FsWriteJsonInput, FsWriteJsonOutput } from "../../types.js";
 
 /**
