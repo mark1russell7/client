@@ -7,7 +7,8 @@
 import { describe, expect, it } from "vitest";
 import { PURE_EFFECTS, createRegistry, invokePath, outputValue, type ProcedureRegistry } from "@procedures/client";
 import { jsonModule, registerJsonProcedures } from "./module.js";
-import type { CsvParseOutput, CsvStringifyOutput, JsonDiffOutput, JsonMergeOutput, JsonPatchOutput, JsonQueryOutput, JsonValidateOutput, YamlParseOutput, YamlStringifyOutput } from "./types.js";
+import { jsonEdit } from "./procedures/json/edit.js";
+import type { CsvParseOutput, CsvStringifyOutput, JsonDiffOutput, JsonEditOutput, JsonMergeOutput, JsonPatchOutput, JsonQueryOutput, JsonValidateOutput, YamlParseOutput, YamlStringifyOutput } from "./types.js";
 
 const registry: ProcedureRegistry = createRegistry(jsonModule);
 
@@ -29,9 +30,9 @@ async function failure(promise: Promise<unknown>): Promise<Error> {
 }
 
 describe("the module", () => {
-  it("has nine pure procedures", () => {
+  it("has ten pure procedures", () => {
     const keys = jsonModule.procedures.map((procedure) => procedure.path.join("."));
-    expect(keys).toEqual(["json.query", "json.patch", "json.diff", "json.merge", "json.validate", "yaml.parse", "yaml.stringify", "csv.parse", "csv.stringify"]);
+    expect(keys).toEqual(["json.query", "json.patch", "json.diff", "json.merge", "json.edit", "json.validate", "yaml.parse", "yaml.stringify", "csv.parse", "csv.stringify"]);
     for (const procedure of jsonModule.procedures) {
       expect((procedure.metadata as { effects?: unknown }).effects, procedure.path.join(".")).toBe(PURE_EFFECTS);
     }
@@ -107,6 +108,25 @@ describe("json.patch, json.diff and json.merge", () => {
     expect((await call<JsonMergeOutput>("json.merge", { target: { a: 1, b: { c: 2 } }, patch: { a: null, b: { d: 3 } } })).value).toEqual({ b: { c: 2, d: 3 } });
     expect(await failure(call("json.merge", wire('{"target":{},"patch":{"__proto__":{"polluted":true}}}')))).toMatchObject({ code: "PROTOTYPE_KEY" });
     expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+  });
+});
+
+describe("json.edit", () => {
+  const text = '{\r\n  "a": 1.0,\r\n  "b": { "c": 2 }\r\n}\r\n';
+
+  it("sets one value and keeps the rest of the text", async () => {
+    expect((await call<JsonEditOutput>("json.edit", { text, path: ["b", "c"], value: [3] })).text).toBe(text.replace("2 }", "[3] }"));
+    expect((await call<JsonEditOutput>("json.edit", { text, path: ["d"], value: null })).text).toBe(text.replace("2 }", '2 },\r\n  "d": null'));
+  });
+
+  it("refuses a text or a path that it cannot edit, and a call with no value", async () => {
+    for (const input of [{ text: "[1]", path: ["a"], value: 1 }, { text, path: ["a", "b"], value: 1 }]) {
+      expect(await failure(call("json.edit", input))).toMatchObject({ code: "INVALID_EDIT" });
+    }
+    expect(await failure(call("json.edit", { text, path: ["a"], value: Number.NaN }))).toMatchObject({ code: "NOT_JSON" });
+    expect(await failure(call("json.edit", { text, path: ["a"] }))).toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(await failure(call("json.edit", { text, path: [], value: 1 }))).toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(await failure(jsonEdit({ text, path: [], value: 1 }))).toMatchObject({ code: "INVALID_EDIT" });
   });
 });
 

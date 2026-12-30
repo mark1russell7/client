@@ -16,6 +16,8 @@ type CsvStringifyOptions: .#CsvStringifyOptions
 CsvStringifyOutput: .#CsvStringifyOutput
 JsonDiffInput: .#JsonDiffInput
 JsonDiffOutput: .#JsonDiffOutput
+JsonEditInput: .#JsonEditInput
+JsonEditOutput: .#JsonEditOutput
 JsonError: .#JsonError
 type JsonErrorCode: .#JsonErrorCode
 JsonMergeInput: .#JsonMergeInput
@@ -55,6 +57,7 @@ formatPointer: .#formatPointer
 formulaSafe: .#formulaSafe
 isPlainObject: .#isPlainObject
 jsonDiff: .#jsonDiff
+jsonEdit: .#jsonEdit
 jsonEqual: .#jsonEqual
 jsonMerge: .#jsonMerge
 jsonModule: .#jsonModule
@@ -74,6 +77,7 @@ registerJsonProcedures: .#registerJsonProcedures
 stringifyCsv: .#stringifyCsv
 stringifyYaml: .#stringifyYaml
 validateJson: .#validateJson
+withJsonValue: .#withJsonValue
 yamlParse: .#yamlParse
 yamlStringify: .#yamlStringify
 
@@ -105,6 +109,12 @@ csvStringify: .#csvStringify
 formulaSafe: .#formulaSafe
 parseCsv: .#parseCsv
 stringifyCsv: .#stringifyCsv
+
+## ./edit (dist/edit-entry.d.ts): names
+
+JsonError: .#JsonError
+type JsonErrorCode: .#JsonErrorCode
+withJsonValue: .#withJsonValue
 
 ## Declarations
 
@@ -173,6 +183,18 @@ export interface JsonDiffOutput {
     patch: PatchOperation[];
 }
 
+### .#JsonEditInput
+export interface JsonEditInput {
+    text: string;
+    path: string[];
+    value: unknown;
+}
+
+### .#JsonEditOutput
+export interface JsonEditOutput {
+    text: string;
+}
+
 ### .#JsonError
 export declare class JsonError extends Error {
     readonly code: JsonErrorCode;
@@ -187,6 +209,7 @@ export type JsonErrorCode =
  | "PROTOTYPE_KEY"
  | "INVALID_PATCH"
  | "TEST_FAILED"
+ | "INVALID_EDIT"
  | "INVALID_YAML"
  | "INVALID_SCHEMA"
  | "INVALID_CSV";
@@ -392,6 +415,9 @@ export declare function isPlainObject(value: unknown): value is Record<string, u
 ### .#jsonDiff
 export declare function jsonDiff(input: JsonDiffInput): Promise<JsonDiffOutput>;
 
+### .#jsonEdit
+export declare function jsonEdit(input: JsonEditInput): Promise<JsonEditOutput>;
+
 ### .#jsonEqual
 export declare function jsonEqual(a: JsonValue, b: JsonValue): boolean;
 
@@ -454,6 +480,9 @@ export declare function stringifyYaml(value: JsonValue, options?: YamlStringifyO
 
 ### .#validateJson
 export declare function validateJson(value: JsonValue, schema: unknown): ValidationResult;
+
+### .#withJsonValue
+export declare function withJsonValue(text: string, path: readonly [string, ...string[]], value: unknown): string | undefined;
 
 ### .#yamlParse
 export declare function yamlParse(input: YamlParseInput): Promise<YamlParseOutput>;

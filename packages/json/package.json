@@ -48,6 +48,11 @@
       "types": "./dist/csv-entry.d.ts",
       "import": "./dist/csv-entry.js",
       "default": "./dist/csv-entry.js"
+    },
+    "./edit": {
+      "types": "./dist/edit-entry.d.ts",
+      "import": "./dist/edit-entry.js",
+      "default": "./dist/edit-entry.js"
     }
   },
   "files": [

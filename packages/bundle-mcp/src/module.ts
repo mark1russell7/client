@@ -186,6 +186,7 @@ export const mcpExclude: readonly string[] = [
   "sqlite.checkpointWorker.resume",
   "sqlite.checkpointWorker.round",
   "sqlite.checkpointWorker.startLog",
+  "json.edit",
   "mongo.collections.moveSequence",
   "mongo.documents.bulk",
   "mongo.watch",

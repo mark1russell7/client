@@ -77,6 +77,24 @@ export interface JsonMergeOutput {
 }
 
 // =============================================================================
+// json.edit Types - Set one value in a JSON text and keep the rest of the text
+// =============================================================================
+
+export interface JsonEditInput {
+  /** The JSON text of an object, for example the text of a package.json file. */
+  text: string;
+  /** The keys from the outer object to the value. */
+  path: string[];
+  /** The new value. */
+  value: unknown;
+}
+
+export interface JsonEditOutput {
+  /** The text after the edit. */
+  text: string;
+}
+
+// =============================================================================
 // json.validate Types - Examine a JSON value against a JSON Schema
 // =============================================================================
 

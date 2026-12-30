@@ -58,6 +58,16 @@ describe("the start of @procedures/json (O50)", () => {
     expect([...packages]).toEqual([]);
   });
 
+  // The entry ./edit reaches no package too
+  it("./edit (src/edit-entry.ts) reaches no package, and exports the function of the root", async () => {
+    const { packages, files } = await staticImports("src/edit-entry.ts");
+    expect(files, "the check follows the imports of the entry").toBeGreaterThan(1);
+    expect([...packages]).toEqual([]);
+    const [root, edit] = await Promise.all([import("./index.js"), import("./edit-entry.js")]);
+    expect(edit.withJsonValue).toBe(root.withJsonValue);
+    expect(edit.JsonError).toBe(root.JsonError);
+  });
+
   it("./csv exports the CSV functions of the root", async () => {
     const [root, csv] = await Promise.all([import("./index.js"), import("./csv-entry.js")]);
     for (const name of ["parseCsv", "stringifyCsv", "csvParse", "csvStringify", "JsonError"] as const) {
