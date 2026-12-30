@@ -1,5 +1,52 @@
 # @procedures/client
 
+## 0.77.1
+
+### Patch Changes
+
+- 2405872: The engine of `@procedures/apps` has seven more procedures, so a host needs no code of its own to show, call, copy and carry an app.
+  
+  - `apps.preview` gives what a page shows of an app: at a version, as one of its roles, or of a manifest that is not saved. The host gives the facts of a workspace in the new setting `facts`.
+  - `apps.call` and `apps.callWrite` run the own procedure of a folder app. The code gets a client that sends only the calls that the app and the caller can both make. The host gives the code in the new setting `code`.
+  - The new entry `./folder` makes the setting `code` from a folder of files on Node.js 22.13 or later. A module stays in its folder and imports only types.
+  - `apps.download` and `apps.import` carry an app as a file, and `apps.copy` copies it, also to a different workspace.
+  - `apps.bookmark` gives a version a title. `apps.history` gives the bookmarks, and the record of an app has the new optional field `bookmarks`.
+  - New functions of `./engine`: `partsOfApp`, `placeProblems`, `viewShapesOf`, `previewOfApp`, `narrowedClient` and `runAppProcedure`. The root has `isGranted`.
+  - Each run of the code of an app has the span `apps.code` and a point of the histogram `apps.code.duration`.
+  - A procedure of an app has the time budget `codeBudgetMs`, which is 30 seconds when the host gives no number. After it the caller gets `CODE_TIMEOUT`.
+  
+  The function `withinBudget` of `@procedures/client/observed` gives its run a signal that aborts after the time budget. A new optional parameter takes the signal of the caller.
+- 2bae9b2: A step of `client.chain` allocates fewer bytes on the host. A chain of 200 steps allocates approximately 4.0 MB more than a chain of one step. Before, this number was 6.8 MB.
+  
+  - All the chains whose steps are calls share one compiled plan. Before, the kernel compiled a new document for each chain. The plan holds no data of a caller, so two chains with the same text and a different scope each get their own result.
+  - A nested call has fewer asynchronous layers and makes fewer copies of its context, its metadata and its options.
+  - **Repair:** `metricsInterceptor()` does not change `metadata.traceparent`. Before, it made a hidden span, and the handler got the id of that span. No exporter had this span, so the trace of a nested call could point to a parent that does not exist.
+  - A nested call with the signal of its caller adds no listener to that signal. The scope of the caller gives it the abort.
+- 6f47b3a: `@procedures/cli-kit` has the rules that a program with a hand-written parser needs. Each new option keeps the old behavior by default.
+  
+  - `defaultCommand` names the command that starts when the command line names none. In a program with only that command, no word names a command, and `--help` shows the help of the command (`programHelp()`).
+  - `usageExitCode` of `createProcedureCli()` gives a wrong command line an exit code of its own, for example 2.
+  - `meta.aliases` gives more names to a flag, and `meta.separators` reads a list in one flag (`--only=a,b`). The description of a procedure and the manifest of `mark` keep the two keys.
+  - `checkValues` of `parseCommandLine()` gives a problem for a text that is not in the list of its enum.
+  - `path: false` of `commandLineOf()` leaves out the command path, for a program with a default command.
+  - The procedures `cli.parse`, `cli.help` and `cli.argv` have the same options.
+- 2bae9b2: Some parts of the client load at their first use. Thus a browser bundle has fewer bytes at its start. In the two workers of the documentation site, the size after gzip is 101517 and 102268 bytes, and it was 115219 and 111490 bytes.
+  
+  - These parts load later: the subscriber of the remote events, the code of `route()` and `routeStream()`, the rules of the narrowing, and the code of `procedure.search`, `procedure.manifest` and `procedure.get`. No export changes.
+  - The first subscription starts its call at once. The events that arrive during the load go to the handler after the load, one time and in their sequence.
+  - A call that asks for a narrower capability waits for the rules. When the rules do not load, the call fails and its handler does not run.
+  - A bundler must keep a dynamic `import()` as a file of its own. A bundle with one file has all the parts, as before.
+- 7137c36: A value that holds only references and literals starts no run of the kernel. `hydrateInput()` and the input of a nested call read each reference directly, with the same values and the same errors. A hydration of 200 references makes 62 % fewer function calls and allocates 67 % fewer bytes. A chain of 50 steps makes 19 % fewer function calls. The new test `bench/call-work.test.ts` counts the function calls of four core cases.
+- 09dc759: The search of a catalog ranks with `bm25RankTerms` of `@mark1russell7/text/bm25`. The home merges the starts of words and scores the synonyms, so the search has no code of its own for them. The hits, their order and their scores stay the same. The first search builds the thesaurus, so the load of the package does less work.
+- 3455b83: A new class `ServerEngine` is the procedure server without the remote events, the limits of the calls and the collection procedures.
+  
+  - `ProcedureServer` extends `ServerEngine`. Its options `events`, `limits` and `limitStores` take the same values as before, so no caller changes.
+  - The option `events` of `ServerEngine` takes an `EventPublisher`, or another object with the new interface `ServerEvents`.
+  - The option `limits` of `ServerEngine` takes the object that the new function `serverLimits()` makes from a list of limits.
+  - `server.registerProcedures(createCollectionProcedures(name))` gives the engine the procedures of a collection.
+  - A bundle that uses `ServerEngine` has no publisher, no live state, no code of the subscriptions and no query code. In the journey worker of the documentation site, the size after gzip is 110341 bytes, and it was 131194 bytes.
+- 68695ef: The dependency `@mark1russell7/service` starts at 0.15.8. No export changes.
+
 ## 0.77.0
 
 No changes in this release.
