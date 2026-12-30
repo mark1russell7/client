@@ -168,7 +168,7 @@ async function answerOf(row: Row, path: string): Promise<Answer> {
 }
 
 beforeEach(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), "client-fs-table-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "client-fs-table-")));
   root = join(base, "root");
   outside = join(base, "outside");
   for (const folder of [root, outside, join(root, "sub"), join(root, "other"), join(base, "root2")]) mkdirSync(folder);

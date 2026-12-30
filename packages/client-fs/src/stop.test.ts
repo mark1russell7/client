@@ -59,7 +59,7 @@ let base: string;
 let root: string;
 
 beforeEach(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), "client-fs-stop-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "client-fs-stop-")));
   root = join(base, "root");
   for (const folder of [root, join(base, "second"), join(root, "sub")]) mkdirSync(folder);
   writeFileSync(join(root, "a.json"), "{}");

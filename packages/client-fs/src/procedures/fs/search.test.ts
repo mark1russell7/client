@@ -31,7 +31,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const record =
     <A extends unknown[], R>(open: (...values: A) => R) =>
     (...values: A): R => {
-      opened.push(realpathSync(String(values[0])));
+      opened.push(realpathSync.native(String(values[0])));
       return open(...values);
     };
   // The search with no root starts `glob`, and that function opens its folders by itself
@@ -66,7 +66,7 @@ const RECORDS_READS = ((): boolean => {
 const FILES = ["a.ts", "b.js", "ab.ts", ".hidden.ts", "sub/c.ts", "sub/.dot.ts", "sub/deep/d.ts", "sub/deep/e.js", "lib/x/y/z.ts", ".config/k.ts", "(group)/page.ts", "node_modules/p/i.ts"];
 
 beforeEach(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), "client-fs-search-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "client-fs-search-")));
   root = join(base, "root");
   outside = join(base, "outside");
   mkdirSync(join(outside, "deep"), { recursive: true });

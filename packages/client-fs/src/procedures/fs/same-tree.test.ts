@@ -117,7 +117,7 @@ let base: string;
 let extra: string | undefined;
 
 beforeEach(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), "client-fs-same-tree-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "client-fs-same-tree-")));
   extra = undefined;
   mkdirSync(join(base, "one"));
   mkdirSync(join(base, "two"));
