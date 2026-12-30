@@ -104,7 +104,7 @@ const forms: ReadonlyArray<{ form: string; start: (script: string, stop: Stop) =
       }
       const exit = items.at(-1) as Extract<CommandStreamItem, { type: "exit" }>;
       const stdout = items.map((item) => (item.type === "stdout" ? `${item.line}\n` : "")).join("");
-      return { ...exit, stdout, success: exit.exitCode === 0 && !exit.timedOut && !exit.aborted };
+      return { ...exit, stdout, success: exit.exitCode === 0 && exit.signal === undefined && !exit.timedOut && !exit.aborted };
     },
   },
   {
@@ -219,10 +219,10 @@ describe.skipIf(process.platform === "win32").each(forms)("a stop of $form", ({ 
 
 describe.skipIf(process.platform === "win32")("the end of the host at a signal", () => {
   /** This function starts a script, and it records the signals that the hook sends to this process instead of the end of the tests. */
-  const host = (script: string): { call: Promise<End>; own: () => unknown[] } => {
+  const host = (script: string, form = forms[0]!): { call: Promise<End>; own: () => unknown[] } => {
     const kill = process.kill.bind(process);
     const spy = vi.spyOn(process, "kill").mockImplementation((pid, signal) => (pid === process.pid ? true : kill(pid, signal)));
-    return { call: forms[0]!.start(script, {}), own: () => spy.mock.calls.filter(([pid]) => pid === process.pid).map(([, signal]) => signal) };
+    return { call: form.start(script, {}), own: () => spy.mock.calls.filter(([pid]) => pid === process.pid).map(([, signal]) => signal) };
   };
 
   it("gives each command its grace, so a program removes its lock file", async () => {
@@ -237,6 +237,17 @@ describe.skipIf(process.platform === "win32")("the end of the host at a signal",
       return own().length > 0;
     });
     expect(own()).toEqual(["SIGTERM"]);
+  });
+
+  it.each(forms)("is no success of $form, also when the program exits with 0", async (form) => {
+    const { call, own } = host(ENDS_CLEAN, form);
+    await ready();
+    onSignal("SIGTERM");
+    expect(await ended(call)).toMatchObject({ success: false, signal: "SIGTERM" });
+    await until("the host ends", () => {
+      vi.advanceTimersByTime(10);
+      return own().length > 0;
+    });
   });
 
   it("ends a program that ignores the signal after the grace", async () => {

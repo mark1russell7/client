@@ -18,7 +18,7 @@ import { noEnd, stopWords, type CommandOutcome } from "./outcome.js";
 import { spawnProgram, spawnProgramSync } from "./spawn.js";
 import { startTimeLimit, timeLimitFault } from "./time-limit.js";
 import { startCommandSpan } from "./trace.js";
-import { endCommand, OWN_PROCESS_GROUP, track } from "./tree-kill.js";
+import { endCommand, OWN_PROCESS_GROUP, stopSignal, track } from "./tree-kill.js";
 
 /** The options of `execProgramSync`: the options of `execFileSync` of Node, with no `shell`. */
 export type ExecProgramSyncOptions = Omit<ExecFileSyncOptions, "shell">;
@@ -166,14 +166,16 @@ export function execProgram(command: string, args: readonly string[], options: E
       const stdout = text("stdout");
       const stderr = text("stderr");
       // On Windows, and for a program that exits by itself after the signal, the end has an exit code and no signal
-      const endSignal = signal ?? (killed && typeof killSignal === "string" ? killSignal : null);
+      const endSignal = signal ?? stopSignal(child) ?? null;
+      // The end of this process at a signal stops the program too
+      killed ||= stopSignal(child) !== undefined;
       const startFailure = child.pid === undefined ? failure : unended && { code: unended.errorCode };
       span.end({ code, signal: endSignal, ...stopped, stoppedAtLimit: stopped.truncated !== undefined, startError: startFailure });
       if (failure === undefined && !killed && code === 0 && signal === null) {
         resolve({ stdout, stderr });
         return;
       }
-      const why = killed ? `${stopWords({ ...stopped, error: unended?.error })}\n` : "";
+      const why = killed ? `${stopWords({ ...stopped, signal: endSignal ?? undefined, error: unended?.error })}\n` : "";
       const error: ExecProgramError = Object.assign(
         failure ?? new Error(`Command failed: ${cmd}\n${why}${stderr}`),
         failure === undefined ? { code: killed ? null : code, signal: endSignal } : {},

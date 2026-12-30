@@ -12,7 +12,7 @@ import { noEnd, type CommandOutcome } from "./outcome.js";
 import { startChild, startError, startErrorCode, type SpawnOptions } from "./spawn.js";
 import { startTimeLimit, timeLimitFault } from "./time-limit.js";
 import { startCommandSpan, type CommandSpan } from "./trace.js";
-import { endCommand } from "./tree-kill.js";
+import { endCommand, stopSignal } from "./tree-kill.js";
 
 export interface CommandOptions extends SpawnOptions {
   /**
@@ -283,15 +283,15 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
 
     /** This function makes the result: at the end of the child, or with `unended` for a child that did not end after SIGKILL. */
     const ended = (code: number | null, signal: NodeJS.Signals | null, unended?: ReturnType<typeof noEnd>): void => {
+      // On Windows, taskkill ends the process with an exit code and no signal
+      const endSignal = signal ?? stopSignal(child);
       const result: CommandResult = {
         exitCode: code ?? 1,
         stdout: stdout.text(encoding),
         stderr: stderr.text(encoding),
-        success: code === 0 && signal === null && !timedOut && !aborted && !stoppedAtLimit && outputError === undefined,
+        success: code === 0 && endSignal === undefined && !timedOut && !aborted && !stoppedAtLimit && outputError === undefined,
         duration: Date.now() - started,
       };
-      // On Windows, taskkill ends the process with an exit code and no signal
-      const endSignal = signal ?? (timedOut || aborted || stoppedAtLimit || outputError !== undefined ? "SIGTERM" : undefined);
       if (endSignal) result.signal = endSignal;
       if (timedOut) {
         result.timedOut = true;

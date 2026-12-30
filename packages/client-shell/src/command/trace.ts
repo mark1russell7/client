@@ -107,7 +107,8 @@ export function commandErrorType(end: CommandEnd): string | undefined {
     const code = (end.startError as { code?: unknown } | null)?.code;
     return typeof code === "string" && code !== "" ? code : "_OTHER";
   }
-  if (end.code === null) return end.signal ?? "_OTHER";
+  // A program that exits by itself after a signal of the host has an exit code and the signal
+  if (end.code === null || typeof end.signal === "string") return end.signal ?? "_OTHER";
   return end.code === 0 || end.answer === true ? undefined : String(end.code);
 }
 

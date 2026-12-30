@@ -87,7 +87,7 @@ The rules of the helpers:
 - A line ends at `\n` or `\r\n`. A line longer than `maxLineLength` comes out in parts.
 - When the reader of `streamCommand` is slow, the helper stops reading the pipes, so the program waits.
 - When the host exits, the helpers kill each child that still runs.
-- At SIGINT, SIGTERM or SIGHUP, each child first gets that signal and 5 seconds. Then it gets SIGKILL, and the host ends. A second signal ends the wait. A host with its own handler of the signal decides itself.
+- At SIGINT, SIGTERM or SIGHUP, each child first gets that signal and 5 seconds. Then it gets SIGKILL, and the host ends. The result of such a command has the `signal` and `success: false`. A second signal ends the wait. A host with its own handler of the signal decides itself.
 - `spawnProgram` and `spawnProgramSync` do not record the child, so the caller decides when it stops.
 - On Windows, a program name with no folder starts only from a folder of `PATH`, not from the working folder. So a `git.exe` in a cloned repository does not start when a tool runs `git` in its folder. When no folder of `PATH` has the program, the start fails with ENOENT.
 - Only this package starts programs in the repository of the procedures. The import rule `program-start-outside-shell` fails each other package that imports `node:child_process`. An import of the types is permitted.

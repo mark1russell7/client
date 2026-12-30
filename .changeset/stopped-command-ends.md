@@ -15,7 +15,7 @@ This is a MINOR version before 1.0.0, because these changes can break a caller:
 - `execProgram` starts its program in a process group of its own, so a stop reaches the programs that it started. A program that reads from the terminal needs `detached: false`.
 - A tool does not ask `answerExitCode` for a stopped command. In your own code, replace a test of `exitCode === 1` with `answerCode(result) === 1`.
 - A `timeout` of 0 is no limit in each form. A negative number and `NaN` start nothing and give an error. A limit of more than 24.8 days holds. Before, it stopped the program after 1 ms.
-- At SIGINT, SIGTERM or SIGHUP, a host with no handler of its own gives each program that signal and 5 seconds. Before, each program got SIGKILL at once, and git left its lock file.
+- At SIGINT, SIGTERM or SIGHUP, a host with no handler of its own gives each program that signal and 5 seconds. Before, each program got SIGKILL at once, and git left its lock file. The result of such a program has the `signal` and `success: false`, also when it exited with 0.
 - In `fakeShell`, a result with `signal`, `timedOut`, `aborted` or `error` has `success: false`.
 
 Also new:

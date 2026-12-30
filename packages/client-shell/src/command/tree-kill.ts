@@ -151,6 +151,18 @@ export interface EndCommandOptions {
 /** The commands that got the signal of `endCommand`, with the `noEnd` functions of the callers. */
 const endings = new Map<ChildProcess, Set<() => void>>();
 
+/** The first signal of the end of each command that `endCommand` ended. */
+const firstSignals = new WeakMap<ChildProcess, NodeJS.Signals>();
+
+/**
+ * This function gives the first signal that `endCommand` sent to a command, or `undefined`. The end of the host at a signal
+ * uses `endCommand` too, and the command form does not know of it. A program can exit with 0 after such a signal, so
+ * the form reads the stop here.
+ */
+export function stopSignal(child: ChildProcess): NodeJS.Signals | undefined {
+  return firstSignals.get(child);
+}
+
 /**
  * This function ends a command at its time limit, its abort or its stop, in these steps:
  * 1. The process tree gets the first signal.
@@ -170,6 +182,7 @@ const endings = new Map<ChildProcess, Set<() => void>>();
 export function endCommand(child: ChildProcess, options: EndCommandOptions = {}): void {
   const { signal = "SIGTERM", graceMs = END_GRACE_MS, noEnd } = options;
   if (child.pid === undefined) return;
+  if (typeof signal === "string" && !firstSignals.has(child)) firstSignals.set(child, signal);
   killTree(child, signal);
   const before = endings.get(child);
   if (before !== undefined) {

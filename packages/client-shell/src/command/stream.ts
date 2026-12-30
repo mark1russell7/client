@@ -14,7 +14,7 @@ import { unknownEncoding, withTraceEnv } from "./run.js";
 import { startChild, type SpawnOptions } from "./spawn.js";
 import { startTimeLimit, timeLimitFault } from "./time-limit.js";
 import { startCommandSpan } from "./trace.js";
-import { endCommand } from "./tree-kill.js";
+import { endCommand, stopSignal } from "./tree-kill.js";
 
 /** One item of a stream: an output line, or the exit of the program (the last item). */
 export type CommandStreamItem =
@@ -140,11 +140,7 @@ export async function* streamCommand(
     else stdin.end(input);
   }
 
-  let stopped = false;
-  const stop = (): void => {
-    stopped = true;
-    endCommand(child, { graceMs: options.killGraceMs, noEnd: () => finish(null, null, noEnd(child.pid)) });
-  };
+  const stop = (): void => endCommand(child, { graceMs: options.killGraceMs, noEnd: () => finish(null, null, noEnd(child.pid)) });
   const clearLimit = startTimeLimit(options.timeout, () => {
     timedOut = true;
     stop();
@@ -166,7 +162,7 @@ export async function* streamCommand(
   const finish = (code: number | null, signal: NodeJS.Signals | null, unended?: ReturnType<typeof noEnd>): void => {
     if (ended) return;
     clearLimit();
-    const endSignal = signal ?? (stopped ? "SIGTERM" : undefined);
+    const endSignal = signal ?? stopSignal(child);
     const answer = code !== null && options.answerExitCodes?.includes(code) === true;
     span.end({ code, signal: endSignal, timedOut, aborted, answer, startError: unended && { code: unended.errorCode } });
     for (const type of ["stdout", "stderr"] as const) {
