@@ -19,6 +19,7 @@ ArchiveListInput: .#ArchiveListInput
 ArchiveListOutput: .#ArchiveListOutput
 ArchiveModuleOptions: .#ArchiveModuleOptions
 type ArchiveSettings: .#ArchiveSettings
+type CallContext: .#CallContext
 DEFAULT_ARCHIVE_SETTINGS: .#DEFAULT_ARCHIVE_SETTINGS
 DEFAULT_MAX_BYTES: .#DEFAULT_MAX_BYTES
 DEFAULT_MAX_ENTRIES: .#DEFAULT_MAX_ENTRIES
@@ -160,6 +161,11 @@ export interface ArchiveSettings {
     readonly root?: string | undefined;
 }
 
+### .#CallContext
+export interface CallContext {
+    readonly signal?: AbortSignal | undefined;
+}
+
 ### .#DEFAULT_ARCHIVE_SETTINGS
 export declare const DEFAULT_ARCHIVE_SETTINGS: ArchiveSettings;
 
@@ -215,13 +221,13 @@ export interface ZipWriteEntry {
 }
 
 ### .#archiveCreate
-export declare function archiveCreate(input: ArchiveCreateInput, settings?: ArchiveSettings): Promise<ArchiveCreateOutput>;
+export declare function archiveCreate(input: ArchiveCreateInput, settings?: ArchiveSettings, ctx?: CallContext): Promise<ArchiveCreateOutput>;
 
 ### .#archiveExtract
-export declare function archiveExtract(input: ArchiveExtractInput, settings?: ArchiveSettings): Promise<ArchiveExtractOutput>;
+export declare function archiveExtract(input: ArchiveExtractInput, settings?: ArchiveSettings, ctx?: CallContext): Promise<ArchiveExtractOutput>;
 
 ### .#archiveList
-export declare function archiveList(input: ArchiveListInput, settings?: ArchiveSettings): Promise<ArchiveListOutput>;
+export declare function archiveList(input: ArchiveListInput, settings?: ArchiveSettings, ctx?: CallContext): Promise<ArchiveListOutput>;
 
 ### .#archiveModule
 export declare const archiveModule: ProcedureModule;

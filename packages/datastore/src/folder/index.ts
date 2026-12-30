@@ -67,13 +67,13 @@ const BUSY_MS = 5_000;
 
 /** This function does some work with paths of the root, after the check of their real paths. */
 function guarded<T>(root: ResolvedRoot, keys: readonly string[], work: () => Promise<T>): Promise<T> {
-  // The hold stops a file procedure of this process that makes a link between the check and the work.
+  // The hold stops a file procedure of this process that makes a link in this folder between the check and the work.
   return holdRoots("shared", async () => {
     for (const key of keys) {
       if (!(await realPathIsInside(root, join(root.folder, key)))) throw new DatastoreRefusal("BAD_ROWS", "A link in the folder of the store leads out of the folder");
     }
     return work();
-  });
+  }, { places: [root.real, root.folder] });
 }
 
 /** This function gives the bytes of a folder with the guard before each call. */

@@ -16,7 +16,7 @@ import { lstat, mkdir, realpath, rm, symlink, unlink, utimes } from "node:fs/pro
 import { dirname, join } from "node:path";
 import { DEFAULT_ARCHIVE_SETTINGS, formatOfFile, type ArchiveSettings } from "../../format.js";
 import { planExtract, type PlannedEntry, type RawEntry } from "../../paths.js";
-import { inHold, isInside, outsideRoot, placesOf } from "../../root.js";
+import { inHold, isInside, outsideRoot, placesOf, type CallContext } from "../../root.js";
 import { extractTar, readTarEntries } from "../../tar.js";
 import { extractZipFile, readZipDirectory, readZipLink, type ZipEntry } from "../../zip.js";
 import type { ArchiveExtractInput, ArchiveExtractOutput } from "../../types.js";
@@ -75,9 +75,9 @@ function countsOf(planned: readonly PlannedEntry[]): Pick<ArchiveExtractOutput, 
 /**
  * Extract a tar.gz or zip archive into a folder, with a check of each path
  */
-export function archiveExtract(input: ArchiveExtractInput, settings: ArchiveSettings = DEFAULT_ARCHIVE_SETTINGS): Promise<ArchiveExtractOutput> {
-  // The check of the paths and the work start in one hold of the roots: it can make a link
-  return inHold(settings.root, "exclusive", () => extractInRoot(input, settings));
+export function archiveExtract(input: ArchiveExtractInput, settings: ArchiveSettings = DEFAULT_ARCHIVE_SETTINGS, ctx?: CallContext): Promise<ArchiveExtractOutput> {
+  // The check of the paths and the work start in one hold of the root: it can make a link
+  return inHold(settings.root, "exclusive", ["archive", "extract"], ctx, () => extractInRoot(input, settings));
 }
 
 /** The work of `archiveExtract()`, in its hold of the roots. */

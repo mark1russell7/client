@@ -6,6 +6,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { writeFileAtomic, type WriteFileAtomicOptions } from "@mark1russell7/files/atomic";
+import { sharedState } from "../shared-state.js";
 import { KeyedLock } from "./lock.js";
 
 /** The options of `editFile()`. */
@@ -26,8 +27,6 @@ export interface EditFileResult {
 
 /** The function that changes the text. It gives the new text, or `undefined` to write nothing. */
 export type EditTransform<Current> = (current: Current) => string | undefined | PromiseLike<string | undefined>;
-
-let pathLock: KeyedLock | undefined;
 
 /**
  * The key of the lock of a path. The key is absolute, with the real path of the folder. On Windows,
@@ -84,7 +83,7 @@ export async function editFile(
   const change = transform as EditTransform<string | undefined>;
   const { initial, signal, ...write } = options;
   const target = resolve(path);
-  pathLock ??= new KeyedLock();
+  const pathLock = sharedState("paths", () => new KeyedLock());
   const release = await pathLock.acquire(await lockKeyOf(target), { signal });
   try {
     const encoding = write.encoding ?? "utf8";
