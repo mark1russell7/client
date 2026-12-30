@@ -7,7 +7,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
@@ -62,6 +62,11 @@ async function isFree(root: string, mode: RootHoldMode, hold: typeof holdRoot = 
   });
 }
 
+/** A link to a folder: a junction on Windows (no privilege needed), a symlink elsewhere. */
+function linkFolder(target: string, path: string): void {
+  symlinkSync(target, path, process.platform === "win32" ? "junction" : "dir");
+}
+
 describe("the tree of a hold", () => {
   it("is one root folder: two different folders do not wait for each other", async () => {
     await take(one, "exclusive");
@@ -80,8 +85,8 @@ describe("the tree of a hold", () => {
   it("has the symlinks that the path of the root goes through", async () => {
     mkdirSync(join(base, "links"));
     mkdirSync(join(base, "more"));
-    symlinkSync(join(base, "more", "second"), join(base, "links", "first"), "dir");
-    symlinkSync(one, join(base, "more", "second"), "dir");
+    linkFolder(join(base, "more", "second"), join(base, "links", "first"));
+    linkFolder(one, join(base, "more", "second"));
     const linked = join(base, "links", "first", "inner");
     await holdRoot(linked, "shared", ({ real }) => expect(real).toBe(join(one, "inner")));
     await take(linked, "shared");
@@ -92,10 +97,10 @@ describe("the tree of a hold", () => {
 
   it("follows a root whose symlink changed", async () => {
     const link = join(base, "link");
-    symlinkSync(one, link, "dir");
+    linkFolder(one, link);
     expect(await holdRoot(link, "shared", ({ real }) => real)).toBe(one);
-    symlinkSync(two, join(base, "next"), "dir");
-    renameSync(join(base, "next"), link);
+    rmSync(link);
+    linkFolder(two, link);
     await take(two, "exclusive");
     expect(await isFree(link, "shared")).toBe(false);
     expect(await isFree(one, "exclusive")).toBe(true);
