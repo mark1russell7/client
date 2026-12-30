@@ -54,7 +54,8 @@ jobs:
       # the same file, so each pull request checks the site that main deploys. The site deploys with
       # no measured record, and the job measured-record below fails, so the missing record stays red.
       pending: green
-      timeout-minutes: 25
+      # The same limit as the job site of ci.yml, for the same build
+      timeout-minutes: 45
 
   # The strict read of the measured record. The build above deploys without a record, so this job
   # keeps a missing record red: no nightly run of main yet, a failed nightly, or an expired artifact.
