@@ -24,7 +24,7 @@ type NdjsonTailResult: .#NdjsonTailResult
 OUTSIDE_ROOT: .#OUTSIDE_ROOT
 type RootDecision: .#RootDecision
 type RootKind: .#RootKind
-type WriteFileAtomicOptions: .#WriteFileAtomicOptions
+type WriteFileAtomicOptions: @mark1russell7/files/atomic#WriteFileAtomicOptions (external)
 confineFsProcedures: .#confineFsProcedures
 confineToRoot: .#confineToRoot
 copy: .#copy
@@ -54,8 +54,8 @@ rootRulesOf: .#rootRulesOf
 stat: .#stat
 withLock: .#withLock
 write: .#write
-writeFileAtomic: .#writeFileAtomic
-writeFileAtomicSync: .#writeFileAtomicSync
+writeFileAtomic: @mark1russell7/files/atomic#writeFileAtomic (external)
+writeFileAtomicSync: @mark1russell7/files/atomic#writeFileAtomicSync (external)
 
 ## ./module (dist/module.d.ts): names
 
@@ -119,13 +119,13 @@ type LockWaitOptions: .#LockWaitOptions
 NDJSON_LINE_TOO_LONG: .#NDJSON_LINE_TOO_LONG
 type NdjsonTailAction: .#NdjsonTailAction
 type NdjsonTailResult: .#NdjsonTailResult
-type WriteFileAtomicOptions: .#WriteFileAtomicOptions
+type WriteFileAtomicOptions: @mark1russell7/files/atomic#WriteFileAtomicOptions (external)
 editFile: .#editFile
 healNdjsonTail: .#healNdjsonTail
 healNdjsonTailSync: .#healNdjsonTailSync
 withLock: .#withLock
-writeFileAtomic: .#writeFileAtomic
-writeFileAtomicSync: .#writeFileAtomicSync
+writeFileAtomic: @mark1russell7/files/atomic#writeFileAtomic (external)
+writeFileAtomicSync: @mark1russell7/files/atomic#writeFileAtomicSync (external)
 
 ## Declarations
 
@@ -232,15 +232,6 @@ export interface RootDecision {
 ### .#RootKind
 export type RootKind = "fs" | "confined" | "program" | "refused" | "unchanged";
 
-### .#WriteFileAtomicOptions
-export interface WriteFileAtomicOptions {
-    encoding?: BufferEncoding | undefined;
-    mode?: number | undefined;
-    fsync?: boolean | undefined;
-    renameRetryMs?: number | undefined;
-    tempName?: ((target: string) => string) | undefined;
-}
-
 ### .#confineFsProcedures
 export declare function confineFsProcedures(registry: ProcedureRegistry, root: string): ConfinedFs;
 
@@ -328,12 +319,6 @@ export declare function withLock<T>(key: string, fn: () => T | PromiseLike<T>, o
 
 ### .#write
 export declare function write(input: WriteInput): Promise<WriteOutput>;
-
-### .#writeFileAtomic
-export declare function writeFileAtomic(path: string, data: string | Uint8Array | AsyncIterable<Uint8Array>, options?: WriteFileAtomicOptions): Promise<void>;
-
-### .#writeFileAtomicSync
-export declare function writeFileAtomicSync(path: string, data: string | Uint8Array, options?: WriteFileAtomicOptions): void;
 
 ### ./root#ResolvedRoot
 export interface ResolvedRoot {

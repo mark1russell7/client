@@ -8,8 +8,9 @@
  * shown one time works without the network.
  */
 
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { writeFileAtomic } from "@mark1russell7/files/atomic";
 
 /** A tile of a slippy map: the zoom level, the column and the row. */
 export interface Tile {
@@ -62,8 +63,6 @@ export function tileUrl(template: string, tile: Tile): string {
   return template.replace("{z}", () => String(tile.z)).replace("{x}", () => String(tile.x)).replace("{y}", () => String(tile.y));
 }
 
-let written = 0;
-
 /**
  * This function gives the bytes of a tile. It reads the kept file when there is one. Otherwise it
  * gets the tile from the server, keeps it, and gives it.
@@ -97,9 +96,7 @@ export async function cachedTile(tile: Tile, options: CachedTileOptions): Promis
   const maxBytes = options.maxBytes ?? 2 * 1024 * 1024;
   if (bytes.byteLength > maxBytes) throw new Error(`The body for ${url} has ${String(bytes.byteLength)} bytes, more than a tile (${String(maxBytes)})`);
   await mkdir(dirname(file), { recursive: true });
-  written += 1;
-  const temporary = `${file}.${String(process.pid)}-${String(written)}.tmp`;
-  await writeFile(temporary, bytes);
-  await rename(temporary, file);
+  // A kept tile can come from the server again, so the write does not wait for the disk.
+  await writeFileAtomic(file, bytes, { fsync: false });
   return bytes;
 }

@@ -12,8 +12,9 @@
  * older release has no counter: the highest version of its records starts the count.
  */
 
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
+import { writeFileAtomic } from "@mark1russell7/files/atomic";
 import {
   byKey,
   checkProgramVersion,
@@ -150,14 +151,7 @@ export class FileProgramStore implements ProgramStore {
 
   private async write(file: ProgramFile): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true });
-    const temporary = `${this.path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-    try {
-      await writeFile(temporary, `${JSON.stringify(file, null, 2)}\n`, "utf8");
-      await retryOnContention(() => rename(temporary, this.path));
-    } catch (error) {
-      await rm(temporary, { force: true });
-      throw error;
-    }
+    await writeFileAtomic(this.path, `${JSON.stringify(file, null, 2)}\n`);
   }
 
   /**
