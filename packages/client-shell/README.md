@@ -610,7 +610,7 @@ const result = await docker.run(["ps", "--filter", docker.arg("filter", input.fi
 ```
 
 - `run` and `runJson` give a failed result and do not throw. `output` and `json` throw the error of the tool.
-- `output` and `json` also throw for a command that something stopped, when it exited with 0 or gave a part of its JSON. Their `CliToolError` has the cause in `end`, for example `end.timedOut`.
+- `output` and `json` also throw for a command that something stopped, when it exited with 0 or gave a part of its JSON. They throw for an output that `shell.run` cut at its limit too. Their `CliToolError` has the cause in `end`, for example `end.timedOut`.
 - `answerCode(result)` gives the exit code only for a program that ended by itself. `commandFailure(what, result)` makes a `CliToolError` with the cause in its words.
 - `resolve` finds the program at each command. `nodeScript()`, `execPathProgram()` and `findInPath()` help to find a script of a `.cmd` file.
 - `buildArgv()`, `parseJsonDocument()` and `parseJsonOutput()` build an argv and read JSON output.

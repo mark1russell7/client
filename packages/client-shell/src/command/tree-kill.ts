@@ -219,6 +219,8 @@ export function endCommand(child: ChildProcess, options: EndCommandOptions = {})
       // The host does not wait for a process that it cannot end
       child.unref();
       done();
+      // No signal ends this process, so the end of the host does not wait for it
+      forget(child);
       for (const call of settle) call();
     }, END_GRACE_MS);
   }, Math.min(graceMs, MAX_DELAY_MS));

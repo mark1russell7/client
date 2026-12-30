@@ -186,12 +186,15 @@ describe.skipIf(process.platform === "win32").each(forms)("a stop of $form", ({ 
   });
 
   it("settles with an error when the program does not end after SIGKILL", async () => {
+    const hooks = process.listenerCount("SIGTERM");
     const call = start(IGNORES, { timeout: LIMIT, killGraceMs: GRACE });
     const [pid] = await ready();
     // The signals do not reach the program, as for a program of another user
     vi.spyOn(process, "kill").mockReturnValue(true);
     vi.advanceTimersByTime(LIMIT + GRACE + GRACE);
     expect((await ended(call)).error).toContain(`the process ${pid} did not end after SIGKILL`);
+    // The end of the host does not wait for this program
+    expect(process.listenerCount("SIGTERM")).toBe(hooks);
   });
 
   it.each([0, Infinity, 2 ** 31 + LIMIT])("does not stop a program early for the time limit %d", async (timeout) => {

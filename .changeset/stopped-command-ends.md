@@ -10,7 +10,7 @@ A command that is stopped ends in time, and its result tells how it ended.
 
 This is a MINOR version before 1.0.0, because these changes can break a caller:
 
-- `output()` and `json()` of a CLI tool throw for a stopped command, also when it exited with 0. `CliToolError` has the cause in `end`. `success` is false for such a command. To accept the partial output, call `run()` and read its fields.
+- `output()` and `json()` of a CLI tool throw for a stopped command, also when it exited with 0. They also throw when `shell.run` cut the output at its limit. `CliToolError` has the cause in `end`. `success` is false for such a command. To accept the partial output, call `run()` and read its fields.
 - `execProgram` fails for a program that a stop ended, also when it exited with 0. The field `code` is null at a time limit. The error has `timedOut`, `aborted` or `truncated`.
 - `execProgram` starts its program in a process group of its own, so a stop reaches the programs that it started. A program that reads from the terminal needs `detached: false`.
 - A tool does not ask `answerExitCode` for a stopped command. In your own code, replace a test of `exitCode === 1` with `answerCode(result) === 1`.

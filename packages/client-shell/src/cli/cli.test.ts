@@ -147,6 +147,8 @@ describe("a command that something stopped", () => {
     const result = await tool.runJson(["list"], {}, { client: fakeShell(LATE).client });
     expect(result.success).toBe(false);
     expect("data" in result).toBe(false);
+    const cut = await tool.runJson(["list"], {}, { client: fakeShell({ stdout: "[1]", truncated: { stdout: true, stderr: false } }).client });
+    expect("data" in cut).toBe(false);
   });
 
   it.each([
@@ -155,6 +157,7 @@ describe("a command that something stopped", () => {
     { end: { exitCode: 1, signal: "SIGSEGV" }, words: "the signal SIGSEGV ended it", exitCode: 1 },
     { end: { exitCode: 1, error: "spawn tool ENOENT", errorCode: "ENOENT" }, words: "spawn tool ENOENT", exitCode: 1 },
     { end: { exitCode: 3 }, words: "exit 3", exitCode: 3 },
+    { end: { stdout: "[1]", truncated: { stdout: true, stderr: false } }, words: "its output is longer than the limit", exitCode: 1 },
   ])("throws in output and json: $words", async ({ end, words, exitCode }) => {
     const ctx = { client: fakeShell(end).client };
     for (const call of [tool.output(["list"], {}, ctx), tool.json(["list"], {}, ctx)]) {

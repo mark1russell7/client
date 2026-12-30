@@ -131,9 +131,9 @@ export interface CliTool {
   call(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
   /** This function runs a command and gives its result. It does not throw: an error gives exit code 1 and its message as `stderr`. */
   run(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
-  /** This function runs a command that writes JSON, and gives `data` when `parse` reads the output. A stopped command gives no `data`. It does not throw. */
+  /** This function runs a command that writes JSON, and gives `data` when `parse` reads the output. A stopped command and a cut output give no `data`. It does not throw. */
   runJson(args: readonly string[], options: CliRunOptions, ctx: CliToolContext, parse?: (stdout: string) => unknown): Promise<CliToolJsonOutput>;
-  /** This function runs a command and gives its standard output. It throws the tool error for an exit code other than 0 and for a stopped command. */
+  /** This function runs a command and gives its standard output. It throws the tool error for an exit code other than 0, for a stopped command and for a cut output. */
   output(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<string>;
   /** This function runs a command that writes JSON and gives the parsed value. It throws the tool error for a failure or for output that is not JSON. */
   json<T>(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<T>;
@@ -205,9 +205,11 @@ export function defineCliTool(options: CliToolOptions): CliTool {
 
   const output = async (args: readonly string[], run: CliRunOptions, ctx: CliToolContext): Promise<string> => {
     const result = await call(args, run, ctx);
-    if (!result.success) {
-      const text = result.stderr.trim() || result.stdout.trim();
-      throw makeError(`${commandWords(name, args)} failed (${endWords(result)}): ${text}`.trim(), result.exitCode || 1, result.stderr, outcomeOf(result));
+    const cut = result.truncated?.stdout === true;
+    if (!result.success || cut) {
+      const text = result.stderr.trim() || (cut ? "" : result.stdout.trim());
+      const why = result.success ? "its output is longer than the limit" : endWords(result);
+      throw makeError(`${commandWords(name, args)} failed (${why}): ${text}`.trim(), result.exitCode || 1, result.stderr, outcomeOf(result));
     }
     return result.stdout;
   };
@@ -220,8 +222,8 @@ export function defineCliTool(options: CliToolOptions): CliTool {
     run: runCommand,
     async runJson(args, run, ctx, parse = parseJsonDocument) {
       const result: CliToolJsonOutput = await runCommand(args, run, ctx);
-      // The output of a stopped command is not whole
-      const data = stopWords(result) === undefined ? parse(result.stdout) : undefined;
+      // The output of a stopped command, and a cut output, are not whole
+      const data = stopWords(result) === undefined && result.truncated?.stdout !== true ? parse(result.stdout) : undefined;
       if (data !== undefined) result.data = data;
       return result;
     },
