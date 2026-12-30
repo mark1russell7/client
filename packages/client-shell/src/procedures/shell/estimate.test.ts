@@ -31,15 +31,15 @@ describe("shell.estimate", () => {
   });
 
   it("gives the starts, the programs and the forks of the text", async () => {
-    expect(await estimate("git log | head -3")).toEqual({ starts: 4, programs: 2, forks: 0 });
-    expect(await estimate("cd a && echo b")).toEqual({ starts: 0, programs: 0, forks: 0 });
+    expect(await estimate("git log | head -3")).toEqual({ starts: 4, programs: 2, forks: 0, exact: true });
+    expect(await estimate("cd a && echo b")).toEqual({ starts: 0, programs: 0, forks: 0, exact: true });
   });
 
   it("declares no effect, and runs under a root of the host", async () => {
     const registry = createRegistry(shellModule);
     expect(registry.get(["shell", "estimate"])?.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
     confineToRoot(registry, process.cwd());
-    expect(await estimate("a b", registry)).toEqual({ starts: 2, programs: 1, forks: 0 });
+    expect(await estimate("a b", registry)).toEqual({ starts: 2, programs: 1, forks: 0, exact: true });
   });
 
   it("gives one client span and one duration point for a call, with no part of the line", async () => {
