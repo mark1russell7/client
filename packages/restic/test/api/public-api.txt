@@ -66,16 +66,12 @@ export interface ResticProceduresOptions {
 }
 
 ### .#ResticResult
-export interface ResticResult {
+export interface ResticResult extends CommandOutcome {
     exitCode: number;
     success: boolean;
     stdout: string;
     stderr: string;
     json?: unknown;
-    truncated?: {
-        stdout: boolean;
-        stderr: boolean;
-    } | undefined;
 }
 
 ### .#ResticRunOptions
