@@ -223,6 +223,7 @@ eventDecoder: .#eventDecoder
 eventHash: .#eventHash
 eventId: .#eventId
 eventKey: .#eventKey
+followBackendStep: .#followBackendStep
 followEvents: .#followEvents
 followStep: .#followStep
 openBrokerLog: .#openBrokerLog
@@ -1759,11 +1760,14 @@ export declare function eventId(source: string, type: string, key: readonly Json
 ### .#eventKey
 export declare function eventKey(event: EventEnvelope, key: readonly string[]): Result<readonly JsonValue[], DecodeError>;
 
+### .#followBackendStep
+export declare function followBackendStep(log: Pick<EventBackend, "read" | "head">, request: FollowRequest): Promise<FollowStep>;
+
 ### .#followEvents
 export declare function followEvents(options: FollowOptions): AsyncGenerator<FollowItem, void>;
 
 ### .#followStep
-export declare function followStep(log: Log, request: FollowRequest): FollowStep;
+export declare function followStep(log: Pick<Log, "read" | "head">, request: FollowRequest): FollowStep;
 
 ### .#openBrokerLog
 export declare function openBrokerLog(options: BrokerLogOptions): Promise<EventBackend>;

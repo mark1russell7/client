@@ -88,6 +88,8 @@ describe("APP_FAMILIES", () => {
     ["datastore.bucket.delete", "tables.write"],
     ["datastore.bucket.restore", "tables.write"],
     ["datastore.bucket.sweep", "tables.write"],
+    ["datastore.entries.save", "tables.write"],
+    ["datastore.entries.delete", "tables.write"],
     ["datastore.graphql.schema", "tables.read"],
     ["datastore.graphql.query", "tables.read"],
     ["datastore.graphql.mutate", "tables.write"],
