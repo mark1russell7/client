@@ -1184,8 +1184,8 @@ importers:
         specifier: ^0.16.9
         version: 0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)
       '@mark1russell7/rigor-bench':
-        specifier: ^0.3.36
-        version: 0.3.38(esbuild@0.28.2)
+        specifier: ^0.5.9
+        version: 0.5.9(esbuild@0.28.2)
       '@mark1russell7/rigor-statistics':
         specifier: ^0.1.9
         version: 0.1.29
@@ -1754,8 +1754,8 @@ importers:
         specifier: ^2.1.1
         version: 2.1.9
       '@mark1russell7/rigor-bench':
-        specifier: ^0.3.36
-        version: 0.3.38(esbuild@0.28.2)
+        specifier: ^0.5.9
+        version: 0.5.9(esbuild@0.28.2)
       '@mark1russell7/rigor-chaos':
         specifier: ^0.5.0
         version: 0.5.2
@@ -9666,6 +9666,16 @@ packages:
       esbuild:
         optional: true
 
+  '@mark1russell7/rigor-bench@0.5.9':
+    resolution: {integrity: sha512-cFAwj049KNjGMp/Y++UFBBAQxLe9BwtYV+QmS/Iyd9wpX2eT0THVvLlyQB37h2JZ1lbTr/GF5PbOgYvkp/pXzA==}
+    engines: {node: '>=22'}
+    hasBin: true
+    peerDependencies:
+      esbuild: ^0.28.2
+    peerDependenciesMeta:
+      esbuild:
+        optional: true
+
   '@mark1russell7/rigor-chaos@0.5.2':
     resolution: {integrity: sha512-I7Vg/PEvbIXG68CBrBW7ED++z1KlStGdK79oIVjtKDKTPF59hxV05x/Y7xWqqbVnnTmz+Tl8bvXybIS1P9RKEw==}
     engines: {node: '>=22'}
@@ -9676,6 +9686,10 @@ packages:
 
   '@mark1russell7/rigor-generators@0.2.13':
     resolution: {integrity: sha512-X6C3JyB5rLbHlFy8rWfAHAqBny2xswvcNf2jtEEgQ5MBads1Wpf/GRxfTkwk+LsvsBaJn6kJD8tOWmNuFhQYYQ==}
+    engines: {node: '>=22'}
+
+  '@mark1russell7/rigor-generators@0.2.14':
+    resolution: {integrity: sha512-/eR5xu/G/H3HRUs1tWYo8gOXwtLSOe5CEQ50rZ3jXxmJRLvPW2ocV/8c+Ry9ITuyK0Yyp1GAreEVxB/yTjJvKQ==}
     engines: {node: '>=22'}
 
   '@mark1russell7/rigor-mutation@0.2.34':
@@ -14822,6 +14836,15 @@ snapshots:
     optionalDependencies:
       esbuild: 0.28.2
 
+  '@mark1russell7/rigor-bench@0.5.9(esbuild@0.28.2)':
+    dependencies:
+      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/rigor-generators': 0.2.14
+      '@mark1russell7/rigor-statistics': 0.2.51
+      '@mark1russell7/text': 0.0.52
+    optionalDependencies:
+      esbuild: 0.28.2
+
   '@mark1russell7/rigor-chaos@0.5.2':
     dependencies:
       '@mark1russell7/rigor-generators': 0.2.13
@@ -14830,6 +14853,8 @@ snapshots:
   '@mark1russell7/rigor-generators@0.1.19': {}
 
   '@mark1russell7/rigor-generators@0.2.13': {}
+
+  '@mark1russell7/rigor-generators@0.2.14': {}
 
   '@mark1russell7/rigor-mutation@0.2.34':
     dependencies:

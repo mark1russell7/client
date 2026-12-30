@@ -2,9 +2,9 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { JobRecords } from "@mark1russell7/rigor-bench";
+import { readTwice, type JobRecords } from "@mark1russell7/rigor-bench";
 import { gateReads, limitOf, limitsOf, packRun, unpackRuns, type GateRecords } from "./gate-records.js";
-import { heldSlowdown, READ_CASES, shortOfLastLook, storeGate, WRITE_CASES, type GateLimit } from "./gate-verdict.js";
+import { heldSlowdown, READ_CASES, secondLook, shortOfLastLook, STORE_ROUNDS, storeGate, WRITE_CASES, type GateLimit } from "./gate-verdict.js";
 
 const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")) as T;
 const gate = read<GateLimit>("./gate-limit.json");
@@ -39,6 +39,32 @@ describe("the limits of the gate", () => {
   it.each(CASES)("block %s in each run when it is slower by its stated slowdown", (name) => {
     for (const jobs of runs) expect(storeGate(slower(jobs, name, gate.slowdowns[name]!), INPUT).verdict.blocks).toEqual([name]);
     expect(Math.max(...runs.map((jobs) => heldSlowdown(jobs, name, gate.limits)))).toBeLessThan(gate.slowdowns[name]!);
+  });
+});
+
+describe("the second look over the kept records", () => {
+  /** This function gives the records of the first look, and the rounds up to `rounds` of the cases of a second look. */
+  const upTo = (jobs: readonly JobRecords[], rounds: number, more: readonly string[]): JobRecords[] =>
+    jobs.map((job) => {
+      const kept = <Row extends { case: string; round: number }>(rows: readonly Row[]): Row[] => rows.filter((row) => row.round < (more.includes(row.case) ? rounds : STORE_ROUNDS));
+      return { job: job.job, candidate: kept(job.candidate), aa: kept(job.aa) };
+    });
+
+  it.each(CASES)("decides %s at each slowdown as readTwice does", async (name) => {
+    let again = 0;
+    for (const run of runs) {
+      for (const factor of [1, 1.06, 1.1, 1.15, 1.25]) {
+        const jobs = slower(run, name, factor);
+        const first = storeGate(upTo(jobs, STORE_ROUNDS, []), INPUT);
+        const look = secondLook(first);
+        const last = look === undefined ? first : storeGate(upTo(jobs, look.from + look.rounds, look.cases), INPUT);
+        const twice = await readTwice((rounds, before?: typeof first) => storeGate(upTo(jobs, rounds, before?.more ?? []), INPUT), { rounds: STORE_ROUNDS, outcomeOf: (gate) => gate.outcome, canDecide: (gate) => gate.more.length > 0 });
+        expect({ rounds: look === undefined ? STORE_ROUNDS : look.from + look.rounds, text: last.text }).toEqual({ rounds: twice.rounds, text: twice.read.text });
+        if (look !== undefined) again++;
+      }
+    }
+    // Some of the kept runs have no outcome at the first look, so the test reads the second look too
+    expect(again).toBeGreaterThan(0);
   });
 });
 
