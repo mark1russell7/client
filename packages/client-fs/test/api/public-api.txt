@@ -370,9 +370,7 @@ export interface ResolvedRoot {
 export type RootHoldMode = "shared" | "exclusive";
 
 ### ./root#entryInRoot
-export declare function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, options?: {
-    allowRoot?: boolean;
-}): Promise<string>;
+export declare function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath): Promise<string>;
 
 ### ./root#holdRoot
 export declare function holdRoot<T>(root: string, mode: RootHoldMode, work: (root: ResolvedRoot) => T | PromiseLike<T>, options?: HoldRootOptions): Promise<T>;

@@ -156,7 +156,7 @@ The entry `@procedures/fs/root` has the rules of the root without the procedures
 - `fs.glob` refuses an absolute pattern, a pattern that starts with a drive and a pattern with a `..` segment.
 - The search of `fs.glob` opens no folder outside the root. The names before the first wildcard can go through a symlink in the root. A wildcard and a brace group do not enter a symlink.
 - `fs.glob` leaves out a symlink that goes out of the root, and a symlink that has no real path.
-- `fs.rm` and `fs.move` refuse the root itself: `.`, an empty path, `sub/..` and the absolute path of the root. `fs.write.json` refuses it too.
+- `fs.rm`, `fs.move` and the destination of `fs.copy` refuse the root itself: `.`, an empty path, `sub/..` and the absolute path of the root. `fs.write.json` refuses it too.
 - `fs.rm`, `fs.move` and the destination of `fs.copy` refuse a symlink outside the root, also when it goes into the root.
 - `fs.readdir` with `includeStats` gives no stats for an entry that goes out of the root.
 - The procedures get the absolute path, so the paths of the output are absolute.
@@ -201,7 +201,7 @@ Each file procedure ends at the abort of the signal of its call. The error has t
 - The caller gets the answer at the abort, also when the file system gives no answer.
 - An operation that the system started continues to its end, because Node.js cannot stop it. The call starts no new operation after the abort.
 - The call keeps the hold of its root until that operation ends.
-- A long work stops between two parts: a read, a hash, a walk, a copy or a delete of a folder. A stopped copy or delete leaves the parts that it did.
+- A long work stops between two parts: a read, a hash, a walk, a copy or a delete of a folder. A stopped delete leaves the other entries. A stopped copy or move removes its part, and the destination stays as it was.
 - A stopped `fs.write` can leave a part of the content. `fs.write.json` leaves the old file or the new file.
 - `fs.glob` with `dot: true` and without a root stops only after its walk. The caller still gets the answer at the abort.
 
@@ -210,7 +210,8 @@ Each file procedure ends at the abort of the signal of its call. The error has t
 The open of a pipe waits for its other side, and Node.js cannot stop that wait. Thus the procedures refuse such a path at once, with the code `ERR_FS_NOT_A_FILE`:
 
 - `fs.read`, `fs.read.json`, `fs.hash` and the source of `fs.copy` refuse a pipe, a socket and a device.
-- `fs.write` and the destination of a copy of one file refuse a pipe and a socket. They accept a device, for example `/dev/null`.
+- `fs.write` refuses a pipe and a socket. It accepts a device, for example `/dev/null`.
+- The destination of `fs.copy` refuses a pipe, a socket and a device.
 
 ## File helpers
 
@@ -564,9 +565,7 @@ interface ReaddirEntry {
 
 #### `fs.copy`
 
-Copy a file or directory.
-
-Without `overwrite`, an existing destination is an error with the code `EEXIST`, and the copy changes nothing. This applies to a file and to a folder. With `overwrite`, the copy replaces the files at the destination.
+Copy a file, a symlink or a directory. The section [The rules of a copy and a move](#the-rules-of-a-copy-and-a-move) applies.
 
 ```typescript
 // Copy file
@@ -597,6 +596,7 @@ interface CopyInput {
   dest: string;
   recursive?: boolean;       // Default: true
   overwrite?: boolean;       // Default: false. Without it, an existing destination is an error (EEXIST)
+  merge?: boolean;           // Default: false. With overwrite, keep the files that are only in the old folder
 }
 ```
 
@@ -610,7 +610,7 @@ interface CopyOutput {
 
 #### `fs.move`
 
-Move or rename a file or directory.
+Move or rename a file, a symlink or a directory. The section [The rules of a copy and a move](#the-rules-of-a-copy-and-a-move) applies.
 
 ```typescript
 await client.exec(
@@ -639,6 +639,36 @@ interface MoveOutput {
   dest: string;
 }
 ```
+
+#### The rules of a copy and a move
+
+**The same tree.** A symlink stays a symlink with the same target text. Each entry keeps its times and its mode. A move to another disk gives the same result as a move on one disk.
+
+**An existing destination.** Without `overwrite`, it is an error with the code `EEXIST`, and the call changes nothing. The system refuses the name, so this is also true when another process makes the entry during the call.
+
+**`overwrite` replaces the destination as a whole:**
+
+| Source | Destination | Result |
+| --- | --- | --- |
+| a file or a symlink | a file or a symlink | The source replaces it. The target of an old symlink does not change. |
+| a folder | a folder | The source replaces it. Files that are only in the old folder are removed. |
+| a file or a symlink | a folder | An error with the code `EISDIR`. |
+| a folder | a file or a symlink | An error with the code `ENOTDIR`. |
+
+To keep the files that are only in the old folder, use `fs.copy` with `overwrite: true` and `merge: true`. When a name is in the two folders, the source wins.
+
+**A failure or a stop.** The copy grows next to the destination, with a name such as `.dist.4f1c0a9be2d37586.tmp`. It gets the correct name at the end. After a failure, the call removes this part, and the source and the destination are as they were. A process that stops at once can leave the part.
+
+- A move to another disk deletes the source only after the whole copy has its name.
+- An entry can stay when the system refuses its delete or its way back. Then the error has the path of that entry in `path`.
+- A source in its destination, a destination in its source, and a copy of an entry onto itself give the code `EINVAL`.
+
+**Limits:**
+
+- The replacement of a folder has two renames. Between them, the destination does not exist for a short time.
+- The owner of a file, hard links and extended attributes do not stay in a copy.
+- A file system that cannot keep a time or a mode gets only the content.
+- The files of the two folders use the disk together until the end of the call.
 
 ### Pattern Matching Operations
 

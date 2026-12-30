@@ -122,7 +122,7 @@ interface PathCheck {
   /** The absolute path of a path in the root. After the stop of the call, it throws, so no operation starts. */
   readonly inside: (path: string) => Promise<string>;
   /** The absolute path of an entry that the call removes, moves or replaces. After the stop of the call, it throws. */
-  readonly entry: (path: string, options?: { allowRoot?: boolean }) => Promise<string>;
+  readonly entry: (path: string) => Promise<string>;
 }
 
 /** The options of `rootedHandlers()`. */
@@ -156,7 +156,7 @@ export function rootedHandlers(root: string, { waitMs }: RootedOptions = {}): Fs
           root: resolved,
           signal,
           inside: (path) => checked(inRoot(resolved, path, at)),
-          entry: (path, options) => checked(entryInRoot(resolved, path, at, options)),
+          entry: (path) => checked(entryInRoot(resolved, path, at)),
         });
       },
       { signal, waitMs, procedure: at },
@@ -215,7 +215,7 @@ export function rootedHandlers(root: string, { waitMs }: RootedOptions = {}): Fs
       yield* changes;
     },
     copy: held(["fs", "copy"], "exclusive", async (input, { inside, entry, signal }) =>
-      copyEntry({ ...input, src: await inside(input.src), dest: await entry(input.dest, { allowRoot: true }) }, signal),
+      copyEntry({ ...input, src: await inside(input.src), dest: await entry(input.dest) }, signal),
     ),
     move: held(["fs", "move"], "exclusive", async (input, { entry, signal }) => moveEntry({ ...input, src: await entry(input.src), dest: await entry(input.dest) }, signal)),
     readdir: held(["fs", "readdir"], "shared", async (input, { inside, signal }) =>
