@@ -84,7 +84,7 @@
       "gate": 80,
       "gateOver": "package",
       "cuts": {
-        "contract": { "files": ["src/contract/[a-c]*.ts", "src/contract/d!(atastore).ts", "src/contract/[e-g]*.ts"], "count": 2 },
+        "contract": { "files": ["src/contract/[a-c]*.ts", "src/contract/d!(atastore).ts", "src/contract/[e-g]*.ts"], "count": 3 },
         "dialects": { "files": ["src/sql/features/**/*.ts", "src/sql/native/**/*.ts", "src/duckdb/**/*.ts", "src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/native/**/*.ts", "src/postgres/**/*.ts", "src/sqlite/**/*.ts"], "count": 2 },
         "catalog": { "files": ["src/catalog/**/*.ts", "src/data/**/*.ts", "src/import/**/*.ts", "src/move/**/*.ts"], "count": 5 },
         "documents": { "files": ["src/document/**/*.ts", "src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"], "count": 2 }

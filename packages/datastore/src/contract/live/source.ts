@@ -78,8 +78,8 @@ export async function asyncLiveOpening(source: AsyncLiveSource, since: number | 
   return found.ok ? changeMessages(found.changes, since) : snapshotMessages(await source.snapshot(), found.reason);
 }
 
-/** This function gives the position after some messages: the position of the last message with a position. */
-function positionAfter(messages: readonly LiveMessage[], before: number | undefined): number | undefined {
+/** This function gives the position after an opening: the position of its last message with a position. Each opening ends with `caught-up`. */
+function positionAfter(messages: readonly LiveMessage[], before: number): number {
   let position = before;
   for (const message of messages) if (message.type !== "reset") position = message.position;
   return position;
@@ -108,7 +108,7 @@ export async function* liveSession(source: AsyncLiveSource, options: LiveSession
   const { beatMs = DEFAULT_LIVE_BEAT_MS, signal } = options;
   const opening = await asyncLiveOpening(source, options.since, options.log);
   yield* opening;
-  let sent = positionAfter(opening, options.since) ?? (await source.head());
+  let sent = positionAfter(opening, options.since ?? 0);
   const aborted = (): boolean => signal?.aborted === true;
   // no-raw-loop: the items of one stream, which its reader pulls (ends when the reader stops the stream)
   while (!aborted()) {
@@ -121,7 +121,7 @@ export async function* liveSession(source: AsyncLiveSource, options: LiveSession
     const next = await asyncLiveOpening(source, sent);
     // The opening ends with caught-up. In a running session, the changes alone are enough.
     yield* next.filter((message) => message.type !== "caught-up");
-    sent = positionAfter(next, sent) ?? sent;
+    sent = positionAfter(next, sent);
   }
 }
 

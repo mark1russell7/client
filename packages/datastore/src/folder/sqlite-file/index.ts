@@ -105,8 +105,14 @@ export function testSqliteFile(path: string, { write = false, busyTimeoutMs = FI
 
 const FILE_LINES = Object.fromEntries((Object.keys(FOLDER_CAPABILITIES) as CapabilityId[]).filter((id) => id.startsWith("file-")).map((id) => [id, FOLDER_CAPABILITIES[id]]));
 
-/** The capability list of a SQLite file with its documents and its files. */
-export const SQLITE_FILE_CAPABILITIES: CapabilityList = { ...SQLITE_CAPABILITIES, ...KEY_DOCUMENT_LINES, ...FILE_LINES };
+/** The lines that the documents and the files add to the list of the tables. */
+const ADDED_LINES: Partial<CapabilityList> = { ...KEY_DOCUMENT_LINES, ...FILE_LINES };
+
+/**
+ * The capability list of a SQLite file with its documents and its files, on a Node.js with the authorizer of SQLite. The list of an open
+ * adapter is in its field `capabilities`. With no authorizer, that list has the level `none` for the texts of a person.
+ */
+export const SQLITE_FILE_CAPABILITIES: CapabilityList = { ...SQLITE_CAPABILITIES, ...ADDED_LINES };
 
 /** The options of `sqliteFileAdapter`. */
 export interface SqliteFileOptions {
@@ -137,7 +143,8 @@ export function sqliteFileAdapter({ path, catalog, write = false, foreign = "ref
   const files = lateFiles({ path, write, now, busyTimeoutMs });
   return {
     ...tables,
-    capabilities: { ...SQLITE_FILE_CAPABILITIES, ...capabilities },
+    // The adapter of the tables knows what this Node.js can do, so its list is the first one.
+    capabilities: { ...tables.capabilities, ...ADDED_LINES, ...capabilities },
     documents: (container) => keyDocuments(tables.keySpace!(container), now),
     bucket: files.bucket,
     close: async () => {

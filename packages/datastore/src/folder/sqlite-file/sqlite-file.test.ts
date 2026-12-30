@@ -6,10 +6,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, st
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { withoutAuthorizer } from "../../../test/authorizer.js";
 import type { Catalog } from "../../catalog/index.js";
 import { DATASTORE_ATTRIBUTES, DATASTORE_SCOPE } from "../../telemetry.js";
 import { CONTRACT_CATALOG, PEOPLE } from "../../testing/fixtures.js";
 import { SHAPES_CATALOG } from "../../testing/shape-proofs.js";
+import { lateFiles } from "./files.js";
 import { entryEnds, filesFolderOf, foreignNameIn, makeSqliteFile, sqliteFaultReason, sqliteFileAdapter, testSqliteFile, withSqliteFile, type OpenSqliteFile, type SqliteFileOptions } from "./index.js";
 
 let folder: string;
@@ -125,6 +127,15 @@ describe("the work on a file", () => {
     return adapter.close();
   });
 
+  it("opens on a Node.js with no authorizer, with the level none for the texts of a person", async () => {
+    await withoutAuthorizer(async () => {
+      const adapter = sqliteFileAdapter({ path, catalog: CONTRACT_CATALOG, write: true });
+      expect([adapter.native, adapter.capabilities["native-read"].level, adapter.capabilities["native-write"].level]).toEqual([undefined, "none", "none"]);
+      await adapter.close();
+      await expect(on(async ({ full }) => (await full.documents("pages").set("n1", { a: 1 }), full.documents("pages").get("n1")))).resolves.toMatchObject({ value: { a: 1 } });
+    });
+  });
+
   it("gives one operation for the open, with its refusal and with no path", async () => {
     const capture = captureTelemetry();
     const unregister = capture.register();
@@ -209,6 +220,14 @@ describe("the files of a store", () => {
     });
     writeFileSync(join(folder, "bad.db.files"), "a file");
     await expect(on(async ({ full }) => void (await full.bucket("papers").list().catch(() => undefined)), { path: join(folder, "bad.db") })).resolves.toBeUndefined();
+  });
+
+  it("closes with no error while a folder that does not open still opens", async () => {
+    writeFileSync(filesFolderOf(path), "a file at the place of the folder");
+    const files = lateFiles({ path, write: false, now: Date.now, busyTimeoutMs: 20 });
+    const read = expect(files.bucket({ id: "ctr-papers0000", stored: "s-papers" }).get("a", {})).rejects.toThrow();
+    await expect(files.close()).resolves.toBeUndefined();
+    await read;
   });
 });
 
