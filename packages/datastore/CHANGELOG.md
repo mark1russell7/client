@@ -1,5 +1,13 @@
 # @procedures/datastore
 
+## 0.78.2
+
+### Patch Changes
+
+- 83fa84c: A write of a document whose end is in the past now removes the document of that id at once, for a store that keeps its documents over keys. Before, a read in the first millisecond after the write found the document.
+- Updated dependencies
+  - @procedures/client@0.77.3
+
 ## 0.78.1
 
 ### Patch Changes
