@@ -19,6 +19,7 @@ import type { Message, ResponseItem, Transport } from "../client/types.js";
 import { createProcedure } from "../procedures/define.js";
 import { createRegistry } from "../procedures/module.js";
 import { tracingInterceptor } from "../procedures/interceptors.js";
+import { invokeProcedure } from "../procedures/invoke.js";
 import { ProcedureServer } from "../server/procedure-server.js";
 import { HttpTransport } from "../adapters/http/client/transport.js";
 import type { HttpTransportOptions } from "../adapters/http/client/types.js";
@@ -251,5 +252,28 @@ describe("bindIterable with the context manager of a browser", () => {
     expect(items).toEqual([1, 2]);
     // An early stop of the reader closes the iterator in the context.
     expect(seen).toEqual(["open in", "next in", "reader undefined", "next in", "reader undefined", "return in"]);
+  });
+});
+
+describe.each(managers)("a handler that gives a stream, with %s", (_name, manager) => {
+  it("runs each step in the context of its call, and the reader outside it", async () => {
+    context.setGlobalContextManager(manager());
+    const key = Symbol("call");
+    const seen: unknown[] = [];
+    const count = createProcedure()
+      .path(["test", "count"])
+      .input(z.object({}))
+      .output(z.number())
+      .handler(async function* () {
+        for (const item of [1, 2]) {
+          seen.push(context.active().getValue(key));
+          yield item;
+        }
+      })
+      .build();
+    const output = await context.with(ROOT_CONTEXT.setValue(key, "in"), () => invokeProcedure(count, {}));
+    if (output.kind !== "stream") throw new Error("The handler gave no stream");
+    for await (const _item of output.items) seen.push(context.active().getValue(key));
+    expect(seen).toEqual(["in", undefined, "in", undefined]);
   });
 });

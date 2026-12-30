@@ -79,7 +79,8 @@ describe("a program runs on the kernel", () => {
     expect(await client.exec(program)).toBe(3);
     const prepared = vi.mocked(kernel.prepare).mock.calls.map(([, doc]) => doc);
     expect(prepared).toHaveLength(1);
-    expect(prepared[0]).toEqual({ type: ["client", "add"], value: { a: { type: ["test", "value"], value: { name: "a", value: 1 } }, b: 2 } });
+    // The input of each call is in its plan, so the kernel compiles one document with no input
+    expect(prepared[0]).toEqual({ type: ["client", "add"], value: { a: { type: ["test", "value"], value: null }, b: 2 } });
   });
 
   it("a control-flow procedure runs its operands in a run of the kernel, with the runner of its kind", async () => {
@@ -90,9 +91,8 @@ describe("a program runs on the kernel", () => {
     expect(await client.exec(program)).toEqual({ results: [1, 1, 1], final: 1 });
     expect(calls).toEqual(["one", "two", "three"]);
     const docs = vi.mocked(kernel.prepare).mock.calls.map(([, doc]) => doc as { type: unknown; own?: unknown });
-    // The root call (raw input), then the document of client.chain with the runner of the kind
-    expect(docs.map((doc) => doc.type)).toEqual([["client", "chain"], ["client", "chain"]]);
-    expect(docs[1]!.own).toEqual({ eval: "program.chain" });
+    // The root call (raw input). The document of client.chain with the runner of the kind comes from the plan cache.
+    expect(docs).toEqual([{ type: ["client", "chain"], value: null }]);
   });
 
   it("the run document runs on run() of coeval, and each call is an effect with its place", async () => {

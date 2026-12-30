@@ -24,17 +24,14 @@
  */
 
 import { errorMessage } from "@mark1russell7/text";
-import type { Message, Method, ResponseItem, Transport } from "../client/types.js";
+import type { Message, ResponseItem, Transport } from "../client/types.js";
 import { backoffDelay } from "@mark1russell7/service/backoff";
 import { realClock, type Clock } from "../clock.js";
 import { toMs, type Duration } from "../duration.js";
 import { writeClientLog } from "../logger.js";
+import { SUBSCRIBE_METHOD, SubscriptionError, checkSubscribeOptions, nextSubscriptionId, topicList } from "./subscribe-options.js";
 
-/** The path of the procedure of a subscription. */
-export const EVENTS_SUBSCRIBE_PATH: readonly ["events", "subscribe"] = Object.freeze(["events", "subscribe"] as const);
-
-/** The method of the procedure of a subscription. */
-const SUBSCRIBE_METHOD: Method = Object.freeze({ service: "events", operation: "subscribe" });
+export { EVENTS_SUBSCRIBE_PATH, SubscriptionError } from "./subscribe-options.js";
 
 /** The input of `events.subscribe`. */
 export interface SubscribeInput {
@@ -168,30 +165,6 @@ export interface Subscription {
   readonly id: string;
 }
 
-/** The error that ends a subscription. */
-export class SubscriptionError extends Error {
-  /** The code: a code of the protocol, for example `TOPIC_NOT_FOUND`. */
-  readonly code: string;
-  /** True when a resubscribe can repair the failure. */
-  readonly retryable: boolean;
-  /** The reason of a `FORBIDDEN` error, for example `topic-not-allowed`. */
-  readonly reason?: string | undefined;
-
-  override readonly name = "SubscriptionError";
-
-  constructor(
-    code: string,
-    message: string,
-    retryable: boolean,
-    reason?: string | undefined,
-  ) {
-    super(message);
-    this.code = code;
-    this.retryable = retryable;
-    this.reason = reason;
-  }
-}
-
 /**
  * The parts that a transport adds to its subscriptions. The WebSocket transport waits for its
  * connection, uses its reconnect backoff, its `maxAttempts` and its clock, ends its subscriptions
@@ -221,6 +194,20 @@ export interface SubscriptionHooks {
 /** The part of a transport that a subscription uses. */
 export type EventTransport = Pick<Transport, "send">;
 
+/**
+ * The hooks of a subscription whose call started while this file loaded (`remote-on-demand.ts`). They
+ * are not in the public type.
+ */
+export interface StartedHooks extends SubscriptionHooks {
+  /** The id that the caller has already. */
+  readonly id?: string | undefined;
+  /**
+   * The items of the call that started, or undefined when another shared subscription has them. The
+   * signal of the shared subscription then stops the call, also before the first read of an item.
+   */
+  readonly claim?: ((stop: AbortSignal) => AsyncIterable<ResponseItem<EventItem>> | undefined) | undefined;
+}
+
 /** The codes after which a resubscribe can succeed, also when the item does not say retryable. */
 const RESUBSCRIBE_CODES: ReadonlySet<string> = new Set(["UNAVAILABLE", "TIMEOUT", "CONNECTION_CLOSED", "ABORTED"]);
 
@@ -244,13 +231,6 @@ function defaultBackoff(attempt: number): number {
 /** The delay before try `attempt`: an exponential backoff of `[base, cap, factor, jitter]`. */
 function exponentialBackoff([base, cap, factor, jitter]: readonly [number, number, number, number], attempt: number): number {
   return backoffDelay({ base, factor, cap, jitter: { kind: "subtract", fraction: jitter } }, attempt);
-}
-
-let subscriptions = 0;
-
-/** The topics of a subscription as a list. */
-function topicList(topics: string | readonly string[]): readonly string[] {
-  return typeof topics === "string" ? [topics] : [...topics];
 }
 
 /** A signal that aborts when one of the signals aborts, and a function that removes its listeners. */
@@ -339,14 +319,8 @@ function clockIdOf(clock: Clock | undefined): number {
   return id;
 }
 
-/** The milliseconds of a backoff of the options. A plain number or a function throws a `TypeError`. */
+/** The milliseconds of a backoff of the options. */
 function backoffSettings(backoff: ResubscribeBackoff): [number, number, number, number] {
-  if (backoff === null || typeof backoff !== "object") {
-    const given = typeof backoff === "function" ? "a function" : JSON.stringify(backoff);
-    throw new TypeError(
-      `backoff must be an object of durations such as { initialDelay: ms(250), maxDelay: seconds(30) }, got ${given}. The backoff is no longer a function of milliseconds (EVENTS.md).`,
-    );
-  }
   const base = backoff.initialDelay === undefined ? DEFAULT_BACKOFF.initialDelayMs : toMs(backoff.initialDelay, "backoff.initialDelay");
   const cap = backoff.maxDelay === undefined ? DEFAULT_BACKOFF.maxDelayMs : toMs(backoff.maxDelay, "backoff.maxDelay");
   const factor = backoff.backoffMultiplier ?? DEFAULT_BACKOFF.backoffMultiplier;
@@ -356,10 +330,8 @@ function backoffSettings(backoff: ResubscribeBackoff): [number, number, number, 
 
 /** The resubscribe rules of the options and the hooks. A bad option throws a `TypeError` at once. */
 function policyOf(options: RemoteEventsOptions, hooks: SubscriptionHooks): ResubscribePolicy {
+  checkSubscribeOptions(options);
   const maxAttempts = options.maxAttempts ?? hooks.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
-  if (typeof maxAttempts !== "number" || Number.isNaN(maxAttempts) || maxAttempts < 0) {
-    throw new TypeError(`maxAttempts must be a number from 0 (Infinity for no limit), got ${JSON.stringify(maxAttempts)}`);
-  }
   let backoff: (attempt: number) => number;
   let backoffKey: unknown;
   if (options.backoff !== undefined) {
@@ -395,6 +367,8 @@ interface WireCall {
   readonly hooks: SubscriptionHooks;
   /** The id of the subscription: the prefix of the id of each call. */
   readonly id: string;
+  /** The items of the first call, when it started before this file loaded. */
+  readonly started?: AsyncIterable<ResponseItem<EventItem>> | undefined;
   /** This function gets the topics of each `subscribed` item. */
   readonly onSubscribed: (topics: readonly string[]) => void;
   /** This function runs before each resubscribe try. */
@@ -423,7 +397,8 @@ async function* wireEvents(transport: EventTransport, call: WireCall, stop: Abor
       };
       let failure: { error: SubscriptionError; lost: boolean } | undefined;
       try {
-        for await (const item of transport.send<SubscribeInput, EventItem>(message)) {
+        const started = tries === 1 ? call.started : undefined;
+        for await (const item of started ?? transport.send<SubscribeInput, EventItem>(message)) {
           if (item.status.type === "error") {
             failure = { error: errorOfItem(item), lost: false };
             break;
@@ -583,7 +558,7 @@ class SharedSubscription {
     this.shares = shares;
     this.key = key;
     this.transport = transport;
-    this.call = call;
+    this.call = { ...call, started: (call.hooks as StartedHooks).claim?.(this.stop.signal) };
   }
 
   /** True while a new subscriber can join. */
@@ -781,7 +756,7 @@ export function remoteEvents<T = unknown>(
   const policy = policyOf(options, hooks);
   return {
     [Symbol.asyncIterator]: (): AsyncIterableIterator<RemoteEvent<T>> => {
-      const subscriber = new Subscriber(`events-${++subscriptions}`);
+      const subscriber = new Subscriber((hooks as StartedHooks).id ?? nextSubscriptionId());
       let leave: (() => void) | undefined;
       let stopped = false;
       const stop = (): void => {
@@ -849,7 +824,7 @@ export function subscribeRemote<T = unknown>(
 ): Subscription {
   const list = topicList(topics);
   const policy = policyOf(options, hooks);
-  const subscriber = new Subscriber(`events-${++subscriptions}`);
+  const subscriber = new Subscriber((hooks as StartedHooks).id ?? nextSubscriptionId());
   let confirmed = false;
   let confirm: () => void = () => undefined;
   let refuse: (error: SubscriptionError) => void = () => undefined;

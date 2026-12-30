@@ -49,8 +49,8 @@ import {
 } from "./ref.js";
 import { hydrateInput, runProgram } from "./program.js";
 import { INFERRED_EFFECTS_METADATA_KEY, PURE_EFFECTS, REGISTRY_READ_EFFECTS, effectsValue, withEffects } from "./effects.js";
-import { MANIFEST_FORMAT, describeProcedure as describeEntry, describeRegistry, exposedProcedures, type ProcedureManifest } from "./manifest.js";
-import { SEARCH_MAX_LIMIT, searchDocuments } from "./search.js";
+import type { ProcedureManifest } from "./manifest.js";
+import { MANIFEST_FORMAT, SEARCH_MAX_LIMIT } from "./meta-constants.js";
 import type { JsonSchema } from "./schema.js";
 import { isRuntimeDefined, markRuntimeProgram, runtimeProgramOfHandler } from "./runtime-programs.js";
 import { InvocationError } from "./invoke.js";
@@ -503,7 +503,8 @@ export const getProcedureProcedure: Procedure<
     // A lazy registry loads the package of the path first (roadmap O93)
     const procedure = await resolveIn(ctx?.registry ?? PROCEDURE_REGISTRY, path);
     if (!procedure) return { found: false as const };
-    const entry = describeEntry(procedure);
+    // The code of the manifest and of the search loads with the first call that needs it
+    const entry = (await import("./manifest.js")).describeProcedure(procedure);
     return {
       found: true as const,
       ...describeProcedure(procedure, true),
@@ -571,6 +572,7 @@ export const manifestProcedure: Procedure<{ namespace?: string | undefined }, Pr
     const registry = ctx?.registry ?? PROCEDURE_REGISTRY;
     // A lazy registry loads each package first: the manifest has each procedure (roadmap O93)
     await loadAllIn(registry);
+    const { describeRegistry } = await import("./manifest.js");
     return describeRegistry(registry, {
       ...(ctx?.expose ? { expose: ctx.expose } : {}),
       ...(input.namespace ? { include: (procedure: AnyProcedure) => procedure.path[0] === input.namespace } : {}),
@@ -652,6 +654,7 @@ export const searchProceduresProcedure: Procedure<ProcedureSearchInput, Procedur
     const registry = ctx?.registry ?? PROCEDURE_REGISTRY;
     // A lazy registry loads each package first: the search reads each procedure (roadmap O93)
     await loadAllIn(registry);
+    const [{ exposedProcedures }, { searchDocuments }] = await Promise.all([import("./manifest.js"), import("./search.js")]);
     const namespace = input.namespace;
     const procedures = exposedProcedures(registry, {
       ...(ctx?.expose ? { expose: ctx.expose } : {}),

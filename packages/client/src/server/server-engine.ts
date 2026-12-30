@@ -46,8 +46,9 @@ import { getGlobalEventBus } from "../events/bus.js";
 import type { EventBus } from "../events/types.js";
 import type { NarrowingNote } from "../procedures/narrowing.js";
 import type { ServerDebugReport } from "./types.js";
-import type { KeyedLimiter, LimiterStore } from "@mark1russell7/service/limiter";
-import { CallLimitError, callLimiter, limitedCall, rateLimitedResponse, type CallEntry, type CallLimit, type CallLimiter, type CallLimitRelease } from "./limits.js";
+import type { KeyedLimiter } from "@mark1russell7/service/limiter";
+// Only types: a bundle with the engine and no limits has no code of the limits and no limiter
+import type { CallLimitRelease, LimitAdmission, LimitTarget, ServerLimits } from "./limits.js";
 import { writeLog } from "../logger.js";
 import { contextOfScope, endScope, requestEntry, type Scope } from "../call-scope.js";
 import { meetExpose } from "./face-rules.js";
@@ -279,19 +280,11 @@ export interface ServerEngineOptions extends ServerOptions {
   debug?: boolean | ((report: ServerDebugReport) => void) | undefined;
 
   /**
-   * The limits of the calls (CLI-40). Each limit is a keyed limiter of
-   * `@mark1russell7/service/limiter` on the clock of the server. The server takes one unit of each
-   * limit that covers a call, after the authentication and before the run, for each face. A
-   * refusal is `RATE_LIMITED` with the wait in `retry-after`: HTTP 429 with `Retry-After`. Without
-   * this option, the server limits nothing.
-   *
-   * The server takes the units in the sequence of the limits, and the first refusal stops the call.
-   * A limit before the refusal keeps its unit: the server does not give it back.
+   * The limits of the calls (CLI-40): the object that `serverLimits()` makes, or another object
+   * with the same interface. `ProcedureServer` makes it from its options `limits` and
+   * `limitStores`. Without this option, the server limits nothing.
    */
-  limits?: readonly CallLimit[] | undefined;
-
-  /** The stores that the replicas share, by the name of their dependency, for each limit with a shared store. */
-  limitStores?: Readonly<Record<string, LimiterStore>> | undefined;
+  limits?: ServerLimits | undefined;
 }
 
 /** The options of `registerProcedure()`, `registerProcedures()` and `registerModule()` (CLI-47). */
@@ -387,14 +380,6 @@ export interface PartitionsHandle {
    */
   close(): Promise<void>;
 }
-
-/**
- * The admission of a call by the limits: the refusal, or the call goes in. A call that holds units
- * of an in-flight bound also gets their release (CLI-132).
- */
-type LimitAdmission =
-  | { readonly refusal: ServerResponse<unknown>; readonly release?: undefined }
-  | { readonly refusal?: undefined; readonly release?: CallLimitRelease | undefined };
 
 /**
  * The items of the stream of a keyed call. When the stream ends with a retryable error, `forget`
@@ -496,9 +481,6 @@ function withRequestTimeout(
 // =============================================================================
 // Procedure Server
 // =============================================================================
-
-/** The facts of a call target that the limits read: a procedure, or the method of a handler of `register()`. */
-type LimitTarget = { readonly path: ProcedurePath; readonly metadata?: unknown };
 
 /**
  * The server of a registry, with the parts that each server uses: the expose rule, the admission,
@@ -605,7 +587,7 @@ export class ServerEngine extends Server implements RepositoryProvider, StopPart
   /** The receiver of the debug reports, or undefined when the option `debug` is off. */
   private readonly debugReport: ((report: ServerDebugReport) => void) | undefined;
   /** The limits of the calls (CLI-40), or undefined without the option `limits`. */
-  private readonly callLimits: CallLimiter | undefined;
+  private readonly callLimits: ServerLimits | undefined;
 
   constructor(options: ServerEngineOptions = {}) {
     super(options);
@@ -651,14 +633,11 @@ export class ServerEngine extends Server implements RepositoryProvider, StopPart
                 `[ProcedureServer] ${report.topic} of ${report.requestId}: ${report.message}`,
               )
           : undefined;
-    // The limits of the calls: one keyed limiter for each limit, on the clock of the server (CLI-40)
-    // A failed release of an in-flight bound goes to the logger: its units count until their lease ends (CLI-132)
-    const onReleaseFailure = (limit: string, error: unknown): void => {
-      const message = `The limit ${limit} cannot release the units of a call: ${errorMessage(error)}. The units count until their lease ends.`;
-      writeLog(options.logger, "warn", message, { limit }, `[ProcedureServer] ${message}`);
-    };
-    this.callLimits =
-      options.limits && options.limits.length > 0 ? callLimiter(options.limits, { clock: this.clock, stores: options.limitStores, onReleaseFailure }) : undefined;
+    // The limits of the calls (CLI-40). A list of limits without its code limits nothing, thus the engine refuses it
+    if (options.limits && typeof options.limits.admit !== "function") {
+      throw new TypeError("The option limits of ServerEngine takes the object that serverLimits() makes");
+    }
+    this.callLimits = options.limits;
     // The remote events: the server pins events.subscribe, as a host pins host.health (EVENTS.md).
     // The topic rule is its expose rule, so the pin is always on (CLI-47).
     this.publisher = options.events;
@@ -1134,7 +1113,7 @@ export class ServerEngine extends Server implements RepositoryProvider, StopPart
     const refusal = await this.admit(request);
     if (refusal) return { refusal };
     // The limits come after the authentication, so a key can read the principal (CLI-40)
-    return this.limit(target, request);
+    return this.callLimits?.admit(target, request) ?? {};
   }
 
   /**
@@ -1252,44 +1231,6 @@ export class ServerEngine extends Server implements RepositoryProvider, StopPart
     // A layer before the face can authenticate the request. Its principal is the identity of the scope.
     if (request.principal === undefined && request.scope?.identity !== undefined) request.principal = request.scope.identity;
     return undefined;
-  }
-
-  /**
-   * The limits of a call (CLI-40): one unit of each limit that covers it. The function gives a
-   * `RATE_LIMITED` refusal, or the admission with the release of the units of the in-flight bounds
-   * (CLI-132). A key or a cover function that throws gives `INTERNAL_ERROR`, so a defect of a limit
-   * does not let a call in.
-   */
-  private async limit(target: LimitTarget, request: ServerRequest<unknown>): Promise<LimitAdmission> {
-    if (!this.callLimits) return {};
-    try {
-      const entry = await this.callLimits.enter(limitedCall(target, request));
-      return entry.refused ? { refusal: rateLimitedResponse(request.id, entry.refused) } : { release: entry.release };
-    } catch (error) {
-      const message = `The limits of the server cannot admit the call: ${errorMessage(error)}`;
-      return { refusal: errorResponse(request.id, Object.assign(new Error(message), { code: "INTERNAL_ERROR" }), request) };
-    }
-  }
-
-  /**
-   * The limits of a nested call: the units of each limit without `nested: false` that covers it. The
-   * method throws a refusal as a `CallLimitError`, so the error has the code, the wait and the
-   * metadata of a refusal at the door. A key or a cover function that throws gives `INTERNAL_ERROR`.
-   * The method gives the release of the units of the in-flight bounds, and the invocation calls it
-   * at the end of the nested call (CLI-132).
-   */
-  private async limitNested(invocation: Invocation, request: ServerRequest<unknown>): Promise<CallLimitRelease | undefined> {
-    const limits = this.callLimits;
-    if (!limits) return undefined;
-    let entry: CallEntry;
-    try {
-      entry = await limits.enter(limitedCall(invocation.procedure, request, { depth: invocation.depth, input: invocation.input }));
-    } catch (error) {
-      const message = `The limits of the server cannot admit the nested call of ${pathToKey(invocation.path)}: ${errorMessage(error)}`;
-      throw Object.assign(new Error(message), { code: "INTERNAL_ERROR" });
-    }
-    if (entry.refused) throw new CallLimitError(rateLimitedResponse(request.id, entry.refused, `the nested call of ${pathToKey(invocation.path)}`));
-    return entry.release;
   }
 
   /** One call in flight ended: `drain()` can end when it was the last one. */
@@ -1553,7 +1494,7 @@ export class ServerEngine extends Server implements RepositoryProvider, StopPart
         resources,
         admitItem,
         // The limits without nested: false take the units of each nested call too
-        ...(this.callLimits?.coversNested ? { admitNested: (invocation: Invocation) => this.limitNested(invocation, request) } : {}),
+        ...(this.callLimits?.coversNested ? { admitNested: (invocation: Invocation) => this.callLimits?.admitNested(invocation, request) } : {}),
         // The parts of the narrowing key without effect go to the debug reports (CLI-30)
         onNarrowingNotes: this.narrowingReports(request),
         // The principal of the authentication: ctx.principal, and the nested calls (R18)

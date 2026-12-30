@@ -25,10 +25,18 @@ import type {
   ProcedurePath,
 } from "./types.js";
 import { pathToKey } from "./types.js";
+import { keyOfProcedurePath } from "./path-key.js";
 import { isDataDriven } from "./ref.js";
 import { inferredEffectsOf } from "./effects.js";
 import { callMatches } from "./policy.js";
 import { coversResource, meetResource, permitsResource } from "./resources.js";
+
+/**
+ * The metadata key of the narrowing of a call. Its value is a `CapabilityRequest` as an object or
+ * as JSON text, or a list of them: each item is one source. The rules are in `narrowing.ts`, which
+ * an invocation loads for the first call with this key (CLI-30).
+ */
+export const NARROWING_METADATA_KEY = "procedure-narrowing";
 
 /**
  * The standard resource names. An application adds its own names. `network` also has parts:
@@ -231,7 +239,7 @@ export function capabilityRefusal(
   now: number = Date.now()
 ): CapabilityRefusal | undefined {
   if (!capability) return undefined;
-  const key = pathToKey(procedure.path);
+  const key = keyOfProcedurePath(procedure.path);
   if (capability.deadline !== undefined && now >= capability.deadline) {
     return { reason: "deadline", message: `The deadline of the call passed before ${key} started` };
   }
@@ -295,7 +303,7 @@ export function examinesNestedCall(
   if (callee === undefined || isDataDriven(caller) || capability !== callerCapability) return true;
   const own = effectsOf(caller);
   if (own === undefined) return true;
-  const key = pathToKey(callee.path);
+  const key = keyOfProcedurePath(callee.path);
   if (!(declaredCalls(caller) ?? []).some((entry) => callMatches(entry, key))) return true;
   return edgeFaults(own, callee).length > 0;
 }

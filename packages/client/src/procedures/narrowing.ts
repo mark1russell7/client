@@ -25,14 +25,10 @@
 import { isRecord } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
 import type { Capability, CapabilityRequest, ClearanceOf, ClearanceOrder, PermittedEffects } from "./types.js";
-import { UNLIMITED_CAPABILITY, narrowCapability } from "./capability.js";
+import { NARROWING_METADATA_KEY, UNLIMITED_CAPABILITY, narrowCapability } from "./capability.js";
 import { permitsResource } from "./resources.js";
 
-/**
- * The metadata key of the narrowing of a call. Its value is a `CapabilityRequest` as an object or
- * as JSON text, or a list of them: each item is one source.
- */
-export const NARROWING_METADATA_KEY = "procedure-narrowing";
+export { NARROWING_METADATA_KEY };
 
 /**
  * The HTTP header of the narrowing of a call: the JSON of a `CapabilityRequest`, raw or

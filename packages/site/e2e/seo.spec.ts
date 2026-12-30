@@ -44,6 +44,8 @@ const SCRIPT_BUDGET = 180 * 1024;
  * load off the main thread when a program runs, so they have a budget of their own. Before, they
  * counted in the page only when they loaded before the end of the measure (a matter of timing).
  * The journey uses `ServerEngine`, which has no remote events and no collection procedures (roadmap O121).
+ * The code that few programs use (the subscriber of the remote events, the routes, the search, the manifest) loads in
+ * scripts of its own at its first use. `scripts/worker-sizes.ts` names the modules that grow, before this budget ends.
  */
 const WORKER_BUDGET = 112 * 1024;
 
