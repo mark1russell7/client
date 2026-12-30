@@ -1,5 +1,23 @@
 # @procedures/llm
 
+## 0.77.1
+
+### Patch Changes
+
+- 5a300f7: The dependency `polite-crawler` is `^0.8.0`. Its transport reads at most 64 MiB of an answer, so an endless answer of an embedding server cannot fill the memory. PATCH: the public API does not change.
+- 68695ef: The dependency `@mark1russell7/service` starts at 0.15.8. No export changes.
+- Updated dependencies [2405872]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [68695ef]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+  - @procedures/http@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes
