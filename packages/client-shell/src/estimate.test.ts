@@ -292,6 +292,17 @@ describe("a form that hides no call", () => {
     expect(commandWords(raw, masked, masked.indexOf("git") + 3)).toContain("--f");
   });
 
+  it.each([
+    ["git push \\--force", ["push", "--force"]],
+    ["git push --fo\\rce", ["push", "--force"]],
+    ["git push -u\\f \\-n", ["push", "-uf", "-n"]],
+    ["git log --output=C:\\a\\b C:\\c", ["log", "--output=C:\\a\\b", "C:\\c"]],
+    ["git log a\\-b", ["log", "a\\-b"]],
+  ])("gives the name of a flag as bash reads it, and keeps a path: %j", (text, words) => {
+    expect(wordsOf(text, "git")).toEqual(words);
+    expect(programCalls(text, "git")).toEqual([words]);
+  });
+
   it("counts the fork of a coprocess", () => {
     expect(estimateStarts("coproc { read x; }")).toEqual({ starts: 1, programs: 0, forks: 1, exact: true });
     expect(estimateStarts("echo 'a\ncoproc { read x; }").forks).toBeGreaterThan(0);

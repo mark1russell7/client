@@ -109,6 +109,7 @@ export function readCommandText(cmd: string): CommandText {
  *   The words after the operator that ends such a call come there too. Thus a guard sees each flag.
  * - A redirection with no space before it is a word of its own: `a>f` gives `a` and `>f`, and `2>&1` is one word.
  * - A backslash stays, and the next character starts no quote and ends no word. A backslash before a line end joins the two lines.
+ * - A backslash in the name of a flag goes away, as in bash: `\--force` and `--fo\rce` are `--force`, and `-u\f` is `-uf`. The value after a `=` keeps its backslashes.
  */
 export function commandWords(raw: string, _masked: string, start: number): string[] {
   return wordsTo(raw, start, raw.length).words;
@@ -158,7 +159,12 @@ function wordsTo(raw: string, start: number, to: number): { readonly words: stri
     more.push(...plainWords(raw.slice(i, to)));
     i = to;
   }
-  return { words: words.concat(more), end: i };
+  return { words: words.concat(more).map(flagName), end: i };
+}
+
+/** This function removes the backslashes from the name of a flag. A word that is no flag can be a path of Windows, so it does not change. */
+function flagName(word: string): string {
+  return word.replace(/^\\?-(?:\\?[\w-])*/, (name) => name.replaceAll("\\", ""));
 }
 
 /** This function gives the words of a text with no quotes, brackets and operators. */
