@@ -47,6 +47,8 @@ export interface SpeechTranscribeOutput {
   language?: string | undefined;
   text: string;
   segments: TranscriptSegment[];
+  /** True when the recording gave no text. The output of a recording with text does not have it. */
+  noSpeech?: true | undefined;
 }
 
 const SegmentSchema = z.object({
@@ -63,4 +65,5 @@ export const SpeechTranscribeOutputSchema: z.ZodType<SpeechTranscribeOutput> = z
   language: z.string().optional().describe("The language of the speech"),
   text: z.string().describe("One line for each run of segments of one speaker, as speaker: text"),
   segments: z.array(SegmentSchema),
+  noSpeech: z.literal(true).optional().describe("True when no speech was found, so the text is empty"),
 });

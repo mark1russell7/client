@@ -1,0 +1,124 @@
+diff --git a/.github/workflows/speech-record.yml b/.github/workflows/speech-record.yml
+new file mode 100644
+index 000000000..cb5827831
+--- /dev/null
++++ b/.github/workflows/speech-record.yml
+@@ -0,0 +1,118 @@
++name: Speech record
++
++# The output of whisper.cpp for recordings with no speech and for ten clips with speech. The script
++# packages/speech/bench/record.ts makes the recordings from seeds. espeak-ng makes the clips, so no voice of a
++# person is in the run. A rule that removes the text of noise gets its threshold from these records.
++#
++# The workflow only measures: only a dispatch starts it, and no ruleset needs its checks.
++# Each download has a SHA-256 check: the engine against the digest that GitHub gives for the release asset, and
++# the model against the input model_sha256.
++on:
++  workflow_dispatch:
++    inputs:
++      build:
++        description: "The release tag of whisper.cpp (ggml-org/whisper.cpp)"
++        required: false
++        default: "b5907"
++      model:
++        description: "The name of the model file in the folder ggerganov/whisper.cpp of Hugging Face"
++        required: false
++        default: "ggml-large-v3-turbo-q5_0.bin"
++      model_sha256:
++        description: "The SHA-256 of the model file"
++        required: true
++
++permissions:
++  contents: read
++
++concurrency:
++  group: speech-record-${{ github.ref }}
++  cancel-in-progress: false
++
++jobs:
++  record:
++    name: Speech record
++    runs-on: ubuntu-latest
++    timeout-minutes: 45
++    defaults:
++      run:
++        shell: bash
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 26
++          cache: pnpm
++      - name: Install @procedures/speech
++        uses: mark1russell7/template/.github/actions/pnpm-install@39524e6593c93fe07035ed2f18caebf990a02a5d # main
++        with:
++          args: --frozen-lockfile --filter "@procedures/speech..."
++      - name: Build @procedures/speech
++        run: pnpm --filter "@procedures/speech..." run build
++      - name: Download and check whisper.cpp
++        env:
++          GH_TOKEN: ${{ github.token }}
++          BUILD: ${{ inputs.build }}
++          ASSET: whisper-bin-ubuntu-x64.tar.gz
++        run: |
++          mkdir -p "$RUNNER_TEMP/whisper"
++          gh release download "$BUILD" -R ggml-org/whisper.cpp -p "$ASSET" -D "$RUNNER_TEMP"
++          want=$(gh release view "$BUILD" -R ggml-org/whisper.cpp --json assets -q ".assets[] | select(.name == \"$ASSET\") | .digest")
++          have="sha256:$(sha256sum "$RUNNER_TEMP/$ASSET" | cut -d' ' -f1)"
++          if [ -z "$want" ] || [ "$want" != "$have" ]; then echo "::error::$ASSET has $have, not the digest $want of the release"; exit 1; fi
++          tar -xzf "$RUNNER_TEMP/$ASSET" -C "$RUNNER_TEMP/whisper"
++          engine=$(find "$RUNNER_TEMP/whisper" -type f -name whisper-cli | head -n 1)
++          if [ -z "$engine" ]; then echo "::error::$ASSET has no whisper-cli"; exit 1; fi
++          echo "ENGINE=$engine" >> "$GITHUB_ENV"
++          echo "LD_LIBRARY_PATH=$(dirname "$engine")" >> "$GITHUB_ENV"
++      - name: Download and check the model
++        env:
++          MODEL: ${{ inputs.model }}
++          MODEL_SHA256: ${{ inputs.model_sha256 }}
++        run: |
++          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$MODEL" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$MODEL"
++          echo "$MODEL_SHA256  $RUNNER_TEMP/$MODEL" | sha256sum --check
++      - name: Make ten clips with speech
++        run: |
++          sudo apt-get update -q && sudo apt-get install -y -q espeak-ng sox
++          mkdir -p "$RUNNER_TEMP/speech"
++          n=0
++          while IFS= read -r words; do
++            n=$((n + 1))
++            clip=$(printf '%s/clip-%02d' "$RUNNER_TEMP/speech" "$n")
++            printf '%s\n' "$words" > "$clip.txt"
++            espeak-ng -v en-us -s 150 -w "$RUNNER_TEMP/raw.wav" -- "$words"
++            sox "$RUNNER_TEMP/raw.wav" -b 16 -c 1 -r 16000 "$clip.wav"
++          done <<'WORDS'
++          Thank you.
++          Yes.
++          No, not today.
++          Move the meeting to Tuesday.
++          The second picture is too dark.
++          Please send the list again.
++          Can you make the title larger?
++          I read the report, and I agree with it.
++          Put the blue box to the left of the green box.
++          The train leaves at ten, so be there at nine.
++          WORDS
++      - name: The record
++        env:
++          TOOL: whisper-cli ${{ inputs.build }}
++          MODEL: ${{ inputs.model }}
++        run: >-
++          node packages/speech/bench/record.ts
++          --engine "$ENGINE" --model "$RUNNER_TEMP/$MODEL" --tool "$TOOL"
++          --speech "$RUNNER_TEMP/speech" --out "$RUNNER_TEMP/record"
++          | tee -a "$GITHUB_STEP_SUMMARY"
++      - if: always()
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: speech-record
++          path: |
++            ${{ runner.temp }}/record/*.json
++            ${{ runner.temp }}/speech
++          if-no-files-found: ignore
++          retention-days: 90
