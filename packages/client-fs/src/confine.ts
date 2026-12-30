@@ -163,6 +163,9 @@ function pathValues(value: unknown, name: string, at: ProcedurePath): string[] {
  * This function examines a path that the handler gets as the caller gave it. The check reads a `..`
  * as text: it removes the name before it. A program that starts in `base` follows the links first.
  * The two readings must give the same real path, so the program uses the path of the check.
+ *
+ * The rule is the same on Windows. The system there reads a `..` as text, but some programs follow the
+ * links first, for example the programs of MSYS. The host does not know the program, so it refuses.
  */
 async function nameInRoot(root: ResolvedRoot, path: string, at: ProcedurePath, base: string): Promise<void> {
   const checked = await realPathOf(await inRoot(root, path, at, base));

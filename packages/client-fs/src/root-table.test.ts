@@ -51,6 +51,10 @@ const KINDS = {
   rootDot: () => ".",
   rootUp: () => "sub/..",
   rootAbsolute: () => root,
+  /** A file of the root as text. A system that follows the link first reads a file next to the root. */
+  upAfterLink: () => "door/../a.json",
+  /** A link that leads to itself. */
+  loop: () => "loop",
 } satisfies Record<string, () => string>;
 
 type Kind = keyof typeof KINDS;
@@ -84,29 +88,29 @@ async function firstChange(path: string): Promise<unknown> {
 
 /** The rows, by the key of the procedure and the place of the path. */
 const ROWS: Record<string, Row> = {
-  //                                                                                   file   folder missing self   linkOut behind  back    parent  absolute sibling root: "" . up absolute
-  "fs.read path":       { start: (path) => handlers.read({ path, encoding: "utf8" }),        answers: "ok    error  error   error  refused refused error   refused refused refused error error error error" },
-  "fs.read.json path":  { start: (path) => handlers.readJson({ path }),                      answers: "ok    error  error   error  refused refused error   refused refused refused error error error error" },
-  "fs.hash path":       { start: (path) => handlers.hash({ path }),                          answers: "ok    error  error   error  refused refused error   refused refused refused error error error error" },
-  "fs.stat path":       { start: (path) => handlers.stat({ path }),                          answers: "ok    ok     error   ok     refused refused ok      refused refused refused ok ok ok ok" },
-  "fs.exists path":     { start: (path) => handlers.exists({ path }),                        answers: "ok    ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok" },
-  "fs.readdir path":    { start: (path) => handlers.readdir({ path, recursive: false, includeStats: false }), answers: "error ok error ok refused refused ok refused refused refused ok ok ok ok" },
-  "fs.watch path":      { start: firstChange,                                                answers: "ok    ok     error   ok     refused refused ok      refused refused refused ok ok ok ok" },
-  "fs.glob cwd":        { start: (cwd) => handlers.glob({ pattern: "*", cwd, absolute: false, dot: false }), answers: "none ok none ok refused refused ok refused refused refused ok ok ok ok" },
-  "fs.glob pattern":    { start: (pattern) => handlers.glob({ pattern, absolute: false, dot: false }), answers: "ok ok none ok none none none refused refused refused none none refused refused" },
-  "fs.glob dot":        { start: (pattern) => handlers.glob({ pattern, absolute: false, dot: true }),  answers: "ok ok none ok none none none refused refused refused none none refused refused" },
-  "fs.write path":      { start: (path) => handlers.write({ path, content: "x", encoding: "utf8", mode: "write" }), answers: "ok error ok error refused refused error refused refused refused error error error error" },
+  //                                                                                   file   folder missing self   linkOut behind  back    parent  absolute sibling root: "" . up absolute, up after a link, loop
+  "fs.read path":       { start: (path) => handlers.read({ path, encoding: "utf8" }),        answers: "ok    error  error   error  refused refused error   refused refused refused error error error error ok error" },
+  "fs.read.json path":  { start: (path) => handlers.readJson({ path }),                      answers: "ok    error  error   error  refused refused error   refused refused refused error error error error ok error" },
+  "fs.hash path":       { start: (path) => handlers.hash({ path }),                          answers: "ok    error  error   error  refused refused error   refused refused refused error error error error ok error" },
+  "fs.stat path":       { start: (path) => handlers.stat({ path }),                          answers: "ok    ok     error   ok     refused refused ok      refused refused refused ok ok ok ok ok error" },
+  "fs.exists path":     { start: (path) => handlers.exists({ path }),                        answers: "ok    ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok ok error" },
+  "fs.readdir path":    { start: (path) => handlers.readdir({ path, recursive: false, includeStats: false }), answers: "error ok error ok refused refused ok refused refused refused ok ok ok ok error error" },
+  "fs.watch path":      { start: firstChange,                                                answers: "ok    ok     error   ok     refused refused ok      refused refused refused ok ok ok ok ok error" },
+  "fs.glob cwd":        { start: (cwd) => handlers.glob({ pattern: "*", cwd, absolute: false, dot: false }), answers: "none ok none ok refused refused ok refused refused refused ok ok ok ok none error" },
+  "fs.glob pattern":    { start: (pattern) => handlers.glob({ pattern, absolute: false, dot: false }), answers: "ok ok none ok none none none refused refused refused none none refused refused refused none" },
+  "fs.glob dot":        { start: (pattern) => handlers.glob({ pattern, absolute: false, dot: true }),  answers: "ok ok none ok none none none refused refused refused none none refused refused refused none" },
+  "fs.write path":      { start: (path) => handlers.write({ path, content: "x", encoding: "utf8", mode: "write" }), answers: "ok error ok error refused refused error refused refused refused error error error error ok error" },
   // The write makes a file next to the target, so the root itself is refused, also through a link
-  "fs.write.json path": { start: (path) => handlers.writeJson({ path, value: 1 }),           answers: "ok    error  ok      refused refused refused error  refused refused refused refused refused refused refused" },
-  "fs.mkdir path":      { start: (path) => handlers.mkdir({ path, recursive: true }),        answers: "error ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok" },
-  "fs.rm path":         { start: (path) => handlers.rm({ path, recursive: true, force: true }), answers: "ok ok     ok      ok     refused refused refused refused refused refused refused refused refused refused" },
-  "fs.copy src":        { start: (src) => handlers.copy({ src, dest: "copied", recursive: true, overwrite: false }), answers: "ok ok error ok refused refused ok refused refused refused error error error error" },
+  "fs.write.json path": { start: (path) => handlers.writeJson({ path, value: 1 }),           answers: "ok    error  ok      refused refused refused error  refused refused refused refused refused refused refused ok error" },
+  "fs.mkdir path":      { start: (path) => handlers.mkdir({ path, recursive: true }),        answers: "error ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok error error" },
+  "fs.rm path":         { start: (path) => handlers.rm({ path, recursive: true, force: true }), answers: "ok ok     ok      ok     refused refused refused refused refused refused refused refused refused refused ok error" },
+  "fs.copy src":        { start: (src) => handlers.copy({ src, dest: "copied", recursive: true, overwrite: false }), answers: "ok ok error ok refused refused ok refused refused refused error error error error ok error" },
   // A copy into the root itself adds entries and removes nothing
-  "fs.copy dest":       { start: (dest) => handlers.copy({ src: "other", dest, recursive: true, overwrite: true }), answers: "error ok ok error refused refused refused refused refused refused ok ok ok ok" },
-  "fs.move src":        { start: (src) => handlers.move({ src, dest: "moved", overwrite: false }), answers: "ok ok error ok refused refused refused refused refused refused refused refused refused refused" },
-  "fs.move dest":       { start: (dest) => handlers.move({ src: "other", dest, overwrite: true }), answers: "error error ok error refused refused refused refused refused refused refused refused refused refused" },
+  "fs.copy dest":       { start: (dest) => handlers.copy({ src: "other", dest, recursive: true, overwrite: true }), answers: "error ok ok error refused refused refused refused refused refused ok ok ok ok error error" },
+  "fs.move src":        { start: (src) => handlers.move({ src, dest: "moved", overwrite: false }), answers: "ok ok error ok refused refused refused refused refused refused refused refused refused refused ok error" },
+  "fs.move dest":       { start: (dest) => handlers.move({ src: "other", dest, overwrite: true }), answers: "error error ok error refused refused refused refused refused refused refused refused refused refused error error" },
   // fs.temp takes no path: its folder is .tmp of the root, and the path is the target of a link there
-  "fs.temp .tmp":       { start: (path) => tempThrough(path),                                answers: "error ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok" },
+  "fs.temp .tmp":       { start: (path) => tempThrough(path),                                answers: "error ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok error error" },
 };
 
 /**
@@ -175,6 +179,9 @@ beforeEach(() => {
   linkFolder(outside, join(root, "door"));
   linkFolder(root, join(root, "self"));
   linkFolder(join(root, "sub"), join(outside, "back"));
+  linkFolder(join(root, "loop"), join(root, "loop"));
+  // The file that `door/../a.json` names when a system follows the link first
+  writeFileSync(join(base, "a.json"), "next to the root");
   handlers = rootedHandlers(root);
 });
 
@@ -208,6 +215,7 @@ describe("the table of the root", () => {
     expect(await answerOf(row, path)).toBe(answer);
     expect(treeOf(outside)).toEqual(before.outside);
     expect(treeOf(join(base, "root2"))).toEqual(before.sibling);
+    expect(readFileSync(join(base, "a.json"), "utf8")).toBe("next to the root");
     expect(lstatSync(root).isDirectory()).toBe(true);
     // A refused call changes nothing in the root. The link .tmp of the row fs.temp comes from the test.
     if (answer === "refused") expect(treeOf(root).filter((entry) => !entry.includes(".tmp"))).toEqual(before.root);

@@ -3,11 +3,12 @@
  * opens no folder outside the root.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rootedHandlers, type FsHandlers } from "../../handlers.js";
+import { isInside } from "../../root.js";
 import { glob } from "./glob.js";
 
 const WINDOWS = process.platform === "win32";
@@ -21,6 +22,25 @@ let handlers: FsHandlers;
 function linkFolder(target: string, path: string): void {
   symlinkSync(target, path, WINDOWS ? "junction" : "dir");
 }
+
+/** The real path of each folder that a search opened, through the functions of `node:fs/promises`. */
+const opened = vi.hoisted(() => [] as string[]);
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  const record =
+    <A extends unknown[], R>(open: (...values: A) => R) =>
+    (...values: A): R => {
+      opened.push(realpathSync(String(values[0])));
+      return open(...values);
+    };
+  // The search with no root starts `glob`, and that function opens its folders by itself
+  const glob = (pattern: string, options: { cwd?: string }): unknown => {
+    opened.push(`glob of ${String(options.cwd)}`);
+    return actual.glob(pattern, options);
+  };
+  return { ...actual, glob, opendir: record(actual.opendir as never), readdir: record(actual.readdir as never) };
+});
 
 /** A time before the change of each folder of a test, so the system records the next read. */
 const LONG_AGO = new Date("2001-01-01T00:00:00Z");
@@ -101,16 +121,25 @@ describe("a search under a root", () => {
     expect(await search("i*/**")).toEqual(["inner"]);
   });
 
-  it.skipIf(!RECORDS_READS).each([
+  it.each([
     "door/*", "door/**", "door/deep/*", "*/*", "**", "**/*.ts", "{door,sub}/*", "{door,sub}/**", "[d]oor/*", "@(door)/*", "?oor/**", "door/secret.ts", "{door/deep,sub}/*",
   ])("opens no folder outside the root: %j", async (pattern) => {
     linkFolder(outside, join(root, "door"));
     for (const dot of [false, true]) {
       for (const folder of [outside, join(outside, "deep")]) forget(folder);
+      opened.length = 0;
       const matches = await search(pattern, { dot });
       expect(matches.filter((match) => match.includes("secret") || match.startsWith("door"))).toEqual([]);
-      expect({ dot, outside: wasRead(outside), deep: wasRead(join(outside, "deep")) }).toEqual({ dot, outside: false, deep: false });
+      expect(opened.filter((folder) => !isInside(root, folder))).toEqual([]);
+      // The read times also show an open that does not go through `node:fs/promises`. Not each system records them.
+      if (RECORDS_READS) expect({ dot, outside: wasRead(outside), deep: wasRead(join(outside, "deep")) }).toEqual({ dot, outside: false, deep: false });
     }
+  });
+
+  it("opens the folders of the root through the recorded functions", async () => {
+    opened.length = 0;
+    await search("sub/**");
+    expect(opened).toEqual([join(root, "sub"), join(root, "sub", "deep")]);
   });
 
   it.skipIf(WINDOWS)("leaves out a link that leads to itself, and gives the other matches", async () => {

@@ -12,3 +12,9 @@ Each file procedure can stop, and a slow call does not stop the calls of other f
 - Two loaded copies of the package in one process share the hold of the roots, the keys of `withLock()` and the paths of `editFile()`.
 - `@procedures/fs/root` has the new function `holdRoot()`. `holdRoots()` accepts the options `places`, `signal`, `waitMs` and `procedure`.
 - Each wait for a root gives the span `root_hold.wait` and a measurement of `procedure.root_hold.wait.duration`.
+
+Migration:
+
+1. Read a pipe or a device with `node:fs`, not with `fs.read`.
+2. A host whose confined calls work for more than one minute, for example a clone, gives a larger `waitMs`.
+3. At the limit of the wait, a call changed nothing. Thus a client can start the same call again.
