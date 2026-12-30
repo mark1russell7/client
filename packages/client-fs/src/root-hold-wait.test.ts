@@ -24,7 +24,7 @@ let two: string;
 let ends: Array<() => void> = [];
 
 beforeEach(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), "client-fs-wait-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "client-fs-wait-")));
   one = join(base, "one");
   two = join(base, "two");
   for (const folder of [one, two, join(one, "inner"), join(base, "one-more")]) mkdirSync(folder);
@@ -104,6 +104,22 @@ describe("the tree of a hold", () => {
     await take(two, "exclusive");
     expect(await isFree(link, "shared")).toBe(false);
     expect(await isFree(one, "exclusive")).toBe(true);
+  });
+
+  it("lets a nested call pass a waiter that waits for its caller", async () => {
+    const inner = join(one, "inner");
+    let goOn!: () => void;
+    const open = new Promise<void>((resolve) => (goOn = resolve));
+    const caller = holdRoot(inner, "shared", async () => {
+      await open;
+      return holdRoot(one, "shared", () => "nested", { waitMs: 0 });
+    });
+    const waiter = holdRoot(inner, "exclusive", () => "after the caller");
+    // A call with no caller stays behind the waiter
+    expect(await isFree(one, "shared")).toBe(false);
+    goOn();
+    expect(await caller).toBe("nested");
+    expect(await waiter).toBe("after the caller");
   });
 
   it("is each path of the process for a hold with no places", async () => {

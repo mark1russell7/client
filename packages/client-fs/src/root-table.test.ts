@@ -168,7 +168,7 @@ async function answerOf(row: Row, path: string): Promise<Answer> {
 }
 
 beforeEach(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), "client-fs-table-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "client-fs-table-")));
   root = join(base, "root");
   outside = join(base, "outside");
   for (const folder of [root, outside, join(root, "sub"), join(root, "other"), join(base, "root2")]) mkdirSync(folder);
@@ -208,8 +208,10 @@ describe("the table of the root", () => {
   );
   // Windows has its own rules for a rename or a copy over a junction
   const linkOperation = (cell: { name: string; kind: Kind }): boolean => WINDOWS && cell.kind === "selfLink" && /write\.json|copy|move/.test(cell.name);
+  // The rename of Windows puts a folder in the place of a file
+  const folderOnFile = (cell: { name: string; kind: Kind }): boolean => WINDOWS && cell.name === "fs.move dest" && (cell.kind === "file" || cell.kind === "upAfterLink");
 
-  it.each(cells.filter((cell) => !linkOperation(cell)))("$name, $kind: $answer", async ({ row, kind, answer }) => {
+  it.each(cells.filter((cell) => !linkOperation(cell) && !folderOnFile(cell)))("$name, $kind: $answer", async ({ row, kind, answer }) => {
     const path = KINDS[kind]();
     const before = { outside: treeOf(outside), sibling: treeOf(join(base, "root2")), root: treeOf(root) };
     expect(await answerOf(row, path)).toBe(answer);
