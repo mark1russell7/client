@@ -332,6 +332,8 @@ describe("a form that hides no call", () => {
     );
   });
 
+  // The time grows with the length of the text and not faster. The mutation lane runs the code with a counter at each branch, and there this test
+  // needs more than the 5 seconds of the default.
   it("reads a deep text and a long text to the end", () => {
     const long = ["$(", "(", "((", "$((", "`", '"$(', "${x:-", "case a in b) ", "<<E ", "git ", "git;", "a=", "'", "{ ", "[[ ", "x=(", "\\", "<<E\n", "$'", "$x ", "$x;", "git ' ", "git $("].map((part) => part.repeat(20_000 / part.length));
     for (const text of long) {
@@ -340,5 +342,5 @@ describe("a form that hides no call", () => {
       estimateStarts(text);
       maskQuotes(maskHeredocs(text));
     }
-  });
+  }, 60_000);
 });
