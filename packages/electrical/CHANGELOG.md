@@ -1,5 +1,13 @@
 # @procedures/electrical
 
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.2
+  - @procedures/room-view@0.77.2
+
 ## 0.77.1
 
 ### Patch Changes

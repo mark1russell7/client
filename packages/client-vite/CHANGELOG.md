@@ -1,5 +1,14 @@
 # @procedures/vite
 
+## 0.77.1
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/shell@0.78.0
+
 ## 0.77.0
 
 ### Patch Changes
