@@ -42,7 +42,8 @@
 // Options: --dry-run, --publish, --approve, --trust, --deprecate-old, --lock, --otp <code>,
 //          --group <name>, --only <name,name> (a part of the packages),
 //          --lock-record <file> (a different record of the locks, for the tests).
-// With no --group and no --only, the script takes the packages that a release publishes.
+// With no --group and no --only, the script takes the packages that a release publishes. --lock also
+// takes the held packages that npm has.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -51,7 +52,7 @@ import { join, resolve } from "node:path";
 import { readCommandLine } from "./lib/command-line.ts";
 import { archiveVerdict, readArchive } from "./lib/archive.ts";
 import { ORDER_FILE, readPublishOrder, sittingProblems } from "./lib/first-publish.ts";
-import { groupPackages, lockablePackages, readHeldPackages, releasedPackages, type HeldPackage } from "./lib/held-packages.ts";
+import { groupPackages, readHeldPackages, releasedPackages, type HeldPackage } from "./lib/held-packages.ts";
 import { failureText, INTERRUPTED, wantsSecondFactor, wasInterrupted, type CommandEnd } from "./lib/npm-call.ts";
 import { LOCK_FILE, lockPlan, lockTextWith, readLocks } from "./lib/npm-locks.ts";
 import { readTrust, REPO, WORKFLOW } from "./lib/npm-trust.ts";
@@ -106,7 +107,7 @@ if (group !== undefined && only !== undefined) {
 }
 /** The part of the packages, for the next command that the script prints. */
 const part = group !== undefined ? `--group ${group} ` : only !== undefined ? `--only ${only.join(",")} ` : "";
-const packages = group !== undefined ? packagesOf(group) : only !== undefined ? (lock ? lockablePackages() : publicPackages()).filter((p) => only.includes(p.name)) : lock ? lockablePackages() : releasedPackages();
+const packages = group !== undefined ? packagesOf(group) : only !== undefined ? (lock ? groupPackages() : publicPackages()).filter((p) => only.includes(p.name)) : lock ? groupPackages() : releasedPackages();
 if (packages.length === 0) {
   console.error(group === undefined ? "No package to work on. Examine --only." : `The group ${group} has no package to work on.`);
   process.exit(1);

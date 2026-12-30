@@ -97,11 +97,6 @@ export function releasedOf<Package extends { readonly name: string; readonly man
 /** This function gives the packages of this repository that a release publishes, with the dependencies first. */
 export const releasedPackages = (): PublicPackage[] => releasedOf(publicPackages(), readHeldPackages());
 
-/** This function gives each package that can be on npm, with the dependencies first: the public ones and the held ones. */
-export function lockablePackages(held: HeldPackages = readHeldPackages()): PublicPackage[] {
-  return orderedPackages(({ name = "", private: closed }) => closed !== true || Object.hasOwn(held, name));
-}
-
 /** What npm tells about the packages. */
 export interface RegistryProblems {
   /** The released packages that npm does not have. Each one fails the job "publish" of a release. */
@@ -150,7 +145,8 @@ export function readHeldPackages(folder: string = root): HeldPackages {
 
 /**
  * This function gives the released packages and the held ones, with the dependencies first. The checks
- * of a package as a user gets it read them all, so a held package is ready when it comes back.
+ * of a package as a user gets it read them all, so a held package is ready when it comes back. The lock step reads
+ * them all too, because npm can have a held package.
  */
 export function groupPackages(): PublicPackage[] {
   const held = readHeldPackages();

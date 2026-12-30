@@ -35,6 +35,7 @@ export function readTrust(name: string, list: (name: string) => string = (pkg) =
           why: `npm wants the second factor for this read (EOTP). Start \`npm trust list ${name}\` in a terminal, and confirm in the browser with the option to skip the second factor for 5 minutes. Then start this command again.`,
         };
       }
+      if (/\b(?:E401|ENEEDAUTH)\b/.test(text)) return { state: "no-read", why: "npm has no valid login. Start `npm login`, and then start this command again." };
       // npm does not have the package, so nothing trusts it
       if (/\bE404\b/.test(text)) return { state: "no-trust" };
       why = `npm gave no answer: ${text.trim().split("\n")[0]}. Start this command again.`;

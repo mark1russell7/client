@@ -64,6 +64,14 @@ describe("readTrust", () => {
     assert.equal(calls, 1);
   });
 
+  it("gives no read for an npm with no login, and names the login as the next step", () => {
+    for (const code of ["E401", "ENEEDAUTH"]) {
+      const { trust, calls } = read(failed(`npm error code ${code}\nnpm error Unable to authenticate`));
+      assert.match(trust.state === "no-read" ? trust.why : "", /no valid login.*Start `npm login`/);
+      assert.equal(calls, 1);
+    }
+  });
+
   it("gives no read for an npm that does not answer, after two tries", () => {
     const { trust, calls } = read(failed("npm error code ETIMEDOUT"));
     assert.deepEqual([trust.state, calls], ["no-read", 2]);
