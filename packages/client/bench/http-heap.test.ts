@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { readTwice, type TwiceRead } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { heapGrowth, heapSizes, type HeapSnapshot } from "./heap-growth.js";
 import { HEAP_WINDOW_CALLS, HEAP_WINDOWS, heapFailures, OBJECT_BYTES_PER_CALL, TAIL_BYTES_PER_CALL, tailPerCall } from "./http-heap-limit.js";
@@ -34,6 +35,28 @@ describe("heapGrowth", () => {
 
   it("gives an error for a snapshot with other fields", () => {
     expect(() => heapSizes({ snapshot: { meta: { node_fields: ["type"], node_types: [["object"]] } }, nodes: [], strings: [] })).toThrow("self_size");
+  });
+});
+
+/**
+ * This function reads the growth of the objects with `readTwice` of rigor-bench. A table that doubles gives the same bytes for each number
+ * of calls, and an object of each call grows with the calls. So a first read above the limit has no outcome: it gets one second
+ * read with two times the calls, and the limit stays the same.
+ */
+function objectsRead<Run extends { readonly objectsPerCall: number }>(read: (windows: number) => Promise<Run>): Promise<TwiceRead<Run>> {
+  return readTwice(read, { rounds: HEAP_WINDOWS, outcomeOf: (run) => (run.objectsPerCall < OBJECT_BYTES_PER_CALL ? "pass" : "no read") });
+}
+
+describe("the second read of the heap gate", () => {
+  it.each([
+    ["a first read below the limit is final", [1], 1],
+    ["a first read above the limit gets two times the windows", [5, 2], 2],
+    ["a second read above the limit is final", [5, 5], 5],
+  ])("%s", async (_name, bytes, objectsPerCall) => {
+    const starts: number[] = [];
+    const { read } = await objectsRead(async (windows) => ({ objectsPerCall: bytes[starts.push(windows) - 1]! }));
+    expect(starts).toEqual([HEAP_WINDOWS, 2 * HEAP_WINDOWS].slice(0, bytes.length));
+    expect(read.objectsPerCall).toBe(objectsPerCall);
   });
 });
 
@@ -85,11 +108,8 @@ describe.runIf(process.env["CI"])("the heap of the HTTP path", () => {
 
   it("keeps no object of a call, and the same gate finds a handler that keeps one", async () => {
     // Each process measures its own heap at rest, so the two can run at the same time. One window is enough to find a leak
-    const [run, leak] = await Promise.all([child(HEAP_WINDOWS), child(1, "--leak")]);
-    // A table that doubles gives the same bytes for each number of calls, and an object of each call grows with the calls.
-    // So a first read above the limit gets one second read with two times the calls, and the limit stays the same.
-    const read = run.objectsPerCall < OBJECT_BYTES_PER_CALL ? run : await child(2 * HEAP_WINDOWS);
-    expect(read.objectsPerCall, JSON.stringify({ first: run, read })).toBeLessThan(OBJECT_BYTES_PER_CALL);
+    const [run, leak] = await Promise.all([objectsRead((windows) => child(windows)), child(1, "--leak")]);
+    expect(run.read.objectsPerCall, JSON.stringify(run)).toBeLessThan(OBJECT_BYTES_PER_CALL);
     expect(leak.objectsPerCall, JSON.stringify(leak)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
   }, 300_000);
 });
