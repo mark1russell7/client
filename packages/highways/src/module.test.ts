@@ -190,6 +190,9 @@ describe("a graph that the library refuses", () => {
   });
 
   it("gives the path of the graph for a fault with no known field", () => {
+    const held = { ...GRAPH, nodes: [a, { ...b, parent: "a", box: { x: 10, y: 10, w: 20, h: 20 } }, c] };
+    expect(graphFault(held).field).toBe("graph");
+    expect(graphFault({ ...held, nodes: [a, { ...b, parent: "a", box: { x: 10, y: 10, w: 20, h: 200 } }, c] }).field).toBe("graph.nodes[1].box");
     expect(graphFault(GRAPH)).toEqual({ field: "graph", reason: "The library refuses the graph with this strategy and these options." });
   });
 

@@ -18,7 +18,7 @@ const PORT_RULES = {
   along: "The along value is a number from 0 to 1. It needs a side, and it takes no at point.",
 } as const;
 
-/** This function tells whether a check of the library throws. */
+/** This function tells if a check of the library throws. */
 function throws(check: () => void): boolean {
   try {
     check();
@@ -28,7 +28,7 @@ function throws(check: () => void): boolean {
   }
 }
 
-/** This function tells whether a box is in a second box. */
+/** This function tells if a box is in a second box. */
 const inside = (inner: Box, outer: Box): boolean =>
   inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
 
