@@ -273,7 +273,7 @@ interface GitNameStatusEntry {
 
 A status letter that git does not document gives the status `deleted`: the path counts as a removed path.
 
-The package also exports the plain parser `parseNameStatus(output)` for the text of `git diff --name-status -z`, and `gitTry(args, options)`. `gitTry` runs git and gives `{ exitCode, stdout, stderr, success, aborted, truncated, error? }` with no throw for the end of git. A question that git answers with exit code 1 (for example `git merge-base --is-ancestor`) is then a value, not a fault.
+The package also exports the plain parser `parseNameStatus(output)` for the text of `git diff --name-status -z`, and `gitTry(args, options)`. `gitTry` runs git and gives `{ exitCode, stdout, stderr, success, aborted, truncated, signal?, error? }` with no throw for the end of git. A question that git answers with exit code 1 (for example `git merge-base --is-ancestor`) is then a value, not a fault.
 
 **Example:**
 ```typescript
@@ -1348,7 +1348,7 @@ await gitPush({ remote: "origin", cwd: "./repo" }, { signal: AbortSignal.timeout
 
 The package root also exports the functions that the procedures use:
 
-- `git(args, { cwd, signal, input, env })` starts git with an argument list and gives its stdout. It throws a `GitError` when git fails.
+- `git(args, { cwd, signal, input, env })` starts git with an argument list and gives its stdout. It throws a `GitError` when git fails, and an `Error` with the signal when a signal ended git.
 - `parsePorcelainV1(output)` reads the output of `git status --porcelain=v1 -z`.
 - Each entry has `xy` (the two status letters), the exact `path`, `status` and `staged`. A rename or a copy also has `from`.
 - `classifyStatus(xy)` gives the `status` and `staged` of two status letters.

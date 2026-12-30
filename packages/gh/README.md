@@ -60,7 +60,7 @@ The GitHub CLI (`gh`) as procedures: pull requests, workflow runs, artifacts, re
 - A read declares `reads: ["network"]` and changes nothing. A write declares `writes: ["network"]`. It makes something new, so it is not destructive, and a second call makes a second one.
 - Each procedure takes `repo` (owner/name), `cwd` and `timeoutMs`. Without `repo`, `gh` uses the repository of the folder.
 - A value that `gh` reads as an argument (a number, a branch, a label) must not start with `-`. A title or a body is the value of its option, so it can start with `-`.
-- A failed command throws an error with the exit code and the text of `gh`. `gh.pr.checks` reports a pending check as an error that tells you to ask again.
+- A failed command throws an error with the exit code and the text of `gh`. For a command that something stopped, the field `end` of the error tells the cause, for example `end.timedOut`. `gh.pr.checks` reports a pending check as an error that tells you to ask again.
 
 ### Workflow runs and artifacts
 
