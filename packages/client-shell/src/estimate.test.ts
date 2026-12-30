@@ -253,6 +253,11 @@ describe("a form that hides no call", () => {
     ["ls @(a|b)\ngit b", [["b"]]],
     ["echo ${ git b; }", [["b"]]],
     ["echo )\ngit b", [["b"]]],
+    // A name that bash makes at run time, after such a form.
+    [`echo "\${x:-it's}"; $TOOL b`, [["b"]]],
+    [`echo "\${x:-it's}"; gi? b; {git,a} c; $(echo git) d; \`echo git\` e`, [["b"], ["c"], ["d"], ["e"]]],
+    // An expansion with no quotes can make many words: the first one can be each program.
+    ["$DIR/run.sh b", [["b"]]],
   ])("counts a call that it is not sure of in %j", (text, calls) => {
     const read = readProgramCalls(text, "git");
     expect(read.exact).toBe(false);
@@ -261,6 +266,26 @@ describe("a form that hides no call", () => {
 
   it("does not count a name that cannot be the program", () => {
     expect(readProgramCalls('"$DIR"/build.sh a; "$DIR/gitk" b; ./*.sh c', "git")).toEqual({ calls: [], exact: true });
+  });
+
+  it.each(["/", "bin/", ".exe"])("gives no call of a program with the empty base name %j", (program) => {
+    expect(readProgramCalls("echo 'a", program)).toEqual({ calls: [], exact: false });
+  });
+
+  it("gives each call after a form that it does not know, also in a long command", () => {
+    const { calls } = readProgramCalls(`echo "\${x:-it's}" ${"git a ".repeat(300)}`, "git");
+    expect(calls.filter((words) => words[0] === "a")).toHaveLength(300);
+  });
+
+  it.each([
+    [": it's; echo a | read b; echo a | read b", 4],
+    [": it's; function f { git a; }", 2],
+    [": it's; for v do git a; done", 2],
+    [": it's; (echo a) & x=`echo b`; x=$(echo c); { echo a; } | read b", 6],
+  ])("counts no less than the starts of %j", (text, starts) => {
+    const read = estimateStarts(text);
+    expect(read.exact).toBe(false);
+    expect(read.starts).toBeGreaterThanOrEqual(starts);
   });
 
   it("hides no text after a form that it does not know", () => {

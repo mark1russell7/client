@@ -24,6 +24,7 @@ cd "$1/work" || exit 1
 trap '' PIPE
 PATH="$1/bin"
 FUNCNEST=20
+T=p2
 ${PROBES.map((probe) => `${probe}() { builtin echo ${probe} >> "$LOG"; }`).join("\n")}
 for (( n = 0; n < $2; n++ )); do
   LOG="../log/$n"
@@ -77,6 +78,8 @@ const FAKES = ["a; p0", "x <<E", "| p1 #", "( p2", "p3) ;;", "<<-'E' {", "b\np0 
 /** The forms that a generator leaves out: names with quotes, and the forms that can run a command many times after a change of the text. */
 interface Without {
   readonly quotedNames?: boolean;
+  /** The names that bash makes at run time, and a quote in a parameter in double quotes. */
+  readonly unsure?: boolean;
   readonly repeats?: boolean;
 }
 
@@ -119,6 +122,8 @@ class Commands {
   private probe(): string {
     const name = this.r.pick(PROBES);
     if (this.without.quotedNames) return name;
+    // Braces are not here: in backticks in double quotes, bash runs the whole substitution one time for each part of them.
+    if (!this.without.unsure && this.r.chance(0.2)) return this.r.pick(["$T", '"$T"', "${T}", "$(echo p1)", "`echo p3`", '"${T%2}"3']);
     return this.r.pick([name, name, name, `'${name}'`, `"${name}"`, `${name[0]}""${name[1]}`, `\\${name}`, `p\\\n${name[1]}`, `$'${name}'`]);
   }
 
@@ -139,6 +144,7 @@ class Commands {
       () => '"${u:-a b}"',
       () => "$$",
     ];
+    if (!this.without.unsure) forms.push(() => `"\${u:-it's}"`, () => `"\${u:-'a b'}"`);
     if (depth > 0) {
       const inner = (): string => this.substitution(depth - 1);
       const ticks = (): string => `\`${this.list(depth - 1).replace(/[\\`$]/g, "\\$&")}\``;
@@ -210,12 +216,12 @@ const PARTS = [
   ...["$(", ")", "((", "))", "$((", "$[", "${u:-", "${", "}", "$'", '$"', "\\\n", "&&", "||", "|&", ";;"],
   ...["<<E", "<<-E", "<<'E'", "<< \\E", "<<''", "<<", "<\\\n<E", "\nE\n", "\n\tE\n", "\nE", "E", "<<<", "<(", ">(", ">f ", "2>&1 ", "&>f "],
   ...["case x in ", "x) ", "(x) ", " esac ", " esac\n", "[[ ", " ]] ", " =~ ", "x=(", "x=", "x[", "]", "a", "1", "@(", "$x ", '"$@" '],
-  ...["echo ", ": ", "if :; then ", "; fi ", "then ", "for x in a; do ", "; done ", "do ", "{ ", "; } ", "! ", "time ", "time -p ", "coproc ", "coproc N ", "function g ", "g() "],
+  ...["echo ", ": ", "if :; then ", "; fi ", "then ", "for x in a; do ", "; done ", "do ", "{ ", "; } ", "! ", "time ", "time -p ", "coproc ", "coproc N ", "function g ", "g() ", "$T ", "\n$T ", "; $T "],
 ] as const;
 
 describe.skipIf(process.platform !== "linux")("the readers of a command text against bash", () => {
   it("count each program that starts, and no other one, in the forms that they know", { timeout: 120_000 }, () => {
-    const commands = Array.from({ length: 1000 }, (_, n) => new Commands(random(`${SEED}/commands/${n}`)));
+    const commands = Array.from({ length: 1000 }, (_, n) => new Commands(random(`${SEED}/commands/${n}`), { unsure: true }));
     const texts = commands.map((one) => one.text());
     const runs = startsOfBash(texts);
     const rows = texts.map((text, n) => ({ text, ...runs[n]!, calls: callsIn(text), exact: PROBES.every((probe) => readProgramCalls(text, probe).exact) }));
@@ -234,15 +240,15 @@ describe.skipIf(process.platform !== "linux")("the readers of a command text aga
       const some = (max: number): string => Array.from({ length: r.int(1, max) }, () => r.pick(PARTS)).join("");
       if (n % 3 === 0) return Array.from({ length: r.int(1, 5) }, () => some(4)).join("\np0 \n");
       // A text of the grammar, with one change at one place.
-      const text = new Commands(r, { repeats: true, quotedNames: n % 3 === 1 }).text();
+      const text = new Commands(r, { repeats: true, quotedNames: n % 3 === 1, unsure: n % 3 === 1 }).text();
       const at = r.below(text.length + 1);
       return text.slice(0, at) + some(3) + text.slice(at + r.below(3));
     });
     const runs = startsOfBash(texts);
     const rows = texts.map((text, n) => ({ text, ...runs[n]!, calls: callsIn(text), seen: seenIn(text) }));
     expect(shortest(rows.filter((row) => tooFew(row.calls, row.ran)))).toEqual([]);
-    // The masks of a guard show each of these names too, when the text has each name in one piece and with no quotes.
-    const plain = rows.filter((row, n) => n % 3 !== 2 && !/(?<![\w-])p(?!\d)/.test(row.text));
+    // The masks of a guard show each of these names too, when the text has each name in one piece, with no quotes and no variable.
+    const plain = rows.filter((row, n) => n % 3 !== 2 && !/(?<![\w-])p(?!\d)|\$T/.test(row.text));
     expect(shortest(plain.filter((row) => tooFew(row.seen, row.ran)))).toEqual([]);
     expect(plain.length).toBeGreaterThan(1500);
     expect(rows.filter((row) => PROBES.some((probe) => row.ran[probe]! > 0)).length).toBeGreaterThan(1000);

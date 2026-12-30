@@ -65,9 +65,8 @@ export interface CommandScan {
   readonly ends: ReadonlySet<number>;
   /** The parts of the text that are no command: `[from, to, kind]`. */
   readonly hidden: readonly (readonly [number, number, Paint])[];
-  readonly substitutions: number;
-  readonly subshells: number;
-  readonly background: number;
+  /** The index of each fork of the shell for a substitution, a subshell or a background job. */
+  readonly forks: readonly number[];
   /** The index of the first form that the tokenizer does not know. */
   readonly unsureAt: number | undefined;
 }
@@ -79,9 +78,7 @@ class Output implements CommandScan {
   readonly groups: Map<number, TextGroup> = new Map();
   readonly ends: Set<number> = new Set();
   readonly hidden: [number, number, Paint][] = [];
-  substitutions = 0;
-  subshells = 0;
-  background = 0;
+  readonly forks: number[] = [];
   unsureAt: number | undefined;
   depth = 0;
   private kind: Paint = "none";
@@ -270,7 +267,7 @@ class Reader {
           continue;
         }
         command = this.open({ stages: 1 });
-        if (c === "&" && next !== "&") this.out.background++;
+        if (c === "&" && next !== "&") this.out.forks.push(this.at(this.i - 1));
         else if (c === ";" && (next === ";" || next === "&")) {
           this.i++;
           if (next === ";" && this.char(this.i) === "&") this.i++;
@@ -364,7 +361,7 @@ class Reader {
     } else {
       this.i++;
       if (this.isJoin(this.i)) this.unsure(from);
-      this.out.subshells++;
+      this.out.forks.push(this.at(from));
       if (this.code(")") !== "close") this.unsure(from);
     }
     const after = this.open(command.pipe);
@@ -767,7 +764,7 @@ class Reader {
     this.pending = [];
     this.inside++;
     this.i = from + 2;
-    this.out.substitutions++;
+    this.out.forks.push(this.at(from));
     if (this.code(")") !== "close") this.unsure(from);
     this.inside--;
     if (this.pending.length > 0) {
@@ -802,7 +799,7 @@ class Reader {
       } else text += this.t[this.i++];
     }
     map.push(this.at(this.i));
-    this.out.substitutions++;
+    this.out.forks.push(this.at(from));
     if (this.i < this.end) {
       this.out.ends.add(this.at(this.i));
       new Reader(text, this.out, map).code("");

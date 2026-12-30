@@ -108,15 +108,20 @@ export function readCommandText(cmd: string): CommandText {
  * - A backslash stays, and the next character starts no quote and ends no word. A backslash before a line end joins the two lines.
  */
 export function commandWords(raw: string, _masked: string, start: number): string[] {
+  return wordsTo(raw, start, raw.length);
+}
+
+/** This function gives the words of `commandWords`, from the text before the index `to` only. */
+function wordsTo(raw: string, start: number, to: number): string[] {
   const { groups, ends, unsureAt = raw.length } = scanCommand(raw);
   const words: string[] = [];
   let word: string | undefined;
-  for (let i = start; i < raw.length; ) {
+  for (let i = start; i < to; ) {
     const c = raw[i]!;
     const group = groups.get(i);
     if (group !== undefined) {
-      const inner = raw.slice(group.innerFrom, group.innerTo);
-      word = (word ?? "") + (group.kind === "raw" ? joinLines(raw.slice(i, group.to)) : group.kind === "double" ? joinLines(inner) : group.kind === "ansi" ? ansiText(inner) : inner);
+      const inner = raw.slice(group.innerFrom, Math.min(group.innerTo, to));
+      word = (word ?? "") + (group.kind === "raw" ? joinLines(raw.slice(i, Math.min(group.to, to))) : group.kind === "double" ? joinLines(inner) : group.kind === "ansi" ? ansiText(inner) : inner);
       i = Math.max(group.to, i + 1);
     } else if (ends.has(i) || (i >= unsureAt && (isWordsEnd(raw, i) || (c === "#" && word === undefined)))) {
       break;
@@ -154,19 +159,21 @@ function isWordsEnd(raw: string, i: number): boolean {
  * The name of the program is a base name. A path before it, quotes, a lead word, an assignment and `.exe` do not hide a call.
  * - A name that is an argument, in the text of a quote, in a comment or in the text of a here-document is no call.
  * - A name that bash makes at run time (`$TOOL a`, `gi? a`) reads as a call when it can be the program. A guard then sees too many calls, not too few.
+ * - An expansion with no quotes can make many words, so `$DIR/run.sh` can start each program. With quotes, `"$DIR"/run.sh` starts only `run.sh`.
  * - A program that another program or a builtin starts is no call: `env git`, `exec git`, `eval "git"`, `sh -c git`.
  */
 export function programCalls(cmd: string, program: string): string[][] {
   return readProgramCalls(cmd, program).calls;
 }
 
-/** This function gives the calls of `programCalls`, and tells if they are exact. */
+/** This function gives the calls of `programCalls`, and tells if they are exact. A program with an empty base name has no call. */
 export function readProgramCalls(cmd: string, program: string): ProgramCalls {
   const scan = scanCommand(cmd);
   const name = nameOf(program);
+  let exact = scan.unsureAt === undefined;
+  if (name === "") return { calls: [], exact };
   /** The index after the name of each call. */
   const found = new Set<number>();
-  let exact = scan.unsureAt === undefined;
   for (const command of scan.commands) {
     for (const word of command.names) {
       const raw = cmd.slice(word.from, word.to);
@@ -176,32 +183,57 @@ export function readProgramCalls(cmd: string, program: string): ProgramCalls {
       if (!sure) exact = false;
     }
   }
-  if (scan.unsureAt !== undefined) for (const at of namesAfter(cmd, name, scan)) found.add(at);
-  const calls = [...found].sort((a, b) => a - b).map((at) => commandWords(cmd, cmd, at));
+  if (scan.unsureAt !== undefined) {
+    for (const at of namesAfter(cmd, name, scan.unsureAt)) found.add(at);
+    for (const at of runTimeNamesAfter(cmd, scan.unsureAt)) found.add(at);
+  }
+  const calls: string[][] = [];
+  let count = 0;
+  let from = 0;
+  for (const at of [...found].sort((a, b) => a - b)) {
+    if (/[;&|\n]/.test(cmd.slice(from, at))) count = 0;
+    from = at;
+    calls.push(wordsTo(cmd, at, ++count <= MAX_NAMES ? cmd.length : Math.min(cmd.length, at + SHORT_TEXT)));
+  }
   return { calls, exact };
 }
 
-/** The calls that the function `namesAfter` takes from one command. The limit keeps the time of a long text short. */
+/**
+ * The calls between two operators that get all their words. A later call there gets the words of the next `SHORT_TEXT` characters.
+ * Only a text with a form that is not known has so many. The two limits keep the time of a long text short.
+ */
 const MAX_NAMES = 100;
+const SHORT_TEXT = 200;
 
 /** The quotes and the escapes that can be in the middle of a name. */
 const QUOTES = String.raw`(?:\\\n|\$?["']|\\)*`;
 
-/** This function gives the end of each word after the first form that is not known, when the word is the name of the program, also with quotes. */
-function* namesAfter(cmd: string, name: string, scan: CommandScan): Generator<number> {
+/** This function gives the end of each word after the index `from` that is the name of the program, also with quotes. */
+function* namesAfter(cmd: string, name: string, from: number): Generator<number> {
   const letters = Array.from(name, (letter) => escapeRegExp(letter) + QUOTES).join("");
   const names = new RegExp(`(?<![\\w.-])${letters}(?:\\.exe${QUOTES})?(?![\\w.-])`, "gi");
-  names.lastIndex = scan.unsureAt!;
-  let count = 0;
-  let from = names.lastIndex;
-  for (let match = names.exec(cmd); match !== null; match = names.exec(cmd)) {
-    if (/[;&|\n]/.test(cmd.slice(from, match.index))) count = 0;
-    from = match.index;
-    if (++count <= MAX_NAMES) yield names.lastIndex;
+  names.lastIndex = from;
+  while (names.exec(cmd) !== null) yield names.lastIndex;
+}
+
+/**
+ * This function gives the end of each word after the index `from` that bash changes at run time: a variable, a pattern, braces or a substitution.
+ * After a form that is not known, each such word can be the name of a program. An assignment is no name.
+ */
+function* runTimeNamesAfter(cmd: string, from: number): Generator<number> {
+  const words = /[`)]|(?:\\[\s\S]|[^\s;&|()<>`\\])+/g;
+  words.lastIndex = from;
+  let substitution = false;
+  for (let match = words.exec(cmd); match !== null; match = words.exec(cmd)) {
+    const word = match[0];
+    const end = words.lastIndex;
+    if (word === "`" || (word === ")" && substitution)) yield end;
+    else if (word.endsWith("$") && cmd[end] === "(") substitution = true;
+    else if (/[$*?[{]/.test(word) && !/^(?:\{|\[\[?|[A-Za-z_]\w*=[\s\S]*)$/.test(word)) yield end;
   }
 }
 
-/** This function tells if bash can make the name of the program from a word with an expansion. */
+/** This function tells if bash can make the name of the program from a word with an expansion. With no quotes, the first word that it makes can be each name. */
 function canBe(word: CommandWord, name: string): boolean {
   if (word.wildAt < 0) return false;
   if (word.split) return true;
@@ -230,11 +262,42 @@ export function estimateStarts(cmd: unknown): StartEstimate {
       if (pipe.stages > 1) pipeForks++;
     } else programs++;
   }
-  // After a form that is not known, each part between two operators is a command.
-  for (const part of cmd.slice(limit).split(/[;&|\n()`]+/)) {
-    const first = part.trim().split(/\s+/).find((word) => !LEAD_WORDS.has(word));
-    if (first !== undefined && first !== "" && !BASH_BUILTINS.has(nameOf(first))) programs++;
-  }
-  const forks = scan.substitutions + scan.subshells + scan.background + pipeForks;
+  const after = startsAfter(cmd.slice(limit));
+  programs += after.programs;
+  const forks = scan.forks.filter((at) => at < limit).length + pipeForks + after.forks;
   return { starts: 2 * programs + forks, programs, forks, exact: scan.unsureAt === undefined };
+}
+
+/** This function counts the starts of a text after a form that is not known. Each part between two operators is a command, and each bracket is a fork. */
+function startsAfter(text: string): { readonly programs: number; readonly forks: number } {
+  let programs = 0;
+  let forks = 0;
+  let ticks = 0;
+  const parts = text.replace(/[<>]&|&>/g, "> ").split(/(\|\||&&|[;&|\n()`])/);
+  for (let i = 0; i < parts.length; i += 2) {
+    const count = programsOf(parts[i]!);
+    programs += count;
+    const next = parts[i + 1];
+    if (count === 0 && (parts[i - 1] === "|" || next === "|")) forks++;
+    if (next === "(" || next === "&" || (next === "`" && ticks++ % 2 === 0)) forks++;
+  }
+  return { programs, forks };
+}
+
+/** This function counts the programs in a text with no operator. A lead word in its middle starts one more command. */
+function programsOf(part: string): number {
+  let count = 0;
+  let start = true;
+  const words = part.split(/\s+/);
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    if (LEAD_WORDS.has(word)) start = true;
+    else if (!start || word === "" || /^[A-Za-z_]\w*=/.test(word)) continue;
+    else if (word === "function") i++;
+    else {
+      start = false;
+      if (!BASH_BUILTINS.has(nameOf(word))) count++;
+    }
+  }
+  return count;
 }

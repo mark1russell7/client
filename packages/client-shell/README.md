@@ -126,7 +126,7 @@ import { programCalls } from "@procedures/shell/estimate";
 programCalls("git push $(echo origin) --force; git log", "git"); // [["push", "$(echo origin)", "--force"], ["log"]]
 ```
 
-A name that bash makes at run time, for example `$TOOL a`, reads as a call of each program that it can be. A program that another program or a builtin starts is no call, for example `env git`, `exec git` or `sh -c git`.
+A name that bash makes at run time, for example `$TOOL a`, reads as a call of each program that it can be. An expansion with no quotes can make many words, so `$DIR/run.sh` reads as a call of each program. Write `"$DIR"/run.sh` for one program. A program that another program or a builtin starts is no call, for example `env git`, `exec git` or `sh -c git`.
 
 The readers know quotes, comments, arithmetic, substitutions, here-strings and here-documents. For another form, for example a quote with no end, they hide no text after it. Thus a guard sees too many calls, not too few. The field `exact` of `readCommandText`, `readProgramCalls` and `estimateStarts` is then `false`. `readProgramCalls(text, program)` gives `{ calls, exact }`.
 
