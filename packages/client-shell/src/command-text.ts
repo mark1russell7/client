@@ -50,6 +50,8 @@ export interface TextGroup {
   readonly innerFrom: number;
   readonly innerTo: number;
   readonly to: number;
+  /** True in the body of a here-document where bash joined lines first. A backslash before a line end is then no text, also in single quotes. */
+  readonly joined: boolean;
 }
 
 /** The kind of the text that a mask hides: a quote or a comment, or the body of a here-document. */
@@ -65,7 +67,7 @@ export interface CommandScan {
   readonly ends: ReadonlySet<number>;
   /** The parts of the text that are no command: `[from, to, kind]`. */
   readonly hidden: readonly (readonly [number, number, Paint])[];
-  /** The index of each fork of the shell for a substitution, a subshell or a background job. */
+  /** The index of each fork of the shell for a substitution, a subshell, a background job or a coprocess. */
   readonly forks: readonly number[];
   /** The index of the first form that the tokenizer does not know. */
   readonly unsureAt: number | undefined;
@@ -124,6 +126,8 @@ interface OpenCommand {
 
 const BLANK = " \t";
 const META = " \t\n;&|()<>";
+/** The start of a `${...}` that gives a second text: `${x:-text}`, `${x+text}`. */
+const SECOND_TEXT = /\$\{[!#]?(?:\w+|[@*#?$!-])(?:\[[^\]]*\])?:?[-+=?]/y;
 const REDIRECTION = /<<<|<<-|<<|<&|<>|>>|>\||>&|&>>|&>|<|>/y;
 
 class Reader {
@@ -132,6 +136,10 @@ class Reader {
   private pending: PendingDocument[] = [];
   /** The count of the open `$( )` and `<( )` around the index. */
   private inside = 0;
+  /** True in the body of a here-document, outside the texts in backticks. */
+  private inBody = false;
+  /** True when `t` has no joined lines, because it is the body of a here-document. */
+  private joined = false;
 
   private readonly t: string;
   private readonly out: Output;
@@ -167,7 +175,7 @@ class Reader {
   }
 
   private group(kind: TextGroup["kind"], from: number, innerFrom: number, innerTo: number): void {
-    this.out.groups.set(this.at(from), { kind, innerFrom: this.at(innerFrom), innerTo: this.at(innerTo), to: this.at(this.i) });
+    this.out.groups.set(this.at(from), { kind, innerFrom: this.at(innerFrom), innerTo: this.at(innerTo), to: this.at(this.i), joined: this.joined });
   }
 
   private blanks(): void {
@@ -298,6 +306,7 @@ class Reader {
     if (LEAD_WORDS.has(plain)) {
       command.time = plain === "time";
       command.coproc = plain === "coproc";
+      if (command.coproc) this.out.forks.push(this.at(from));
       return command;
     }
     if (plain === "function") {
@@ -440,22 +449,52 @@ class Reader {
 
   /** This method reads the substitutions in the body of a here-document. Each other character of the body is text. */
   private body(bodyEnd: number): void {
-    const end = this.end;
-    this.end = bodyEnd;
+    const body = this.t.slice(this.i, bodyEnd);
+    if (!body.includes("\\\n")) {
+      const { end, inBody } = this;
+      this.end = bodyEnd;
+      this.inBody = true;
+      this.bodyText();
+      this.end = end;
+      this.inBody = inBody;
+      return;
+    }
+    // Bash joins the lines of the body first, so a joined line also continues a comment or a quote of a substitution.
+    let text = "";
+    const map: number[] = [];
+    const joins = new Map<number, number>();
+    for (const part of body.match(/\\[\s\S]|[^\\]+|\\$/g) ?? []) {
+      if (part === "\\\n") joins.set(text.length, joins.get(text.length) ?? this.at(this.i));
+      else {
+        for (let k = 0; k < part.length; k++) map.push(this.at(this.i + k));
+        text += part;
+      }
+      this.i += part.length;
+    }
+    map.push(this.at(bodyEnd));
+    const reader = new Reader(text, this.out, map);
+    reader.inside = this.inside;
+    reader.inBody = true;
+    reader.joined = this.joined || joins.size > 0;
+    reader.bodyText(joins);
+  }
+
+  /** This method reads a body with no joined lines. `joins` has the index of each removed join in the command text, by the index of the character after it. */
+  private bodyText(joins?: ReadonlyMap<number, number>): void {
     const word = this.word0();
     while (this.i < this.end) {
+      const join = joins?.get(this.i);
+      if (join !== undefined) {
+        // The backslash stays in the text of `maskHeredocs`, so that the next line is no end word.
+        const was = this.out.paint(join, "quote");
+        this.out.paint(this.at(this.i), was);
+      }
       const c = this.t[this.i];
-      if (c === "\\") {
-        if (this.isJoin(this.i)) {
-          const was = this.out.paint(this.at(this.i), "quote");
-          this.i += 2;
-          this.out.paint(this.at(this.i), was);
-        } else this.i += 2;
-      } else if (c === "$") this.dollar(word, true);
+      if (c === "\\") this.i += 2;
+      else if (c === "$") this.dollar(word, true);
       else if (c === "`") this.backticks(word, false);
       else this.i++;
     }
-    this.end = end;
   }
 
   /** This method reads the branches of a `case` after its first word. */
@@ -734,6 +773,8 @@ class Reader {
     this.i += 2;
     // Bash 5.3 runs the commands of `${ a; }`.
     if (/[\s|(]/.test(this.char(this.i))) this.unsure(from);
+    SECOND_TEXT.lastIndex = from;
+    const secondText = inQuotes && SECOND_TEXT.test(this.t);
     const inner = this.word0();
     let list = false;
     let closed = false;
@@ -741,9 +782,10 @@ class Reader {
       const c = this.t[this.i]!;
       if (c === "}") closed = true;
       else if (c === "'") {
-        // In double quotes, bash reads this quote two times, with two rules.
+        // In double quotes, bash reads this quote two times, with two rules. In a second text, other shells and the POSIX mode read a plain character.
         if (inQuotes) this.unsure(this.i);
-        this.single(inner);
+        if (secondText) this.i++;
+        else this.single(inner);
         continue;
       } else if (this.expansion(inner, c, inQuotes)) continue;
       if (c === "@") list = true;
@@ -800,13 +842,15 @@ class Reader {
     }
     map.push(this.at(this.i));
     this.out.forks.push(this.at(from));
+    const reader = new Reader(text, this.out, map);
+    reader.joined = this.joined;
     if (this.i < this.end) {
       this.out.ends.add(this.at(this.i));
-      new Reader(text, this.out, map).code("");
+      reader.code("");
       this.i++;
     } else {
       this.unsure(from);
-      new Reader(text, this.out, map).code("");
+      reader.code("");
     }
     this.out.paint(this.at(this.i), was);
     wild(word, !inQuotes);
@@ -815,7 +859,7 @@ class Reader {
 
   /** This method marks an escaped quote in the backticks of a here-document: its rules are not known here. */
   private unsureQuote(from: number): void {
-    if (this.end !== this.t.length) this.unsure(from);
+    if (this.inBody) this.unsure(from);
   }
 }
 

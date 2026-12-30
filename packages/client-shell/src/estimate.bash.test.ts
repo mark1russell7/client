@@ -17,6 +17,8 @@ import { maskHeredocs, maskQuotes, programCalls, readProgramCalls } from "./esti
 
 const SEED = process.env["COMMAND_TEXT_SEED"] || "command-text-1";
 const PROBES = ["p0", "p1", "p2", "p3"] as const;
+/** The counts of one text: the starts of each probe, and the starts with the flag `--f` among the words. */
+const COUNTED = PROBES.flatMap((probe) => [probe, `${probe}--f`]);
 type Counts = Readonly<Record<string, number>>;
 
 const DRIVER = `
@@ -25,7 +27,7 @@ trap '' PIPE
 PATH="$1/bin"
 FUNCNEST=20
 T=p2
-${PROBES.map((probe) => `${probe}() { builtin echo ${probe} >> "$LOG"; }`).join("\n")}
+${PROBES.map((probe) => `${probe}() { builtin echo ${probe} >> "$LOG"; local a; for a; do [[ $a != --f ]] || { builtin echo ${probe}--f >> "$LOG"; break; }; done; }`).join("\n")}
 for (( n = 0; n < $2; n++ )); do
   LOG="../log/$n"
   ( . "../text/$n"; wait ) < /dev/null > /dev/null 2> "../error/$n"
@@ -62,12 +64,18 @@ function startsOfBash(texts: readonly string[]): Run[] {
 }
 
 function countOf(names: readonly string[]): Counts {
-  return Object.fromEntries(PROBES.map((probe) => [probe, names.filter((name) => name === probe).length]));
+  return Object.fromEntries(COUNTED.map((counted) => [counted, names.filter((name) => name === counted).length]));
 }
 
-const callsIn = (text: string): Counts => Object.fromEntries(PROBES.map((probe) => [probe, programCalls(text, probe).length]));
+const callsIn = (text: string): Counts =>
+  Object.fromEntries(
+    PROBES.flatMap((probe) => {
+      const calls = programCalls(text, probe);
+      return [[probe, calls.length], [`${probe}--f`, calls.filter((words) => words.includes("--f")).length]];
+    }),
+  );
 const seenIn = (text: string): Counts => countOf(maskQuotes(maskHeredocs(text)).match(/\bp\d\b/g) ?? []);
-const tooFew = (seen: Counts, ran: Counts): boolean => PROBES.some((probe) => seen[probe]! < ran[probe]!);
+const tooFew = (seen: Counts, ran: Counts, counted: readonly string[] = COUNTED): boolean => counted.some((name) => seen[name]! < ran[name]!);
 
 /** This function gives the shortest texts of a list of faults, for a short message. */
 const shortest = <T extends { readonly text: string }>(faults: readonly T[]): T[] => faults.toSorted((a, b) => a.text.length - b.text.length).slice(0, 5);
@@ -144,7 +152,7 @@ class Commands {
       () => '"${u:-a b}"',
       () => "$$",
     ];
-    if (!this.without.unsure) forms.push(() => `"\${u:-it's}"`, () => `"\${u:-'a b'}"`);
+    if (!this.without.unsure) forms.push(() => `"\${u:-it's}"`, () => `"\${u:-'a b'}"`, () => `"\${u#'"'}"`);
     if (depth > 0) {
       const inner = (): string => this.substitution(depth - 1);
       const ticks = (): string => `\`${this.list(depth - 1).replace(/[\\`$]/g, "\\$&")}\``;
@@ -158,6 +166,7 @@ class Commands {
     const forms: (() => string)[] = [
       () => this.probe(),
       () => `${this.probe()} ${this.argument(depth)}`,
+      () => `${this.probe()} ${this.argument(depth)} ${this.flag()} ${this.argument(0)}`,
       () => `${this.probe()} ${this.argument(depth)} ${this.argument(0)}`,
       () => `echo ${this.argument(depth)}`,
       () => `x=${this.argument(depth)} ${this.probe()} b`,
@@ -187,6 +196,11 @@ class Commands {
     return this.r.pick(forms)();
   }
 
+  /** A flag of a probe, also directly before a redirection. */
+  private flag(): string {
+    return this.r.pick(["--f", '"--f"', "'--f'", "--f>f", "--f 2>&1", "--f<<<a", "--f&>f"]);
+  }
+
   /** A command with one or two here-documents, and their bodies. */
   private document(depth: number): string {
     if (this.inside > 0) this.drops = true;
@@ -197,7 +211,7 @@ class Commands {
       const word = quoted ? this.r.pick([`'${tag}'`, `"${tag}"`, `\\${tag}`, `E''${tag.slice(1)}`].slice(0, tag.startsWith("E") ? 4 : 3)) : tag;
       const lines = Array.from({ length: this.r.int(0, 3) }, () => {
         if (quoted) return this.r.pick(["p0 a", "$(p1)", "`p2`", "it's", "$(", ` ${tag}`]);
-        const plain = ["p0 a", "it's \"", "\\$(p1)", "\\`p2\\`", "a \\", `x${tag}`, "# $x", "$((1 << 2))"];
+        const plain = ["p0 a", "it's \"", "\\$(p1)", "\\`p2\\`", "a \\", `x${tag}`, "# $x", "$((1 << 2))", `a $(: # \\\n) p0\n${this.probe()} 'b\\\n'c)`, "a `p\\\n1`"];
         return depth > 0 && this.r.chance(0.5) ? `a ${this.substitution(depth - 1)} '` : this.r.pick(plain);
       });
       // A backslash at the end of the last line joins it with the end word.
@@ -221,17 +235,18 @@ const PARTS = [
 
 describe.skipIf(process.platform !== "linux")("the readers of a command text against bash", () => {
   it("count each program that starts, and no other one, in the forms that they know", { timeout: 120_000 }, () => {
-    const commands = Array.from({ length: 1000 }, (_, n) => new Commands(random(`${SEED}/commands/${n}`), { unsure: true }));
+    const commands = Array.from({ length: 1500 }, (_, n) => new Commands(random(`${SEED}/commands/${n}`), { unsure: n % 3 > 0 }));
     const texts = commands.map((one) => one.text());
     const runs = startsOfBash(texts);
     const rows = texts.map((text, n) => ({ text, ...runs[n]!, calls: callsIn(text), exact: PROBES.every((probe) => readProgramCalls(text, probe).exact) }));
     expect(shortest(rows.filter((row) => tooFew(row.calls, row.ran)))).toEqual([]);
     // For a text that is exact, the count is the count of bash. After an error, bash does not run the rest of a text.
     const exact = rows.filter((row, n) => row.exact && !row.error && !commands[n]!.drops);
-    expect(shortest(exact.filter((row) => tooFew(row.ran, row.calls)))).toEqual([]);
+    expect(shortest(exact.filter((row) => tooFew(row.ran, row.calls, PROBES)))).toEqual([]);
     // The test says something only if most of the texts are exact, and if the probes start often.
     expect(exact.length).toBeGreaterThan(500);
-    expect(rows.filter((row) => PROBES.some((probe) => row.ran[probe]! > 0)).length).toBeGreaterThan(800);
+    expect(rows.filter((row) => PROBES.some((probe) => row.ran[probe]! > 0)).length).toBeGreaterThan(1200);
+    expect(rows.filter((row) => PROBES.some((probe) => row.ran[`${probe}--f`]! > 0)).length).toBeGreaterThan(200);
   });
 
   it("count each program that starts in a text with no grammar", { timeout: 120_000 }, () => {
@@ -246,10 +261,10 @@ describe.skipIf(process.platform !== "linux")("the readers of a command text aga
     });
     const runs = startsOfBash(texts);
     const rows = texts.map((text, n) => ({ text, ...runs[n]!, calls: callsIn(text), seen: seenIn(text) }));
-    expect(shortest(rows.filter((row) => tooFew(row.calls, row.ran)))).toEqual([]);
+    expect(shortest(rows.filter((row) => tooFew(row.calls, row.ran, PROBES)))).toEqual([]);
     // The masks of a guard show each of these names too, when the text has each name in one piece, with no quotes and no variable.
     const plain = rows.filter((row, n) => n % 3 !== 2 && !/(?<![\w-])p(?!\d)|\$T/.test(row.text));
-    expect(shortest(plain.filter((row) => tooFew(row.seen, row.ran)))).toEqual([]);
+    expect(shortest(plain.filter((row) => tooFew(row.seen, row.ran, PROBES)))).toEqual([]);
     expect(plain.length).toBeGreaterThan(1500);
     expect(rows.filter((row) => PROBES.some((probe) => row.ran[probe]! > 0)).length).toBeGreaterThan(1000);
   });

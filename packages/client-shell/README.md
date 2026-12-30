@@ -108,7 +108,7 @@ import { estimateStarts } from "@procedures/shell/estimate";
 estimateStarts("git log | head -3"); // { starts: 4, programs: 2, forks: 0, exact: true }
 ```
 
-The same entry has the parts of a guard that reads the calls of one program. `readCommandText(text)` gives two texts. `raw` hides the bodies of the here-documents. `masked` also hides quotes and comments. The two texts have the length of the command, so an index of one is an index of the other. The substitutions that bash runs stay, also in double quotes and in the body of a here-document. `commandWords(raw, masked, start)` gives the words of the call from the end of its program name.
+The same entry has the parts of a guard that reads the calls of one program. `readCommandText(text)` gives two texts. `raw` hides the bodies of the here-documents. `masked` also hides quotes and comments. The two texts have the length of the command, so an index of one is an index of the other. The substitutions that bash runs stay, also in double quotes and in the body of a here-document. `commandWords(raw, masked, start)` gives the words of the call from the end of its program name. A redirection is a word of its own, also with no space before it.
 
 ```typescript
 import { commandWords, readCommandText } from "@procedures/shell/estimate";

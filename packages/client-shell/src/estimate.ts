@@ -105,6 +105,9 @@ export function readCommandText(cmd: string): CommandText {
  * - The words end at an operator, a line end, a comment, or the end of the substitution that holds the call. An operator in quotes is text.
  * - The quotes of a word go away, also in the middle of a word. A quote or a substitution with no end takes the rest of the text.
  * - A substitution among the words is text of its word, with its spaces, quotes and operators: `$(a b)`, `<(a | b)` or backticks.
+ * - After a form that the tokenizer does not know, a quote or a bracket can have a wrong end. Each word in it then comes one more time, at the end of the list.
+ *   The words after the operator that ends such a call come there too. Thus a guard sees each flag.
+ * - A redirection with no space before it is a word of its own: `a>f` gives `a` and `>f`, and `2>&1` is one word.
  * - A backslash stays, and the next character starts no quote and ends no word. A backslash before a line end joins the two lines.
  */
 export function commandWords(raw: string, _masked: string, start: number): string[] {
@@ -115,17 +118,27 @@ export function commandWords(raw: string, _masked: string, start: number): strin
 function wordsTo(raw: string, start: number, to: number): { readonly words: string[]; readonly end: number } {
   const { groups, ends, unsureAt = raw.length } = scanCommand(raw);
   const words: string[] = [];
+  const more: string[] = [];
   let word: string | undefined;
   let i = start;
   while (i < to) {
     const c = raw[i]!;
     const group = groups.get(i);
     if (group !== undefined) {
-      const inner = raw.slice(group.innerFrom, Math.min(group.innerTo, to));
+      const text = raw.slice(group.innerFrom, Math.min(group.innerTo, to));
+      const inner = group.joined ? joinLines(text) : text;
       word = (word ?? "") + (group.kind === "raw" ? joinLines(raw.slice(i, Math.min(group.to, to))) : group.kind === "double" ? joinLines(inner) : group.kind === "ansi" ? ansiText(inner) : inner);
+      if (group.to > unsureAt && /\s/.test(inner)) more.push(...plainWords(inner));
       i = Math.max(group.to, i + 1);
     } else if (ends.has(i) || (i >= unsureAt && (isWordsEnd(raw, i) || (c === "#" && word === undefined)))) {
       break;
+    } else if (i >= unsureAt && (c === "'" || c === '"')) {
+      // The other quote of this one is not known.
+      word ??= "";
+      i++;
+    } else if (word !== undefined && startsRedirection(raw, i) && !/^(?:\d+|\{\w+\})$/.test(word)) {
+      words.push(word);
+      word = undefined;
     } else if (c === "\\" && i + 1 < raw.length) {
       const pair = joinLines(raw.slice(i, i + 2));
       if (pair !== "") word = (word ?? "") + pair;
@@ -140,12 +153,28 @@ function wordsTo(raw: string, start: number, to: number): { readonly words: stri
     }
   }
   if (word !== undefined) words.push(word);
-  return { words, end: i };
+  // This operator can be text of a quote or of a substitution.
+  if (i >= unsureAt && i < to && /["'`(]/.test(raw.slice(start, i))) {
+    more.push(...plainWords(raw.slice(i, to)));
+    i = to;
+  }
+  return { words: words.concat(more), end: i };
+}
+
+/** This function gives the words of a text with no quotes, brackets and operators. */
+function plainWords(text: string): string[] {
+  return text.match(/[^\s;&|()<>"'`]+/g) ?? [];
 }
 
 /** This function removes each backslash that is before a line end, with the line end. Each other escaped character stays. */
 function joinLines(text: string): string {
   return text.replace(/\\[\s\S]/g, (pair) => (pair === "\\\n" ? "" : pair));
+}
+
+/** This function tells if a redirection starts at the index. It ends the word before it: `--force>log` is the word `--force` and `>log`. */
+function startsRedirection(raw: string, i: number): boolean {
+  const c = raw[i]!;
+  return (c === "<" || c === ">" || (c === "&" && raw[i + 1] === ">")) && !/[<>&]/.test(raw[i - 1] ?? "");
 }
 
 /** This function tells if the character ends the words of a call. The `&` and the `|` of a redirection (`2>&1`, `&>f`, `>|f`) do not. */
@@ -280,6 +309,7 @@ function startsAfter(text: string): { readonly programs: number; readonly forks:
     programs += count;
     const next = parts[i + 1];
     if (count === 0 && (parts[i - 1] === "|" || next === "|")) forks++;
+    if (/(?:^|\s)coproc\s/.test(parts[i]!)) forks++;
     if (next === "(" || next === "&" || (next === "`" && ticks++ % 2 === 0)) forks++;
   }
   return { programs, forks };

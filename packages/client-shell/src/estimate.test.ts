@@ -132,8 +132,10 @@ describe("estimateStarts", () => {
     ["git log -$((1+2)) --oneline", ["log", "-$((1+2))", "--oneline"]],
     ["git diff <(a | b) >(c; d) --stat", ["diff", "<(a | b)", ">(c; d)", "--stat"]],
     ["git push `echo a | b` --force", ["push", "`echo a | b`", "--force"]],
-    ["git push x$(a $(b) \")\" ')' `c )` \\))y -f", ["push", "x$(a $(b) \")\" ')' `c )` \\))y", "-f"]],
-    ['git push "$(a ")" (b) \')\') (" -f', ["push", "$(a \")\" (b) ')') (", "-f"]],
+    ["git push x$(a $(b) \")\" ')' `c` \\))y -f", ["push", "x$(a $(b) \")\" ')' `c` \\))y", "-f"]],
+    ['git push "$(a ")"; (b) \')\') (" -f', ["push", "$(a \")\"; (b) ')') (", "-f"]],
+    // After a form that is not known, the words of a bracket come one more time.
+    ['git push "$(a ")" (b)) (" -f', ["push", '$(a ")" (b)) (', "-f", "$", "a", "b"]],
     // A call inside a substitution can have one too.
     ['echo "$(git log $(a) -3) y"', ["log", "$(a)", "-3"]],
     ['echo "`git log $(a) -3` y"', ["log", "$(a)", "-3"]],
@@ -141,8 +143,10 @@ describe("estimateStarts", () => {
     // Single quotes keep a backslash before a line end.
     ["git log 'a\\\nb' \"c\\\nd\"", ["log", "a\\\nb", "cd"]],
     // A quote or a substitution with no end takes the rest.
-    ["git log 'a b", ["log", "a b"]],
-    ["git log $(a b", ["log", "$(a b"]],
+    ["git log 'a b", ["log", "a b", "a", "b"]],
+    ["git log $(a b", ["log", "$(a b", "$", "a", "b"]],
+    // A redirection ends the word before it, but the number of a file goes with it.
+    ["git push --force>log a>&2 3>f 2>&1", ["push", "--force", ">log", "a", ">&2", "3>f", "2>&1"]],
   ])("gives the words of the call in %j", (cmd, want) => {
     expect(wordsOf(cmd, "git")).toEqual(want);
   });
@@ -154,6 +158,8 @@ describe("estimateStarts", () => {
     // A call inside a substitution or a subshell is a call.
     ['echo "$(git a) `git b`"; (git c)', [["a"], ["b"], ["c"]]],
     ["x=$(a) git log", [["log"]]],
+    // In the body of a here-document, a joined line continues the comment or the quote of a substitution.
+    ["cat <<E\n$(: # \\\n) git a\ngit 'b\\\nc' $'d\\\ne')\nE\ngit f", [["bc", "de"], ["f"]]],
     // Two joined lines are one command.
     ["ls \\\n git a", []],
     ["git a \\\n git b", [["a", "git", "b"]]],
@@ -270,6 +276,25 @@ describe("a form that hides no call", () => {
 
   it.each(["/", "bin/", ".exe"])("gives no call of a program with the empty base name %j", (program) => {
     expect(readProgramCalls("echo 'a", program)).toEqual({ calls: [], exact: false });
+  });
+
+  it.each([
+    `git commit -m "\${MSG:-don't}" --f`,
+    `echo "\${x:-it's}"; git push 'a b' --f`,
+    `git push "\${x#'"'}" 'a b' --f`,
+    `git push "\${x:-'"'}" 'a b' --f`,
+    `echo "\${x:-'"'}"; git push "a b" --f`,
+  ])("gives each flag of a call after a form that it does not know: %j", (text) => {
+    const { calls, exact } = readProgramCalls(text, "git");
+    expect(exact).toBe(false);
+    expect(calls.some((words) => words.includes("--f"))).toBe(true);
+    const { raw, masked } = readCommandText(text);
+    expect(commandWords(raw, masked, masked.indexOf("git") + 3)).toContain("--f");
+  });
+
+  it("counts the fork of a coprocess", () => {
+    expect(estimateStarts("coproc { read x; }")).toEqual({ starts: 1, programs: 0, forks: 1, exact: true });
+    expect(estimateStarts("echo 'a\ncoproc { read x; }").forks).toBeGreaterThan(0);
   });
 
   it("gives each call after a form that it does not know, also in a long command", () => {
