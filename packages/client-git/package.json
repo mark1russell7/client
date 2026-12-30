@@ -40,6 +40,11 @@
       "import": "./dist/repo-files.js",
       "default": "./dist/repo-files.js"
     },
+    "./change-notes": {
+      "types": "./dist/change-notes.d.ts",
+      "import": "./dist/change-notes.js",
+      "default": "./dist/change-notes.js"
+    },
     "./merge-probe": {
       "types": "./dist/merge-probe.d.ts",
       "import": "./dist/merge-probe.js",
