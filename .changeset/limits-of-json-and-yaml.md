@@ -12,3 +12,4 @@ Results that change for a caller:
 - Two keys of a YAML map with the same name are an error, for example `1` and `"1"`. Before, the last one replaced the first one.
 - Each message of a YAML error has the line and the column. Some messages have other words.
 - A path query on an array with more than 100,000 items gives its matches.
+- A `move` from a location that does not exist to the same location is an error, as RFC 6902 tells. Before, it changed nothing and gave no error.

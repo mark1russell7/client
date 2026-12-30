@@ -125,7 +125,10 @@ export function applyPatch(value: JsonValue, operations: readonly PatchOperation
         break;
       case "move": {
         const from = fromTokens();
-        if (from.length === tokens.length && from.every((token, at) => token === tokens[at])) break;
+        if (from.length === tokens.length && from.every((token, at) => token === tokens[at])) {
+          if (!lookup(document, from).found) fail(`the location ${formatPointer(from)} does not exist`);
+          break;
+        }
         if (from.length < tokens.length && from.every((token, at) => token === tokens[at])) fail("a value cannot move into itself");
         const removed = remove(document, from, spend, fail);
         document = add(removed.document, tokens, removed.removed, spend, fail);
