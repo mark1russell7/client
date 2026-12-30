@@ -17,6 +17,7 @@ import { renameWithRetry } from "@mark1russell7/files/atomic";
 import { pathToKey, type ProcedurePath } from "@procedures/client";
 import { withLock } from "../../files/lock.js";
 import { realPathOf } from "../../root.js";
+import { refuseSpecialFile } from "./open-file.js";
 import { entryAt, leadsToFolder, removeTree } from "./tree.js";
 
 const WINDOWS = process.platform === "win32";
@@ -26,6 +27,9 @@ const LINK_ENDS: ReadonlySet<string | undefined> = new Set(["EEXIST", "EXDEV", "
 
 /** The codes of a write onto a name that another call took. Windows has its own codes for a rename. */
 const TAKEN: ReadonlySet<string | undefined> = new Set(["EEXIST", "ENOTEMPTY", "ENOTDIR", "EISDIR", ...(WINDOWS ? ["EPERM", "EACCES"] : [])]);
+
+/** The codes of a folder that is not empty, or that is not there. */
+const NOT_EMPTY: ReadonlySet<string | undefined> = new Set(["ENOTEMPTY", "EEXIST", "ENOENT"]);
 
 /** This function gives the code of an error of the system. */
 export function codeOf(error: unknown): string | undefined {
@@ -49,21 +53,36 @@ export function pathNextTo(path: string): string {
 }
 
 /**
- * This function gives an error with the path of an entry that a call could not remove or move back.
- * It keeps the code of `error`, so no entry stays without a word.
+ * This function gives an error with the path of an entry that a call could not remove or move back, so no
+ * entry stays without a word. It has the code of `error`, and also the text of the failure of the call.
  */
-function withRest(error: unknown, message: string, rest: string): Error {
-  return Object.assign(new Error(`${message} ${rest}: ${(error as Error).message}`, { cause: error }), { code: codeOf(error), path: rest });
+function withRest(error: unknown, message: string, rest: string, failure?: unknown): Error {
+  const start = failure === undefined ? "" : `${(failure as Error).message}. `;
+  return Object.assign(new Error(`${start}${message} ${rest}: ${(error as Error).message}`, { cause: failure ?? error }), { code: codeOf(error), path: rest });
 }
 
 /** This function removes the part that a failed work made, and then throws the error of the work. */
 export async function failWithout(part: string, error: unknown): Promise<never> {
   try {
     await removeTree(part);
-  } catch {
-    throw withRest(error, "The call failed, and it could not remove its part", part);
+  } catch (rest) {
+    throw withRest(rest, "The part of the call stays at", part, error);
   }
   throw error;
+}
+
+/**
+ * This function removes an empty entry that a failed call made. It gives false when the entry is not
+ * empty or not there, because another call uses the name.
+ */
+export async function removeEmpty(path: string, folder: boolean, failure: unknown): Promise<boolean> {
+  try {
+    await (folder ? rmdir(path) : unlink(path));
+    return true;
+  } catch (error) {
+    if (NOT_EMPTY.has(codeOf(error))) return false;
+    throw withRest(error, "An empty entry of the call stays at", path, failure);
+  }
 }
 
 /** This function removes the entries that a complete call replaced or moved. It tries each one, also after an error. */
@@ -83,12 +102,13 @@ export async function removeReplaced(paths: ReadonlyArray<string | undefined>, p
 /**
  * This function refuses a destination that the rule does not let the call replace. Without
  * `overwrite`, that is each entry. With it, a folder replaces only a folder, and no file replaces a
- * folder. It gives the entry at the destination.
+ * folder. A pipe, a socket and a device always stay. It gives the entry at the destination.
  */
-export async function refuseDestination(folder: boolean, dest: string, overwrite: boolean): Promise<Stats | undefined> {
+export async function refuseDestination(folder: boolean, dest: string, overwrite: boolean, procedure: ProcedurePath): Promise<Stats | undefined> {
   const there = await entryAt(dest);
   if (there === undefined) return undefined;
   if (!overwrite) throw alreadyExists(dest);
+  if (!there.isSymbolicLink()) refuseSpecialFile(there, dest, procedure);
   if (folder && !there.isDirectory()) throw pathError("ENOTDIR", `A folder cannot replace a file or a symlink: ${dest}`, dest);
   if (!folder && there.isDirectory()) throw pathError("EISDIR", `A file or a symlink cannot replace a folder: ${dest}`, dest);
   return there;
@@ -131,33 +151,28 @@ async function placeOnClaim(from: string, dest: string, folder: boolean): Promis
   try {
     await renameWithRetry(from, dest);
   } catch (error) {
-    try {
-      await (folder ? rmdir(dest) : unlink(dest));
-    } catch (rest) {
-      // Another process can fill the folder or remove the entry. In each other case, the empty entry stays.
-      if (codeOf(rest) !== "ENOTEMPTY" && codeOf(rest) !== "ENOENT") throw withRest(rest, "The call failed, and its empty entry stays at", dest);
-    }
+    await removeEmpty(dest, folder, error);
     throw error;
   }
 }
 
 /** This function gives an entry its old name again after a failure. When it cannot, its error tells where the entry is. */
-export async function moveBack(from: string, name: string): Promise<void> {
+export async function moveBack(from: string, name: string, failure: unknown): Promise<void> {
   try {
     await renameWithRetry(from, name);
   } catch (error) {
-    throw withRest(error, `The call failed, and the entry of ${name} stays at`, from);
+    throw withRest(error, `The entry of ${name} stays at`, from, failure);
   }
 }
 
-/** This function replaces the folder at `dest`, and gives the new path of the old folder. */
-async function replaceFolder(from: string, dest: string): Promise<string> {
+/** This function replaces the entry at `dest`, and gives the new path of the old entry. */
+async function replaceAside(from: string, dest: string): Promise<string> {
   const old = pathNextTo(dest);
   await renameWithRetry(dest, old);
   try {
     await renameWithRetry(from, dest);
   } catch (error) {
-    await moveBack(old, dest);
+    await moveBack(old, dest, error);
     throw error;
   }
   return old;
@@ -165,16 +180,17 @@ async function replaceFolder(from: string, dest: string): Promise<string> {
 
 /**
  * This function gives the whole entry `from` the name `dest`, on one disk. It gives the path of the
- * folder that it replaced, which the caller then removes with `removeReplaced()`.
+ * folder that it replaced, which the caller then removes with `removeReplaced()`. With `keep`, it
+ * also gives the path of a file or a symlink that it replaced, so the caller can put that entry back.
  *
  * Two calls of one process take turns for one destination, so each one finds a complete entry there.
  */
-export async function place(from: string, dest: string, overwrite: boolean): Promise<string | undefined> {
+export async function place(from: string, dest: string, overwrite: boolean, procedure: ProcedurePath, keep = false): Promise<string | undefined> {
   return withLock(`fs.place:${await realPathOf(dirname(resolve(dest)))}:${basename(resolve(dest))}`, async () => {
     const stats = await lstat(from);
     if (overwrite) {
-      const there = await refuseDestination(stats.isDirectory(), dest, overwrite);
-      if (there?.isDirectory() === true) return replaceFolder(from, dest);
+      const there = await refuseDestination(stats.isDirectory(), dest, overwrite, procedure);
+      if (there !== undefined && (keep || there.isDirectory())) return replaceAside(from, dest);
       await renameWithRetry(from, dest);
       return undefined;
     }

@@ -234,7 +234,6 @@ export const CopyInputSchema: z.ZodObject<{
   dest: z.ZodString;
   recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   overwrite: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
-  merge: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   /** Source path */
   src: z.string().describe("Source path"),
@@ -250,8 +249,6 @@ export const CopyInputSchema: z.ZodObject<{
     .describe(
       "Replace an existing destination as a whole (default: false). A folder replaces a folder: the files that are only in the old folder are removed. Without it, an existing destination is an error (EEXIST), and the copy changes nothing.",
     ),
-  /** With `overwrite`, keep the files that are only in the old folder (default: false). */
-  merge: z.boolean().optional().describe("With overwrite, keep the files that are only in the old folder (default: false)"),
 });
 
 export type CopyInput = z.infer<typeof CopyInputSchema>;

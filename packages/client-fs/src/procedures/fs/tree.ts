@@ -66,13 +66,8 @@ async function whereKept(change: Promise<void>): Promise<void> {
   }
 }
 
-/**
- * This function copies an entry to a path where nothing is. It looks at the signal before each entry.
- *
- * With `under`, the copy also gets the entries that are only in the folder `under`. When the two
- * folders have the same name, the entry of `src` wins, and two folders become one folder.
- */
-export async function copyTree(src: string, dest: string, call: TreeCall, under?: string): Promise<void> {
+/** This function copies an entry to a path where nothing is. It looks at the signal before each entry. */
+export async function copyTree(src: string, dest: string, call: TreeCall): Promise<void> {
   throwIfStopped(call.signal, call.procedure);
   const stats = await lstat(src);
   if (stats.isSymbolicLink()) {
@@ -80,14 +75,7 @@ export async function copyTree(src: string, dest: string, call: TreeCall, under?
   } else if (stats.isDirectory()) {
     // Only this user sees the folder until it has its entries and its mode
     await mkdir(dest, { mode: 0o700 });
-    for (const name of await readdir(src)) {
-      await copyTree(join(src, name), join(dest, name), call, under === undefined ? undefined : join(under, name));
-    }
-    if (under !== undefined && (await entryAt(under))?.isDirectory() === true) {
-      for (const name of await readdir(under)) {
-        if ((await entryAt(join(dest, name))) === undefined) await copyTree(join(under, name), join(dest, name), call);
-      }
-    }
+    for (const name of await readdir(src)) await copyTree(join(src, name), join(dest, name), call);
   } else {
     refuseSpecialFile(stats, src, call.procedure);
     // The copy of a file also gets its mode

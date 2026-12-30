@@ -7,7 +7,7 @@
 import { lstat, rename } from "node:fs/promises";
 import type { MoveInput, MoveOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
-import { codeOf, failWithout, pathNextTo, place, refuseDestination, refuseNested, moveBack, removeReplaced } from "./place.js";
+import { codeOf, failWithout, moveBack, pathNextTo, place, refuseDestination, refuseNested, removeReplaced } from "./place.js";
 import { copyTree, isSameEntry } from "./tree.js";
 
 /** The path of the procedure, for its errors. */
@@ -17,49 +17,37 @@ const MOVE = ["fs", "move"];
  * This function takes the source of a complete copy away from its name, and gives its new path. So a
  * delete that fails leaves no half source, which a second call could move over the whole copy.
  *
- * Some file systems do not rename a folder (a lower layer of an overlay). Then the function gives
- * undefined.
+ * Some file systems do not rename a folder (a lower layer of an overlay). Then the function gives the
+ * path of the source, and the delete starts there.
  */
-async function takeAway(src: string): Promise<string | undefined> {
+async function takeAway(src: string): Promise<string> {
   const away = pathNextTo(src);
   try {
     await rename(src, away);
     return away;
   } catch (error) {
-    if (codeOf(error) === "EXDEV") return undefined;
+    if (codeOf(error) === "EXDEV") return src;
     throw error;
   }
 }
 
 /**
- * This function puts a folder in the place of another folder on one disk. The source first gets a name
- * next to the destination. So a move to another disk ends with `EXDEV` before it touches the old folder.
- */
-async function replaceOnDisk(src: string, dest: string): Promise<string | undefined> {
-  const part = pathNextTo(dest);
-  await rename(src, part);
-  try {
-    return await place(part, dest, true);
-  } catch (error) {
-    await moveBack(part, src);
-    throw error;
-  }
-}
-
-/**
- * This function moves an entry to another disk: a copy and then a delete. The delete starts only when
- * the whole copy has its name. It gives the paths of the entries to remove.
+ * This function moves an entry to another disk: a copy and then a delete. The source keeps its name until
+ * the whole copy has its name, so a process that stops at once leaves one of them whole. The function
+ * gives the paths of the entries to remove.
  */
 async function moveAcross(src: string, dest: string, overwrite: boolean, signal: AbortSignal | undefined): Promise<Array<string | undefined>> {
   const part = pathNextTo(dest);
   try {
     await copyTree(src, part, { signal, procedure: MOVE });
     throwIfStopped(signal, MOVE);
-    const away = await takeAway(src);
+    const old = await place(part, dest, overwrite, MOVE, true);
     try {
-      return [await place(part, dest, overwrite), away ?? src];
+      return [old, await takeAway(src)];
     } catch (error) {
-      if (away !== undefined) await moveBack(away, src);
+      // The system does not let the source go, so the destination gets its old state
+      await moveBack(dest, part, error);
+      if (old !== undefined) await moveBack(old, dest, error);
       throw error;
     }
   } catch (error) {
@@ -80,7 +68,7 @@ export async function moveEntry(input: MoveInput, signal?: AbortSignal): Promise
   const { src, dest, overwrite } = input;
 
   const source = await lstat(src);
-  const there = await refuseDestination(source.isDirectory(), dest, overwrite);
+  const there = await refuseDestination(source.isDirectory(), dest, overwrite, MOVE);
   throwIfStopped(signal, MOVE);
   if (there !== undefined && isSameEntry(source, there)) {
     // One entry with two names, for example on a disk that ignores the case of the letters
@@ -92,7 +80,9 @@ export async function moveEntry(input: MoveInput, signal?: AbortSignal): Promise
   throwIfStopped(signal, MOVE);
   let rest: Array<string | undefined>;
   try {
-    rest = [await (there?.isDirectory() === true ? replaceOnDisk(src, dest) : place(src, dest, overwrite))];
+    // A folder of another disk: the rename cannot work, so it does not touch the old folder
+    const across = there?.isDirectory() === true && there.dev !== source.dev;
+    rest = across ? await moveAcross(src, dest, overwrite, signal) : [await place(src, dest, overwrite, MOVE)];
   } catch (error) {
     if (codeOf(error) !== "EXDEV") throw error;
     rest = await moveAcross(src, dest, overwrite, signal);

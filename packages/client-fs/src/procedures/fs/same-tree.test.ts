@@ -57,7 +57,10 @@ vi.mock("node:fs/promises", async (importOriginal) => {
           const paths = values.slice(0, 2).filter((one) => typeof one === "string");
           faults.before?.(name, paths);
           if ((name === "rename" || name === "link") && diskOf(paths[0]!) !== diskOf(paths[1]!)) throw systemError("EXDEV", name);
-          return start(...values);
+          const result = await start(...values);
+          // The second disk has a device number of its own
+          if ((name === "lstat" || name === "stat") && diskOf(paths[0]!) === "two") (result as { dev: number }).dev += 1;
+          return result;
         },
       ];
     }),
@@ -135,20 +138,29 @@ afterEach(() => {
   }
 });
 
-/** True when the system has a second disk that this user can write to. */
-const SECOND_DISK = process.platform === "linux" && existsSync("/dev/shm") && statSync("/dev/shm").dev !== statSync(tmpdir()).dev;
+/** This function makes a folder on the second disk of the system, or gives undefined when this user has no such disk. */
+function onSecondDisk(): string | undefined {
+  try {
+    if (statSync("/dev/shm").dev === statSync(tmpdir()).dev) return undefined;
+    return mkdtempSync("/dev/shm/client-fs-same-tree-");
+  } catch {
+    return undefined;
+  }
+}
+
+const probe = onSecondDisk();
+if (probe !== undefined) rmSync(probe, { recursive: true });
 
 /** The places of the source and the destination. Each function gives the folder of the destination. */
 const PLACES: Record<string, () => string> = {
   "on one disk": () => join(base, "one"),
   "to a second disk": () => join(base, "two"),
-  ...(SECOND_DISK && { "to a real second disk": () => (extra = mkdtempSync("/dev/shm/client-fs-same-tree-")) }),
+  ...(probe !== undefined && { "to a real second disk": () => (extra = onSecondDisk()!) }),
 };
 
 /** The two procedures with one form of the input. */
 const TRANSFERS = {
   copy: (src: string, dest: string, overwrite: boolean) => copy({ src, dest, recursive: true, overwrite }),
-  merge: (src: string, dest: string, overwrite: boolean) => copy({ src, dest, recursive: true, overwrite, merge: true }),
   move: (src: string, dest: string, overwrite: boolean) => move({ src, dest, overwrite }),
 };
 
@@ -233,6 +245,22 @@ describe.each(CASES)("fs.$name $place", ({ name, place }) => {
     expect([...restsIn(dirname(from)), ...restsIn(dirname(dest))]).toEqual([]);
   });
 
+  it.skipIf(name === "move" && place === "on one disk").each(["file", "folder"])("does not write over a %s that another process makes during the copy", async (kind) => {
+    const from = kind === "file" ? join(src, "real.txt") : src;
+    const before = treeOf(from);
+    faults.before = (operation) => {
+      if (operation !== "copyFile") return;
+      faults.before = undefined;
+      if (kind === "folder") mkdirSync(dest);
+      else writeFileSync(dest, "of the other process");
+    };
+    await expect(TRANSFERS[name](from, dest, false)).rejects.toMatchObject({ code: "EEXIST", path: dest });
+    expect(faults.before).toBeUndefined();
+    expect(kind === "folder" ? readdirSync(dest) : readFileSync(dest, "utf8")).toEqual(kind === "folder" ? [] : "of the other process");
+    expect(treeOf(from)).toEqual(before);
+    expect([...restsIn(dirname(from)), ...restsIn(dirname(dest))]).toEqual([]);
+  });
+
   it.each(["file", "folder"])("gives a destination to one of two calls at the same time: a %s", async (kind) => {
     for (let round = 0; round < 20; round++) {
       const target = `${dest}-${round}`;
@@ -301,7 +329,6 @@ describe.each(
         (error: NodeJS.ErrnoException) => error,
       );
       const after = [treeOf(src), treeOf(dest)];
-      const kept = name === "merge" && overwrite && kind === "folder" ? { "/only-old.txt": before[1]!["/only-old.txt"] } : {};
       const same = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
       const sorted = (tree: object): unknown => Object.entries(tree).sort(([left], [right]) => (left < right ? -1 : 1));
       // The empty folder that takes the name of the destination can stay too, and the error then has its path
@@ -312,7 +339,7 @@ describe.each(
       return {
         failure,
         clean: same(after, before),
-        whole: same(sorted(after[1]!), sorted({ ...before[0], ...kept })) && same(after[0], name === "move" ? {} : before[0]),
+        whole: same(sorted(after[1]!), sorted(before[0]!)) && same(after[0], name === "move" ? {} : before[0]),
         rests: [...restsIn(from), ...restsIn(to)],
       };
     };
@@ -409,18 +436,6 @@ describe("fs.copy and fs.move on a file system with limits", () => {
 });
 
 describe("the options of fs.copy", () => {
-  it("merges two folders with merge, and changes nothing when the copy fails", async () => {
-    const [src, dest] = [join(base, "one", "source"), join(base, "one", "result")];
-    makeTree(src, "new");
-    makeTree(dest, "old");
-    writeFileSync(join(dest, "sub", "only-old.txt"), "old");
-    const kept = treeOf(join(dest, "sub", "only-old.txt"))[""];
-    const before = treeOf(src);
-    await expect(TRANSFERS.merge(src, dest, false)).rejects.toMatchObject({ code: "EEXIST" });
-    await TRANSFERS.merge(src, dest, true);
-    expect(treeOf(dest)).toEqual({ ...before, "/sub/only-old.txt": kept });
-  });
-
   it("copies one file or one link without recursive, and refuses a folder", async () => {
     const src = join(base, "one", "source");
     makeTree(src, "new");
@@ -453,12 +468,43 @@ describe("the options of fs.copy", () => {
     writeFileSync(join(base, "one", "a.txt"), "a");
     await expect(TRANSFERS.copy(join(base, "one", "a.txt"), join(base, "two", "x", "y", "a.txt"), false)).rejects.toMatchObject({ code: "ENOSPC" });
     expect(readdirSync(join(base, "two"))).toEqual([]);
+    // A folder that the call cannot remove is in the error, with the first failure
+    faults.before = (operation) => {
+      if (operation === "copyFile") throw systemError("ENOSPC", operation);
+      if (operation === "rmdir") throw systemError("EIO", operation);
+    };
+    const stays = join(base, "two", "x", "y");
+    await expect(TRANSFERS.copy(join(base, "one", "a.txt"), join(stays, "a.txt"), false)).rejects.toMatchObject({
+      code: "EIO",
+      path: stays,
+      message: expect.stringContaining("ENOSPC") as unknown,
+    });
+  });
+
+  it("keeps the source at its name until the copy has its name", async () => {
+    const src = join(base, "one", "source");
+    makeTree(src, "new");
+    const before = treeOf(src);
+    const dest = join(base, "two", "result");
+    faults.before = () => {
+      // At each moment, one of the two names has the whole tree
+      if (existsSync(src)) expect(treeOf(src)).toEqual(before);
+      else expect(treeOf(dest)).toEqual(before);
+    };
+    await TRANSFERS.move(src, dest, false);
+    expect(existsSync(src)).toBe(false);
   });
 
   it.skipIf(WINDOWS)("refuses a device as the destination, and does not replace the device", async () => {
     const path = join(base, "one", "a.txt");
     writeFileSync(path, "a");
-    await expect(TRANSFERS.copy(path, "/dev/null", true)).rejects.toMatchObject({ code: "ERR_FS_NOT_A_FILE" });
+    for (const name of ["copy", "move"] as const) {
+      await expect(TRANSFERS[name](path, "/dev/null", true)).rejects.toMatchObject({ code: "ERR_FS_NOT_A_FILE" });
+    }
+    // A link to the device is a link: the file replaces it
+    symlinkSync("/dev/null", join(base, "one", "null"));
+    await TRANSFERS.copy(path, join(base, "one", "null"), true);
+    expect(readFileSync(join(base, "one", "null"), "utf8")).toBe("a");
     expect(lstatSync("/dev/null").isCharacterDevice()).toBe(true);
   });
 });

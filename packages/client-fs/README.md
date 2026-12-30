@@ -211,7 +211,8 @@ The open of a pipe waits for its other side, and Node.js cannot stop that wait. 
 
 - `fs.read`, `fs.read.json`, `fs.hash` and the source of `fs.copy` refuse a pipe, a socket and a device.
 - `fs.write` refuses a pipe and a socket. It accepts a device, for example `/dev/null`.
-- The destination of `fs.copy` refuses a pipe, a socket and a device.
+- The destination of `fs.copy` and `fs.move` refuses a pipe, a socket and a device.
+- `fs.copy` and `fs.move` do not follow a symlink, so a symlink to a pipe is a correct source and a correct destination.
 
 ## File helpers
 
@@ -596,7 +597,6 @@ interface CopyInput {
   dest: string;
   recursive?: boolean;       // Default: true
   overwrite?: boolean;       // Default: false. Without it, an existing destination is an error (EEXIST)
-  merge?: boolean;           // Default: false. With overwrite, keep the files that are only in the old folder
 }
 ```
 
@@ -655,9 +655,19 @@ interface MoveOutput {
 | a file or a symlink | a folder | An error with the code `EISDIR`. |
 | a folder | a file or a symlink | An error with the code `ENOTDIR`. |
 
-To keep the files that are only in the old folder, use `fs.copy` with `overwrite: true` and `merge: true`. When a name is in the two folders, the source wins.
+To keep the files that are only in the old folder, copy each entry of the source to its own destination.
 
-**A failure or a stop.** The copy grows next to the destination, with a name such as `.dist.4f1c0a9be2d37586.tmp`. It gets the correct name at the end. After a failure, the call removes this part, and the source and the destination are as they were. A process that stops at once can leave the part.
+A pipe, a socket and a device at the destination always stay, and the call gives the code `ERR_FS_NOT_A_FILE`. A symlink to one of them is a symlink.
+
+**A failure or a stop.** The copy grows next to the destination, with a name such as `.dist.4f1c0a9be2d37586.tmp`. It gets the correct name at the end. After a failure, the call removes this part, and the source and the destination are as they were.
+
+When the process itself stops at once, an entry with such a name can stay. **Examine it before you remove it.** It is one of these:
+
+- A part of a copy. The source is still whole at its name.
+- The old entry of a destination that has no entry. The process stopped between the two steps of a replacement.
+- The old entry of a complete replacement, or the source of a complete move. The new entry is whole at the destination.
+
+**Other rules:**
 
 - A move to another disk deletes the source only after the whole copy has its name.
 - An entry can stay when the system refuses its delete or its way back. Then the error has the path of that entry in `path`.
@@ -665,7 +675,7 @@ To keep the files that are only in the old folder, use `fs.copy` with `overwrite
 
 **Limits:**
 
-- The replacement of a folder has two renames. Between them, the destination does not exist for a short time.
+- The replacement of a folder has two renames. Between them, the destination does not exist for a short time. A file that a move from another disk replaces has the same limit.
 - The owner of a file, hard links and extended attributes do not stay in a copy.
 - A file system that cannot keep a time or a mode gets only the content.
 - The files of the two folders use the disk together until the end of the call.
