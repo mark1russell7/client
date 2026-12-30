@@ -108,15 +108,16 @@ export function readCommandText(cmd: string): CommandText {
  * - A backslash stays, and the next character starts no quote and ends no word. A backslash before a line end joins the two lines.
  */
 export function commandWords(raw: string, _masked: string, start: number): string[] {
-  return wordsTo(raw, start, raw.length);
+  return wordsTo(raw, start, raw.length).words;
 }
 
-/** This function gives the words of `commandWords`, from the text before the index `to` only. */
-function wordsTo(raw: string, start: number, to: number): string[] {
+/** This function gives the words of `commandWords`, from the text before the index `to` only, and the index after them. */
+function wordsTo(raw: string, start: number, to: number): { readonly words: string[]; readonly end: number } {
   const { groups, ends, unsureAt = raw.length } = scanCommand(raw);
   const words: string[] = [];
   let word: string | undefined;
-  for (let i = start; i < to; ) {
+  let i = start;
+  while (i < to) {
     const c = raw[i]!;
     const group = groups.get(i);
     if (group !== undefined) {
@@ -138,7 +139,8 @@ function wordsTo(raw: string, start: number, to: number): string[] {
       i++;
     }
   }
-  return word === undefined ? words : [...words, word];
+  if (word !== undefined) words.push(word);
+  return { words, end: i };
 }
 
 /** This function removes each backslash that is before a line end, with the line end. Each other escaped character stays. */
@@ -170,39 +172,38 @@ export function programCalls(cmd: string, program: string): string[][] {
 export function readProgramCalls(cmd: string, program: string): ProgramCalls {
   const scan = scanCommand(cmd);
   const name = nameOf(program);
+  const limit = scan.unsureAt ?? cmd.length;
   let exact = scan.unsureAt === undefined;
   if (name === "") return { calls: [], exact };
-  /** The index after the name of each call. */
-  const found = new Set<number>();
+  /** The index after the name of each call, and true for a call that is sure. */
+  const found = new Map<number, boolean>();
   for (const command of scan.commands) {
     for (const word of command.names) {
       const raw = cmd.slice(word.from, word.to);
       const sure = (word.wildAt < 0 && nameOf(word.text) === name) || nameOf(raw) === name;
       if (!sure && !canBe(word, name)) continue;
-      found.add(word.to);
+      found.set(word.to, sure && word.to <= limit);
       if (!sure) exact = false;
     }
   }
   if (scan.unsureAt !== undefined) {
-    for (const at of namesAfter(cmd, name, scan.unsureAt)) found.add(at);
-    for (const at of runTimeNamesAfter(cmd, scan.unsureAt)) found.add(at);
+    for (const at of namesAfter(cmd, name, scan.unsureAt)) found.set(at, found.get(at) ?? false);
+    for (const at of runTimeNamesAfter(cmd, scan.unsureAt)) found.set(at, found.get(at) ?? false);
   }
-  const calls: string[][] = [];
-  let count = 0;
-  let from = 0;
-  for (const at of [...found].sort((a, b) => a - b)) {
-    if (/[;&|\n]/.test(cmd.slice(from, at))) count = 0;
-    from = at;
-    calls.push(wordsTo(cmd, at, ++count <= MAX_NAMES ? cmd.length : Math.min(cmd.length, at + SHORT_TEXT)));
-  }
+  let budget = FULL_TEXT;
+  const calls = [...found].sort(([a], [b]) => a - b).map(([at, sure]) => {
+    const { words, end } = wordsTo(cmd, at, sure || budget > 0 ? cmd.length : Math.min(cmd.length, at + SHORT_TEXT));
+    if (!sure) budget -= end - at;
+    return words;
+  });
   return { calls, exact };
 }
 
 /**
- * The calls between two operators that get all their words. A later call there gets the words of the next `SHORT_TEXT` characters.
- * Only a text with a form that is not known has so many. The two limits keep the time of a long text short.
+ * The words of a call that is not sure can go to the end of the text. These calls share a count of characters, so the time of a long text stays
+ * short. When the count is at its end, each later call gets the words of the next `SHORT_TEXT` characters.
  */
-const MAX_NAMES = 100;
+const FULL_TEXT = 1_000_000;
 const SHORT_TEXT = 200;
 
 /** The quotes and the escapes that can be in the middle of a name. */

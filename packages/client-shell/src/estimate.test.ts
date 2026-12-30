@@ -308,7 +308,7 @@ describe("a form that hides no call", () => {
   });
 
   it("reads a deep text and a long text to the end", () => {
-    const long = ["$(", "(", "((", "$((", "`", '"$(', "${x:-", "case a in b) ", "<<E ", "git ", "git;", "a=", "'", "{ ", "[[ ", "x=(", "\\", "<<E\n", "$'"].map((part) => part.repeat(20_000 / part.length));
+    const long = ["$(", "(", "((", "$((", "`", '"$(', "${x:-", "case a in b) ", "<<E ", "git ", "git;", "a=", "'", "{ ", "[[ ", "x=(", "\\", "<<E\n", "$'", "$x ", "$x;", "git ' ", "git $("].map((part) => part.repeat(20_000 / part.length));
     for (const text of long) {
       const read = readProgramCalls(`${text}\ngit b`, "git");
       expect(read.calls.length, text.slice(0, 10)).toBeGreaterThan(0);
