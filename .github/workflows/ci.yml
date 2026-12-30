@@ -71,7 +71,7 @@ jobs:
           fetch-depth: 0
       # The pnpm version comes from "packageManager" in package.json
       - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -320,7 +320,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -383,7 +383,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           package-manager-cache: false
@@ -443,7 +443,7 @@ jobs:
           name: mongo-replica
           port: "27018"
       - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -502,7 +502,7 @@ jobs:
           - 5418:5432
         options: --health-cmd "pg_isready -U postgres -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
       mysql-old:
-        image: mysql:8.0
+        image: mysql:8.4
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
         ports:
@@ -516,14 +516,14 @@ jobs:
           - 3384:3306
         options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
       mariadb-old:
-        image: mariadb:10.5
+        image: mariadb:10.11
         env:
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
         ports:
           - 3305:3306
         options: --health-cmd "mariadb-admin ping -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 60
       mariadb-new:
-        image: mariadb:11.4
+        image: mariadb:11.8
         env:
           MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
         ports:
@@ -534,7 +534,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -627,7 +627,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -664,7 +664,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: DUCKDB_TEST_FOLDER="$RUNNER_TEMP/duckdb" pnpm --filter @procedures/datastore exec vitest run src/duckdb
       # The graph tests run on Node 26, and the tests before them on Node 24
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ !cancelled() }}
         with:
           node-version: 26
@@ -717,7 +717,7 @@ jobs:
           echo 'cases=["200-p2","200-p4"]' >> "$GITHUB_OUTPUT"
           if ! git diff --quiet HEAD^1 HEAD -- packages/client-mongo/bench/partition-limits.json; then echo "limits=true" >> "$GITHUB_OUTPUT"; fi
       - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
@@ -1087,7 +1087,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
