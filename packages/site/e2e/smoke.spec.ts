@@ -80,6 +80,17 @@ test.describe("the Composer", () => {
     await expect(other.locator(".result-value")).toHaveText("6");
   });
 
+  test("a program that searches the procedures runs: the worker loads the search at its first use", async ({ page }) => {
+    const scripts: string[] = [];
+    page.on("response", (response) => scripts.push(new URL(response.url()).pathname));
+    const loadedManifest = (): boolean => scripts.some((path) => /\/assets\/manifest-[^/]+\.js$/.test(path));
+    await open(page, `composer/?p=${encode({ $proc: ["procedure", "search"], input: { query: "chain" } })}`);
+    expect(loadedManifest(), "the search and its manifest are no part of the start").toBe(false);
+    await page.getByRole("button", { name: "▶ Run" }).click();
+    await expect(page.locator(".status-ok")).toBeVisible();
+    expect(loadedManifest(), "the worker loaded them").toBe(true);
+  });
+
   test("undo, redo and the Back button", async ({ page }) => {
     await open(page, "composer/?example=nested");
     const field = page.getByRole("textbox", { name: "b", exact: true }).last();

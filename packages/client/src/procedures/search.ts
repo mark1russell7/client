@@ -20,6 +20,7 @@
 import { context, metrics, SpanKind } from "@opentelemetry/api";
 import type { Histogram, MeterProvider } from "@opentelemetry/api";
 import { bm25Index, bm25RankTerms, type Bm25Term } from "@mark1russell7/text/bm25";
+import { SEARCH_MAX_LIMIT } from "./meta-constants.js";
 import { endApiSpan, errorTypeOf, SPAN_ATTRIBUTES, startApiSpan, TRACER_NAME } from "../tracing/otel.js";
 
 /** One document of a search: the text of one procedure or one tool. */
@@ -60,8 +61,7 @@ export interface SearchResult {
 /** The default number of hits of a search. */
 export const SEARCH_LIMIT = 10;
 
-/** The most hits of one search. */
-export const SEARCH_MAX_LIMIT = 100;
+export { SEARCH_MAX_LIMIT };
 
 /** The longest description of a hit, in characters. */
 const HIT_DESCRIPTION_LENGTH = 200;

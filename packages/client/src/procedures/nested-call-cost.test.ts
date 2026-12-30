@@ -1,13 +1,19 @@
 /**
  * The work that a call does for its nested calls. A handler that calls no other procedure pays for no
  * copy of the options, no second view of the bus and no span of an API without an SDK. The tests count the work, so they
- * give the same result on each computer. The bytes are in the heap mode of `scripts/server-request.ts`.
+ * give the same result on each computer. The last test counts the bytes of a step of `client.chain` in a new process: a
+ * count of bytes does not depend on the load of the computer. The bytes of a real host are in the heap mode of
+ * `scripts/server-request.ts`.
  */
 
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { trace } from "@opentelemetry/api";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { CHAIN_HEAP_FLAGS, CHAIN_HEAP_LIMIT, CHAIN_HEAP_NODE, type ChainStepHeap } from "../../bench/chain-step-heap-limit.js";
 import { createEventBus, withEventBusSignal } from "../events/bus.js";
 import { tracingInterceptor, type InvocationSpan } from "./interceptors.js";
 import { invokePath, outputValue, type InvokeOptions } from "./invoke.js";
@@ -143,4 +149,27 @@ describe("the spans of the API", () => {
       await telemetry.shutdown();
     }
   });
+});
+
+describe.runIf(Number.parseInt(process.versions.node, 10) >= CHAIN_HEAP_NODE)("the bytes of a step of client.chain", () => {
+  const packageFolder = fileURLToPath(new URL("../..", import.meta.url));
+  // CI gives the spread of ten processes. One process is enough for a quick check: the spread is less than 1 %.
+  const runs = process.env["CI"] ? 10 : 1;
+
+  /** The bytes of a step, from a new process. */
+  async function stepBytes(): Promise<number> {
+    const { stdout } = await promisify(execFile)(process.execPath, [...CHAIN_HEAP_FLAGS, "bench/chain-step-heap-arm.ts"], { cwd: packageFolder });
+    return (JSON.parse(stdout.split("chain-step-heap ").at(-1)!) as ChainStepHeap).step;
+  }
+
+  it("are not more than the limit", async () => {
+    const steps: number[] = [];
+    for (let run = 0; run < runs; run++) steps.push(await stepBytes());
+    const least = Math.min(...steps);
+    const most = Math.max(...steps);
+    console.log(`chain-step-heap: ${runs} runs, ${Math.round(least)} to ${Math.round(most)} bytes a step, limit ${CHAIN_HEAP_LIMIT}, Node.js ${process.version}`);
+    expect(most).toBeLessThanOrEqual(CHAIN_HEAP_LIMIT);
+    // A count far below the limit is an arm that ran no steps, or a limit that is too high for the tree
+    expect(least).toBeGreaterThan(CHAIN_HEAP_LIMIT / 2);
+  }, 120_000);
 });

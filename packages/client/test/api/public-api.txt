@@ -30,6 +30,8 @@ type CallLimit: .#CallLimit
 type CallLimitCovers: .#CallLimitCovers
 type CallLimitKey: .#CallLimitKey
 type CallLimitKeyPart: .#CallLimitKeyPart
+type CallLimitRelease: .#CallLimitRelease
+type CallLimiterOptions: .#CallLimiterOptions
 type CallPlace: .#CallPlace
 type CallPolicy: .#CallPolicy
 type CallPosition: .#CallPosition
@@ -221,6 +223,8 @@ LOCAL_CREDENTIALS: .#LOCAL_CREDENTIALS
 LOCAL_MARKER: .#LOCAL_MARKER
 LOG_ATTRIBUTE_PREFIX: .#LOG_ATTRIBUTE_PREFIX
 type LazyRegistryOptions: .#LazyRegistryOptions
+type LimitAdmission: .#LimitAdmission
+type LimitTarget: .#LimitTarget
 type LimitedCall: .#LimitedCall
 type LiveAdmission: .#LiveAdmission
 type LiveClient: .#LiveClient
@@ -268,6 +272,7 @@ NO_ELICITATION_REASON: .#NO_ELICITATION_REASON
 type NarrowedCapability: .#NarrowedCapability
 type NarrowingNote: .#NarrowingNote
 type NestedCallOptions: .#NestedCallOptions
+type NestedLimitTarget: .#NestedLimitTarget
 type OutputRef: .#OutputRef
 PARTITION_PATTERN: .#PARTITION_PATTERN
 PRECONDITION_NOT_SUPPORTED: .#PRECONDITION_NOT_SUPPORTED
@@ -394,6 +399,7 @@ type ServerErrorContext: .#ServerErrorContext
 type ServerErrorPolicy: .#ServerErrorPolicy
 type ServerEvents: .#ServerEvents
 type ServerHandler: .#ServerHandler
+type ServerLimits: .#ServerLimits
 type ServerMiddleware: .#ServerMiddleware
 type ServerOptions: .#ServerOptions
 type ServerRequest: .#ServerRequest
@@ -741,6 +747,7 @@ searchWords: .#searchWords
 seconds: .#seconds
 segmentsToTopic: .#segmentsToTopic
 selectorProblems: .#selectorProblems
+serverLimits: .#serverLimits
 shouldExecuteRef: .#shouldExecuteRef
 streamOutput: .#streamOutput
 stringifyProcedureJson: .#stringifyProcedureJson
@@ -811,6 +818,8 @@ type CallLimit: .#CallLimit
 type CallLimitCovers: .#CallLimitCovers
 type CallLimitKey: .#CallLimitKey
 type CallLimitKeyPart: .#CallLimitKeyPart
+type CallLimitRelease: .#CallLimitRelease
+type CallLimiterOptions: .#CallLimiterOptions
 type CallPlace: .#CallPlace
 type CallPolicy: .#CallPolicy
 type CallPosition: .#CallPosition
@@ -999,6 +1008,8 @@ LOCAL_CREDENTIALS: .#LOCAL_CREDENTIALS
 LOCAL_MARKER: .#LOCAL_MARKER
 LOG_ATTRIBUTE_PREFIX: .#LOG_ATTRIBUTE_PREFIX
 type LazyRegistryOptions: .#LazyRegistryOptions
+type LimitAdmission: .#LimitAdmission
+type LimitTarget: .#LimitTarget
 type LimitedCall: .#LimitedCall
 type LiveAdmission: .#LiveAdmission
 type LiveClient: .#LiveClient
@@ -1046,6 +1057,7 @@ NO_ELICITATION_REASON: .#NO_ELICITATION_REASON
 type NarrowedCapability: .#NarrowedCapability
 type NarrowingNote: .#NarrowingNote
 type NestedCallOptions: .#NestedCallOptions
+type NestedLimitTarget: .#NestedLimitTarget
 type OutputRef: .#OutputRef
 PARTITION_PATTERN: .#PARTITION_PATTERN
 PRECONDITION_NOT_SUPPORTED: .#PRECONDITION_NOT_SUPPORTED
@@ -1171,6 +1183,7 @@ type ServerErrorContext: .#ServerErrorContext
 type ServerErrorPolicy: .#ServerErrorPolicy
 type ServerEvents: .#ServerEvents
 type ServerHandler: .#ServerHandler
+type ServerLimits: .#ServerLimits
 type ServerMiddleware: .#ServerMiddleware
 type ServerOptions: .#ServerOptions
 type ServerRequest: .#ServerRequest
@@ -1511,6 +1524,7 @@ searchWords: .#searchWords
 seconds: .#seconds
 segmentsToTopic: .#segmentsToTopic
 selectorProblems: .#selectorProblems
+serverLimits: .#serverLimits
 shouldExecuteRef: .#shouldExecuteRef
 streamOutput: .#streamOutput
 stringifyProcedureJson: .#stringifyProcedureJson
@@ -2573,6 +2587,16 @@ export type CallLimitKey = CallLimitKeyPart | readonly CallLimitKeyPart[] | ((ca
 export type CallLimitKeyPart = "principal" | "route" | {
     readonly claim: string;
 };
+
+### .#CallLimitRelease
+export type CallLimitRelease = () => Promise<void>;
+
+### .#CallLimiterOptions
+export interface CallLimiterOptions {
+    readonly clock: Clock;
+    readonly stores?: Readonly<Record<string, LimiterStore>> | undefined;
+    readonly onReleaseFailure?: ((limit: string, error: unknown) => void) | undefined;
+}
 
 ### .#CallPlace
 export type CallPlace = "process" | "computer" | "remote";
@@ -3864,6 +3888,21 @@ export interface LazyRegistryOptions {
     readonly warn?: ((message: string) => void) | undefined;
 }
 
+### .#LimitAdmission
+export type LimitAdmission = {
+    readonly refusal: ServerResponse<unknown>;
+    readonly release?: undefined;
+} | {
+    readonly refusal?: undefined;
+    readonly release?: CallLimitRelease | undefined;
+};
+
+### .#LimitTarget
+export type LimitTarget = {
+    readonly path: ProcedurePath;
+    readonly metadata?: unknown;
+};
+
 ### .#LimitedCall
 export interface LimitedCall {
     readonly path: ProcedurePath;
@@ -4246,6 +4285,12 @@ export interface NarrowingNote {
 ### .#NestedCallOptions
 export interface NestedCallOptions {
     narrow?: CapabilityRequest | undefined;
+}
+
+### .#NestedLimitTarget
+export interface NestedLimitTarget extends NestedPlace {
+    readonly path: ProcedurePath;
+    readonly procedure: LimitTarget;
 }
 
 ### .#OutputRef
@@ -4639,8 +4684,10 @@ export declare class ProcedureServer extends ServerEngine {
 }
 
 ### .#ProcedureServerOptions
-export interface ProcedureServerOptions extends Omit<ServerEngineOptions, "events"> {
+export interface ProcedureServerOptions extends Omit<ServerEngineOptions, "events" | "limits"> {
     events?: EventPublisherOptions | EventPublisher | undefined;
+    limits?: readonly CallLimit[] | undefined;
+    limitStores?: Readonly<Record<string, LimiterStore>> | undefined;
 }
 
 ### .#ProcedureStub
@@ -5112,8 +5159,7 @@ export interface ServerEngineOptions extends ServerOptions {
     ambientCredentials?: AmbientCredentials | false | undefined;
     events?: ServerEvents | undefined;
     debug?: boolean | ((report: ServerDebugReport) => void) | undefined;
-    limits?: readonly CallLimit[] | undefined;
-    limitStores?: Readonly<Record<string, LimiterStore>> | undefined;
+    limits?: ServerLimits | undefined;
 }
 
 ### .#ServerError
@@ -5148,6 +5194,14 @@ export interface ServerEvents {
 
 ### .#ServerHandler
 export type ServerHandler<TReq = unknown, TRes = unknown> = (request: ServerRequest<TReq>) => Promise<ServerResponse<TRes>> | ServerResponse<TRes>;
+
+### .#ServerLimits
+export interface ServerLimits {
+    readonly limiters: readonly KeyedLimiter[];
+    readonly coversNested: boolean;
+    admit(target: LimitTarget, request: ServerRequest<unknown>): Promise<LimitAdmission>;
+    admitNested(target: NestedLimitTarget, request: ServerRequest<unknown>): Promise<CallLimitRelease | undefined>;
+}
 
 ### .#ServerMiddleware
 export type ServerMiddleware<TReq = unknown, TRes = unknown> = (next: ServerRunner<TReq, TRes>) => ServerRunner<TReq, TRes>;
@@ -6660,6 +6714,9 @@ export declare function segmentsToTopic(segments: readonly string[]): string;
 
 ### .#selectorProblems
 export declare function selectorProblems(selector: unknown, policy?: StorageQueryPolicy): string[];
+
+### .#serverLimits
+export declare function serverLimits(limits: readonly CallLimit[], options: CallLimiterOptions): ServerLimits;
 
 ### .#shouldExecuteRef
 export declare function shouldExecuteRef(ref: AnyProcedureRef, contextStack: string[], isParentContext?: boolean): boolean;

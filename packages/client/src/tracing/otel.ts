@@ -78,12 +78,10 @@ export function serverAddressOf(url: string): ServerAddress | undefined {
 
 /** This function gives the RPC attributes of a span of the procedure `method` (a name with dots) */
 export function rpcAttributes(method: string, server?: ServerAddress): Attributes {
-  return {
-    [SPAN_ATTRIBUTES.rpcSystemName]: RPC_SYSTEM_NAME,
-    [SPAN_ATTRIBUTES.rpcMethod]: method,
-    ...(server === undefined ? {} : { [SPAN_ATTRIBUTES.serverAddress]: server.address }),
-    ...(server?.port === undefined ? {} : { [SPAN_ATTRIBUTES.serverPort]: server.port }),
-  };
+  const attributes: Attributes = { [SPAN_ATTRIBUTES.rpcSystemName]: RPC_SYSTEM_NAME, [SPAN_ATTRIBUTES.rpcMethod]: method };
+  if (server !== undefined) attributes[SPAN_ATTRIBUTES.serverAddress] = server.address;
+  if (server?.port !== undefined) attributes[SPAN_ATTRIBUTES.serverPort] = server.port;
+  return attributes;
 }
 
 /** This function gives the value of `error.type` of `error`: its code, else the name of its class, else `_OTHER` */

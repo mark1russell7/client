@@ -109,7 +109,7 @@
     "@procedures/workflow": "workspace:*"
   },
   "scripts": {
-    "build": "node scripts/gen-data.ts && vite build && node scripts/check-schema-chunks.ts && node scripts/kpi.ts",
+    "build": "node scripts/gen-data.ts && vite build && node scripts/worker-sizes.ts && node scripts/check-schema-chunks.ts && node scripts/kpi.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "clean": "rm -rf dist .tsbuildinfo",
     "dev": "node scripts/gen-data.ts && vite",
