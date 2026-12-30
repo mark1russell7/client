@@ -1,0 +1,150 @@
+A patch for github.com/mark1russell7/template, made on its main 66c456c8. The conventions package takes
+withJsonValue() from @procedures/json/edit, and its own copy and the test of that copy go.
+
+Apply it after the npm release of @procedures/json that has the entry ./edit. If that release is not 0.77.1, correct the
+range in packages/conventions/package.json. Then run "pnpm install": the patch does not have the lockfile.
+The new dependency brings @procedures/client and zod into each install of conventions. The entry ./edit loads none of them.
+
+diff --git a/.changeset/json-edit-from-its-home.md b/.changeset/json-edit-from-its-home.md
+new file mode 100644
+index 0000000..c541afb
+--- /dev/null
++++ b/.changeset/json-edit-from-its-home.md
+@@ -0,0 +1,7 @@
++---
++"@mark1russell7/conventions": patch
++---
++
++The edit of a JSON text comes from `@procedures/json/edit`, and the copy in this package is gone. An edit of a duplicate key now changes the last one, because `JSON.parse` reads that one. A text with a byte order mark also gets its edit.
++
++PATCH: no export changes.
+diff --git a/packages/conventions/package.json b/packages/conventions/package.json
+index 7f1982d..fe2a678 100644
+--- a/packages/conventions/package.json
++++ b/packages/conventions/package.json
+@@ -158,6 +158,7 @@
+     "@mark1russell7/rigor-generators": "^0.2.0",
+     "@mark1russell7/service": "^0.13.9",
+     "@mark1russell7/text": "^0.0.40",
++    "@procedures/json": "^0.77.1",
+     "acorn": "^8.19.0",
+     "semver": "^7.8.6",
+     "yaml": "^2.9.1"
+diff --git a/packages/conventions/src/json-edit.test.ts b/packages/conventions/src/json-edit.test.ts
+deleted file mode 100644
+index ef4e517..0000000
+--- a/packages/conventions/src/json-edit.test.ts
++++ /dev/null
+@@ -1,40 +0,0 @@
+-// The edit of a JSON text: the value is there after it, and the rest of the text stays.
+-import fc from "fast-check";
+-import { describe, expect, it } from "vitest";
+-import { withJsonValue } from "./json-edit.ts";
+-
+-describe("withJsonValue", () => {
+-  it.each([
+-    ["a new member on its own line", '{\n  "a": [1, 2]\n}\n', ["b"], 1, '{\n  "a": [1, 2],\n  "b": 1\n}\n'],
+-    ["the objects of a new path", '{\n\t"a": 1\n}', ["b", "c"], { d: 1 }, '{\n\t"a": 1,\n\t"b": {\n\t\t"c": {\n\t\t\t"d": 1\n\t\t}\n\t}\n}'],
+-    ["a member of an empty object, with the indent of the file", '{\n\t"a": {}\n}', ["a", "b"], { c: 1 }, '{\n\t"a": {\n\t\t"b": {\n\t\t\t"c": 1\n\t\t}\n\t}\n}'],
+-    ["a value that is there", '{\n  "a": { "b": 1, "c": [1] }\n}', ["a", "b"], 2, '{\n  "a": { "b": 2, "c": [1] }\n}'],
+-    ["a member of an object on one line", '{ "a": { "b": 1 } }', ["a", "c"], { d: 2 }, '{ "a": { "b": 1, "c": {"d":2} } }'],
+-    ["a member of an empty object", '{\n  "a": {}\n}', ["a", "b"], 1, '{\n  "a": {\n    "b": 1\n  }\n}'],
+-    ["the line ends of Windows", '{\r\n  "a": 1\r\n}', ["b", "c"], 1, '{\r\n  "a": 1,\r\n  "b": {\r\n    "c": 1\r\n  }\r\n}'],
+-  ] as const)("writes %s", (_name, text, path, value, after) => {
+-    expect(withJsonValue(text, [...path] as [string, ...string[]], value)).toBe(after);
+-  });
+-
+-  it.each([["{ a: 1 }"], ["[]"], ["1"], ["{"], ['{ "a": 1 }x']])("gives undefined for %j", (text) => {
+-    expect(withJsonValue(text, ["a", "b"], 1)).toBeUndefined();
+-  });
+-
+-  it("gives undefined for a path through a value that is not an object", () => {
+-    expect(withJsonValue('{ "a": [1] }', ["a", "b"], 1)).toBeUndefined();
+-  });
+-
+-  it("gives the object with the value, for each JSON object and each indent", () => {
+-    const name = fc.constantFrom("a", "b", "c");
+-    const object = fc.dictionary(name, fc.oneof(fc.jsonValue(), fc.dictionary(name, fc.jsonValue())));
+-    fc.assert(
+-      fc.property(object, name, name, fc.jsonValue(), fc.constantFrom(undefined, 2, "\t"), (value, first, second, added, indent) => {
+-        const inner = Object.hasOwn(value, first) ? value[first] : {};
+-        const open = typeof inner === "object" && inner !== null && !Array.isArray(inner);
+-        const after = withJsonValue(JSON.stringify(value, null, indent), [first, second], added);
+-        if (!open) expect(after).toBeUndefined();
+-        else expect(JSON.parse(after ?? "")).toEqual(JSON.parse(JSON.stringify({ ...value, [first]: { ...inner, [second]: added } })));
+-      }),
+-    );
+-  });
+-});
+diff --git a/packages/conventions/src/json-edit.ts b/packages/conventions/src/json-edit.ts
+deleted file mode 100644
+index fd8ccca..0000000
+--- a/packages/conventions/src/json-edit.ts
++++ /dev/null
+@@ -1,52 +0,0 @@
+-/**
+- * Edits of a JSON text that keep the rest of the text as it is. `JSON.stringify` of the whole file changes the layout of
+- * lines that the edit does not concern, and a format check of the repository then fails.
+- */
+-import { parseExpressionAt, type Expression, type ObjectExpression, type Property } from "acorn";
+-
+-/** This function gives the member `key` of an object of the JSON text, or undefined. */
+-function memberOf(node: ObjectExpression, key: string): Property | undefined {
+-  return node.properties.find((item): item is Property => item.type === "Property" && item.key.type === "Literal" && item.key.value === key);
+-}
+-
+-/** This function gives the white space at the start of the line of the place `at`. */
+-const indentAt = (text: string, at: number): string => /^[ \t]*/.exec(text.slice(text.lastIndexOf("\n", at - 1) + 1))?.[0] ?? "";
+-
+-/**
+- * This function gives the JSON text with `value` at the end of `path`. It replaces a value that is there. It adds a member
+- * that is not there after the last member of its object, with the indent of the text. It gives undefined for a text that
+- * is not a JSON object, and for a path through a value that is not an object.
+- */
+-export function withJsonValue(text: string, path: readonly [string, ...string[]], value: unknown): string | undefined {
+-  let node: Expression;
+-  try {
+-    JSON.parse(text);
+-    node = parseExpressionAt(text, 0, { ecmaVersion: "latest" });
+-  } catch {
+-    return undefined;
+-  }
+-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+-  // The first line with an indent is a member of the outer object, so it has one step of the indent
+-  const step = /\n([ \t]+)\S/.exec(text)?.[1] ?? "  ";
+-  for (const [index, key] of path.entries()) {
+-    if (node.type !== "ObjectExpression") return undefined;
+-    const member = memberOf(node, key);
+-    const rest = path.slice(index + 1);
+-    if (member !== undefined && rest.length > 0) {
+-      node = member.value;
+-      continue;
+-    }
+-    const last = node.properties.at(-1);
+-    // An object on one line stays on one line
+-    const flat = last !== undefined && !text.slice(node.start, last.start).includes("\n");
+-    const outer = indentAt(text, node.start);
+-    const own = last === undefined || flat ? `${outer}${step}` : indentAt(text, last.start);
+-    const unit = own.startsWith(outer) && own.length > outer.length ? own.slice(outer.length) : step;
+-    const print = (item: unknown): string => (flat ? JSON.stringify(item) : JSON.stringify(item, null, unit).replaceAll("\n", `${eol}${own}`));
+-    if (member !== undefined) return `${text.slice(0, member.value.start)}${print(value)}${text.slice(member.value.end)}`;
+-    const added = `${JSON.stringify(key)}: ${print(rest.reduceRight<unknown>((inner, name) => ({ [name]: inner }), value))}`;
+-    if (last === undefined) return `${text.slice(0, node.start)}{${eol}${own}${added}${eol}${outer}}${text.slice(node.end)}`;
+-    return `${text.slice(0, last.end)},${flat ? " " : `${eol}${own}`}${added}${text.slice(last.end)}`;
+-  }
+-  return undefined;
+-}
+diff --git a/packages/conventions/src/rules/network-step-limit.ts b/packages/conventions/src/rules/network-step-limit.ts
+index 4ebdf15..674fba6 100644
+--- a/packages/conventions/src/rules/network-step-limit.ts
++++ b/packages/conventions/src/rules/network-step-limit.ts
+@@ -20,8 +20,8 @@
+  */
+ import { readFileSync } from "node:fs";
+ import { join } from "node:path";
++import { withJsonValue } from "@procedures/json/edit";
+ import { parseRuleConfig } from "../config.ts";
+-import { withJsonValue } from "../json-edit.ts";
+ import { NETWORK_STEP_COUNTS } from "../network-step-counts.ts";
+ import { repositoryOfRemote, type Break, type Manifest, type Options, type Rule } from "../rule.ts";
+ import { expandWords, shellScript } from "../shell-commands.ts";

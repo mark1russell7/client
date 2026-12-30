@@ -1,0 +1,194 @@
+A patch for github.com/mark1russell7/release-train, made on its main e1da747. The release train takes the request and
+the extractor of the OSV batch query from @procedures/npm/osv. Its copies of osvBatchRequest(), osvBatch(), OsvQuery,
+OsvBatch, OSV_API, OSV_BATCH_MAX and OSV_ID go, with their tests. The read of the records and the pace of the requests stay.
+
+Apply it after the npm release of @procedures/npm that has the entry ./osv. If that release is not 0.77.1, correct the
+range in packages/release-train/package.json. Then run "pnpm install": the patch does not have the lockfile.
+The release train still has @procedures/client in the range ^0.60.1, so the install has two versions of it until that range moves.
+
+diff --git a/packages/release-train/package.json b/packages/release-train/package.json
+index 61c0867..3a17f91 100644
+--- a/packages/release-train/package.json
++++ b/packages/release-train/package.json
+@@ -35,6 +35,7 @@
+     "@mark1russell7/text": "^0.0.52",
+     "@opentelemetry/api": "^1.10.0",
+     "@procedures/client": "^0.60.1",
++    "@procedures/npm": "^0.77.1",
+     "@procedures/shell": "^0.60.0",
+     "polite-crawler": "^0.8.0",
+     "semver": "^7.8.5",
+diff --git a/packages/release-train/src/osv.test.ts b/packages/release-train/src/osv.test.ts
+index 07fd8ca..b15036e 100644
+--- a/packages/release-train/src/osv.test.ts
++++ b/packages/release-train/src/osv.test.ts
+@@ -1,11 +1,10 @@
+ // All package names in these tests are made up. The server of the tests listens on this machine only.
+ import { startScriptedServer, type ScriptedReply, type ScriptedRoute, type ScriptedServer } from "@mark1russell7/rigor-testkit/http";
+ import { afterEach, describe, expect, it } from "vitest";
+-import { osvBatch, osvBatchRequest, type OsvOptions, type OsvQuery, osvRecord, osvRecordRequest, readOsv } from "./osv.ts";
++import { type OsvOptions, osvRecord, osvRecordRequest, readOsv } from "./osv.ts";
+ import { ADVISORY_PAGES, securityChanges } from "./security.ts";
+ 
+ const ID = "GHSA-aaaa-bbbb-cccc";
+-const first = (name: string): OsvQuery => ({ package: name, page: null });
+ /** This function gives a record of OSV that covers `fix` from 1.0.0 to the version before `fixed`. */
+ const record = (more: Record<string, unknown> = {}, fixed = "1.0.1"): Record<string, unknown> => ({
+   id: ID,
+@@ -34,35 +33,12 @@ async function read(routes: ScriptedRoute[], o: OsvOptions = {}, names = ["fix"]
+   return { reading, lines, requests: server.requests };
+ }
+ 
+-describe("the requests of OSV", () => {
+-  it("asks for the packages of npm in one batch, with no version", () => {
+-    const request = osvBatchRequest([first("@ex/fix"), { package: "two", page: "p2" }]);
+-    expect([request.method, request.url]).toEqual(["POST", "https://api.osv.dev/v1/querybatch"]);
+-    expect(JSON.parse(request.body ?? "")).toEqual({ queries: [{ package: { ecosystem: "npm", name: "@ex/fix" } }, { package: { ecosystem: "npm", name: "two" }, page_token: "p2" }] });
++describe("the request of a record of OSV", () => {
++  it("asks for one id", () => {
+     expect(osvRecordRequest(ID)).toMatchObject({ method: "GET", url: `https://api.osv.dev/v1/vulns/${ID}`, body: null });
+   });
+ });
+ 
+-describe("osvBatch", () => {
+-  const two = [first("one"), first("two")];
+-
+-  it("gives each id one time, and the next pages", () => {
+-    const answer = { results: [{ vulns: [{ id: ID }, { id: "MAL-2026-1" }], next_page_token: "p2" }, { vulns: [{ id: ID }] }] };
+-    expect(osvBatch(answer, two)).toEqual({ ids: [ID, "MAL-2026-1"], next: [{ package: "one", page: "p2" }], bad: 0 });
+-    expect(osvBatch({ results: [{}, {}] }, two)).toEqual({ ids: [], next: [], bad: 0 });
+-  });
+-
+-  it("gives null for an answer with another count of results", () => {
+-    for (const answer of [undefined, null, {}, { results: [] }, { results: [{}] }]) expect(osvBatch(answer, two)).toBeNull();
+-  });
+-
+-  it("counts a result and an id that are not readable, and keeps the other ids", () => {
+-    for (const result of [null, { vulns: {} }, { vulns: [{}] }, { vulns: [{ id: "GHSA-a](http://x)" }] }]) {
+-      expect(osvBatch({ results: [result, { vulns: [{ id: ID }] }] }, two)).toEqual({ ids: [ID], next: [], bad: 1 });
+-    }
+-  });
+-});
+-
+ describe("osvRecord", () => {
+   it("reads the ranges and the level", () => {
+     expect(osvRecord(record(), ID)).toEqual({ ranges: [RANGE], unreadable: 0 });
+diff --git a/packages/release-train/src/osv.ts b/packages/release-train/src/osv.ts
+index 9311cb1..f248f5f 100644
+--- a/packages/release-train/src/osv.ts
++++ b/packages/release-train/src/osv.ts
+@@ -3,11 +3,13 @@
+  * as `AdvisoryRange` records, for security.ts. One batch query gives the ids of the records for all packages, and one
+  * request for each id gives the record. The requests hold only the names of public packages, and no version and no key.
+  *
+- * The request builders and the extractors are pure functions. An extractor gives null for an answer that is not complete.
++ * The request and the extractor of the batch query come from `@procedures/npm/osv`. Those of a record are pure functions
++ * of this file. An extractor gives null for an answer that is not complete.
+  * A failed read does not throw: the reading then counts one failed source.
+  */
+ import { errorMessage } from "@mark1russell7/text";
+ import { isRecord, textOf } from "@mark1russell7/optional/read";
++import { OSV_API, OSV_BATCH_LIMIT, osvBatch, osvBatchRequest, type OsvQuery } from "@procedures/npm/osv";
+ import { compareSemver, formatVers, osvRangeVers, type OsvEvent } from "@mark1russell7/package-id";
+ import { fetchTransport, send } from "polite-crawler/api";
+ import type { Exchange, Pace } from "polite-crawler/api";
+@@ -15,12 +17,6 @@ import { HostScheduler, realClock } from "polite-crawler/politeness";
+ import type { FetchFn } from "./collect.ts";
+ import { ADVISORY_PAGES, advisoryLevel, type AdvisoryRange, type AdvisoryReading } from "./security.ts";
+ 
+-/** The address of the API of OSV. */
+-export const OSV_API = "https://api.osv.dev";
+-
+-/** The most queries in one batch, from the documentation of the API. */
+-export const OSV_BATCH_MAX = 1000;
+-
+ /** The most records that one run reads. More records count as a failed read. */
+ export const OSV_RECORDS_MAX = 200;
+ 
+@@ -33,24 +29,6 @@ export const OSV_READ_LIMIT_MS = 30_000;
+ /** The largest answer that the train reads, in bytes. */
+ const OSV_MAX_BYTES = 8 * 1024 * 1024;
+ 
+-/** The form of an id. The id goes into a URL and into Markdown, so it has no other character. */
+-const OSV_ID = /^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9._-]{1,120}$/;
+-
+-/** One query of a batch: a package of npm, and the page of its answer. */
+-export interface OsvQuery {
+-  package: string;
+-  /** The token of a next page. Null: the first page. */
+-  page: string | null;
+-}
+-
+-/** The answer of one batch: the ids of the records, and the queries of the next pages. */
+-export interface OsvBatch {
+-  ids: string[];
+-  next: OsvQuery[];
+-  /** The count of the results and the ids that are not readable. */
+-  bad: number;
+-}
+-
+ /** The ranges of one record. `unreadable` counts the packages of the record with a range that the train cannot read. */
+ export interface OsvRecordRanges {
+   ranges: AdvisoryRange[];
+@@ -69,45 +47,11 @@ export interface OsvOptions {
+   log?: (line: string) => void;
+ }
+ 
+-/** This function makes the batch query of OSV for the packages. */
+-export function osvBatchRequest(queries: readonly OsvQuery[], api: string = OSV_API): Exchange {
+-  const body = { queries: queries.map((q) => ({ package: { ecosystem: "npm", name: q.package }, ...(q.page === null ? {} : { page_token: q.page }) })) };
+-  return { method: "POST", url: `${api}/v1/querybatch`, headers: { accept: "application/json", "content-type": "application/json" }, body: JSON.stringify(body) };
+-}
+-
+ /** This function makes the request of one record of OSV. */
+ export function osvRecordRequest(id: string, api: string = OSV_API): Exchange {
+   return { method: "GET", url: `${api}/v1/vulns/${encodeURIComponent(id)}`, headers: { accept: "application/json" }, body: null };
+ }
+ 
+-/**
+- * This function gives the ids of the answer of a batch. A complete answer has one result for each query, in the order of the
+- * queries, and the function gives null for another count. A package with no record has the result `{}`. A result or an id
+- * that is not readable counts in `bad`, and the other ids stay.
+- */
+-export function osvBatch(answer: unknown, queries: readonly OsvQuery[]): OsvBatch | null {
+-  const results = isRecord(answer) ? answer["results"] : undefined;
+-  if (!Array.isArray(results) || results.length !== queries.length) return null;
+-  const ids = new Set<string>();
+-  const next: OsvQuery[] = [];
+-  let bad = 0;
+-  for (const [index, result] of (results as unknown[]).entries()) {
+-    const vulns = isRecord(result) ? (result["vulns"] ?? []) : null;
+-    if (!isRecord(result) || !Array.isArray(vulns)) {
+-      bad += 1;
+-      continue;
+-    }
+-    for (const vuln of vulns as unknown[]) {
+-      const id = isRecord(vuln) ? textOf(vuln, "id") : undefined;
+-      if (id !== undefined && OSV_ID.test(id)) ids.add(id);
+-      else bad += 1;
+-    }
+-    const page = textOf(result, "next_page_token");
+-    if (page !== undefined && page !== "") next.push({ package: queries[index]!.package, page });
+-  }
+-  return { ids: [...ids], next, bad };
+-}
+-
+ /**
+  * This function gives the end of a range whose events have no end. An advisory of GitHub with no good version has its end only
+  * in the field `last_known_affected_version_range`, for example `<= 1.3.0`. Without it, the range covers each later version.
+@@ -216,12 +160,12 @@ export async function readOsv(names: readonly string[], o: OsvOptions = {}): Pro
+     let queries: OsvQuery[] = [...new Set(names)].sort().map((name) => ({ package: name, page: null }));
+     for (let page = 0; queries.length > 0 && page < ADVISORY_PAGES; page++) {
+       const next: OsvQuery[] = [];
+-      for (let i = 0; i < queries.length; i += OSV_BATCH_MAX) {
+-        const part = queries.slice(i, i + OSV_BATCH_MAX);
++      for (let i = 0; i < queries.length; i += OSV_BATCH_LIMIT) {
++        const part = queries.slice(i, i + OSV_BATCH_LIMIT);
+         await attempt(async () => {
+           const batch = osvBatch(await ask("the batch query", osvBatchRequest(part, api)), part);
+           if (batch === null || batch.bad > 0) fail("the answer of the batch query is not complete");
+-          for (const id of batch?.ids ?? []) ids.add(id);
++          for (const row of batch?.rows ?? []) for (const id of row.ids) ids.add(id);
+           next.push(...(batch?.next ?? []));
+         });
+       }
