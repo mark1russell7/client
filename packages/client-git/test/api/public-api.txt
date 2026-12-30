@@ -24,6 +24,7 @@ gitBranch: .#gitBranch
 gitBranchAdd: .#gitBranchAdd
 gitBranchDelete: .#gitBranchDelete
 gitBranchList: .#gitBranchList
+gitChangeNotes: .#gitChangeNotes
 gitCheckout: .#gitCheckout
 gitClone: .#gitClone
 gitCommit: .#gitCommit
@@ -103,6 +104,16 @@ cleanFromFiles: ./repo-files#cleanFromFiles
 nodeGitFileAccess: ./repo-files#nodeGitFileAccess
 parseIndex: ./repo-files#parseIndex
 worktreesFromFiles: ./repo-files#worktreesFromFiles
+
+## ./change-notes (dist/change-notes.d.ts): names
+
+CHANGE_NOTE_FOLDER: ./change-notes#CHANGE_NOTE_FOLDER
+ChangeNote: ./change-notes#ChangeNote
+WaitingChangeNote: ./change-notes#WaitingChangeNote
+changeNotePackages: ./change-notes#changeNotePackages
+isChangeNote: ./change-notes#isChangeNote
+oldestChangeNote: ./change-notes#oldestChangeNote
+readChangeNotes: ./change-notes#readChangeNotes
 
 ## ./merge-probe (dist/merge-probe.d.ts): names
 
@@ -369,6 +380,9 @@ export declare function gitBranchDelete(input: GitBranchDeleteInput, ctx?: GitCo
 ### .#gitBranchList
 export declare function gitBranchList(input: GitBranchListInput, ctx?: GitContext): Promise<GitBranchListOutput>;
 
+### .#gitChangeNotes
+export declare function gitChangeNotes(input: GitChangeNotesInput, ctx?: GitContext): Promise<GitChangeNotesOutput>;
+
 ### .#gitCheckout
 export declare function gitCheckout(input: GitCheckoutInput, ctx?: GitContext): Promise<GitCheckoutOutput>;
 
@@ -582,6 +596,35 @@ export declare function isGitAnswer(result: {
     readonly exitCode: number;
     readonly stderr: string;
 }): boolean;
+
+### ./change-notes#CHANGE_NOTE_FOLDER
+export declare const CHANGE_NOTE_FOLDER = ".changeset";
+
+### ./change-notes#ChangeNote
+export interface ChangeNote {
+    readonly path: string;
+    readonly addedAt: string;
+    readonly packages: readonly string[];
+}
+
+### ./change-notes#WaitingChangeNote
+export interface WaitingChangeNote extends ChangeNote {
+    readonly ageMs: number;
+}
+
+### ./change-notes#changeNotePackages
+export declare function changeNotePackages(text: string): string[];
+
+### ./change-notes#isChangeNote
+export declare function isChangeNote(path: string): boolean;
+
+### ./change-notes#oldestChangeNote
+export declare function oldestChangeNote(notes: readonly ChangeNote[], now: number): WaitingChangeNote | undefined;
+
+### ./change-notes#readChangeNotes
+export declare function readChangeNotes(ref: string, options?: {
+    readonly cwd?: string | undefined;
+}, ctx?: GitContext): Promise<ChangeNote[]>;
 
 ### ./join-branches#BranchJoin
 export interface BranchJoin {

@@ -7,7 +7,7 @@
 
 ## Overview
 
-`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 58 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
+`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 59 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
 
 The package starts git with `runCommand` of `@procedures/shell`: an argument list, no shell. Each call is async, and its signal stops git. Zod schemas validate the input and the output.
 
@@ -36,12 +36,12 @@ graph TB
 
 ```mermaid
 graph LR
-    A[client-git<br/>58 Procedures] --> B[Repository State<br/>7 procedures]
+    A[client-git<br/>59 Procedures] --> B[Repository State<br/>7 procedures]
     A --> C[Staging & Commits<br/>3 procedures]
     A --> D[Remote Operations<br/>6 procedures]
     A --> E[Predicates<br/>6 procedures]
     A --> F[Stash Operations<br/>7 procedures]
-    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects, Joins<br/>29 procedures]
+    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects, Joins, Change Notes<br/>30 procedures]
 
     B -.-> B1[status, log, diff,<br/>branch, init]
     C -.-> C1[add, commit,<br/>checkout]
@@ -985,6 +985,22 @@ if (changed) {
 }
 ```
 
+### The change notes that wait for a release
+
+| Procedure | Input | Output | Effects |
+|---|---|---|---|
+| `git.changeNotes` | `ref` (default `HEAD`) | `notes`: `path`, `addedAt`, `packages`. `oldest`: the same fields and `ageMs` | reads |
+
+- A release deletes the notes that it takes. Thus each Markdown file in `.changeset` waits for a release.
+- `addedAt` is the time when the note came to the branch. For a merge, it is the time of the merge.
+- `oldest` is the note with a package that waits the longest. An empty note asks for no release, so `oldest` does not count it.
+- The call fetches nothing. It fails for a shallow clone, because that history does not have the time of each note. It also fails for a note that it cannot read.
+
+```typescript
+const { oldest } = await client.exec(["git", "changeNotes"], { ref: "origin/main" });
+if (oldest !== undefined && oldest.ageMs > 24 * 60 * 60 * 1000) console.log(`${oldest.path} waits since ${oldest.addedAt}`);
+```
+
 ### Objects, a merge of three texts and a shared checkout
 
 | Procedure | Input | Output | Effects |
@@ -1086,6 +1102,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | `@procedures/git/work-files` | `headBlobs` records the base of each work file. `workOntoHead` merges the work file with a newer `HEAD` before a commit. `setAside` copies a file with a conflict to an archive. |
 | `@procedures/git/ask` | `askGit` asks git a question. Its end is `yes` with the output, `no`, or `fault` with the cause. `isGitAnswer` is the rule for a "no". |
 | `@procedures/git/network` | `runNetworkGit` and `runNetworkGitSync` do a push or a fetch with a time limit. At the limit, the whole process tree of git stops. |
+| `@procedures/git/change-notes` | `oldestChangeNote` gives the change note that waits the longest for a release, with its age. It has no I/O. `readChangeNotes` reads the notes of a branch from git. |
 | `@procedures/git/merge-probe` | `probeMerge` does the merge test of a pull request with a runner that you can replace. `fetchCache` fetches many pull requests in one fetch. `conflictNext` gives the next step of a conflict. |
 | `@procedures/git/join-branches` | `joinBranches` joins many branches on one new branch, with no work tree. |
 | `@procedures/git/join-check` | `checkJoin` compares the added lines of each member of a join with the target. `addedLines`, `compareLines`, `lineRemovals` and `contentHolds` are its parts with no I/O. |
@@ -1108,6 +1125,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | | `git.show` | Show a commit, or a file at a commit |
 | | `git.blame` | Show the commit and the author of each line |
 | | `git.revParse` | Give the hash or the name of a ref |
+| | `git.changeNotes` | List the change notes that wait for a release |
 | | `git.branch` | Branch operations (deprecated) |
 | | `git.init` | Initialize repository |
 | **Branches and Tags** | `git.branch.list` | List the branches |
