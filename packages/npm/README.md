@@ -140,6 +140,7 @@ const row = repoLag("site", depLags(lockDeps(lock), (name) => facts[name as "zod
 - A caller with its own pace uses the first two functions. When `next` has queries, the caller sends them in a new batch.
 - A read that is not complete gives an `OsvError` and no rows. A package with a lost advisory looks like a safe package.
 - The codes are `OSV_STATUS`, `OSV_ANSWER` and `OSV_PAGES`. The message names no package. The function sends no failed request again.
+- `readOsvAdvisories` refuses a name that cannot exist, for example `zod@4.0.0`. `osvBatchRequest` does not examine the names.
 - The ids are those of all versions of a package. The record of an id tells which versions it affects.
 - OSV gets the names of the packages. Do not send the name of a private package.
 

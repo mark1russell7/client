@@ -8,6 +8,7 @@
  */
 import { isRecord, textOf } from "@mark1russell7/optional/read";
 import { parseJsonOrUndefined } from "@procedures/json";
+import { assertExistingPackageName } from "./measures/shared.js";
 
 /** The address of the API of OSV. */
 export const OSV_API = "https://api.osv.dev";
@@ -48,11 +49,14 @@ export interface OsvBatch {
   readonly rows: readonly OsvRow[];
   /** The queries of the next pages. Send them in a new batch. */
   readonly next: readonly OsvQuery[];
-  /** The count of the results and the ids that are not readable. With a count above 0, the answer is not complete. */
+  /** The count of the results, the ids and the page tokens that are not readable. With a count above 0, the answer is not complete. */
   readonly bad: number;
 }
 
-/** This function makes the request of one batch. The caller keeps the limit `OSV_BATCH_LIMIT`. */
+/**
+ * This function makes the request of one batch. The caller keeps the limit `OSV_BATCH_LIMIT`, and examines the names: OSV
+ * gives no advisory for a name that cannot exist, for example `zod@4.0.0`. `readOsvAdvisories` refuses such a name.
+ */
 export function osvBatchRequest(queries: readonly OsvQuery[], api: string = OSV_API): OsvRequest {
   const body = { queries: queries.map(({ package: name, page }) => ({ package: { ecosystem: "npm", name }, ...(page === null ? {} : { page_token: page }) })) };
   return { method: "POST", url: `${api}/v1/querybatch`, headers: { accept: "application/json", "content-type": "application/json" }, body: JSON.stringify(body) };
@@ -61,7 +65,7 @@ export function osvBatchRequest(queries: readonly OsvQuery[], api: string = OSV_
 /**
  * This function reads the parsed answer of a batch. A complete answer has one result for each query, in the order of the
  * queries. The function gives null for another count and for an error body. A package with no advisory has the result `{}`.
- * A result or an id that is not readable counts in `bad`, and the other ids stay.
+ * A result, an id or a page token that is not readable counts in `bad`, and the other ids stay.
  */
 export function osvBatch(answer: unknown, queries: readonly OsvQuery[]): OsvBatch | null {
   const results = isRecord(answer) ? answer["results"] : undefined;
@@ -71,7 +75,7 @@ export function osvBatch(answer: unknown, queries: readonly OsvQuery[]): OsvBatc
   let bad = 0;
   for (const [index, query] of queries.entries()) {
     const result: unknown = results[index];
-    const vulns = isRecord(result) ? (result["vulns"] ?? []) : null;
+    const vulns = isRecord(result) ? (result["vulns"] === undefined ? [] : result["vulns"]) : null;
     if (!isRecord(result) || !Array.isArray(vulns)) {
       bad += 1;
       continue;
@@ -83,8 +87,9 @@ export function osvBatch(answer: unknown, queries: readonly OsvQuery[]): OsvBatc
       else bad += 1;
     }
     rows.push({ package: query.package, ids: [...ids] });
-    const page = textOf(result, "next_page_token");
-    if (page !== undefined && page !== "") next.push({ package: query.package, page });
+    const page = result["next_page_token"];
+    if (typeof page !== "string" && page !== undefined) bad += 1;
+    else if (page) next.push({ package: query.package, page });
   }
   return { rows, next, bad };
 }
@@ -122,9 +127,11 @@ export type OsvFetch = (
  *
  * A read that is not complete gives no rows, because a package with a lost advisory looks like a safe one.
  *
+ * @throws An error for a name that cannot exist, before the first request. OSV gives no advisory for it, so it looks safe.
  * @throws OsvError for a status that is not 200, an answer that is not complete, and too many pages.
  */
 export async function readOsvAdvisories(fetch: OsvFetch, packages: readonly string[], api: string = OSV_API): Promise<OsvRow[]> {
+  packages.forEach(assertExistingPackageName);
   const found = new Map<string, Set<string>>(packages.map((name) => [name, new Set<string>()]));
   const names = [...found.keys()];
   for (let start = 0; start < names.length; start += OSV_BATCH_LIMIT) {

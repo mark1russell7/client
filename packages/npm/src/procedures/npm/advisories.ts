@@ -7,7 +7,6 @@
 
 import type { ProcedureContext } from "@procedures/client";
 import type { HttpRequestInput, HttpRequestOutput } from "@procedures/http";
-import { assertExistingPackageName } from "../../measures/shared.js";
 import { readOsvAdvisories } from "../../osv.js";
 import type { NpmAdvisoriesInput, NpmAdvisoriesOutput } from "../../types.js";
 
@@ -20,8 +19,6 @@ import type { NpmAdvisoriesInput, NpmAdvisoriesOutput } from "../../types.js";
  * ```
  */
 export async function npmAdvisories(input: NpmAdvisoriesInput, ctx: ProcedureContext): Promise<NpmAdvisoriesOutput> {
-  // OSV gives no advisory for a name that cannot exist, and the package then looks safe
-  input.packages.forEach(assertExistingPackageName);
   const advisories = await readOsvAdvisories(async (url, init) => {
     const response = await ctx.client.call<HttpRequestInput, HttpRequestOutput>(["http", "request"], { url, ...init, redirect: "error", timeoutMs: input.timeout });
     return { status: response.status, text: async () => String(response.body) };

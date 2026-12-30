@@ -71,6 +71,14 @@ describe("osvBatch", () => {
     expect(osvBatch(answer, first("a", "b"))).toBeNull();
   });
 
+  it.each([
+    ["a page token that is no text", { ...HIT, next_page_token: 7 }],
+    ["a null for the page token", { ...HIT, next_page_token: null }],
+    ["a null for the list", { vulns: null }],
+  ])("counts %s as not readable", (_name, result) => {
+    expect(osvBatch({ results: [result] }, first("a"))).toMatchObject({ next: [], bad: 1 });
+  });
+
   it("counts a result and an id that are not readable, and keeps the other ids", () => {
     const answer = { results: [null, { vulns: "none" }, { vulns: [{ id: "MAL-2026-1" }, { id: "GHSA-1](https://evil.example)" }, { id: 7 }, "GHSA-2", {}] }] };
     expect(osvBatch(answer, first("a", "b", "c"))).toEqual({ rows: [{ package: "c", ids: ["MAL-2026-1"] }], next: [], bad: 6 });
@@ -93,6 +101,12 @@ describe("readOsvAdvisories, against a scripted server", () => {
     expect(bodies()).toEqual([{ queries: [query("minimist"), query("big")] }, { queries: [query("big", "token-2")] }]);
   });
 
+  it("refuses a name that cannot exist, and sends nothing", async () => {
+    await serve(results(NO_HIT, NO_HIT));
+    await expect(read(["zod", "zod@4.0.0"])).rejects.toThrow("package");
+    expect(server!.requests).toHaveLength(0);
+  });
+
   it("stops at the page limit", async () => {
     await serve(results({ next_page_token: "again" }));
     await expect(read(["a"])).rejects.toMatchObject({ name: "OsvError", code: "OSV_PAGES" });
@@ -109,6 +123,7 @@ describe("readOsvAdvisories, against a scripted server", () => {
   it.each<[string, ScriptedReply]>([
     ["a cut body", { body: '{"results":[{"vulns":[{"id":"GHSA-' }],
     ["too few results", results()],
+    ["a page token that is not readable", results({ ...HIT, next_page_token: 7 })],
     ["an id that is not readable", results({ vulns: [{ id: "GHSA-aaaa" }, { id: "no id" }] })],
   ])("gives OSV_ANSWER for %s, and no rows", async (_name, broken) => {
     await serve(broken);
@@ -139,13 +154,15 @@ describe("readOsvAdvisories", () => {
 });
 
 /** The registry of a host whose `http.request` sends the requests for OSV to the scripted server */
-function registryOf(url: () => string): ProcedureRegistry {
+function registryOf(url: () => string, inputs: object[] = []): ProcedureRegistry {
   const request = createProcedure()
     .path(["http", "request"])
     .input(z.object({ url: z.string(), method: z.string(), headers: z.record(z.string(), z.string()), body: z.string() }).loose())
     .output(z.object({ status: z.number(), body: z.string() }))
     .meta({ description: "Send a request to the scripted server", effects: { reads: ["network"], writes: [] } })
-    .handler(async ({ url: target, method, headers, body }) => {
+    .handler(async (input) => {
+      inputs.push(input);
+      const { url: target, method, headers, body } = input;
       expect(target.startsWith(`${OSV_API}/`)).toBe(true);
       const response = await fetch(url() + target.slice(OSV_API.length), { method, headers, body });
       return { status: response.status, body: await response.text() };
@@ -166,6 +183,14 @@ describe("npm.advisories", () => {
       advisories: [{ package: "@scope/name", ids: [] }, { package: "minimist", ids: ["GHSA-vh95-rmgr-6w4m", "GHSA-xvch-5gv4-984h", "MAL-2026-1"] }],
     });
     expect(server!.requests).toHaveLength(2);
+  });
+
+  it("gives the time limit to each request, and follows no redirect", async () => {
+    await serve(results({ next_page_token: "token-2" }), results(NO_HIT));
+    const inputs: object[] = [];
+    await invokePath(["npm", "advisories"], { packages: ["zod"], timeout: 2000 }, { registry: registryOf(() => server!.url, inputs) });
+    expect(inputs).toHaveLength(2);
+    for (const input of inputs) expect(input).toMatchObject({ timeoutMs: 2000, redirect: "error" });
   });
 
   it("refuses an empty list and a name that cannot exist, and sends nothing", async () => {
