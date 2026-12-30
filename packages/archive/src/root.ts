@@ -16,13 +16,22 @@
 
 import { resolve } from "node:path";
 import type { ProcedurePath } from "@procedures/client";
-import { holdRoots, inRoot, resolveRoot as resolveFsRoot, type ResolvedRoot, type RootHoldMode } from "@procedures/fs/root";
+import { holdRoot, inRoot, resolveRoot as resolveFsRoot, type ResolvedRoot, type RootHoldMode } from "@procedures/fs/root";
 
 export { OUTSIDE_ROOT, inRoot, isInside, isOutsideRoot, outsideRoot, realPathIsInside, realPathOf, type ResolvedRoot } from "@procedures/fs/root";
 
+/** The owner of the root, for the error of a missing root. */
+const OWNER = "the archive procedures";
+
+/** The part of the context of a call that an archive procedure uses. */
+export interface CallContext {
+  /** The abort of this signal ends the wait for the hold of the root. */
+  readonly signal?: AbortSignal | undefined;
+}
+
 /** This function gives the absolute path and the real path of a root of the archive procedures. The root must exist. */
 export function resolveRoot(root: string): Promise<ResolvedRoot> {
-  return resolveFsRoot(root, "the archive procedures");
+  return resolveFsRoot(root, OWNER);
 }
 
 /** The paths of one call of a procedure. */
@@ -38,12 +47,14 @@ export interface Places {
 }
 
 /**
- * This function starts the work of one call in a hold of the roots (`holdRoots()` of
+ * This function starts the work of one call in a hold of its root (`holdRoot()` of
  * `@procedures/fs/root`) when the module has a root. So the check of a path and its use read the
- * same links. Without a root, the work starts with no hold.
+ * same links, and a call with another root does not wait. The wait has a time limit, and it ends at
+ * the signal of the call. Without a root, the work starts with no hold.
  */
-export function inHold<T>(root: string | undefined, mode: RootHoldMode, work: () => Promise<T>): Promise<T> {
-  return root === undefined ? work() : holdRoots(mode, work);
+export function inHold<T>(root: string | undefined, mode: RootHoldMode, procedure: ProcedurePath, ctx: CallContext | undefined, work: () => Promise<T>): Promise<T> {
+  if (root === undefined) return work();
+  return holdRoot(root, mode, () => work(), { owner: OWNER, procedure, signal: ctx?.signal });
 }
 
 /** This function gives the paths of one call. With a root, the root must exist when the call starts. */

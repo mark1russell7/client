@@ -12,7 +12,7 @@ import { watch } from "node:fs";
 import type { FsWatchInput, FsWatchOutput } from "../../types.js";
 
 /** True for the error of an aborted call. */
-function isAbort(error: unknown): boolean {
+export function isAbort(error: unknown): boolean {
   return (error as { name?: string } | null)?.name === "AbortError";
 }
 
@@ -22,6 +22,8 @@ function isAbort(error: unknown): boolean {
  * stream closes the watcher when it ends.
  */
 export function openWatch(input: FsWatchInput, signal?: AbortSignal): AsyncGenerator<FsWatchOutput, void, undefined> {
+  // A signal that has already stopped gives a stream with no item, and no watcher opens
+  if (signal?.aborted === true) return (async function* () {})();
   const watcher = watch(input.path, { recursive: input.recursive ?? false, ...(signal ? { signal } : {}) });
   // The listener starts with the watcher, so a change before the first read waits in its queue
   const changes = on(watcher, "change", { close: ["close"], ...(signal ? { signal } : {}) });
