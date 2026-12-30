@@ -262,7 +262,8 @@ const MAX_ATTEMPTS = 3;
  * are not the links that the hold covers, it takes a new hold.
  *
  * The wait has the limit `waitMs` and ends at the abort of `signal` (`holdRoots()`). After the abort,
- * `work` does not start.
+ * `work` does not start. Each new hold is one wait of the telemetry. Thus the first call of a root
+ * with a symlink in its path gives two waits, and it keeps its position in the sequence of the calls.
  */
 export async function holdRoot<T>(root: string, mode: RootHoldMode, work: (root: ResolvedRoot) => T | PromiseLike<T>, options: HoldRootOptions = {}): Promise<T> {
   const { owner, waitMs = DEFAULT_ROOT_WAIT_MS, signal, procedure } = options;
