@@ -180,6 +180,26 @@ describe("the telemetry of a command, with an SDK", () => {
     expect(record.spanContext?.spanId).toBe(span!.spanContext().spanId);
   });
 
+  it.each([
+    { end: { exitCode: 0, signal: "SIGTERM", timedOut: true }, type: "timeout" },
+    // The exit code 1 of a stopped command is no answer, also for a command that has 1 as an answer
+    { end: { exitCode: 1, signal: "SIGTERM", aborted: true }, type: "aborted" },
+    { end: { exitCode: 1, signal: "SIGKILL" }, type: "SIGKILL" },
+    { end: { exitCode: 1, error: "spawn tool ENOENT", errorCode: "ENOENT" }, type: "ENOENT" },
+  ])("tells the cause of a command that did not end by itself: $type", async ({ end, type }) => {
+    const { tool, ctx } = setup(end);
+    await tool.run(["check"], {}, ctx);
+    const [span] = await toolSpans();
+    expect(span!.status.code).toBe(SpanStatusCode.ERROR);
+    expect(span!.attributes[CLI_TOOL_ATTRIBUTES.errorType]).toBe(type);
+    expect(span!.attributes[CLI_TOOL_ATTRIBUTES.exitCode]).toBeUndefined();
+    const [record] = await toolRecords();
+    expect(record!.body).toBe(`tool check failed: ${type}`);
+    expect(record!.attributes[CLI_TOOL_ATTRIBUTES.errorType]).toBe(type);
+    const [point] = await durationPoints();
+    expect(point!.attributes[CLI_TOOL_ATTRIBUTES.errorType]).toBe(type);
+  });
+
   it("records no error for an exit code that is an answer, and keeps the result", async () => {
     const { tool, ctx } = setup({ exitCode: 1, stdout: "[]" });
     const result = await tool.run(["check"], {}, ctx);

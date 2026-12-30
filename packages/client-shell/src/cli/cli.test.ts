@@ -10,11 +10,13 @@ import { delimiter, join } from "node:path";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { fakeShell } from "../testing.js";
 import {
+  answerCode,
   buildArgv,
   cliArg,
   cliToolJsonOutputSchema,
   cliToolOutputSchema,
   CliToolError,
+  commandFailure,
   defineCliTool,
   execPathProgram,
   findInPath,
@@ -131,7 +133,78 @@ describe("defineCliTool", () => {
   });
 });
 
+describe("a command that something stopped", () => {
+  const tool = defineCliTool({ name: "tool" });
+  // A server that ends in a clean way at its time limit: exit 0, and a part of the output
+  const LATE = { exitCode: 0, stdout: "[1]", signal: "SIGTERM", timedOut: true, timeLimitMs: 50 };
+
+  it("is no success in run, also with the exit code 0, and the result tells what stopped it", async () => {
+    const ctx = { client: fakeShell(LATE).client };
+    expect(await tool.run(["list"], { timeout: 50 }, ctx)).toMatchObject({ success: false, exitCode: 0, timedOut: true, timeLimitMs: 50, signal: "SIGTERM" });
+  });
+
+  it("gives no data in runJson: its output is not whole", async () => {
+    const result = await tool.runJson(["list"], {}, { client: fakeShell(LATE).client });
+    expect(result.success).toBe(false);
+    expect("data" in result).toBe(false);
+  });
+
+  it.each([
+    { end: LATE, words: "the time limit of 50 ms stopped it", exitCode: 1 },
+    { end: { exitCode: 0, aborted: true }, words: "an abort stopped it", exitCode: 1 },
+    { end: { exitCode: 1, signal: "SIGSEGV" }, words: "the signal SIGSEGV ended it", exitCode: 1 },
+    { end: { exitCode: 1, error: "spawn tool ENOENT", errorCode: "ENOENT" }, words: "spawn tool ENOENT", exitCode: 1 },
+    { end: { exitCode: 3 }, words: "exit 3", exitCode: 3 },
+  ])("throws in output and json: $words", async ({ end, words, exitCode }) => {
+    const ctx = { client: fakeShell(end).client };
+    for (const call of [tool.output(["list"], {}, ctx), tool.json(["list"], {}, ctx)]) {
+      const error = (await call.catch((e: unknown) => e)) as CliToolError;
+      expect(error).toBeInstanceOf(CliToolError);
+      expect(error.message).toContain(`tool list  failed (${words}):`);
+      expect(error.exitCode).toBe(exitCode);
+    }
+  });
+
+  it("gives its end to the error of the tool", async () => {
+    const ctx = { client: fakeShell(LATE).client };
+    await expect(tool.output([], {}, ctx)).rejects.toMatchObject({ end: { timedOut: true, timeLimitMs: 50, signal: "SIGTERM" } });
+    const own = defineCliTool({ name: "own", error: (_message, _exitCode, _stderr, end) => new Error(JSON.stringify(end)) });
+    await expect(own.output([], {}, ctx)).rejects.toThrow('"timedOut":true');
+  });
+
+  it("has no answer code, and its error tells the end", async () => {
+    const ctx = { client: fakeShell([LATE, { exitCode: 1 }]).client };
+    const stopped = await tool.call([], {}, ctx);
+    expect(answerCode(stopped)).toBeUndefined();
+    expect(answerCode(await tool.call([], {}, ctx))).toBe(1);
+    expect(commandFailure("tool list failed", { ...stopped, stderr: "half\n" })).toMatchObject({
+      message: "tool list failed (the time limit of 50 ms stopped it): half",
+      exitCode: 1,
+      stderr: "half\n",
+      end: { timedOut: true },
+    });
+  });
+
+  it("gives the error of a start in the field error of run", async () => {
+    const missing = defineCliTool({ name: "tool", resolve: () => { throw Object.assign(new Error("no tool here"), { code: "ENOENT" }); } });
+    expect(await missing.run([], {}, { client: fakeShell().client })).toMatchObject({ success: false, exitCode: 1, error: "no tool here", errorCode: "ENOENT" });
+  });
+
+  it("keeps each field of its end through the schema of the output", () => {
+    const value = { stderr: "", success: false, duration: 1, ...LATE, aborted: true, stoppedAtLimit: true, truncated: { stdout: true, stderr: false }, error: "e", errorCode: "E" };
+    expect(cliToolOutputSchema("tool").parse(value)).toEqual(value);
+    expect(() => cliToolOutputSchema("tool").parse({ ...value, timedOut: "yes" })).toThrow();
+  });
+});
+
 describe("fakeShell", () => {
+  it("gives a stopped command no success, and exit code 1 when the test names no code", async () => {
+    const shell = fakeShell({ signal: "SIGTERM", timedOut: true, timeLimitMs: 5 });
+    const ended = { exitCode: 1, signal: "SIGTERM", timedOut: true, timeLimitMs: 5 };
+    expect(await shell.client.call(["shell", "run"], { command: "x", args: [] })).toMatchObject({ ...ended, success: false });
+    expect(await shell.client.call(["shell", "stream"], { command: "x", args: [] })).toMatchObject({ ...ended, type: "exit" });
+  });
+
   it("takes the place of the real shell in a registry, with the rules of the real shell.run", async () => {
     const shell = fakeShell([{ stdout: "a\nb\n" }], { fallback: { exitCode: 2 } });
     const registry = createRegistry(shell.module);

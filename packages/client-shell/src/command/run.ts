@@ -8,8 +8,11 @@
 
 import { finished, type Readable, type Writable } from "node:stream";
 import { DEFAULT_MAX_OUTPUT_BYTES, OutputCollector } from "./output.js";
-import { endCommand, startChild, startError, type SpawnOptions } from "./spawn.js";
+import { noEnd, type CommandOutcome } from "./outcome.js";
+import { startChild, startError, startErrorCode, type SpawnOptions } from "./spawn.js";
+import { startTimeLimit, timeLimitFault } from "./time-limit.js";
 import { startCommandSpan, type CommandSpan } from "./trace.js";
+import { endCommand } from "./tree-kill.js";
 
 export interface CommandOptions extends SpawnOptions {
   /**
@@ -18,11 +21,16 @@ export interface CommandOptions extends SpawnOptions {
    */
   input?: string | Buffer | Readable | undefined;
   /**
-   * After this many milliseconds, the process tree is killed, and the command ends. A descendant
-   * that keeps the output pipes does not hold the command.
+   * After this many milliseconds, the helper ends the process tree (`endCommand`), and the command ends. A program that
+   * ignores SIGTERM, or a descendant that keeps the output pipes, does not hold the command. 0 is no limit.
    */
   timeout?: number | undefined;
-  /** When the signal aborts, the process tree is killed, and the command ends. An aborted signal starts nothing. */
+  /**
+   * The time from SIGTERM to SIGKILL at a stop, in milliseconds (default: `END_GRACE_MS`, 5 seconds). A program that
+   * ignores SIGTERM thus ends at most this long after its time limit or its abort.
+   */
+  killGraceMs?: number | undefined;
+  /** When the signal aborts, the helper ends the process tree, and the command ends. An aborted signal starts nothing. */
   signal?: AbortSignal | undefined;
   /**
    * The most bytes kept of each output stream (default: 64 MiB). The option `maxStdoutBytes` can give stdout another
@@ -84,29 +92,18 @@ function answered({ answerExitCodes, isAnswer }: Pick<CommandOptions, "answerExi
   }
 }
 
-export interface CommandResult {
+/** The result of a command: its output, and how it ended (`CommandOutcome`). */
+export interface CommandResult extends CommandOutcome {
   /** The exit code. It is 1 when the process ended on a signal or did not start. */
   exitCode: number;
   stdout: string;
   stderr: string;
-  /** True when the exit code is 0. */
+  /** True when the program ended by itself with the exit code 0. It is false for a program that a stop ended, also with the exit code 0. */
   success: boolean;
   /** The time from the start to the end, in milliseconds. */
   duration: number;
-  /** The signal that ended the process. When the helper killed the tree, it is "SIGTERM". */
-  signal?: string;
-  /** True when the timeout killed the process. */
-  timedOut?: boolean;
-  /** True when the signal aborted the command. */
-  aborted?: boolean;
-  /** Present when an output stream was longer than its limit: which one lost bytes. */
-  truncated?: { stdout: boolean; stderr: boolean };
-  /** True when an output stream passed its limit, and the option `onLimit: "stop"` killed the process tree. */
-  stoppedAtLimit?: boolean;
-  /** The error of the stream of `stdoutTo`. At this error, the helper kills the process tree. */
+  /** The error of the stream of `stdoutTo`. At this error, the helper ends the process tree. */
   outputError?: string;
-  /** The error that kept the program from starting, for example `spawn x ENOENT`. */
-  error?: string;
 }
 
 /** The error text of an encoding that `Buffer` does not know. */
@@ -159,6 +156,10 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
   if (sink !== undefined && options.keep === "tail") {
     return early({ exitCode: 1, stdout: "", stderr: TAIL_TO_STREAM, success: false, duration: 0, error: TAIL_TO_STREAM });
   }
+  const fault = timeLimitFault("timeout", options.timeout) ?? timeLimitFault("killGraceMs", options.killGraceMs);
+  if (fault !== undefined) {
+    return early({ exitCode: 1, stdout: "", stderr: fault, success: false, duration: 0, error: fault });
+  }
   const limit = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   const stdoutLimit = options.maxStdoutBytes ?? limit;
   const stdout = new OutputCollector(stdoutLimit, options.keep);
@@ -186,28 +187,27 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
     const input = options.input;
     const piped = input !== undefined && typeof input !== "string" && !Buffer.isBuffer(input) ? input : undefined;
 
-    const timer = options.timeout !== undefined
-      ? setTimeout(() => {
-          timedOut = true;
-          endCommand(child);
-        }, options.timeout)
-      : undefined;
+    const stop = (): void => endCommand(child, { graceMs: options.killGraceMs, noEnd: () => ended(null, null, noEnd(child.pid)) });
+    const clearLimit = startTimeLimit(options.timeout, () => {
+      timedOut = true;
+      stop();
+    });
     const onAbort = (): void => {
       aborted = true;
-      endCommand(child);
+      stop();
     };
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
     const atLimit = (): void => {
       if (options.onLimit !== "stop" || stoppedAtLimit) return;
       stoppedAtLimit = true;
-      endCommand(child);
+      stop();
     };
 
     const finish = (result: CommandResult): void => {
       if (settled) return;
       settled = true;
-      if (timer) clearTimeout(timer);
+      clearLimit();
       // The stream of the caller stays open when the program ends first
       if (piped) piped.unpipe(child.stdin!);
       options.signal?.removeEventListener("abort", onAbort);
@@ -234,7 +234,7 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
       sink.on("error", (error) => {
         if (outputError !== undefined) return;
         outputError = startError(error);
-        endCommand(child);
+        stop();
       });
       child.stdout!.on("data", (chunk: Buffer) => {
         if (outputError !== undefined) return;
@@ -276,30 +276,38 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
           success: false,
           duration: Date.now() - started,
           error: startError(error),
+          errorCode: startErrorCode(error),
         });
       }
     });
 
-    child.on("close", (code, signal) => {
+    /** This function makes the result: at the end of the child, or with `unended` for a child that did not end after SIGKILL. */
+    const ended = (code: number | null, signal: NodeJS.Signals | null, unended?: ReturnType<typeof noEnd>): void => {
       const result: CommandResult = {
         exitCode: code ?? 1,
         stdout: stdout.text(encoding),
         stderr: stderr.text(encoding),
-        success: code === 0 && !timedOut && !aborted && !stoppedAtLimit,
+        success: code === 0 && signal === null && !timedOut && !aborted && !stoppedAtLimit && outputError === undefined,
         duration: Date.now() - started,
       };
       // On Windows, taskkill ends the process with an exit code and no signal
       const endSignal = signal ?? (timedOut || aborted || stoppedAtLimit || outputError !== undefined ? "SIGTERM" : undefined);
       if (endSignal) result.signal = endSignal;
-      if (timedOut) result.timedOut = true;
+      if (timedOut) {
+        result.timedOut = true;
+        result.timeLimitMs = options.timeout;
+      }
       if (aborted) result.aborted = true;
       if (stoppedAtLimit) result.stoppedAtLimit = true;
       const outTruncated = sink === undefined ? stdout.truncated : sinkTruncated;
       if (outTruncated || stderr.truncated) {
         result.truncated = { stdout: outTruncated, stderr: stderr.truncated };
       }
-      span.end({ code, signal, timedOut, aborted, answer: child.pid !== undefined && answered(options, result) });
+      Object.assign(result, unended);
+      const answer = child.pid !== undefined && answered(options, result);
+      span.end({ code, signal: endSignal, timedOut, aborted, stoppedAtLimit, outputFailed: outputError !== undefined, answer, startError: unended && { code: unended.errorCode } });
       finish(result);
-    });
+    };
+    child.on("close", (code, signal) => ended(code, signal));
   });
 }

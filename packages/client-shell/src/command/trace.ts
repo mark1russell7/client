@@ -1,11 +1,13 @@
 /**
- * The span of a command of `runCommand` and `streamCommand`, with an SDK of OpenTelemetry.
+ * The span of a command of `runCommand`, `streamCommand` and `execProgram`, with an SDK of OpenTelemetry.
  *
  * - Each command that starts a program is one span. Its name is the name of the program and its subcommand,
  *   for example `git status`. Its parent is the active span, for example the span of a procedure call.
  * - The subcommand comes from a closed list of each program (`subcommand.ts`). Without one, the name is the program.
  * - The span has the program name (`process.executable.name`), the subcommand (`procedure.cli.operation`), the
  *   process id (`process.pid`) and the exit code (`process.exit.code`).
+ * - The span tells how the command ended: `error.type` has the cause of a stop (`timeout`, `aborted`), also when the program
+ *   then exited with 0, and `shell.command.signal` has the signal that ended the program.
  * - The span of a failure has the status `ERROR`. Its message is the first line of the error output, with the known
  *   secrets removed (`failure-words.ts`).
  * - The span does not have the list of the arguments, the environment, the working folder or the standard output: an
@@ -38,8 +40,10 @@ export const COMMAND_SPAN_ATTRIBUTES = {
   pid: "process.pid",
   /** The exit code of the program. A program that ended on a signal has none. */
   exitCode: "process.exit.code",
-  /** The class of the failure: the exit code, the code of a start error, `timeout`, `aborted` or the signal */
+  /** The class of the failure: the exit code, the code of a start error, `timeout`, `aborted`, `output_limit`, `output_error` or the signal */
   errorType: "error.type",
+  /** The signal that ended the program. `SIGKILL` at a time limit tells that the program ignored the first signal. */
+  signal: "shell.command.signal",
 } as const;
 
 /** The names of the environment variables of the trace context of a child */
@@ -55,9 +59,13 @@ export interface CommandEnd {
   readonly timedOut?: boolean | undefined;
   /** True when the abort signal stopped the program */
   readonly aborted?: boolean | undefined;
+  /** True when an output limit stopped the program */
+  readonly stoppedAtLimit?: boolean | undefined;
+  /** True when an error of the stream of the caller stopped the program */
+  readonly outputFailed?: boolean | undefined;
   /** True when the exit code is an answer of the program, and no fault */
   readonly answer?: boolean | undefined;
-  /** The error that kept the program from starting */
+  /** The error that kept the program from starting, or from ending */
   readonly startError?: unknown;
 }
 
@@ -96,6 +104,8 @@ export function commandErrorType(end: CommandEnd): string | undefined {
   }
   if (end.timedOut === true) return "timeout";
   if (end.aborted === true) return "aborted";
+  if (end.stoppedAtLimit === true) return "output_limit";
+  if (end.outputFailed === true) return "output_error";
   if (end.code === null) return end.signal ?? "_OTHER";
   return end.code === 0 || end.answer === true ? undefined : String(end.code);
 }
@@ -133,6 +143,7 @@ export function startCommandSpan(command: string, run: CommandSecrets = {}): Com
       if (ended || span === undefined) return;
       ended = true;
       if (end.code !== null) span.setAttribute(COMMAND_SPAN_ATTRIBUTES.exitCode, end.code);
+      if (typeof end.signal === "string") span.setAttribute(COMMAND_SPAN_ATTRIBUTES.signal, end.signal);
       const errorType = commandErrorType(end);
       if (errorType !== undefined) {
         span.setAttribute(COMMAND_SPAN_ATTRIBUTES.errorType, errorType);

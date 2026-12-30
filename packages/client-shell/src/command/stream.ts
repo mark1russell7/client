@@ -9,21 +9,26 @@
 
 import type { Readable } from "node:stream";
 import { createLineSplitter, DEFAULT_MAX_LINE_LENGTH } from "./lines.js";
-import { endCommand, startChild, type SpawnOptions } from "./spawn.js";
+import { noEnd, type CommandOutcome } from "./outcome.js";
 import { unknownEncoding, withTraceEnv } from "./run.js";
+import { startChild, type SpawnOptions } from "./spawn.js";
+import { startTimeLimit, timeLimitFault } from "./time-limit.js";
 import { startCommandSpan } from "./trace.js";
+import { endCommand } from "./tree-kill.js";
 
 /** One item of a stream: an output line, or the exit of the program (the last item). */
 export type CommandStreamItem =
   | { type: "stdout" | "stderr"; line: string }
-  | {
-      type: "exit";
-      exitCode: number;
-      duration: number;
-      signal?: string;
-      timedOut?: boolean;
-      aborted?: boolean;
-    };
+  | CommandExitItem;
+
+/** The last item of a stream: the exit code, and how the program ended (`CommandOutcome`). */
+export interface CommandExitItem extends CommandOutcome {
+  type: "exit";
+  /** The exit code. It is 1 when the process ended on a signal or did not start. */
+  exitCode: number;
+  /** The time from the start to the end, in milliseconds. */
+  duration: number;
+}
 
 export interface StreamCommandOptions extends SpawnOptions {
   /**
@@ -31,9 +36,11 @@ export interface StreamCommandOptions extends SpawnOptions {
    * the stream ends stdin. The helper does not end or destroy the stream. Without it, stdin is empty.
    */
   input?: string | Buffer | Readable | undefined;
-  /** After this many milliseconds, the process tree is killed. */
+  /** After this many milliseconds, the helper ends the process tree (`endCommand`). 0 is no limit. */
   timeout?: number | undefined;
-  /** When the signal aborts, the process tree is killed. */
+  /** The time from SIGTERM to SIGKILL at a stop, in milliseconds (default: `END_GRACE_MS`, 5 seconds). */
+  killGraceMs?: number | undefined;
+  /** When the signal aborts, the helper ends the process tree. */
   signal?: AbortSignal | undefined;
   /** The exit codes that are an answer of the program, and no fault. Then the span of the command has no error. The items stay the same. */
   answerExitCodes?: readonly number[] | undefined;
@@ -52,7 +59,7 @@ const DEFAULT_HIGH_WATER_MARK = 1000;
 /**
  * This function runs `command` and yields each line of stdout and stderr, then one exit item.
  * When the reader stops early, or the signal aborts, the process tree is killed. A program that
- * cannot start, or an encoding that `Buffer` does not know, makes the generator throw. With an SDK
+ * cannot start, an encoding that `Buffer` does not know, or a time limit that is no time makes the generator throw. With an SDK
  * of OpenTelemetry, the command is a span (`startCommandSpan`) with its subcommand and no other argument.
  */
 export async function* streamCommand(
@@ -65,6 +72,8 @@ export async function* streamCommand(
   const encoding = options.encoding ?? "utf8";
   // An unknown encoding starts nothing: the decoders below are made after the start of the program
   if (!Buffer.isEncoding(encoding)) throw new TypeError(unknownEncoding(encoding));
+  const fault = timeLimitFault("timeout", options.timeout) ?? timeLimitFault("killGraceMs", options.killGraceMs);
+  if (fault !== undefined) throw new RangeError(fault);
 
   const items: CommandStreamItem[] = [];
   let ended = false;
@@ -131,15 +140,18 @@ export async function* streamCommand(
     else stdin.end(input);
   }
 
-  const timer = options.timeout !== undefined
-    ? setTimeout(() => {
-        timedOut = true;
-        endCommand(child);
-      }, options.timeout)
-    : undefined;
+  let stopped = false;
+  const stop = (): void => {
+    stopped = true;
+    endCommand(child, { graceMs: options.killGraceMs, noEnd: () => finish(null, null, noEnd(child.pid)) });
+  };
+  const clearLimit = startTimeLimit(options.timeout, () => {
+    timedOut = true;
+    stop();
+  });
   const onAbort = (): void => {
     aborted = true;
-    endCommand(child);
+    stop();
   };
   options.signal?.addEventListener("abort", onAbort, { once: true });
 
@@ -150,20 +162,28 @@ export async function* streamCommand(
       notify();
     }
   });
-  child.on("close", (code, signal) => {
-    span.end({ code, signal, timedOut, aborted, answer: code !== null && options.answerExitCodes?.includes(code) === true });
+  /** This function makes the last item: at the end of the child, or with `unended` for a child that did not end after SIGKILL. */
+  const finish = (code: number | null, signal: NodeJS.Signals | null, unended?: ReturnType<typeof noEnd>): void => {
+    if (ended) return;
+    clearLimit();
+    const endSignal = signal ?? (stopped ? "SIGTERM" : undefined);
+    const answer = code !== null && options.answerExitCodes?.includes(code) === true;
+    span.end({ code, signal: endSignal, timedOut, aborted, answer, startError: unended && { code: unended.errorCode } });
     for (const type of ["stdout", "stderr"] as const) {
       for (const line of splitters[type].flush()) push({ type, line });
     }
-    const exit: CommandStreamItem = { type: "exit", exitCode: code ?? 1, duration: Date.now() - started };
-    const endSignal = signal ?? (timedOut || aborted ? "SIGTERM" : undefined);
+    const exit: CommandExitItem = { type: "exit", exitCode: code ?? 1, duration: Date.now() - started, ...unended };
     if (endSignal) exit.signal = endSignal;
-    if (timedOut) exit.timedOut = true;
+    if (timedOut) {
+      exit.timedOut = true;
+      exit.timeLimitMs = options.timeout;
+    }
     if (aborted) exit.aborted = true;
     items.push(exit);
     ended = true;
     notify();
-  });
+  };
+  child.on("close", (code, signal) => finish(code, signal));
 
   try {
     for (;;) {
@@ -180,7 +200,7 @@ export async function* streamCommand(
       });
     }
   } finally {
-    if (timer) clearTimeout(timer);
+    clearLimit();
     options.signal?.removeEventListener("abort", onAbort);
     // The stream of the caller stays open: only its pipe to the program ends
     if (piped && stdin) piped.unpipe(stdin);
@@ -188,7 +208,7 @@ export async function* streamCommand(
     // they can close.
     if (!ended) {
       resume();
-      endCommand(child);
+      stop();
     }
   }
 }

@@ -17,7 +17,9 @@ import type { ChildProcess } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
 import { OutputCollector } from "./output.js";
-import { endCommand, startChild, startError, type SpawnOptions } from "./spawn.js";
+import { startChild, startError, type SpawnOptions } from "./spawn.js";
+import { startTimeLimit, timeLimitFault } from "./time-limit.js";
+import { END_GRACE_MS, endCommand } from "./tree-kill.js";
 
 export interface ManagedProcessInfo {
   id: string;
@@ -96,8 +98,6 @@ export const FOLLOW_BUFFER_BYTES: number = 1024 * 1024;
 
 /** The end of the output that the registry keeps for each process. */
 const OUTPUT_TAIL_BYTES = 64 * 1024;
-/** How long `stop` waits after the first kill, before it kills again with SIGKILL. */
-const STOP_GRACE_MS = 5000;
 
 // The CSI and OSC escape sequences of terminals (colors, styles, links)
 const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
@@ -343,11 +343,13 @@ export class ProcessRegistry {
    * This function waits until the output of the process matches `pattern`, and gives the match.
    * The pattern sees the output without ANSI escape codes: a program can color its output when
    * the environment has `FORCE_COLOR`. It rejects when the process ends first, or after
-   * `timeout` milliseconds.
+   * `timeout` milliseconds. A `timeout` of 0 is no limit.
    */
   waitFor(id: string, pattern: RegExp, timeout = 30_000): Promise<RegExpMatchArray> {
     const entry = this.entries.get(id);
     if (!entry) return Promise.reject(new Error(`No process ${id}`));
+    const fault = timeLimitFault("timeout", timeout);
+    if (fault !== undefined) return Promise.reject(new RangeError(fault));
     return new Promise((resolve, reject) => {
       const check = (): void => {
         const match = stripAnsi(entry.output.text()).match(pattern);
@@ -360,12 +362,12 @@ export class ProcessRegistry {
           reject(new Error(`Process ${id} exited (${code}) before its output matched ${pattern}`));
         }
       };
-      const timer = setTimeout(() => {
+      const clearLimit = startTimeLimit(timeout, () => {
         stop();
         reject(new Error(`Timeout after ${timeout} ms: the output of process ${id} did not match ${pattern}`));
-      }, timeout);
+      });
       const stop = (): void => {
-        clearTimeout(timer);
+        clearLimit();
         entry.watchers.delete(check);
       };
       entry.watchers.add(check);
@@ -374,20 +376,17 @@ export class ProcessRegistry {
   }
 
   /**
-   * This function kills the process tree and waits for the end. When the process does not end
-   * within the grace time, it kills again with SIGKILL. A descendant that keeps the output pipes
-   * does not hold the end. When the record has no end after the second grace time, `stopped` is false.
+   * This function ends the process tree with `endCommand` and waits for the end: the signal, then
+   * SIGKILL after the grace. A descendant that keeps the output pipes does not hold the end. When
+   * the record has no end after the second grace, `stopped` is false.
    */
   async stop(id: string, signal: NodeJS.Signals = "SIGTERM"): Promise<StopResult> {
     const entry = this.entries.get(id);
     if (!entry || entry.info.exitedAt) {
       return entry ? this.stopResult(entry, false) : { stopped: false };
     }
-    endCommand(entry.child, signal);
-    if (!(await this.endsWithin(entry, STOP_GRACE_MS))) {
-      endCommand(entry.child, "SIGKILL");
-      await this.endsWithin(entry, STOP_GRACE_MS);
-    }
+    endCommand(entry.child, { signal });
+    await this.endsWithin(entry, 2 * END_GRACE_MS);
     return this.stopResult(entry, entry.info.exitedAt !== undefined);
   }
 
