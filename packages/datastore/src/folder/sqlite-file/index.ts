@@ -28,6 +28,7 @@ import { storeReasonOf, type StoreReason } from "../../faults/index.js";
 import { FOLDER_CAPABILITIES } from "../index.js";
 import { INDEX_FILE } from "../place.js";
 import type { Clock } from "../../key/memory.js";
+import { foldedName } from "../../sql/definitions.js";
 import { FEATURES_TABLE } from "../../sql/features/plan.js";
 import type { ForeignRule } from "../../sql/stored.js";
 import { KEYS_TABLE, META_TABLE, SQLITE_CAPABILITIES, sqliteAdapter, sqlTables } from "../../sqlite/index.js";
@@ -46,8 +47,8 @@ const OWN_TABLES: readonly string[] = [META_TABLE, FEATURES_TABLE, KEYS_TABLE];
  * @param foreign - The names of the parts of the file that the adapter did not make, from `readSqliteCatalog`.
  */
 export function foreignNameIn(catalog: Catalog, foreign: readonly string[]): string | undefined {
-  const taken = new Set(foreign.map((name) => name.toLowerCase()));
-  return [...OWN_TABLES, ...sqlTables(catalog).keys()].find((name) => taken.has(name.toLowerCase()));
+  const taken = new Set(foreign.map(foldedName));
+  return [...OWN_TABLES, ...sqlTables(catalog).keys()].find((name) => taken.has(foldedName(name)));
 }
 
 /** The time in milliseconds that a call of this entry waits for the lock of a file, when the host gives no other time. */

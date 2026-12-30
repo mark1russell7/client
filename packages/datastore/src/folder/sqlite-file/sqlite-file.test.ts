@@ -117,6 +117,9 @@ describe("the work on a file", () => {
   it("tells the first name that a different program uses, for each case of the letters", () => {
     expect(foreignNameIn(CONTRACT_CATALOG, ["garden", "S-Tasks", "S-PEOPLE"])).toBe("s-people");
     expect(foreignNameIn(CONTRACT_CATALOG, ["_DATASTORE_KEYS", "s-people"])?.toLowerCase()).toBe("_datastore_keys");
+    // SQLite has two cases only for the letters from A to Z.
+    const accented = { ...CONTRACT_CATALOG, tables: CONTRACT_CATALOG.tables.map((table) => (table.stored === "s-people" ? { ...table, stored: "é" } : table)) };
+    expect([foreignNameIn(accented, ["É"]), foreignNameIn(accented, ["é"])]).toEqual([undefined, "é"]);
     expect([foreignNameIn(CONTRACT_CATALOG, ["garden"]), foreignNameIn(CONTRACT_CATALOG, [])]).toEqual([undefined, undefined]);
   });
 
