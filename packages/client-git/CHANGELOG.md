@@ -1,5 +1,15 @@
 # @procedures/git
 
+## 0.78.1
+
+### Patch Changes
+
+- 827d91f: Add the procedure `git.changeNotes` and the entry `@procedures/git/change-notes`. They list the change notes of Changesets that wait on a branch for a release, with the oldest one and its age. The time of a note is the time when it came to the branch.
+- Updated dependencies
+- Updated dependencies [3af6331]
+  - @procedures/client@0.77.3
+  - @procedures/shell@0.78.1
+
 ## 0.78.0
 
 ### Minor Changes
