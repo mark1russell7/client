@@ -1,5 +1,11 @@
 # @procedures/client
 
+## 0.77.3
+
+### Patch Changes
+
+- This release has changes of other packages only.
+
 ## 0.77.2
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @procedures/typeset
 
+## 0.77.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.3
+
 ## 0.77.2
 
 ### Patch Changes
