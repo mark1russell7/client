@@ -185,6 +185,14 @@ describe("runRestic", () => {
     expect(whole.truncated).toBeUndefined();
   });
 
+  it("tells how a stopped restic ended, and gives it no success", async () => {
+    const stopped = { exitCode: 0, timedOut: true, timeLimitMs: 50, signal: "SIGTERM" } as const;
+    const { run } = fakeRunner([{ ...stopped }, { ...stopped, exitCode: 1, error: "the process 7 did not end after SIGKILL", errorCode: "ERR_NO_END" }]);
+    expect(await runRestic({ path: ["backup"], json: false }, { run })).toMatchObject({ ...stopped, success: false });
+    // Restic started, so this is no error of the start
+    expect(await runRestic({ path: ["backup"], json: false }, { run })).toMatchObject({ success: false, timedOut: true, errorCode: "ERR_NO_END" });
+  });
+
   it("throws when restic does not start, and refuses --password-command", async () => {
     const { run } = fakeRunner([{ exitCode: 1, success: false, error: "spawn restic ENOENT" }]);
     await expect(runRestic({ path: ["version"] }, { run })).rejects.toThrow("restic did not start: spawn restic ENOENT");

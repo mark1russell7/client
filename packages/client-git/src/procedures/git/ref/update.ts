@@ -7,7 +7,7 @@
  */
 
 import { commitOf } from "../refs.js";
-import { git, GitError, gitTry, type GitContext, type GitRunOptions } from "../run.js";
+import { git, gitFailure, gitTry, type GitContext, type GitRunOptions } from "../run.js";
 import type { GitRefUpdateInput, GitRefUpdateOutput } from "../../../types.js";
 
 /** This function gives the value of a full ref name, or null for a ref that does not exist. */
@@ -31,6 +31,6 @@ export async function gitRefUpdate(input: GitRefUpdateInput, ctx: GitContext = {
   // After an abort, this read throws the AbortError
   const current = await valueOf(ref, run);
   // The ref has the expected value, so the fault is another one, for example a lock file or a wrong name
-  if (current === old) throw new GitError(args, moved.exitCode, moved.stdout, moved.stderr);
+  if (current === old) throw gitFailure(args, moved);
   return { ref, updated: false, hash: current };
 }

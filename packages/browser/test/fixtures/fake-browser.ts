@@ -11,13 +11,16 @@
 // - "Exit" writes the text "stderr" to the standard error, and exits with the code "code".
 //
 // At the end of the pipe, the program exits with the code 0. With the flag --stay, the program
-// does not stop at the end of the pipe. Then only a kill stops it.
+// does not stop at the end of the pipe. Then only a kill stops it. With the flag --deaf, it also
+// ignores SIGTERM, and only SIGKILL stops it.
 
 import { Socket } from "node:net";
 
 const input = new Socket({ fd: 3, readable: true, writable: false });
 const output = new Socket({ fd: 4, readable: false, writable: true });
-const stay = process.argv.includes("--stay");
+const deaf = process.argv.includes("--deaf");
+const stay = deaf || process.argv.includes("--stay");
+if (deaf) process.on("SIGTERM", () => {});
 
 const frame = (value: unknown): Buffer => Buffer.from(`${JSON.stringify(value)}\0`, "utf8");
 

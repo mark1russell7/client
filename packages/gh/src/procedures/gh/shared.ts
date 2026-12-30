@@ -7,7 +7,7 @@
 
 import { devNull } from "node:os";
 import type { ProcedureContext } from "@procedures/client";
-import { defineCliTool, type CliRunOptions } from "@procedures/shell/cli";
+import { defineCliTool, type CliRunOptions, type CommandOutcome } from "@procedures/shell/cli";
 import type { GhCommonInput } from "../../types.js";
 import type { ReadFault } from "../../read-fault.js";
 import { faultOfError, RETRY_DEFAULTS, retryRead } from "../../retry.js";
@@ -17,21 +17,25 @@ import { ghTimeZoneEnv } from "../../time-zone.js";
 export class GhError extends Error {
   readonly exitCode: number;
   readonly stderr: string;
+  /** How gh ended (`CommandOutcome`), for example `timedOut`. A gh that ended by itself has no field in it. */
+  readonly end: CommandOutcome;
 
   override readonly name = "GhError";
   constructor(
     message: string,
     exitCode: number,
     stderr: string,
+    end: CommandOutcome = {},
   ) {
     super(message);
     this.exitCode = exitCode;
     this.stderr = stderr;
+    this.end = end;
   }
 }
 
 /** The runner of gh. A failed command is a GhError. */
-const gh = defineCliTool({ name: "gh", error: (message, exitCode, stderr) => new GhError(message, exitCode, stderr) });
+const gh = defineCliTool({ name: "gh", error: (message, exitCode, stderr, end) => new GhError(message, exitCode, stderr, end) });
 
 /** A value that gh reads as an argument (a branch, a tag, a title): it must not start with "-". */
 export function ghArg(name: string, value: string): string {
@@ -68,16 +72,12 @@ export async function runGh(args: string[], input: GhCommonInput, ctx: Procedure
  * (`retryRead`). A write gets one try.
  */
 export async function runGhTries(args: string[], tries: number, input: GhCommonInput, ctx: ProcedureContext, env?: Record<string, string>): Promise<string> {
-  let from = 0;
-  // A command that the time limit stopped has no error text, and its exit code is 1. Only its time tells the cause.
-  const faultOf = (error: unknown): ReadFault | null => {
-    const stopped = error instanceof GhError && error.stderr.trim() === "" && input.timeoutMs !== undefined && Date.now() - from >= input.timeoutMs;
-    return stopped ? { kind: "timeout", text: `the time limit of ${input.timeoutMs} ms stopped gh`, away: true } : faultOfError(error);
-  };
-  const read = (): Promise<string> => {
-    from = Date.now();
-    return runGh(args, input, ctx, env);
-  };
+  // The exit code of a gh that the time limit stopped is 1, as for a refusal. The end of the command tells the cause
+  const faultOf = (error: unknown): ReadFault | null =>
+    error instanceof GhError && error.end.timedOut === true
+      ? { kind: "timeout", text: `the time limit of ${error.end.timeLimitMs ?? input.timeoutMs} ms stopped gh`, away: true }
+      : faultOfError(error);
+  const read = (): Promise<string> => runGh(args, input, ctx, env);
   return retryRead(args, read, { policy: { ...RETRY_DEFAULTS, tries }, faultOf, signal: ctx.signal });
 }
 

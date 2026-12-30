@@ -70,6 +70,7 @@ describe("tc", () => {
     expect(lines(shell)).toEqual(["/usr/bin/docker exec lab tc qdisc delete dev eth0 root"]);
     expect(await clear(fakeShell({ exitCode: 2, stderr: "Error: Cannot delete qdisc with handle of zero.\n" }))).toEqual({ cleared: false });
     await expect(clear(fakeShell({ exitCode: 2, stderr: "RTNETLINK answers: Operation not permitted" }))).rejects.toThrow("tc qdisc delete failed (exit 2): RTNETLINK answers: Operation not permitted");
+    await expect(clear(fakeShell({ aborted: true, signal: "SIGTERM", stderr: "Error: Cannot delete qdisc with handle of zero.\n" }))).rejects.toThrow("tc qdisc delete failed (an abort stopped it)");
   });
 });
 
@@ -105,6 +106,16 @@ describe("iptables", () => {
     const shell = fakeShell({ exitCode: 4, stderr: "Permission denied (you must be root)" });
     await expect(call(shell, "iptables.add", { container: "lab", rule })).rejects.toThrow("iptables check failed (exit 4)");
     expect(shell.calls).toHaveLength(1);
+  });
+
+  it("reads no answer from a check that something stopped, and changes no rule", async () => {
+    const shell = fakeShell({ timedOut: true, timeLimitMs: 50, signal: "SIGTERM" });
+    const failure = { message: "iptables check failed (the time limit of 50 ms stopped it):", end: { timedOut: true } };
+    await expect(call(shell, "iptables.add", { container: "lab", rule })).rejects.toMatchObject(failure);
+    await expect(call(shell, "iptables.remove", { container: "lab", rule })).rejects.toMatchObject(failure);
+    // A check that a signal ended with the exit code 0 is no "yes"
+    await expect(call(fakeShell({ exitCode: 0, signal: "SIGTERM", aborted: true }), "iptables.add", { container: "lab", rule })).rejects.toThrow("an abort stopped it");
+    expect(shell.calls).toHaveLength(2);
   });
 
   it("makes, flushes and removes a chain", async () => {

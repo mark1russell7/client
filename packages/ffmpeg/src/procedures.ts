@@ -14,7 +14,7 @@
  */
 
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { CliToolError, defineCliTool, findProgram, programNotFound, requireProgram, type CliTool, type CliToolOutput, type FindProgramOptions } from "@procedures/shell/cli";
+import { commandFailure, defineCliTool, findProgram, programNotFound, requireProgram, type CliTool, type CliToolOutput, type FindProgramOptions } from "@procedures/shell/cli";
 import * as z from "zod";
 import { convertArgs, FileSchema, NameSchema, probeArgs } from "./argv.js";
 import { parseProbe, parseVersionLine, type MediaInfo } from "./parse.js";
@@ -106,8 +106,8 @@ const VersionOutputSchema = z.object({ found: z.boolean(), version: z.string().o
 
 /** This function throws for a run that failed. The message has the standard error of the program. */
 function ended(name: string, result: CliToolOutput): CliToolOutput {
-  if (result.exitCode === 0) return result;
-  throw new CliToolError(`${name} failed (exit ${result.exitCode}): ${result.stderr.trim().slice(-2_000)}`, result.exitCode, result.stderr);
+  if (result.success) return result;
+  throw commandFailure(`${name} failed`, result, result.stderr.trim().slice(-2_000));
 }
 
 const FS_ROOT = { refuse: "ffmpeg reads the files that its filters and playlists name, and a root of the files cannot confine it" };

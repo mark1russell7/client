@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 import { gitArg } from "../args.js";
 import { remoteUrlUnderGitLimits } from "../limits.js";
 import { pathInGitRoot, remoteUrlInGitRoot } from "../root.js";
-import { gitTry, type GitContext } from "../run.js";
+import { gitAnswerCode, gitTry, type GitContext } from "../run.js";
 import { probeMerge, type ProbeRun } from "../../../merge-probe.js";
 import type { GitMergeProbeInput, GitMergeProbeOutput } from "../../../types.js";
 
@@ -23,7 +23,7 @@ export async function gitMergeProbe(input: GitMergeProbeInput, ctx: GitContext =
   // The command runs in the folder of the cache, so the rules of a root examine the configuration of the cache
   const run: ProbeRun = async (_cmd, args, options) => {
     const result = await gitTry([...args], { cwd: options?.cwd ?? input.cwd, signal: ctx.signal, env: { ...options?.env }, timeout: options?.timeoutMs });
-    return { code: result.error !== undefined || result.aborted || result.timedOut ? null : result.exitCode, stdout: result.stdout, stderr: result.error ?? result.stderr };
+    return { code: gitAnswerCode(result) ?? null, stdout: result.stdout, stderr: result.error ?? result.stderr };
   };
   const target = { owner: input.owner, repo: input.repo, n: input.number, base: input.base, head: input.head };
   const result = await probeMerge(target, { cache, url }, run);

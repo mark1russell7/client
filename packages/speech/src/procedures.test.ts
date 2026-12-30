@@ -86,6 +86,11 @@ describe("speech.transcribe", () => {
     expect(readdirSync(tempFolder)).toEqual([]);
   });
 
+  it("gives no transcript of an engine that something stopped", async () => {
+    const shell = fakeShell(engine(FULL, { exitCode: 0, aborted: true, signal: "SIGTERM" }));
+    await expect(transcribe(shell, { file: "a.wav" })).rejects.toThrow("whisper-cli failed (an abort stopped it)");
+  });
+
   it("tells that the JSON has no tokens for an engine output with no -ojf data", async () => {
     const shell = fakeShell(engine(JSON.stringify({ transcription: [{ offsets: { from: 0, to: 1 }, text: "hi" }] })));
     await expect(transcribe(shell, { file: "a.wav" })).rejects.toThrow(/-ojf/);

@@ -51,6 +51,7 @@ export async function nodeRun(
     stdout: result.stdout,
     stderr: result.stderr,
   };
+  if (result.signal !== undefined) output.signal = result.signal;
   if (result.truncated) output.truncated = true;
   return output;
 }

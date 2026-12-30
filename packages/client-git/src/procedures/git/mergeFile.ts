@@ -8,7 +8,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GitError, gitTry, type GitContext } from "./run.js";
+import { gitAnswerCode, GitError, gitTry, type GitContext } from "./run.js";
 import type { GitMergeFileInput, GitMergeFileOutput } from "../../types.js";
 
 /** The highest exit code of `git merge-file` that is a count of conflicts. A higher code is a failure of git. */
@@ -37,8 +37,7 @@ export async function gitMergeFile(input: GitMergeFileInput, ctx: GitContext = {
     const args = mergeFileArgs([files.ours, files.base, files.theirs], input.union ?? false);
     const result = await gitTry(args, { cwd: input.cwd, signal: ctx.signal, isAnswer: ({ exitCode }) => isConflict(exitCode) });
     // A start error, an abort and a cut output have an exit code too, so the code alone does not tell a conflict
-    const ended = !result.aborted && !result.truncated && result.error === undefined;
-    const outcome = ended ? mergeFileOutcome(result.exitCode) : "failed";
+    const outcome = mergeFileOutcome(gitAnswerCode(result) ?? null);
     if (outcome === "failed") throw new GitError(["merge-file"], result.exitCode, "", result.error ?? result.stderr);
     return outcome === "merged" ? { conflict: false, text: result.stdout } : { conflict: true, conflicts: result.exitCode, text: result.stdout };
   } finally {
