@@ -1,5 +1,27 @@
 # @procedures/cli-kit
 
+## 0.77.1
+
+### Patch Changes
+
+- 6f47b3a: `@procedures/cli-kit` has the rules that a program with a hand-written parser needs. Each new option keeps the old behavior by default.
+  
+  - `defaultCommand` names the command that starts when the command line names none. In a program with only that command, no word names a command, and `--help` shows the help of the command (`programHelp()`).
+  - `usageExitCode` of `createProcedureCli()` gives a wrong command line an exit code of its own, for example 2.
+  - `meta.aliases` gives more names to a flag, and `meta.separators` reads a list in one flag (`--only=a,b`). The description of a procedure and the manifest of `mark` keep the two keys.
+  - `checkValues` of `parseCommandLine()` gives a problem for a text that is not in the list of its enum.
+  - `path: false` of `commandLineOf()` leaves out the command path, for a program with a default command.
+  - The procedures `cli.parse`, `cli.help` and `cli.argv` have the same options.
+- Updated dependencies [2405872]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes
