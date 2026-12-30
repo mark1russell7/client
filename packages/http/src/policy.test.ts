@@ -24,7 +24,8 @@ function resolver(answers: Record<string, string[]>): (name: string) => Promise<
 }
 
 function policy(options: HostPolicyOptions, answers: Record<string, string[]> = {}) {
-  return createHostPolicy({ ...options, resolve: resolver(answers) });
+  // `lookup-again.test.ts` has the tests of the new lookups after a loopback answer
+  return createHostPolicy({ loopbackWaitMs: 0, ...options, resolve: resolver(answers) });
 }
 
 async function refusal(promise: Promise<unknown>): Promise<InvocationError> {

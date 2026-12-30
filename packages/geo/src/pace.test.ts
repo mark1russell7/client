@@ -172,6 +172,30 @@ describe("the pace and a refusal of the host policy", () => {
     expect(clock.now()).toBe(before);
   });
 
+  it("stops an examination that waits, at the abort of the call", async () => {
+    // The check of createHostFetch() can look a host up again after a wait. The signal of the call ends that wait.
+    const { pace } = testPace();
+    const send = vi.fn(async () => Promise.reject(new Error("no request")));
+    const check = (_url: string, init?: { readonly signal?: AbortSignal | undefined }) =>
+      new Promise<void>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason as Error), { once: true }));
+    const caller = new AbortController();
+    const call = ogc({ fetch: Object.assign(send, { check }), pace, signal: caller.signal });
+    expect((await settledWithoutTime(call)).done).toBe(false);
+    const reason = new Error("the caller went away");
+    caller.abort(reason);
+    expect(await settledWithoutTime(call)).toEqual({ done: true, error: reason });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("gives the examination the time limit of the request", async () => {
+    const { pace } = testPace();
+    const send = vi.fn(async () => Promise.reject(new Error("no request")));
+    const check = vi.fn(async (_url: string, _init?: { readonly timeoutMs?: number | undefined }) => Promise.reject(new Error("refused")));
+    const exchange = { method: "GET", url: "https://maps.example/a", headers: {}, body: null };
+    await expect(geoSend({ fetch: Object.assign(send, { check }), pace }, { source: "maps", what: "a map", exchange, timeoutMs: 5_000 })).rejects.toThrow("refused");
+    expect(check.mock.calls[0]![1]).toMatchObject({ timeoutMs: 5_000 });
+  });
+
   it("refuses a method that the fetch does not send before the pace", async () => {
     const { clock, pace } = testPace();
     const open = openFetch();
@@ -181,6 +205,17 @@ describe("the pace and a refusal of the host policy", () => {
     expect(state).toMatchObject({ done: true, error: { message: expect.stringMatching(/sends only GET requests/) as string } });
     expect(open.urls).toHaveLength(1);
     expect(clock.pending).toBe(0);
+  });
+
+  it("gives the fetch the time limit of the request", async () => {
+    const { pace } = testPace();
+    const limits: (number | undefined)[] = [];
+    const plain: GeoFetch = async (_url, init) => {
+      limits.push(init.timeoutMs);
+      return { ok: true, status: 200, headers: {}, text: async () => "{}", json: async () => ({}) };
+    };
+    await geoSend({ fetch: plain, pace }, { source: "Test server", what: "a page", exchange: { method: "GET", url: itemsUrl, headers: {}, body: null }, timeoutMs: 1_000 });
+    expect(limits).toEqual([1_000]);
   });
 
   it("keeps the pace of a fetch with no check", async () => {

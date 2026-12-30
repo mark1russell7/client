@@ -12,11 +12,17 @@
  * addresses that the check allowed, so a second answer of the DNS cannot change the address
  * (DNS rebinding). A redirect goes through the same check. A refusal is `FORBIDDEN` with the
  * reason `host-not-allowed`.
+ *
+ * On some machines, a public name resolves to a loopback address for a time. After an answer with
+ * only such addresses, the check looks the name up again for at most 30 seconds (`lookup-again.ts`).
+ * It does not connect to a loopback address, and a last answer with only such addresses is a refusal.
  */
 
 import { lookup } from "node:dns/promises";
+import type { Clock } from "@mark1russell7/algebra/clock";
 import { InvocationError, type ProcedurePath } from "@procedures/client";
-import { formatAddress, parseAddress, parseRange, rangeHas, specialClass, type AddressBytes, type AddressRange } from "./address.js";
+import { formatAddress, isLocalName, parseAddress, parseRange, rangeHas, specialClass, type AddressBytes, type AddressRange } from "./address.js";
+import type { LookupAnswer } from "./lookup-again.js";
 
 /** The reason of the `FORBIDDEN` error for a host that the policy does not allow. */
 export const HOST_NOT_ALLOWED = "host-not-allowed";
@@ -45,7 +51,19 @@ export interface HostPolicyOptions {
   readonly publicHosts?: boolean | undefined;
   /** The resolver of host names. The default is `dns.lookup` with all the addresses. */
   readonly resolve?: HostResolver | undefined;
+  /**
+   * The longest time of the new lookups of a public name that has only loopback addresses, in
+   * milliseconds. The default and the maximum is 30,000. With 0, the check looks up one time.
+   */
+  readonly loopbackWaitMs?: number | undefined;
+  /** The clock of the waits between these lookups. The default is the real clock. A test gives a fake clock. */
+  readonly clock?: Clock | undefined;
+  /** The random part of each wait: a number from 0 up to 1. The default is `Math.random`. */
+  readonly random?: (() => number) | undefined;
 }
+
+/** The default and the largest value of `loopbackWaitMs`. */
+export const MAX_LOOPBACK_WAIT_MS = 30_000;
 
 /** One entry of `allow`. */
 type AllowEntry =
@@ -58,6 +76,10 @@ export interface HostPolicy {
   readonly entries: readonly AllowEntry[];
   readonly publicHosts: boolean;
   readonly resolve: HostResolver;
+  /** The longest time of the new lookups after a loopback answer, in milliseconds. The default is `MAX_LOOPBACK_WAIT_MS`. */
+  readonly loopbackWaitMs?: number | undefined;
+  readonly clock?: Clock | undefined;
+  readonly random?: (() => number) | undefined;
 }
 
 /** The resolver of the operating system: each address of the name, in the order of the system. */
@@ -92,12 +114,19 @@ function parseEntry(text: string): AllowEntry {
   throw new Error(`The allow entry "${text}" is not a host name, a wildcard, an IP address or a CIDR range`);
 }
 
-/** This function makes a host policy from the options. A bad entry of `allow` throws. */
+/** This function makes a host policy from the options. A bad entry of `allow` or a bad `loopbackWaitMs` throws. */
 export function createHostPolicy(options: HostPolicyOptions = {}): HostPolicy {
+  const { loopbackWaitMs = MAX_LOOPBACK_WAIT_MS, clock, random } = options;
+  if (!(loopbackWaitMs >= 0 && loopbackWaitMs <= MAX_LOOPBACK_WAIT_MS)) {
+    throw new RangeError(`loopbackWaitMs is ${loopbackWaitMs}, and it must be from 0 to ${MAX_LOOPBACK_WAIT_MS}`);
+  }
   return {
     entries: (options.allow ?? []).map(parseEntry),
     publicHosts: options.publicHosts ?? true,
     resolve: options.resolve ?? systemResolver,
+    loopbackWaitMs,
+    clock,
+    random,
   };
 }
 
@@ -150,13 +179,59 @@ export function portOf(url: URL): number {
   return url.protocol === "https:" ? 443 : 80;
 }
 
+/** The limits of one host check. */
+export interface HostCheckOptions {
+  /** This signal stops the new lookups after a loopback answer. The check then throws the reason of the signal. */
+  readonly signal?: AbortSignal | undefined;
+  /** The time that the call has left, in milliseconds. The new lookups end before it, so the caller gets the refusal and not a time-out. */
+  readonly remainingMs?: number | undefined;
+}
+
+/** One answer of the resolver after the examination of its addresses. */
+interface HostAnswer extends LookupAnswer {
+  readonly allowed: readonly ResolvedAddress[];
+  readonly refusals: readonly string[];
+}
+
+/** This function tells if a name is a name of the public DNS: it has a dot, and it is not a name of the local network. */
+function isPublicName(hostname: string): boolean {
+  return hostname.replace(/\.$/, "").includes(".") && !isLocalName(hostname);
+}
+
+/** This function examines each address of an answer. A name that `allow` names keeps each address. */
+function examineAnswer(policy: HostPolicy, hostname: string, port: number, resolved: readonly ResolvedAddress[]): HostAnswer {
+  const addresses = resolved.map((entry) => entry.address);
+  if (nameAllowed(policy, hostname, port)) return { addresses, allowed: resolved, refusals: [], usable: true, loopback: false };
+  const allowed: ResolvedAddress[] = [];
+  const refusals: string[] = [];
+  let loopback = true;
+  for (const entry of resolved) {
+    const bytes = parseAddress(entry.address);
+    const refusal = bytes ? addressRefusal(policy, bytes, port) : `${entry.address} is not an IP address`;
+    if (refusal === undefined) allowed.push(entry);
+    else refusals.push(refusal);
+    // The class of an IPv6 address that holds an IPv4 address is "loopback (in IPv6)"
+    if (refusal === undefined || !bytes || !specialClass(bytes)?.startsWith("loopback")) loopback = false;
+  }
+  return { addresses, allowed, refusals, usable: allowed.length > 0, loopback };
+}
+
+/** The words of an error for the source of the addresses and the count of the lookups. */
+function lookupWords(policy: HostPolicy, lookups: number, elapsedMs: number): string {
+  const resolver = policy.resolve === systemResolver ? "the resolver of the operating system" : "the resolver of the host policy";
+  return lookups === 1 ? `${resolver}, 1 lookup` : `${resolver}, ${lookups} lookups in ${Math.round(elapsedMs / 1000)} s`;
+}
+
 /**
  * This function examines the host of a URL. It gives the addresses that the connection can use,
  * or it throws `FORBIDDEN` with the reason `host-not-allowed`. A name that `allow` names keeps
  * each address. For another name, each address must be public or in a range of `allow`. The
  * connection uses only the addresses that pass, and the check fails when none passes.
+ *
+ * When a public name has only loopback addresses, the check looks it up again after a wait, for at
+ * most `loopbackWaitMs` of the policy. A name of the local network and an IP address get no new lookup.
  */
-export async function checkHost(policy: HostPolicy, url: URL, procedure: ProcedurePath, what = "the URL"): Promise<AllowedTarget> {
+export async function checkHost(policy: HostPolicy, url: URL, procedure: ProcedurePath, what = "the URL", options: HostCheckOptions = {}): Promise<AllowedTarget> {
   const hostname = url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname;
   const port = portOf(url);
   const literal = parseAddress(hostname);
@@ -168,25 +243,28 @@ export async function checkHost(policy: HostPolicy, url: URL, procedure: Procedu
   if (!policy.publicHosts && !nameAllowed(policy, hostname, port) && !policy.entries.some((entry) => entry.kind === "range")) {
     throw hostNotAllowed(procedure, `the host ${hostname}:${port} of ${what} is not in the allowed hosts`);
   }
-  let resolved: readonly ResolvedAddress[];
-  try {
-    resolved = await policy.resolve(hostname);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException | undefined)?.code;
-    throw new Error(`${procedure.join(".")}: the host ${hostname} of ${what} has no address${code ? ` (${code})` : ""}`, { cause: error });
+  const lookUp = async (): Promise<HostAnswer> => {
+    let resolved: readonly ResolvedAddress[];
+    try {
+      resolved = await policy.resolve(hostname);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      throw new Error(`${procedure.join(".")}: the host ${hostname} of ${what} has no address${code ? ` (${code})` : ""}`, { cause: error });
+    }
+    if (resolved.length === 0) throw new Error(`${procedure.join(".")}: the host ${hostname} of ${what} has no address`);
+    return examineAnswer(policy, hostname, port, resolved);
+  };
+  let answer = await lookUp();
+  let lookups = 1;
+  let elapsedMs = 0;
+  const { loopbackWaitMs: limitMs = MAX_LOOPBACK_WAIT_MS, clock, random } = policy;
+  if (answer.loopback && limitMs > 0 && policy.publicHosts && isPublicName(hostname)) {
+    // Only this path needs the retry and its telemetry
+    const { lookUpAgain } = await import("./lookup-again.js");
+    ({ answer, lookups, elapsedMs } = await lookUpAgain({ hostname, first: answer, lookUp, limitMs, clock, random, ...options }));
   }
-  if (resolved.length === 0) throw new Error(`${procedure.join(".")}: the host ${hostname} of ${what} has no address`);
-  if (nameAllowed(policy, hostname, port)) return { hostname, port, addresses: resolved };
-  const allowed: ResolvedAddress[] = [];
-  const refusals: string[] = [];
-  for (const entry of resolved) {
-    const bytes = parseAddress(entry.address);
-    const refusal = bytes ? addressRefusal(policy, bytes, port) : `${entry.address} is not an IP address`;
-    if (refusal === undefined) allowed.push(entry);
-    else refusals.push(refusal);
+  if (!answer.usable) {
+    throw hostNotAllowed(procedure, `the host ${hostname} of ${what} is not allowed: ${answer.refusals.join(", ")} (${lookupWords(policy, lookups, elapsedMs)})`);
   }
-  if (allowed.length === 0) {
-    throw hostNotAllowed(procedure, `the host ${hostname} of ${what} is not allowed: ${refusals.join(", ")}`);
-  }
-  return { hostname, port, addresses: allowed };
+  return { hostname, port, addresses: answer.allowed };
 }

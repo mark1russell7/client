@@ -17,6 +17,7 @@ type FrameOrigins: .#FrameOrigins
 type FrameRefusal: .#FrameRefusal
 HOST_NOT_ALLOWED: .#HOST_NOT_ALLOWED
 type HeaderSource: .#HeaderSource
+type HostCheckOptions: .#HostCheckOptions
 type HostFetch: .#HostFetch
 type HostFetchCheck: .#HostFetchCheck
 type HostFetchInit: .#HostFetchInit
@@ -41,6 +42,7 @@ HttpSseOutput: .#HttpSseOutput
 HttpStreamInput: .#HttpStreamInput
 HttpTarget: .#HttpTarget
 JsonValue: .#JsonValue
+MAX_LOOPBACK_WAIT_MS: .#MAX_LOOPBACK_WAIT_MS
 MAX_PROXY_REFUSALS: .#MAX_PROXY_REFUSALS
 type NdjsonLine: .#NdjsonLine
 PROXY_HOST: .#PROXY_HOST
@@ -137,13 +139,19 @@ export declare const HOST_NOT_ALLOWED = "host-not-allowed";
 ### .#HeaderSource
 export type HeaderSource = Headers | Readonly<Record<string, string | readonly string[] | undefined>>;
 
+### .#HostCheckOptions
+export interface HostCheckOptions {
+    readonly signal?: AbortSignal | undefined;
+    readonly remainingMs?: number | undefined;
+}
+
 ### .#HostFetch
 export type HostFetch = ((url: string, init?: HostFetchInit) => Promise<HostFetchResponse>) & {
     readonly check?: HostFetchCheck | undefined;
 };
 
 ### .#HostFetchCheck
-export type HostFetchCheck = (url: string, init?: Pick<HostFetchInit, "method">) => Promise<void>;
+export type HostFetchCheck = (url: string, init?: Pick<HostFetchInit, "method" | "signal" | "timeoutMs">) => Promise<void>;
 
 ### .#HostFetchInit
 export interface HostFetchInit {
@@ -151,6 +159,7 @@ export interface HostFetchInit {
     readonly headers?: Readonly<Record<string, string>> | undefined;
     readonly body?: string | undefined;
     readonly signal?: AbortSignal | undefined;
+    readonly timeoutMs?: number | undefined;
 }
 
 ### .#HostFetchOptions
@@ -173,6 +182,9 @@ export interface HostPolicy {
     readonly entries: readonly AllowEntry[];
     readonly publicHosts: boolean;
     readonly resolve: HostResolver;
+    readonly loopbackWaitMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+    readonly random?: (() => number) | undefined;
 }
 
 ### .#HostPolicyOptions
@@ -180,6 +192,9 @@ export interface HostPolicyOptions {
     readonly allow?: readonly string[] | undefined;
     readonly publicHosts?: boolean | undefined;
     readonly resolve?: HostResolver | undefined;
+    readonly loopbackWaitMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+    readonly random?: (() => number) | undefined;
 }
 
 ### .#HostResolver
@@ -309,6 +324,9 @@ export type JsonValue = string | number | boolean | null | JsonValue[] | {
     [key: string]: JsonValue;
 };
 
+### .#MAX_LOOPBACK_WAIT_MS
+export declare const MAX_LOOPBACK_WAIT_MS = 30000;
+
 ### .#MAX_PROXY_REFUSALS
 export declare const MAX_PROXY_REFUSALS = 1000;
 
@@ -359,7 +377,7 @@ export interface ServerSentEvent {
 }
 
 ### .#checkHost
-export declare function checkHost(policy: HostPolicy, url: URL, procedure: ProcedurePath, what?: string): Promise<AllowedTarget>;
+export declare function checkHost(policy: HostPolicy, url: URL, procedure: ProcedurePath, what?: string, options?: HostCheckOptions): Promise<AllowedTarget>;
 
 ### .#createHostFetch
 export declare function createHostFetch(options?: HostFetchOptions): HostFetch & {

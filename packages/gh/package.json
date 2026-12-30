@@ -213,7 +213,7 @@
     "./dist/register.js"
   ],
   "devDependencies": {
-    "@mark1russell7/conventions": "^0.69.1",
+    "@mark1russell7/conventions": "^0.74.20",
     "@mark1russell7/cue": "^2.1.1",
     "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/rigor-testkit": "^0.3.0",
@@ -237,7 +237,7 @@
     "@mark1russell7/algebra": "^0.9.23",
     "@mark1russell7/optional": "^1.10.1",
     "@mark1russell7/text": "^0.0.49",
-    "@mark1russell7/service": "^0.15.1",
+    "@mark1russell7/service": "^0.15.8",
     "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:^",
     "@procedures/fs": "workspace:^",

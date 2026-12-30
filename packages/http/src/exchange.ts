@@ -276,7 +276,10 @@ export async function exchange(request: PreparedRequest, policy: HostPolicy, sco
   const redirects: string[] = [];
   for (;;) {
     // The look-up of the DNS has no signal: the stop of the scope ends the wait
-    const target = await untilStopped(checkHost(policy, url, path, redirects.length === 0 ? "the URL" : `the redirect to ${url.href}`), scope);
+    const target = await untilStopped(
+      checkHost(policy, url, path, redirects.length === 0 ? "the URL" : `the redirect to ${url.href}`, { signal: scope.signal, remainingMs: scope.remainingMs }),
+      scope,
+    );
     if (scope.reason !== undefined) throw scope.error();
     let response: IncomingMessage;
     try {

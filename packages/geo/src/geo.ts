@@ -37,7 +37,7 @@ export const OSRM_URL = "https://router.project-osrm.org";
  */
 export type FetchJson = (
   url: string,
-  init: { headers: Record<string, string>; signal: AbortSignal }
+  init: { headers: Record<string, string>; signal: AbortSignal; timeoutMs?: number }
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 /** This function gets a JSON document, with a time limit and the signal of the call. */
@@ -55,7 +55,7 @@ export async function getJson(
   const fetchJson: FetchJson = options.fetch ?? fetch;
   let response: Awaited<ReturnType<FetchJson>>;
   try {
-    response = await fetchJson(url, { signal: AbortSignal.any(signals), headers: { accept: "application/json", ...options.headers } });
+    response = await fetchJson(url, { signal: AbortSignal.any(signals), timeoutMs: options.timeoutMs, headers: { accept: "application/json", ...options.headers } });
   } catch (error) {
     // A refusal (the host policy of a `fetch` of `createHostFetch()`) keeps its code and its reason
     if (error instanceof InvocationError && error.code === "FORBIDDEN") throw error;
