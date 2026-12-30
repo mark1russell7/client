@@ -2,7 +2,8 @@
  * The most steps of one call, for each function that has a limit of work. This file imports nothing,
  * so the module of the procedures reads the numbers and does not load the `yaml` package.
  *
- * Each number holds the time of a call under one second. `growth.test.ts` examines it in CI.
+ * Each number holds the time of a call under one second. `limits.test.ts` and `schema.test.ts` examine
+ * the time at these numbers in CI, and `growth.test.ts` examines the growth of the time.
  */
 
 /** The most steps of one schema check by default. A step is one schema on one part of the value. */

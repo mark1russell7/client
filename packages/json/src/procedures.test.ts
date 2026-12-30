@@ -85,9 +85,7 @@ describe("the limits of work", () => {
   it("counts the text of the matches, because a match can hold the other matches", async () => {
     let value: unknown = "x".repeat(100_000);
     for (let level = 0; level < 999; level++) value = [value];
-    const start = Date.now();
     expect(await failure(call("json.query", { value, path: "..*" }))).toMatchObject({ code: "LIMIT", message: expect.stringContaining("the text of the matches") });
-    expect(Date.now() - start).toBeLessThan(1000);
     // The names of the keys count too
     const keys = { ["k".repeat(1600)]: { ["k".repeat(1600)]: 1 } };
     expect((await call<JsonQueryOutput>("json.query", { value: keys, path: "$", maxSteps: 203 })).found).toBe(true);

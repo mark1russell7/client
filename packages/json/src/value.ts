@@ -43,15 +43,32 @@ export const DEFAULT_MAX_DEPTH = 1000;
 export class JsonError extends Error {
   readonly code: JsonErrorCode;
 
+  /**
+   * Each problem of a schema that is not valid, for a program in the same process. A text can have
+   * names of the schema, so the message does not have it: a message goes into the telemetry.
+   */
+  readonly problems?: readonly JsonProblem[];
+
   override readonly name = "JsonError";
 
   constructor(
     code: JsonErrorCode,
     message: string,
+    problems?: readonly JsonProblem[],
   ) {
     super(message);
     this.code = code;
+    if (problems !== undefined) this.problems = problems;
   }
+}
+
+/** One problem of a schema that is not valid. */
+export interface JsonProblem {
+  /** The address of the schema document: a key of `schemas`, or an empty text for the schema of the call. */
+  readonly document: string;
+  /** The JSON Pointer of the problem in the document. */
+  readonly pointer: string;
+  readonly problem: string;
 }
 
 /** The limit of a call: the given count, or the default. A count that is not a whole number of 1 or more, or `Infinity`, throws a `RangeError`. */

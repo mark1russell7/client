@@ -11,24 +11,9 @@ import { applyPatch, type PatchOperation } from "./patch.js";
 import { queryPath } from "./path.js";
 import { cloneJson, jsonEqual, type JsonValue } from "./value.js";
 import { parseYaml, stringifyYaml } from "./yaml.js";
-
-/** The longest time of one call, in milliseconds. */
-const ONE_SECOND = 1000;
+import { inOneSecond } from "../test/clock.js";
 
 const LIMIT: unknown = expect.objectContaining({ name: "JsonError", code: "LIMIT" });
-
-/** This function examines that a call ends in less than one second, and gives its result or its error. */
-function inOneSecond<T>(call: () => T): { result?: T; error?: unknown } {
-  const start = Date.now();
-  let outcome: { result?: T; error?: unknown };
-  try {
-    outcome = { result: call() };
-  } catch (error) {
-    outcome = { error };
-  }
-  expect(Date.now() - start).toBeLessThan(ONE_SECOND);
-  return outcome;
-}
 
 /** An array in an array, with a count of levels. */
 function nested(levels: number): JsonValue {

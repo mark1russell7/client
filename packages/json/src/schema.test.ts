@@ -7,24 +7,19 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_CHECK_STEPS } from "./limits.js";
 import { validateJson, type ValidationOptions } from "./schema.js";
 import type { JsonValue } from "./value.js";
+import { inOneSecond } from "../test/clock.js";
 
 const COMPLETE = { valid: true, errors: [], unchecked: [] };
 
 /** This function gives the error of a call as its code and its message. */
-function refusal(call: () => unknown): { code: unknown; message: string } {
+function refusal(call: () => unknown): { code: unknown; message: string; problems: unknown } {
   try {
     call();
   } catch (error) {
-    return { code: (error as { code?: unknown }).code, message: (error as Error).message };
+    const { code, message, problems } = error as Error & { code?: unknown; problems?: unknown };
+    return { code, message, problems };
   }
   throw new Error("the call did not throw");
-}
-
-/** This function gives the milliseconds of a call and its result. */
-function timed<T>(call: () => T): { ms: number; result: T } {
-  const start = Date.now();
-  const result = call();
-  return { ms: Date.now() - start, result };
 }
 
 /** The schema of a binary expression: a union of a number and of one record for each operator. */
@@ -37,10 +32,11 @@ function expressionSchema(operators: number): JsonValue {
   return { $ref: "#/$defs/node", $defs: { node: { anyOf: [{ type: "number" }, ...Array.from({ length: operators }, (_, at) => branch(at))] } } };
 }
 
-/** An expression whose left side has the given depth. The operator is the last one of the union. */
-function expression(depth: number, operators: number): JsonValue {
+/** An expression whose left side has the given depth. The operator is the last one of the union, and it is the first or the last key of each record. */
+function expression(depth: number, operators: number, key: "first" | "last" = "first"): JsonValue {
+  const op = `op${operators - 1}`;
   let node: JsonValue = 1;
-  for (let level = 0; level < depth; level++) node = { op: `op${operators - 1}`, left: node, right: 1 };
+  for (let level = 0; level < depth; level++) node = key === "first" ? { op, left: node, right: 1 } : { left: node, right: 1, op };
   return node;
 }
 
@@ -136,6 +132,16 @@ describe("a schema that the check cannot read throws INVALID_SCHEMA", () => {
     expect(message).toContain(place);
   });
 
+  it("has no name of the schema in the message, and each problem in the field problems", () => {
+    const schemas = { "https://example.com/zq-private": { properties: { "zq-private": { type: "zq-private" } } } };
+    const { message, problems } = refusal(() => validateJson(1, { $defs: { "zq-private": { $ref: "#/zq-private" } } }, { schemas }));
+    expect(message).toContain('"/$defs/*/$ref": a reference needs a target');
+    expect(message).toContain('"/properties/*/type" of document 0 of schemas: the value of the keyword is not correct');
+    expect(message).not.toContain("zq-private");
+    expect(problems).toContainEqual({ document: "", pointer: "/$defs/zq-private/$ref", problem: expect.stringContaining("#/zq-private") });
+    expect(problems).toContainEqual({ document: "https://example.com/zq-private", pointer: "/properties/zq-private/type", problem: expect.any(String) });
+  });
+
   it("names the first five problems and counts the others", () => {
     const { message } = refusal(() => validateJson(1, { allOf: Array.from({ length: 8 }, () => ({ type: "nope" })) }));
     expect(message.match(/\/allOf\//g)).toHaveLength(5);
@@ -188,22 +194,31 @@ describe("unchecked lists the words that are not keywords", () => {
 describe("the limits", () => {
   it("a recursive union with a small value ends in less than one second", () => {
     for (const depth of [4, 7, 8, 12, 60]) {
-      const value = expression(depth, 6);
-      const { ms, result } = timed(() => validateJson(value, expressionSchema(6)));
-      expect(ms, `depth ${depth}`).toBeLessThan(1000);
-      // A verdict is complete, or it names its limit
-      if (result.unchecked.length === 0) expect(result).toEqual(COMPLETE);
-      else expect(result).toMatchObject({ valid: false, unchecked: [expect.stringMatching(/^max(?:Steps|Depth)$/)] });
+      const valid = expression(depth, 6);
+      expect(inOneSecond(() => validateJson(valid, expressionSchema(6)), `depth ${depth}`).result, `depth ${depth}`).toEqual(COMPLETE);
+      const bad = expression(depth, 7);
+      const { result } = inOneSecond(() => validateJson(bad, expressionSchema(6)), `depth ${depth}, a bad value`);
+      expect(result, `depth ${depth}, a bad value`).toMatchObject({ valid: false, unchecked: [] });
     }
-    expect(validateJson(expression(4, 6), expressionSchema(6))).toEqual(COMPLETE);
+  });
+
+  it("a value that names its kind last can stop at the limit, in less than one second, and the verdict says so", () => {
+    const { result } = inOneSecond(() => validateJson(expression(60, 6, "last"), expressionSchema(6)));
+    expect(result).toMatchObject({ valid: false, unchecked: ["maxSteps"], stoppedAt: "maxSteps" });
+  });
+
+  it("gives the first error when the search for each error stops at a limit", () => {
+    const value = { a: 1, list: Array<JsonValue>(200).fill(1) };
+    const schema = { properties: { a: { type: "string" }, list: { items: { type: "string" } } } };
+    expect(validateJson(value, schema).errors).toHaveLength(201);
+    expect(validateJson(value, schema, { maxSteps: 50 })).toEqual({ valid: false, errors: [{ pointer: "/a", message: "expected string, got number" }], unchecked: [] });
   });
 
   it("refuses a pattern whose time grows faster than the text, before it reads the value", () => {
     const value = `${"a".repeat(31)}!`;
-    const { ms, result } = timed(() => refusal(() => validateJson(value, { type: "string", pattern: "^(a+)+$" })));
-    expect(result.code).toBe("INVALID_SCHEMA");
-    expect(result.message).toContain("linear time");
-    expect(ms).toBeLessThan(1000);
+    const { result } = inOneSecond(() => refusal(() => validateJson(value, { type: "string", pattern: "^(a+)+$" })));
+    expect(result?.code).toBe("INVALID_SCHEMA");
+    expect(result?.message).toContain("linear time");
   });
 
   it("accepts each pattern of a trusted schema with the option any", () => {
@@ -238,7 +253,9 @@ describe("the limits", () => {
     const refs = Array.from({ length: 300 }, (_, at) => ({ $ref: `https://example.com/${at}#/$defs/t${at}` }));
     const schema = { anyOf: refs, $defs: records };
     expect(validateJson(1, schema)).toEqual(COMPLETE);
-    expect(validateJson(1, schema, { maxSteps: 60_000 }).unchecked).toEqual(["maxSteps"]);
+    const stopped = validateJson(1, schema, { maxSteps: 60_000 });
+    expect(stopped).toMatchObject({ valid: false, unchecked: ["maxSteps"], stoppedAt: "maxSteps" });
+    expect(stopped.errors).toEqual([{ pointer: "", message: expect.stringContaining("the search for words") }]);
   });
 
   it.each<[ValidationOptions]>([[{ maxSteps: 0 }], [{ maxDepth: 1.5 }], [{ maxErrors: Number.NaN }]])("refuses the limit %o", (options) => {

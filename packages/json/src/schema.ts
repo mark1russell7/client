@@ -2,10 +2,13 @@
  * The check of a JSON value against a JSON Schema (`json.validate`).
  *
  * The check is the one of `@mark1russell7/optional/schema`: all of draft 2020-12, with `format` as
- * an annotation. This module adds no rule of its own to the verdict. It adds the four parts below.
+ * an annotation. This module adds no rule of its own to the verdict. It adds the five parts below.
  *
  * - The limits. Each check has a most number of steps, of levels and of errors. A check that stops
  *   before it has a verdict gives `valid: false`, `stoppedAt`, and the limit in `unchecked`.
+ * - The two passes. The first pass stops at the first error, so it reads no other part of a branch of
+ *   a union that has an error. It gives the verdict. Only a value that is not valid gets the second
+ *   pass, which collects each error.
  * - The patterns. By default a pattern of the schema must have a linear time, so a short pattern
  *   cannot hold the process. The option `patterns: "any"` is for a schema that the program trusts.
  * - The bad schema. A schema with a `$ref` with no target, a bad pattern or another dialect throws
@@ -67,6 +70,17 @@ const PROBLEMS_IN_MESSAGE = 5;
 
 /** The longest pointer that one message has. */
 const POINTER_IN_MESSAGE = 200;
+
+/** The rule that a problem of a keyword breaks, for a message. The text of the problem itself can have names of the schema. */
+const RULES: Readonly<Record<string, string>> = {
+  "": "a schema is an object or a boolean",
+  $ref: "a reference needs a target, and it cannot refer to itself with no step into the value",
+  $dynamicRef: "a reference needs a target",
+  $schema: "the check reads draft 2020-12 only",
+  $id: "an address is a URI, and only one schema has it",
+  pattern: "a pattern is a regular expression with a linear time",
+  patternProperties: "a pattern is a regular expression with a linear time",
+};
 
 /** True for a limit that ends a check before it has a verdict. After `maxErrors` the value is not valid in each case. */
 const isStop = (keyword: string): keyword is "maxSteps" | "maxDepth" => keyword === "maxSteps" || keyword === "maxDepth";
@@ -141,15 +155,29 @@ function unknownWords(documents: readonly unknown[], maxSteps: number): UnknownW
   return { words: [...found].sort(), complete: steps <= maxSteps };
 }
 
+/** The pointer of a problem for a message: the keywords and the indexes. A name of the caller is `*`. */
+function placeOf(pointer: string): string {
+  const place = pointer
+    .slice(0, POINTER_IN_MESSAGE)
+    .split("/")
+    .map((token) => (token === "" || KNOWN.has(token) || /^\d+$/.test(token) ? token : "*"));
+  return place.join("/");
+}
+
 /** The error of a schema that the check cannot use: a limit of the read of the schema, or a bad schema. */
-function badSchema(problems: readonly SchemaProblem[]): JsonError {
+function badSchema(problems: readonly SchemaProblem[], addresses: readonly string[]): JsonError {
   const text = problems
     .slice(0, PROBLEMS_IN_MESSAGE)
-    .map(({ document, pointer, problem }) => `"${document}${pointer.slice(0, POINTER_IN_MESSAGE)}": ${problem}`)
+    .map(({ document, pointer, keyword, problem }) => {
+      const at = addresses.indexOf(document);
+      const rule = isStop(keyword) ? problem : (RULES[keyword] ?? "the value of the keyword is not correct");
+      return `"${placeOf(pointer)}"${at < 0 ? "" : ` of document ${at} of schemas`}: ${rule}`;
+    })
     .join("; ");
   const more = problems.length > PROBLEMS_IN_MESSAGE ? `; and ${problems.length - PROBLEMS_IN_MESSAGE} more` : "";
   const code = problems.some((problem) => isStop(problem.keyword)) ? "LIMIT" : "INVALID_SCHEMA";
-  return new JsonError(code, `json.validate: the schema is not valid at ${text}${more}`);
+  const all = problems.map(({ document, pointer, problem }) => ({ document, pointer, problem }));
+  return new JsonError(code, `json.validate: the schema is not valid at ${text}${more}`, all);
 }
 
 /** The issue of one error of the check. */
@@ -167,18 +195,34 @@ function issueOf({ pointer, keyword, expected, found }: SchemaError): Validation
 export function validateJson(value: JsonValue, schema: unknown, options: ValidationOptions = {}): ValidationResult {
   const schemas = options.schemas ?? {};
   const maxSteps = limitOf(options.maxSteps, DEFAULT_CHECK_STEPS, "json.validate: maxSteps");
-  const result = checkSchema(schema, value, {
+  const limits = {
     values: "json",
     schemas,
     patterns: options.patterns ?? "linear",
     maxSteps,
     maxDepth: limitOf(options.maxDepth, DEFAULT_MAX_DEPTH, "json.validate: maxDepth"),
     maxErrors: limitOf(options.maxErrors, DEFAULT_MAX_ERRORS, "json.validate: maxErrors"),
-  });
-  if (result.tag === "err" && result.error.tag === "schema") throw badSchema(result.error.problems);
-  const refused = result.tag === "err" ? (result.error as { readonly errors: readonly SchemaError[] }).errors : [];
-  const stoppedAt = refused.map((error) => error.keyword).find(isStop);
+  } as const;
+  /** The errors of one pass. An empty list is a valid value. */
+  const pass = (errors: "all" | "first"): readonly SchemaError[] => {
+    const result = checkSchema(schema, value, { ...limits, errors });
+    if (result.tag === "ok") return [];
+    if (result.error.tag === "schema") throw badSchema(result.error.problems, Object.keys(schemas));
+    return result.error.errors;
+  };
+  const stopOf = (errors: readonly SchemaError[]) => errors.map((error) => error.keyword).find(isStop);
   const { words, complete } = unknownWords([schema, ...Object.values(schemas)], maxSteps);
-  const limits = new Set([...(stoppedAt === undefined ? [] : [stoppedAt]), ...(complete ? [] : ["maxSteps"])]);
-  return { valid: refused.length === 0, errors: refused.map(issueOf), unchecked: [...words, ...limits], ...(stoppedAt === undefined ? {} : { stoppedAt }) };
+  let refused = pass("first");
+  let stoppedAt = stopOf(refused);
+  if (refused.length > 0 && stoppedAt === undefined) {
+    // The value is not valid. When the second pass stops at a limit, the first error stays the reason
+    const all = pass("all");
+    if (stopOf(all) === undefined) refused = all;
+  }
+  const errors = refused.map(issueOf);
+  if (!complete && stoppedAt === undefined) {
+    stoppedAt = "maxSteps";
+    errors.push({ pointer: "", message: "the search for words that are not keywords stopped at its limit maxSteps, so the verdict is not complete" });
+  }
+  return { valid: errors.length === 0, errors, unchecked: [...words, ...(stoppedAt === undefined ? [] : [stoppedAt])], ...(stoppedAt === undefined ? {} : { stoppedAt }) };
 }

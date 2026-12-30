@@ -26,6 +26,7 @@ JsonMergeInput: .#JsonMergeInput
 JsonMergeOutput: .#JsonMergeOutput
 JsonPatchInput: .#JsonPatchInput
 JsonPatchOutput: .#JsonPatchOutput
+type JsonProblem: .#JsonProblem
 JsonQueryInput: .#JsonQueryInput
 JsonQueryOutput: .#JsonQueryOutput
 JsonValidateInput: .#JsonValidateInput
@@ -194,8 +195,9 @@ export interface JsonDiffOutput {
 ### .#JsonError
 export declare class JsonError extends Error {
     readonly code: JsonErrorCode;
+    readonly problems?: readonly JsonProblem[];
     readonly name = "JsonError";
-    constructor(code: JsonErrorCode, message: string);
+    constructor(code: JsonErrorCode, message: string, problems?: readonly JsonProblem[]);
 }
 
 ### .#JsonErrorCode
@@ -231,6 +233,13 @@ export interface JsonPatchInput {
 ### .#JsonPatchOutput
 export interface JsonPatchOutput {
     value?: unknown;
+}
+
+### .#JsonProblem
+export interface JsonProblem {
+    readonly document: string;
+    readonly pointer: string;
+    readonly problem: string;
 }
 
 ### .#JsonQueryInput

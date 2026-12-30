@@ -96,11 +96,14 @@ validateJson({ name: "a" }, { type: "object", required: ["name", "email"] });
 - `unchecked` lists each word of the schema that is not a keyword of the draft. Examples are a typing error (`minLenght`), `nullable` and the words of a vendor. The check ignores these words.
 - `format` and the other annotations refuse no value, as the standard tells. They are not in `unchecked`.
 - A schema that is not valid gives the error `INVALID_SCHEMA`. Examples are a `$ref` with no target, a pattern that is not a regular expression and a `$schema` of another draft.
+- The message of this error has the pointer of each problem, with `*` for each name of the schema. The field `problems` of the error has the full texts, for a program in the same process.
 - `schemas` gives more documents, each at its address. A `$ref` can refer to them. The check fetches nothing.
 - A length counts code points, so one emoji has the length 1. A pattern has the flag `u`.
 - The check refuses a pattern whose time can grow faster than the text. An example is a repeat in a repeat, or a pattern that starts with no `^` and has a repeat. The function has the option `patterns: "any"` for a schema that the program trusts.
 
 The check has limits: `maxSteps`, `maxDepth` and `maxErrors`. A check that stops before it has a verdict gives `valid: false`. The field `stoppedAt` names the limit, and the limit is in `unchecked` too.
+
+The check reads the keys in the order of the value. A union of records is fast when the first key of each record names its kind. When the kind is the last key, a value with many levels can stop at `maxSteps`.
 
 ## YAML
 
@@ -133,7 +136,7 @@ A small input can ask for much work. Thus each of these calls has a limit of ste
 - A value can have 1000 levels of arrays and objects. YAML can have 500 levels, because the `yaml` package calls itself for each level. More levels throw `LIMIT`.
 - The limits count work, and not the size of the input. A server limits the size of its requests itself.
 
-A growth test in CI measures the patch, the path query and the YAML parse at four sizes. It fails when the time grows much faster than the size.
+A growth test in CI measures the patch, the path query, the schema check and the YAML parse at four sizes. It fails when the time grows much faster than the size.
 
 ## CSV
 
