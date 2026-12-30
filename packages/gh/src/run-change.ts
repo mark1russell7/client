@@ -20,7 +20,8 @@ import { errorMessage } from "@mark1russell7/text";
 import { readFileSync } from "node:fs";
 import { isRecord } from "@mark1russell7/optional/read";
 import { logs, metrics, SeverityNumber, trace, type Counter, type MeterProvider } from "@opentelemetry/api";
-import { createHostPolicy, DEFAULT_SETTINGS, httpRequest } from "@procedures/http";
+import { Client, createRegistry, LocalTransport } from "@procedures/client";
+import { createHttpModule, type HostPolicyOptions, type HttpRequestInput, type HttpRequestOutput } from "@procedures/http";
 import { execProgramSync } from "@procedures/shell/command";
 
 /** The scope of the records and the counts of this entry. */
@@ -168,18 +169,26 @@ function tokenOf(env: StepEnv): string {
   return env["GH_TOKEN"] || env["GITHUB_TOKEN"] || "";
 }
 
+/** The procedure that sends the GET. */
+const REQUEST = { service: "http", operation: "request" } as const;
+
+/** The options of `githubGet`: more hosts, the resolver of host names, and the clock and the random part of the waits. */
+export type GithubGetOptions = Pick<HostPolicyOptions, "allow" | "resolve" | "clock" | "random">;
+
 /**
  * This function gives the GET of the GitHub API with the token of the step. An answer that is not 2xx throws.
  * The request reaches the host of `GITHUB_API_URL` only, so a redirect does not take it to another host.
+ *
+ * The GET is a call of the procedure `http.request`, so it has a span. On some machines, the name of the API resolves to a loopback
+ * address for a time. The GET does not connect to that address: `http.request` looks the name up again, and each lookup is an event
+ * of the span. A name with no dot, for example `localhost`, and an IP address keep their address.
  */
-export function githubGet(env: StepEnv = process.env): LiveBodyReads["get"] {
+export function githubGet(env: StepEnv = process.env, options: GithubGetOptions = {}): LiveBodyReads["get"] {
   const api = env["GITHUB_API_URL"] || "https://api.github.com";
   return async (path) => {
-    const answer = await httpRequest(
-      { url: `${api}/${path}`, headers: { accept: "application/vnd.github+json", authorization: `Bearer ${tokenOf(env)}` }, responseType: "json", timeoutMs: LIVE_READ_MS },
-      {},
-      { ...DEFAULT_SETTINGS, policy: createHostPolicy({ allow: [new URL(api).host], publicHosts: false }) },
-    );
+    const registry = createRegistry(createHttpModule({ ...options, allow: [new URL(api).host, ...(options.allow ?? [])], publicHosts: false, loopbackNames: false }));
+    const input: HttpRequestInput = { url: `${api}/${path}`, headers: { accept: "application/vnd.github+json", authorization: `Bearer ${tokenOf(env)}` }, responseType: "json", timeoutMs: LIVE_READ_MS };
+    const answer = await new Client({ transport: new LocalTransport({ registry }) }).call<HttpRequestInput, HttpRequestOutput>(REQUEST, input);
     if (!answer.ok) throw new Error(`GitHub answered ${path} with HTTP ${answer.status}`);
     return answer.body;
   };

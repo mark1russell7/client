@@ -181,6 +181,7 @@ export interface HostFetchResponse {
 export interface HostPolicy {
     readonly entries: readonly AllowEntry[];
     readonly publicHosts: boolean;
+    readonly loopbackNames?: boolean | undefined;
     readonly resolve: HostResolver;
     readonly loopbackWaitMs?: number | undefined;
     readonly clock?: Clock | undefined;
@@ -191,6 +192,7 @@ export interface HostPolicy {
 export interface HostPolicyOptions {
     readonly allow?: readonly string[] | undefined;
     readonly publicHosts?: boolean | undefined;
+    readonly loopbackNames?: boolean | undefined;
     readonly resolve?: HostResolver | undefined;
     readonly loopbackWaitMs?: number | undefined;
     readonly clock?: Clock | undefined;
