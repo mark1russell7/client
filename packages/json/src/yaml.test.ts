@@ -49,9 +49,28 @@ describe("parseYaml", () => {
     expect(() => parseYaml("zq-private: [1")).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: expect.stringMatching(/^yaml\.parse: (?!.*zq-private).* at line 1, column \d+$/s) }));
   });
 
-  it("refuses an alias attack", () => {
-    const bomb = ["a: &a [x,x,x,x,x,x,x,x,x]", ...["b", "c", "d", "e"].map((name, index) => `${name}: &${name} [${Array(9).fill(`*${"abcd"[index]}`).join(",")}]`)].join("\n");
-    expect(() => parseYaml(bomb)).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: expect.stringContaining("alias") }));
+  it.each([
+    ["a: 1\nb: 2\na: 3\n", "yaml.parse: Map keys must be unique at line 3, column 1"],
+    ["{1: x, '1': y}", "yaml.parse: Map keys must be unique at line 1, column 8"],
+    ["a: &k 1\nb: {1: x, *k : y}", "yaml.parse: Map keys must be unique at line 2, column 11"],
+    ["a: *none\n", "yaml.parse: The alias names an anchor that is not before it at line 1, column 4"],
+    ["- *late\n- &late 1\n", "yaml.parse: The alias names an anchor that is not before it at line 1, column 3"],
+    ["a: &a\n  b: *a\n", "yaml.parse: The alias is in the node of its own anchor at line 2, column 6"],
+    ["&k [1]: x\n", 'yaml.parse: a key at "" is a map or a list, which JSON does not have at line 1, column 4'],
+    ["a:\n  b: .nan\n", 'yaml.parse: the value at "/a/b" is NaN, which JSON does not have at line 2, column 6'],
+  ])("names the line and the column of the problem of %j", (text, message) => {
+    expect(() => parseYaml(text)).toThrow(expect.objectContaining({ code: "INVALID_YAML", message }));
+  });
+
+  it("reads aliases as a YAML reader does: the last anchor before the alias, a scalar alias as a key, and one set of anchors for each document", () => {
+    expect(parseYaml("- &a 1\n- *a\n- &a 2\n- *a\n")).toEqual([1, 1, 2, 2]);
+    expect(parseYaml("k: &k name\n*k : 1\n")).toEqual({ k: "name", name: 1 });
+    expect(parseYaml("- &a { b: &b [x] }\n- *a\n- *b\n")).toEqual([{ b: ["x"] }, { b: ["x"] }, ["x"]]);
+    expect(() => parseYaml("- &a 1\n---\n- *a\n", { all: true })).toThrow(/document 1: The alias names an anchor/);
+  });
+
+  it("reads .inf, .nan and an empty key as names", () => {
+    expect(parseYaml("{.inf: 1, .nan: 2, -.inf: 3, ? : 4}")).toEqual({ Infinity: 1, NaN: 2, "-Infinity": 3, null: 4 });
   });
 
   it("keeps a key __proto__ as data", () => {

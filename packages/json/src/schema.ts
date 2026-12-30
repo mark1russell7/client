@@ -17,6 +17,7 @@
 
 import { ANNOTATION_KEYWORDS, checkSchema, SUPPORTED_KEYWORDS, type SchemaError, type SchemaProblem } from "@mark1russell7/optional/schema";
 import { readPointer } from "@mark1russell7/optional/read";
+import { DEFAULT_CHECK_STEPS } from "./limits.js";
 import { DEFAULT_MAX_DEPTH, isPlainObject, JsonError, limitOf, type JsonValue } from "./value.js";
 
 /** One problem of a value. */
@@ -57,9 +58,6 @@ export interface ValidationOptions {
   /** The most errors of a verdict. The default is 10,000. */
   readonly maxErrors?: number | undefined;
 }
-
-/** The most steps of one check by default. A step is one schema on one part of the value. */
-export const DEFAULT_CHECK_STEPS = 3_000_000;
 
 /** The most errors of one verdict by default. */
 const DEFAULT_MAX_ERRORS = 10_000;

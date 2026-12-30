@@ -1624,6 +1624,12 @@
           ]
         },
         "description": "The operations of the JSON Patch (RFC 6902), in order"
+      },
+      "maxSteps": {
+        "description": "The most steps of the call (default and maximum: 1000000). Each value that copy or test reads is one step. A call that needs more is an error with the code LIMIT",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000
       }
     },
     "required": [
@@ -1644,6 +1650,12 @@
       "path": {
         "description": "A path query, for example items[*].name or $..id. Give pointer or path",
         "type": "string"
+      },
+      "maxSteps": {
+        "description": "The most steps of the call (default and maximum: 5000000). Each value that a step of the path reaches is one step. A call that needs more is an error with the code LIMIT",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5000000
       }
     },
     "required": [
@@ -1657,7 +1669,21 @@
         "description": "The JSON value to examine"
       },
       "schema": {
-        "description": "The JSON Schema: an object or a boolean"
+        "description": "The JSON Schema of draft 2020-12: an object or a boolean. Each pattern must have a linear time"
+      },
+      "schemas": {
+        "description": "More schema documents, each at its address. A $ref of the schema can refer to them",
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      },
+      "maxSteps": {
+        "description": "The most steps of the call (default and maximum: 3000000). One schema on one part of the value is one step. A check that needs more gives valid: false, with maxSteps in unchecked",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3000000
       }
     },
     "required": [
@@ -4892,6 +4918,12 @@
       "all": {
         "description": "True: the text can have more than one document, and value is the list of documents",
         "type": "boolean"
+      },
+      "maxSteps": {
+        "description": "The most steps of the call (default and maximum: 1000000). Each value that an alias copies is one step. A call that needs more is an error with the code LIMIT",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000
       }
     },
     "required": [

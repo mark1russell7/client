@@ -71,6 +71,40 @@ describe("json.query", () => {
   });
 });
 
+describe("the limits of work", () => {
+  it("takes a limit of steps, and refuses more work with LIMIT", async () => {
+    const patch = [{ op: "copy", from: "/a", path: "/b" }];
+    expect((await call<JsonPatchOutput>("json.patch", { value: { a: [1] }, patch, maxSteps: 2 })).value).toEqual({ a: [1], b: [1] });
+    expect(await failure(call("json.patch", { value: { a: [1] }, patch, maxSteps: 1 }))).toMatchObject({ code: "LIMIT" });
+    expect(await call<JsonQueryOutput>("json.query", { value: [1, 2], path: "*", maxSteps: 5 })).toMatchObject({ found: true });
+    expect(await failure(call("json.query", { value: [1, 2], path: "*", maxSteps: 4 }))).toMatchObject({ code: "LIMIT" });
+    expect((await call<YamlParseOutput>("yaml.parse", { text: "- &a [1]\n- *a", maxSteps: 2 })).value).toEqual([[1], [1]]);
+    expect(await failure(call("yaml.parse", { text: "- &a [1]\n- *a", maxSteps: 1 }))).toMatchObject({ code: "LIMIT" });
+  });
+
+  it("counts the text of the matches, because a match can hold the other matches", async () => {
+    let value: unknown = "x".repeat(100_000);
+    for (let level = 0; level < 999; level++) value = [value];
+    const start = Date.now();
+    expect(await failure(call("json.query", { value, path: "..*" }))).toMatchObject({ code: "LIMIT", message: expect.stringContaining("the text of the matches") });
+    expect(Date.now() - start).toBeLessThan(1000);
+    // The names of the keys count too
+    const keys = { ["k".repeat(1600)]: { ["k".repeat(1600)]: 1 } };
+    expect((await call<JsonQueryOutput>("json.query", { value: keys, path: "$", maxSteps: 203 })).found).toBe(true);
+    expect(await failure(call("json.query", { value: keys, path: "$", maxSteps: 202 }))).toMatchObject({ code: "LIMIT" });
+    // One match has the same long text, and it is under the limit
+    expect((await call<JsonQueryOutput>("json.query", { value, path: "[0]" })).matches).toHaveLength(1);
+  });
+
+  it.each([
+    ["json.query", { value: 1, path: "$" }],
+    ["json.patch", { value: 1, patch: [] }],
+    ["yaml.parse", { text: "1" }],
+  ])("lets a caller of %s only make the limit smaller", async (path, input) => {
+    for (const maxSteps of [0, 1.5, 1e9]) expect(await failure(call(path, { ...input, maxSteps }))).toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+});
+
 describe("json.patch, json.diff and json.merge", () => {
   it("applies a patch", async () => {
     const result = await call<JsonPatchOutput>("json.patch", {

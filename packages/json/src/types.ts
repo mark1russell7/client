@@ -21,6 +21,8 @@ export interface JsonQueryInput {
   pointer?: string | undefined;
   /** A path query: `items[*].name`, `$..id`. Give `pointer` or `path`. */
   path?: string | undefined;
+  /** The most steps of a path query: 1 to 5,000,000. The default is 5,000,000. */
+  maxSteps?: number | undefined;
 }
 
 export interface JsonQueryOutput {
@@ -40,6 +42,8 @@ export interface JsonPatchInput {
   value: unknown;
   /** The operations, in order. */
   patch: PatchOperation[];
+  /** The most steps of the patch: 1 to 1,000,000. The default is 1,000,000. */
+  maxSteps?: number | undefined;
 }
 
 export interface JsonPatchOutput {
@@ -108,6 +112,8 @@ export interface YamlParseInput {
   text: string;
   /** True: the text can have more than one document, and `value` is the list of documents. */
   all?: boolean | undefined;
+  /** The most steps of the copies that aliases make: 1 to 1,000,000. The default is 1,000,000. */
+  maxSteps?: number | undefined;
 }
 
 export interface YamlParseOutput {

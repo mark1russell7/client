@@ -15,6 +15,9 @@ CsvStringifyInput: .#CsvStringifyInput
 type CsvStringifyOptions: .#CsvStringifyOptions
 CsvStringifyOutput: .#CsvStringifyOutput
 DEFAULT_CHECK_STEPS: .#DEFAULT_CHECK_STEPS
+DEFAULT_PATCH_STEPS: .#DEFAULT_PATCH_STEPS
+DEFAULT_QUERY_STEPS: .#DEFAULT_QUERY_STEPS
+DEFAULT_YAML_STEPS: .#DEFAULT_YAML_STEPS
 JsonDiffInput: .#JsonDiffInput
 JsonDiffOutput: .#JsonDiffOutput
 JsonError: .#JsonError
@@ -31,7 +34,9 @@ type JsonValue: .#JsonValue
 type Lookup: .#Lookup
 PROTOTYPE_KEYS: .#PROTOTYPE_KEYS
 type PatchOperation: .#PatchOperation
+type PatchOptions: .#PatchOptions
 type PathMatch: .#PathMatch
+type PathOptions: .#PathOptions
 type PathStep: .#PathStep
 type ThreeWayConflict: .#ThreeWayConflict
 type ThreeWayResult: .#ThreeWayResult
@@ -166,6 +171,15 @@ export interface CsvStringifyOutput {
 ### .#DEFAULT_CHECK_STEPS
 export declare const DEFAULT_CHECK_STEPS = 3000000;
 
+### .#DEFAULT_PATCH_STEPS
+export declare const DEFAULT_PATCH_STEPS = 1000000;
+
+### .#DEFAULT_QUERY_STEPS
+export declare const DEFAULT_QUERY_STEPS = 5000000;
+
+### .#DEFAULT_YAML_STEPS
+export declare const DEFAULT_YAML_STEPS = 1000000;
+
 ### .#JsonDiffInput
 export interface JsonDiffInput {
     from: unknown;
@@ -211,6 +225,7 @@ export interface JsonMergeOutput {
 export interface JsonPatchInput {
     value: unknown;
     patch: PatchOperation[];
+    maxSteps?: number | undefined;
 }
 
 ### .#JsonPatchOutput
@@ -223,6 +238,7 @@ export interface JsonQueryInput {
     value: unknown;
     pointer?: string | undefined;
     path?: string | undefined;
+    maxSteps?: number | undefined;
 }
 
 ### .#JsonQueryOutput
@@ -278,10 +294,20 @@ export interface PatchOperation {
     value?: unknown;
 }
 
+### .#PatchOptions
+export interface PatchOptions {
+    readonly maxSteps?: number | undefined;
+}
+
 ### .#PathMatch
 export interface PathMatch {
     readonly tokens: readonly (string | number)[];
     readonly value: JsonValue;
+}
+
+### .#PathOptions
+export interface PathOptions {
+    readonly maxSteps?: number | undefined;
 }
 
 ### .#PathStep
@@ -339,11 +365,13 @@ export interface ValidationResult {
 export interface YamlParseInput {
     text: string;
     all?: boolean | undefined;
+    maxSteps?: number | undefined;
 }
 
 ### .#YamlParseOptions
 export interface YamlParseOptions {
     readonly all?: boolean | undefined;
+    readonly maxSteps?: number | undefined;
 }
 
 ### .#YamlParseOutput
@@ -372,7 +400,7 @@ export interface YamlStringifyOutput {
 }
 
 ### .#applyPatch
-export declare function applyPatch(value: JsonValue, operations: readonly PatchOperation[]): JsonValue;
+export declare function applyPatch(value: JsonValue, operations: readonly PatchOperation[], options?: PatchOptions): JsonValue;
 
 ### .#arrayIndex
 export declare function arrayIndex(token: string): number | undefined;
@@ -456,7 +484,7 @@ export declare function parsePointer(pointer: string, label?: string): string[];
 export declare function parseYaml(text: string, options?: YamlParseOptions): JsonValue;
 
 ### .#queryPath
-export declare function queryPath(value: JsonValue, path: string): PathMatch[];
+export declare function queryPath(value: JsonValue, path: string, options?: PathOptions): PathMatch[];
 
 ### .#registerJsonProcedures
 export declare const registerJsonProcedures: PackageDefinition["register"];

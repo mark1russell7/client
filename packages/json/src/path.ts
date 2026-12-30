@@ -11,9 +11,13 @@
  * | `..name`, `..*`, `..[0]` | The same step on the value and on each value in it, at each depth. |
  *
  * A path that names `__proto__`, `constructor` or `prototype` is refused (roadmap R6).
+ *
+ * A query has a limit of work: `maxSteps`. Each step `..` can multiply the matches, so a short path
+ * can ask for more memory than a process has. A query over the limit throws `LIMIT`.
  */
 
-import { JsonError, PROTOTYPE_KEYS, hasOwn, type JsonValue } from "./value.js";
+import { DEFAULT_QUERY_STEPS } from "./limits.js";
+import { JsonError, PROTOTYPE_KEYS, hasOwn, stepBudget, textSteps, tokensOf, type JsonValue, type Spend, type Trail } from "./value.js";
 
 /** One step of a path. */
 export type PathStep =
@@ -104,52 +108,93 @@ export function parsePath(path: string): PathStep[] {
   return steps;
 }
 
-/** The children of a value, in document order: members of an object, or items of an array. */
-function children(match: PathMatch): PathMatch[] {
-  const { value, tokens } = match;
-  if (Array.isArray(value)) return value.map((item, index) => ({ tokens: [...tokens, index], value: item }));
-  if (value !== null && typeof value === "object") return Object.keys(value).map((name) => ({ tokens: [...tokens, name], value: value[name]! }));
-  return [];
+/** The options of a query. */
+export interface PathOptions {
+  /**
+   * The most steps of the query. The default is `DEFAULT_QUERY_STEPS`. Each value that a step of the
+   * path reaches is 1 step, and each token of the pointer of a match is 1 step. `Infinity` removes
+   * the limit.
+   */
+  readonly maxSteps?: number | undefined;
 }
 
-/** The value and each value in it, at each depth, in document order. */
-function descendants(match: PathMatch): PathMatch[] {
-  const out: PathMatch[] = [];
-  const visit = (current: PathMatch): void => {
-    out.push(current);
-    for (const child of children(current)) visit(child);
-  };
-  visit(match);
-  return out;
+/** A value that a path reached. It has a link to the value that holds it, and not a copy of the tokens. */
+interface Place extends Trail {
+  readonly up: Place | undefined;
+  readonly value: JsonValue;
+  /** The steps to write the tokens of the place. */
+  readonly tokenSteps: number;
 }
 
-function stepOn(step: PathStep, match: PathMatch): PathMatch[] {
-  const { value, tokens } = match;
+/** The place of a member or an item of a value. */
+function placeIn(up: Place, token: string | number, value: JsonValue): Place {
+  return { up, token, value, tokenSteps: up.tokenSteps + (typeof token === "string" ? textSteps(token) : 1) };
+}
+
+/** This function calls `each` for each member of an object, or each item of an array, in document order. */
+function forEachChild(place: Place, each: (child: Place) => void): void {
+  const { value } = place;
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index++) each(placeIn(place, index, value[index]!));
+  } else if (value !== null && typeof value === "object") {
+    for (const name of Object.keys(value)) each(placeIn(place, name, value[name]!));
+  }
+}
+
+/** This function calls `each` for the value and each value in it, at each depth, in document order. It has no recursion. */
+function forEachIn(place: Place, spend: Spend, each: (source: Place) => void): void {
+  const stack = [place];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    each(current);
+    const start = stack.length;
+    forEachChild(current, (child) => {
+      spend(1);
+      stack.push(child);
+    });
+    // The stack gives the last one first, so the children go in from the last one
+    for (let low = start, high = stack.length - 1; low < high; low++, high--) [stack[low], stack[high]] = [stack[high]!, stack[low]!];
+  }
+}
+
+/** This function calls `match` for each value that a step reaches from a place. */
+function stepOn(step: PathStep, place: Place, match: (found: Place) => void): void {
+  const { value } = place;
   switch (step.kind) {
     case "wildcard":
-      return children(match);
+      forEachChild(place, match);
+      break;
     case "key":
-      return value !== null && typeof value === "object" && !Array.isArray(value) && hasOwn(value, step.key)
-        ? [{ tokens: [...tokens, step.key], value: value[step.key]! }]
-        : [];
+      if (value !== null && typeof value === "object" && !Array.isArray(value) && hasOwn(value, step.key)) match(placeIn(place, step.key, value[step.key]!));
+      break;
     case "index": {
-      if (!Array.isArray(value)) return [];
+      if (!Array.isArray(value)) break;
       const index = step.index < 0 ? value.length + step.index : step.index;
-      return index >= 0 && index < value.length ? [{ tokens: [...tokens, index], value: value[index]! }] : [];
+      if (index >= 0 && index < value.length) match(placeIn(place, index, value[index]!));
     }
   }
 }
 
-/** This function gives the matches of a path in a value, in document order. */
-export function queryPath(value: JsonValue, path: string): PathMatch[] {
-  let matches: PathMatch[] = [{ tokens: [], value }];
+/** This function gives the matches of a path in a value, in document order. A query with more work than `maxSteps` throws `LIMIT`. */
+export function queryPath(value: JsonValue, path: string, options: PathOptions = {}): PathMatch[] {
+  const spend = stepBudget(options.maxSteps, DEFAULT_QUERY_STEPS, "json.query");
+  const root: Place = { up: undefined, token: "", value, tokenSteps: 0 };
+  let matches: Place[] = [root];
   for (const step of parsePath(path)) {
-    const next: PathMatch[] = [];
-    for (const match of matches) {
-      const sources = step.deep ? descendants(match) : [match];
-      for (const source of sources) next.push(...stepOn(step, source));
+    const next: Place[] = [];
+    const match = (found: Place): void => {
+      spend(1);
+      next.push(found);
+    };
+    for (const place of matches) {
+      spend(1);
+      if (step.deep) forEachIn(place, spend, (source) => stepOn(step, source, match));
+      else stepOn(step, place, match);
     }
     matches = next;
   }
-  return matches;
+  return matches.map((place) => {
+    spend(place.tokenSteps);
+    return { tokens: tokensOf(place).slice(1), value: place.value };
+  });
 }

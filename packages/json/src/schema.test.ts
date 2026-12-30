@@ -4,7 +4,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CHECK_STEPS, validateJson, type ValidationOptions } from "./schema.js";
+import { DEFAULT_CHECK_STEPS } from "./limits.js";
+import { validateJson, type ValidationOptions } from "./schema.js";
 import type { JsonValue } from "./value.js";
 
 const COMPLETE = { valid: true, errors: [], unchecked: [] };
@@ -124,6 +125,7 @@ describe("a complete verdict is complete", () => {
 describe("a schema that the check cannot read throws INVALID_SCHEMA", () => {
   it.each<[string, unknown, string]>([
     ["a $ref with no target", { $ref: "#/$defs/nope" }, '"/$ref"'],
+    ["a $ref with a bad percent escape", { $ref: "#/%zz" }, '"/$ref"'],
     ["a $ref to a document that the caller did not give", { $ref: "https://example.com/s.json" }, '"/$ref"'],
     ["a pattern that is not a regular expression", { type: "string", pattern: "(" }, '"/pattern"'],
     ["another dialect", { $schema: "http://json-schema.org/draft-07/schema#" }, '"/$schema"'],

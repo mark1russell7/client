@@ -108,11 +108,32 @@ The check has limits: `maxSteps`, `maxDepth` and `maxErrors`. A check that stops
 - The parse gives only JSON values. `.inf` and `.nan` are errors. A map or a list as a key is an error.
 - A key that is a number, a boolean or null becomes its text.
 - The explicit YAML 1.1 tags (`!!binary`, `!!timestamp`) give their text.
-- The parse refuses more than 100 aliases, because many aliases can fill the memory. It also refuses a duplicate key.
+- The parse refuses two keys of a map that have the same name. The number `1` and the text `"1"` have the same name.
+- An alias gives a copy of the value of its anchor. The copies have a limit of work (see [Limits](#limits)).
+- The message of an error has the line and the column. It does not have the text of the caller.
 - `all: true` reads more than one document and gives the list of documents.
 - The text of `yaml.stringify` is YAML 1.2, and a YAML 1.1 reader reads the same value. A string that YAML 1.1 reads as another type is in double quotes, for example `yes`, `no`, `on`, a date or `0777`.
 - `yaml.parse` of the text of `yaml.stringify` gives the value again. A property test with random JSON values examines this rule.
 - A strict YAML 1.1 reader reads a number with an exponent and without a fraction as a string, for example `1e+21`.
+
+## Limits
+
+A small input can ask for much work. Thus each of these calls has a limit of steps, and the time of a call grows in proportion to its steps:
+
+| Call | A step | Default |
+|---|---|---|
+| `json.query` with `path` | A value that a step of the path reaches, or a token of the pointer of a match | 5,000,000 |
+| `json.patch` | A value that `copy` or `test` reads, or 1024 items that a change in an array moves | 1,000,000 |
+| `json.validate` | One schema on one part of the value | 3,000,000 |
+| `yaml.parse` | A value that an alias copies | 1,000,000 |
+
+- 16 characters of a text that a call copies are 1 step more.
+- The input `maxSteps` of a procedure makes the limit smaller. The functions `queryPath`, `applyPatch`, `validateJson` and `parseYaml` take each number of 1 or more, and `Infinity` removes the limit.
+- A call with more work throws `LIMIT`. The schema check gives a verdict with `stoppedAt`.
+- A value can have 1000 levels of arrays and objects. YAML can have 500 levels, because the `yaml` package calls itself for each level. More levels throw `LIMIT`.
+- The limits count work, and not the size of the input. A server limits the size of its requests itself.
+
+A growth test in CI measures the patch, the path query and the YAML parse at four sizes. It fails when the time grows much faster than the size.
 
 ## CSV
 
