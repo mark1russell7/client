@@ -5,7 +5,7 @@
  */
 
 import type { ProcedureContext } from "@procedures/client";
-import { CliToolError, defineCliTool, programNotFound, type CliTool } from "@procedures/shell/cli";
+import { CliToolError, defineCliTool, outcomeOf, stopWords, programNotFound, type CliTool } from "@procedures/shell/cli";
 import { tesseractEngine, type OcrEngine } from "./engine.js";
 import { OcrToolMissingError, requireProgram, type FindProgramOptions, type ProgramSpec } from "./programs.js";
 
@@ -54,11 +54,11 @@ export function createOcrRunner(options: OcrHostOptions = {}): OcrRunner {
       const input = tool.shellInput(args, { timeout });
       const result = await tool.call(args, { timeout }, ctx);
       if (programNotFound(result)) throw new OcrToolMissingError(spec, [input.command], result.stderr.trim());
-      if (result.exitCode !== 0) {
+      if (!result.success) {
         const other = spec.others?.find((program) => program.matches(`${result.stderr}\n${result.stdout}`));
         if (other !== undefined) throw new OcrToolMissingError(spec, [input.command], undefined, other.name);
         const text = result.stderr.trim() || result.stdout.trim();
-        throw new CliToolError(`${spec.name} failed (exit code ${result.exitCode}): ${text}`.trim(), result.exitCode, result.stderr);
+        throw new CliToolError(`${spec.name} failed (${stopWords(result) ?? `exit code ${result.exitCode}`}): ${text}`.trim(), result.exitCode || 1, result.stderr, outcomeOf(result));
       }
       return result.stdout;
     },

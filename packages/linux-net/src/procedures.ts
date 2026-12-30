@@ -20,7 +20,7 @@
  */
 
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { CliToolError, defineCliTool, requireProgram, type CliProgram, type CliToolOutput, type FindProgramOptions, type ProgramSpec } from "@procedures/shell/cli";
+import { answerCode, commandFailure, defineCliTool, requireProgram, type CliProgram, type CliToolError, type CliToolOutput, type FindProgramOptions, type ProgramSpec } from "@procedures/shell/cli";
 import * as z from "zod";
 import { ChainSchema, ContainerSchema, DeviceSchema, netemArgs, NetemSchema, ruleArgs, RuleSchema, tbfArgs, TbfSchema, type Rule, type Tbf } from "./argv.js";
 import { parseQdiscs, parseTable } from "./records.js";
@@ -143,10 +143,10 @@ export function createLinuxNetProcedures(options: LinuxNetProceduresOptions = {}
     const tool = defineCliTool({ name, resolve: () => programOf(name, container), operation: () => verb, answerExitCode: answer });
     return tool.call(args, { timeout: place.timeoutSeconds * 1_000 }, ctx);
   };
-  const failure = (name: Program, verb: Verb, result: CliToolOutput): CliToolError => new CliToolError(`${name} ${verb} failed (exit ${result.exitCode}): ${result.stderr.trim().slice(-2_000)}`, result.exitCode, result.stderr);
+  const failure = (name: Program, verb: Verb, result: CliToolOutput): CliToolError => commandFailure(`${name} ${verb} failed`, result, result.stderr.trim().slice(-2_000));
   const run = async (name: Program, verb: Verb, args: readonly string[], place: Place, ctx: ProcedureContext): Promise<string> => {
     const result = await tryRun(name, verb, args, place, ctx);
-    if (result.exitCode !== 0) throw failure(name, verb, result);
+    if (!result.success) throw failure(name, verb, result);
     return result.stdout;
   };
 
@@ -154,12 +154,13 @@ export function createLinuxNetProcedures(options: LinuxNetProceduresOptions = {}
   /** This function gives the first words: a wait of 5 s for the lock of the tables, and the table. */
   const tableArgs = (input: Table): string[] => ["--wait", "5", "--table", input.table];
   const change = (verb: Verb, words: readonly string[], input: Table & Place, ctx: ProcedureContext): Promise<string> => run(programFor(input), verb, [...tableArgs(input), `--${verb}`, ...words], input, ctx);
-  /** This function tells if a chain has a rule. The exit code 1 of `--check` is the answer no. */
+  /** This function tells if a chain has a rule. The exit code 1 of `--check` is the answer no. A check that something stopped, or that did not start, is a failure. */
   const has = async (input: Table & Place & { rule: Rule }, ctx: ProcedureContext): Promise<boolean> => {
     const name = programFor(input);
     const result = await tryRun(name, "check", [...tableArgs(input), "--check", input.rule.chain, ...ruleArgs(input.rule)], input, ctx, (exitCode) => exitCode === 1);
-    if (result.exitCode > 1) throw failure(name, "check", result);
-    return result.exitCode === 0;
+    const code = answerCode(result);
+    if (code !== 0 && code !== 1) throw failure(name, "check", result);
+    return code === 0;
   };
 
   return [
@@ -188,8 +189,8 @@ export function createLinuxNetProcedures(options: LinuxNetProceduresOptions = {}
       .meta({ ...META, args: ["device"], description: "Remove the root qdisc of a network device, with the packets in its queue", effects: CHANGES })
       .handler(async (input: z.infer<typeof ClearInputSchema>, ctx: ProcedureContext) => {
         const result = await tryRun("tc", "qdisc delete", ["qdisc", "delete", "dev", input.device, "root"], input, ctx);
-        if (result.exitCode !== 0 && !NO_QDISC.test(result.stderr)) throw failure("tc", "qdisc delete", result);
-        return { cleared: result.exitCode === 0 };
+        if (!result.success && (answerCode(result) === undefined || !NO_QDISC.test(result.stderr))) throw failure("tc", "qdisc delete", result);
+        return { cleared: result.success };
       })
       .build(),
     createProcedure()

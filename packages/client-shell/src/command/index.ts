@@ -3,15 +3,16 @@
  *
  * Each wrapper package starts its program through these helpers:
  * - an argument list, never a shell string;
- * - `ctx.signal` and a timeout kill the whole process tree;
+ * - `ctx.signal` and a timeout end the whole process tree, and the result tells which one did it;
  * - each output stream has a limit;
  * - a long-running process has a record in `processes`, and ends with the host.
  *
  * This entry point has no side effects: unlike the package root, it registers no procedures.
  */
 
+export { answerCode, endWords, NO_END_CODE, outcomeOf, stopWords, type CommandOutcome } from "./outcome.js";
 export { runCommand, type CommandOptions, type CommandResult } from "./run.js";
-export { streamCommand, type StreamCommandOptions, type CommandStreamItem } from "./stream.js";
+export { streamCommand, type StreamCommandOptions, type CommandExitItem, type CommandStreamItem } from "./stream.js";
 export { createLineSplitter, DEFAULT_MAX_LINE_LENGTH, type LineSplitter, type LineSplitterOptions } from "./lines.js";
 export {
   ProcessRegistry,
@@ -26,7 +27,7 @@ export {
   type FollowOptions,
 } from "./processes.js";
 export { readCommandLine, type CommandLineRead, type CommandLineReason } from "./parse.js";
-export { killTree } from "./tree-kill.js";
+export { endCommand, END_GRACE_MS, killTree, type EndCommandOptions } from "./tree-kill.js";
 export type { SpawnOptions } from "./spawn.js";
 export { spawnProgram, spawnProgramSync, type ProgramSpawnOptions } from "./spawn.js";
 export { DEFAULT_MAX_OUTPUT_BYTES } from "./output.js";

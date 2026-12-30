@@ -21,7 +21,7 @@
  */
 
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { CliToolError, defineCliTool, programNotFound, ProgramMissingError, type CliTool, type FindProgramOptions } from "@procedures/shell/cli";
+import { CliToolError, commandFailure, defineCliTool, programNotFound, ProgramMissingError, stopWords, type CliTool, type FindProgramOptions } from "@procedures/shell/cli";
 import * as z from "zod";
 import { parseProcessRows, parseVersion, readRun, type PowershellMessage, type PowershellResult, type ProcessRow } from "./parse.js";
 import { defaultEdition, findPowershell, POWERSHELL_PROGRAMS, requirePowershell, type PowershellEdition, type PowershellSearchOptions } from "./programs.js";
@@ -182,6 +182,8 @@ export function createPowershellProcedures(options: PowershellProceduresOptions 
       throw new ProgramMissingError(POWERSHELL_PROGRAMS[chosen], found === undefined ? [] : [found], result.stderr.trim());
     }
     if (didNotStart(result)) throw new CliToolError(`${TOOL_NAMES[chosen]} did not start: ${result.stderr.trim()}`, result.exitCode, result.stderr);
+    // The script of a stopped PowerShell gave no result, so its exit code tells nothing about the script
+    if (stopWords(result) !== undefined) throw commandFailure(`${TOOL_NAMES[chosen]} ${operation} failed`, result);
     return readRun(result);
   };
 

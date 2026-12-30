@@ -6,7 +6,7 @@
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { isPdfFile } from "@procedures/browser";
-import { CliToolError, defineCliTool, type CliToolContext } from "@procedures/shell/cli";
+import { CliToolError, defineCliTool, outcomeOf, stopWords, type CliToolContext } from "@procedures/shell/cli";
 
 /** The default program of the join: `pdfunite` of Poppler. */
 export const PDFUNITE = "pdfunite";
@@ -94,9 +94,9 @@ export async function joinPdf(options: JoinPdfOptions, ctx: CliToolContext): Pro
   const runner = defineCliTool({ name: tool });
   const result = await runner.call(args, { timeout: options.timeout ?? DEFAULT_JOIN_TIMEOUT_MS }, ctx);
   if (notFound(result)) throw new PdfToolMissingError(tool, result.stderr.trim());
-  if (result.exitCode !== 0) {
+  if (!result.success) {
     const text = result.stderr.trim() || result.stdout.trim();
-    throw new CliToolError(`${tool} failed (exit code ${result.exitCode}): ${text}`.trim(), result.exitCode, result.stderr);
+    throw new CliToolError(`${tool} failed (${stopWords(result) ?? `exit code ${result.exitCode}`}): ${text}`.trim(), result.exitCode || 1, result.stderr, outcomeOf(result));
   }
   const path = resolve(options.output);
   if (!existsSync(path) || statSync(path).size === 0 || !isPdfFile(path)) {

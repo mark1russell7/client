@@ -12,19 +12,21 @@
  */
 
 import { defineModule, pathToKey, type AnyProcedure, type ProcedureContext, type ProcedureModule } from "@procedures/client";
+import { outcomeOf, stopWords, type CommandOutcome } from "./command/outcome.js";
 import { shellModule } from "./module.js";
 import type { ShellRunOutput, ShellStreamItem } from "./types.js";
 
-/** The scripted result of one call of the fake shell. Each field has a default. */
-export interface FakeShellResult {
-  /** The exit code (default: 0) */
+/**
+ * The scripted result of one call of the fake shell. Each field has a default. A field of `CommandOutcome` tells how the
+ * command ended, for example `{ timedOut: true, signal: "SIGTERM" }` for a command that its time limit stopped.
+ */
+export interface FakeShellResult extends CommandOutcome {
+  /** The exit code (default: 0, or 1 when a signal ended the program and when it did not start) */
   exitCode?: number | undefined;
   /** The standard output (default: empty) */
   stdout?: string | undefined;
   /** The standard error (default: empty) */
   stderr?: string | undefined;
-  /** The signal that ended the program (default: none) */
-  signal?: string | undefined;
 }
 
 /** The input of a call of the fake shell, as the fake got it. */
@@ -69,10 +71,9 @@ export interface FakeShell {
 
 /** The full output of a scripted result. */
 function outputOf(result: FakeShellResult): ShellRunOutput {
-  const exitCode = result.exitCode ?? 0;
-  const output: ShellRunOutput = { exitCode, stdout: result.stdout ?? "", stderr: result.stderr ?? "", success: exitCode === 0, duration: 1 };
-  if (result.signal !== undefined) output.signal = result.signal;
-  return output;
+  const stopped = stopWords(result) !== undefined;
+  const exitCode = result.exitCode ?? (stopped ? 1 : 0);
+  return { exitCode, stdout: result.stdout ?? "", stderr: result.stderr ?? "", success: exitCode === 0 && !stopped, duration: 1, ...outcomeOf(result) };
 }
 
 /** The lines of a text, without the line ends and without a last empty line. */
@@ -107,9 +108,7 @@ export function fakeShell(results: FakeShellResults = {}, options: FakeShellOpti
     const output = outputOf(next(input));
     for (const line of linesOf(output.stdout)) yield { type: "stdout", line };
     for (const line of linesOf(output.stderr)) yield { type: "stderr", line };
-    const exit: Extract<ShellStreamItem, { type: "exit" }> = { type: "exit", exitCode: output.exitCode, duration: output.duration };
-    if (output.signal !== undefined) exit.signal = output.signal;
-    yield exit;
+    yield { type: "exit", exitCode: output.exitCode, duration: output.duration, ...outcomeOf(output) };
   }
 
   const procedures = shellModule.procedures.map((procedure): AnyProcedure => {

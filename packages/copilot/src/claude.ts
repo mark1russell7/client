@@ -17,7 +17,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { createProcedure, createRegistry, ms, zodAdapter, type AnyProcedure } from "@procedures/client";
 import { createMcpHost, type McpHost } from "@procedures/mcp-server";
-import { createLineSplitter, killTree, spawnProgram } from "@procedures/shell/command";
+import { createLineSplitter, endCommand, spawnProgram } from "@procedures/shell/command";
 import { z } from "zod";
 import { processStartSpan } from "./stages.js";
 import type { CopilotEngine, EngineEvent, EngineFile, EngineSession } from "./broker.js";
@@ -238,6 +238,7 @@ function claudeSession(program: ClaudeProgram, args: readonly string[], cwd: str
   child.stderr!.on("data", (chunk: Buffer) => (tail = `${tail}${chunk.toString("utf8")}`.slice(-2_000)));
   // A write to a process that ended gives an error here. The end of the process has the cause.
   child.stdin!.on("error", () => undefined);
+  let noEnd = (): void => undefined;
   const ended = new Promise<void>((resolve) => {
     const end = (cause: string): void => {
       if (over) return;
@@ -249,6 +250,7 @@ function claudeSession(program: ClaudeProgram, args: readonly string[], cwd: str
       answer = undefined;
       void clean().catch((error: unknown) => void copilotRecords.error("copilot: the files of a session stay", error)).then(() => resolve());
     };
+    noEnd = () => end("no end after SIGKILL");
     child.once("error", (error) => end(error.message));
     child.once("close", (code, signal) => end(signal ?? `exit ${String(code)}`));
   });
@@ -265,7 +267,8 @@ function claudeSession(program: ClaudeProgram, args: readonly string[], cwd: str
       if (!over) {
         stopped = true;
         child.stdin!.end();
-        killTree(child);
+        // A process that ignores SIGTERM, or a descendant that keeps its pipes, does not hold the stop
+        endCommand(child, { noEnd });
       }
       await ended;
     },
