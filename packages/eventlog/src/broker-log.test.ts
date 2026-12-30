@@ -1,8 +1,6 @@
 // The log on a broker. Each broker gives the same answers as the log on SQLite, for a random list of calls. Then the
 // rules that two processes can race for, the faults of the network between the log and the broker, and the telemetry.
 import { createServer, type AddressInfo } from "node:net";
-import { faultPlan } from "@mark1russell7/rigor-chaos";
-import { startFaultProxy } from "@mark1russell7/rigor-proxy";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { openDatabase } from "@mark1russell7/sqlite";
 import { context, SpanKind } from "@opentelemetry/api";
@@ -30,6 +28,7 @@ import { DAY_MS, SITE, START, doc } from "../test/logs.js";
 import { startFakeNats, startFakeRedis } from "../test/fake-brokers.js";
 import { startFakeKafka } from "../test/fake-kafka.js";
 import { ENTRY, entryInput, valueOf } from "../test/samples.js";
+import { deliveryContractTests } from "../test/delivery-contract.js";
 
 const SHORT: EventTypeEntry = { ...ENTRY, retention: { maxAgeDays: 1 } };
 const NOTE: EventTypeEntry = valueOf(decodeCatalogEntry({ ...entryInput(), type: "note.added" }));
@@ -163,53 +162,6 @@ describe.each([MEMORY, ...BROKER_TARGETS].map((target) => [target.name, target] 
     expect((await log.append([doc(1)], SITE))[0]).toMatchObject({ kind: "refused", code: "PRUNED_RANGE" });
   });
 
-  it("gives each event one time to a consumer, with a cut in each connection", async () => {
-    if (target.name === "memory") return;
-    const clock = { now: START };
-    const { log, port, name } = await openTarget(target, clock);
-    let failures = 0;
-    for (const seed of [1, 2, 3]) {
-      const plan = faultPlan({ connections: 60, perConnection: 1, kinds: { delay: 1, cut: 3, reset: 3, split: 3 }, within: { frame: 40 } }, seed);
-      const proxy = await startFaultProxy({ target: { port }, plan, protocol: "tcp" });
-      stops.push(() => proxy.close());
-      /** This function starts a call again until it ends. Each new try can use a new connection. */
-      const until = async <T>(step: () => Promise<T>): Promise<T> => {
-        for (let tries = 0; ; tries += 1) {
-          try {
-            return await step();
-          } catch (error) {
-            failures += 1;
-            if (tries > 200) throw error;
-          }
-        }
-      };
-      const connect = (): Promise<EventBackend> =>
-        until(async () => {
-          const broker = await target.connect({ host: "127.0.0.1", port: proxy.port, log: name, timeoutMs: 1_000 });
-          stops.push(() => broker.close());
-          return openBrokerLog({ ...options(clock), broker });
-        });
-      const producer = await connect();
-      const events = Array.from({ length: 40 }, (_unused, index) => doc(seed * 1_000 + index));
-      for (let at = 0; at < events.length; at += 4) await until(async () => producer.append(events.slice(at, at + 4), SITE));
-      const done = new Set<string>();
-      const consumer = await connect();
-      for (let more = true; more; ) {
-        more = await until(async () => {
-          const page = await consumer.read({ topic: { types: ["*"] }, readable: "all", cursor: (await consumer.position("indexer"))?.cursor, limit: 7 });
-          if (page.tag === "err") throw new Error(page.error);
-          for (const event of page.value.events) done.add(event.id);
-          await consumer.ack("indexer", page.value.next);
-          return page.value.next !== page.value.head;
-        });
-      }
-      const page = await log.read({ topic: { types: ["*"], subjectPrefix: `document/${String(seed)}` }, readable: "all", limit: 1000 });
-      expect(page.tag === "ok" && page.value.events.map((event) => event.id)).toEqual(events.map((event) => event.id));
-      expect([...done]).toEqual(events.map((event) => event.id));
-    }
-    expect(failures).toBeGreaterThan(0);
-  }, 120_000);
-
   it("gives the ring of one process to another process, also after a cut", async () => {
     if (target.name === "memory") return;
     const clock = { now: START };
@@ -226,36 +178,6 @@ describe.each([MEMORY, ...BROKER_TARGETS].map((target) => [target.name, target] 
 });
 
 describe("the rules of an ack and of an append", () => {
-  /** This function does the work of a consumer that stops before its work of the second page, and gives the ids that it did. */
-  const workOf = async (log: EventBackend, order: "work first" | "ack first"): Promise<readonly string[]> => {
-    const done: string[] = [];
-    let stop = true;
-    for (let more = true; more; ) {
-      const page = await log.read({ topic: { types: ["*"] }, readable: "all", cursor: (await log.position("indexer"))?.cursor, limit: 2 });
-      if (page.tag === "err") throw new Error(page.error);
-      if (order === "ack first") await log.ack("indexer", page.value.next);
-      // The process stops here one time, and a new one continues from the position in the log.
-      if (done.length > 0 && stop) stop = false;
-      else {
-        done.push(...page.value.events.map((event) => event.id));
-        if (order === "work first") await log.ack("indexer", page.value.next);
-        more = page.value.next !== page.value.head;
-      }
-    }
-    return done;
-  };
-
-  it("loses no event when the ack comes after the work, and the check finds the changed rule", async () => {
-    const events = [1, 2, 3, 4, 5].map((n) => doc(n));
-    const open = async (): Promise<EventBackend> => {
-      const log = await openBrokerLog({ ...options({ now: START }), broker: createMemoryBroker() });
-      await log.append(events, SITE);
-      return log;
-    };
-    expect(await workOf(await open(), "work first")).toEqual(events.map((event) => event.id));
-    expect(await workOf(await open(), "ack first")).not.toEqual(events.map((event) => event.id));
-  });
-
   it("refuses a bad consumer and an unknown cursor", async () => {
     const log = await openBrokerLog({ ...options({ now: START }), broker: createMemoryBroker() });
     await expect(log.ack("Not valid", await log.head())).rejects.toThrow(RangeError);
@@ -616,3 +538,5 @@ describe("the protocol of Redis", () => {
     await expect(topic.publish("a", "a secret", 0)).rejects.toThrow(/^Redis refused the command: ERR$/u);
   });
 });
+
+deliveryContractTests();

@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/event-brokers.yml b/.github/workflows/event-brokers.yml
-index ee744b0a9..0302d8df3 100644
+index f5ea8c6e2..7f0e6a9d3 100644
 --- a/.github/workflows/event-brokers.yml
 +++ b/.github/workflows/event-brokers.yml
 @@ -1,6 +1,6 @@
@@ -25,7 +25,7 @@ index ee744b0a9..0302d8df3 100644
      steps:
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
          with:
-@@ -45,6 +46,15 @@ jobs:
+@@ -45,10 +46,23 @@ jobs:
            docker logs nats
            docker logs redis
            exit 1
@@ -41,3 +41,11 @@ index ee744b0a9..0302d8df3 100644
        - run: pnpm --filter "@procedures/eventlog..." run build
        - name: The tests on each broker
          run: pnpm exec vitest run src/broker-log.test.ts src/conformance.test.ts
+         working-directory: packages/eventlog
++      - run: pnpm --filter "@procedures/datastore..." run build
++      - name: A live query that moves between the backends with a change of the address only
++        run: pnpm exec vitest run src/eventlog/backend-live-source.test.ts
++        working-directory: packages/datastore
+       - name: The delay and the cost of each backend
+         run: node --import tsx bench/backends.ts --out=backends.json
+         working-directory: packages/eventlog
