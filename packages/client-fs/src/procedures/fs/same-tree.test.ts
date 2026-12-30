@@ -30,6 +30,7 @@ import { dirname, join, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { copy } from "./copy.js";
 import { move } from "./move.js";
+import { leadsToFolder } from "./tree.js";
 
 const WINDOWS = process.platform === "win32";
 
@@ -445,6 +446,68 @@ describe("fs.copy and fs.move on a file system with limits", () => {
     const rest = (failure as NodeJS.ErrnoException).path!;
     expect(failure).toMatchObject({ code: "EIO", message: expect.stringContaining(rest) as unknown });
     expect(treeOf(rest)).toEqual(old);
+  });
+});
+
+describe("the part of a failed fs.copy", () => {
+  let src: string;
+  let dest: string;
+
+  beforeEach(() => {
+    src = join(base, "one", "source");
+    dest = join(base, "one", "result");
+    makeTree(src, "new");
+  });
+
+  it("is in the error, with the first failure, when the call cannot remove it", async () => {
+    faults.before = (operation) => {
+      if (operation === "copyFile") throw systemError("ENOSPC", operation);
+      if (operation === "rm") throw systemError("EIO", operation);
+    };
+    const failure = (await TRANSFERS.copy(src, dest, false).catch((error: unknown) => error)) as NodeJS.ErrnoException;
+    expect(failure).toMatchObject({ code: "EIO", message: expect.stringContaining("ENOSPC") as unknown });
+    expect(restsIn(join(base, "one"))).toEqual([failure.path]);
+    expect(existsSync(dest)).toBe(false);
+  });
+
+  it("goes away at the second try when the system refuses the first delete", async () => {
+    let refused = 0;
+    faults.before = (operation) => {
+      if (operation === "lutimes") throw systemError("EIO", operation);
+      if (operation === "rm" && refused++ === 0) throw systemError("EPERM", operation);
+    };
+    await expect(TRANSFERS.copy(join(src, "real.txt"), dest, false)).rejects.toMatchObject({ code: "EIO" });
+    expect(refused).toBe(2);
+    expect(readdirSync(join(base, "one"))).toEqual(["source"]);
+  });
+
+  it("goes away, and the entry of another process stays, when that process fills the new folder at the last moment", async () => {
+    faults.before = (operation, paths) => {
+      if (operation !== "rename" || paths[1] !== dest) return;
+      // Windows gets no empty folder before the rename
+      mkdirSync(dest, { recursive: true });
+      writeFileSync(join(dest, "other.txt"), "of the other process");
+    };
+    await expect(TRANSFERS.copy(src, dest, false)).rejects.toMatchObject({ code: "EEXIST" });
+    expect(readdirSync(dest)).toEqual(["other.txt"]);
+    expect(restsIn(join(base, "one"))).toEqual([]);
+  });
+});
+
+describe("leadsToFolder", () => {
+  it("is true for a folder and for a link to a folder, and false for a file and for no entry", async () => {
+    const [folder, link, file] = ["folder", "link", "file"].map((name) => join(base, "one", name)) as [string, string, string];
+    mkdirSync(folder);
+    symlinkSync(folder, link, WINDOWS ? "junction" : "dir");
+    writeFileSync(file, "a");
+    expect(await Promise.all([folder, link, file, join(base, "nothing")].map(leadsToFolder))).toEqual([true, true, false, false]);
+  });
+
+  it("throws each other error of the system", async () => {
+    faults.before = (operation) => {
+      if (operation === "stat") throw systemError("EIO", operation);
+    };
+    await expect(leadsToFolder(base)).rejects.toMatchObject({ code: "EIO" });
   });
 });
 
