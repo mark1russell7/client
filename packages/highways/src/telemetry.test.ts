@@ -4,7 +4,7 @@
  * No signal holds an id of the graph.
  */
 
-import { highwaysRegistry, KEYED_STRATEGIES, type Graph } from "@mark1russell7/highways";
+import { cornersRouter, highwaysRegistry, KEYED_STRATEGIES, measureQuality, type Graph } from "@mark1russell7/highways";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
@@ -91,6 +91,13 @@ describe("the span and the duration of a route", () => {
     expect(records.map(({ body, spanContext }) => [body, spanContext?.spanId])).toEqual([["highways.route failed: VALIDATION_ERROR", own[0]!.spanContext().spanId]]);
   });
 
+  it("gives no span, no point and no record for the plain functions of the library", async () => {
+    measureQuality(GRAPH, cornersRouter({ name: "corners" }).route(GRAPH));
+    expect(await capture.spans()).toEqual([]);
+    expect(await capture.metricPoints()).toEqual([]);
+    expect(await capture.logRecords()).toEqual([]);
+  });
+
   it("has the family and the counts of a generated board", async () => {
     await call("board", { family: "tiny-uniform", dims: { nodes: 4 } });
     const { graph } = highwaysRegistry().generate("tiny-uniform", 1, { nodes: 4 });
@@ -110,6 +117,7 @@ describeCallTelemetry(
       { path: ["highways", "route"], input: { graph: GRAPH, strategy: `router/${SECRET}` }, secret: SECRET, error: "VALIDATION_ERROR" },
       { path: ["highways", "route"], input: { graph: GRAPH, strategy: "router/corners", options: { margin: SECRET } }, secret: SECRET, error: "VALIDATION_ERROR" },
       { path: ["highways", "route"], input: { graph: GRAPH, strategy: "router/shared", options: { rule: SECRET } }, secret: SECRET, error: "VALIDATION_ERROR" },
+      { path: ["highways", "route"], input: { graph: { ...GRAPH, nodes: GRAPH.nodes.map((node) => ({ ...node, parent: `${SECRET}-parent` })) } }, secret: SECRET, error: "VALIDATION_ERROR" },
       { path: ["highways", "board"], input: { family: SECRET }, secret: SECRET, error: "VALIDATION_ERROR" },
       { path: ["highways", "strategies"], input: { step: "room" } },
       { path: ["highways", "families"], input: {} },

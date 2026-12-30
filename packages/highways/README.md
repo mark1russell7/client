@@ -34,7 +34,7 @@ Each procedure has no effects: it reads nothing and writes nothing.
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 - The first four procedures are written by hand. The library gives a strategy and a family as objects with methods, so a call names them.
-- A refused input gives the error `VALIDATION_ERROR` with the path of the field, for example `graph.nodes[2].box.w` or `options.margin`.
+- A refused input gives the error `VALIDATION_ERROR` with the path of the field, for example `graph.nodes[2].box.w` or `options.margin`. The text names no id of the graph.
 
 ### Each strategy has a key
 

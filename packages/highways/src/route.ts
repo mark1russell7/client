@@ -19,9 +19,11 @@ import {
   type Graph,
   type Point,
   type Result,
+  type Router,
   type Step,
   type Strategy,
 } from "@mark1russell7/highways";
+import { graphFault } from "./graph-faults.js";
 import { refusal } from "./schemas.js";
 
 /** The options of a strategy as JSON. */
@@ -96,6 +98,17 @@ function curvesOf(graph: Graph, result: Result, strategy: Strategy<"curve">, opt
   });
 }
 
+/** This function routes a graph. A graph that the library refuses gives a `VALIDATION_ERROR` with the path of the field. */
+function routed(router: Pick<Router, "route">, graph: Graph): Result {
+  try {
+    return router.route(graph);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    const { field, reason } = graphFault(graph);
+    throw refusal("route", field, reason);
+  }
+}
+
 /** A strategy that is ready to route a graph. */
 export interface ReadyRoute {
   /** The key of the strategy. */
@@ -121,7 +134,7 @@ export function readyRoute(key: string, given: JsonOptions = {}): ReadyRoute {
   return {
     key,
     route: (graph) => {
-      const result = router.route(graph);
+      const result = routed(router, graph);
       const board = wholeBoard(result);
       return {
         ...result,

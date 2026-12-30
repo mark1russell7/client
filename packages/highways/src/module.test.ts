@@ -12,7 +12,9 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod, tracingInterceptor } from "@procedures/client";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { graphFault } from "./graph-faults.js";
 import { highwaysManifest, highwaysModule } from "./module.js";
+import { readyRoute } from "./route.js";
 
 const registry = createRegistry(highwaysModule);
 const call = async <T>(name: string, input: unknown): Promise<T> => {
@@ -165,6 +167,35 @@ describe("highways.route", () => {
       const error = await call("route", input).then(() => undefined, (thrown: unknown) => thrown);
       expect(error, text).toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringContaining(`Input validation failed for highways.route: ${text}`) as unknown });
     }
+  });
+});
+
+describe("a graph that the library refuses", () => {
+  const [a, b, c] = GRAPH.nodes as [home.Node, home.Node, home.Node];
+  const plug = (port: Omit<home.Port, "id">): home.Graph => ({ ...GRAPH, nodes: [a, { ...b, ports: [{ id: "free" }, { id: "p", ...port }] }, c] });
+  const inner: home.Graph = { nodes: [{ ...a, ports: [{ id: "p" }] }, { ...b, parent: "a" }], edges: [{ id: "ab", source: { node: "a", port: "p" }, target: { node: "b" } }] };
+
+  it.each([
+    ["an along value outside the side", plug({ side: "east", along: 5 }), "graph.nodes[1].ports[1].along: The along value is a number from 0 to 1."],
+    ["an along value with no side", plug({ along: 0.5 }), "graph.nodes[1].ports[1].along: The along value"],
+    ["a range with its start after its end", plug({ range: [0.9, 0.1] }), "graph.nodes[1].ports[1].range: The range is two numbers"],
+    ["a negative row height", plug({ rowHeight: -1 }), "graph.nodes[1].ports[1].rowHeight: The row height"],
+    ["a parent that names no node", { ...GRAPH, nodes: [a, { ...b, parent: "s3cr3t" }, c] }, "graph.nodes[1].parent: The parent names no node of the graph."],
+    ["a cycle of parents", { ...GRAPH, nodes: [{ ...a, parent: "b" }, { ...b, parent: "a" }, c] }, "graph.nodes: The parents of a node make a cycle."],
+    ["a box outside its frame", inner, "graph.nodes[1].box: The box is not in the box of its parent."],
+  ])("names the field of %s, as the plain function refuses it", async (_, graph, text) => {
+    expect(() => plainRoute(graph, "router/corners")).toThrow(RangeError);
+    const error = await call("route", { graph, strategy: "router/corners" }).then(() => undefined, (thrown: unknown) => thrown);
+    expect(error).toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringContaining(`Input validation failed for highways.route: ${text}`) as unknown });
+  });
+
+  it("gives the path of the graph for a fault with no known field", () => {
+    expect(graphFault(GRAPH)).toEqual({ field: "graph", reason: "The library refuses the graph with this strategy and these options." });
+  });
+
+  it("lets a fault that is not of the graph through", () => {
+    const broken = { ...GRAPH, get nodes(): never { throw new TypeError("not of the graph"); } };
+    expect(() => readyRoute("router/corners").route(broken)).toThrow(TypeError);
   });
 });
 

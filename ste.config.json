@@ -96,6 +96,7 @@
     "packages/render-dsl/src/module.ts",
     "packages/highways/README.md",
     "packages/highways/src/families.ts",
+    "packages/highways/src/graph-faults.ts",
     "packages/highways/src/module.ts",
     "packages/highways/src/procedures.ts",
     "packages/highways/src/route.ts",
