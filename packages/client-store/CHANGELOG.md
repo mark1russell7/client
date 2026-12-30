@@ -1,5 +1,28 @@
 # @procedures/store
 
+## 0.77.1
+
+### Patch Changes
+
+- 28ba78a: The atomic write of a file has one home, the entry `./atomic` of `@mark1russell7/files`.
+  
+  - `@procedures/fs/files` exports `writeFileAtomic()` and `writeFileAtomicSync()` from the home. The names and the options are the same.
+  - A close of the temporary file that fails does not close the same descriptor two times.
+  - The file stores of `@procedures/store` and the kept tiles of `@procedures/geo` use the function of the home. The program store now flushes its file to the disk before the rename.
+  - An archive, a download of S3, a shot of a page and a copy of a database try the last rename again while Windows holds the target.
+- 68695ef: The dependency `@mark1russell7/service` starts at 0.15.8. No export changes.
+- Updated dependencies [2405872]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [fbcc6f5]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+  - @procedures/collections@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

@@ -1,5 +1,34 @@
 # @procedures/sqlite
 
+## 0.77.1
+
+### Patch Changes
+
+- 28ba78a: The atomic write of a file has one home, the entry `./atomic` of `@mark1russell7/files`.
+  
+  - `@procedures/fs/files` exports `writeFileAtomic()` and `writeFileAtomicSync()` from the home. The names and the options are the same.
+  - A close of the temporary file that fails does not close the same descriptor two times.
+  - The file stores of `@procedures/store` and the kept tiles of `@procedures/geo` use the function of the home. The program store now flushes its file to the disk before the rename.
+  - An archive, a download of S3, a shot of a page and a copy of a database try the last rename again while Windows holds the target.
+- 5f589d1: `@procedures/sqlite` has the worker of checkpoints of `@mark1russell7/sqlite` as procedures.
+  
+  - `sqlite.startCheckpointWorker` starts a thread that copies the WAL files of databases into their files, and gives its handle. `handle.close` and the end of the handle scope stop the thread.
+  - `sqlite.checkpointWorker.pause`, `.resume`, `.round` and `.startLog` take the handle. A round gives the outcome of each file.
+  - Each pause, each round and each log start gives a span below the span of the call, a duration metric and a log record. Each file of a round has a span below the span of the round, with the times of the thread.
+  - A file that is behind, a slow checkpoint, a fault and a thread that ends with no stop give log records. The signals have the name of a file, with no folder.
+  - The start and each resume give a span, a duration metric and an ERROR record for a failure.
+  - The MCP server of `@procedures/bundle-mcp` does not show the five procedures as tools, because an agent has no use for a thread of checkpoints.
+- fbcc6f5: New versions of the home packages give new procedures: the due, the first and the last fire time of a schedule (`algebra.cron.dueFire`, `firstFire`, `lastFire`), the cycles of a directed graph (`collections.graph.directedCycles`, `cycleThrough`), the unique keys of a list (`collections.uniqueKeys`), and the facts, the check and the copy of the databases of a folder (`sqlite.databaseFacts`, `checkDatabases`, `copyDatabases`, `databaseNames`). The four sqlite procedures are not tools of the MCP server yet. The charts of `@procedures/pages` accept the field kind `json` and the field role `content` of splay.
+- Updated dependencies [2405872]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes
