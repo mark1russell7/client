@@ -340,6 +340,20 @@ function runGate(gate: string, jobs: readonly JobRecords[], ...args: readonly st
   }
 }
 
+describe("the jobs of the second look", () => {
+  const rounds = secondLook({ outcome: "no read", more: ["part-1"] });
+  const text = (path: string): string => readFileSync(new URL(`../../../.github/${path}`, import.meta.url), "utf8");
+  const job = /^ {2}mongo-speed-more:\n[\s\S]*?(?=^ {2}[\w-]+:$)/m.exec(text("workflows/ci.yml"))?.[0] ?? "";
+  const action = text("actions/store-gate-job/action.yml");
+
+  // The workflow has the rounds as a number, or it takes the output of the first look. A number must be the number of the rule.
+  it.each(["from", "rounds"] as const)("take the input %s from the rule", (name) => {
+    const given = new RegExp(`^ {10}${name}: (.+)$`, "m").exec(job)?.[1];
+    const value = given ?? new RegExp(`^ {2}${name}:\\n {4}description: .+\\n {4}default: (.+)$`, "m").exec(action)?.[1];
+    expect([JSON.stringify(String(rounds?.[name])), `\${{ needs.mongo-speed-look.outputs.${name} }}`]).toContain(value);
+  });
+});
+
 describe("the gate record of the store", () => {
   const slower = (name: string): number => (name === "part-1" ? 1.3 : 1);
   const jobs = [jobOf("1", same), jobOf("2", same)];
