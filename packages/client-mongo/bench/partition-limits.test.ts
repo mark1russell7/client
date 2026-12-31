@@ -93,7 +93,8 @@ describe("the file of the limits", () => {
   });
 });
 
-describe("the programs of the gate", () => {
+// Each test starts up to three programs in sequence, and a loaded computer starts them slowly
+describe("the programs of the gate", { timeout: 60_000 }, () => {
   let folder: string;
   beforeEach(() => void (folder = mkdtempSync(join(tmpdir(), "partition-gate-"))));
   afterEach(() => rmSync(folder, { recursive: true, force: true }));
@@ -141,6 +142,14 @@ describe("the programs of the gate", () => {
     const gate = start("partition-gate.ts", ["--jobs", write("empty", []), "--out", join(folder, "gate.json"), "--limits", join(folder, "limits.json")]);
     expect([gate.status, gate.stdout.includes("has no job of the gate row")]).toEqual([2, true]);
     expect(JSON.parse(readFileSync(join(folder, "gate.json"), "utf8"))).toMatchObject({ outcome: "no read", exitCode: 2 });
+  });
+
+  it("fails the watch for a block of the newest job", () => {
+    const at = new Date().toISOString();
+    const watch = (name: string, change: Parameters<typeof jobsOf>[0]) => start("partition-awake.ts", ["--jobs", write(name, jobsOf({ ...change, job: { at, source: "same source" } }))]);
+    expect(watch("good", {}).status).toBe(0);
+    const blocked = watch("abort", { change: (id) => (id === HEAD_ARM ? { transactionsAborted: 1 } : {}) });
+    expect([blocked.status, blocked.stdout.includes("::error title=The store of main blocks::200-p2")]).toEqual([1, true]);
   });
 
   it("checks a file of limits against the file before it", () => {

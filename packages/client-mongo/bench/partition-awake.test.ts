@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { awakeOf } from "./partition-awake-rule.js";
-import { AA_ARM, PARTITION_GATE_CASES, type PairJob } from "./partition-pairs.js";
+import { AA_ARM, HEAD_ARM, PARTITION_GATE_CASES, type PairJob } from "./partition-pairs.js";
 import { SLOW_CPU, realJob } from "./partition-fixture.js";
 import type { PartitionLimitsFile } from "./partition-limits.js";
 
@@ -39,6 +39,15 @@ describe("awakeOf", () => {
     const limits = { cases: { "200-p2": entry, "200-p4": entry } } as unknown as PartitionLimitsFile;
     const noisy = [8, 1].flatMap((days) => night(days, { change: (id, _, count) => (id === AA_ARM ? { p99Ms: count.p99Ms * 2 } : {}) }));
     expect(awake(noisy, limits)).toEqual([false, false]);
+  });
+
+  it("tells a block of the newest job of a case, and not of an older job", () => {
+    const abort = { change: (id: string) => (id === HEAD_ARM ? { transactionsAborted: 1 } : {}) };
+    const blocksOf = (jobs: readonly PairJob[]): boolean[] => awakeOf(jobs, null, now).map((read) => read.blocks);
+    expect(blocksOf([...night(1), ...night(0, abort)])).toEqual([true, true]);
+    expect(blocksOf([...night(0), ...night(1, abort)])).toEqual([false, false]);
+    expect(blocksOf([...night(0, abort).slice(0, 1), ...night(0).slice(1)])).toEqual([true, false]);
+    expect(blocksOf([])).toEqual([false, false]);
   });
 
   it("refuses a record with no time", () => {

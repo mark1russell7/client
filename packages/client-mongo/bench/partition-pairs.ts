@@ -294,6 +294,9 @@ export function pairOf(job: PairJob, limits: PairLimit | null): PairRead {
   if (!(bound >= PAIR_BOUNDS.least && bound <= PAIR_BOUNDS.most)) throw new RangeError(`${job.file}: the rules hold for ${PAIR_BOUNDS.least} to ${PAIR_BOUNDS.most} writes in flight, not ${bound}`);
   // An abort needs no steady disk: no child of the records has one, also on a slow disk
   if (aborts > 0) return read("block", `${aborts} transactions of the head aborted, and the limit is 0`);
+  // A failed write needs no steady disk either. Each child of the base in the job then shows that the runner is not the cause
+  const failedWrites = all.filter((child) => child.id === HEAD_ARM && child.count.driverHeld && child.count.failures > 0).length;
+  if (failedWrites > 0 && all.filter(isBase).every((child) => child.count.failures === 0)) return read("block", `a write failed in ${failedWrites} children of the head and in no child of the base`);
   // The children of the base have the store that the change does not touch. When they fail too, the runner can be the cause
   if (failedHead >= FAILED_CHILDREN && failedBase === 0) return read("block", `${failedHead} children of the head stopped with an error or took longer than their cap, and no child of the base did`);
   if (failedHead >= FAILED_CHILDREN) return read("no read", `no read: the children of this runner. ${failedHead} children of the head and ${failedBase} of the base stopped with an error or took longer than their cap`, "child");

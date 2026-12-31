@@ -83,6 +83,13 @@ describe("pairOf at the default bound", () => {
     expect(pairOf(failure([HEAD_ARM, BASE_ARM]), LIMIT).outcome).toBe("pass");
   });
 
+  it("blocks a failed write of the head also on a slow disk, and not beside a late driver or a failed write of the base", () => {
+    const failure = (ids: readonly string[], late = false) => realJob({ cpu: SLOW_CPU, change: (id, round) => (ids.includes(id) && round === 4 ? { failures: 1, driverHeld: !late } : {}) });
+    expect(pairOf(failure([HEAD_ARM]), LIMIT)).toMatchObject({ outcome: "block", note: expect.stringContaining("a write failed in 1 children of the head") });
+    expect(pairOf(failure([HEAD_ARM], true), LIMIT)).toMatchObject({ outcome: "no read", noRead: "disk" });
+    expect(pairOf(failure([HEAD_ARM, AA_ARM]), LIMIT)).toMatchObject({ outcome: "no read", noRead: "disk" });
+  });
+
   it("blocks a head that fails the absolute reading, and gives no read when its base fails it too", () => {
     const poor = (ids: readonly string[]) => realJob({ change: (id) => (ids.includes(id) ? { p99Ms: 1_200 } : {}) });
     expect(pairOf(poor([HEAD_ARM]), LIMIT)).toMatchObject({ outcome: "block", note: expect.stringContaining("absolute reading") });
