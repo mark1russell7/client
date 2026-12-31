@@ -13,10 +13,12 @@ import type { FsHashOutput, FsTempOutput, FsWatchOutput, FsWriteJsonOutput } fro
 
 let folder: string;
 const made: string[] = [];
+const timers: NodeJS.Timeout[] = [];
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "fs-r44-"));
 });
 afterEach(() => {
+  for (const timer of timers.splice(0)) clearInterval(timer);
   rmSync(folder, { recursive: true, force: true });
   for (const path of made.splice(0)) rmSync(path, { recursive: true, force: true });
 });
@@ -86,11 +88,13 @@ describe("fs.temp (R44)", () => {
 /**
  * This function writes a file again and again until the watcher reports a change. The watcher
  * starts with the first read of its stream, and no event tells when it is ready. One write after a
- * fixed time is lost when the start takes longer, and then the stream waits for ever.
+ * fixed time is lost when the start takes longer, and then the stream waits for ever. A test that
+ * passes its time limit does not come to the `finally`, so `afterEach` stops the writes too.
  */
 async function writeUntilSeen<T>(path: string, change: Promise<T>): Promise<T> {
   let count = 0;
   const writes = setInterval(() => writeFileSync(path, String(count++)), 20);
+  timers.push(writes);
   try {
     return await change;
   } finally {
