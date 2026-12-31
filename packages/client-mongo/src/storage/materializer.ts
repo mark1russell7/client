@@ -978,9 +978,10 @@ export class ViewMaterializer {
       const description = (change["updateDescription"] ?? {}) as { updatedFields?: Document; removedFields?: string[] };
       const movable = type === "delete" || type === "replace" || (type === "update" && (Object.hasOwn(description.updatedFields ?? {}, field) || (description.removedFields ?? []).includes(field)));
       if (movable) {
-        ruled = this.partitionOfRule(change, watch.source);
+        const rule = this.partitionOfRule(change, watch.source);
+        ruled = rule.partition;
         if (ruled === undefined) {
-          this.noteBroadcast(type, watch);
+          this.noteBroadcast(type, watch, rule.error);
           return watch.partitions.keys();
         }
       }
@@ -1009,43 +1010,43 @@ export class ViewMaterializer {
   /**
    * The partition of the views that the rule of a source (`storageSources`) gives for a change with no
    * pre-image: a delete, a replace or an update. The document is `fullDocument`, else `documentKey`,
-   * and `partitionOf` of the form reads its storage partition. The result is undefined, and the change
+   * and `partitionOf` of the form reads its storage partition. The result has no partition, and the change
    * then reaches each partition, in these cases:
    *
    * - The source has no rule, or the change has no document and no key.
-   * - The form or the mapping gives `undefined`, or one of them fails.
+   * - The form or the mapping gives `undefined`, or one of them fails: then the result has the error.
    * - The key tells another storage partition than the document after the change: the document moved.
    *
    * The method asks the rule for the change, not for each partition of the source.
    */
-  private partitionOfRule(change: Document, source: string): string | undefined {
+  private partitionOfRule(change: Document, source: string): { readonly partition?: string; readonly error?: unknown } {
     const storageSource = this.storageSources.get(source);
     const after = change["fullDocument"] as Document | null | undefined;
     const key = change["documentKey"] as Document | null | undefined;
     const doc = after ?? key;
-    if (!storageSource || !doc) return undefined;
+    if (!storageSource || !doc) return {};
     try {
       const storagePartition = storageSource.form.partitionOf(doc);
-      if (typeof storagePartition !== "string") return undefined;
+      if (typeof storagePartition !== "string") return {};
       if (after && key) {
         const before = storageSource.form.partitionOf(key);
-        if (before !== undefined && before !== storagePartition) return undefined;
+        if (before !== undefined && before !== storagePartition) return {};
       }
       const viewPartition = storageSource.viewPartitionOf(storagePartition);
-      return typeof viewPartition === "string" ? viewPartition : undefined;
-    } catch {
-      return undefined;
+      return typeof viewPartition === "string" ? { partition: viewPartition } : {};
+    } catch (error) {
+      return { error };
     }
   }
 
   /**
    * This method records a change that reaches each partition of its source, and warns once about the
    * first such delete of a source that the start check did not name. Two causes need it, because the
-   * start check cannot see them: a rule that reads no partition from the key of a delete, and a
+   * start check cannot see them: a rule that fails or reads no partition from the key of a delete, and a
    * delete with no image in a source that has pre-images. During that check, a delete writes no line:
    * the line of the check tells more, and a later delete writes a line when the check wrote none.
    */
-  private noteBroadcast(operation: string, watch: SourceWatch): void {
+  private noteBroadcast(operation: string, watch: SourceWatch, error?: unknown): void {
     const { source } = watch;
     const partitions = watch.partitions.size;
     if (partitions < 2) return;
@@ -1053,11 +1054,13 @@ export class ViewMaterializer {
     if (operation !== "delete" || watch.broadcastNamed || watch.routeCheck === "runs" || !this.started) return;
     watch.broadcastNamed = true;
     const rule = this.storageSources.has(source);
+    const noPartition = rule ? "the rule in storageSources gives no partition for the key of the delete" : "the delete has no pre-image";
+    const cause = error === undefined ? noPartition : `the rule in storageSources failed: ${String((error as Error)?.message ?? error)}`;
     this.log(
       "warn",
       "A delete told no partition: it runs a pass in each partition of its source",
-      { collection: source, partitions, rule },
-      `a delete in ${source} told no partition, so it runs a pass in each of its ${String(partitions)} partitions: ${rule ? "the rule in storageSources gives no partition for the key of the delete" : "the delete has no pre-image"}`
+      { collection: source, partitions, rule, ...(error === undefined ? {} : { error }) },
+      `a delete in ${source} told no partition, so it runs a pass in each of its ${String(partitions)} partitions: ${cause}`
     );
   }
 

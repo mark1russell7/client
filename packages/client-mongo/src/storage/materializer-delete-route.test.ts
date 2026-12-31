@@ -5,7 +5,6 @@
  * test uses a real MongoDB: set `MONGO_TEST_URL` to a replica set. It skips on a single server.
  */
 
-import { EventEmitter } from "node:events";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MongoClient, type Db, type Document } from "mongodb";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
@@ -13,11 +12,10 @@ import { ms } from "@procedures/client";
 import { DEFAULT_STORED_FORM, SEPARATOR } from "./document-storage.js";
 import { identityPartition, ViewMaterializer, type ViewMaterializerOptions, type ViewStorageSource } from "./materializer.js";
 import { BROADCAST_PARTITIONS } from "./view-telemetry.js";
+import { fakeViewDb, SOURCE } from "../../test/fake-views.js";
 
-type FakeStream = EventEmitter & { close(): Promise<void> };
 type Warning = { message: string; fields: Record<string, unknown> };
 
-const SOURCE = "items";
 const partitionAt = (index: number): string => `t${index}`;
 const allOf = (partitions: number): string[] => Array.from({ length: partitions }, (_, index) => partitionAt(index));
 /** The stored id of a document in the default form. */
@@ -29,32 +27,18 @@ const viewOf = (partition: string): Document => ({ _id: `v-${partition}`, _part:
 const fieldRule: ViewStorageSource = { form: { partitionOf: (doc) => (typeof doc["_part"] === "string" ? doc["_part"] : undefined) }, viewPartitionOf: identityPartition };
 
 /** A materializer on a fake database, with one view for each partition. `passes` has the partition of each pass. */
-async function fakeViews(partitions: number, options: { images?: boolean; checked?: Promise<void>; storageSources?: ViewMaterializerOptions["storageSources"] } = {}) {
+async function routedViews(partitions: number, options: { images?: boolean; checked?: Promise<void>; storageSources?: ViewMaterializerOptions["storageSources"] } = {}) {
   const passes: string[] = [];
   const warnings: Warning[] = [];
-  const streams = new Map<string, FakeStream>();
-  const views = allOf(partitions).map(viewOf);
-  const collection = (name: string): Document => ({
-    watch: () => {
-      const stream = Object.assign(new EventEmitter(), { close: async () => undefined }) as FakeStream;
-      streams.set(name, stream);
-      setTimeout(() => stream.emit("resumeTokenChanged", { _data: "t0" }), 0);
-      return stream;
-    },
-    find: () => ({ toArray: async () => views }),
-    createIndex: async () => "index",
-    updateOne: async () => ({}),
+  const { db, streams } = fakeViewDb({
+    documents: allOf(partitions).map(viewOf),
     // The first command of a run reads the status of its view. The run ends there: these tests count the runs
-    aggregate: ([stage]: Array<{ $match: Document }>) => {
-      passes.push(stage!.$match["_part"] as string);
+    onRead: ([stage]) => {
+      passes.push((stage!["$match"] as Document)["_part"] as string);
       throw new Error("the fake runs no pipeline");
     },
+    listCollections: async () => (await options.checked, [{ name: SOURCE, options: options.images ? { changeStreamPreAndPostImages: { enabled: true } } : {} }]),
   });
-  const db = {
-    databaseName: "fake",
-    collection,
-    listCollections: () => ({ toArray: async () => (await options.checked, [{ name: SOURCE, options: options.images ? { changeStreamPreAndPostImages: { enabled: true } } : {} }]) }),
-  } as unknown as Db;
   const materializer = new ViewMaterializer({
     db: () => db,
     debounce: ms(5),
@@ -86,18 +70,18 @@ describe("the passes of a delete, for each way to its partition", () => {
     const last = partitionAt(partitions - 1);
     const hot = (image: boolean): Document[] => Array.from({ length: 100 }, (_, n) => deleted(last, String(n), image));
 
-    const none = await fakeViews(partitions);
+    const none = await routedViews(partitions);
     expect(await none.after(deleted(last))).toEqual(allOf(partitions).sort());
     // The debounce joins the burst, so a burst in one partition costs the same passes as one delete
     expect(await none.after(...hot(false))).toEqual(allOf(partitions).sort());
     await none.end();
 
-    const image = await fakeViews(partitions, { images: true });
+    const image = await routedViews(partitions, { images: true });
     expect(await image.after(deleted(last, "x", true))).toEqual([last]);
     expect(await image.after(...hot(true))).toEqual([last]);
     await image.end();
 
-    const rule = await fakeViews(partitions, { storageSources: { [SOURCE]: identityPartition } });
+    const rule = await routedViews(partitions, { storageSources: { [SOURCE]: identityPartition } });
     expect(await rule.after(deleted(last))).toEqual([last]);
     expect(await rule.after(...hot(false))).toEqual([last]);
     // One delete in each partition has work in each partition, so no route makes it smaller
@@ -107,7 +91,7 @@ describe("the passes of a delete, for each way to its partition", () => {
 
   it("asks the rule a fixed number of times for each delete, not one time for each partition", async () => {
     let asked = 0;
-    const views = await fakeViews(1_000, { storageSources: { [SOURCE]: (partition) => (asked++, partition) } });
+    const views = await routedViews(1_000, { storageSources: { [SOURCE]: (partition) => (asked++, partition) } });
     expect(await views.after(deleted("t7"))).toEqual(["t7"]);
     expect(asked).toBe(1);
     await views.end();
@@ -118,14 +102,14 @@ describe("the passes of a delete, for each way to its partition", () => {
     const moved = { ...key, _part: "t2" };
     // This form reads the id only, so the storage partition stays t1 and the views read the document in t2
     const idForm: ViewStorageSource["form"] = { partitionOf: (doc) => String(doc["_id"]).split(SEPARATOR)[0] };
-    const views = await fakeViews(4, { storageSources: { [SOURCE]: { form: idForm, viewPartitionOf: identityPartition } } });
+    const views = await routedViews(4, { storageSources: { [SOURCE]: { form: idForm, viewPartitionOf: identityPartition } } });
     expect(await views.after({ operationType: "replace", documentKey: key, fullDocument: { ...key, _part: "t1" } })).toEqual(["t1"]);
     expect(await views.after({ operationType: "update", documentKey: key, fullDocument: moved, updateDescription: { updatedFields: { _part: "t2" } } })).toEqual(["t1", "t2"]);
     await views.end();
 
     // The form reads the partition of a document from its field, and of a key from its id: the two differ after a move
     const form: ViewStorageSource["form"] = { partitionOf: (doc) => (typeof doc["_part"] === "string" ? doc["_part"] : String(doc["_id"]).split(SEPARATOR)[0]) };
-    const moves = await fakeViews(4, { storageSources: { [SOURCE]: { form, viewPartitionOf: identityPartition } } });
+    const moves = await routedViews(4, { storageSources: { [SOURCE]: { form, viewPartitionOf: identityPartition } } });
     expect(await moves.after({ operationType: "replace", documentKey: key, fullDocument: { ...key, _part: "t2" } })).toEqual(allOf(4));
     await moves.end();
   });
@@ -135,7 +119,7 @@ describe("the record of a delete that reaches each partition", () => {
   const RUNTIME = "A delete told no partition: it runs a pass in each partition of its source";
 
   it("warns once when the rule of a source gives no partition for the key of a delete", async () => {
-    const views = await fakeViews(3, { storageSources: { [SOURCE]: fieldRule } });
+    const views = await routedViews(3, { storageSources: { [SOURCE]: fieldRule } });
     // The start cannot tell it: the source has a rule
     expect(views.warnings).toEqual([]);
     expect(await views.after(deleted("t1"))).toEqual(allOf(3));
@@ -144,8 +128,18 @@ describe("the record of a delete that reaches each partition", () => {
     await views.end();
   });
 
+  it("names the error of a rule that fails, and not a key with no partition", async () => {
+    const failure = new TypeError("the map has no such partition");
+    const views = await routedViews(3, { storageSources: { [SOURCE]: () => {
+      throw failure;
+    } } });
+    expect(await views.after(deleted("t1"), deleted("t2"))).toEqual(allOf(3));
+    expect(views.warnings).toEqual([{ message: RUNTIME, fields: { component: "materializer", collection: SOURCE, partitions: 3, rule: true, error: failure } }]);
+    await views.end();
+  });
+
   it("warns once when a source with pre-images gives a delete with no image", async () => {
-    const views = await fakeViews(3, { images: true });
+    const views = await routedViews(3, { images: true });
     expect(await views.after(deleted("t1", "x", true))).toEqual(["t1"]);
     expect(views.warnings).toEqual([]);
     expect(await views.after(deleted("t1"), deleted("t2"))).toEqual(allOf(3));
@@ -154,7 +148,7 @@ describe("the record of a delete that reaches each partition", () => {
   });
 
   it("writes no second line for a source with neither, because the start names it", async () => {
-    const views = await fakeViews(3);
+    const views = await routedViews(3);
     await views.after(deleted("t1"));
     expect(views.warnings.map((line) => line.message)).toEqual(["A delete in this source runs a pass in each partition: turn on pre-images, or give storageSources"]);
     await views.end();
@@ -163,7 +157,7 @@ describe("the record of a delete that reaches each partition", () => {
   it("lets the start check write its line when a delete comes during that check", async () => {
     let end = (): void => undefined;
     const checked = new Promise<void>((resolve) => (end = resolve));
-    const views = await fakeViews(3, { checked });
+    const views = await routedViews(3, { checked });
     expect(await views.after(deleted("t1"))).toEqual(allOf(3));
     expect(views.warnings).toEqual([]);
     end();
@@ -174,11 +168,11 @@ describe("the record of a delete that reaches each partition", () => {
   });
 
   it("writes nothing for a source of one partition, or for a delete that tells its partition", async () => {
-    const one = await fakeViews(1, { storageSources: { [SOURCE]: fieldRule } });
+    const one = await routedViews(1, { storageSources: { [SOURCE]: fieldRule } });
     await one.after(deleted("t0"));
     expect(one.warnings).toEqual([]);
     await one.end();
-    const ruled = await fakeViews(3, { storageSources: { [SOURCE]: identityPartition } });
+    const ruled = await routedViews(3, { storageSources: { [SOURCE]: identityPartition } });
     await ruled.after(deleted("t0"));
     expect(ruled.warnings).toEqual([]);
     await ruled.end();
@@ -188,7 +182,7 @@ describe("the record of a delete that reaches each partition", () => {
     const capture = captureTelemetry();
     const unregister = capture.register();
     try {
-      const views = await fakeViews(3, { storageSources: { [SOURCE]: fieldRule } });
+      const views = await routedViews(3, { storageSources: { [SOURCE]: fieldRule } });
       await views.after(deleted("t1", "zq-private"), deleted("t2", "zq-private"));
       await views.after({ operationType: "insert", documentKey: { _id: "n" }, fullDocument: { _id: "n", _part: "t1" } });
       await views.end();

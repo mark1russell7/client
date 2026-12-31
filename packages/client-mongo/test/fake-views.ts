@@ -13,6 +13,39 @@ type FakeStream = EventEmitter & { close(): Promise<void> };
 /** The collection that each view reads by default. */
 export const SOURCE = "items";
 
+/** The parts of the fake database that a test can set. */
+export interface FakeViewDbOptions {
+  /** The documents of the views. */
+  readonly documents: readonly Document[];
+  readonly poolSize?: number;
+  /** The answer to the question for the options of the source. */
+  listCollections?(): Promise<Document[]>;
+  /** The call of each read of a status, which is the first command of a run. The default is a view with no status. */
+  onRead?(pipeline: Document[]): void;
+}
+
+/** A fake database with the documents of the views and one change stream for each collection. A test gives the changes to `streams`. */
+export function fakeViewDb({ documents, poolSize = 100, listCollections = async () => [], onRead }: FakeViewDbOptions): { db: Db; streams: ReadonlyMap<string, EventEmitter> } {
+  const streams = new Map<string, FakeStream>();
+  const collection = (name: string): Document => ({
+    watch: () => {
+      const stream = Object.assign(new EventEmitter(), { close: async () => undefined }) as FakeStream;
+      streams.set(name, stream);
+      setTimeout(() => stream.emit("resumeTokenChanged", { _data: "t0" }), 0);
+      return stream;
+    },
+    find: () => ({ toArray: async () => documents }),
+    createIndex: async () => "index",
+    updateOne: async () => ({}),
+    aggregate: (pipeline: Document[]) => {
+      onRead?.(pipeline);
+      return { toArray: async () => [] };
+    },
+  });
+  const db = { databaseName: "fake", client: { options: { maxPoolSize: poolSize } }, collection, listCollections: () => ({ toArray: listCollections }) } as unknown as Db;
+  return { db, streams };
+}
+
 /** One run of a view, with its times on the fake clock. */
 export interface FakeRun {
   readonly partition: string;
@@ -42,24 +75,11 @@ export interface FakeViewsOptions {
 /** The materializer after its start. The runs of the start take no time, and `runs` does not have them. */
 export async function fakeViews({ views, runMs, sources = {}, outcome = () => false, partly = false, poolSize = 100 }: FakeViewsOptions) {
   const clock = fakeClock();
-  const streams = new Map<string, FakeStream>();
   const runs: FakeRun[] = [];
   const logs: string[] = [];
   let started = false;
   const documents = [...views].flatMap(([partition, names]) => names.map((name): Document => ({ _id: name, _part: partition, collections: sources[name] ?? [SOURCE], pipeline: [], targetCollection: `out-${name}` })));
-  const collection = (name: string): Document => ({
-    watch: () => {
-      const stream = Object.assign(new EventEmitter(), { close: async () => undefined }) as FakeStream;
-      streams.set(name, stream);
-      setTimeout(() => stream.emit("resumeTokenChanged", { _data: "t0" }), 0);
-      return stream;
-    },
-    find: () => ({ toArray: async () => documents }),
-    createIndex: async () => "index",
-    updateOne: async () => ({}),
-    aggregate: () => ({ toArray: async () => [] }),
-  });
-  const db = { databaseName: "fake", client: { options: { maxPoolSize: poolSize } }, collection, listCollections: () => ({ toArray: async () => [] }) } as unknown as Db;
+  const { db, streams } = fakeViewDb({ documents, poolSize });
   const materializer = new ViewMaterializer({ db: () => db, clock, logger: { log: (_level, message) => void logs.push(message) } });
   materializer["run"] = async ({ _id: view }, partition, until = Number.POSITIVE_INFINITY) => {
     if (!started) return false;
