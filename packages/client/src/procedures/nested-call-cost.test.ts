@@ -151,7 +151,11 @@ describe("the spans of the API", () => {
   });
 });
 
-describe.runIf(Number.parseInt(process.versions.node, 10) >= CHAIN_HEAP_NODE)("the bytes of a step of client.chain", () => {
+// The mutation run changes the source files in place, and the new process then counts the bytes of that added code too:
+// 42,300 a step. Stryker gives each of its test workers this variable.
+const mutationRun = process.env["STRYKER_MUTATOR_WORKER"] !== undefined;
+
+describe.runIf(!mutationRun && Number.parseInt(process.versions.node, 10) >= CHAIN_HEAP_NODE)("the bytes of a step of client.chain", () => {
   const packageFolder = fileURLToPath(new URL("../..", import.meta.url));
   // CI gives the spread of ten processes. One process is enough for a quick check: the spread is less than 1 %.
   const runs = process.env["CI"] ? 10 : 1;

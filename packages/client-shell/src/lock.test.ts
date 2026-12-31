@@ -2,10 +2,10 @@ import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { spawnProgram, spawnProgramSync } from "./command/spawn.js";
-import { acquireLock, acquireLockAsync, acquireLockUnless, FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, holds, judgeLock, lockText, parseOwner, processRuns, readLock, releaseHeld, releaseLock, removalLock, removeIfSame, REMOVE_STALE_MS, SELF_START, selfOwner, START_MARGIN_MS, withFileLock, type LockFound, type LockOwner, type WaitPolicy } from "./lock.js";
+import { acquireLock, acquireLockAsync, acquireLockUnless, FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, holds, judgeLock, lockText, parseOwner, processRuns, processStartAsync, readLock, releaseHeld, releaseLock, removalLock, removeIfSame, REMOVE_STALE_MS, SELF_START, selfOwner, START_MARGIN_MS, withFileLock, type LockFound, type LockOwner, type WaitPolicy } from "./lock.js";
 import { shellLockRead } from "./procedures/shell/lock/read.js";
 
 // readFileSync is a spy that calls the real function. A test of a race sets a step of another process into one read.
@@ -19,6 +19,13 @@ const realRead = (await vi.importActual<typeof import("node:fs")>("node:fs")).re
 
 const temps: string[] = [];
 const children: ChildProcess[] = [];
+
+// On Windows, the start time of a process comes from a new PowerShell, and `processStartAsync` stops it after 30 s. The first
+// one of a nightly runner took longer, and a wait for a lock with no start time respects the lock. Thus the tests that ask
+// for a real start time begin after one answer.
+beforeAll(async () => {
+  if (process.platform === "win32") await vi.waitUntil(async () => (await processStartAsync(process.pid)) !== null, { timeout: 150_000, interval: 100 });
+}, 160_000);
 
 afterEach(() => {
   for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
