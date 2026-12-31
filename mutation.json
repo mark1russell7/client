@@ -60,7 +60,9 @@
     "shell": {
       "dir": "packages/client-shell",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
-      "gate": 63
+      "gate": 63,
+      "gateOver": "package",
+      "cuts": { "all": { "files": ["src/**/*.ts"], "count": 4 } }
     },
     "datastore": {
       "dir": "packages/datastore",
@@ -98,7 +100,8 @@
         "open-queries": ["src/contract/datastore.ts:581-818"],
         "open-changes": ["src/contract/datastore.ts:819-9999"],
         "query": ["src/contract/[h-q]*.ts"],
-        "rows": ["src/contract/[r-z]*.ts"],
+        "rows": ["src/contract/r*.ts"],
+        "schemas": ["src/contract/[s-z]*.ts"],
         "live": ["src/contract/live/**/*.ts", "src/live/**/*.ts"],
         "suite": ["src/testing/contract.ts"],
         "proofs": ["src/testing/d*.ts", "src/definition-text/**/*.ts"],
@@ -107,7 +110,8 @@
         "sql": ["src/sql/[a-q]*.ts"],
         "tables": ["src/sql/[r-z]*.ts"],
         "pages": ["src/define/**/*.ts", "src/entries/**/*.ts", "src/faults/**/*.ts", "src/frames/**/*.ts", "src/query-text/**/*.ts", "src/time/**/*.ts"],
-        "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/eventlog/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"]
+        "blobs": ["src/blob/**/*.ts", "src/s3/**/*.ts"],
+        "stores": ["src/etcd/**/*.ts", "src/eventlog/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"]
       }
     },
     "apps": {

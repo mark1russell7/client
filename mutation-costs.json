@@ -1606,5 +1606,582 @@
         "import": 0
       }
     }
+  },
+  "shell": {
+    "src/cli/argv.ts": {
+      "run": "52886853826",
+      "segments": {
+        "cliArg": 14,
+        "@2": 0,
+        "ArgValue": 240068,
+        "@4": 7,
+        "parseJsonDocument": 16,
+        "@6": 0,
+        "parseJsonOutput": 17,
+        "@8": 0,
+        "@9": 0
+      }
+    },
+    "src/cli/index.ts": {
+      "run": "52886853826",
+      "segments": {
+        "export": 0
+      }
+    },
+    "src/cli/output.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "@2": 0,
+        "exitCode": 0,
+        "cliToolOutputFields": 35,
+        "cliToolOutputSchema": 5,
+        "cliToolJsonOutputSchema": 9,
+        "@7": 0
+      }
+    },
+    "src/cli/program.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "nodeScript": 3,
+        "execPathProgram": 15,
+        "findInPath": 8,
+        "@5": 0,
+        "@6": 0
+      }
+    },
+    "src/cli/search.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "ProgramSpec": 0,
+        "FindProgramOptions": 0,
+        "HOMEBREW_FOLDERS": 144027,
+        "pathFolders": 48,
+        "programCandidates": 76,
+        "findProgram": 32,
+        "exists": 6,
+        "programNotFound": 0,
+        "code": 15,
+        "@11": 0,
+        "requireProgram": 6,
+        "@13": 0
+      }
+    },
+    "src/cli/telemetry.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 240341,
+        "@2": 0,
+        "cliToolErrorType": 72,
+        "CliToolTelemetry": 0,
+        "startCliToolCommand": 2489,
+        "@6": 0
+      }
+    },
+    "src/cli/tool.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "CliShellInput": 0,
+        "ASKED_EXIT_CODES": 144039,
+        "@4": 0,
+        "commandFailure": 7,
+        "CliToolOptions": 0,
+        "CliTool": 0,
+        "commandWords": 53,
+        "defineCliTool": 195648,
+        "@10": 0
+      }
+    },
+    "src/command-text.ts": {
+      "run": "52886853826",
+      "segments": {
+        "LEAD_WORDS": 1248234,
+        "SimpleCommand": 0,
+        "TextGroup": 0,
+        "Paint": 0,
+        "commands": 128045,
+        "paint": 201435,
+        "@7": 0,
+        "PendingDocument": 0,
+        "Stop": 0,
+        "BLANK": 649520,
+        "at": 73412,
+        "char": 110118,
+        "unsure": 36422,
+        "isJoin": 198311,
+        "word0": 165177,
+        "group": 36540,
+        "blanks": 230034,
+        "newline": 139748,
+        "lines": 221617,
+        "comment": 127504,
+        "startsWord": 428632,
+        "code": 55059,
+        "nested": 162132,
+        "list": 2709091,
+        "open": 128471,
+        "take": 1817748,
+        "emptyBrackets": 161475,
+        "bracket": 827408,
+        "redirection": 530540,
+        "documents": 34790,
+        "document": 1193642,
+        "body": 464327,
+        "bodyText": 440670,
+        "branches": 1065190,
+        "condition": 717162,
+        "elements": 371271,
+        "arithmetic": 187749,
+        "pair": 504708,
+        "expansion": 632934,
+        "word": 3133372,
+        "single": 454338,
+        "ansi": 540175,
+        "double": 933060,
+        "dollar": 1568159,
+        "parameter": 1137364,
+        "substitution": 364147,
+        "backticks": 811689,
+        "unsureQuote": 14493,
+        "@49": 0,
+        "trailing": 201034,
+        "wild": 72257,
+        "ANSI": 930357,
+        "last": 146824,
+        "@54": 0
+      }
+    },
+    "src/command/exec.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 120797,
+        "programError": 60300,
+        "@3": 0,
+        "stdout": 0,
+        "EXEC_MAX_BUFFER": 136176,
+        "abortError": 154,
+        "@7": 0
+      }
+    },
+    "src/command/failure-words.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 144027,
+        "shapeValues": 1985,
+        "inputSecrets": 5047,
+        "knownSecrets": 13875,
+        "@5": 4416,
+        "failureWords": 13056,
+        "@7": 0
+      }
+    },
+    "src/command/index.ts": {
+      "run": "52886853826",
+      "segments": {
+        "export": 0
+      }
+    },
+    "src/command/limit.ts": {
+      "run": "52886853826",
+      "segments": {
+        "maxBuffer": 270,
+        "@2": 0,
+        "LIMIT_CODES": 144263,
+        "withinLimit": 232,
+        "readWithin": 305,
+        "@6": 183,
+        "@7": 0
+      }
+    },
+    "src/command/lines.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 48009,
+        "LineSplitter": 0,
+        "createLineSplitter": 1200125,
+        "@4": 0
+      }
+    },
+    "src/command/outcome.ts": {
+      "run": "52886853826",
+      "segments": {
+        "CommandOutcome": 0,
+        "NO_END_CODE": 48159,
+        "stopWords": 19985,
+        "endWords": 28,
+        "answerCode": 4,
+        "outcomeOf": 27412,
+        "@7": 0
+      }
+    },
+    "src/command/output.ts": {
+      "run": "52886853826",
+      "segments": {
+        "DEFAULT_MAX_OUTPUT_BYTES": 200040,
+        "add": 324045,
+        "buffer": 337099,
+        "text": 49658,
+        "@5": 0,
+        "@6": 0
+      }
+    },
+    "src/command/parse.ts": {
+      "run": "52886853826",
+      "segments": {
+        "CommandLineReason": 3960962,
+        "@2": 2935,
+        "@3": 0
+      }
+    },
+    "src/command/processes.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "@2": 0,
+        "StopResult": 0,
+        "ProcessOutputChunk": 0,
+        "ProcessOutputListener": 0,
+        "ProcessFollowItem": 0,
+        "FOLLOW_BUFFER_BYTES": 433911,
+        "Entry": 0,
+        "log": 50528,
+        "@10": 0,
+        "ProcessRegistry": 96018,
+        "start": 93833,
+        "get": 990,
+        "list": 1716,
+        "output": 1386,
+        "subscribe": 8151,
+        "@17": 33013,
+        "exited": 2880,
+        "waitFor": 23857,
+        "stop": 5555,
+        "stopAll": 0,
+        "forget": 245,
+        "reap": 13122,
+        "stopResult": 4040,
+        "endsWithin": 3535,
+        "@26": 0,
+        "processes": 0
+      }
+    },
+    "src/command/program.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "isFile": 0,
+        "@3": 0,
+        "fullyQualified": 28,
+        "windowsPathValue": 33,
+        "windowsPathFolders": 130,
+        "@7": 0,
+        "hasFolder": 10,
+        "programPath": 225071,
+        "@10": 0,
+        "NO_FOLDER": 122989,
+        "StartError": 0,
+        "nameStartError": 470,
+        "nameStartErrors": 109508,
+        "whichCall": 144,
+        "systemProgram": 12,
+        "@17": 0
+      }
+    },
+    "src/command/run.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "answered": 140996,
+        "@3": 0,
+        "exitCode": 0,
+        "unknownEncoding": 4,
+        "TAIL_TO_STREAM": 71443,
+        "withTraceEnv": 98608,
+        "runCommand": 92961,
+        "encoding": 89246,
+        "@10": 99209,
+        "fault": 111429,
+        "limit": 3496205,
+        "@13": 0
+      }
+    },
+    "src/command/spawn.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "startChild": 385347,
+        "ProgramSpawnOptions": 12754,
+        "spawnProgramSync": 91814,
+        "startError": 229,
+        "startErrorCode": 2252,
+        "@7": 0
+      }
+    },
+    "src/command/stream.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "@2": 0,
+        "DEFAULT_HIGH_WATER_MARK": 216071,
+        "span": 29910,
+        "paused": 961755,
+        "stop": 330308,
+        "@7": 0,
+        "@8": 0
+      }
+    },
+    "src/command/subcommand.ts": {
+      "run": "52886853826",
+      "segments": {
+        "ProgramWords": 0,
+        "words": 3007501,
+        "@3": 0,
+        "@4": 0
+      }
+    },
+    "src/command/time-limit.ts": {
+      "run": "52886853826",
+      "segments": {
+        "MAX_DELAY_MS": 245866,
+        "startTimeLimit": 385661,
+        "@3": 0
+      }
+    },
+    "src/command/trace.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 48009,
+        "CommandSpan": 0,
+        "executableName": 480090,
+        "traceEnv": 11736,
+        "commandErrorType": 22482,
+        "@6": 13981,
+        "startCommandSpan": 1207362,
+        "@8": 0
+      }
+    },
+    "src/command/tree-kill.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 605782,
+        "groupLives": 174328,
+        "@3": 0,
+        "signalOrphans": 72436,
+        "@5": 0,
+        "killTree": 105784,
+        "pid": 24928,
+        "@8": 24928,
+        "@9": 0,
+        "killTreeSync": 132,
+        "pid#2": 198,
+        "@12": 0,
+        "END_GRACE_MS": 0,
+        "endings": 48009,
+        "endCommand": 364637,
+        "settle": 722358,
+        "exited": 103627,
+        "live": 240274,
+        "onExit": 0,
+        "onSignal": 1366,
+        "now": 1078,
+        "onHostSignal": 206382,
+        "unhook": 155638,
+        "forget": 222676,
+        "track": 358938,
+        "@26": 0
+      }
+    },
+    "src/estimate.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 3984747,
+        "CommandText": 0,
+        "ProgramCalls": 0,
+        "mask": 200285,
+        "@5": 25064,
+        "BODIES": 252507,
+        "maskQuotes": 12531,
+        "readCommandText": 660,
+        "commandWords": 29,
+        "wordsTo": 2018100,
+        "@11": 339786,
+        "@12": 18099,
+        "flagName": 164120,
+        "plainWords": 95987,
+        "joinLines": 134680,
+        "startsRedirection": 420198,
+        "isWordsEnd": 428857,
+        "programCalls": 9627,
+        "readProgramCalls": 697537,
+        "@20": 142822,
+        "budget": 322378,
+        "FULL_TEXT": 192129,
+        "runTimeNamesAfter": 835571,
+        "@24": 0,
+        "canBe": 314361,
+        "nameOf": 127015,
+        "estimateStarts": 216352,
+        "after": 123284,
+        "startsAfter": 362776,
+        "@30": 7720,
+        "programsOf": 261691,
+        "@32": 0,
+        "@33": 0
+      }
+    },
+    "src/leftovers.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "runMark": 2106,
+        "ProcessReads": 0,
+        "procReads": 59225,
+        "parentOf": 5664,
+        "processesOfRun": 11330,
+        "pids": 19813,
+        "live": 2840,
+        "SweepEnd": 0,
+        "SweepIo": 0,
+        "SweepOptions": 0,
+        "startTimeOf": 14060,
+        "realSweep": 233215,
+        "@14": 0,
+        "sweepRun": 9139,
+        "sweepText": 81,
+        "@17": 0
+      }
+    },
+    "src/lock-telemetry.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 193730,
+        "@2": 0,
+        "LockWaitTelemetry": 0,
+        "startLockWait": 11753,
+        "@5": 0
+      }
+    },
+    "src/lock.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "LockFound": 0,
+        "pauseMs": 0,
+        "LockVerdict": 1678,
+        "lockText": 64362,
+        "@6": 0,
+        "readLock": 1520,
+        "ageMs": 1506,
+        "processRuns": 8790,
+        "@10": 0,
+        "startCommand": 288994,
+        "@12": 0,
+        "startValue": 0,
+        "@14": 0,
+        "processStartAsync": 564,
+        "minutes": 51319,
+        "const": 6383,
+        "REMOVE_WAIT_MS": 64102,
+        "@19": 0,
+        "held": 52317,
+        "@21": 9632,
+        "@22": 0,
+        "releaseHeld": 279,
+        "hold": 1536,
+        "releaseLock": 1704,
+        "holds": 61181,
+        "@27": 0,
+        "acquireLockAsync": 1878,
+        "LockWait": 2898,
+        "@30": 1380,
+        "lines": 303,
+        "@32": 0
+      }
+    },
+    "src/module.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 5717827
+      }
+    },
+    "src/outcome-schema.ts": {
+      "run": "52886853826",
+      "segments": {
+        "CommandOutcomeFields": 0,
+        "commandOutcomeFields": 480090
+      }
+    },
+    "src/procedures/shell/exec.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 8150,
+        "@2": 14670,
+        "shellExec": 6520,
+        "@4": 0
+      }
+    },
+    "src/procedures/shell/index.ts": {
+      "run": "52886853826",
+      "segments": {
+        "export": 0
+      }
+    },
+    "src/procedures/shell/lock/read.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 1026,
+        "@2": 0
+      }
+    },
+    "src/procedures/shell/run.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 115658,
+        "@2": 0
+      }
+    },
+    "src/procedures/shell/stream.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 17406,
+        "@2": 0,
+        "@3": 0
+      }
+    },
+    "src/procedures/shell/which.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 90,
+        "const": 105,
+        "path": 132,
+        "@4": 0
+      }
+    },
+    "src/testing.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 0,
+        "FakeShellInput": 0,
+        "FakeShellResults": 0,
+        "FakeShell": 0,
+        "outputOf": 885,
+        "linesOf": 32,
+        "fakeShell": 814,
+        "procedures": 732,
+        "@9": 0
+      }
+    },
+    "src/types.ts": {
+      "run": "52886853826",
+      "segments": {
+        "import": 720150,
+        "ShellExecInputSchema": 528099,
+        "ShellWhichInputSchema": 96018,
+        "ShellStreamInputSchema": 4656873
+      }
+    }
   }
 }

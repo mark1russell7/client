@@ -25,6 +25,11 @@
  * In those two runs and run 51884194252, five selections took 91 to 111 minutes. They are `rows`, `shapes` and `documents.2`
  * of the datastore, `core` of the compiler and the package `apps`. Thus each of them has more parts.
  *
+ * In run 52886853826, the planned minutes of `rows` were 462 for `rows.ts` and `refusal.ts`, 531 for `schema.ts` and
+ * `search.ts`, and 39 for the live files. Thus the first two groups are different parts. The part `stores` took 96 minutes,
+ * and half of its 616 planned minutes were in the blob and S3 stores. The package `shell` tested 3,869 of its 6,223 mutants
+ * before the stop at 110 minutes, so its cost map gives four parts of 46 minutes or less.
+ *
  * After a large change of a part, make its plan again with `rigor-mutation config <part> --plan`, and write the cost maps
  * with `rigor-mutation costs`. The numbers of a plan come from the times of the tests on one computer.
  */
@@ -170,7 +175,7 @@ describe("the lane file of the mutation tests", () => {
     const { status, stdout, stderr } = spawnSync(process.execPath, ["node_modules/@mark1russell7/rigor-mutation/build/cli.js", "cost-check"], { encoding: "utf8" });
     assert.equal(status, 0, stdout + stderr);
     // With no cut in the lane, the check reads nothing. Thus the test names one part of each cut package.
-    assert.match(stdout, /compiler\.generate\.1:[\s\S]*datastore\.catalog\.1:/);
+    assert.match(stdout, /compiler\.generate\.1:[\s\S]*shell\.all\.1:[\s\S]*datastore\.catalog\.1:/);
   });
 
   it("shows a line that no range of a cut file has", () => {
