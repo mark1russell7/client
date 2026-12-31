@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-testkit 0.3.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-testkit 0.3.10, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-testkit",
-  "version": "0.3.1",
+  "version": "0.3.10",
   "entry": "./process-starts",
   "namespace": [
     "testkit",
@@ -369,6 +369,102 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "startListProblems",
+      "path": [
+        "testkit",
+        "processStarts",
+        "startListProblems"
+      ],
+      "description": "This function gives the problems of a list of the test files that start processes. A suite can keep these files for CI, so a local run stays small. A problem is a test file that starts processes and is not on the list, or a glob of the list with no test file.",
+      "params": [
+        "files",
+        "listed",
+        "read",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "listed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "read": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (path: string) => string. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "path"
+              ],
+              "inputs": [
+                {
+                  "type": "string"
+                }
+              ],
+              "output": {
+                "type": "string"
+              }
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "description": "The name of the list in the messages. The default is `the list of the process tests`."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.texts, options.fixtures: they are not JSON."
+          }
+        },
+        "required": [
+          "files",
+          "listed",
+          "read"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "omitted": [
+        "options.texts",
+        "options.fixtures"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "startsIn",
       "path": [
         "testkit",
@@ -466,11 +562,16 @@ export const manifest: ExportsManifest = {
       "name": "startsOf",
       "reason": "overlay",
       "detail": "It reads the counts of its own process. The procedure testkit.processStarts.startsIn reads counts as data."
+    },
+    {
+      "name": "traceGitStarts",
+      "reason": "output-not-json",
+      "detail": "an object with the method count"
     }
   ],
   "others": {
     "classes": [],
-    "values": 0,
-    "types": 4
+    "values": 1,
+    "types": 6
   }
 };

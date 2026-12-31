@@ -16,7 +16,7 @@ import { conflictedPaths } from "./merge-probe.js";
 import { gitArg } from "./procedures/git/args.js";
 import { commitOf } from "./procedures/git/refs.js";
 import { gitRefUpdate } from "./procedures/git/ref/update.js";
-import { git, GitError, gitTry, type GitRunOptions } from "./procedures/git/run.js";
+import { git, gitAnswerCode, gitFailure, gitTry, type GitRunOptions } from "./procedures/git/run.js";
 import { gitTreeCommit } from "./procedures/git/tree/commit.js";
 import { tracedStep } from "./traced-step.js";
 
@@ -94,17 +94,15 @@ export interface BranchJoinResult {
 async function joinOne(tip: string, member: BranchToJoin, run: GitRunOptions): Promise<JoinedBranch> {
   const name = member.name ?? member.head;
   const known = { name, head: await commitOf(member.head, run) };
-  const inside = await gitTry(["merge-base", "--is-ancestor", known.head, tip], run);
+  const question = ["merge-base", "--is-ancestor", known.head, tip];
+  const inside = await gitTry(question, run);
   if (inside.success) return { ...known, outcome: "present" };
+  if (gitAnswerCode(inside) !== 1) throw gitFailure(question, inside, run.timeout);
   const args = ["-c", "core.quotePath=false", "merge-tree", "--write-tree", "--name-only", "--no-messages", tip, known.head];
   const merge = await gitTry(args, run);
   // The first line is the id of the tree, also after a conflict. With no such line, the merge did not start
   const tree = /^[0-9a-f]{40,64}$/.exec(merge.stdout.split(/\r?\n/, 1)[0] ?? "")?.[0];
-  if (tree === undefined || (!merge.success && merge.exitCode !== 1)) {
-    // `git` gives the right error for an abort, a time limit and a git that did not start
-    if (merge.aborted || merge.timedOut || merge.error !== undefined || merge.truncated) await git(args, run);
-    throw new GitError(args, merge.exitCode, merge.stdout, merge.stderr);
-  }
+  if (tree === undefined || (!merge.success && gitAnswerCode(merge) !== 1)) throw gitFailure(args, merge, run.timeout);
   if (!merge.success) return { ...known, outcome: "conflict", conflicts: [...new Set(conflictedPaths(merge.stdout))] };
   const { hash } = await gitTreeCommit({ cwd: run.cwd, tree, parents: [tip, known.head], message: `Join ${name}\n` }, run);
   return { ...known, outcome: "joined", commit: hash };

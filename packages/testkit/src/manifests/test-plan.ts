@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-testkit 0.3.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-testkit 0.3.10, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-testkit",
-  "version": "0.3.1",
+  "version": "0.3.10",
   "entry": "./test-plan",
   "namespace": [
     "testkit",
@@ -16,6 +16,22 @@ export const manifest: ExportsManifest = {
         "held",
         "impossible",
         "open"
+      ]
+    },
+    "MarkedCaseOptions": {
+      "type": "object",
+      "properties": {
+        "mark": {
+          "type": "string",
+          "description": "The text at the start of a line that marks a test file with split cases, for example `//"
+        },
+        "shard": {
+          "$ref": "#/$defs/Shard",
+          "description": "The shard of this run. With no shard, each case runs."
+        }
+      },
+      "required": [
+        "mark"
       ]
     },
     "PlanLimit": {
@@ -75,6 +91,13 @@ export const manifest: ExportsManifest = {
       "required": [
         "id"
       ]
+    },
+    "ProcessEnv": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {
+        "type": "string"
+      }
     },
     "ReachedTest": {
       "type": "object",
@@ -377,6 +400,57 @@ export const manifest: ExportsManifest = {
           ]
         }
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "markedCaseShare",
+      "path": [
+        "testkit",
+        "testPlan",
+        "markedCaseShare"
+      ],
+      "description": "This function gives the cases of one shard for a marked test file. `text` is the text of the file.",
+      "params": [
+        "file",
+        "text",
+        "cases",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "cases": {
+            "type": "array",
+            "items": {}
+          },
+          "options": {
+            "$ref": "#/$defs/MarkedCaseOptions"
+          }
+        },
+        "required": [
+          "file",
+          "text",
+          "cases",
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {}
+      },
+      "generics": [
+        "T"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -702,6 +776,48 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "shardFromEnv",
+      "path": [
+        "testkit",
+        "testPlan",
+        "shardFromEnv"
+      ],
+      "description": "This function reads the shard of a run from a variable of the environment. With no text, it gives undefined, and each case runs. A bad text throws.",
+      "params": [
+        "variable",
+        "env"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "variable": {
+            "type": "string"
+          },
+          "env": {
+            "$ref": "#/$defs/ProcessEnv"
+          }
+        },
+        "required": [
+          "variable"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Shard"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "slowestShare",
       "path": [
         "testkit",
@@ -788,6 +904,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 0,
-    "types": 11
+    "types": 12
   }
 };

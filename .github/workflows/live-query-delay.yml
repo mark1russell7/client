@@ -37,12 +37,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - run: pnpm --filter "@procedures/datastore..." build
       - name: The cases of the gate
         working-directory: packages/datastore
@@ -72,19 +72,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - run: pnpm --filter "@procedures/datastore..." build
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: live-query-delay-job-*
           merge-multiple: true
           path: packages/datastore/bench-out
-      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
+      - uses: mark1russell7/template/.github/actions/gate-record@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         with:
           mode: start
       - name: The delay gate
@@ -95,7 +95,7 @@ jobs:
         working-directory: packages/datastore
         run: node --import tsx bench/live-gate.ts --kind laws --jobs bench-out/laws --laws laws-out
       # A gate that blocks also keeps its record.
-      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
+      - uses: mark1russell7/template/.github/actions/gate-record@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         if: always()
         with:
           mode: upload

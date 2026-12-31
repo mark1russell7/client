@@ -307,6 +307,16 @@ describe("symlinks and junctions", () => {
     await expect(call("fs.read", { path: "../outside/secret.txt" }, linked)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
+  // A junction has an absolute target only
+  it.skipIf(WINDOWS)("accepts a root whose own path is a link with a relative target", async () => {
+    mkdirSync(join(base, "links"));
+    const alias = join(base, "links", "alias");
+    symlinkSync("../root", alias);
+    const linked = createRegistry(createFsModule({ root: alias }));
+    expect((await call<ReadOutput>("fs.read", { path: "a.txt" }, linked)).content).toBe("alpha");
+    await expect(call("fs.read", { path: "../outside/secret.txt" }, linked)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
   it("leaves out the stats of an entry that leads out of the root, and the matches through it", async () => {
     linkFolder(outside, join(root, "door"));
     const listing = await call<ReaddirOutput>("fs.readdir", { path: ".", includeStats: true });

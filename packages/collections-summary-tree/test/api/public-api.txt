@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-collectionsSummaryTreeManifest: dist/manifest.d.ts#manifest
-collectionsSummaryTreeModule: dist/module.d.ts#collectionsSummaryTreeModule
-registerCollectionsSummaryTreeProcedures: dist/module.d.ts#registerCollectionsSummaryTreeProcedures
+collectionsSummaryTreeManifest: .:collectionsSummaryTreeManifest#manifest
+collectionsSummaryTreeModule: .#collectionsSummaryTreeModule
+registerCollectionsSummaryTreeProcedures: .#registerCollectionsSummaryTreeProcedures
 
 ## ./module (dist/module.d.ts): names
 
-collectionsSummaryTreeManifest: dist/manifest.d.ts#manifest
-collectionsSummaryTreeModule: dist/module.d.ts#collectionsSummaryTreeModule
-default: dist/module.d.ts#collectionsSummaryTreeModule
-registerCollectionsSummaryTreeProcedures: dist/module.d.ts#registerCollectionsSummaryTreeProcedures
+collectionsSummaryTreeManifest: .:collectionsSummaryTreeManifest#manifest
+collectionsSummaryTreeModule: .#collectionsSummaryTreeModule
+default: .#collectionsSummaryTreeModule
+registerCollectionsSummaryTreeProcedures: .#registerCollectionsSummaryTreeProcedures
 
 ## ./register (dist/register.d.ts): names
 
-collectionsSummaryTreeManifest: dist/manifest.d.ts#manifest
-collectionsSummaryTreeModule: dist/module.d.ts#collectionsSummaryTreeModule
-registerCollectionsSummaryTreeProcedures: dist/module.d.ts#registerCollectionsSummaryTreeProcedures
+collectionsSummaryTreeManifest: .:collectionsSummaryTreeManifest#manifest
+collectionsSummaryTreeModule: .#collectionsSummaryTreeModule
+registerCollectionsSummaryTreeProcedures: .#registerCollectionsSummaryTreeProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#collectionsSummaryTreeModule
+### .#collectionsSummaryTreeModule
 export declare const collectionsSummaryTreeModule: ProcedureModule;
 
-### dist/module.d.ts#registerCollectionsSummaryTreeProcedures
+### .#registerCollectionsSummaryTreeProcedures
 export declare function registerCollectionsSummaryTreeProcedures(registry?: ProcedureRegistry): void;
+
+### .:collectionsSummaryTreeManifest#manifest
+export declare const manifest: ExportsManifest;

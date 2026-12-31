@@ -78,6 +78,7 @@ export function getLogPath(): string {
 export async function rotateLogFile(): Promise<void> {
   try {
     fs.mkdirSync(getMarkDir(), { recursive: true });
+    // A plain rename: this moves an old log and writes no file.
     if (fs.existsSync(LOG_PATH)) fs.renameSync(LOG_PATH, LOG_PREV_PATH);
   } catch {
     // Ignore rotation errors

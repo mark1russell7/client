@@ -15,10 +15,12 @@
  * This module has no browser and no Node import.
  */
 
+import { type Result } from "@mark1russell7/optional";
+import { type EventBackend } from "./backend.js";
 import { CURSOR_UNKNOWN } from "./cursor.js";
 import { type EventEnvelope } from "./envelope.js";
-import { type Log, type ReadRequest } from "./log.js";
-import { observeFollow } from "./telemetry.js";
+import { type Log, type ReadPage, type ReadRequest } from "./log.js";
+import { observeFollow, observeFollowAsync } from "./telemetry.js";
 
 /** The request of one step of a follow. It is a read with a cursor that the reader keeps from its snapshot or its last step. */
 export interface FollowRequest extends ReadRequest {
@@ -39,12 +41,25 @@ export type FollowStep =
 /** The reason of the reset of a cursor before a prune. */
 export const CURSOR_PRUNED = "CURSOR_PRUNED" as const;
 
+/** This function gives the step of a page of a read, or the reason of its reset. */
+function stepOf(page: Result<ReadPage, typeof CURSOR_UNKNOWN>): Extract<FollowStep, { readonly kind: "events" }> | typeof CURSOR_UNKNOWN | typeof CURSOR_PRUNED {
+  if (page.tag === "err") return page.error;
+  const { events, next, head, pruned } = page.value;
+  return pruned === undefined ? { kind: "events", events, cursor: next, caughtUp: next === head } : CURSOR_PRUNED;
+}
+
 /** This function gives one step of a follow: the events after the cursor, or a reset for a cursor that the log does not know. */
-export function followStep(log: Log, request: FollowRequest): FollowStep {
+export function followStep(log: Pick<Log, "read" | "head">, request: FollowRequest): FollowStep {
   return observeFollow<FollowStep>(() => {
-    const page = log.read(request);
-    if (page.tag === "err") return { kind: "reset", reason: page.error, head: log.head() };
-    if (page.value.pruned !== undefined) return { kind: "reset", reason: CURSOR_PRUNED, head: log.head() };
-    return { kind: "events", events: page.value.events, cursor: page.value.next, caughtUp: page.value.next === page.value.head };
+    const step = stepOf(log.read(request));
+    return typeof step === "string" ? { kind: "reset", reason: step, head: log.head() } : step;
+  });
+}
+
+/** This function is `followStep` for each backend, also for a log on a message broker. It rejects when the broker is away. */
+export function followBackendStep(log: Pick<EventBackend, "read" | "head">, request: FollowRequest): Promise<FollowStep> {
+  return observeFollowAsync<FollowStep>(async () => {
+    const step = stepOf(await log.read(request));
+    return typeof step === "string" ? { kind: "reset", reason: step, head: await log.head() } : step;
   });
 }

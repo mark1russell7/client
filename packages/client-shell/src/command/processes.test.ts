@@ -85,6 +85,13 @@ describe("ProcessRegistry", () => {
     await registry.stop(started.id);
   }, 20_000);
 
+  it("starts no wait for a time that is no time, and 0 is no limit", async () => {
+    const registry = new ProcessRegistry();
+    const started = registry.start(process.execPath, { args: ["-e", "setTimeout(() => console.log('late'), 50)"] });
+    await expect(registry.waitFor(started.id, /late/, -1)).rejects.toThrow("The option timeout is -1");
+    expect((await registry.waitFor(started.id, /late/, 0))[0]).toBe("late");
+  }, 20_000);
+
   it("rejects the wait when the process ends before the pattern appears", async () => {
     const registry = new ProcessRegistry();
     const started = registry.start(process.execPath, { args: ["-e", "console.log('bye')"] });

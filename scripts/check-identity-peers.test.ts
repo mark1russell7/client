@@ -137,6 +137,12 @@ snapshots:
     assert.deepEqual(serviceCopyProblems(text), []);
   });
 
+  it("passes the conventions check with its own copy, and refuses the same copy in another package", () => {
+    const text = (name: string): string => lock("0.15.8", "0.15.8", "0.15.8", "0.8.20") + `\n  '${name}@1.0.0(zod@4.6.7)':\n    dependencies:\n      '@mark1russell7/service': 0.13.9\n`;
+    assert.deepEqual(serviceCopyProblems(text("@mark1russell7/conventions")), []);
+    assert.match(serviceCopyProblems(text("@mark1russell7/conventions-other"))[0] ?? "", /2 copies/);
+  });
+
   it("refuses a second version, in the workspace or in a package of npm", () => {
     assert.match(serviceCopyProblems(lock("0.13.9", "0.15.1", "0.15.1", "0.8.20"))[0] ?? "", /2 copies[^]*0\.13\.9: packages\/client/);
     assert.match(serviceCopyProblems(lock("0.15.1", "0.15.1", "0.13.9", "0.8.20"))[0] ?? "", /2 copies[^]*0\.13\.9: @mark1russell7\/otel-sink/);

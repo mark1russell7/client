@@ -18,7 +18,7 @@
  */
 
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { CliToolError, defineCliTool, requireProgram, type FindProgramOptions, type ProgramSpec } from "@procedures/shell/cli";
+import { answerCode, commandFailure, defineCliTool, requireProgram, type FindProgramOptions, type ProgramSpec } from "@procedures/shell/cli";
 import * as z from "zod";
 import { parseShow, parseStateWord } from "./parse.js";
 import { PropertySchema, UnitSchema } from "./units.js";
@@ -143,17 +143,18 @@ export function createSystemctlProcedures(options: SystemctlProceduresOptions = 
   /** This function runs a command that must end with code 0. */
   const change = async (args: string[], timeout: number, ctx: ProcedureContext): Promise<ChangeOutput> => {
     const result = await tool.call(args, { timeout, env: ENV }, ctx);
-    if (result.exitCode !== 0) throw new CliToolError(`systemctl ${verbOf(args)} failed (exit ${result.exitCode}): ${result.stderr.trim()}`, result.exitCode, result.stderr);
+    if (!result.success) throw commandFailure(`systemctl ${verbOf(args)} failed`, result);
     // systemctl writes the links of enable and disable to the standard error
     return { message: [result.stdout, result.stderr].map((text) => text.trim()).filter((text) => text !== "").join("\n") };
   };
 
-  /** This function asks for a state word. A run with no word is a failure, for example with no bus. */
+  /** This function asks for a state word. A run with no word is a failure, for example with no bus. A run that something stopped is a failure too. */
   const question = async (verb: "is-active" | "is-enabled", user: boolean, unit: string, timeout: number, ctx: ProcedureContext) => {
     const result = await tool.call(argsOf(user, verb, [], [unit]), { timeout, env: ENV }, ctx);
     const state = parseStateWord(result.stdout);
-    if (state === undefined) throw new CliToolError(`systemctl ${verb} failed (exit ${result.exitCode}): ${result.stderr.trim()}`, result.exitCode, result.stderr);
-    return { exitCode: result.exitCode, state };
+    const exitCode = answerCode(result);
+    if (state === undefined || exitCode === undefined) throw commandFailure(`systemctl ${verb} failed`, result);
+    return { exitCode, state };
   };
 
   const show = createProcedure()
@@ -164,7 +165,7 @@ export function createSystemctlProcedures(options: SystemctlProceduresOptions = 
     .handler(async (input: z.infer<typeof ShowInputSchema>, ctx: ProcedureContext): Promise<ShowOutput> => {
       const flags = input.properties === undefined ? [] : [`--property=${input.properties.join(",")}`];
       const result = await tool.call(argsOf(input.user, "show", flags, [input.unit]), { timeout: input.timeout, env: ENV }, ctx);
-      if (result.exitCode !== 0) throw new CliToolError(`systemctl show failed (exit ${result.exitCode}): ${result.stderr.trim()}`, result.exitCode, result.stderr);
+      if (!result.success) throw commandFailure("systemctl show failed", result);
       const properties = parseShow(result.stdout);
       return { found: properties["LoadState"] !== "not-found", properties };
     })

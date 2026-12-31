@@ -151,6 +151,7 @@ function rotateLog(): void {
   try {
     fs.mkdirSync(MARK_DIR, { recursive: true });
     if (fs.existsSync(LOG_PATH)) {
+      // A plain rename: this moves an old log and writes no file. A log that does not move is not an error.
       fs.renameSync(LOG_PATH, LOG_PREV_PATH);
     }
   } catch {

@@ -6,120 +6,77 @@
 
 ## . (dist/index.d.ts): names
 
-NodeKillInput: dist/types.d.ts#NodeKillInput
-NodeKillInputSchema: dist/types.d.ts#NodeKillInputSchema
-NodeKillOutput: dist/types.d.ts#NodeKillOutput
-NodeKillOutputSchema: dist/types.d.ts#NodeKillOutputSchema
-NodeLogItem: dist/types.d.ts#NodeLogItem
-NodeLogsInput: dist/types.d.ts#NodeLogsInput
-NodeLogsInputSchema: dist/types.d.ts#NodeLogsInputSchema
-NodeLogsOutput: dist/types.d.ts#NodeLogsOutput
-NodeLogsOutputSchema: dist/types.d.ts#NodeLogsOutputSchema
-NodeLogsValueSchema: dist/types.d.ts#NodeLogsValueSchema
-NodeRunInput: dist/types.d.ts#NodeRunInput
-NodeRunInputSchema: dist/types.d.ts#NodeRunInputSchema
-NodeRunOutput: dist/types.d.ts#NodeRunOutput
-NodeRunOutputSchema: dist/types.d.ts#NodeRunOutputSchema
-NodeSpawnInput: dist/types.d.ts#NodeSpawnInput
-NodeSpawnInputSchema: dist/types.d.ts#NodeSpawnInputSchema
-NodeSpawnOutput: dist/types.d.ts#NodeSpawnOutput
-NodeSpawnOutputSchema: dist/types.d.ts#NodeSpawnOutputSchema
-NodeStatusInput: dist/types.d.ts#NodeStatusInput
-NodeStatusInputSchema: dist/types.d.ts#NodeStatusInputSchema
-NodeStatusOutput: dist/types.d.ts#NodeStatusOutput
-NodeStatusOutputSchema: dist/types.d.ts#NodeStatusOutputSchema
-ProcessInfo: dist/types.d.ts#ProcessInfo
-nodeKill: dist/procedures/node/kill.d.ts#nodeKill
-nodeLogs: dist/procedures/node/logs.d.ts#nodeLogs
-nodeModule: dist/module.d.ts#nodeModule
-nodeRun: dist/procedures/node/run.d.ts#nodeRun
-nodeSpawn: dist/procedures/node/spawn.d.ts#nodeSpawn
-nodeStatus: dist/procedures/node/status.d.ts#nodeStatus
-processManager: dist/process-manager.d.ts#processManager
-registerNodeProcedures: dist/module.d.ts#registerNodeProcedures
+NodeKillInput: .#NodeKillInput
+NodeKillInputSchema: .#NodeKillInputSchema
+NodeKillOutput: .#NodeKillOutput
+NodeKillOutputSchema: .#NodeKillOutputSchema
+NodeLogItem: .#NodeLogItem
+NodeLogsInput: .#NodeLogsInput
+NodeLogsInputSchema: .#NodeLogsInputSchema
+NodeLogsOutput: .#NodeLogsOutput
+NodeLogsOutputSchema: .#NodeLogsOutputSchema
+NodeLogsValueSchema: .#NodeLogsValueSchema
+NodeRunInput: .#NodeRunInput
+NodeRunInputSchema: .#NodeRunInputSchema
+NodeRunOutput: .#NodeRunOutput
+NodeRunOutputSchema: .#NodeRunOutputSchema
+NodeSpawnInput: .#NodeSpawnInput
+NodeSpawnInputSchema: .#NodeSpawnInputSchema
+NodeSpawnOutput: .#NodeSpawnOutput
+NodeSpawnOutputSchema: .#NodeSpawnOutputSchema
+NodeStatusInput: .#NodeStatusInput
+NodeStatusInputSchema: .#NodeStatusInputSchema
+NodeStatusOutput: .#NodeStatusOutput
+NodeStatusOutputSchema: .#NodeStatusOutputSchema
+ProcessInfo: .#ProcessInfo
+nodeKill: .#nodeKill
+nodeLogs: .#nodeLogs
+nodeModule: .#nodeModule
+nodeRun: .#nodeRun
+nodeSpawn: .#nodeSpawn
+nodeStatus: .#nodeStatus
+processManager: .#processManager
+registerNodeProcedures: .#registerNodeProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#nodeModule
-nodeModule: dist/module.d.ts#nodeModule
-registerNodeProcedures: dist/module.d.ts#registerNodeProcedures
+default: .#nodeModule
+nodeModule: .#nodeModule
+registerNodeProcedures: .#registerNodeProcedures
 
 ## ./register (dist/register.d.ts): names
 
-nodeModule: dist/module.d.ts#nodeModule
-registerNodeProcedures: dist/module.d.ts#registerNodeProcedures
+nodeModule: .#nodeModule
+registerNodeProcedures: .#registerNodeProcedures
 
 ## ./fresh-bundle (dist/fresh-bundle.d.ts): names
 
-FreshBundleSpec: dist/fresh-bundle.d.ts#FreshBundleSpec
-build: dist/fresh-bundle.d.ts#build
-freshEntry: dist/fresh-bundle.d.ts#freshEntry
-launch: dist/fresh-bundle.d.ts#launch
+FreshBundleSpec: ./fresh-bundle#FreshBundleSpec
+build: ./fresh-bundle#build
+freshEntry: ./fresh-bundle#freshEntry
+launch: ./fresh-bundle#launch
 
 ## Declarations
 
-### dist/fresh-bundle.d.ts#FreshBundleSpec
-export interface FreshBundleSpec {
-    readonly entry: string;
-    readonly outDir: string;
-    readonly inputs: readonly string[];
-    readonly esbuild?: string;
-}
-
-### dist/fresh-bundle.d.ts#build
-export declare function build(spec: FreshBundleSpec): Promise<void>;
-
-### dist/fresh-bundle.d.ts#freshEntry
-export declare function freshEntry(spec: FreshBundleSpec): string | undefined;
-
-### dist/fresh-bundle.d.ts#launch
-export declare function launch(spec: FreshBundleSpec): Promise<void>;
-
-### dist/module.d.ts#nodeModule
-export declare const nodeModule: ProcedureModule;
-
-### dist/module.d.ts#registerNodeProcedures
-export declare const registerNodeProcedures: PackageDefinition["register"];
-
-### dist/procedures/node/kill.d.ts#nodeKill
-export declare function nodeKill(input: NodeKillInput): Promise<NodeKillOutput>;
-
-### dist/procedures/node/logs.d.ts#nodeLogs
-export declare function nodeLogs(input: NodeLogsInput, ctx?: NodeLogsContext): Promise<NodeLogsOutput | AsyncGenerator<NodeLogItem, void, undefined>>;
-
-### dist/procedures/node/run.d.ts#nodeRun
-export declare function nodeRun(input: NodeRunInput, ctx?: {
-    signal?: AbortSignal | undefined;
-}): Promise<NodeRunOutput>;
-
-### dist/procedures/node/spawn.d.ts#nodeSpawn
-export declare function nodeSpawn(input: NodeSpawnInput): Promise<NodeSpawnOutput>;
-
-### dist/procedures/node/status.d.ts#nodeStatus
-export declare function nodeStatus(input: NodeStatusInput): Promise<NodeStatusOutput>;
-
-### dist/process-manager.d.ts#processManager
-export declare const processManager: ProcessManager;
-
-### dist/types.d.ts#NodeKillInput
+### .#NodeKillInput
 export type NodeKillInput = z.infer<typeof NodeKillInputSchema>;
 
-### dist/types.d.ts#NodeKillInputSchema
+### .#NodeKillInputSchema
 export declare const NodeKillInputSchema: z.ZodObject<{
     processId: z.ZodString;
     signal: z.ZodOptional<z.ZodString>;
 }>;
 
-### dist/types.d.ts#NodeKillOutput
+### .#NodeKillOutput
 export interface NodeKillOutput {
     success: boolean;
     exitCode?: number | undefined;
 }
 
-### dist/types.d.ts#NodeKillOutputSchema
+### .#NodeKillOutputSchema
 export declare const NodeKillOutputSchema: z.ZodType<NodeKillOutput>;
 
-### dist/types.d.ts#NodeLogItem
+### .#NodeLogItem
 export type NodeLogItem =
 {
     type: "output";
@@ -140,7 +97,7 @@ export type NodeLogItem =
     signal?: string | undefined;
 };
 
-### dist/types.d.ts#NodeLogsInput
+### .#NodeLogsInput
 export interface NodeLogsInput {
     processId: string;
     lines?: number | undefined;
@@ -148,10 +105,10 @@ export interface NodeLogsInput {
     follow?: boolean | undefined;
 }
 
-### dist/types.d.ts#NodeLogsInputSchema
+### .#NodeLogsInputSchema
 export declare const NodeLogsInputSchema: z.ZodType<NodeLogsInput>;
 
-### dist/types.d.ts#NodeLogsOutput
+### .#NodeLogsOutput
 export interface NodeLogsOutput {
     processId: string;
     status: "running" | "exited" | "error";
@@ -159,16 +116,16 @@ export interface NodeLogsOutput {
     output: string;
 }
 
-### dist/types.d.ts#NodeLogsOutputSchema
+### .#NodeLogsOutputSchema
 export declare const NodeLogsOutputSchema: z.ZodType<NodeLogsOutput | NodeLogItem>;
 
-### dist/types.d.ts#NodeLogsValueSchema
+### .#NodeLogsValueSchema
 export declare const NodeLogsValueSchema: z.ZodType<NodeLogsOutput>;
 
-### dist/types.d.ts#NodeRunInput
+### .#NodeRunInput
 export type NodeRunInput = z.infer<typeof NodeRunInputSchema>;
 
-### dist/types.d.ts#NodeRunInputSchema
+### .#NodeRunInputSchema
 export declare const NodeRunInputSchema: z.ZodObject<{
     script: z.ZodString;
     args: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -178,21 +135,22 @@ export declare const NodeRunInputSchema: z.ZodObject<{
     maxOutputBytes: z.ZodOptional<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#NodeRunOutput
+### .#NodeRunOutput
 export interface NodeRunOutput {
     exitCode: number;
     stdout: string;
     stderr: string;
+    signal?: string | undefined;
     truncated?: boolean | undefined;
 }
 
-### dist/types.d.ts#NodeRunOutputSchema
+### .#NodeRunOutputSchema
 export declare const NodeRunOutputSchema: z.ZodType<NodeRunOutput>;
 
-### dist/types.d.ts#NodeSpawnInput
+### .#NodeSpawnInput
 export type NodeSpawnInput = z.infer<typeof NodeSpawnInputSchema>;
 
-### dist/types.d.ts#NodeSpawnInputSchema
+### .#NodeSpawnInputSchema
 export declare const NodeSpawnInputSchema: z.ZodObject<{
     script: z.ZodString;
     args: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -204,33 +162,33 @@ export declare const NodeSpawnInputSchema: z.ZodObject<{
     }>>;
 }>;
 
-### dist/types.d.ts#NodeSpawnOutput
+### .#NodeSpawnOutput
 export interface NodeSpawnOutput {
     processId: string;
     pid: number;
 }
 
-### dist/types.d.ts#NodeSpawnOutputSchema
+### .#NodeSpawnOutputSchema
 export declare const NodeSpawnOutputSchema: z.ZodType<NodeSpawnOutput>;
 
-### dist/types.d.ts#NodeStatusInput
+### .#NodeStatusInput
 export type NodeStatusInput = z.infer<typeof NodeStatusInputSchema>;
 
-### dist/types.d.ts#NodeStatusInputSchema
+### .#NodeStatusInputSchema
 export declare const NodeStatusInputSchema: z.ZodObject<{
     processId: z.ZodOptional<z.ZodString>;
     output: z.ZodOptional<z.ZodBoolean>;
 }>;
 
-### dist/types.d.ts#NodeStatusOutput
+### .#NodeStatusOutput
 export interface NodeStatusOutput {
     processes: ProcessInfo[];
 }
 
-### dist/types.d.ts#NodeStatusOutputSchema
+### .#NodeStatusOutputSchema
 export declare const NodeStatusOutputSchema: z.ZodType<NodeStatusOutput>;
 
-### dist/types.d.ts#ProcessInfo
+### .#ProcessInfo
 export interface ProcessInfo {
     processId: string;
     pid: number;
@@ -241,3 +199,46 @@ export interface ProcessInfo {
     exitedAt?: string | undefined;
     output?: string | undefined;
 }
+
+### .#nodeKill
+export declare function nodeKill(input: NodeKillInput): Promise<NodeKillOutput>;
+
+### .#nodeLogs
+export declare function nodeLogs(input: NodeLogsInput, ctx?: NodeLogsContext): Promise<NodeLogsOutput | AsyncGenerator<NodeLogItem, void, undefined>>;
+
+### .#nodeModule
+export declare const nodeModule: ProcedureModule;
+
+### .#nodeRun
+export declare function nodeRun(input: NodeRunInput, ctx?: {
+    signal?: AbortSignal | undefined;
+}): Promise<NodeRunOutput>;
+
+### .#nodeSpawn
+export declare function nodeSpawn(input: NodeSpawnInput): Promise<NodeSpawnOutput>;
+
+### .#nodeStatus
+export declare function nodeStatus(input: NodeStatusInput): Promise<NodeStatusOutput>;
+
+### .#processManager
+export declare const processManager: ProcessManager;
+
+### .#registerNodeProcedures
+export declare const registerNodeProcedures: PackageDefinition["register"];
+
+### ./fresh-bundle#FreshBundleSpec
+export interface FreshBundleSpec {
+    readonly entry: string;
+    readonly outDir: string;
+    readonly inputs: readonly string[];
+    readonly esbuild?: string;
+}
+
+### ./fresh-bundle#build
+export declare function build(spec: FreshBundleSpec): Promise<void>;
+
+### ./fresh-bundle#freshEntry
+export declare function freshEntry(spec: FreshBundleSpec): string | undefined;
+
+### ./fresh-bundle#launch
+export declare function launch(spec: FreshBundleSpec): Promise<void>;

@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/ste-lint 0.12.4, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/ste-lint 0.12.5, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/ste-lint",
-  "version": "0.12.4",
+  "version": "0.12.5",
   "entry": ".",
   "namespace": [
     "steLint"
@@ -822,6 +822,34 @@ export const manifest: ExportsManifest = {
         "rules"
       ]
     },
+    "TextVoice": {
+      "type": "object",
+      "properties": {
+        "sentences": {
+          "type": "number",
+          "description": "The count of the sentences."
+        },
+        "passive": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Each sentence in the passive voice, in the order of the text."
+        },
+        "toBe": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Each sentence with a form of \"to be\", in the order of the text."
+        }
+      },
+      "required": [
+        "sentences",
+        "passive",
+        "toBe"
+      ]
+    },
     "WordListEntry": {
       "type": "object",
       "properties": {
@@ -1541,6 +1569,56 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "textVoice",
+      "path": [
+        "steLint",
+        "textVoice"
+      ],
+      "description": "This function gives the voice of a Markdown text. It reads no file and changes nothing.",
+      "params": [
+        "text",
+        "linter"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The Markdown text. For a page of HTML, give its words, with an empty line after each block."
+          },
+          "linter": {
+            "type": "object",
+            "description": "The linter that divides the text into sentences. The default has no project words. A handle of a @mark1russell7/ste-lint#ProseLinter. The procedure that opens it gives it, and handle.close closes it.",
+            "properties": {
+              "handle": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id of the handle. The procedure that opens the object gives it."
+              }
+            },
+            "required": [
+              "handle"
+            ],
+            "additionalProperties": false,
+            "x-procedures-handle": "@mark1russell7/ste-lint#ProseLinter"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/TextVoice"
+      },
+      "effects": {
+        "reads": [
+          "handles"
+        ],
+        "writes": []
+      }
+    },
+    {
       "name": "validateConfig",
       "path": [
         "steLint",
@@ -1600,6 +1678,6 @@ export const manifest: ExportsManifest = {
       "ProseLinter"
     ],
     "values": 11,
-    "types": 22
+    "types": 23
   }
 };

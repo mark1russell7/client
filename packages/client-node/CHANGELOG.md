@@ -1,5 +1,56 @@
 # @procedures/node
 
+## 0.77.4
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+
+## 0.77.3
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [7506b23]
+- Updated dependencies [7506b23]
+  - @procedures/client@0.77.4
+  - @procedures/fs@0.78.0
+
+## 0.77.2
+
+### Patch Changes
+
+- 0403197: The result tells how the program ended. `node.run` gives the field `signal`. The results of `restic` and `tailscale` have the fields of `CommandOutcome`, for example `timedOut` and `aborted`, and `success` is false for a stopped program, also when it exited with 0.
+- Updated dependencies
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/shell@0.78.0
+
+## 0.77.1
+
+### Patch Changes
+
+- 28ba78a: The atomic write of a file has one home, the entry `./atomic` of `@mark1russell7/files`.
+  
+  - `@procedures/fs/files` exports `writeFileAtomic()` and `writeFileAtomicSync()` from the home. The names and the options are the same.
+  - A close of the temporary file that fails does not close the same descriptor two times.
+  - The file stores of `@procedures/store` and the kept tiles of `@procedures/geo` use the function of the home. The program store now flushes its file to the disk before the rename.
+  - An archive, a download of S3, a shot of a page and a copy of a database try the last rename again while Windows holds the target.
+- Updated dependencies [2405872]
+- Updated dependencies [28ba78a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+  - @procedures/fs@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

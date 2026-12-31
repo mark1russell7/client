@@ -45,6 +45,8 @@
  * - `datastore.key.scan`, `datastore.key.set` and `datastore.key.add` are the operations that only a key space has.
  *   `datastore.bucket.read`, `put`, `versions`, `delete`, `restore` and `sweep` are the operations that only a bucket has.
  *   `datastore.data.*` has the other operations of keys and files.
+ * - `datastore.entries.save` and `datastore.entries.delete` save and delete documents, keys or files after a check of each one. They are
+ *   the functions of the entry `@procedures/datastore/entries`, and they open only the containers that the host gives with `entriesOf`.
  * - `datastore.store.import` reads the definitions of a store, and gives the change that adds them to the catalog.
  *   `datastore.store.drift` gives each difference of the two. They change nothing: refer to `@procedures/datastore/import`.
  * - `datastore.migration.plan` makes the plan of typed changes for a live store, and `datastore.migration.run` does its steps.
@@ -68,6 +70,7 @@ import { faultProcedures } from "./faults/procedures.js";
 import { textProcedures } from "./definition-text/procedures.js";
 import { mappingProcedures } from "./document/mapping-procedures.js";
 import { documentProcedures, openProcedures, type OpenStoreHost } from "./document/procedures.js";
+import { entriesProcedures, type EntriesHost } from "./entries/procedures.js";
 import { graphProcedures } from "./graph/procedures.js";
 import { graphqlProcedures, type GraphqlHost } from "./graphql-face/procedures.js";
 import { catalogOfSchemas, schemasOfCatalog, type CatalogOfSchemas, type SchemasOfCatalog } from "./move/move.js";
@@ -390,6 +393,8 @@ export interface DatastoreHostOptions extends OwnerHostOptions {
    * `datastore.bucket.*`, `datastore.feature.*` and `datastore.native.*` open no store.
    */
   readonly openStoreOf?: OpenStoreHost;
+  /** The store, the container and the rights of a caller for `datastore.entries.*`. With no such part, these procedures save and delete nothing. */
+  readonly entriesOf?: EntriesHost;
   /** The media store of an upload for a caller. With no such part, `datastore.bucket.put` takes only the bytes of its input. */
   readonly uploadsOf?: UploadHost;
   /** The store for the GraphQL requests of a caller, with the rights of the caller. With no such part, `datastore.graphql.*` opens no store. */
@@ -669,7 +674,7 @@ const searchProcedure = (options: DatastoreHostOptions): AnyProcedure =>
 /** This function makes the module with the procedures `datastore.*` for the stores of a host. */
 export function createDatastoreModule(options: DatastoreHostOptions = {}): ProcedureModule {
   const make = openProcedures(options.openStoreOf);
-  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromRowsProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogFromGraphqlProcedure, ...textProcedures, ...defineProcedures, ...faultProcedures, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), searchProcedure(options), ...documentProcedures(make), ...mappingProcedures, ...graphProcedures(make), ...keyProcedures(make), ...bucketProcedures(make, options.uploadsOf), ...graphqlProcedures(options.graphqlOf), ...ownerProcedures(options), ...nativeProcedures(make, options.callerOf)]);
+  return defineModule(DATASTORE_MODULE_NAME, [catalogCheckProcedure, catalogChangeProcedure, catalogFromRowsProcedure, catalogFromSchemasProcedure, catalogToSchemasProcedure, catalogFromGraphqlProcedure, ...textProcedures, ...defineProcedures, ...faultProcedures, catalogNeedsProcedure(options), capabilitiesProcedure(options), ...fileProcedures(options), ...dataProcedures(options.dataOf), ...queryProcedures(options), explainProcedure(options), searchProcedure(options), ...documentProcedures(make), ...mappingProcedures, ...graphProcedures(make), ...keyProcedures(make), ...bucketProcedures(make, options.uploadsOf), ...entriesProcedures(options.entriesOf), ...graphqlProcedures(options.graphqlOf), ...ownerProcedures(options), ...nativeProcedures(make, options.callerOf)]);
 }
 
 /** The module with the procedures `datastore.*` and no store. */

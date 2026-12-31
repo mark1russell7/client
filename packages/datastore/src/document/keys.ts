@@ -3,7 +3,6 @@
 import type { CapabilityId, CapabilityLine } from "../contract/capabilities.js";
 import type { DocumentEntry, DocumentValue, StoreDocuments } from "../contract/documents.js";
 import type { StoreKeySpace } from "../contract/key-space.js";
-import { secondsLeft } from "../time/left.js";
 
 const line = (how: string): CapabilityLine => ({ level: "store", how, evidence: "contract" });
 
@@ -19,21 +18,27 @@ export const KEY_DOCUMENT_LINES: Readonly<Partial<Record<CapabilityId, Capabilit
  * This function gives the documents of a container over the keys with the same id. The core checks each document before it
  * comes here.
  *
- * A key has no time limit of 0. So a document whose end is in the past stays for one millisecond, and then the store removes it.
+ * A key has no time limit of 0. So a write of a document whose end is in the past removes the document of that id, and no
+ * read finds it.
  *
  * @param keys - The keys of the container. A store with no list of its keys gives documents with no list.
  * @param now - The clock of the store, in milliseconds.
  */
 export function keyDocuments(keys: StoreKeySpace, now: () => number = Date.now): StoreDocuments {
   const entry = (id: string, { value, version }: { readonly value: unknown; readonly version: string }): DocumentEntry => ({ id, value: value as DocumentValue, version });
-  // A key counts its time from its write, and the time of a document can start at one of its fields
-  const limitOf = (seconds: number, from: number | undefined): number => (from === undefined ? seconds : secondsLeft(from + seconds * 1000, now()));
   return {
     get: async (id) => {
       const found = await keys.get(id);
       return found && entry(id, found);
     },
-    set: (id, value, { seconds, from, expectedVersion }) => keys.set(id, value, { ...(expectedVersion === undefined ? {} : { expectedVersion }), ...(seconds === undefined ? {} : { seconds: limitOf(seconds, from) }) }),
+    set: async (id, value, { seconds, from, expectedVersion }) => {
+      const expected = expectedVersion === undefined ? {} : { expectedVersion };
+      if (seconds === undefined) return keys.set(id, value, expected);
+      // A key counts its time from its write, and the time of a document can start at one of its fields
+      const left = from === undefined ? seconds : (from + seconds * 1000 - now()) / 1000;
+      if (left > 0) return keys.set(id, value, { ...expected, seconds: left });
+      await keys.delete(id, expected);
+    },
     delete: (id, options = {}) => keys.delete(id, options),
     ...(keys.entries === undefined ? {} : { list: async (page) => (await keys.entries!(page)).map((one) => entry(one.key, one)) }),
   };

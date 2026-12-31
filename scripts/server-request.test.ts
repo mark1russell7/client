@@ -28,9 +28,12 @@ import {
 import {
   groupOf,
   HEAP_PROFILE_FORMAT,
+  HEAP_EXCESS_LIMIT_BYTES,
+  HEAP_PARTS,
   heapAmountsOf,
   heapAnalysisOf,
   heapMarkdownOf,
+  heapPartAmountsOf,
   HOST_GROUP,
   HOST_SIDE,
   isHostSide,
@@ -926,6 +929,35 @@ describe("server-request heap profile", () => {
     );
   });
 
+  it("puts each byte in one part: a function of the runtime is in the part of its caller, and a closed part keeps all below it", () => {
+    const frame = (functionName: string, url: string): Frame => ({ functionName, url, lineNumber: 1 });
+    const client = (functionName: string, file: string): Frame => frame(functionName, `file://${TREE}/packages/client/dist/${file}.js`);
+    const nm = (functionName: string, name: string): Frame => frame(functionName, `file://${TREE}/node_modules/${name}/index.js`);
+    const map: Frame = { functionName: "Map", url: "", lineNumber: -1 };
+    const step = heapNode(client("chain", "procedures/program"), 1, [
+      heapNode(nm("prepare", "@mark1russell7/coeval"), 10, [heapNode(nm("compileNode", "@mark1russell7/coeval"), 10, [heapNode(client("partsOf", "procedures/program"), 10)]), heapNode(map, 10)]),
+      heapNode(client("controlValue", "procedures/program"), 100, [heapNode(client("rule", "procedures/ref"), 100)]),
+      heapNode(nm("runEffect", "@mark1russell7/coeval"), 1_000, [
+        heapNode(client("invokePath", "procedures/invoke"), 10_000, [
+          heapNode(client("validateSchema", "procedures/schema"), 3, [heapNode(nm("_parse", "zod"), 4)]),
+          heapNode(client("contextOf", "procedures/invoke"), 5),
+          heapNode(frame("run", "node:internal/async_local_storage/async_context_frame"), 6, [heapNode(client("openCallScope", "procedures/invoke"), 7, [heapNode(map, 8)])]),
+          heapNode(client("finished", "procedures/interceptors"), 9, [heapNode(nm("startSpan", "@opentelemetry/sdk-trace"), 11)]),
+        ]),
+      ]),
+    ]);
+    const profile: HeapProfile = { head: heapNode(ROOT, 0, [heapNode(F.host, 50_000, [step])]) };
+    const amounts = heapPartAmountsOf(profile, TREE);
+    assert.deepEqual(amounts, { compile: 40, input: 200, kernel: 1_000, step: 1, call: 10_000, validation: 7, context: 11, span: 20, scope: 15, host: 50_000 });
+    const total = heapAmountsOf(profile, TREE).reduce((sum, f) => sum + f.amount, 0);
+    assert.equal(Object.values(amounts).reduce((sum, bytes) => sum + bytes, 0), total);
+  });
+
+  it("gives the excess of each part, and the parts add up to the total excess", () => {
+    assert.deepEqual(HEAP.parts.map((p) => p.part), Object.keys(HEAP_PARTS));
+    assert.equal(HEAP.parts.reduce((sum, p) => sum + p.excess, 0), HEAP.totalExcessBytes);
+  });
+
   it("throws for a count of calls that is not a whole number above 0", () => {
     for (const calls of [0, -1, 1.5]) {
       assert.throws(() => heapAnalysisOf({ id: "a", profile: HEAP_A, calls }, { id: "b", profile: HEAP_B, calls: 1 }, TREE), /whole number above 0/);
@@ -949,6 +981,11 @@ describe("server-request heap profile", () => {
     assert.match(md, /a mean interval of 16384 bytes/);
     assert.match(md, /\| `chain-200` \| 10 \| 3 \| 154000 \| 15400 \|/);
     assert.match(md, /The total excess is 13600 bytes per call\./);
+    assert.match(md, /The limit is 4000000 bytes, and this run is below it\./);
+    assert.match(md, /\| the validation of the input and of the output \| 400 \| 2\.9 % \|/);
+    const over = heapMarkdownOf({ ...record, analysis: { ...HEAP, totalExcessBytes: HEAP_EXCESS_LIMIT_BYTES } });
+    assert.match(over, /this run is not below it\./);
+    assert.doesNotMatch(heapMarkdownOf({ ...record, analysis: { ...HEAP, b: { ...HEAP.b, id: "chain-10" } } }), /The limit is/);
     assert.match(md, /\| 1 \| `chain` \| `packages\/client\/dist\/procedures\/chain\.js:6` \| 12000 \| 500 \| 11500 \| 84\.6 % \|/);
     assert.match(md, /\| `host side` \| 2 \| 3000 \| 1300 \| 1700 \| 12\.5 % \|/);
     assert.deepEqual(JSON.parse(JSON.stringify(record)).analysis, HEAP);

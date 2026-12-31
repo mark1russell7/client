@@ -111,8 +111,21 @@ class SqlCompile {
     return value === null ? `(${column} IS NULL)` : this.dialect.expressions.same(column, this.value(value as QueryCell));
   }
 
-  /** This function gives the SQL of the condition of one column. The SQL is true or false, and not `NULL`. */
-  private condition(column: string, condition: unknown): string {
+  /** This function gives the SQL that keeps the rows with one of some values. A store finds the rows of an `IN` in one step of an index. */
+  private oneOf(column: string, list: readonly unknown[]): string {
+    const values = list.filter((one) => one !== null);
+    const parts: string[] = [];
+    if (values.length > 0) parts.push(`${column} IN (${values.map((one) => this.value(one as QueryCell)).join(", ")})`);
+    // An `IN` finds no row with `NULL`, so a null in the list is a part of its own.
+    if (values.length < list.length) parts.push(`${column} IS NULL`);
+    return parts.length === 0 ? this.dialect.expressions.no : `(${parts.join(" OR ")})`;
+  }
+
+  /**
+   * This function gives the SQL of the condition of one column. With `exact`, the SQL is true or false, and not `NULL`.
+   * Without it, a comparison with no value can be `NULL`. `WHERE` drops that row too, and a store can use an index for the comparison.
+   */
+  private condition(column: string, condition: unknown, exact: boolean): string {
     if (typeof condition !== "object" || condition === null) return this.equal(column, condition);
     const { no } = this.dialect.expressions;
     const parts = Object.entries(condition).map(([operator, operand]) => {
@@ -124,25 +137,28 @@ class SqlCompile {
         case "$in":
         case "$nin": {
           const list = operand as readonly unknown[];
+          if (operator === "$in" && !exact) return this.oneOf(column, list);
           const any = list.length === 0 ? no : `(${list.map((one) => this.equal(column, one)).join(" OR ")})`;
           return operator === "$in" ? any : `(NOT ${any})`;
         }
         case "$exists":
           return `(${column} IS ${operand === true ? "NOT NULL" : "NULL"})`;
         case "$not":
-          return `(NOT ${this.condition(column, operand)})`;
-        default:
-          return `COALESCE(${column} ${ORDER_SIGNS[operator]!} ${this.value(operand as QueryCell)}, ${no})`;
+          return `(NOT ${this.condition(column, operand, true)})`;
+        default: {
+          const compare = `${column} ${ORDER_SIGNS[operator]!} ${this.value(operand as QueryCell)}`;
+          return exact ? `COALESCE(${compare}, ${no})` : `(${compare})`;
+        }
       }
     });
     return `(${parts.join(" AND ")})`;
   }
 
-  /** This function gives the SQL of a filter. The SQL is true or false, and not `NULL`. */
-  private filter(filter: QueryFilter, scope: Scope): string {
+  /** This function gives the SQL of a filter. With `exact`, the SQL is true or false and not `NULL`, because a `NOT` reads it. */
+  private filter(filter: QueryFilter, scope: Scope, exact = false): string {
     const parts = Object.entries(filter).map(([key, condition]) => {
-      if (key !== "$and" && key !== "$or" && key !== "$nor") return this.condition(scope.get(key)!, condition);
-      const list = (condition as readonly QueryFilter[]).map((one) => this.filter(one, scope));
+      if (key !== "$and" && key !== "$or" && key !== "$nor") return this.condition(scope.get(key)!, condition, exact);
+      const list = (condition as readonly QueryFilter[]).map((one) => this.filter(one, scope, exact || key === "$nor"));
       if (key === "$and") return `(${list.join(" AND ")})`;
       const any = `(${list.join(" OR ")})`;
       return key === "$or" ? any : `(NOT ${any})`;

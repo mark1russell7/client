@@ -4,6 +4,7 @@
  * first line of the error output, with no known secret. The span holds no other argument. The child gets `TRACEPARENT` and `TRACESTATE` of the span.
  */
 
+import { Writable } from "node:stream";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { context, createTraceState, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace, TraceFlags, type Context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
@@ -11,6 +12,7 @@ import type { ReadableSpan } from "@opentelemetry/sdk-trace";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { shellExec, shellRun, shellStream } from "../procedures/shell/index.js";
 import { ShellExecInputSchema, ShellRunInputSchema, ShellStreamInputSchema } from "../types.js";
+import { execProgram } from "./exec.js";
 import { runCommand } from "./run.js";
 import { streamCommand } from "./stream.js";
 import { COMMAND_SPAN_ATTRIBUTES, SHELL_TRACER_NAME, commandErrorType, executableName, traceEnv } from "./trace.js";
@@ -239,6 +241,68 @@ describe("the span of a command, with an SDK", () => {
   });
 });
 
+describe("the span of a stopped command", () => {
+  let unregister: () => void = () => undefined;
+  beforeAll(() => {
+    unregister = capture.register();
+  });
+  afterAll(() => {
+    unregister();
+  });
+  afterEach(async () => {
+    await capture.reset();
+  });
+
+  /** This function runs a Node program with `onTerm` as its handler of SIGTERM, and it aborts the command when the program is ready. */
+  const abortWhenReady = async (onTerm: string): Promise<ReadableSpan> => {
+    const abort = new AbortController();
+    const stdoutTo = new Writable({
+      write(_chunk, _encoding, done) {
+        abort.abort();
+        done();
+      },
+    });
+    const script = `process.on("SIGTERM", () => { ${onTerm} }); setInterval(() => {}, 1000); console.log("ready")`;
+    await runCommand(process.execPath, { args: ["-e", script], signal: abort.signal, killGraceMs: onTerm === "" ? 0 : undefined, stdoutTo });
+    const [span] = await commandSpans();
+    return span!;
+  };
+
+  it.skipIf(process.platform === "win32")("is an error with the cause of the stop, also when the program exits with 0 after SIGTERM", async () => {
+    const span = await abortWhenReady("process.exit(0)");
+    expect(span.attributes).toMatchObject({
+      [COMMAND_SPAN_ATTRIBUTES.errorType]: "aborted",
+      [COMMAND_SPAN_ATTRIBUTES.exitCode]: 0,
+      [COMMAND_SPAN_ATTRIBUTES.signal]: "SIGTERM",
+    });
+    expect(span.status.code).toBe(SpanStatusCode.ERROR);
+  });
+
+  it.skipIf(process.platform === "win32")("has SIGKILL for a program that ignored SIGTERM", async () => {
+    const span = await abortWhenReady("");
+    expect(span.attributes).toMatchObject({ [COMMAND_SPAN_ATTRIBUTES.errorType]: "aborted", [COMMAND_SPAN_ATTRIBUTES.signal]: "SIGKILL" });
+    expect(span.attributes[COMMAND_SPAN_ATTRIBUTES.exitCode]).toBeUndefined();
+  });
+
+  it("tells the output limit of execProgram and of runCommand", async () => {
+    const args = ["-e", "process.stdout.write('x'.repeat(100)); setInterval(() => {}, 1000)"];
+    await expect(execProgram(process.execPath, args, { maxBuffer: 10 })).rejects.toMatchObject({ killed: true });
+    await runCommand(process.execPath, { args, maxOutputBytes: 10, onLimit: "stop" });
+    const spans = await commandSpans();
+    expect(spans.map((span) => span.attributes[COMMAND_SPAN_ATTRIBUTES.errorType])).toEqual(["output_limit", "output_limit"]);
+  });
+
+  it("is made for execProgram too, and a success has no error", async () => {
+    await execProgram(process.execPath, argsOf(0));
+    const spans = await commandSpans();
+    expect(spans).toHaveLength(1);
+    expect(spans[0]!.name).toBe(NODE);
+    expect(spans[0]!.attributes[COMMAND_SPAN_ATTRIBUTES.exitCode]).toBe(0);
+    expect(spans[0]!.status.code).toBe(SpanStatusCode.UNSET);
+    expect(exported(spans[0]!)).not.toContain(SECRET);
+  });
+});
+
 describe("a command with no SDK", () => {
   it("makes no span, and gives the child the context of the active span", async () => {
     const result = await context.with(remoteParent(), () => runCommand(process.execPath, { args: argsOf(0) }));
@@ -275,6 +339,7 @@ describe("the parts of the span", () => {
     expect(commandErrorType({ code: null, signal: "SIGKILL" })).toBe("SIGKILL");
     expect(commandErrorType({ code: null })).toBe("_OTHER");
     expect(commandErrorType({ code: null, timedOut: true })).toBe("timeout");
+    expect(commandErrorType({ code: null, timedOut: true, startError: { code: "ERR_NO_END" } })).toBe("timeout");
     expect(commandErrorType({ code: 1, aborted: true })).toBe("aborted");
     expect(commandErrorType({ code: null, startError: Object.assign(new Error("spawn x ENOENT"), { code: "ENOENT" }) })).toBe("ENOENT");
     expect(commandErrorType({ code: null, startError: new Error("no code") })).toBe("_OTHER");

@@ -6,36 +6,36 @@
 
 ## . (dist/index.d.ts): names
 
-quantityManifest: dist/manifest.d.ts#manifest
-quantityModule: dist/module.d.ts#quantityModule
-quantitySchemaManifest: dist/manifests/schema.d.ts#manifest
-registerQuantityProcedures: dist/module.d.ts#registerQuantityProcedures
+quantityManifest: .:quantityManifest#manifest
+quantityModule: .#quantityModule
+quantitySchemaManifest: .:quantitySchemaManifest#manifest
+registerQuantityProcedures: .#registerQuantityProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#quantityModule
-quantityManifest: dist/manifest.d.ts#manifest
-quantityModule: dist/module.d.ts#quantityModule
-quantitySchemaManifest: dist/manifests/schema.d.ts#manifest
-registerQuantityProcedures: dist/module.d.ts#registerQuantityProcedures
+default: .#quantityModule
+quantityManifest: .:quantityManifest#manifest
+quantityModule: .#quantityModule
+quantitySchemaManifest: .:quantitySchemaManifest#manifest
+registerQuantityProcedures: .#registerQuantityProcedures
 
 ## ./register (dist/register.d.ts): names
 
-quantityManifest: dist/manifest.d.ts#manifest
-quantityModule: dist/module.d.ts#quantityModule
-quantitySchemaManifest: dist/manifests/schema.d.ts#manifest
-registerQuantityProcedures: dist/module.d.ts#registerQuantityProcedures
+quantityManifest: .:quantityManifest#manifest
+quantityModule: .#quantityModule
+quantitySchemaManifest: .:quantitySchemaManifest#manifest
+registerQuantityProcedures: .#registerQuantityProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/schema.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#quantityModule
+### .#quantityModule
 export declare const quantityModule: ProcedureModule;
 
-### dist/module.d.ts#registerQuantityProcedures
+### .#registerQuantityProcedures
 export declare function registerQuantityProcedures(registry?: ProcedureRegistry): void;
+
+### .:quantityManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:quantitySchemaManifest#manifest
+export declare const manifest: ExportsManifest;

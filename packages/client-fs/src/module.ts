@@ -16,6 +16,7 @@ import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { HANDLER_NAMES, rootedHandlers } from "./handlers.js";
 import { confineOtherProcedures, rootDecisionOf, type ConfinedRegistry } from "./confine.js";
+import type { StopContext } from "./stop.js";
 import { read } from "./procedures/fs/read.js";
 import { write } from "./procedures/fs/write.js";
 import { exists } from "./procedures/fs/exists.js";
@@ -181,11 +182,11 @@ const fsCopyProcedure = createProcedure()
   .input(CopyInputSchema)
   .output(CopyOutputSchema)
   .meta({
-    description: "Copy file or directory. Without overwrite, it refuses an existing destination (EEXIST).",
+    description: "Copy file or directory. The links, the times and the modes stay the same. Without overwrite, it refuses an existing destination (EEXIST). With overwrite, it replaces the destination as a whole.",
     args: ["src", "dest"],
     shorts: { recursive: "r", overwrite: "o" },
     output: "json",
-    // With `overwrite`, it replaces the files at the destination
+    // With `overwrite`, it replaces the destination as a whole
     effects: { reads: ["fs"], writes: ["fs"], idempotent: true },
   })
   .handler(copy)
@@ -196,7 +197,7 @@ const fsMoveProcedure = createProcedure()
   .input(MoveInputSchema)
   .output(MoveOutputSchema)
   .meta({
-    description: "Move or rename file/directory",
+    description: "Move or rename file/directory. Without overwrite, it refuses an existing destination (EEXIST). With overwrite, it replaces the destination as a whole.",
     args: ["src", "dest"],
     shorts: { overwrite: "o" },
     output: "json",
@@ -262,7 +263,7 @@ const fsHashProcedure = createProcedure()
     output: "json",
     effects: READS_FILES,
   })
-  .handler((input: FsHashInput) => fsHash(input))
+  .handler((input: FsHashInput, ctx?: StopContext) => fsHash(input, ctx))
   .build();
 
 const fsTempProcedure = createProcedure()
@@ -277,7 +278,7 @@ const fsTempProcedure = createProcedure()
     // It makes a new folder each time, and changes nothing that exists
     effects: { reads: [], writes: ["fs"], destructive: false, idempotent: false },
   })
-  .handler((input: FsTempInput) => fsTemp(input))
+  .handler((input: FsTempInput, ctx?: StopContext) => fsTemp(input, undefined, ctx))
   .build();
 
 const fsWatchProcedure = createProcedure()
@@ -293,7 +294,7 @@ const fsWatchProcedure = createProcedure()
     // The stream has no end: it stops when the reader stops (roadmap R15)
     stream: { unbounded: true },
   })
-  .handler(((input: FsWatchInput, ctx?: { signal?: AbortSignal }) => fsWatch(input, ctx?.signal)) as never)
+  .handler(((input: FsWatchInput, ctx?: StopContext) => fsWatch(input, ctx?.signal)) as never)
   .build();
 
 // =============================================================================
@@ -336,7 +337,15 @@ export interface FsModuleOptions {
    * the procedures operate on each path, as `fsModule` does.
    */
   root?: string | undefined;
+  /**
+   * The longest wait of a call for the hold of the root, in milliseconds (`root-hold.ts`). At the
+   * limit, the call gives `TIMEOUT`. The default is 60,000. The option has an effect only with `root`.
+   */
+  waitMs?: number | undefined;
 }
+
+/** The options of `confineToRoot()` and `confineFsProcedures()`. */
+export type ConfineOptions = Pick<FsModuleOptions, "waitMs">;
 
 /**
  * This function gives the module of this package. Without `root`, it gives `fsModule`. With
@@ -346,7 +355,7 @@ export interface FsModuleOptions {
  */
 export function createFsModule(options: FsModuleOptions = {}): ProcedureModule {
   if (options.root === undefined) return fsModule;
-  const handlers = rootedHandlers(options.root);
+  const handlers = rootedHandlers(options.root, { waitMs: options.waitMs });
   const procedures = fsModule.procedures.map((procedure): AnyProcedure => {
     const key = pathToKey(procedure.path);
     const name = HANDLER_NAMES[key];
@@ -377,9 +386,9 @@ export interface ConfinedFs {
  * This function changes only the `fs.*` procedures. A host uses `confineToRoot()`: it also keeps
  * the paths of the other procedures in the root, or it refuses them.
  */
-export function confineFsProcedures(registry: ProcedureRegistry, root: string): ConfinedFs {
+export function confineFsProcedures(registry: ProcedureRegistry, root: string, options: ConfineOptions = {}): ConfinedFs {
   const folder = rootFolder(root);
-  const rooted = rootedFsProcedures(registry, folder);
+  const rooted = rootedFsProcedures(registry, folder, options);
   for (const procedure of rooted) registry.register(procedure, { override: true });
   return { root: folder, procedures: rooted.map((procedure) => pathToKey(procedure.path)) };
 }
@@ -398,8 +407,8 @@ function rootFolder(root: string): string {
 }
 
 /** The procedures with a root for the `fs.*` procedures of a registry. An unknown `fs.*` procedure is an error. */
-function rootedFsProcedures(registry: ProcedureRegistry, folder: string): AnyProcedure[] {
-  const rooted = new Map(createFsModule({ root: folder }).procedures.map((procedure) => [pathToKey(procedure.path), procedure]));
+function rootedFsProcedures(registry: ProcedureRegistry, folder: string, { waitMs }: ConfineOptions): AnyProcedure[] {
+  const rooted = new Map(createFsModule({ root: folder, waitMs }).procedures.map((procedure) => [pathToKey(procedure.path), procedure]));
   const present = registry.getAll().filter((procedure) => procedure.path[0] === "fs");
   return present.map((procedure) => {
     const key = pathToKey(procedure.path);
@@ -423,13 +432,13 @@ function rootedFsProcedures(registry: ProcedureRegistry, folder: string): AnyPro
  * when it throws: for a root that does not exist, an unknown `fs.*` procedure, or rules that are
  * not correct.
  */
-export function confineToRoot(registry: ProcedureRegistry, root: string): ConfinedRegistry {
+export function confineToRoot(registry: ProcedureRegistry, root: string, options: ConfineOptions = {}): ConfinedRegistry {
   const folder = rootFolder(root);
-  const rooted = rootedFsProcedures(registry, folder);
+  const rooted = rootedFsProcedures(registry, folder, options);
   // Each decision before a change: rules that are not correct throw here
   for (const procedure of registry.getAll()) rootDecisionOf(procedure);
   for (const procedure of rooted) registry.register(procedure, { override: true });
-  const others = confineOtherProcedures(registry, folder);
+  const others = confineOtherProcedures(registry, folder, options.waitMs);
   return { root: folder, fs: rooted.map((procedure) => pathToKey(procedure.path)), ...others };
 }
 

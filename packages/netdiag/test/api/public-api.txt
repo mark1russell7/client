@@ -6,103 +6,103 @@
 
 ## . (dist/index.d.ts): names
 
-NETDIAG_CONTRACT_ERROR: dist/telemetry.d.ts#NETDIAG_CONTRACT_ERROR
-NETDIAG_DURATION: dist/telemetry.d.ts#NETDIAG_DURATION
-NETDIAG_FAILURE_EVENT: dist/telemetry.d.ts#NETDIAG_FAILURE_EVENT
-NETDIAG_OUTCOME: dist/telemetry.d.ts#NETDIAG_OUTCOME
-NETDIAG_PROBE_DURATION: dist/telemetry.d.ts#NETDIAG_PROBE_DURATION
-NETDIAG_SCOPE: dist/telemetry.d.ts#NETDIAG_SCOPE
-NETDIAG_SEND_SPAN: dist/telemetry.d.ts#NETDIAG_SEND_SPAN
-NETDIAG_VISIT_ATTRIBUTES: dist/telemetry.d.ts#NETDIAG_VISIT_ATTRIBUTES
-type NetdiagOptions: dist/procedures.d.ts#NetdiagOptions
-createNetdiagModule: dist/module.d.ts#createNetdiagModule
-netdiagManifest: dist/manifest.d.ts#manifest
-netdiagModule: dist/module.d.ts#netdiagModule
-netdiagToolsManifest: dist/manifests/tools.d.ts#manifest
-registerNetdiagProcedures: dist/module.d.ts#registerNetdiagProcedures
+NETDIAG_CONTRACT_ERROR: .#NETDIAG_CONTRACT_ERROR
+NETDIAG_DURATION: .#NETDIAG_DURATION
+NETDIAG_FAILURE_EVENT: .#NETDIAG_FAILURE_EVENT
+NETDIAG_OUTCOME: .#NETDIAG_OUTCOME
+NETDIAG_PROBE_DURATION: .#NETDIAG_PROBE_DURATION
+NETDIAG_SCOPE: .#NETDIAG_SCOPE
+NETDIAG_SEND_SPAN: .#NETDIAG_SEND_SPAN
+NETDIAG_VISIT_ATTRIBUTES: .#NETDIAG_VISIT_ATTRIBUTES
+type NetdiagOptions: .#NetdiagOptions
+createNetdiagModule: .#createNetdiagModule
+netdiagManifest: .:netdiagManifest#manifest
+netdiagModule: .#netdiagModule
+netdiagToolsManifest: .:netdiagToolsManifest#manifest
+registerNetdiagProcedures: .#registerNetdiagProcedures
 
 ## ./module (dist/module.d.ts): names
 
-NETDIAG_CONTRACT_ERROR: dist/telemetry.d.ts#NETDIAG_CONTRACT_ERROR
-NETDIAG_DURATION: dist/telemetry.d.ts#NETDIAG_DURATION
-NETDIAG_FAILURE_EVENT: dist/telemetry.d.ts#NETDIAG_FAILURE_EVENT
-NETDIAG_OUTCOME: dist/telemetry.d.ts#NETDIAG_OUTCOME
-NETDIAG_PROBE_DURATION: dist/telemetry.d.ts#NETDIAG_PROBE_DURATION
-NETDIAG_SCOPE: dist/telemetry.d.ts#NETDIAG_SCOPE
-NETDIAG_SEND_SPAN: dist/telemetry.d.ts#NETDIAG_SEND_SPAN
-NETDIAG_VISIT_ATTRIBUTES: dist/telemetry.d.ts#NETDIAG_VISIT_ATTRIBUTES
-type NetdiagOptions: dist/procedures.d.ts#NetdiagOptions
-createNetdiagModule: dist/module.d.ts#createNetdiagModule
-default: dist/module.d.ts#netdiagModule
-netdiagManifest: dist/manifest.d.ts#manifest
-netdiagModule: dist/module.d.ts#netdiagModule
-netdiagToolsManifest: dist/manifests/tools.d.ts#manifest
-registerNetdiagProcedures: dist/module.d.ts#registerNetdiagProcedures
+NETDIAG_CONTRACT_ERROR: .#NETDIAG_CONTRACT_ERROR
+NETDIAG_DURATION: .#NETDIAG_DURATION
+NETDIAG_FAILURE_EVENT: .#NETDIAG_FAILURE_EVENT
+NETDIAG_OUTCOME: .#NETDIAG_OUTCOME
+NETDIAG_PROBE_DURATION: .#NETDIAG_PROBE_DURATION
+NETDIAG_SCOPE: .#NETDIAG_SCOPE
+NETDIAG_SEND_SPAN: .#NETDIAG_SEND_SPAN
+NETDIAG_VISIT_ATTRIBUTES: .#NETDIAG_VISIT_ATTRIBUTES
+type NetdiagOptions: .#NetdiagOptions
+createNetdiagModule: .#createNetdiagModule
+default: .#netdiagModule
+netdiagManifest: .:netdiagManifest#manifest
+netdiagModule: .#netdiagModule
+netdiagToolsManifest: .:netdiagToolsManifest#manifest
+registerNetdiagProcedures: .#registerNetdiagProcedures
 
 ## ./register (dist/register.d.ts): names
 
-NETDIAG_CONTRACT_ERROR: dist/telemetry.d.ts#NETDIAG_CONTRACT_ERROR
-NETDIAG_DURATION: dist/telemetry.d.ts#NETDIAG_DURATION
-NETDIAG_FAILURE_EVENT: dist/telemetry.d.ts#NETDIAG_FAILURE_EVENT
-NETDIAG_OUTCOME: dist/telemetry.d.ts#NETDIAG_OUTCOME
-NETDIAG_PROBE_DURATION: dist/telemetry.d.ts#NETDIAG_PROBE_DURATION
-NETDIAG_SCOPE: dist/telemetry.d.ts#NETDIAG_SCOPE
-NETDIAG_SEND_SPAN: dist/telemetry.d.ts#NETDIAG_SEND_SPAN
-NETDIAG_VISIT_ATTRIBUTES: dist/telemetry.d.ts#NETDIAG_VISIT_ATTRIBUTES
-type NetdiagOptions: dist/procedures.d.ts#NetdiagOptions
-createNetdiagModule: dist/module.d.ts#createNetdiagModule
-netdiagManifest: dist/manifest.d.ts#manifest
-netdiagModule: dist/module.d.ts#netdiagModule
-netdiagToolsManifest: dist/manifests/tools.d.ts#manifest
-registerNetdiagProcedures: dist/module.d.ts#registerNetdiagProcedures
+NETDIAG_CONTRACT_ERROR: .#NETDIAG_CONTRACT_ERROR
+NETDIAG_DURATION: .#NETDIAG_DURATION
+NETDIAG_FAILURE_EVENT: .#NETDIAG_FAILURE_EVENT
+NETDIAG_OUTCOME: .#NETDIAG_OUTCOME
+NETDIAG_PROBE_DURATION: .#NETDIAG_PROBE_DURATION
+NETDIAG_SCOPE: .#NETDIAG_SCOPE
+NETDIAG_SEND_SPAN: .#NETDIAG_SEND_SPAN
+NETDIAG_VISIT_ATTRIBUTES: .#NETDIAG_VISIT_ATTRIBUTES
+type NetdiagOptions: .#NetdiagOptions
+createNetdiagModule: .#createNetdiagModule
+netdiagManifest: .:netdiagManifest#manifest
+netdiagModule: .#netdiagModule
+netdiagToolsManifest: .:netdiagToolsManifest#manifest
+registerNetdiagProcedures: .#registerNetdiagProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
+### .#NETDIAG_CONTRACT_ERROR
+export declare const NETDIAG_CONTRACT_ERROR = "probe_contract";
 
-### dist/manifests/tools.d.ts#manifest
-export declare const manifest: ExportsManifest;
+### .#NETDIAG_DURATION
+export declare const NETDIAG_DURATION = "procedures.netdiag.duration";
 
-### dist/module.d.ts#createNetdiagModule
-export declare function createNetdiagModule(options?: NetdiagOptions): ProcedureModule;
+### .#NETDIAG_FAILURE_EVENT
+export declare const NETDIAG_FAILURE_EVENT = "procedures.netdiag.failure";
 
-### dist/module.d.ts#netdiagModule
-export declare const netdiagModule: ProcedureModule;
+### .#NETDIAG_OUTCOME
+export declare const NETDIAG_OUTCOME = "procedures.netdiag.outcome";
 
-### dist/module.d.ts#registerNetdiagProcedures
-export declare function registerNetdiagProcedures(registry?: ProcedureRegistry): void;
+### .#NETDIAG_PROBE_DURATION
+export declare const NETDIAG_PROBE_DURATION = "procedures.netdiag.probe.duration";
 
-### dist/procedures.d.ts#NetdiagOptions
+### .#NETDIAG_SCOPE
+export declare const NETDIAG_SCOPE = "@procedures/netdiag";
+
+### .#NETDIAG_SEND_SPAN
+export declare const NETDIAG_SEND_SPAN = "send";
+
+### .#NETDIAG_VISIT_ATTRIBUTES
+export declare const NETDIAG_VISIT_ATTRIBUTES: {
+    readonly facts: "procedures.netdiag.visit.facts";
+    readonly problems: "procedures.netdiag.visit.problems";
+};
+
+### .#NetdiagOptions
 export interface NetdiagOptions {
     readonly tools?: ToolHost | undefined;
     readonly clock?: Clock | undefined;
     readonly probes?: Partial<VisitProbes> | undefined;
 }
 
-### dist/telemetry.d.ts#NETDIAG_CONTRACT_ERROR
-export declare const NETDIAG_CONTRACT_ERROR = "probe_contract";
+### .#createNetdiagModule
+export declare function createNetdiagModule(options?: NetdiagOptions): ProcedureModule;
 
-### dist/telemetry.d.ts#NETDIAG_DURATION
-export declare const NETDIAG_DURATION = "procedures.netdiag.duration";
+### .#netdiagModule
+export declare const netdiagModule: ProcedureModule;
 
-### dist/telemetry.d.ts#NETDIAG_FAILURE_EVENT
-export declare const NETDIAG_FAILURE_EVENT = "procedures.netdiag.failure";
+### .#registerNetdiagProcedures
+export declare function registerNetdiagProcedures(registry?: ProcedureRegistry): void;
 
-### dist/telemetry.d.ts#NETDIAG_OUTCOME
-export declare const NETDIAG_OUTCOME = "procedures.netdiag.outcome";
+### .:netdiagManifest#manifest
+export declare const manifest: ExportsManifest;
 
-### dist/telemetry.d.ts#NETDIAG_PROBE_DURATION
-export declare const NETDIAG_PROBE_DURATION = "procedures.netdiag.probe.duration";
-
-### dist/telemetry.d.ts#NETDIAG_SCOPE
-export declare const NETDIAG_SCOPE = "@procedures/netdiag";
-
-### dist/telemetry.d.ts#NETDIAG_SEND_SPAN
-export declare const NETDIAG_SEND_SPAN = "send";
-
-### dist/telemetry.d.ts#NETDIAG_VISIT_ATTRIBUTES
-export declare const NETDIAG_VISIT_ATTRIBUTES: {
-    readonly facts: "procedures.netdiag.visit.facts";
-    readonly problems: "procedures.netdiag.visit.problems";
-};
+### .:netdiagToolsManifest#manifest
+export declare const manifest: ExportsManifest;

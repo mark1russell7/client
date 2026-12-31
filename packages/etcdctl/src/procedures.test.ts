@@ -50,6 +50,7 @@ describe("the procedures of etcdctl", () => {
 
   it("gives an error for a failure, and the version or found false", async () => {
     await expect(call(fakeShell({ exitCode: 1, stderr: "context deadline exceeded" }), "get", { key: "a" })).rejects.toThrow("context deadline exceeded");
+    await expect(call(fakeShell({ exitCode: 0, stdout: response, timedOut: true, timeLimitMs: 50, signal: "SIGTERM" }), "delete", { key: "a" })).rejects.toThrow("failed (the time limit of 50 ms stopped it)");
     expect(await call(fakeShell({ stdout: "etcdctl version: 3.6.15\nAPI version: 3.6\n" }), "version", {})).toEqual({ found: true, version: "3.6.15", apiVersion: "3.6" });
     const none = createEtcdctlModule({ env: {}, platform: "linux", exists: () => false });
     expect(await call(fakeShell(), "version", {}, none)).toEqual({ found: false });

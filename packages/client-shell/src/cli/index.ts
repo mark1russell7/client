@@ -6,6 +6,8 @@
  * - `cliArg()`, `buildArgv()`, `parseJsonDocument()` and `parseJsonOutput()` build the argv and
  *   read the output.
  * - `CliToolOutput` and `cliToolOutputSchema()` are the shared result and its schema.
+ * - `answerCode()` gives the exit code of a program that ended by itself, and `stopWords()` tells what stopped it (a time
+ *   limit, an abort, a signal). `commandFailure()` makes the error of a failed command.
  * - `nodeScript()`, `execPathProgram()` and `findInPath()` find the program without a shell.
  * - `findProgram()`, `requireProgram()` and `programCandidates()` find the program of a local engine from its
  *   `ProgramSpec`. `ProgramMissingError` tells that the host does not have it.
@@ -24,6 +26,8 @@ export {
   type CliToolJsonOutput,
   type CliToolOutputFields,
 } from "./output.js";
+export { answerCode, endWords, outcomeOf, stopWords, type CommandOutcome } from "../command/outcome.js";
+export { commandOutcomeFields, type CommandOutcomeFields } from "../outcome-schema.js";
 export { nodeScript, execPathProgram, findInPath, type CliProgram } from "./program.js";
 export {
   findProgram,
@@ -41,6 +45,7 @@ export {
 export {
   defineCliTool,
   CliToolError,
+  commandFailure,
   type CliTool,
   type CliToolOptions,
   type CliToolContext,

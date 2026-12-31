@@ -908,6 +908,29 @@ interface ProcedureServerOptions {
 }
 ```
 
+#### The engine of the server
+
+`ProcedureServer` has three parts that some servers do not use: the publisher of the remote events, the limits of the calls and the collection procedures. `ServerEngine` is the same server without them. It is the base class of `ProcedureServer`, so each call takes the same path. Use it in a bundle with a size budget.
+
+```typescript
+import { ServerEngine, EventPublisher, createCollectionProcedures, serverLimits } from "@procedures/client/browser";
+
+const small = new ServerEngine({ registry, autoRegister: true })
+
+// The host adds a part when it needs it
+const server = new ServerEngine({
+  registry,
+  events: new EventPublisher({ topics: ["orders.*"] }),
+  limits: serverLimits([{ name: "calls", key: "principal", limit }], { clock }),
+})
+server.registerProcedures(createCollectionProcedures("users"))
+```
+
+- The option `events` of the engine takes an `EventPublisher`, or another object with the interface `ServerEvents`. Only `ProcedureServer` also takes the options of a publisher.
+- The option `limits` of the engine takes the object of `serverLimits()`. The engine refuses a list of limits with a `TypeError`. Only `ProcedureServer` takes the list.
+- `ProcedureServer` gives its clock to the publisher and to the limits that it makes. With the engine, give the clock to them.
+- A test of the bundle fails when the engine gets the code of the limits, or a module of the events other than the bus.
+
 #### The request hook
 
 `principalOf` reads the credentials of each network request and gives its identity. The credentials have the bearer token, the cookies, each header and the query of the request. The secret headers and the secret query parameters are in the credentials only, not in the metadata.

@@ -10,7 +10,7 @@
 import { createProcedure, pathToKey, type AnyProcedure, type Effects, type ProcedureContext } from "@procedures/client";
 import { DATASTORE_ATTRIBUTES, countLiveMessage, observed, observedLiveSession } from "../../telemetry.js";
 import { LiveReadInputSchema, LiveReadOutputSchema, LiveMessageSchema, LiveWatchInputSchema, type LiveMessage, type LiveReadInput, type LiveReadOutput, type LiveWatchInput } from "./format.js";
-import { liveAnswer, liveSession, type LiveSource } from "./source.js";
+import { liveAnswer, liveSession, type AsyncLiveSource } from "./source.js";
 
 /** The effects of a live read: it reads the rows of the store. */
 const LIVE_READ: Effects = { reads: ["datastore"], writes: [], idempotent: true, destructive: false };
@@ -20,7 +20,7 @@ export interface LiveQueryProceduresOptions {
   /** The path before `watch` and `read`, for example `["asks", "live"]`. */
   readonly path: readonly string[];
   /** This function gives the source of the query for the caller of a context. A host checks the rights of the caller here. */
-  readonly sourceOf: (context: ProcedureContext) => LiveSource | Promise<LiveSource>;
+  readonly sourceOf: (context: ProcedureContext) => AsyncLiveSource | Promise<AsyncLiveSource>;
   /** The time between two beats of an idle stream, in ms. */
   readonly beatMs?: number | undefined;
   /** The words of the query in the descriptions, for example "the open asks". The default is "a live query". */

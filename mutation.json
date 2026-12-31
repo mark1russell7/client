@@ -85,7 +85,7 @@
       "gate": 80,
       "gateOver": "package",
       "cuts": {
-        "contract": { "files": ["src/contract/[a-c]*.ts", "src/contract/d!(atastore).ts", "src/contract/[e-g]*.ts"], "count": 2 },
+        "contract": { "files": ["src/contract/[a-c]*.ts", "src/contract/d!(atastore).ts", "src/contract/[e-g]*.ts"], "count": 3 },
         "dialects": { "files": ["src/sql/features/**/*.ts", "src/sql/native/**/*.ts", "src/duckdb/**/*.ts", "src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/native/**/*.ts", "src/postgres/**/*.ts", "src/sqlite/**/*.ts"], "count": 2 },
         "catalog": { "files": ["src/catalog/**/*.ts", "src/data/**/*.ts", "src/import/**/*.ts", "src/move/**/*.ts"], "count": 5 },
         "documents": { "files": ["src/document/**/*.ts", "src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"], "count": 3 }
@@ -106,7 +106,7 @@
         "shapes": ["src/testing/[h-z]*.ts"],
         "sql": ["src/sql/[a-q]*.ts"],
         "tables": ["src/sql/[r-z]*.ts"],
-        "pages": ["src/define/**/*.ts", "src/faults/**/*.ts", "src/frames/**/*.ts", "src/query-text/**/*.ts", "src/time/**/*.ts"],
+        "pages": ["src/define/**/*.ts", "src/entries/**/*.ts", "src/faults/**/*.ts", "src/frames/**/*.ts", "src/query-text/**/*.ts", "src/time/**/*.ts"],
         "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/eventlog/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"]
       }
     },
@@ -164,6 +164,17 @@
       "dir": "packages/netdiag",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/manifest.ts", "!src/manifests/**"],
       "gate": 71
+    },
+    "sink": {
+      "dir": "packages/sink",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "stryker": { "ignoreStatic": true },
+      "gate": 87
+    },
+    "optional-read": {
+      "dir": "packages/optional-read",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/manifest.ts"],
+      "gate": 97
     },
     "copilot": {
       "dir": "packages/copilot",

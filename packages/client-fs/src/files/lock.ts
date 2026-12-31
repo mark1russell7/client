@@ -3,6 +3,8 @@
  * callers wait in the order of their calls, or they skip their work.
  */
 
+import { sharedState } from "../shared-state.js";
+
 /** The function that gives the lock back. A second call does nothing. */
 export type LockRelease = () => void;
 
@@ -138,14 +140,12 @@ export class KeyedLock {
   }
 }
 
-let shared: KeyedLock | undefined;
-
 /**
  * This function starts `fn` with the key of the lock of the process, and gives the key back when
  * `fn` ends or throws. The callers of one key run one at a time, in the order of their calls.
  *
  * - With `ifHeld: "skip"`, the function does not start `fn` when the key has a holder. It gives `{ ran: false }`.
- * - All the callers in the process share the keys. For keys of your own, make a `KeyedLock`.
+ * - All the callers in the process share the keys, also through two copies of this package. For keys of your own, make a `KeyedLock`.
  */
 export function withLock<T>(key: string, fn: () => T | PromiseLike<T>, options?: LockWaitOptions): Promise<T>;
 export function withLock<T>(key: string, fn: () => T | PromiseLike<T>, options: LockSkipOptions): Promise<LockOutcome<T>>;
@@ -154,6 +154,6 @@ export function withLock<T>(
   fn: () => T | PromiseLike<T>,
   options?: LockWaitOptions | LockSkipOptions,
 ): Promise<T | LockOutcome<T>> {
-  shared ??= new KeyedLock();
+  const shared = sharedState("keys", () => new KeyedLock());
   return options?.ifHeld === "skip" ? shared.run(key, fn, options) : shared.run(key, fn, options);
 }

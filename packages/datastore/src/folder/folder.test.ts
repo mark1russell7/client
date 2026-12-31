@@ -4,6 +4,7 @@ import { rejects } from "@mark1russell7/rigor-testkit";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { holdRoot } from "@procedures/fs/root";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HAS_AUTHORIZER, withoutAuthorizer } from "../../test/authorizer.js";
 import { inProcesses } from "../../test/processes.js";
@@ -61,6 +62,30 @@ describe("the guard of the folder", () => {
       expect(isDatastoreRefusal(error)).toBe(true);
     }
     expect(readdirSync(join(outside, "bytes"))).toEqual([version]);
+    await store.close();
+  });
+
+  it("waits for a file procedure of the same folder, and not for one of another folder", async () => {
+    const { root, outside } = places();
+    const { store, files } = await open(root);
+    await files.put("a", one(1), text);
+    let end!: () => void;
+    const opened = new Promise<void>((resolve) => (end = resolve));
+    const other = holdRoot(outside, "exclusive", () => opened);
+    expect(await files.get("a")).toBeDefined();
+    const order: string[] = [];
+    let started!: () => void;
+    const start = new Promise<void>((resolve) => (started = resolve));
+    const same = holdRoot(root, "exclusive", async () => {
+      started();
+      await opened;
+      order.push("the file procedure");
+    });
+    await start;
+    const read = files.get("a").then(() => order.push("the store"));
+    end();
+    await Promise.all([other, same, read]);
+    expect(order).toEqual(["the file procedure", "the store"]);
     await store.close();
   });
 

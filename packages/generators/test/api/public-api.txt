@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-generatorsManifest: dist/manifest.d.ts#manifest
-generatorsModule: dist/module.d.ts#generatorsModule
-registerGeneratorsProcedures: dist/module.d.ts#registerGeneratorsProcedures
+generatorsManifest: .:generatorsManifest#manifest
+generatorsModule: .#generatorsModule
+registerGeneratorsProcedures: .#registerGeneratorsProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#generatorsModule
-generatorsManifest: dist/manifest.d.ts#manifest
-generatorsModule: dist/module.d.ts#generatorsModule
-registerGeneratorsProcedures: dist/module.d.ts#registerGeneratorsProcedures
+default: .#generatorsModule
+generatorsManifest: .:generatorsManifest#manifest
+generatorsModule: .#generatorsModule
+registerGeneratorsProcedures: .#registerGeneratorsProcedures
 
 ## ./register (dist/register.d.ts): names
 
-generatorsManifest: dist/manifest.d.ts#manifest
-generatorsModule: dist/module.d.ts#generatorsModule
-registerGeneratorsProcedures: dist/module.d.ts#registerGeneratorsProcedures
+generatorsManifest: .:generatorsManifest#manifest
+generatorsModule: .#generatorsModule
+registerGeneratorsProcedures: .#registerGeneratorsProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#generatorsModule
+### .#generatorsModule
 export declare const generatorsModule: ProcedureModule;
 
-### dist/module.d.ts#registerGeneratorsProcedures
+### .#registerGeneratorsProcedures
 export declare function registerGeneratorsProcedures(registry?: ProcedureRegistry): void;
+
+### .:generatorsManifest#manifest
+export declare const manifest: ExportsManifest;

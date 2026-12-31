@@ -1,5 +1,15 @@
 # @procedures/powershell
 
+## 0.77.1
+
+### Patch Changes
+
+- 0403197: A stopped command is no answer. These packages read the exit code 1 or the output of a program as an answer, for example "no such process". A program that a time limit, an abort or a signal stopped has the exit code 1 too, so the caller got a wrong answer. Now the procedure throws an error that names the cause. `pnpm.outdated` gives `success: false` with the cause.
+- Updated dependencies
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/shell@0.78.0
+
 ## 0.77.0
 
 ### Patch Changes

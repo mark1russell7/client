@@ -37,10 +37,10 @@ async function call<T>(registry: ProcedureRegistry, handles: HandleScope, key: s
 describe("the generated procedures of @mark1russell7/sqlite", () => {
   it("give one procedure for each function of the manifest, and each is confined under a root", () => {
     expect(sqliteHomeProcedures.map((procedure) => procedure.path.join("."))).toEqual([...sqliteManifest.procedures, ...sqliteTableSpecsManifest.procedures, ...sqliteWarningManifest.procedures].map((procedure) => procedure.path.join(".")));
-    // The option folder of listRecoveries and of quarantine can name any folder, and the SQL text of
-    // ensureProjection can attach any file. Thus a root refuses the three procedures
+    // The name of databaseFacts can leave its folder, the option folder of listRecoveries and of quarantine can name any folder, and the SQL text of
+    // ensureProjection can attach any file. Thus a root refuses the four procedures
     const decisions = sqliteHomeProcedures.filter(({ path }) => path.length === 2).map((procedure) => [procedure.path[1], rootDecisionOf(procedure).kind]);
-    expect(decisions.filter(([, kind]) => kind !== "confined")).toEqual([["ensureProjection", "refused"], ["listRecoveries", "refused"], ["quarantine", "refused"]]);
+    expect(decisions.filter(([, kind]) => kind !== "confined")).toEqual([["databaseFacts", "refused"], ["ensureProjection", "refused"], ["listRecoveries", "refused"], ["quarantine", "refused"]]);
     const open = sqliteManifest.procedures.find((procedure) => procedure.name === "openDatabase")!;
     expect(open.output).toMatchObject({ "x-procedures-handle": "node:sqlite#DatabaseSync" });
     expect(open.effects).toMatchObject({ reads: ["fs"], writes: ["fs", "handles"] });
@@ -190,7 +190,7 @@ describe("the generated procedures of @mark1russell7/sqlite", () => {
   it("have each hand-written procedure that the list of the unwrapped functions names", () => {
     const { homes } = JSON.parse(readFileSync(new URL("../wraps.unwrapped.json", import.meta.url), "utf8")) as { homes: Record<string, Record<string, { kind?: string; procedure?: string }>> };
     const named = Object.values(homes).flatMap((entries) => Object.values(entries).flatMap(({ procedure }) => procedure ?? []));
-    expect(named.sort()).toEqual(["sqlite.migrate", "sqlite.transaction"]);
+    expect(named.sort()).toEqual(["sqlite.migrate", "sqlite.startCheckpointWorker", "sqlite.transaction"]);
     const generated = new Set(sqliteHomeProcedures.map((procedure) => procedure.path.join(".")));
     const written = sqliteModule.procedures.map((procedure) => procedure.path.join(".")).filter((path) => !generated.has(path));
     for (const path of named) expect(written).toContain(path);
@@ -251,6 +251,28 @@ describe("the generated procedures of @mark1russell7/sqlite", () => {
     const refused = { code: "FORBIDDEN", reason: "outside-root" };
     await expect(call(registry, scope, "sqlite.openDatabase", { path: join(outside, "b.db") })).rejects.toMatchObject(refused);
     await expect(call(registry, scope, "sqlite.snapshot", { db, path: join(outside, "c.db") })).rejects.toMatchObject(refused);
+    await scope.end();
+  });
+
+  it("copy the databases of a folder and check the copies, and refuse a folder outside the root", async () => {
+    const root = join(base, "copies");
+    const outside = join(base, "copies-outside");
+    mkdirSync(join(root, "from"), { recursive: true });
+    mkdirSync(outside);
+    const registry = createRegistry(sqliteModule);
+    confineToRoot(registry, root);
+    const scope = new HandleScope();
+    const db = openDatabase(join(root, "from", "a.db"), { wal: false });
+    db.exec("CREATE TABLE t (x INTEGER); INSERT INTO t VALUES (1)");
+    db.close();
+    expect(await call(registry, scope, "sqlite.databaseNames", { folder: "from" })).toEqual(["a.db"]);
+    const facts = await call<unknown[]>(registry, scope, "sqlite.copyDatabases", { from: "from", to: "to" });
+    expect(facts).toMatchObject([{ name: "a.db", problem: null, rows: { t: 1 } }]);
+    expect(existsSync(join(root, "to", "a.db"))).toBe(true);
+    expect(await call(registry, scope, "sqlite.checkDatabases", { folder: "to" })).toEqual(facts);
+    const refused = { code: "FORBIDDEN", reason: "outside-root" };
+    await expect(call(registry, scope, "sqlite.copyDatabases", { from: "from", to: outside })).rejects.toMatchObject(refused);
+    await expect(call(registry, scope, "sqlite.databaseNames", { folder: outside })).rejects.toMatchObject(refused);
     await scope.end();
   });
 });

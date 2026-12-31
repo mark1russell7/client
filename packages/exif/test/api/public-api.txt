@@ -6,48 +6,48 @@
 
 ## . (dist/index.d.ts): names
 
-PhotoFacts: dist/exif.d.ts#PhotoFacts
-exifModule: dist/module.d.ts#exifModule
-exifProcedures: dist/procedures.d.ts#exifProcedures
-exifReadProcedure: dist/procedures.d.ts#exifReadProcedure
-readExif: dist/exif.d.ts#readExif
-readHead: dist/procedures.d.ts#readHead
-registerExifProcedures: dist/module.d.ts#registerExifProcedures
+PhotoFacts: .#PhotoFacts
+exifModule: .#exifModule
+exifProcedures: .#exifProcedures
+exifReadProcedure: .#exifReadProcedure
+readExif: .#readExif
+readHead: .#readHead
+registerExifProcedures: .#registerExifProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#exifModule
-exifModule: dist/module.d.ts#exifModule
-registerExifProcedures: dist/module.d.ts#registerExifProcedures
+default: .#exifModule
+exifModule: .#exifModule
+registerExifProcedures: .#registerExifProcedures
 
 ## ./register (dist/register.d.ts): names
 
-exifModule: dist/module.d.ts#exifModule
-registerExifProcedures: dist/module.d.ts#registerExifProcedures
+exifModule: .#exifModule
+registerExifProcedures: .#registerExifProcedures
 
 ## Declarations
 
-### dist/exif.d.ts#PhotoFacts
+### .#PhotoFacts
 export interface PhotoFacts {
     readonly takenAt?: string | undefined;
     readonly lat?: number | undefined;
     readonly lon?: number | undefined;
 }
 
-### dist/exif.d.ts#readExif
-export declare const readExif: (bytes: Uint8Array) => PhotoFacts;
-
-### dist/module.d.ts#exifModule
+### .#exifModule
 export declare const exifModule: ProcedureModule;
 
-### dist/module.d.ts#registerExifProcedures
-export declare const registerExifProcedures: PackageDefinition["register"];
-
-### dist/procedures.d.ts#exifProcedures
+### .#exifProcedures
 export declare const exifProcedures: AnyProcedure[];
 
-### dist/procedures.d.ts#exifReadProcedure
+### .#exifReadProcedure
 export declare const exifReadProcedure: AnyProcedure;
 
-### dist/procedures.d.ts#readHead
+### .#readExif
+export declare const readExif: (bytes: Uint8Array) => PhotoFacts;
+
+### .#readHead
 export declare function readHead(path: string, size?: number): Promise<Uint8Array>;
+
+### .#registerExifProcedures
+export declare const registerExifProcedures: PackageDefinition["register"];

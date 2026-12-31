@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/service",
-  "version": "0.77.0",
+  "version": "0.77.1",
   "description": "The functions of @mark1russell7/service as procedures, made from its types.",
   "keywords": [
     "service",
@@ -67,7 +67,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@mark1russell7/service": "^0.15.1",
+    "@mark1russell7/service": "^0.15.8",
     "@procedures/client": "workspace:^",
     "@procedures/compiler": "workspace:^"
   },

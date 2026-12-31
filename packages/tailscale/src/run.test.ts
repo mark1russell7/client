@@ -29,6 +29,13 @@ describe("tailscale.run with the fake shell", () => {
     expect(output).not.toHaveProperty("json");
   });
 
+  it("tells how a stopped tailscale ended, also after the exit code 0", async () => {
+    const stopped = { exitCode: 0, stderr: "half", timedOut: true, timeLimitMs: 50, signal: "SIGTERM" } as const;
+    const registry = createRegistry(fakeShell(stopped).module, tailscaleModule);
+    const output = await outputValue(await invokePath(["tailscale", "run"], { path: ["up"] }, { registry }));
+    expect(output).toEqual({ ...stopped, stdout: "", success: false });
+  });
+
   it("throws when shell.run tells that the program did not start", async () => {
     const shell = fakeShell({ exitCode: 1, stderr: "spawn /opt/ts ENOENT" });
     const registry = createRegistry(shell.module, createTailscaleModule({ executable: "/opt/ts" }));

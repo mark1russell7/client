@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/sqlite 0.10.8, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/sqlite 0.10.9, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/sqlite",
-  "version": "0.10.8",
+  "version": "0.10.9",
   "entry": ".",
   "namespace": [
     "sqlite"
@@ -40,6 +40,76 @@ export const manifest: ExportsManifest = {
           "description": "This value makes the file small again after the drop (`VACUUM`). The default is true."
         }
       }
+    },
+    "DatabaseFacts": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "This value is the name of the file, with no folder."
+        },
+        "bytes": {
+          "type": "number",
+          "description": "This value is the size of the file in bytes, with no WAL file."
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "This text is the problem of the file, or `null` for a file that passed its check."
+        },
+        "fault": {
+          "enum": [
+            null,
+            "aborted",
+            "authorization",
+            "busy",
+            "cannot-open",
+            "constraint",
+            "corrupt",
+            "full",
+            "internal",
+            "interrupted",
+            "io",
+            "locked",
+            "mismatch",
+            "misuse",
+            "no-lfs",
+            "no-memory",
+            "not-a-database",
+            "not-found",
+            "other",
+            "permission",
+            "protocol",
+            "range",
+            "read-only",
+            "schema",
+            "sql",
+            "too-big"
+          ],
+          "description": "This value is the kind of the fault of SQLite, for example `corrupt`. It is `null` for a good file and for a problem that is not a fault of SQLite."
+        },
+        "rows": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "This value has the count of rows of each table, by the name of the table. It is empty for a file with a problem."
+        }
+      },
+      "required": [
+        "name",
+        "bytes",
+        "problem",
+        "fault",
+        "rows"
+      ]
     },
     "Integrity": {
       "type": "object",
@@ -287,6 +357,15 @@ export const manifest: ExportsManifest = {
         "bytes"
       ]
     },
+    "SnapshotOptions": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "number",
+          "description": "This value is the mode of the file of the copy, for example `0o600` for owner-only rights. The file has the mode before the first byte of the copy. The default is the mode that SQLite gives. Windows does not use the mode."
+        }
+      }
+    },
     "SqliteFault": {
       "type": "object",
       "properties": {
@@ -490,6 +569,58 @@ export const manifest: ExportsManifest = {
         "idempotent": true
       },
       "fsRoot": {}
+    },
+    {
+      "name": "checkDatabases",
+      "path": [
+        "sqlite",
+        "checkDatabases"
+      ],
+      "description": "This function gives the facts of each database at the top of a folder. Use it on the computer that gets a copy. Compare the facts with the facts of `copyDatabases`.",
+      "params": [
+        "folder",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "The path of the folder."
+          },
+          "options": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false,
+            "description": "The telemetry of the check. The procedure does not take options.telemetry: it is not JSON."
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DatabaseFacts"
+        }
+      },
+      "omitted": [
+        "options.telemetry"
+      ],
+      "effects": {
+        "reads": [
+          "fs"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {
+        "paths": [
+          "folder"
+        ]
+      }
     },
     {
       "name": "checkIntegrity",
@@ -738,6 +869,158 @@ export const manifest: ExportsManifest = {
         "idempotent": true
       },
       "fsRoot": {}
+    },
+    {
+      "name": "copyDatabases",
+      "path": [
+        "sqlite",
+        "copyDatabases"
+      ],
+      "description": "This function copies each SQLite database at the top of a folder to a different folder with `snapshot`, and gives the facts of each copy. Each copy is one consistent state, also while a program writes to the database. It has the rows of the WAL file, and it has no WAL file. The states of two databases can be from different times.",
+      "params": [
+        "from",
+        "to",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The path of the folder with the databases."
+          },
+          "to": {
+            "type": "string",
+            "description": "The path of the target folder."
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "busyTimeoutMs": {
+                "type": "number",
+                "description": "This value is the time in milliseconds that the copy of one database waits for a lock. The default is 10000."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The wait for a lock and the telemetry of the copy. The procedure does not take options.telemetry: it is not JSON."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DatabaseFacts"
+        }
+      },
+      "omitted": [
+        "options.telemetry"
+      ],
+      "effects": {
+        "reads": [
+          "fs"
+        ],
+        "writes": [
+          "fs"
+        ],
+        "destructive": false,
+        "idempotent": false
+      },
+      "fsRoot": {
+        "paths": [
+          "from",
+          "to"
+        ]
+      }
+    },
+    {
+      "name": "databaseFacts",
+      "path": [
+        "sqlite",
+        "databaseFacts"
+      ],
+      "description": "This function reads the facts of one database of a folder, on a read-only connection. A database that does not open or does not pass its integrity check gives a problem, not an error. A file that is not there gives an error.",
+      "params": [
+        "folder",
+        "name"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "The path of the folder."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the file in the folder."
+          }
+        },
+        "required": [
+          "folder",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/DatabaseFacts"
+      },
+      "effects": {
+        "reads": [
+          "fs"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {
+        "refuse": "Its input name is joined to the folder, so a name with .. names a file that a root cannot confine."
+      }
+    },
+    {
+      "name": "databaseNames",
+      "path": [
+        "sqlite",
+        "databaseNames"
+      ],
+      "description": "This function gives the names of the SQLite databases at the top of a folder, in alphabetical sequence. It reads the first bytes of each file, so the name of a file does not matter. It follows no link, and it gives no empty file.",
+      "params": [
+        "folder"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "The path of the folder."
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [
+          "fs"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {
+        "paths": [
+          "folder"
+        ]
+      }
     },
     {
       "name": "ensureProjection",
@@ -1203,7 +1486,8 @@ export const manifest: ExportsManifest = {
       "description": "This function writes a copy of an open database to a file with `VACUUM INTO`. The copy is one consistent state, and writers can continue during the copy. The function writes a temporary file first, and then it replaces the file at the path. Thus a reader of the path sees the old copy or the new copy.",
       "params": [
         "db",
-        "path"
+        "path",
+        "options"
       ],
       "input": {
         "type": "object",
@@ -1227,6 +1511,10 @@ export const manifest: ExportsManifest = {
           "path": {
             "type": "string",
             "description": "The path of the copy. A file at the path gets the new copy."
+          },
+          "options": {
+            "$ref": "#/$defs/SnapshotOptions",
+            "description": "The mode of the file of the copy."
           }
         },
         "required": [
@@ -1569,6 +1857,6 @@ export const manifest: ExportsManifest = {
       "SchemaError"
     ],
     "values": 12,
-    "types": 100
+    "types": 106
   }
 };

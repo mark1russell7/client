@@ -502,6 +502,95 @@ export function heapAmountsOf(profile: HeapProfile, tree: string): FunctionAmoun
   return [...functions.values()];
 }
 
+/** The parts of the bytes of a step, in the order of the report. Each byte is in one part, so the parts add up to the total. */
+export const HEAP_PARTS = {
+  compile: "the compile of the step document by coeval",
+  input: "the documents of the steps and the copy of the input",
+  kernel: "the run of coeval, without the compile",
+  step: "the loop over the steps",
+  call: "the call: the lookup, the admission and the promises",
+  validation: "the validation of the input and of the output",
+  context: "the contexts: of the handler and of OpenTelemetry",
+  span: "the spans, their attributes and the metrics",
+  scope: "the scope of the call",
+  host: "all the other functions: the host side and the runtime",
+} as const;
+export type HeapPart = keyof typeof HEAP_PARTS;
+
+/** The parts that own all the functions below them on the stack. */
+const CLOSED_PARTS: ReadonlySet<HeapPart> = new Set(["compile", "input", "validation"]);
+
+/** The part of each function of the client that has a part of its own, by its name. */
+const CLIENT_FUNCTION_PARTS: Readonly<Record<string, HeapPart>> = {
+  controlValue: "input",
+  controlValueOf: "input",
+  fillOf: "input",
+  validateOutput: "validation",
+  acceptedInput: "validation",
+  contextOf: "context",
+  openCallScope: "scope",
+  releasedAfter: "scope",
+};
+
+/** The part of each package, for a function that no other rule names. */
+const PACKAGE_PARTS: Readonly<Record<string, HeapPart>> = {
+  "node_modules/@mark1russell7/coeval": "kernel",
+  "node_modules/@mark1russell7/service": "scope",
+  "node_modules/@mark1russell7/otel-ts": "span",
+  "node_modules/@opentelemetry/api": "context",
+  "node_modules/@opentelemetry/context-async-hooks": "context",
+  "node_modules/@opentelemetry/sdk-trace": "span",
+  "node_modules/@opentelemetry/core": "span",
+  "node_modules/zod": "validation",
+};
+
+/**
+ * This function gives the part of a frame. `above` is the part of its caller. A function of the runtime has the part of
+ * its caller, so the bytes of a `Map` go to the function that made it.
+ */
+export function heapPartOf(frame: HeapProfileNode["callFrame"], location: string, above: HeapPart): HeapPart {
+  if (CLOSED_PARTS.has(above)) return above;
+  if (location === "(node)") return /async_local_storage|async_context_frame/.test(frame.url) ? "context" : above;
+  if (location === "node_modules/@mark1russell7/coeval" && frame.functionName === "prepare") return "compile";
+  const known = PACKAGE_PARTS[location];
+  if (known !== undefined) return known;
+  if (!location.startsWith("packages/client/")) return above;
+  const named = CLIENT_FUNCTION_PARTS[frame.functionName];
+  if (named !== undefined) return named;
+  const file = location.slice(location.lastIndexOf("/") + 1).replace(/\.[jt]s$/, "");
+  if (file === "schema") return "validation";
+  if (file === "linked-context") return "context";
+  if (file === "interceptors" || location.includes("/tracing/")) return "span";
+  if (file === "call-scope") return "scope";
+  if (file === "program") return "step";
+  return /\/procedures\/(invoke|registry|capability|policy|ref|untrusted|path-key|types|segments)\.[jt]s$/.test(location) ? "call" : "host";
+}
+
+/** This function gives the bytes of each part of a heap profile. The walk has no recursion, as in `heapAmountsOf()`. */
+export function heapPartAmountsOf(profile: HeapProfile, tree: string): Record<HeapPart, number> {
+  const amounts = Object.fromEntries(Object.keys(HEAP_PARTS).map((part) => [part, 0])) as Record<HeapPart, number>;
+  const stack: { node: HeapProfileNode; above: HeapPart }[] = [{ node: profile.head, above: "host" }];
+  while (stack.length > 0) {
+    const { node, above } = stack.pop()!;
+    const part = heapPartOf(node.callFrame, locationOf(node.callFrame, tree), above);
+    amounts[part] += node.selfSize;
+    for (const child of node.children) stack.push({ node: child, above: part });
+  }
+  return amounts;
+}
+
+/** One part of the excess of a heap analysis. */
+export interface HeapPartRow {
+  readonly part: HeapPart;
+  /** The bytes per call of `a` minus the bytes per call of `b` */
+  readonly excess: number;
+  /** The excess of the part over the total excess */
+  readonly share: number;
+}
+
+/** The most excess bytes of a call of `chain-200` over a call of `chain-1`: the target of the memory of a step. */
+export const HEAP_EXCESS_LIMIT_BYTES = 4_000_000;
+
 /** One heap profile of the analysis: the case, the profile and the count of calls in it. */
 export interface HeapSide {
   readonly id: string;
@@ -527,6 +616,8 @@ export interface HeapAnalysis {
   readonly totalExcessBytes: number;
   readonly functions: readonly AmountRow[];
   readonly groups: readonly AmountGroup[];
+  /** The excess of each part, in the order of `HEAP_PARTS` */
+  readonly parts: readonly HeapPartRow[];
 }
 
 /**
@@ -542,7 +633,13 @@ export function heapAnalysisOf(a: HeapSide, b: HeapSide, tree: string): HeapAnal
     const totalBytes = amounts.reduce((s, f) => s + f.amount, 0);
     return { id: side.id, calls: side.calls, functions: amounts.length, totalBytes, perCallBytes: totalBytes / side.calls };
   };
-  return { a: totalsOfHeap(a, amountsA), b: totalsOfHeap(b, amountsB), totalExcessBytes: table.totalExcess, functions: table.rows, groups: table.groups };
+  const partsA = heapPartAmountsOf(a.profile, tree);
+  const partsB = heapPartAmountsOf(b.profile, tree);
+  const parts = (Object.keys(HEAP_PARTS) as HeapPart[]).map((part): HeapPartRow => {
+    const excess = partsA[part] / a.calls - partsB[part] / b.calls;
+    return { part, excess, share: excess / table.totalExcess };
+  });
+  return { a: totalsOfHeap(a, amountsA), b: totalsOfHeap(b, amountsB), totalExcessBytes: table.totalExcess, functions: table.rows, groups: table.groups, parts };
 }
 
 /** The record of the heap kind of the profile mode. */
@@ -587,6 +684,17 @@ export function heapMarkdownOf(record: HeapRecord, top = 25): string {
     ...[a, b].map((t) => `| \`${t.id}\` | ${t.calls} | ${t.functions} | ${bytes(t.totalBytes)} | ${bytes(t.perCallBytes)} |`),
     "",
     `The total excess is ${bytes(analysis.totalExcessBytes)} bytes per call.`,
+    ...(a.id === "chain-200" && b.id === "chain-1"
+      ? [`The limit is ${HEAP_EXCESS_LIMIT_BYTES} bytes, and this run is ${analysis.totalExcessBytes < HEAP_EXCESS_LIMIT_BYTES ? "below" : "not below"} it.`]
+      : []),
+    "",
+    "## The parts",
+    "",
+    "Each byte is in one part. A function of the runtime is in the part of its caller.",
+    "",
+    "| Part | Excess bytes | Share |",
+    "|---|---|---|",
+    ...analysis.parts.map((p) => `| ${HEAP_PARTS[p.part]} | ${bytes(p.excess)} | ${pc(p.share)} |`),
     "",
     `## The top ${top} functions`,
     "",

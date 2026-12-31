@@ -206,8 +206,15 @@ interface VitestRunInput {
   exclude?: string[];    // Exclude patterns
   watch?: boolean;       // Watch mode
   coverage?: boolean;    // Enable coverage
-  reporter?: "default" | "verbose" | "json" | "junit";
+  reporter?: "default" | "verbose" | "json" | "junit" | "dot";
   passWithNoTests?: boolean;  // Pass if no tests found
+  maxWorkers?: string;        // The most workers: "2" or "50%"
+  config?: string;            // The path of the configuration file
+  root?: string;              // The root folder of vitest
+  dir?: string;               // The folder with the test files
+  projects?: string[];        // The projects of the workspace
+  testNamePattern?: string;   // Only the tests with a name that matches
+  bail?: number;              // Stop after this number of failed tests
 }
 
 interface VitestRunOutput {
@@ -235,6 +242,15 @@ interface VitestRunOutput {
 | `coverage` | boolean | false | Enable coverage reporting |
 | `reporter` | string | "default" | Output format |
 | `passWithNoTests` | boolean | false | Don't fail if no tests |
+| `maxWorkers` | string | - | The most workers, as a count or a part of the processors (`--maxWorkers`) |
+| `config` | string | - | The path of the configuration file (`--config`) |
+| `root` | string | - | The root folder of vitest (`--root`) |
+| `dir` | string | - | The folder in which vitest looks for test files (`--dir`) |
+| `projects` | string[] | - | The projects of the workspace to run (`--project`) |
+| `testNamePattern` | string | - | A regular expression for the full names of the tests (`--testNamePattern`) |
+| `bail` | number | - | Stop after this number of failed tests (`--bail`). The least value is 1 |
+
+Each of these options is also an input of the job (`metadata.job`). Thus a broker of leases keeps the runs with one worker apart from the runs with eight.
 
 **Example:**
 ```typescript

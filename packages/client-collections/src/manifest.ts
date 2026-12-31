@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/collections 0.13.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/collections 0.13.6, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/collections",
-  "version": "0.13.3",
+  "version": "0.13.6",
   "entry": ".",
   "namespace": [
     "collections"
@@ -1051,6 +1051,51 @@ export const manifest: ExportsManifest = {
             ],
             "output": {
               "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "UniqueKeysOptions": {
+      "type": "object",
+      "properties": {
+        "separator": {
+          "type": "string"
+        },
+        "first": {
+          "type": "object",
+          "description": "One call of a pure procedure, as data, for the function (index: number, copy: number) => number. It reads each parameter as {\"$ref\": \"<name>\"}: index, copy.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "index",
+              "copy"
+            ],
+            "inputs": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "output": {
+              "type": "number"
             }
           }
         }
@@ -9108,6 +9153,47 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "uniqueKeys",
+      "path": [
+        "collections",
+        "uniqueKeys"
+      ],
+      "description": "This function makes the keys of a list unique. A renderer that keys the children of a list needs one key for each child.",
+      "params": [
+        "keys",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "x-procedures-codec": "iterable"
+          },
+          "options": {
+            "$ref": "#/$defs/UniqueKeysOptions"
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "window",
       "path": [
         "collections",
@@ -9348,6 +9434,11 @@ export const manifest: ExportsManifest = {
       "detail": "the function that it gives: next: an object with the method set"
     },
     {
+      "name": "lruMemo",
+      "reason": "output-not-json",
+      "detail": "LruMemo<K, V>"
+    },
+    {
       "name": "nCopies",
       "reason": "output-not-json",
       "detail": "an object with the method set"
@@ -9462,6 +9553,6 @@ export const manifest: ExportsManifest = {
       "TreeSet"
     ],
     "values": 1,
-    "types": 85
+    "types": 87
   }
 };

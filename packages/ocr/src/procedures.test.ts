@@ -106,6 +106,11 @@ describe("ocr.page", () => {
     );
   });
 
+  it("throws for a program that something stopped, also with the exit code 0", async () => {
+    const shell = fakeShell(fakeHost(BBOX, { pdftotext: { exitCode: 0, stdout: BBOX, timedOut: true, timeLimitMs: 50, signal: "SIGTERM" } }));
+    await expect(call(createOcrModule(HOST), shell, ["ocr", "page"], { file: "menu.pdf" })).rejects.toThrow("pdftotext failed (the time limit of 50 ms stopped it)");
+  });
+
   it("throws a typed error when the pdftotext on the path is the one of Xpdf", async () => {
     const xpdf = "pdftotext version 4.00\nCopyright 1996-2017 Glyph & Cog, LLC\nUsage: pdftotext [options] <PDF-file> [<text-file>]\n";
     const shell = fakeShell(fakeHost(BBOX, { pdftotext: { exitCode: 99, stderr: xpdf } }));

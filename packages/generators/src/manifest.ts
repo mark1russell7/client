@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-generators 0.2.12, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-generators 0.2.13, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-generators",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "entry": ".",
   "namespace": [
     "generators"

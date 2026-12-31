@@ -24,6 +24,7 @@ import {
   documentChangedEntry,
   documentChangedFact,
   encodeCursor,
+  followBackendStep,
   followStep,
   openLog,
   type Appender,
@@ -166,6 +167,29 @@ describe("followStep", () => {
   });
 });
 
+describe("followBackendStep", () => {
+  /** This function gives a log that answers each read with a promise, as a broker does. */
+  const remote = (log: Log): Parameters<typeof followBackendStep>[0] => ({ read: async (request) => log.read(request), head: async () => log.head() });
+
+  it("gives the step of followStep for events, for a topic with no event and for each reset", async () => {
+    const { log, db } = start(":memory:");
+    stops.push(() => db.close());
+    append(log, changed({ table: "asks", id: "a1", after: { status: "open" } }), changed({ table: "asks", id: "b1", after: { status: "open" } }, "beta"));
+    const zero = encodeCursor({ log: log.id, position: 0 });
+    const requests = [
+      { topic: TYPES, cursor: zero, readable: "all" as const },
+      { topic: TYPES, cursor: zero, readable: ["beta"] },
+      { topic: TYPES, cursor: zero, readable: "all" as const, limit: 1 },
+      { topic: TYPES, cursor: log.head(), readable: "all" as const },
+      { topic: TYPES, cursor: "not a cursor", readable: "all" as const },
+      { topic: TYPES, cursor: encodeCursor({ log: log.id, position: 9 }), readable: "all" as const },
+    ];
+    const steps = await Promise.all(requests.map((request) => followBackendStep(remote(log), request)));
+    expect(steps).toEqual(requests.map((request) => followStep(log, request)));
+    expect(steps.map((step) => (step.kind === "events" ? step.events.length : step.reason))).toEqual([2, 1, 1, 0, CURSOR_UNKNOWN, CURSOR_UNKNOWN]);
+  });
+});
+
 describe("the telemetry of followStep", () => {
   /** This function starts the SDK of the test: the capture, its global providers and a context manager. */
   function startSdk(): TelemetryCapture {
@@ -209,6 +233,28 @@ describe("the telemetry of followStep", () => {
     const records = (await capture.logRecords()).filter((record) => record.eventName === FOLLOW_FAILURE_EVENT);
     expect(records).toHaveLength(1);
     expect(records[0]?.spanContext?.traceId).toBe(span?.spanContext().traceId);
+  });
+
+  it("gives the same signals for a step over a broker, also when the broker is away", async () => {
+    const capture = startSdk();
+    const { log, db } = start(":memory:");
+    stops.push(() => db.close());
+    append(log, changed({ table: "asks", id: "a1", after: { status: "open" } }));
+    const request = { topic: TYPES, cursor: encodeCursor({ log: log.id, position: 0 }), readable: "all" as const };
+    await followBackendStep({ read: async (input) => log.read(input), head: async () => log.head() }, request);
+    const away = { read: () => Promise.reject(new TypeError("a private address")), head: async () => log.head() };
+    await expect(followBackendStep(away, request)).rejects.toThrow("a private address");
+
+    const spans = (await capture.spans()).filter((span) => span.name === FOLLOW_SPAN);
+    expect(spans.map((span) => span.attributes)).toEqual([
+      { [EVENTLOG_ATTRIBUTES.outcome]: "events", [EVENTLOG_ATTRIBUTES.events]: 1, [EVENTLOG_ATTRIBUTES.caughtUp]: true },
+      { [EVENTLOG_ATTRIBUTES.outcome]: "error", [EVENTLOG_ATTRIBUTES.errorType]: "TypeError" },
+    ]);
+    const points = (await capture.metricPoints()).filter((point) => point.name === FOLLOW_DURATION);
+    expect(points.map((point) => point.attributes[EVENTLOG_ATTRIBUTES.outcome]).sort()).toEqual(["error", "events"]);
+    const records = (await capture.logRecords()).filter((record) => record.eventName === FOLLOW_FAILURE_EVENT);
+    expect(records.map((record) => record.spanContext?.traceId)).toEqual([spans[1]?.spanContext().traceId]);
+    expect(JSON.stringify(records.map((record) => [record.body, record.attributes]))).not.toContain("private");
   });
 
   it("gives the type of a thrown value that is not an error, and no text of it", async () => {

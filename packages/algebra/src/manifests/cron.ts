@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/algebra 0.9.23, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/algebra 0.9.24, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/algebra",
-  "version": "0.9.23",
+  "version": "0.9.24",
   "entry": "./cron",
   "namespace": [
     "algebra",
@@ -129,6 +129,69 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "CronSchedule": {
+      "type": "object",
+      "properties": {
+        "cron": {
+          "$ref": "#/$defs/Cron"
+        },
+        "zone": {
+          "type": "string",
+          "description": "The IANA name of the time zone of the schedule, for example `America/New_York`. The fields are then the time on the wall of that zone. Without a zone, the fields are in UTC."
+        }
+      },
+      "required": [
+        "cron"
+      ]
+    },
+    "DueFire": {
+      "type": "object",
+      "properties": {
+        "missed": {
+          "type": "number",
+          "description": "The count of the older fire times after `since`. When it is the limit, the count is a lower bound."
+        },
+        "at": {
+          "type": "number",
+          "description": "The instant, in milliseconds from 1970-01-01T00:00:00Z."
+        },
+        "index": {
+          "type": "number",
+          "description": "The index in the list of the first schedule that fires at the instant."
+        }
+      },
+      "required": [
+        "missed",
+        "at",
+        "index"
+      ]
+    },
+    "DueFireOptions": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "number",
+          "description": "The maximum count of missed fire times: a whole number of 0 or more. The default is 1,000."
+        }
+      }
+    },
+    "FireOf": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number",
+          "description": "The instant, in milliseconds from 1970-01-01T00:00:00Z."
+        },
+        "index": {
+          "type": "number",
+          "description": "The index in the list of the first schedule that fires at the instant."
+        }
+      },
+      "required": [
+        "at",
+        "index"
+      ]
+    },
     "FireTimesOptions": {
       "type": "object",
       "properties": {
@@ -144,6 +207,61 @@ export const manifest: ExportsManifest = {
     }
   },
   "procedures": [
+    {
+      "name": "dueFire",
+      "path": [
+        "algebra",
+        "cron",
+        "dueFire"
+      ],
+      "description": "This function gives the fire time that is due at `now`, for work that last started at `since`. It is the newest fire time of the schedules after `since` and at or before `now`. It gives `undefined` when no fire time passed.",
+      "params": [
+        "schedules",
+        "since",
+        "now",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/CronSchedule"
+            }
+          },
+          "since": {
+            "type": "number"
+          },
+          "now": {
+            "type": "number"
+          },
+          "options": {
+            "$ref": "#/$defs/DueFireOptions"
+          }
+        },
+        "required": [
+          "schedules",
+          "since",
+          "now"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DueFire"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
     {
       "name": "fireTimes",
       "path": [
@@ -186,6 +304,99 @@ export const manifest: ExportsManifest = {
         "items": {
           "type": "number"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "firstFire",
+      "path": [
+        "algebra",
+        "cron",
+        "firstFire"
+      ],
+      "description": "This function gives the first fire time of the schedules after `after`, or `undefined` when they have none.",
+      "params": [
+        "schedules",
+        "after"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/CronSchedule"
+            }
+          },
+          "after": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "schedules",
+          "after"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/FireOf"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "lastFire",
+      "path": [
+        "algebra",
+        "cron",
+        "lastFire"
+      ],
+      "description": "This function gives the last fire time of the schedule at or before `at`. The rules of `nextFire` apply. Thus the two functions agree: `lastFire(cron, nextFire(cron, t))` is `nextFire(cron, t)`.",
+      "params": [
+        "cron",
+        "at",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "cron": {
+            "$ref": "#/$defs/Cron"
+          },
+          "at": {
+            "type": "number"
+          },
+          "options": {
+            "$ref": "#/$defs/CronOptions"
+          }
+        },
+        "required": [
+          "cron",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -275,6 +486,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 0,
-    "types": 7
+    "types": 11
   }
 };

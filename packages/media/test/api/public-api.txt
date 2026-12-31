@@ -6,594 +6,278 @@
 
 ## . (dist/index.d.ts): names
 
-type ByteRange: dist/ranges.d.ts#ByteRange
-DEFAULT_MAX_EMBEDDED_BYTES: dist/transfer.d.ts#DEFAULT_MAX_EMBEDDED_BYTES
-type EmbedOptions: dist/transfer.d.ts#EmbedOptions
-type FileText: dist/media-text.d.ts#FileText
-type FileTextRead: dist/media-text.d.ts#FileTextRead
-type HostMediaStore: dist/media-store.d.ts#HostMediaStore
-MAX_CHUNK_BYTES: dist/types.d.ts#MAX_CHUNK_BYTES
-MAX_READ_BYTES: dist/media-store.d.ts#MAX_READ_BYTES
-MAX_REF_DEPTH: dist/reference.d.ts#MAX_REF_DEPTH
-MAX_REF_NAME: dist/reference.d.ts#MAX_REF_NAME
-MAX_TEXT_FILE_BYTES: dist/media-text.d.ts#MAX_TEXT_FILE_BYTES
-MEDIA_ATTRIBUTES: dist/telemetry.d.ts#MEDIA_ATTRIBUTES
-MEDIA_COPY_DURATION: dist/telemetry.d.ts#MEDIA_COPY_DURATION
-MEDIA_DURATION: dist/telemetry.d.ts#MEDIA_DURATION
-MEDIA_DURATION_BUCKETS: dist/telemetry.d.ts#MEDIA_DURATION_BUCKETS
-MEDIA_FAILURE_EVENT: dist/telemetry.d.ts#MEDIA_FAILURE_EVENT
-MEDIA_JOURNAL_EVENT: dist/telemetry.d.ts#MEDIA_JOURNAL_EVENT
-MEDIA_REF_KEY: dist/reference.d.ts#MEDIA_REF_KEY
-MEDIA_SCOPE: dist/telemetry.d.ts#MEDIA_SCOPE
-MEDIA_STATES: dist/document.d.ts#MEDIA_STATES
-MEDIA_UPLOAD_BUCKETS: dist/telemetry.d.ts#MEDIA_UPLOAD_BUCKETS
-MEDIA_UPLOAD_BYTES: dist/telemetry.d.ts#MEDIA_UPLOAD_BYTES
-MEDIA_UPLOAD_DURATION: dist/telemetry.d.ts#MEDIA_UPLOAD_DURATION
-type ManagedMediaStore: dist/media-store.d.ts#ManagedMediaStore
-MediaCall: dist/module.d.ts#MediaCall
-MediaChunkInput: dist/types.d.ts#MediaChunkInput
-MediaChunkInputSchema: dist/types.d.ts#MediaChunkInputSchema
-MediaChunkOutput: dist/types.d.ts#MediaChunkOutput
-MediaChunkOutputSchema: dist/types.d.ts#MediaChunkOutputSchema
-type MediaChunkResult: dist/media-store.d.ts#MediaChunkResult
-type MediaDocument: dist/document.d.ts#MediaDocument
-MediaDocumentError: dist/document.d.ts#MediaDocumentError
-MediaDocumentShape: dist/types.d.ts#MediaDocumentShape
-type MediaDropResult: dist/media-store.d.ts#MediaDropResult
-type MediaEntry: dist/document.d.ts#MediaEntry
-type MediaEntryBase: dist/document.d.ts#MediaEntryBase
-type MediaFileStatus: dist/media-store.d.ts#MediaFileStatus
-type MediaHolder: dist/ref-read.d.ts#MediaHolder
-type MediaHolders: dist/ref-read.d.ts#MediaHolders
-type MediaIssue: dist/document.d.ts#MediaIssue
-type MediaIssueCode: dist/document.d.ts#MediaIssueCode
-MediaModuleOptions: dist/module.d.ts#MediaModuleOptions
-type MediaOutcome: dist/telemetry.d.ts#MediaOutcome
-MediaProceduresOptions: dist/module.d.ts#MediaProceduresOptions
-MediaPutInput: dist/types.d.ts#MediaPutInput
-MediaPutInputSchema: dist/types.d.ts#MediaPutInputSchema
-MediaPutOutput: dist/types.d.ts#MediaPutOutput
-MediaPutOutputSchema: dist/types.d.ts#MediaPutOutputSchema
-type MediaPutResult: dist/media-store.d.ts#MediaPutResult
-MediaReadInput: dist/types.d.ts#MediaReadInput
-MediaReadInputSchema: dist/types.d.ts#MediaReadInputSchema
-MediaReadOutput: dist/types.d.ts#MediaReadOutput
-MediaReadOutputSchema: dist/types.d.ts#MediaReadOutputSchema
-type MediaReadResult: dist/media-store.d.ts#MediaReadResult
-type MediaRef: dist/reference.d.ts#MediaRef
-type MediaRefHost: dist/ref-read.d.ts#MediaRefHost
-type MediaRefIssue: dist/reference.d.ts#MediaRefIssue
-type MediaRefIssueCode: dist/reference.d.ts#MediaRefIssueCode
-MediaRefReadCode: dist/types.d.ts#MediaRefReadCode
-MediaRefReadInput: dist/types.d.ts#MediaRefReadInput
-MediaRefReadInputSchema: dist/types.d.ts#MediaRefReadInputSchema
-MediaRefReadOutput: dist/types.d.ts#MediaRefReadOutput
-MediaRefReadOutputSchema: dist/types.d.ts#MediaRefReadOutputSchema
-MediaRefTextInput: dist/types.d.ts#MediaRefTextInput
-MediaRefTextInputSchema: dist/types.d.ts#MediaRefTextInputSchema
-MediaRefTextOutput: dist/types.d.ts#MediaRefTextOutput
-MediaRefTextOutputSchema: dist/types.d.ts#MediaRefTextOutputSchema
-type MediaRefValue: dist/reference.d.ts#MediaRefValue
-type MediaState: dist/document.d.ts#MediaState
-MediaStatusFile: dist/types.d.ts#MediaStatusFile
-MediaStatusInput: dist/types.d.ts#MediaStatusInput
-MediaStatusInputSchema: dist/types.d.ts#MediaStatusInputSchema
-MediaStatusOutput: dist/types.d.ts#MediaStatusOutput
-MediaStatusOutputSchema: dist/types.d.ts#MediaStatusOutputSchema
-type MediaStatusResult: dist/media-store.d.ts#MediaStatusResult
-type MediaStore: dist/media-store.d.ts#MediaStore
-MediaStoreError: dist/media-store.d.ts#MediaStoreError
-type MediaStoreErrorCode: dist/media-store.d.ts#MediaStoreErrorCode
-type MediaSweepResult: dist/media-store.d.ts#MediaSweepResult
-type MediaTable: dist/document.d.ts#MediaTable
-MediaTextInput: dist/types.d.ts#MediaTextInput
-MediaTextInputSchema: dist/types.d.ts#MediaTextInputSchema
-MediaTextOutput: dist/types.d.ts#MediaTextOutput
-MediaTextOutputSchema: dist/types.d.ts#MediaTextOutputSchema
-type MediaTexts: dist/media-text.d.ts#MediaTexts
-MediaWantInput: dist/types.d.ts#MediaWantInput
-MediaWantInputSchema: dist/types.d.ts#MediaWantInputSchema
-MediaWantOutput: dist/types.d.ts#MediaWantOutput
-MediaWantOutputSchema: dist/types.d.ts#MediaWantOutputSchema
-type NewMedia: dist/transfer.d.ts#NewMedia
-type ReadableMediaStore: dist/media-store.d.ts#ReadableMediaStore
-type StrippedMedia: dist/transfer.d.ts#StrippedMedia
-addMedia: dist/transfer.d.ts#addMedia
-addRange: dist/ranges.d.ts#addRange
-assertMediaDocument: dist/document.d.ts#assertMediaDocument
+type ByteRange: .#ByteRange
+DEFAULT_MAX_EMBEDDED_BYTES: .#DEFAULT_MAX_EMBEDDED_BYTES
+type EmbedOptions: .#EmbedOptions
+type FileText: .#FileText
+type FileTextRead: .#FileTextRead
+type HostMediaStore: .#HostMediaStore
+MAX_CHUNK_BYTES: .#MAX_CHUNK_BYTES
+MAX_READ_BYTES: .#MAX_READ_BYTES
+MAX_REF_DEPTH: .#MAX_REF_DEPTH
+MAX_REF_NAME: .#MAX_REF_NAME
+MAX_TEXT_FILE_BYTES: .#MAX_TEXT_FILE_BYTES
+MEDIA_ATTRIBUTES: .#MEDIA_ATTRIBUTES
+MEDIA_COPY_DURATION: .#MEDIA_COPY_DURATION
+MEDIA_DURATION: .#MEDIA_DURATION
+MEDIA_DURATION_BUCKETS: .#MEDIA_DURATION_BUCKETS
+MEDIA_FAILURE_EVENT: .#MEDIA_FAILURE_EVENT
+MEDIA_JOURNAL_EVENT: .#MEDIA_JOURNAL_EVENT
+MEDIA_REF_KEY: .#MEDIA_REF_KEY
+MEDIA_SCOPE: .#MEDIA_SCOPE
+MEDIA_STATES: .#MEDIA_STATES
+MEDIA_UPLOAD_BUCKETS: .#MEDIA_UPLOAD_BUCKETS
+MEDIA_UPLOAD_BYTES: .#MEDIA_UPLOAD_BYTES
+MEDIA_UPLOAD_DURATION: .#MEDIA_UPLOAD_DURATION
+type ManagedMediaStore: .#ManagedMediaStore
+MediaCall: .#MediaCall
+MediaChunkInput: .#MediaChunkInput
+MediaChunkInputSchema: .#MediaChunkInputSchema
+MediaChunkOutput: .#MediaChunkOutput
+MediaChunkOutputSchema: .#MediaChunkOutputSchema
+type MediaChunkResult: .#MediaChunkResult
+type MediaDocument: .#MediaDocument
+MediaDocumentError: .#MediaDocumentError
+MediaDocumentShape: .#MediaDocumentShape
+type MediaDropResult: .#MediaDropResult
+type MediaEntry: .#MediaEntry
+type MediaEntryBase: .#MediaEntryBase
+type MediaFileStatus: .#MediaFileStatus
+type MediaHolder: .#MediaHolder
+type MediaHolders: .#MediaHolders
+type MediaIssue: .#MediaIssue
+type MediaIssueCode: .#MediaIssueCode
+MediaModuleOptions: .#MediaModuleOptions
+type MediaOutcome: .#MediaOutcome
+MediaProceduresOptions: .#MediaProceduresOptions
+MediaPutInput: .#MediaPutInput
+MediaPutInputSchema: .#MediaPutInputSchema
+MediaPutOutput: .#MediaPutOutput
+MediaPutOutputSchema: .#MediaPutOutputSchema
+type MediaPutResult: .#MediaPutResult
+MediaReadInput: .#MediaReadInput
+MediaReadInputSchema: .#MediaReadInputSchema
+MediaReadOutput: .#MediaReadOutput
+MediaReadOutputSchema: .#MediaReadOutputSchema
+type MediaReadResult: .#MediaReadResult
+type MediaRef: .#MediaRef
+type MediaRefHost: .#MediaRefHost
+type MediaRefIssue: .#MediaRefIssue
+type MediaRefIssueCode: .#MediaRefIssueCode
+MediaRefReadCode: .#MediaRefReadCode
+MediaRefReadInput: .#MediaRefReadInput
+MediaRefReadInputSchema: .#MediaRefReadInputSchema
+MediaRefReadOutput: .#MediaRefReadOutput
+MediaRefReadOutputSchema: .#MediaRefReadOutputSchema
+MediaRefTextInput: .#MediaRefTextInput
+MediaRefTextInputSchema: .#MediaRefTextInputSchema
+MediaRefTextOutput: .#MediaRefTextOutput
+MediaRefTextOutputSchema: .#MediaRefTextOutputSchema
+type MediaRefValue: .#MediaRefValue
+type MediaState: .#MediaState
+MediaStatusFile: .#MediaStatusFile
+MediaStatusInput: .#MediaStatusInput
+MediaStatusInputSchema: .#MediaStatusInputSchema
+MediaStatusOutput: .#MediaStatusOutput
+MediaStatusOutputSchema: .#MediaStatusOutputSchema
+type MediaStatusResult: .#MediaStatusResult
+type MediaStore: .#MediaStore
+MediaStoreError: .#MediaStoreError
+type MediaStoreErrorCode: .#MediaStoreErrorCode
+type MediaSweepResult: .#MediaSweepResult
+type MediaTable: .#MediaTable
+MediaTextInput: .#MediaTextInput
+MediaTextInputSchema: .#MediaTextInputSchema
+MediaTextOutput: .#MediaTextOutput
+MediaTextOutputSchema: .#MediaTextOutputSchema
+type MediaTexts: .#MediaTexts
+MediaWantInput: .#MediaWantInput
+MediaWantInputSchema: .#MediaWantInputSchema
+MediaWantOutput: .#MediaWantOutput
+MediaWantOutputSchema: .#MediaWantOutputSchema
+type NewMedia: .#NewMedia
+type ReadableMediaStore: .#ReadableMediaStore
+type StrippedMedia: .#StrippedMedia
+addMedia: .#addMedia
+addRange: .#addRange
+assertMediaDocument: .#assertMediaDocument
 base64Size: @mark1russell7/text/base64#base64Size (external)
-checkMediaDocument: dist/document.d.ts#checkMediaDocument
-createMediaModule: dist/module.d.ts#createMediaModule
-createOwnerToken: dist/media-store.d.ts#createOwnerToken
+checkMediaDocument: .#checkMediaDocument
+createMediaModule: .#createMediaModule
+createOwnerToken: .#createOwnerToken
 decodeBase64: @mark1russell7/text/base64#decodeBase64 (external)
-embedMedia: dist/transfer.d.ts#embedMedia
+embedMedia: .#embedMedia
 encodeBase64: @mark1russell7/text/base64#encodeBase64 (external)
-findMediaRefs: dist/reference.d.ts#findMediaRefs
-holderOf: dist/ref-read.d.ts#holderOf
-isByteRange: dist/ranges.d.ts#isByteRange
-isHolderKind: dist/types.d.ts#isHolderKind
-isJsonPointer: dist/reference.d.ts#isJsonPointer
-isMediaId: dist/document.d.ts#isMediaId
-isMediaName: dist/media-store.d.ts#isMediaName
-isMediaRefValue: dist/reference.d.ts#isMediaRefValue
-isMediaType: dist/document.d.ts#isMediaType
-isMediaUrl: dist/document.d.ts#isMediaUrl
-isOwnerToken: dist/media-store.d.ts#isOwnerToken
-isStored: dist/transfer.d.ts#isStored
-linkMedia: dist/transfer.d.ts#linkMedia
-mediaIds: dist/transfer.d.ts#mediaIds
-mediaModule: dist/module.d.ts#mediaModule
-mediaProcedures: dist/module.d.ts#mediaProcedures
-mediaRefAt: dist/reference.d.ts#mediaRefAt
-mediaRefValue: dist/reference.d.ts#mediaRefValue
-missingIds: dist/transfer.d.ts#missingIds
-missingRanges: dist/ranges.d.ts#missingRanges
-normalizeRanges: dist/ranges.d.ts#normalizeRanges
-planChunks: dist/ranges.d.ts#planChunks
-rangeBytes: dist/ranges.d.ts#rangeBytes
-readMediaRef: dist/ref-read.d.ts#readMediaRef
-readMediaRefText: dist/ref-read.d.ts#readMediaRefText
-referencedIds: dist/reference.d.ts#referencedIds
-registerMediaProcedures: dist/module.d.ts#registerMediaProcedures
-storedText: dist/media-text.d.ts#storedText
-stripMedia: dist/transfer.d.ts#stripMedia
-withReceived: dist/transfer.d.ts#withReceived
+findMediaRefs: .#findMediaRefs
+holderOf: .#holderOf
+isByteRange: .#isByteRange
+isHolderKind: .#isHolderKind
+isJsonPointer: .#isJsonPointer
+isMediaId: .#isMediaId
+isMediaName: .#isMediaName
+isMediaRefValue: .#isMediaRefValue
+isMediaType: .#isMediaType
+isMediaUrl: .#isMediaUrl
+isOwnerToken: .#isOwnerToken
+isStored: .#isStored
+linkMedia: .#linkMedia
+mediaIds: .#mediaIds
+mediaModule: .#mediaModule
+mediaProcedures: .#mediaProcedures
+mediaRefAt: .#mediaRefAt
+mediaRefValue: .#mediaRefValue
+missingIds: .#missingIds
+missingRanges: .#missingRanges
+normalizeRanges: .#normalizeRanges
+planChunks: .#planChunks
+rangeBytes: .#rangeBytes
+readMediaRef: .#readMediaRef
+readMediaRefText: .#readMediaRefText
+referencedIds: .#referencedIds
+registerMediaProcedures: .#registerMediaProcedures
+storedText: .#storedText
+stripMedia: .#stripMedia
+withReceived: .#withReceived
 
 ## ./module (dist/module.d.ts): names
 
-MediaCall: dist/module.d.ts#MediaCall
-MediaModuleOptions: dist/module.d.ts#MediaModuleOptions
-MediaProceduresOptions: dist/module.d.ts#MediaProceduresOptions
-createMediaModule: dist/module.d.ts#createMediaModule
-default: dist/module.d.ts#mediaModule
-mediaModule: dist/module.d.ts#mediaModule
-mediaProcedures: dist/module.d.ts#mediaProcedures
-registerMediaProcedures: dist/module.d.ts#registerMediaProcedures
+MediaCall: .#MediaCall
+MediaModuleOptions: .#MediaModuleOptions
+MediaProceduresOptions: .#MediaProceduresOptions
+createMediaModule: .#createMediaModule
+default: .#mediaModule
+mediaModule: .#mediaModule
+mediaProcedures: .#mediaProcedures
+registerMediaProcedures: .#registerMediaProcedures
 
 ## ./store (dist/store.d.ts): names
 
-MediaStoreOptions: dist/store.d.ts#MediaStoreOptions
-mediaStore: dist/store.d.ts#mediaStore
+MediaStoreOptions: ./store#MediaStoreOptions
+mediaStore: ./store#mediaStore
 
 ## ./copy (dist/copy.d.ts): names
 
-COPY_BROKEN: dist/store-copy.d.ts#COPY_BROKEN
-MAX_COPY_PROBLEMS: dist/copy-module.d.ts#MAX_COPY_PROBLEMS
-MediaCopyCall: dist/copy-module.d.ts#MediaCopyCall
-MediaCopyError: dist/store-copy.d.ts#MediaCopyError
-MediaCopyInput: dist/copy-module.d.ts#MediaCopyInput
-MediaCopyInputSchema: dist/copy-module.d.ts#MediaCopyInputSchema
-MediaCopyLoopOptions: dist/copy.d.ts#MediaCopyLoopOptions
-MediaCopyModuleOptions: dist/copy-module.d.ts#MediaCopyModuleOptions
-type MediaCopyName: dist/store-copy.d.ts#MediaCopyName
-type MediaCopyOptions: dist/store-copy.d.ts#MediaCopyOptions
-MediaCopyOutput: dist/copy-module.d.ts#MediaCopyOutput
-MediaCopyOutputSchema: dist/copy-module.d.ts#MediaCopyOutputSchema
-type MediaCopyProblem: dist/store-copy.d.ts#MediaCopyProblem
-MediaCopyProblemOutput: dist/copy-module.d.ts#MediaCopyProblemOutput
-type MediaCopyResult: dist/store-copy.d.ts#MediaCopyResult
-type MediaCopyRun: dist/store-copy.d.ts#MediaCopyRun
-type MediaCopyRunOptions: dist/store-copy.d.ts#MediaCopyRunOptions
-MediaRepairInput: dist/copy-module.d.ts#MediaRepairInput
-MediaRepairInputSchema: dist/copy-module.d.ts#MediaRepairInputSchema
-MediaRepairOutput: dist/copy-module.d.ts#MediaRepairOutput
-MediaRepairOutputSchema: dist/copy-module.d.ts#MediaRepairOutputSchema
-type MediaRepairResult: dist/store-copy.d.ts#MediaRepairResult
-MediaVerifyInput: dist/copy-module.d.ts#MediaVerifyInput
-MediaVerifyInputSchema: dist/copy-module.d.ts#MediaVerifyInputSchema
-type MediaVerifyOptions: dist/store-copy.d.ts#MediaVerifyOptions
-MediaVerifyOutput: dist/copy-module.d.ts#MediaVerifyOutput
-MediaVerifyOutputSchema: dist/copy-module.d.ts#MediaVerifyOutputSchema
-type MediaVerifyResult: dist/store-copy.d.ts#MediaVerifyResult
-copyMedia: dist/store-copy.d.ts#copyMedia
-createMediaCopyModule: dist/copy-module.d.ts#createMediaCopyModule
-mediaCopyLoop: dist/copy.d.ts#mediaCopyLoop
-mediaCopyProcedures: dist/copy-module.d.ts#mediaCopyProcedures
-repairMedia: dist/store-copy.d.ts#repairMedia
-runMediaCopy: dist/store-copy.d.ts#runMediaCopy
-verifyMedia: dist/store-copy.d.ts#verifyMedia
+COPY_BROKEN: ./copy#COPY_BROKEN
+MAX_COPY_PROBLEMS: ./copy#MAX_COPY_PROBLEMS
+MediaCopyCall: ./copy#MediaCopyCall
+MediaCopyError: ./copy#MediaCopyError
+MediaCopyInput: ./copy#MediaCopyInput
+MediaCopyInputSchema: ./copy#MediaCopyInputSchema
+MediaCopyLoopOptions: ./copy#MediaCopyLoopOptions
+MediaCopyModuleOptions: ./copy#MediaCopyModuleOptions
+type MediaCopyName: ./copy#MediaCopyName
+type MediaCopyOptions: ./copy#MediaCopyOptions
+MediaCopyOutput: ./copy#MediaCopyOutput
+MediaCopyOutputSchema: ./copy#MediaCopyOutputSchema
+type MediaCopyProblem: ./copy#MediaCopyProblem
+MediaCopyProblemOutput: ./copy#MediaCopyProblemOutput
+type MediaCopyResult: ./copy#MediaCopyResult
+type MediaCopyRun: ./copy#MediaCopyRun
+type MediaCopyRunOptions: ./copy#MediaCopyRunOptions
+MediaRepairInput: ./copy#MediaRepairInput
+MediaRepairInputSchema: ./copy#MediaRepairInputSchema
+MediaRepairOutput: ./copy#MediaRepairOutput
+MediaRepairOutputSchema: ./copy#MediaRepairOutputSchema
+type MediaRepairResult: ./copy#MediaRepairResult
+MediaVerifyInput: ./copy#MediaVerifyInput
+MediaVerifyInputSchema: ./copy#MediaVerifyInputSchema
+type MediaVerifyOptions: ./copy#MediaVerifyOptions
+MediaVerifyOutput: ./copy#MediaVerifyOutput
+MediaVerifyOutputSchema: ./copy#MediaVerifyOutputSchema
+type MediaVerifyResult: ./copy#MediaVerifyResult
+copyMedia: ./copy#copyMedia
+createMediaCopyModule: ./copy#createMediaCopyModule
+mediaCopyLoop: ./copy#mediaCopyLoop
+mediaCopyProcedures: ./copy#mediaCopyProcedures
+repairMedia: ./copy#repairMedia
+runMediaCopy: ./copy#runMediaCopy
+verifyMedia: ./copy#verifyMedia
 
 ## ./upload (dist/upload.d.ts): names
 
-DEFAULT_HASH_CHUNK_BYTES: dist/media-id.d.ts#DEFAULT_HASH_CHUNK_BYTES
-DEFAULT_UPLOAD_BACKOFF: dist/upload.d.ts#DEFAULT_UPLOAD_BACKOFF
-DEFAULT_UPLOAD_CHUNK_BYTES: dist/upload.d.ts#DEFAULT_UPLOAD_CHUNK_BYTES
-MediaBytesOf: dist/upload.d.ts#MediaBytesOf
-MediaCall: dist/upload.d.ts#MediaCall
-type MediaIdOptions: dist/media-id.d.ts#MediaIdOptions
-type MediaNetwork: dist/network.d.ts#MediaNetwork
-MediaUploadError: dist/upload.d.ts#MediaUploadError
-MediaUploadErrorCode: dist/upload.d.ts#MediaUploadErrorCode
-MediaUploadProgress: dist/upload.d.ts#MediaUploadProgress
-MediaUploadResult: dist/upload.d.ts#MediaUploadResult
-MediaUploadSignal: dist/upload.d.ts#MediaUploadSignal
-OFFLINE_WAIT_MS: dist/upload.d.ts#OFFLINE_WAIT_MS
-UploadMediaOptions: dist/upload.d.ts#UploadMediaOptions
-browserNetwork: dist/network.d.ts#browserNetwork
-createOwnerToken: dist/media-store.d.ts#createOwnerToken
-isRetryableUploadError: dist/upload.d.ts#isRetryableUploadError
-mediaIdOf: dist/media-id.d.ts#mediaIdOf
-uploadMedia: dist/upload.d.ts#uploadMedia
+DEFAULT_HASH_CHUNK_BYTES: ./upload#DEFAULT_HASH_CHUNK_BYTES
+DEFAULT_UPLOAD_BACKOFF: ./upload#DEFAULT_UPLOAD_BACKOFF
+DEFAULT_UPLOAD_CHUNK_BYTES: ./upload#DEFAULT_UPLOAD_CHUNK_BYTES
+MediaBytesOf: ./upload#MediaBytesOf
+MediaCall: ./upload#MediaCall
+type MediaIdOptions: ./upload#MediaIdOptions
+type MediaNetwork: ./upload#MediaNetwork
+MediaUploadError: ./upload#MediaUploadError
+MediaUploadErrorCode: ./upload#MediaUploadErrorCode
+MediaUploadProgress: ./upload#MediaUploadProgress
+MediaUploadResult: ./upload#MediaUploadResult
+MediaUploadSignal: ./upload#MediaUploadSignal
+OFFLINE_WAIT_MS: ./upload#OFFLINE_WAIT_MS
+UploadMediaOptions: ./upload#UploadMediaOptions
+browserNetwork: ./upload#browserNetwork
+createOwnerToken: .#createOwnerToken
+isRetryableUploadError: ./upload#isRetryableUploadError
+mediaIdOf: ./upload#mediaIdOf
+uploadMedia: ./upload#uploadMedia
 
 ## ./resume (dist/resume.d.ts): names
 
-DEFAULT_UPLOAD_AGE_MS: dist/resume.d.ts#DEFAULT_UPLOAD_AGE_MS
-DEFAULT_UPLOAD_DATABASE: dist/resume.d.ts#DEFAULT_UPLOAD_DATABASE
-IndexedDbUploadJournalOptions: dist/resume.d.ts#IndexedDbUploadJournalOptions
-KeepUploadsOptions: dist/resume.d.ts#KeepUploadsOptions
-KeptUploadResult: dist/resume.d.ts#KeptUploadResult
-KeptUploads: dist/resume.d.ts#KeptUploads
-type MediaBlob: dist/open-uploads.d.ts#MediaBlob
-type MediaFileHandle: dist/open-uploads.d.ts#MediaFileHandle
-type MediaFileSource: dist/open-uploads.d.ts#MediaFileSource
-type MediaUploadJournal: dist/open-uploads.d.ts#MediaUploadJournal
-MediaUploadLocks: dist/resume.d.ts#MediaUploadLocks
-type OpenMediaFile: dist/open-uploads.d.ts#OpenMediaFile
-type OpenMediaUpload: dist/open-uploads.d.ts#OpenMediaUpload
-ResumeUploadsOptions: dist/resume.d.ts#ResumeUploadsOptions
-ResumedUpload: dist/resume.d.ts#ResumedUpload
-UploadKeptOptions: dist/resume.d.ts#UploadKeptOptions
-indexedDbUploadJournal: dist/resume.d.ts#indexedDbUploadJournal
-keepUploadsGoing: dist/resume.d.ts#keepUploadsGoing
-memoryUploadJournal: dist/open-uploads.d.ts#memoryUploadJournal
-resumeUploads: dist/resume.d.ts#resumeUploads
-uploadKept: dist/resume.d.ts#uploadKept
-uploadLocks: dist/resume.d.ts#uploadLocks
+DEFAULT_UPLOAD_AGE_MS: ./resume#DEFAULT_UPLOAD_AGE_MS
+DEFAULT_UPLOAD_DATABASE: ./resume#DEFAULT_UPLOAD_DATABASE
+IndexedDbUploadJournalOptions: ./resume#IndexedDbUploadJournalOptions
+KeepUploadsOptions: ./resume#KeepUploadsOptions
+KeptUploadResult: ./resume#KeptUploadResult
+KeptUploads: ./resume#KeptUploads
+type MediaBlob: ./resume#MediaBlob
+type MediaFileHandle: ./resume#MediaFileHandle
+type MediaFileSource: ./resume#MediaFileSource
+type MediaUploadJournal: ./resume#MediaUploadJournal
+MediaUploadLocks: ./resume#MediaUploadLocks
+type OpenMediaFile: ./resume#OpenMediaFile
+type OpenMediaUpload: ./resume#OpenMediaUpload
+ResumeUploadsOptions: ./resume#ResumeUploadsOptions
+ResumedUpload: ./resume#ResumedUpload
+UploadKeptOptions: ./resume#UploadKeptOptions
+indexedDbUploadJournal: ./resume#indexedDbUploadJournal
+keepUploadsGoing: ./resume#keepUploadsGoing
+memoryUploadJournal: ./resume#memoryUploadJournal
+resumeUploads: ./resume#resumeUploads
+uploadKept: ./resume#uploadKept
+uploadLocks: ./resume#uploadLocks
 
 ## ./shelf (dist/shelf.d.ts): names
 
-ShelfEnv: dist/shelf.d.ts#ShelfEnv
-ShelfFile: dist/shelf.d.ts#ShelfFile
-ShelfPart: dist/shelf.d.ts#ShelfPart
-ShelfUpload: dist/shelf.d.ts#ShelfUpload
-UploadShelf: dist/shelf.d.ts#UploadShelf
-UploadShelfOptions: dist/shelf.d.ts#UploadShelfOptions
-uploadShelf: dist/shelf.d.ts#uploadShelf
+ShelfEnv: ./shelf#ShelfEnv
+ShelfFile: ./shelf#ShelfFile
+ShelfPart: ./shelf#ShelfPart
+ShelfUpload: ./shelf#ShelfUpload
+UploadShelf: ./shelf#UploadShelf
+UploadShelfOptions: ./shelf#UploadShelfOptions
+uploadShelf: ./shelf#uploadShelf
 
 ## ./text (dist/text.d.ts): names
 
-type FileText: dist/media-text.d.ts#FileText
-type FileTextOptions: dist/file-text.d.ts#FileTextOptions
-type FileTextRead: dist/media-text.d.ts#FileTextRead
-type FileTextReaderOptions: dist/file-text-reader.d.ts#FileTextReaderOptions
-MAX_TEXT_CHARS: dist/file-text.d.ts#MAX_TEXT_CHARS
-fileText: dist/file-text.d.ts#fileText
-fileTextReader: dist/file-text-reader.d.ts#fileTextReader
-officeXmlText: dist/file-text.d.ts#officeXmlText
+type FileText: .#FileText
+type FileTextOptions: ./text#FileTextOptions
+type FileTextRead: .#FileTextRead
+type FileTextReaderOptions: ./text#FileTextReaderOptions
+MAX_TEXT_CHARS: ./text#MAX_TEXT_CHARS
+fileText: ./text#fileText
+fileTextReader: ./text#fileTextReader
+officeXmlText: ./text#officeXmlText
 
 ## Declarations
 
-### dist/copy-module.d.ts#MAX_COPY_PROBLEMS
-export declare const MAX_COPY_PROBLEMS = 100;
-
-### dist/copy-module.d.ts#MediaCopyCall
-export type MediaCopyCall = {
-    readonly procedure: "copy";
-    readonly input: MediaCopyInput;
-} | {
-    readonly procedure: "verify";
-    readonly input: MediaVerifyInput;
-} | {
-    readonly procedure: "repair";
-    readonly input: MediaRepairInput;
-};
-
-### dist/copy-module.d.ts#MediaCopyInput
-export interface MediaCopyInput {
-    strict?: boolean | undefined;
+### .#ByteRange
+export interface ByteRange {
+    readonly start: number;
+    readonly end: number;
 }
 
-### dist/copy-module.d.ts#MediaCopyInputSchema
-export declare const MediaCopyInputSchema: z.ZodType<MediaCopyInput>;
+### .#DEFAULT_MAX_EMBEDDED_BYTES
+export declare const DEFAULT_MAX_EMBEDDED_BYTES = 65536;
 
-### dist/copy-module.d.ts#MediaCopyModuleOptions
-export interface MediaCopyModuleOptions {
-    readonly first: BlobStore;
-    readonly second: BlobStore;
-    readonly before?: ((ctx: ProcedureContext, call: MediaCopyCall) => void | Promise<void>) | undefined;
+### .#EmbedOptions
+export interface EmbedOptions {
+    readonly maxBytes?: number;
 }
 
-### dist/copy-module.d.ts#MediaCopyOutput
-export interface MediaCopyOutput extends MediaVerifyOutput {
-    copied: {
-        files: number;
-        chunks: number;
-        bytes: number;
-        documents: number;
-    };
-}
-
-### dist/copy-module.d.ts#MediaCopyOutputSchema
-export declare const MediaCopyOutputSchema: z.ZodType<MediaCopyOutput>;
-
-### dist/copy-module.d.ts#MediaCopyProblemOutput
-export interface MediaCopyProblemOutput {
-    copy: MediaCopyName;
-    file: string;
-    chunk?: string | undefined;
-    state: "missing" | "bad";
-}
-
-### dist/copy-module.d.ts#MediaRepairInput
-export interface MediaRepairInput {
-    copy: MediaCopyName;
-}
-
-### dist/copy-module.d.ts#MediaRepairInputSchema
-export declare const MediaRepairInputSchema: z.ZodType<MediaRepairInput>;
-
-### dist/copy-module.d.ts#MediaRepairOutput
-export interface MediaRepairOutput {
-    files: number;
-    problemCount: number;
-    problems: MediaCopyProblemOutput[];
-}
-
-### dist/copy-module.d.ts#MediaRepairOutputSchema
-export declare const MediaRepairOutputSchema: z.ZodType<MediaRepairOutput>;
-
-### dist/copy-module.d.ts#MediaVerifyInput
-export interface MediaVerifyInput {
-    strict?: boolean | undefined;
-}
-
-### dist/copy-module.d.ts#MediaVerifyInputSchema
-export declare const MediaVerifyInputSchema: z.ZodType<MediaVerifyInput>;
-
-### dist/copy-module.d.ts#MediaVerifyOutput
-export interface MediaVerifyOutput {
-    ok: boolean;
-    files: number;
-    chunks: number;
-    problemCount: number;
-    problems: MediaCopyProblemOutput[];
-}
-
-### dist/copy-module.d.ts#MediaVerifyOutputSchema
-export declare const MediaVerifyOutputSchema: z.ZodType<MediaVerifyOutput>;
-
-### dist/copy-module.d.ts#createMediaCopyModule
-export declare function createMediaCopyModule(options: MediaCopyModuleOptions): ProcedureModule;
-
-### dist/copy-module.d.ts#mediaCopyProcedures
-export declare function mediaCopyProcedures({ first, second, before }: MediaCopyModuleOptions): AnyProcedure[];
-
-### dist/copy.d.ts#MediaCopyLoopOptions
-export interface MediaCopyLoopOptions extends Omit<LoopOptions, "name"> {
-    readonly name?: string | undefined;
-    readonly interval?: Quantity | undefined;
-    readonly timeout?: Quantity | undefined;
-}
-
-### dist/copy.d.ts#mediaCopyLoop
-export declare function mediaCopyLoop(first: BlobStore, second: BlobStore, options?: MediaCopyLoopOptions): Loop;
-
-### dist/document.d.ts#MEDIA_STATES
-export declare const MEDIA_STATES: readonly ["pending", "partial", "complete", "embedded", "linked"];
-
-### dist/document.d.ts#MediaDocument
-export interface MediaDocument<D extends JsonValue = JsonValue> {
-    readonly $media: MediaTable;
-    readonly $data: D;
-}
-
-### dist/document.d.ts#MediaDocumentError
-export declare class MediaDocumentError extends Error {
-    readonly issues: readonly MediaIssue[];
-    constructor(issues: readonly MediaIssue[]);
-}
-
-### dist/document.d.ts#MediaEntry
-export type MediaEntry = (MediaEntryBase & {
-    readonly state: "pending";
-}) | (MediaEntryBase & {
-    readonly state: "partial";
-    readonly received: number;
-}) | (MediaEntryBase & {
-    readonly state: "complete";
-}) | (MediaEntryBase & {
-    readonly state: "embedded";
-    readonly base64: string;
-}) | (MediaEntryBase & {
-    readonly state: "linked";
-    readonly url: string;
-});
-
-### dist/document.d.ts#MediaEntryBase
-export interface MediaEntryBase {
-    readonly path: string;
-    readonly type: string;
-    readonly size: number;
-    readonly sha256: string;
-}
-
-### dist/document.d.ts#MediaIssue
-export interface MediaIssue {
-    readonly at: string;
-    readonly code: MediaIssueCode;
-    readonly message: string;
-}
-
-### dist/document.d.ts#MediaIssueCode
-export type MediaIssueCode = "NOT_OBJECT" | "MISSING_FIELD" | "UNKNOWN_FIELD" | "NOT_JSON" | "BAD_ID" | "ID_MISMATCH" | "BAD_TYPE" | "BAD_SIZE" | "BAD_STATE" | "BAD_PATH" | "PATH_NOT_FOUND" | "PATH_NOT_ID" | "PATH_SHARED" | "BAD_RECEIVED" | "BAD_BASE64" | "SIZE_MISMATCH" | "BAD_URL";
-
-### dist/document.d.ts#MediaState
-export type MediaState = (typeof MEDIA_STATES)[number];
-
-### dist/document.d.ts#MediaTable
-export type MediaTable = Readonly<Record<string, MediaEntry>>;
-
-### dist/document.d.ts#assertMediaDocument
-export declare function assertMediaDocument(value: unknown): MediaDocument;
-
-### dist/document.d.ts#checkMediaDocument
-export declare function checkMediaDocument(value: unknown): Result<MediaDocument, readonly MediaIssue[]>;
-
-### dist/document.d.ts#isMediaId
-export declare function isMediaId(text: unknown): text is string;
-
-### dist/document.d.ts#isMediaType
-export declare function isMediaType(text: unknown): text is string;
-
-### dist/document.d.ts#isMediaUrl
-export declare function isMediaUrl(text: unknown): text is string;
-
-### dist/file-text-reader.d.ts#FileTextReaderOptions
-export interface FileTextReaderOptions extends FileTextOptions {
-    readonly limitMs?: number | undefined;
-    readonly idleMs?: number | undefined;
-    readonly memoryMb?: number | undefined;
-}
-
-### dist/file-text-reader.d.ts#fileTextReader
-export declare function fileTextReader(options?: FileTextReaderOptions): FileTextRead;
-
-### dist/file-text.d.ts#FileTextOptions
-export interface FileTextOptions {
-    readonly maxChars?: number | undefined;
-}
-
-### dist/file-text.d.ts#MAX_TEXT_CHARS
-export declare const MAX_TEXT_CHARS = 1000000;
-
-### dist/file-text.d.ts#fileText
-export declare function fileText(name: string, bytes: Uint8Array, options?: FileTextOptions): Promise<FileText>;
-
-### dist/file-text.d.ts#officeXmlText
-export declare function officeXmlText(xml: string): string;
-
-### dist/media-id.d.ts#DEFAULT_HASH_CHUNK_BYTES
-export declare const DEFAULT_HASH_CHUNK_BYTES: number;
-
-### dist/media-id.d.ts#MediaIdOptions
-export interface MediaIdOptions {
-    readonly size: number;
-    readonly chunkBytes?: number | undefined;
-    readonly signal?: {
-        readonly aborted: boolean;
-        readonly reason?: unknown;
-    } | undefined;
-    readonly onProgress?: ((hashed: number) => void) | undefined;
-}
-
-### dist/media-id.d.ts#mediaIdOf
-export declare function mediaIdOf(read: (range: ByteRange) => Uint8Array | Promise<Uint8Array>, options: MediaIdOptions): Promise<string>;
-
-### dist/media-store.d.ts#HostMediaStore
-export interface HostMediaStore extends ManagedMediaStore {
-    open(name: string): Promise<MediaStatusResult | undefined>;
-}
-
-### dist/media-store.d.ts#MAX_READ_BYTES
-export declare const MAX_READ_BYTES: number;
-
-### dist/media-store.d.ts#ManagedMediaStore
-export interface ManagedMediaStore extends ReadableMediaStore {
-    dropDocument(name: string, token?: string): Promise<MediaDropResult>;
-    sweep(olderThanMs: number): Promise<MediaSweepResult>;
-}
-
-### dist/media-store.d.ts#MediaChunkResult
-export interface MediaChunkResult {
-    readonly id: string;
-    readonly size: number;
-    readonly state: "partial" | "complete";
-    readonly received: number;
-    readonly ranges: readonly ByteRange[];
-}
-
-### dist/media-store.d.ts#MediaDropResult
-export interface MediaDropResult {
-    readonly name: string;
-    readonly dropped: readonly string[];
-}
-
-### dist/media-store.d.ts#MediaFileStatus
-export interface MediaFileStatus {
-    readonly id: string;
-    readonly path: string;
-    readonly type: string;
-    readonly size: number;
-    readonly state: MediaState;
-    readonly received: number;
-    readonly ranges: readonly ByteRange[];
-}
-
-### dist/media-store.d.ts#MediaPutResult
-export interface MediaPutResult {
-    readonly name: string;
-    readonly missing: readonly string[];
-    readonly token?: string | undefined;
-}
-
-### dist/media-store.d.ts#MediaReadResult
-export interface MediaReadResult {
-    readonly id: string;
-    readonly size: number;
-    readonly offset: number;
-    readonly bytes: Uint8Array;
-}
-
-### dist/media-store.d.ts#MediaStatusResult
-export interface MediaStatusResult {
-    readonly name: string;
-    readonly document: MediaDocument;
-    readonly files: readonly MediaFileStatus[];
-    readonly missing: readonly string[];
-}
-
-### dist/media-store.d.ts#MediaStore
-export interface MediaStore {
-    putDocument(name: string, document: unknown, token?: string): Promise<MediaPutResult>;
-    putChunk(id: string, offset: number, bytes: Uint8Array, token?: string): Promise<MediaChunkResult>;
-    status(name: string, token?: string): Promise<MediaStatusResult>;
-    read?(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
-}
-
-### dist/media-store.d.ts#MediaStoreError
-export declare class MediaStoreError extends Error {
-    readonly code: MediaStoreErrorCode;
-    readonly name: string;
-    constructor(code: MediaStoreErrorCode, message: string, options?: {
-        readonly cause?: unknown;
-    });
-}
-
-### dist/media-store.d.ts#MediaStoreErrorCode
-export type MediaStoreErrorCode =
-"NOT_OWNER"
- | "NO_DOCUMENT"
- | "NO_UPLOAD"
- | "BAD_DOCUMENT"
- | "BAD_HASH"
- | "BAD_CHUNK"
- | "SIZE_CONFLICT"
- | "NO_FILE"
- | "NOT_COMPLETE"
- | "BAD_RANGE";
-
-### dist/media-store.d.ts#MediaSweepResult
-export interface MediaSweepResult {
-    readonly uploads: number;
-    readonly parts: number;
-    readonly stamped: number;
-}
-
-### dist/media-store.d.ts#ReadableMediaStore
-export interface ReadableMediaStore extends MediaStore {
-    read(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
-}
-
-### dist/media-store.d.ts#createOwnerToken
-export declare function createOwnerToken(): string;
-
-### dist/media-store.d.ts#isMediaName
-export declare function isMediaName(text: unknown): text is string;
-
-### dist/media-store.d.ts#isOwnerToken
-export declare function isOwnerToken(text: unknown): text is string;
-
-### dist/media-text.d.ts#FileText
+### .#FileText
 export type FileText = {
     readonly state: "ready";
     readonly text: string;
@@ -603,25 +287,87 @@ export type FileText = {
     readonly why: string;
 };
 
-### dist/media-text.d.ts#FileTextRead
+### .#FileTextRead
 export type FileTextRead = (name: string, bytes: Uint8Array) => Promise<FileText>;
 
-### dist/media-text.d.ts#MAX_TEXT_FILE_BYTES
-export declare const MAX_TEXT_FILE_BYTES: number;
-
-### dist/media-text.d.ts#MediaTexts
-export interface MediaTexts {
-    readonly read: FileTextRead;
-    readonly maxBytes?: number | undefined;
+### .#HostMediaStore
+export interface HostMediaStore extends ManagedMediaStore {
+    open(name: string): Promise<MediaStatusResult | undefined>;
 }
 
-### dist/media-text.d.ts#storedText
-export declare function storedText(store: Pick<ReadableMediaStore, "read">, texts: MediaTexts, id: string, name: string): Promise<{
-    readonly size: number;
-    readonly text: FileText;
-}>;
+### .#MAX_CHUNK_BYTES
+export declare const MAX_CHUNK_BYTES: number;
 
-### dist/module.d.ts#MediaCall
+### .#MAX_READ_BYTES
+export declare const MAX_READ_BYTES: number;
+
+### .#MAX_REF_DEPTH
+export declare const MAX_REF_DEPTH = 64;
+
+### .#MAX_REF_NAME
+export declare const MAX_REF_NAME = 255;
+
+### .#MAX_TEXT_FILE_BYTES
+export declare const MAX_TEXT_FILE_BYTES: number;
+
+### .#MEDIA_ATTRIBUTES
+export declare const MEDIA_ATTRIBUTES: {
+    readonly method: "rpc.method";
+    readonly errorType: "error.type";
+    readonly outcome: "procedures.media.outcome";
+    readonly holder: "procedures.media.holder";
+    readonly code: "procedures.media.code";
+    readonly textState: "procedures.media.text_state";
+    readonly bytes: "procedures.media.bytes";
+    readonly uploadStart: "procedures.media.upload.start";
+    readonly uploadRetries: "procedures.media.upload.retries";
+    readonly copy: "procedures.media.copy";
+    readonly files: "procedures.media.files";
+    readonly chunks: "procedures.media.chunks";
+    readonly problems: "procedures.media.problems";
+    readonly journalStep: "procedures.media.upload.journal_step";
+};
+
+### .#MEDIA_COPY_DURATION
+export declare const MEDIA_COPY_DURATION = "procedures.media.copy.duration";
+
+### .#MEDIA_DURATION
+export declare const MEDIA_DURATION = "procedures.media.duration";
+
+### .#MEDIA_DURATION_BUCKETS
+export declare const MEDIA_DURATION_BUCKETS: readonly number[];
+
+### .#MEDIA_FAILURE_EVENT
+export declare const MEDIA_FAILURE_EVENT = "procedures.media.failure";
+
+### .#MEDIA_JOURNAL_EVENT
+export declare const MEDIA_JOURNAL_EVENT = "procedures.media.upload.journal_failure";
+
+### .#MEDIA_REF_KEY
+export declare const MEDIA_REF_KEY = "$file";
+
+### .#MEDIA_SCOPE
+export declare const MEDIA_SCOPE = "@procedures/media";
+
+### .#MEDIA_STATES
+export declare const MEDIA_STATES: readonly ["pending", "partial", "complete", "embedded", "linked"];
+
+### .#MEDIA_UPLOAD_BUCKETS
+export declare const MEDIA_UPLOAD_BUCKETS: readonly number[];
+
+### .#MEDIA_UPLOAD_BYTES
+export declare const MEDIA_UPLOAD_BYTES = "procedures.media.upload.bytes";
+
+### .#MEDIA_UPLOAD_DURATION
+export declare const MEDIA_UPLOAD_DURATION = "procedures.media.upload.duration";
+
+### .#ManagedMediaStore
+export interface ManagedMediaStore extends ReadableMediaStore {
+    dropDocument(name: string, token?: string): Promise<MediaDropResult>;
+    sweep(olderThanMs: number): Promise<MediaSweepResult>;
+}
+
+### .#MediaCall
 export type MediaCall = {
     readonly procedure: "put";
     readonly input: MediaPutInput;
@@ -648,40 +394,755 @@ export type MediaCall = {
     readonly input: MediaRefTextInput;
 };
 
-### dist/module.d.ts#MediaModuleOptions
+### .#MediaChunkInput
+export interface MediaChunkInput {
+    id: string;
+    offset: number;
+    base64: string;
+    token?: string | undefined;
+}
+
+### .#MediaChunkInputSchema
+export declare const MediaChunkInputSchema: z.ZodType<MediaChunkInput>;
+
+### .#MediaChunkOutput
+export interface MediaChunkOutput {
+    id: string;
+    size: number;
+    state: "partial" | "complete";
+    received: number;
+    ranges: {
+        start: number;
+        end: number;
+    }[];
+}
+
+### .#MediaChunkOutputSchema
+export declare const MediaChunkOutputSchema: z.ZodType<MediaChunkOutput>;
+
+### .#MediaChunkResult
+export interface MediaChunkResult {
+    readonly id: string;
+    readonly size: number;
+    readonly state: "partial" | "complete";
+    readonly received: number;
+    readonly ranges: readonly ByteRange[];
+}
+
+### .#MediaDocument
+export interface MediaDocument<D extends JsonValue = JsonValue> {
+    readonly $media: MediaTable;
+    readonly $data: D;
+}
+
+### .#MediaDocumentError
+export declare class MediaDocumentError extends Error {
+    readonly issues: readonly MediaIssue[];
+    constructor(issues: readonly MediaIssue[]);
+}
+
+### .#MediaDocumentShape
+export interface MediaDocumentShape {
+    $media: Record<string, unknown>;
+    $data: unknown;
+}
+
+### .#MediaDropResult
+export interface MediaDropResult {
+    readonly name: string;
+    readonly dropped: readonly string[];
+}
+
+### .#MediaEntry
+export type MediaEntry = (MediaEntryBase & {
+    readonly state: "pending";
+}) | (MediaEntryBase & {
+    readonly state: "partial";
+    readonly received: number;
+}) | (MediaEntryBase & {
+    readonly state: "complete";
+}) | (MediaEntryBase & {
+    readonly state: "embedded";
+    readonly base64: string;
+}) | (MediaEntryBase & {
+    readonly state: "linked";
+    readonly url: string;
+});
+
+### .#MediaEntryBase
+export interface MediaEntryBase {
+    readonly path: string;
+    readonly type: string;
+    readonly size: number;
+    readonly sha256: string;
+}
+
+### .#MediaFileStatus
+export interface MediaFileStatus {
+    readonly id: string;
+    readonly path: string;
+    readonly type: string;
+    readonly size: number;
+    readonly state: MediaState;
+    readonly received: number;
+    readonly ranges: readonly ByteRange[];
+}
+
+### .#MediaHolder
+export type MediaHolder = (id: string, context: ProcedureContext) => unknown;
+
+### .#MediaHolders
+export type MediaHolders = Readonly<Record<string, MediaHolder>>;
+
+### .#MediaIssue
+export interface MediaIssue {
+    readonly at: string;
+    readonly code: MediaIssueCode;
+    readonly message: string;
+}
+
+### .#MediaIssueCode
+export type MediaIssueCode = "NOT_OBJECT" | "MISSING_FIELD" | "UNKNOWN_FIELD" | "NOT_JSON" | "BAD_ID" | "ID_MISMATCH" | "BAD_TYPE" | "BAD_SIZE" | "BAD_STATE" | "BAD_PATH" | "PATH_NOT_FOUND" | "PATH_NOT_ID" | "PATH_SHARED" | "BAD_RECEIVED" | "BAD_BASE64" | "SIZE_MISMATCH" | "BAD_URL";
+
+### .#MediaModuleOptions
 export interface MediaModuleOptions extends MediaProceduresOptions {
     readonly store: MediaStore;
 }
 
-### dist/module.d.ts#MediaProceduresOptions
+### .#MediaOutcome
+export type MediaOutcome = "ok" | "refused" | "stopped" | "error";
+
+### .#MediaProceduresOptions
 export interface MediaProceduresOptions {
     readonly before?: ((ctx: ProcedureContext, call: MediaCall) => void | Promise<void>) | undefined;
     readonly holders?: MediaHolders | undefined;
     readonly texts?: MediaTexts | undefined;
 }
 
-### dist/module.d.ts#createMediaModule
-export declare function createMediaModule(options: MediaModuleOptions): ProcedureModule;
-
-### dist/module.d.ts#mediaModule
-export declare const mediaModule: ProcedureModule;
-
-### dist/module.d.ts#mediaProcedures
-export declare function mediaProcedures(store: MediaStore, options?: MediaProceduresOptions): AnyProcedure[];
-
-### dist/module.d.ts#registerMediaProcedures
-export declare function registerMediaProcedures(registry?: ProcedureRegistry, options?: MediaModuleOptions): void;
-
-### dist/network.d.ts#MediaNetwork
-export interface MediaNetwork {
-    online(): boolean;
-    onOnline(listener: () => void): () => void;
+### .#MediaPutInput
+export interface MediaPutInput {
+    name: string;
+    document: unknown;
+    token?: string | undefined;
 }
 
-### dist/network.d.ts#browserNetwork
-export declare function browserNetwork(): MediaNetwork | undefined;
+### .#MediaPutInputSchema
+export declare const MediaPutInputSchema: z.ZodType<MediaPutInput>;
 
-### dist/open-uploads.d.ts#MediaBlob
+### .#MediaPutOutput
+export interface MediaPutOutput {
+    name: string;
+    missing: string[];
+    token?: string | undefined;
+}
+
+### .#MediaPutOutputSchema
+export declare const MediaPutOutputSchema: z.ZodType<MediaPutOutput>;
+
+### .#MediaPutResult
+export interface MediaPutResult {
+    readonly name: string;
+    readonly missing: readonly string[];
+    readonly token?: string | undefined;
+}
+
+### .#MediaReadInput
+export interface MediaReadInput {
+    id: string;
+    offset?: number | undefined;
+    length?: number | undefined;
+}
+
+### .#MediaReadInputSchema
+export declare const MediaReadInputSchema: z.ZodType<MediaReadInput>;
+
+### .#MediaReadOutput
+export interface MediaReadOutput {
+    id: string;
+    size: number;
+    offset: number;
+    base64: string;
+}
+
+### .#MediaReadOutputSchema
+export declare const MediaReadOutputSchema: z.ZodType<MediaReadOutput>;
+
+### .#MediaReadResult
+export interface MediaReadResult {
+    readonly id: string;
+    readonly size: number;
+    readonly offset: number;
+    readonly bytes: Uint8Array;
+}
+
+### .#MediaRef
+export interface MediaRef {
+    readonly id: string;
+    readonly path: string;
+    readonly type?: string;
+    readonly name?: string;
+}
+
+### .#MediaRefHost
+export interface MediaRefHost {
+    readonly holders: MediaHolders;
+    readonly media: Pick<ReadableMediaStore, "read">;
+}
+
+### .#MediaRefIssue
+export interface MediaRefIssue {
+    readonly at: string;
+    readonly code: MediaRefIssueCode;
+    readonly message: string;
+}
+
+### .#MediaRefIssueCode
+export type MediaRefIssueCode = "BAD_ID" | "BAD_TYPE" | "BAD_NAME" | "UNKNOWN_FIELD" | "TOO_DEEP";
+
+### .#MediaRefReadCode
+export type MediaRefReadCode = "NOT_FOUND" | "NOT_COMPLETE" | "BAD_RANGE";
+
+### .#MediaRefReadInput
+export interface MediaRefReadInput {
+    kind: string;
+    holder: string;
+    path: string;
+    file?: string | undefined;
+    offset?: number | undefined;
+    length?: number | undefined;
+}
+
+### .#MediaRefReadInputSchema
+export declare const MediaRefReadInputSchema: z.ZodType<MediaRefReadInput>;
+
+### .#MediaRefReadOutput
+export type MediaRefReadOutput = {
+    ok: true;
+    file: string;
+    type?: string | undefined;
+    size: number;
+    offset: number;
+    base64: string;
+} | {
+    ok: false;
+    code: MediaRefReadCode;
+};
+
+### .#MediaRefReadOutputSchema
+export declare const MediaRefReadOutputSchema: z.ZodType<MediaRefReadOutput>;
+
+### .#MediaRefTextInput
+export interface MediaRefTextInput {
+    kind: string;
+    holder: string;
+    path: string;
+    file?: string | undefined;
+}
+
+### .#MediaRefTextInputSchema
+export declare const MediaRefTextInputSchema: z.ZodType<MediaRefTextInput>;
+
+### .#MediaRefTextOutput
+export type MediaRefTextOutput = {
+    ok: true;
+    file: string;
+    size: number;
+    text: FileText;
+} | {
+    ok: false;
+    code: Exclude<MediaRefReadCode, "BAD_RANGE">;
+};
+
+### .#MediaRefTextOutputSchema
+export declare const MediaRefTextOutputSchema: z.ZodType<MediaRefTextOutput>;
+
+### .#MediaRefValue
+export type MediaRefValue = {
+    readonly $file: string;
+    readonly type?: string;
+    readonly name?: string;
+};
+
+### .#MediaState
+export type MediaState = (typeof MEDIA_STATES)[number];
+
+### .#MediaStatusFile
+export interface MediaStatusFile {
+    id: string;
+    path: string;
+    type: string;
+    size: number;
+    state: "pending" | "partial" | "complete" | "embedded" | "linked";
+    received: number;
+    ranges: {
+        start: number;
+        end: number;
+    }[];
+}
+
+### .#MediaStatusInput
+export interface MediaStatusInput {
+    name: string;
+    token?: string | undefined;
+}
+
+### .#MediaStatusInputSchema
+export declare const MediaStatusInputSchema: z.ZodType<MediaStatusInput>;
+
+### .#MediaStatusOutput
+export interface MediaStatusOutput {
+    name: string;
+    document: MediaDocumentShape;
+    files: MediaStatusFile[];
+    missing: string[];
+}
+
+### .#MediaStatusOutputSchema
+export declare const MediaStatusOutputSchema: z.ZodType<MediaStatusOutput>;
+
+### .#MediaStatusResult
+export interface MediaStatusResult {
+    readonly name: string;
+    readonly document: MediaDocument;
+    readonly files: readonly MediaFileStatus[];
+    readonly missing: readonly string[];
+}
+
+### .#MediaStore
+export interface MediaStore {
+    putDocument(name: string, document: unknown, token?: string): Promise<MediaPutResult>;
+    putChunk(id: string, offset: number, bytes: Uint8Array, token?: string): Promise<MediaChunkResult>;
+    status(name: string, token?: string): Promise<MediaStatusResult>;
+    read?(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
+}
+
+### .#MediaStoreError
+export declare class MediaStoreError extends Error {
+    readonly code: MediaStoreErrorCode;
+    readonly name: string;
+    constructor(code: MediaStoreErrorCode, message: string, options?: {
+        readonly cause?: unknown;
+    });
+}
+
+### .#MediaStoreErrorCode
+export type MediaStoreErrorCode =
+"NOT_OWNER"
+ | "NO_DOCUMENT"
+ | "NO_UPLOAD"
+ | "BAD_DOCUMENT"
+ | "BAD_HASH"
+ | "BAD_CHUNK"
+ | "SIZE_CONFLICT"
+ | "NO_FILE"
+ | "NOT_COMPLETE"
+ | "BAD_RANGE";
+
+### .#MediaSweepResult
+export interface MediaSweepResult {
+    readonly uploads: number;
+    readonly parts: number;
+    readonly stamped: number;
+}
+
+### .#MediaTable
+export type MediaTable = Readonly<Record<string, MediaEntry>>;
+
+### .#MediaTextInput
+export interface MediaTextInput {
+    id: string;
+    name?: string | undefined;
+}
+
+### .#MediaTextInputSchema
+export declare const MediaTextInputSchema: z.ZodType<MediaTextInput>;
+
+### .#MediaTextOutput
+export interface MediaTextOutput {
+    id: string;
+    size: number;
+    text: FileText;
+}
+
+### .#MediaTextOutputSchema
+export declare const MediaTextOutputSchema: z.ZodType<MediaTextOutput>;
+
+### .#MediaTexts
+export interface MediaTexts {
+    readonly read: FileTextRead;
+    readonly maxBytes?: number | undefined;
+}
+
+### .#MediaWantInput
+export interface MediaWantInput {
+    name: string;
+    token?: string | undefined;
+}
+
+### .#MediaWantInputSchema
+export declare const MediaWantInputSchema: z.ZodType<MediaWantInput>;
+
+### .#MediaWantOutput
+export interface MediaWantOutput {
+    name: string;
+    missing: string[];
+}
+
+### .#MediaWantOutputSchema
+export declare const MediaWantOutputSchema: z.ZodType<MediaWantOutput>;
+
+### .#NewMedia
+export interface NewMedia {
+    readonly path: string;
+    readonly type: string;
+    readonly size: number;
+    readonly sha256: string;
+}
+
+### .#ReadableMediaStore
+export interface ReadableMediaStore extends MediaStore {
+    read(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
+}
+
+### .#StrippedMedia
+export interface StrippedMedia {
+    readonly document: MediaDocument;
+    readonly files: ReadonlyMap<string, Uint8Array>;
+}
+
+### .#addMedia
+export declare function addMedia(document: MediaDocument, file: NewMedia): MediaDocument;
+
+### .#addRange
+export declare function addRange(ranges: readonly ByteRange[], range: ByteRange): ByteRange[];
+
+### .#assertMediaDocument
+export declare function assertMediaDocument(value: unknown): MediaDocument;
+
+### .#checkMediaDocument
+export declare function checkMediaDocument(value: unknown): Result<MediaDocument, readonly MediaIssue[]>;
+
+### .#createMediaModule
+export declare function createMediaModule(options: MediaModuleOptions): ProcedureModule;
+
+### .#createOwnerToken
+export declare function createOwnerToken(): string;
+
+### .#embedMedia
+export declare function embedMedia(document: MediaDocument, files: ReadonlyMap<string, Uint8Array>, options?: EmbedOptions): MediaDocument;
+
+### .#findMediaRefs
+export declare function findMediaRefs(document: unknown): Result<readonly MediaRef[], readonly MediaRefIssue[]>;
+
+### .#holderOf
+export declare function holderOf(holders: MediaHolders, kind: string): MediaHolder | undefined;
+
+### .#isByteRange
+export declare function isByteRange(value: unknown): value is ByteRange;
+
+### .#isHolderKind
+export declare function isHolderKind(text: unknown): text is string;
+
+### .#isJsonPointer
+export declare function isJsonPointer(text: unknown): text is string;
+
+### .#isMediaId
+export declare function isMediaId(text: unknown): text is string;
+
+### .#isMediaName
+export declare function isMediaName(text: unknown): text is string;
+
+### .#isMediaRefValue
+export declare function isMediaRefValue(value: unknown): value is MediaRefValue;
+
+### .#isMediaType
+export declare function isMediaType(text: unknown): text is string;
+
+### .#isMediaUrl
+export declare function isMediaUrl(text: unknown): text is string;
+
+### .#isOwnerToken
+export declare function isOwnerToken(text: unknown): text is string;
+
+### .#isStored
+export declare function isStored(entry: MediaEntry): boolean;
+
+### .#linkMedia
+export declare function linkMedia(document: MediaDocument, id: string, url: string): MediaDocument;
+
+### .#mediaIds
+export declare function mediaIds(document: MediaDocument): string[];
+
+### .#mediaModule
+export declare const mediaModule: ProcedureModule;
+
+### .#mediaProcedures
+export declare function mediaProcedures(store: MediaStore, options?: MediaProceduresOptions): AnyProcedure[];
+
+### .#mediaRefAt
+export declare function mediaRefAt(document: unknown, path: string): MediaRef | undefined;
+
+### .#mediaRefValue
+export declare function mediaRefValue(id: string, options?: {
+    readonly type?: string;
+    readonly name?: string;
+}): MediaRefValue;
+
+### .#missingIds
+export declare function missingIds(document: MediaDocument, has: (id: string) => boolean): string[];
+
+### .#missingRanges
+export declare function missingRanges(size: number, ranges: readonly ByteRange[]): ByteRange[];
+
+### .#normalizeRanges
+export declare function normalizeRanges(ranges: readonly ByteRange[]): ByteRange[];
+
+### .#planChunks
+export declare function planChunks(size: number, chunkSize: number, received?: readonly ByteRange[]): ByteRange[];
+
+### .#rangeBytes
+export declare function rangeBytes(ranges: readonly ByteRange[]): number;
+
+### .#readMediaRef
+export declare function readMediaRef(host: MediaRefHost, input: MediaRefReadInput, context: ProcedureContext): Promise<MediaRefReadOutput>;
+
+### .#readMediaRefText
+export declare function readMediaRefText(host: MediaRefHost & {
+    readonly texts: MediaTexts;
+}, input: MediaRefTextInput, context: ProcedureContext): Promise<MediaRefTextOutput>;
+
+### .#referencedIds
+export declare function referencedIds(refs: readonly MediaRef[]): string[];
+
+### .#registerMediaProcedures
+export declare function registerMediaProcedures(registry?: ProcedureRegistry, options?: MediaModuleOptions): void;
+
+### .#storedText
+export declare function storedText(store: Pick<ReadableMediaStore, "read">, texts: MediaTexts, id: string, name: string): Promise<{
+    readonly size: number;
+    readonly text: FileText;
+}>;
+
+### .#stripMedia
+export declare function stripMedia(document: MediaDocument): StrippedMedia;
+
+### .#withReceived
+export declare function withReceived(document: MediaDocument, id: string, received: number): MediaDocument;
+
+### ./copy#COPY_BROKEN
+export declare const COPY_BROKEN = "COPY_BROKEN";
+
+### ./copy#MAX_COPY_PROBLEMS
+export declare const MAX_COPY_PROBLEMS = 100;
+
+### ./copy#MediaCopyCall
+export type MediaCopyCall = {
+    readonly procedure: "copy";
+    readonly input: MediaCopyInput;
+} | {
+    readonly procedure: "verify";
+    readonly input: MediaVerifyInput;
+} | {
+    readonly procedure: "repair";
+    readonly input: MediaRepairInput;
+};
+
+### ./copy#MediaCopyError
+export declare class MediaCopyError extends Error {
+    readonly name = "MediaCopyError";
+    readonly code: typeof COPY_BROKEN;
+    readonly problems: readonly MediaCopyProblem[];
+    constructor(problems: readonly MediaCopyProblem[]);
+}
+
+### ./copy#MediaCopyInput
+export interface MediaCopyInput {
+    strict?: boolean | undefined;
+}
+
+### ./copy#MediaCopyInputSchema
+export declare const MediaCopyInputSchema: z.ZodType<MediaCopyInput>;
+
+### ./copy#MediaCopyLoopOptions
+export interface MediaCopyLoopOptions extends Omit<LoopOptions, "name"> {
+    readonly name?: string | undefined;
+    readonly interval?: Quantity | undefined;
+    readonly timeout?: Quantity | undefined;
+}
+
+### ./copy#MediaCopyModuleOptions
+export interface MediaCopyModuleOptions {
+    readonly first: BlobStore;
+    readonly second: BlobStore;
+    readonly before?: ((ctx: ProcedureContext, call: MediaCopyCall) => void | Promise<void>) | undefined;
+}
+
+### ./copy#MediaCopyName
+export type MediaCopyName = "first" | "second";
+
+### ./copy#MediaCopyOptions
+export interface MediaCopyOptions {
+    readonly signal?: AbortSignal | undefined;
+}
+
+### ./copy#MediaCopyOutput
+export interface MediaCopyOutput extends MediaVerifyOutput {
+    copied: {
+        files: number;
+        chunks: number;
+        bytes: number;
+        documents: number;
+    };
+}
+
+### ./copy#MediaCopyOutputSchema
+export declare const MediaCopyOutputSchema: z.ZodType<MediaCopyOutput>;
+
+### ./copy#MediaCopyProblem
+export interface MediaCopyProblem {
+    readonly copy: MediaCopyName;
+    readonly file: string;
+    readonly chunk?: string | undefined;
+    readonly state: "missing" | "bad";
+}
+
+### ./copy#MediaCopyProblemOutput
+export interface MediaCopyProblemOutput {
+    copy: MediaCopyName;
+    file: string;
+    chunk?: string | undefined;
+    state: "missing" | "bad";
+}
+
+### ./copy#MediaCopyResult
+export interface MediaCopyResult {
+    readonly ids: readonly string[];
+    readonly files: number;
+    readonly chunks: number;
+    readonly bytes: number;
+    readonly documents: number;
+    readonly problems: readonly MediaCopyProblem[];
+}
+
+### ./copy#MediaCopyRun
+export interface MediaCopyRun {
+    readonly copied: MediaCopyResult;
+    readonly verified: MediaVerifyResult;
+}
+
+### ./copy#MediaCopyRunOptions
+export interface MediaCopyRunOptions extends MediaCopyOptions {
+    readonly strict?: boolean | undefined;
+}
+
+### ./copy#MediaRepairInput
+export interface MediaRepairInput {
+    copy: MediaCopyName;
+}
+
+### ./copy#MediaRepairInputSchema
+export declare const MediaRepairInputSchema: z.ZodType<MediaRepairInput>;
+
+### ./copy#MediaRepairOutput
+export interface MediaRepairOutput {
+    files: number;
+    problemCount: number;
+    problems: MediaCopyProblemOutput[];
+}
+
+### ./copy#MediaRepairOutputSchema
+export declare const MediaRepairOutputSchema: z.ZodType<MediaRepairOutput>;
+
+### ./copy#MediaRepairResult
+export interface MediaRepairResult {
+    readonly files: number;
+    readonly problems: readonly MediaCopyProblem[];
+}
+
+### ./copy#MediaVerifyInput
+export interface MediaVerifyInput {
+    strict?: boolean | undefined;
+}
+
+### ./copy#MediaVerifyInputSchema
+export declare const MediaVerifyInputSchema: z.ZodType<MediaVerifyInput>;
+
+### ./copy#MediaVerifyOptions
+export interface MediaVerifyOptions extends MediaCopyOptions {
+    readonly ids?: Iterable<string> | undefined;
+}
+
+### ./copy#MediaVerifyOutput
+export interface MediaVerifyOutput {
+    ok: boolean;
+    files: number;
+    chunks: number;
+    problemCount: number;
+    problems: MediaCopyProblemOutput[];
+}
+
+### ./copy#MediaVerifyOutputSchema
+export declare const MediaVerifyOutputSchema: z.ZodType<MediaVerifyOutput>;
+
+### ./copy#MediaVerifyResult
+export interface MediaVerifyResult {
+    readonly ok: boolean;
+    readonly files: number;
+    readonly chunks: number;
+    readonly problems: readonly MediaCopyProblem[];
+}
+
+### ./copy#copyMedia
+export declare function copyMedia(first: BlobStore, second: BlobStore, options?: MediaCopyOptions): Promise<MediaCopyResult>;
+
+### ./copy#createMediaCopyModule
+export declare function createMediaCopyModule(options: MediaCopyModuleOptions): ProcedureModule;
+
+### ./copy#mediaCopyLoop
+export declare function mediaCopyLoop(first: BlobStore, second: BlobStore, options?: MediaCopyLoopOptions): Loop;
+
+### ./copy#mediaCopyProcedures
+export declare function mediaCopyProcedures({ first, second, before }: MediaCopyModuleOptions): AnyProcedure[];
+
+### ./copy#repairMedia
+export declare function repairMedia(first: BlobStore, second: BlobStore, copy: MediaCopyName, options?: MediaCopyOptions): Promise<MediaRepairResult>;
+
+### ./copy#runMediaCopy
+export declare function runMediaCopy(first: BlobStore, second: BlobStore, options?: MediaCopyRunOptions): Promise<MediaCopyRun>;
+
+### ./copy#verifyMedia
+export declare function verifyMedia(first: BlobStore, second: BlobStore, options?: MediaVerifyOptions): Promise<MediaVerifyResult>;
+
+### ./resume#DEFAULT_UPLOAD_AGE_MS
+export declare const DEFAULT_UPLOAD_AGE_MS: number;
+
+### ./resume#DEFAULT_UPLOAD_DATABASE
+export declare const DEFAULT_UPLOAD_DATABASE = "procedures-media-uploads";
+
+### ./resume#IndexedDbUploadJournalOptions
+export interface IndexedDbUploadJournalOptions extends IndexedDbOptions {
+    readonly database?: string | undefined;
+}
+
+### ./resume#KeepUploadsOptions
+export interface KeepUploadsOptions extends ResumeUploadsOptions {
+    readonly againMs?: number | undefined;
+    readonly onResumed?: ((states: readonly ResumedUpload[]) => void) | undefined;
+    readonly onError?: ((error: unknown) => void) | undefined;
+}
+
+### ./resume#KeptUploadResult
+export interface KeptUploadResult extends MediaUploadResult {
+    readonly kept: boolean;
+}
+
+### ./resume#KeptUploads
+export interface KeptUploads {
+    resume(): Promise<void>;
+    stop(): void;
+}
+
+### ./resume#MediaBlob
 export interface MediaBlob {
     readonly size: number;
     slice(start: number, end: number): {
@@ -689,15 +1150,15 @@ export interface MediaBlob {
     };
 }
 
-### dist/open-uploads.d.ts#MediaFileHandle
+### ./resume#MediaFileHandle
 export interface MediaFileHandle {
     getFile(): Promise<MediaBlob>;
 }
 
-### dist/open-uploads.d.ts#MediaFileSource
+### ./resume#MediaFileSource
 export type MediaFileSource = MediaBlob | MediaFileHandle;
 
-### dist/open-uploads.d.ts#MediaUploadJournal
+### ./resume#MediaUploadJournal
 export interface MediaUploadJournal {
     put(upload: OpenMediaUpload): Promise<void>;
     list(): Promise<readonly OpenMediaUpload[]>;
@@ -705,13 +1166,20 @@ export interface MediaUploadJournal {
     clear(): Promise<void>;
 }
 
-### dist/open-uploads.d.ts#OpenMediaFile
+### ./resume#MediaUploadLocks
+export interface MediaUploadLocks {
+    run<T>(name: string, work: () => Promise<T>): Promise<{
+        readonly value: T;
+    } | undefined>;
+}
+
+### ./resume#OpenMediaFile
 export interface OpenMediaFile {
     readonly id: string;
     readonly source: MediaFileSource;
 }
 
-### dist/open-uploads.d.ts#OpenMediaUpload
+### ./resume#OpenMediaUpload
 export interface OpenMediaUpload {
     readonly name: string;
     readonly token: string;
@@ -721,153 +1189,12 @@ export interface OpenMediaUpload {
     readonly at: number;
 }
 
-### dist/open-uploads.d.ts#memoryUploadJournal
-export declare function memoryUploadJournal(): MediaUploadJournal;
-
-### dist/ranges.d.ts#ByteRange
-export interface ByteRange {
-    readonly start: number;
-    readonly end: number;
-}
-
-### dist/ranges.d.ts#addRange
-export declare function addRange(ranges: readonly ByteRange[], range: ByteRange): ByteRange[];
-
-### dist/ranges.d.ts#isByteRange
-export declare function isByteRange(value: unknown): value is ByteRange;
-
-### dist/ranges.d.ts#missingRanges
-export declare function missingRanges(size: number, ranges: readonly ByteRange[]): ByteRange[];
-
-### dist/ranges.d.ts#normalizeRanges
-export declare function normalizeRanges(ranges: readonly ByteRange[]): ByteRange[];
-
-### dist/ranges.d.ts#planChunks
-export declare function planChunks(size: number, chunkSize: number, received?: readonly ByteRange[]): ByteRange[];
-
-### dist/ranges.d.ts#rangeBytes
-export declare function rangeBytes(ranges: readonly ByteRange[]): number;
-
-### dist/ref-read.d.ts#MediaHolder
-export type MediaHolder = (id: string, context: ProcedureContext) => unknown;
-
-### dist/ref-read.d.ts#MediaHolders
-export type MediaHolders = Readonly<Record<string, MediaHolder>>;
-
-### dist/ref-read.d.ts#MediaRefHost
-export interface MediaRefHost {
-    readonly holders: MediaHolders;
-    readonly media: Pick<ReadableMediaStore, "read">;
-}
-
-### dist/ref-read.d.ts#holderOf
-export declare function holderOf(holders: MediaHolders, kind: string): MediaHolder | undefined;
-
-### dist/ref-read.d.ts#readMediaRef
-export declare function readMediaRef(host: MediaRefHost, input: MediaRefReadInput, context: ProcedureContext): Promise<MediaRefReadOutput>;
-
-### dist/ref-read.d.ts#readMediaRefText
-export declare function readMediaRefText(host: MediaRefHost & {
-    readonly texts: MediaTexts;
-}, input: MediaRefTextInput, context: ProcedureContext): Promise<MediaRefTextOutput>;
-
-### dist/reference.d.ts#MAX_REF_DEPTH
-export declare const MAX_REF_DEPTH = 64;
-
-### dist/reference.d.ts#MAX_REF_NAME
-export declare const MAX_REF_NAME = 255;
-
-### dist/reference.d.ts#MEDIA_REF_KEY
-export declare const MEDIA_REF_KEY = "$file";
-
-### dist/reference.d.ts#MediaRef
-export interface MediaRef {
-    readonly id: string;
-    readonly path: string;
-    readonly type?: string;
-    readonly name?: string;
-}
-
-### dist/reference.d.ts#MediaRefIssue
-export interface MediaRefIssue {
-    readonly at: string;
-    readonly code: MediaRefIssueCode;
-    readonly message: string;
-}
-
-### dist/reference.d.ts#MediaRefIssueCode
-export type MediaRefIssueCode = "BAD_ID" | "BAD_TYPE" | "BAD_NAME" | "UNKNOWN_FIELD" | "TOO_DEEP";
-
-### dist/reference.d.ts#MediaRefValue
-export type MediaRefValue = {
-    readonly $file: string;
-    readonly type?: string;
-    readonly name?: string;
-};
-
-### dist/reference.d.ts#findMediaRefs
-export declare function findMediaRefs(document: unknown): Result<readonly MediaRef[], readonly MediaRefIssue[]>;
-
-### dist/reference.d.ts#isJsonPointer
-export declare function isJsonPointer(text: unknown): text is string;
-
-### dist/reference.d.ts#isMediaRefValue
-export declare function isMediaRefValue(value: unknown): value is MediaRefValue;
-
-### dist/reference.d.ts#mediaRefAt
-export declare function mediaRefAt(document: unknown, path: string): MediaRef | undefined;
-
-### dist/reference.d.ts#mediaRefValue
-export declare function mediaRefValue(id: string, options?: {
-    readonly type?: string;
-    readonly name?: string;
-}): MediaRefValue;
-
-### dist/reference.d.ts#referencedIds
-export declare function referencedIds(refs: readonly MediaRef[]): string[];
-
-### dist/resume.d.ts#DEFAULT_UPLOAD_AGE_MS
-export declare const DEFAULT_UPLOAD_AGE_MS: number;
-
-### dist/resume.d.ts#DEFAULT_UPLOAD_DATABASE
-export declare const DEFAULT_UPLOAD_DATABASE = "procedures-media-uploads";
-
-### dist/resume.d.ts#IndexedDbUploadJournalOptions
-export interface IndexedDbUploadJournalOptions extends IndexedDbOptions {
-    readonly database?: string | undefined;
-}
-
-### dist/resume.d.ts#KeepUploadsOptions
-export interface KeepUploadsOptions extends ResumeUploadsOptions {
-    readonly againMs?: number | undefined;
-    readonly onResumed?: ((states: readonly ResumedUpload[]) => void) | undefined;
-    readonly onError?: ((error: unknown) => void) | undefined;
-}
-
-### dist/resume.d.ts#KeptUploadResult
-export interface KeptUploadResult extends MediaUploadResult {
-    readonly kept: boolean;
-}
-
-### dist/resume.d.ts#KeptUploads
-export interface KeptUploads {
-    resume(): Promise<void>;
-    stop(): void;
-}
-
-### dist/resume.d.ts#MediaUploadLocks
-export interface MediaUploadLocks {
-    run<T>(name: string, work: () => Promise<T>): Promise<{
-        readonly value: T;
-    } | undefined>;
-}
-
-### dist/resume.d.ts#ResumeUploadsOptions
+### ./resume#ResumeUploadsOptions
 export interface ResumeUploadsOptions extends KeptOptions {
     readonly maxAgeMs?: number | undefined;
 }
 
-### dist/resume.d.ts#ResumedUpload
+### ./resume#ResumedUpload
 export type ResumedUpload =
 {
     readonly name: string;
@@ -889,7 +1216,7 @@ export type ResumedUpload =
     readonly error?: unknown;
 };
 
-### dist/resume.d.ts#UploadKeptOptions
+### ./resume#UploadKeptOptions
 export interface UploadKeptOptions extends KeptOptions {
     readonly name: string;
     readonly document: MediaDocument;
@@ -897,31 +1224,34 @@ export interface UploadKeptOptions extends KeptOptions {
     readonly token?: string | undefined;
 }
 
-### dist/resume.d.ts#indexedDbUploadJournal
+### ./resume#indexedDbUploadJournal
 export declare function indexedDbUploadJournal(options?: IndexedDbUploadJournalOptions): MediaUploadJournal & {
     close(): Promise<void>;
 };
 
-### dist/resume.d.ts#keepUploadsGoing
+### ./resume#keepUploadsGoing
 export declare function keepUploadsGoing(call: MediaCall, options: KeepUploadsOptions): KeptUploads;
 
-### dist/resume.d.ts#resumeUploads
+### ./resume#memoryUploadJournal
+export declare function memoryUploadJournal(): MediaUploadJournal;
+
+### ./resume#resumeUploads
 export declare function resumeUploads(call: MediaCall, options: ResumeUploadsOptions): Promise<readonly ResumedUpload[]>;
 
-### dist/resume.d.ts#uploadKept
+### ./resume#uploadKept
 export declare function uploadKept(call: MediaCall, options: UploadKeptOptions): Promise<KeptUploadResult>;
 
-### dist/resume.d.ts#uploadLocks
+### ./resume#uploadLocks
 export declare function uploadLocks(): MediaUploadLocks;
 
-### dist/shelf.d.ts#ShelfEnv
+### ./shelf#ShelfEnv
 export interface ShelfEnv {
     readonly indexedDB?: unknown;
     readonly localStorage?: unknown;
     readonly navigator?: unknown;
 }
 
-### dist/shelf.d.ts#ShelfFile
+### ./shelf#ShelfFile
 export interface ShelfFile {
     readonly sha256: string;
     readonly name: string;
@@ -932,7 +1262,7 @@ export interface ShelfFile {
     };
 }
 
-### dist/shelf.d.ts#ShelfPart
+### ./shelf#ShelfPart
 export interface ShelfPart {
     readonly name: string;
     readonly sha256: string;
@@ -941,7 +1271,7 @@ export interface ShelfPart {
     readonly upload: string;
 }
 
-### dist/shelf.d.ts#ShelfUpload
+### ./shelf#ShelfUpload
 export interface ShelfUpload {
     readonly name: string;
     readonly token: string;
@@ -950,7 +1280,7 @@ export interface ShelfUpload {
     readonly files: readonly ShelfFile[];
 }
 
-### dist/shelf.d.ts#UploadShelf
+### ./shelf#UploadShelf
 export interface UploadShelf {
     save(upload: ShelfUpload): Promise<boolean>;
     addPart(part: ShelfPart): Promise<void>;
@@ -963,417 +1293,81 @@ export interface UploadShelf {
     hold(name: string, run: () => Promise<void>): Promise<void>;
 }
 
-### dist/shelf.d.ts#UploadShelfOptions
+### ./shelf#UploadShelfOptions
 export interface UploadShelfOptions {
     readonly database: string;
     readonly env?: ShelfEnv | undefined;
 }
 
-### dist/shelf.d.ts#uploadShelf
+### ./shelf#uploadShelf
 export declare function uploadShelf({ database, env }: UploadShelfOptions): UploadShelf | undefined;
 
-### dist/store-copy.d.ts#COPY_BROKEN
-export declare const COPY_BROKEN = "COPY_BROKEN";
-
-### dist/store-copy.d.ts#MediaCopyError
-export declare class MediaCopyError extends Error {
-    readonly name = "MediaCopyError";
-    readonly code: typeof COPY_BROKEN;
-    readonly problems: readonly MediaCopyProblem[];
-    constructor(problems: readonly MediaCopyProblem[]);
-}
-
-### dist/store-copy.d.ts#MediaCopyName
-export type MediaCopyName = "first" | "second";
-
-### dist/store-copy.d.ts#MediaCopyOptions
-export interface MediaCopyOptions {
-    readonly signal?: AbortSignal | undefined;
-}
-
-### dist/store-copy.d.ts#MediaCopyProblem
-export interface MediaCopyProblem {
-    readonly copy: MediaCopyName;
-    readonly file: string;
-    readonly chunk?: string | undefined;
-    readonly state: "missing" | "bad";
-}
-
-### dist/store-copy.d.ts#MediaCopyResult
-export interface MediaCopyResult {
-    readonly ids: readonly string[];
-    readonly files: number;
-    readonly chunks: number;
-    readonly bytes: number;
-    readonly documents: number;
-    readonly problems: readonly MediaCopyProblem[];
-}
-
-### dist/store-copy.d.ts#MediaCopyRun
-export interface MediaCopyRun {
-    readonly copied: MediaCopyResult;
-    readonly verified: MediaVerifyResult;
-}
-
-### dist/store-copy.d.ts#MediaCopyRunOptions
-export interface MediaCopyRunOptions extends MediaCopyOptions {
-    readonly strict?: boolean | undefined;
-}
-
-### dist/store-copy.d.ts#MediaRepairResult
-export interface MediaRepairResult {
-    readonly files: number;
-    readonly problems: readonly MediaCopyProblem[];
-}
-
-### dist/store-copy.d.ts#MediaVerifyOptions
-export interface MediaVerifyOptions extends MediaCopyOptions {
-    readonly ids?: Iterable<string> | undefined;
-}
-
-### dist/store-copy.d.ts#MediaVerifyResult
-export interface MediaVerifyResult {
-    readonly ok: boolean;
-    readonly files: number;
-    readonly chunks: number;
-    readonly problems: readonly MediaCopyProblem[];
-}
-
-### dist/store-copy.d.ts#copyMedia
-export declare function copyMedia(first: BlobStore, second: BlobStore, options?: MediaCopyOptions): Promise<MediaCopyResult>;
-
-### dist/store-copy.d.ts#repairMedia
-export declare function repairMedia(first: BlobStore, second: BlobStore, copy: MediaCopyName, options?: MediaCopyOptions): Promise<MediaRepairResult>;
-
-### dist/store-copy.d.ts#runMediaCopy
-export declare function runMediaCopy(first: BlobStore, second: BlobStore, options?: MediaCopyRunOptions): Promise<MediaCopyRun>;
-
-### dist/store-copy.d.ts#verifyMedia
-export declare function verifyMedia(first: BlobStore, second: BlobStore, options?: MediaVerifyOptions): Promise<MediaVerifyResult>;
-
-### dist/store.d.ts#MediaStoreOptions
+### ./store#MediaStoreOptions
 export interface MediaStoreOptions {
     readonly chunkBytes?: number | undefined;
     readonly clock?: WallClock | undefined;
 }
 
-### dist/store.d.ts#mediaStore
+### ./store#mediaStore
 export declare function mediaStore(blobs: BlobStore, options?: MediaStoreOptions): HostMediaStore;
 
-### dist/telemetry.d.ts#MEDIA_ATTRIBUTES
-export declare const MEDIA_ATTRIBUTES: {
-    readonly method: "rpc.method";
-    readonly errorType: "error.type";
-    readonly outcome: "procedures.media.outcome";
-    readonly holder: "procedures.media.holder";
-    readonly code: "procedures.media.code";
-    readonly textState: "procedures.media.text_state";
-    readonly bytes: "procedures.media.bytes";
-    readonly uploadStart: "procedures.media.upload.start";
-    readonly uploadRetries: "procedures.media.upload.retries";
-    readonly copy: "procedures.media.copy";
-    readonly files: "procedures.media.files";
-    readonly chunks: "procedures.media.chunks";
-    readonly problems: "procedures.media.problems";
-    readonly journalStep: "procedures.media.upload.journal_step";
-};
-
-### dist/telemetry.d.ts#MEDIA_COPY_DURATION
-export declare const MEDIA_COPY_DURATION = "procedures.media.copy.duration";
-
-### dist/telemetry.d.ts#MEDIA_DURATION
-export declare const MEDIA_DURATION = "procedures.media.duration";
-
-### dist/telemetry.d.ts#MEDIA_DURATION_BUCKETS
-export declare const MEDIA_DURATION_BUCKETS: readonly number[];
-
-### dist/telemetry.d.ts#MEDIA_FAILURE_EVENT
-export declare const MEDIA_FAILURE_EVENT = "procedures.media.failure";
-
-### dist/telemetry.d.ts#MEDIA_JOURNAL_EVENT
-export declare const MEDIA_JOURNAL_EVENT = "procedures.media.upload.journal_failure";
-
-### dist/telemetry.d.ts#MEDIA_SCOPE
-export declare const MEDIA_SCOPE = "@procedures/media";
-
-### dist/telemetry.d.ts#MEDIA_UPLOAD_BUCKETS
-export declare const MEDIA_UPLOAD_BUCKETS: readonly number[];
-
-### dist/telemetry.d.ts#MEDIA_UPLOAD_BYTES
-export declare const MEDIA_UPLOAD_BYTES = "procedures.media.upload.bytes";
-
-### dist/telemetry.d.ts#MEDIA_UPLOAD_DURATION
-export declare const MEDIA_UPLOAD_DURATION = "procedures.media.upload.duration";
-
-### dist/telemetry.d.ts#MediaOutcome
-export type MediaOutcome = "ok" | "refused" | "stopped" | "error";
-
-### dist/transfer.d.ts#DEFAULT_MAX_EMBEDDED_BYTES
-export declare const DEFAULT_MAX_EMBEDDED_BYTES = 65536;
-
-### dist/transfer.d.ts#EmbedOptions
-export interface EmbedOptions {
-    readonly maxBytes?: number;
+### ./text#FileTextOptions
+export interface FileTextOptions {
+    readonly maxChars?: number | undefined;
 }
 
-### dist/transfer.d.ts#NewMedia
-export interface NewMedia {
-    readonly path: string;
-    readonly type: string;
-    readonly size: number;
-    readonly sha256: string;
+### ./text#FileTextReaderOptions
+export interface FileTextReaderOptions extends FileTextOptions {
+    readonly limitMs?: number | undefined;
+    readonly idleMs?: number | undefined;
+    readonly memoryMb?: number | undefined;
 }
 
-### dist/transfer.d.ts#StrippedMedia
-export interface StrippedMedia {
-    readonly document: MediaDocument;
-    readonly files: ReadonlyMap<string, Uint8Array>;
-}
+### ./text#MAX_TEXT_CHARS
+export declare const MAX_TEXT_CHARS = 1000000;
 
-### dist/transfer.d.ts#addMedia
-export declare function addMedia(document: MediaDocument, file: NewMedia): MediaDocument;
+### ./text#fileText
+export declare function fileText(name: string, bytes: Uint8Array, options?: FileTextOptions): Promise<FileText>;
 
-### dist/transfer.d.ts#embedMedia
-export declare function embedMedia(document: MediaDocument, files: ReadonlyMap<string, Uint8Array>, options?: EmbedOptions): MediaDocument;
+### ./text#fileTextReader
+export declare function fileTextReader(options?: FileTextReaderOptions): FileTextRead;
 
-### dist/transfer.d.ts#isStored
-export declare function isStored(entry: MediaEntry): boolean;
+### ./text#officeXmlText
+export declare function officeXmlText(xml: string): string;
 
-### dist/transfer.d.ts#linkMedia
-export declare function linkMedia(document: MediaDocument, id: string, url: string): MediaDocument;
+### ./upload#DEFAULT_HASH_CHUNK_BYTES
+export declare const DEFAULT_HASH_CHUNK_BYTES: number;
 
-### dist/transfer.d.ts#mediaIds
-export declare function mediaIds(document: MediaDocument): string[];
-
-### dist/transfer.d.ts#missingIds
-export declare function missingIds(document: MediaDocument, has: (id: string) => boolean): string[];
-
-### dist/transfer.d.ts#stripMedia
-export declare function stripMedia(document: MediaDocument): StrippedMedia;
-
-### dist/transfer.d.ts#withReceived
-export declare function withReceived(document: MediaDocument, id: string, received: number): MediaDocument;
-
-### dist/types.d.ts#MAX_CHUNK_BYTES
-export declare const MAX_CHUNK_BYTES: number;
-
-### dist/types.d.ts#MediaChunkInput
-export interface MediaChunkInput {
-    id: string;
-    offset: number;
-    base64: string;
-    token?: string | undefined;
-}
-
-### dist/types.d.ts#MediaChunkInputSchema
-export declare const MediaChunkInputSchema: z.ZodType<MediaChunkInput>;
-
-### dist/types.d.ts#MediaChunkOutput
-export interface MediaChunkOutput {
-    id: string;
-    size: number;
-    state: "partial" | "complete";
-    received: number;
-    ranges: {
-        start: number;
-        end: number;
-    }[];
-}
-
-### dist/types.d.ts#MediaChunkOutputSchema
-export declare const MediaChunkOutputSchema: z.ZodType<MediaChunkOutput>;
-
-### dist/types.d.ts#MediaDocumentShape
-export interface MediaDocumentShape {
-    $media: Record<string, unknown>;
-    $data: unknown;
-}
-
-### dist/types.d.ts#MediaPutInput
-export interface MediaPutInput {
-    name: string;
-    document: unknown;
-    token?: string | undefined;
-}
-
-### dist/types.d.ts#MediaPutInputSchema
-export declare const MediaPutInputSchema: z.ZodType<MediaPutInput>;
-
-### dist/types.d.ts#MediaPutOutput
-export interface MediaPutOutput {
-    name: string;
-    missing: string[];
-    token?: string | undefined;
-}
-
-### dist/types.d.ts#MediaPutOutputSchema
-export declare const MediaPutOutputSchema: z.ZodType<MediaPutOutput>;
-
-### dist/types.d.ts#MediaReadInput
-export interface MediaReadInput {
-    id: string;
-    offset?: number | undefined;
-    length?: number | undefined;
-}
-
-### dist/types.d.ts#MediaReadInputSchema
-export declare const MediaReadInputSchema: z.ZodType<MediaReadInput>;
-
-### dist/types.d.ts#MediaReadOutput
-export interface MediaReadOutput {
-    id: string;
-    size: number;
-    offset: number;
-    base64: string;
-}
-
-### dist/types.d.ts#MediaReadOutputSchema
-export declare const MediaReadOutputSchema: z.ZodType<MediaReadOutput>;
-
-### dist/types.d.ts#MediaRefReadCode
-export type MediaRefReadCode = "NOT_FOUND" | "NOT_COMPLETE" | "BAD_RANGE";
-
-### dist/types.d.ts#MediaRefReadInput
-export interface MediaRefReadInput {
-    kind: string;
-    holder: string;
-    path: string;
-    file?: string | undefined;
-    offset?: number | undefined;
-    length?: number | undefined;
-}
-
-### dist/types.d.ts#MediaRefReadInputSchema
-export declare const MediaRefReadInputSchema: z.ZodType<MediaRefReadInput>;
-
-### dist/types.d.ts#MediaRefReadOutput
-export type MediaRefReadOutput = {
-    ok: true;
-    file: string;
-    type?: string | undefined;
-    size: number;
-    offset: number;
-    base64: string;
-} | {
-    ok: false;
-    code: MediaRefReadCode;
-};
-
-### dist/types.d.ts#MediaRefReadOutputSchema
-export declare const MediaRefReadOutputSchema: z.ZodType<MediaRefReadOutput>;
-
-### dist/types.d.ts#MediaRefTextInput
-export interface MediaRefTextInput {
-    kind: string;
-    holder: string;
-    path: string;
-    file?: string | undefined;
-}
-
-### dist/types.d.ts#MediaRefTextInputSchema
-export declare const MediaRefTextInputSchema: z.ZodType<MediaRefTextInput>;
-
-### dist/types.d.ts#MediaRefTextOutput
-export type MediaRefTextOutput = {
-    ok: true;
-    file: string;
-    size: number;
-    text: FileText;
-} | {
-    ok: false;
-    code: Exclude<MediaRefReadCode, "BAD_RANGE">;
-};
-
-### dist/types.d.ts#MediaRefTextOutputSchema
-export declare const MediaRefTextOutputSchema: z.ZodType<MediaRefTextOutput>;
-
-### dist/types.d.ts#MediaStatusFile
-export interface MediaStatusFile {
-    id: string;
-    path: string;
-    type: string;
-    size: number;
-    state: "pending" | "partial" | "complete" | "embedded" | "linked";
-    received: number;
-    ranges: {
-        start: number;
-        end: number;
-    }[];
-}
-
-### dist/types.d.ts#MediaStatusInput
-export interface MediaStatusInput {
-    name: string;
-    token?: string | undefined;
-}
-
-### dist/types.d.ts#MediaStatusInputSchema
-export declare const MediaStatusInputSchema: z.ZodType<MediaStatusInput>;
-
-### dist/types.d.ts#MediaStatusOutput
-export interface MediaStatusOutput {
-    name: string;
-    document: MediaDocumentShape;
-    files: MediaStatusFile[];
-    missing: string[];
-}
-
-### dist/types.d.ts#MediaStatusOutputSchema
-export declare const MediaStatusOutputSchema: z.ZodType<MediaStatusOutput>;
-
-### dist/types.d.ts#MediaTextInput
-export interface MediaTextInput {
-    id: string;
-    name?: string | undefined;
-}
-
-### dist/types.d.ts#MediaTextInputSchema
-export declare const MediaTextInputSchema: z.ZodType<MediaTextInput>;
-
-### dist/types.d.ts#MediaTextOutput
-export interface MediaTextOutput {
-    id: string;
-    size: number;
-    text: FileText;
-}
-
-### dist/types.d.ts#MediaTextOutputSchema
-export declare const MediaTextOutputSchema: z.ZodType<MediaTextOutput>;
-
-### dist/types.d.ts#MediaWantInput
-export interface MediaWantInput {
-    name: string;
-    token?: string | undefined;
-}
-
-### dist/types.d.ts#MediaWantInputSchema
-export declare const MediaWantInputSchema: z.ZodType<MediaWantInput>;
-
-### dist/types.d.ts#MediaWantOutput
-export interface MediaWantOutput {
-    name: string;
-    missing: string[];
-}
-
-### dist/types.d.ts#MediaWantOutputSchema
-export declare const MediaWantOutputSchema: z.ZodType<MediaWantOutput>;
-
-### dist/types.d.ts#isHolderKind
-export declare function isHolderKind(text: unknown): text is string;
-
-### dist/upload.d.ts#DEFAULT_UPLOAD_BACKOFF
+### ./upload#DEFAULT_UPLOAD_BACKOFF
 export declare const DEFAULT_UPLOAD_BACKOFF: Backoff;
 
-### dist/upload.d.ts#DEFAULT_UPLOAD_CHUNK_BYTES
+### ./upload#DEFAULT_UPLOAD_CHUNK_BYTES
 export declare const DEFAULT_UPLOAD_CHUNK_BYTES: number;
 
-### dist/upload.d.ts#MediaBytesOf
+### ./upload#MediaBytesOf
 export type MediaBytesOf = (id: string, range: ByteRange) => Uint8Array | Promise<Uint8Array>;
 
-### dist/upload.d.ts#MediaCall
+### ./upload#MediaCall
 export type MediaCall = (path: readonly string[], input: unknown) => Promise<unknown>;
 
-### dist/upload.d.ts#MediaUploadError
+### ./upload#MediaIdOptions
+export interface MediaIdOptions {
+    readonly size: number;
+    readonly chunkBytes?: number | undefined;
+    readonly signal?: {
+        readonly aborted: boolean;
+        readonly reason?: unknown;
+    } | undefined;
+    readonly onProgress?: ((hashed: number) => void) | undefined;
+}
+
+### ./upload#MediaNetwork
+export interface MediaNetwork {
+    online(): boolean;
+    onOnline(listener: () => void): () => void;
+}
+
+### ./upload#MediaUploadError
 export declare class MediaUploadError extends Error {
     readonly code: MediaUploadErrorCode;
     readonly id: string | undefined;
@@ -1384,7 +1378,7 @@ export declare class MediaUploadError extends Error {
     });
 }
 
-### dist/upload.d.ts#MediaUploadErrorCode
+### ./upload#MediaUploadErrorCode
 export type MediaUploadErrorCode =
 "BAD_HASH"
  | "TOO_MANY_TRIES"
@@ -1394,7 +1388,7 @@ export type MediaUploadErrorCode =
  | "NO_FILE"
  | "ABORTED";
 
-### dist/upload.d.ts#MediaUploadProgress
+### ./upload#MediaUploadProgress
 export interface MediaUploadProgress {
     readonly id: string;
     readonly size: number;
@@ -1404,7 +1398,7 @@ export interface MediaUploadProgress {
     readonly complete: number;
 }
 
-### dist/upload.d.ts#MediaUploadResult
+### ./upload#MediaUploadResult
 export interface MediaUploadResult {
     readonly name: string;
     readonly files: readonly string[];
@@ -1413,7 +1407,7 @@ export interface MediaUploadResult {
     readonly token: string;
 }
 
-### dist/upload.d.ts#MediaUploadSignal
+### ./upload#MediaUploadSignal
 export interface MediaUploadSignal {
     readonly aborted: boolean;
     readonly reason?: unknown;
@@ -1423,10 +1417,10 @@ export interface MediaUploadSignal {
     removeEventListener(type: "abort", listener: () => void): void;
 }
 
-### dist/upload.d.ts#OFFLINE_WAIT_MS
+### ./upload#OFFLINE_WAIT_MS
 export declare const OFFLINE_WAIT_MS = 30000;
 
-### dist/upload.d.ts#UploadMediaOptions
+### ./upload#UploadMediaOptions
 export interface UploadMediaOptions {
     readonly name: string;
     readonly document: MediaDocument;
@@ -1446,8 +1440,14 @@ export interface UploadMediaOptions {
     readonly network?: MediaNetwork | undefined;
 }
 
-### dist/upload.d.ts#isRetryableUploadError
+### ./upload#browserNetwork
+export declare function browserNetwork(): MediaNetwork | undefined;
+
+### ./upload#isRetryableUploadError
 export declare function isRetryableUploadError(error: unknown): boolean;
 
-### dist/upload.d.ts#uploadMedia
+### ./upload#mediaIdOf
+export declare function mediaIdOf(read: (range: ByteRange) => Uint8Array | Promise<Uint8Array>, options: MediaIdOptions): Promise<string>;
+
+### ./upload#uploadMedia
 export declare function uploadMedia(call: MediaCall, options: UploadMediaOptions): Promise<MediaUploadResult>;

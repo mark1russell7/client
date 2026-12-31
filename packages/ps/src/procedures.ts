@@ -15,7 +15,7 @@
  */
 
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { CliToolError, defineCliTool, requireProgram, type FindProgramOptions } from "@procedures/shell/cli";
+import { answerCode, commandFailure, defineCliTool, requireProgram, type FindProgramOptions } from "@procedures/shell/cli";
 import * as z from "zod";
 import { parsePsColumns, parsePsCommands, PS_COLUMNS, type PsColumns } from "./parse.js";
 import { PS } from "./programs.js";
@@ -97,12 +97,13 @@ export function createPsProcedures(options: PsProceduresOptions = {}): AnyProced
     answerExitCode: (exitCode, args) => exitCode === 1 && args.includes("-p"),
   });
 
-  /** This function starts one run. It gives an empty output for a list of ids with no process. */
+  /** This function starts one run. It gives an empty output for a list of ids with no process. A run that something stopped is a failure. */
   const run = async (args: string[], timeout: number, pids: readonly number[] | undefined, ctx: ProcedureContext): Promise<string> => {
     const result = await tool.call(args, { timeout, env: ENV }, ctx);
-    if (result.exitCode === 0) return result.stdout;
-    if (pids !== undefined && result.exitCode === 1 && result.stdout.trim() === "" && result.stderr.trim() === "") return "";
-    throw new CliToolError(`ps failed (exit ${result.exitCode}): ${result.stderr.trim()}`, result.exitCode, result.stderr);
+    const code = answerCode(result);
+    if (code === 0) return result.stdout;
+    if (pids !== undefined && code === 1 && result.stdout.trim() === "" && result.stderr.trim() === "") return "";
+    throw commandFailure("ps failed", result);
   };
 
   const list = createProcedure()

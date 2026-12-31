@@ -6,42 +6,42 @@
 
 ## . (dist/index.d.ts): names
 
-conventionsManifest: dist/manifest.d.ts#manifest
-conventionsModule: dist/module.d.ts#conventionsModule
-conventionsPermissionsManifest: dist/manifests/permissions.d.ts#manifest
-conventionsWorkspaceManifest: dist/manifests/workspace.d.ts#manifest
-registerConventionsProcedures: dist/module.d.ts#registerConventionsProcedures
+conventionsManifest: .:conventionsManifest#manifest
+conventionsModule: .#conventionsModule
+conventionsPermissionsManifest: .:conventionsPermissionsManifest#manifest
+conventionsWorkspaceManifest: .:conventionsWorkspaceManifest#manifest
+registerConventionsProcedures: .#registerConventionsProcedures
 
 ## ./module (dist/module.d.ts): names
 
-conventionsManifest: dist/manifest.d.ts#manifest
-conventionsModule: dist/module.d.ts#conventionsModule
-conventionsPermissionsManifest: dist/manifests/permissions.d.ts#manifest
-conventionsWorkspaceManifest: dist/manifests/workspace.d.ts#manifest
-default: dist/module.d.ts#conventionsModule
-registerConventionsProcedures: dist/module.d.ts#registerConventionsProcedures
+conventionsManifest: .:conventionsManifest#manifest
+conventionsModule: .#conventionsModule
+conventionsPermissionsManifest: .:conventionsPermissionsManifest#manifest
+conventionsWorkspaceManifest: .:conventionsWorkspaceManifest#manifest
+default: .#conventionsModule
+registerConventionsProcedures: .#registerConventionsProcedures
 
 ## ./register (dist/register.d.ts): names
 
-conventionsManifest: dist/manifest.d.ts#manifest
-conventionsModule: dist/module.d.ts#conventionsModule
-conventionsPermissionsManifest: dist/manifests/permissions.d.ts#manifest
-conventionsWorkspaceManifest: dist/manifests/workspace.d.ts#manifest
-registerConventionsProcedures: dist/module.d.ts#registerConventionsProcedures
+conventionsManifest: .:conventionsManifest#manifest
+conventionsModule: .#conventionsModule
+conventionsPermissionsManifest: .:conventionsPermissionsManifest#manifest
+conventionsWorkspaceManifest: .:conventionsWorkspaceManifest#manifest
+registerConventionsProcedures: .#registerConventionsProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/permissions.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/workspace.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#conventionsModule
+### .#conventionsModule
 export declare const conventionsModule: ProcedureModule;
 
-### dist/module.d.ts#registerConventionsProcedures
+### .#registerConventionsProcedures
 export declare function registerConventionsProcedures(registry?: ProcedureRegistry): void;
+
+### .:conventionsManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:conventionsPermissionsManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:conventionsWorkspaceManifest#manifest
+export declare const manifest: ExportsManifest;

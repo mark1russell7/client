@@ -60,11 +60,13 @@ The wrapper packages start their programs with the helpers of `@procedures/shell
 | `streamCommand(command, options)` | It gives each output line while the program runs, then an `exit` item. Its `input` is text, bytes or a stream for stdin. |
 | `createLineSplitter(options)` | It splits chunks of output into lines, as `streamCommand` does, for a caller with its own pipes. It has no I/O. |
 | `processes` | It records a long-running program: `start`, `list`, `waitFor`, `output`, `subscribe`, `follow`, `stop`. |
-| `killTree(child)` | It kills a child process and all the processes that it started. |
+| `endCommand(child, options)` | It ends a command: SIGTERM, then SIGKILL after a grace, then the close of the output pipes. |
+| `answerCode(result)`, `stopWords(result)`, `endWords(result)` | They read how a command ended. Refer to "The end of a command". |
+| `killTree(child)` | It sends one signal to a child process and to all the processes that it started. |
 | `spawnProgram(command, args, options)` | It starts a program that the caller keeps, for example a detached process with files as its standard input and output. It takes the options of `spawn` of Node, without `shell`, and it gives the child. |
 | `spawnProgramSync(command, args, options)` | It starts a program and waits for its end, as `spawnSync` of Node does. |
 | `execProgramSync(command, args, options)` | It starts a program, waits for its end and gives its standard output, as `execFileSync` of Node does. It throws when the program fails, with the fields `status`, `signal`, `stdout` and `stderr`. |
-| `execProgram(command, args, options)` | It starts a program and gives a promise of its standard output and standard error, as the promise form of `execFile` of Node does. The promise fails when the program fails, passes its `timeout` or writes more than `maxBuffer`. |
+| `execProgram(command, args, options)` | It starts a program and gives a promise of its standard output and standard error, as the promise form of `execFile` of Node does. The promise fails when the program fails, when an abort or its `timeout` stops it, or when it writes more than `maxBuffer`. |
 | `withinLimit(run, command, maxBuffer)` | It gives the result of `spawnProgramSync` back. It throws an `OutputLimitError` when the output passed its limit. |
 | `readWithin(command, maxBuffer, read)` | It does the same for a call of `execProgramSync` or `execProgram`, which throws its fault. |
 
@@ -73,7 +75,8 @@ Past `maxBuffer`, Node cuts the output and gives an empty standard error. A call
 The rules of the helpers:
 
 - A helper passes the arguments as a list. No shell reads them.
-- The `timeout` and the `signal` kill the whole process tree. Windows uses `taskkill /T /F`. The other systems use a process group.
+- The `timeout` and the `signal` end the whole process tree. "The end of a command" gives the steps.
+- A `timeout` of 0 or `Infinity` is no limit. A negative number and `NaN` start nothing, and the result has an `error`.
 - Each output stream has a limit (`maxOutputBytes`, 64 MiB by default). The helper keeps the first bytes, or the last bytes with `keep: "tail"`.
 - `maxStdoutBytes` gives stdout its own limit. So a large output goes to a file through `stdoutTo`, and stderr keeps a small limit.
 - With `onLimit: "stop"`, the helper stops the process tree at once when an output stream passes its limit. The result has `stoppedAtLimit`.
@@ -83,7 +86,9 @@ The rules of the helpers:
 - `runCommand` and `streamCommand` pipe an `input` stream to stdin. The end of the stream ends stdin. The helper does not destroy the stream.
 - A line ends at `\n` or `\r\n`. A line longer than `maxLineLength` comes out in parts.
 - When the reader of `streamCommand` is slow, the helper stops reading the pipes, so the program waits.
-- When the host ends, the helpers kill each child that still runs. `spawnProgram` and `spawnProgramSync` do not record the child, so the caller decides when it stops.
+- When the host exits, the helpers kill each child that still runs.
+- At SIGINT, SIGTERM or SIGHUP, each child first gets that signal and 5 seconds. Then it gets SIGKILL, and the host ends. The result of such a command has the `signal` and `success: false`. A second signal ends the wait. A host with its own handler of the signal decides itself.
+- `spawnProgram` and `spawnProgramSync` do not record the child, so the caller decides when it stops.
 - On Windows, a program name with no folder starts only from a folder of `PATH`, not from the working folder. So a `git.exe` in a cloned repository does not start when a tool runs `git` in its folder. When no folder of `PATH` has the program, the start fails with ENOENT.
 - Only this package starts programs in the repository of the procedures. The import rule `program-start-outside-shell` fails each other package that imports `node:child_process`. An import of the types is permitted.
 
@@ -100,16 +105,15 @@ const result = await runCommand("git", { args: ["status", "--porcelain"], cwd, s
 ```typescript
 import { estimateStarts } from "@procedures/shell/estimate";
 
-estimateStarts("git log | head -3"); // { starts: 4, programs: 2, forks: 0 }
+estimateStarts("git log | head -3"); // { starts: 4, programs: 2, forks: 0, exact: true }
 ```
 
-The same entry has the parts of a guard that reads the calls of one program. `maskHeredocs` and `maskQuotes` hide the text that is no command. The mask keeps the length of the command, so an index of the masked text is an index of the command. `commandWords(raw, masked, start)` gives the words of the call from the end of its program name.
+The same entry has the parts of a guard that reads the calls of one program. `readCommandText(text)` gives two texts. `raw` hides the bodies of the here-documents. `masked` also hides quotes and comments. The two texts have the length of the command, so an index of one is an index of the other. The substitutions that bash runs stay, also in double quotes and in the body of a here-document. `commandWords(raw, masked, start)` gives the words of the call from the end of its program name. A redirection is a word of its own, also with no space before it.
 
 ```typescript
-import { commandWords, maskHeredocs, maskQuotes } from "@procedures/shell/estimate";
+import { commandWords, readCommandText } from "@procedures/shell/estimate";
 
-const raw = maskHeredocs("echo 'git' && git commit -m 'a | b'");
-const masked = maskQuotes(raw);
+const { raw, masked } = readCommandText("echo 'git' && git commit -m 'a | b'");
 const call = /\bgit\b/.exec(masked)!;
 commandWords(raw, masked, call.index + call[0].length); // ["commit", "-m", "a | b"]
 ```
@@ -120,6 +124,47 @@ commandWords(raw, masked, call.index + call[0].length); // ["commit", "-m", "a |
 import { programCalls } from "@procedures/shell/estimate";
 
 programCalls("git push $(echo origin) --force; git log", "git"); // [["push", "$(echo origin)", "--force"], ["log"]]
+```
+
+A name that bash makes at run time, for example `$TOOL a`, reads as a call of each program that it can be. An expansion with no quotes can make many words, so `$DIR/run.sh` reads as a call of each program. Write `"$DIR"/run.sh` for one program. A program that another program or a builtin starts is no call, for example `env git`, `exec git` or `sh -c git`.
+
+The readers know quotes, comments, arithmetic, substitutions, here-strings and here-documents. For another form, for example a quote with no end, they hide no text after it. Thus a guard sees too many calls, not too few. The field `exact` of `readCommandText`, `readProgramCalls` and `estimateStarts` is then `false`. `readProgramCalls(text, program)` gives `{ calls, exact }`.
+
+#### The end of a command
+
+`runCommand`, `streamCommand` and `execProgram` have one shared end. A time limit, an abort and an output limit use it, so each call settles:
+
+1. The process group of the program gets SIGTERM.
+2. After `killGraceMs` (5 seconds by default), each process of the group that is alive gets SIGKILL.
+3. When the program ended, its output pipes get 250 ms. Then the helper closes them. Thus a child in another group that keeps the pipes does not hold the call.
+4. When the program is alive 5 seconds after SIGKILL, the call ends with the error code `ERR_NO_END`. An example is a program of another user.
+
+Windows has no process groups and no SIGTERM. There, `taskkill /T /F` ends the process tree at once, and a program cannot ignore it. After the end of the program, the helper does not know its children, so only step 3 applies to them.
+
+`execProgram` starts its program in a process group of its own. With `detached: false`, the program stays in the group of the host, for example to read from the terminal. A stop then reaches only the program, not its children. `execProgramSync` and `spawnProgramSync` block the host, so they have the `timeout` of Node: one signal to the program, and no grace.
+
+The result tells how the command ended (`CommandOutcome`). A program that ended by itself, with all its output, has none of these fields:
+
+| Field | What it tells |
+|---|---|
+| `timedOut`, `timeLimitMs` | The time limit stopped the command. |
+| `aborted` | An abort stopped the command, or it came before the start. |
+| `signal` | The signal that ended the program. `SIGKILL` after a time limit tells that the program ignored SIGTERM. |
+| `truncated` | An output stream was longer than its limit: `{ stdout, stderr }`. |
+| `stoppedAtLimit` | An output stream passed its limit, and the helper stopped the command. |
+| `error`, `errorCode` | The error that kept the program from starting or from ending. |
+
+`success` is true only for a program that ended by itself with the exit code 0. A server that ends cleanly after SIGTERM exits with 0, but its result has `timedOut` and `success: false`.
+
+A stopped program and a program that did not start have the exit code 1 when they give no code. Thus do not read `exitCode` alone as an answer. `answerCode(result)` gives the exit code only for a program that ended by itself:
+
+```typescript
+import { answerCode, endWords, runCommand } from "@procedures/shell/command";
+
+const result = await runCommand("grep", { args: ["-q", word, file], timeout: 10_000 });
+const code = answerCode(result);
+if (code !== 0 && code !== 1) throw new Error(`grep failed (${endWords(result)})`); // "the time limit of 10000 ms stopped it"
+const found = code === 0;
 ```
 
 #### The processes that a job left
@@ -149,21 +194,23 @@ job.once("close", async () => {
 
 #### The span of a command
 
-With an SDK of OpenTelemetry, `runCommand` and `streamCommand` make one span for each program.
+With an SDK of OpenTelemetry, `runCommand`, `streamCommand` and `execProgram` make one span for each program.
 
 - The name of the span is the program and its subcommand, for example `git status`. Its parent is the active span, for example the span of a procedure call.
 - The subcommand comes from a closed list of each known program. For another word or another program, the name is the program alone.
 - The span has `process.executable.name`, `procedure.cli.operation` (the subcommand), `process.pid` and `process.exit.code`.
 - A failure adds `error.type` and the status `ERROR`. The message of the status is the first line of the error output, with the known secrets removed.
 - The known secrets are the values with the name or the form of a secret in the arguments, the environment and a text of the standard input. The option `secrets` adds more.
-- The value of `error.type` is the exit code, the code of a start error, `timeout`, `aborted` or the signal.
+- The value of `error.type` is the exit code, the code of a start error, `timeout`, `aborted`, `output_limit`, `output_error` or the signal.
+- A stop is an error of the span also when the program then exited with 0.
+- `shell.command.signal` is the signal that ended the program.
 - With the option `answerExitCodes`, the caller names the exit codes that are an answer, for example 1 of `git diff --quiet`. Then the span has no error. `shell.run`, `shell.exec` and `shell.stream` have the same field.
 - The option `isAnswer` of `runCommand` tells the same from the output, for example for a "no" of git.
 - The span never holds the list of the arguments, the environment, the working folder or the standard output. An argument can hold a secret.
 - The child gets `TRACEPARENT` and `TRACESTATE` of the span. Thus a program that reads them continues the trace.
 - A variable of the option `env` wins over them.
 - With no SDK, the helpers make no span. The child gets the context of the active span, when it has one.
-- `spawnProgram`, `spawnProgramSync`, `execProgram` and `execProgramSync` make no span.
+- `spawnProgram`, `spawnProgramSync` and `execProgramSync` make no span.
 
 #### The output of a recorded process
 
@@ -339,7 +386,7 @@ interface ShellRunInput {
   args?: string[];              // Arguments (default: [])
   cwd?: string;                 // Working directory
   env?: Record<string, string>; // Environment variables
-  timeout?: number;             // Timeout in ms
+  timeout?: number;             // Timeout in ms (0 is no limit)
   encoding?: string;            // Output encoding (default: "utf8")
   stdin?: string;               // Input to pipe to stdin
   answerExitCodes?: number[];   // Exit codes that are an answer: the telemetry has no error
@@ -349,8 +396,17 @@ interface ShellRunOutput {
   exitCode: number;
   stdout: string;
   stderr: string;
-  success: boolean;  // true if exitCode === 0
+  success: boolean;  // true if the program ended by itself with the exit code 0
   duration: number;  // ms
+  // How the command ended. Each field is absent for a program that ended by itself.
+  signal?: string;
+  timedOut?: boolean;
+  timeLimitMs?: number;
+  aborted?: boolean;
+  truncated?: { stdout: boolean; stderr: boolean };
+  stoppedAtLimit?: boolean;
+  error?: string;
+  errorCode?: string;
 }
 ```
 
@@ -375,7 +431,7 @@ interface ShellExecInput {
   command: string;              // Full command string
   cwd?: string;                 // Working directory
   env?: Record<string, string>; // Environment variables
-  timeout?: number;             // Timeout in ms
+  timeout?: number;             // Timeout in ms (0 is no limit)
   shell?: boolean | string;     // Shell to use (default: true)
   maxBuffer?: number;           // Max stdout/stderr buffer
   stdin?: string;               // Input to pipe to stdin
@@ -388,7 +444,7 @@ interface ShellExecOutput {
   stderr: string;
   success: boolean;
   duration: number;
-  signal?: string;  // Signal that terminated process
+  // How the command ended: the same fields as shell.run
 }
 ```
 
@@ -470,7 +526,7 @@ Estimate the process starts of a bash command from its text. No program starts.
 
 ```typescript
 await client.exec(["shell", "estimate"], { command: "git log | head -3" });
-// { starts: 4, programs: 2, forks: 0 }
+// { starts: 4, programs: 2, forks: 0, exact: true }
 ```
 
 A builtin alone starts no process. A loop counts its body one time, and the children of a program do not count. The function `estimateStarts` of `@procedures/shell/estimate` gives the same result without a client.
@@ -483,10 +539,10 @@ Read the words of each call of one program in the text of a bash command. No pro
 
 ```typescript
 await client.exec(["shell", "words"], { command: "git log -3 | head", program: "git" });
-// { calls: [["log", "-3"]] }
+// { calls: [["log", "-3"]], exact: true }
 ```
 
-A name that is an argument or is in quotes is no call. The function `programCalls` of `@procedures/shell/estimate` gives the same calls without a client.
+A name that is an argument, or that is in the text of a quote, is no call. The field `exact` is `false` when some of the calls are not sure. The function `readProgramCalls` of `@procedures/shell/estimate` gives the same result without a client.
 
 ---
 
@@ -551,10 +607,13 @@ const docker = defineCliTool({ name: "docker" });
 
 // In a handler: a value that starts with "-" is refused, and no shell runs
 const result = await docker.run(["ps", "--filter", docker.arg("filter", input.filter)], { cwd: input.cwd }, ctx);
-// result: { exitCode, stdout, stderr, success, duration }, the shape of cliToolOutputSchema("docker")
+// result: { exitCode, stdout, stderr, success, duration } and the fields of "The end of a command",
+// the shape of cliToolOutputSchema("docker")
 ```
 
 - `run` and `runJson` give a failed result and do not throw. `output` and `json` throw the error of the tool.
+- `output` and `json` also throw for a command that something stopped, when it exited with 0 or gave a part of its JSON. They throw for an output that `shell.run` cut at its limit too. Their `CliToolError` has the cause in `end`, for example `end.timedOut`.
+- `answerCode(result)` gives the exit code only for a program that ended by itself. `commandFailure(what, result)` makes a `CliToolError` with the cause in its words.
 - `resolve` finds the program at each command. `nodeScript()`, `execPathProgram()` and `findInPath()` help to find a script of a `.cmd` file.
 - `buildArgv()`, `parseJsonDocument()` and `parseJsonOutput()` build an argv and read JSON output.
 
@@ -574,8 +633,8 @@ const pnpm = defineCliTool({
 - The span has the kind `CLIENT`. Its name is the tool and the operation, for example `pnpm install`, or the tool alone.
 - The span has `process.executable.name` (the tool), `process.command` (the file name of the program), `process.exit.code` and `procedure.cli.operation`.
 - The nested `shell.run` call runs in the span. Thus the span of the program, from `runCommand`, is its child.
-- A failure adds `error.type` and the status `ERROR`. The value is the exit code, or the code or class of the error.
-- An exit code that `answerExitCode` accepts is not a failure. The nested `shell.run` call gets these codes, from 1 to 255, in `answerExitCodes`.
+- A failure adds `error.type` and the status `ERROR`. The value is the exit code, the cause of a stop (`timeout`, `aborted`, the signal), or the code or class of the error.
+- An exit code that `answerExitCode` accepts is not a failure. The tool does not ask it for a stopped command. The nested `shell.run` call gets these codes, from 1 to 255, in `answerExitCodes`.
 - A command under the lease of a job (`jobLeaseInterceptor` of `@procedures/client`) also has `procedure.cli.leased`.
 - The histogram `procedure.cli.duration` (`CLI_TOOL_DURATION`) gives the duration in seconds. Its points have the tool, the operation, `error.type` and the attributes of the option `attributes`.
 - The count of the points gives the rate. The points with `error.type` give the errors.

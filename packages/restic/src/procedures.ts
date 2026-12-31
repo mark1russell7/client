@@ -11,6 +11,7 @@
  */
 
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
+import { commandOutcomeFields, outcomeOf, stopWords, type CommandOutcome } from "@procedures/shell/cli";
 import { runCommand, type CommandOptions, type CommandResult } from "@procedures/shell/command";
 import * as z from "zod";
 import { buildArgv, parseJsonOutput, type ArgValue } from "./argv.js";
@@ -102,16 +103,15 @@ const RunInputSchema = z.object({
 });
 type RunInput = z.infer<typeof RunInputSchema>;
 
-/** The result of a restic command. */
-export interface ResticResult {
+/** The result of a restic command: its output, and how it ended (`CommandOutcome`). */
+export interface ResticResult extends CommandOutcome {
   exitCode: number;
+  /** True when restic ended by itself with the exit code 0. A stopped restic has `timedOut`, `aborted` or `signal`. */
   success: boolean;
   stdout: string;
   stderr: string;
   /** The JSON output, when `json` is true and restic gave JSON */
   json?: unknown;
-  /** Present when an output stream was longer than `maxOutputBytes`: which one lost bytes. */
-  truncated?: { stdout: boolean; stderr: boolean } | undefined;
 }
 type RunOutput = ResticResult;
 const RunOutputSchema = z.object({
@@ -120,7 +120,7 @@ const RunOutputSchema = z.object({
   stdout: z.string(),
   stderr: z.string(),
   json: z.unknown().optional(),
-  truncated: z.object({ stdout: z.boolean(), stderr: z.boolean() }).optional(),
+  ...commandOutcomeFields,
 });
 
 /** A restic command: the subcommand path, its arguments and the repository. */
@@ -224,15 +224,16 @@ export async function runRestic(command: ResticCommand, options: ResticRunOption
     env: options.env === undefined ? undefined : { ...options.env },
     ...(options.maxOutputBytes !== undefined ? { maxOutputBytes: options.maxOutputBytes } : {}),
   });
-  if (result.error) throw new Error(`restic did not start: ${result.error}`);
+  // A stopped restic can have an error too: the process did not end after SIGKILL
+  if (result.error && !result.timedOut && !result.aborted) throw new Error(`restic did not start: ${result.error}`);
   const parsed = json ? parseJsonOutput(result.stdout) : undefined;
   return {
     exitCode: result.exitCode,
-    success: result.exitCode === 0,
+    success: result.exitCode === 0 && stopWords(result) === undefined,
     stdout: result.stdout,
     stderr: result.stderr,
     ...(parsed !== undefined ? { json: parsed } : {}),
-    ...(result.truncated !== undefined ? { truncated: result.truncated } : {}),
+    ...outcomeOf(result),
   };
 }
 

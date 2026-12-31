@@ -6,277 +6,255 @@
 
 ## . (dist/index.d.ts): names
 
-ANSWER_MODEL: dist/local/models.d.ts#ANSWER_MODEL
-ANTHROPIC_VERSION: dist/anthropic.d.ts#ANTHROPIC_VERSION
-AUTO_FETCH_MAX_BYTES: dist/local/fetch-step.d.ts#AUTO_FETCH_MAX_BYTES
-type ConnectionFacts: dist/local/fetch-step.d.ts#ConnectionFacts
-DEFAULT_API_KEY_ENV: dist/anthropic.d.ts#DEFAULT_API_KEY_ENV
-DEFAULT_BACKOFF: dist/retry.d.ts#DEFAULT_BACKOFF
-DEFAULT_BASE_URL: dist/anthropic.d.ts#DEFAULT_BASE_URL
-DEFAULT_EMBEDDINGS_BASE_URL: dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_BASE_URL
-DEFAULT_EMBEDDINGS_KEY_ENV: dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_KEY_ENV
-DEFAULT_EMBEDDINGS_MODEL: dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_MODEL
-DEFAULT_EMBED_PREFIXES: dist/embed-prefixes.d.ts#DEFAULT_EMBED_PREFIXES
-DEFAULT_LLM_SETTINGS: dist/anthropic.d.ts#DEFAULT_LLM_SETTINGS
-DEFAULT_MAX_ROUNDS: dist/tools.d.ts#DEFAULT_MAX_ROUNDS
-DEFAULT_MAX_TOKENS: dist/anthropic.d.ts#DEFAULT_MAX_TOKENS
-DEFAULT_MODEL: dist/anthropic.d.ts#DEFAULT_MODEL
-DEFAULT_REQUEST_RETRIES: dist/retry.d.ts#DEFAULT_REQUEST_RETRIES
-DEFAULT_TIMEOUT_MS: dist/anthropic.d.ts#DEFAULT_TIMEOUT_MS
-EMBED_POLICY: dist/embed-pace.d.ts#EMBED_POLICY
-type EmbeddingOptions: dist/embeddings.d.ts#EmbeddingOptions
-type EnvSource: dist/anthropic.d.ts#EnvSource
-FALLBACK_BETA: dist/anthropic.d.ts#FALLBACK_BETA
-type FetchFunction: dist/anthropic.d.ts#FetchFunction
-type FetchRule: dist/local/models.d.ts#FetchRule
-type FetchState: dist/local/fetch-step.d.ts#FetchState
-type FetchStep: dist/local/fetch-step.d.ts#FetchStep
-type FetchStepKind: dist/local/fetch-step.d.ts#FetchStepKind
-type KeptFile: dist/local/models.d.ts#KeptFile
-LOCAL_MODELS: dist/local/models.d.ts#LOCAL_MODELS
-type LlamaBenchTest: dist/llama-bench.d.ts#LlamaBenchTest
-LlmCompleteInput: dist/types.d.ts#LlmCompleteInput
-LlmCompleteOutput: dist/types.d.ts#LlmCompleteOutput
-type LlmCredential: dist/anthropic.d.ts#LlmCredential
-LlmEffort: dist/types.d.ts#LlmEffort
-type LlmEmbedInput: dist/embeddings.d.ts#LlmEmbedInput
-type LlmEmbedOutput: dist/embeddings.d.ts#LlmEmbedOutput
-type LlmEmbedPrefixRule: dist/embed-prefixes.d.ts#LlmEmbedPrefixRule
-type LlmEmbedRole: dist/embed-prefixes.d.ts#LlmEmbedRole
-LlmError: dist/errors.d.ts#LlmError
-type LlmErrorCode: dist/errors.d.ts#LlmErrorCode
-type LlmErrorOptions: dist/errors.d.ts#LlmErrorOptions
-LlmModuleOptions: dist/module.d.ts#LlmModuleOptions
-LlmRequestInput: dist/types.d.ts#LlmRequestInput
-type LlmSettings: dist/anthropic.d.ts#LlmSettings
-LlmStreamInput: dist/types.d.ts#LlmStreamInput
-LlmStreamOutput: dist/types.d.ts#LlmStreamOutput
-LlmStreamStart: dist/types.d.ts#LlmStreamStart
-LlmStreamStop: dist/types.d.ts#LlmStreamStop
-LlmStreamText: dist/types.d.ts#LlmStreamText
-LlmStreamToolCall: dist/types.d.ts#LlmStreamToolCall
-LlmStreamToolResult: dist/types.d.ts#LlmStreamToolResult
-LlmStreamToolUse: dist/types.d.ts#LlmStreamToolUse
-LlmStructuredInput: dist/types.d.ts#LlmStructuredInput
-LlmStructuredOutput: dist/types.d.ts#LlmStructuredOutput
-LlmTool: dist/types.d.ts#LlmTool
-LlmToolCall: dist/types.d.ts#LlmToolCall
-LlmToolChoice: dist/types.d.ts#LlmToolChoice
-LlmToolInput: dist/types.d.ts#LlmToolInput
-LlmToolUse: dist/types.d.ts#LlmToolUse
-LlmUsage: dist/types.d.ts#LlmUsage
-type LocalModel: dist/local/models.d.ts#LocalModel
-LocalModelError: dist/local/errors.d.ts#LocalModelError
-type LocalModelErrorCode: dist/local/errors.d.ts#LocalModelErrorCode
-type LocalModelRole: dist/local/models.d.ts#LocalModelRole
-MAX_REQUEST_RETRIES: dist/retry.d.ts#MAX_REQUEST_RETRIES
-MAX_RETRIES: dist/procedures/llm/structured.d.ts#MAX_RETRIES
-MAX_RETRY_AFTER_MS: dist/retry.d.ts#MAX_RETRY_AFTER_MS
-MAX_TOOL_RESULT_CHARS: dist/tools.d.ts#MAX_TOOL_RESULT_CHARS
-METERED_TYPES: dist/local/fetch-step.d.ts#METERED_TYPES
-SEARCH_MODEL: dist/local/models.d.ts#SEARCH_MODEL
-type ToolContext: dist/tools.d.ts#ToolContext
-UNSUPPORTED_KEYWORDS: dist/schema.d.ts#UNSUPPORTED_KEYWORDS
-constrainedSchema: dist/schema.d.ts#constrainedSchema
-createEmbedPace: dist/embed-pace.d.ts#createEmbedPace
-createLlmModule: dist/module.d.ts#createLlmModule
-embedPrefix: dist/embed-prefixes.d.ts#embedPrefix
-fetchStep: dist/local/fetch-step.d.ts#fetchStep
-llmComplete: dist/procedures/llm/complete.d.ts#llmComplete
-llmModule: dist/module.d.ts#llmModule
-llmStream: dist/procedures/llm/stream.d.ts#llmStream
-llmStructured: dist/procedures/llm/structured.d.ts#llmStructured
-localModel: dist/local/models.d.ts#localModel
-megabytes: dist/local/fetch-step.d.ts#megabytes
-metered: dist/local/fetch-step.d.ts#metered
-needsTap: dist/local/fetch-step.d.ts#needsTap
-offline: dist/local/fetch-step.d.ts#offline
-parseAnswer: dist/schema.d.ts#parseAnswer
-parseLlamaBench: dist/llama-bench.d.ts#parseLlamaBench
-registerLlmProcedures: dist/module.d.ts#registerLlmProcedures
-retryAfterMs: dist/retry.d.ts#retryAfterMs
-toolNameOf: dist/tools.d.ts#toolNameOf
+ANSWER_MODEL: .#ANSWER_MODEL
+ANTHROPIC_VERSION: .#ANTHROPIC_VERSION
+AUTO_FETCH_MAX_BYTES: .#AUTO_FETCH_MAX_BYTES
+type ConnectionFacts: .#ConnectionFacts
+DEFAULT_API_KEY_ENV: .#DEFAULT_API_KEY_ENV
+DEFAULT_BACKOFF: .#DEFAULT_BACKOFF
+DEFAULT_BASE_URL: .#DEFAULT_BASE_URL
+DEFAULT_EMBEDDINGS_BASE_URL: .#DEFAULT_EMBEDDINGS_BASE_URL
+DEFAULT_EMBEDDINGS_KEY_ENV: .#DEFAULT_EMBEDDINGS_KEY_ENV
+DEFAULT_EMBEDDINGS_MODEL: .#DEFAULT_EMBEDDINGS_MODEL
+DEFAULT_EMBED_PREFIXES: .#DEFAULT_EMBED_PREFIXES
+DEFAULT_LLM_SETTINGS: .#DEFAULT_LLM_SETTINGS
+DEFAULT_MAX_ROUNDS: .#DEFAULT_MAX_ROUNDS
+DEFAULT_MAX_TOKENS: .#DEFAULT_MAX_TOKENS
+DEFAULT_MODEL: .#DEFAULT_MODEL
+DEFAULT_REQUEST_RETRIES: .#DEFAULT_REQUEST_RETRIES
+DEFAULT_TIMEOUT_MS: .#DEFAULT_TIMEOUT_MS
+EMBED_POLICY: .#EMBED_POLICY
+type EmbeddingOptions: .#EmbeddingOptions
+type EnvSource: .#EnvSource
+FALLBACK_BETA: .#FALLBACK_BETA
+type FetchFunction: .#FetchFunction
+type FetchRule: .#FetchRule
+type FetchState: .#FetchState
+type FetchStep: .#FetchStep
+type FetchStepKind: .#FetchStepKind
+type KeptFile: .#KeptFile
+LOCAL_MODELS: .#LOCAL_MODELS
+type LlamaBenchTest: .#LlamaBenchTest
+LlmCompleteInput: .#LlmCompleteInput
+LlmCompleteOutput: .#LlmCompleteOutput
+type LlmCredential: .#LlmCredential
+LlmEffort: .#LlmEffort
+type LlmEmbedInput: .#LlmEmbedInput
+type LlmEmbedOutput: .#LlmEmbedOutput
+type LlmEmbedPrefixRule: .#LlmEmbedPrefixRule
+type LlmEmbedRole: .#LlmEmbedRole
+LlmError: .#LlmError
+type LlmErrorCode: .#LlmErrorCode
+type LlmErrorOptions: .#LlmErrorOptions
+LlmModuleOptions: .#LlmModuleOptions
+LlmRequestInput: .#LlmRequestInput
+type LlmSettings: .#LlmSettings
+LlmStreamInput: .#LlmStreamInput
+LlmStreamOutput: .#LlmStreamOutput
+LlmStreamStart: .#LlmStreamStart
+LlmStreamStop: .#LlmStreamStop
+LlmStreamText: .#LlmStreamText
+LlmStreamToolCall: .#LlmStreamToolCall
+LlmStreamToolResult: .#LlmStreamToolResult
+LlmStreamToolUse: .#LlmStreamToolUse
+LlmStructuredInput: .#LlmStructuredInput
+LlmStructuredOutput: .#LlmStructuredOutput
+LlmTool: .#LlmTool
+LlmToolCall: .#LlmToolCall
+LlmToolChoice: .#LlmToolChoice
+LlmToolInput: .#LlmToolInput
+LlmToolUse: .#LlmToolUse
+LlmUsage: .#LlmUsage
+type LocalModel: .#LocalModel
+LocalModelError: .#LocalModelError
+type LocalModelErrorCode: .#LocalModelErrorCode
+type LocalModelRole: .#LocalModelRole
+MAX_REQUEST_RETRIES: .#MAX_REQUEST_RETRIES
+MAX_RETRIES: .#MAX_RETRIES
+MAX_RETRY_AFTER_MS: .#MAX_RETRY_AFTER_MS
+MAX_TOOL_RESULT_CHARS: .#MAX_TOOL_RESULT_CHARS
+METERED_TYPES: .#METERED_TYPES
+SEARCH_MODEL: .#SEARCH_MODEL
+type ToolContext: .#ToolContext
+UNSUPPORTED_KEYWORDS: .#UNSUPPORTED_KEYWORDS
+constrainedSchema: .#constrainedSchema
+createEmbedPace: .#createEmbedPace
+createLlmModule: .#createLlmModule
+embedPrefix: .#embedPrefix
+fetchStep: .#fetchStep
+llmComplete: .#llmComplete
+llmModule: .#llmModule
+llmStream: .#llmStream
+llmStructured: .#llmStructured
+localModel: .#localModel
+megabytes: .#megabytes
+metered: .#metered
+needsTap: .#needsTap
+offline: .#offline
+parseAnswer: .#parseAnswer
+parseLlamaBench: .#parseLlamaBench
+registerLlmProcedures: .#registerLlmProcedures
+retryAfterMs: .#retryAfterMs
+toolNameOf: .#toolNameOf
 
 ## ./module (dist/module.d.ts): names
 
-LlmModuleOptions: dist/module.d.ts#LlmModuleOptions
-createLlmModule: dist/module.d.ts#createLlmModule
-default: dist/module.d.ts#llmModule
-llmModule: dist/module.d.ts#llmModule
-registerLlmProcedures: dist/module.d.ts#registerLlmProcedures
+LlmModuleOptions: .#LlmModuleOptions
+createLlmModule: .#createLlmModule
+default: .#llmModule
+llmModule: .#llmModule
+registerLlmProcedures: .#registerLlmProcedures
 
 ## ./register (dist/register.d.ts): names
 
-LlmModuleOptions: dist/module.d.ts#LlmModuleOptions
-createLlmModule: dist/module.d.ts#createLlmModule
-llmModule: dist/module.d.ts#llmModule
-registerLlmProcedures: dist/module.d.ts#registerLlmProcedures
+LlmModuleOptions: .#LlmModuleOptions
+createLlmModule: .#createLlmModule
+llmModule: .#llmModule
+registerLlmProcedures: .#registerLlmProcedures
 
 ## ./federation (dist/federation.d.ts): names
 
-DEFAULT_EXCHANGE_TIMEOUT_MS: dist/federation.d.ts#DEFAULT_EXCHANGE_TIMEOUT_MS
-FederationOptions: dist/federation.d.ts#FederationOptions
-FederationRule: dist/federation.d.ts#FederationRule
-GoogleIdentityOptions: dist/federation.d.ts#GoogleIdentityOptions
-IdentityToken: dist/federation.d.ts#IdentityToken
-federatedCredential: dist/federation.d.ts#federatedCredential
-federationRuleFromEnv: dist/federation.d.ts#federationRuleFromEnv
-googleIdentityToken: dist/federation.d.ts#googleIdentityToken
+DEFAULT_EXCHANGE_TIMEOUT_MS: ./federation#DEFAULT_EXCHANGE_TIMEOUT_MS
+FederationOptions: ./federation#FederationOptions
+FederationRule: ./federation#FederationRule
+GoogleIdentityOptions: ./federation#GoogleIdentityOptions
+IdentityToken: ./federation#IdentityToken
+federatedCredential: ./federation#federatedCredential
+federationRuleFromEnv: ./federation#federationRuleFromEnv
+googleIdentityToken: ./federation#googleIdentityToken
 
 ## ./browser (dist/browser.d.ts): names
 
-ANSWER_MODEL: dist/local/models.d.ts#ANSWER_MODEL
-ANSWER_TOKENS: dist/local/wllama.d.ts#ANSWER_TOKENS
-AUTO_FETCH_MAX_BYTES: dist/local/fetch-step.d.ts#AUTO_FETCH_MAX_BYTES
-type Chat: dist/local/wllama.d.ts#Chat
-type ChatMessage: dist/local/wllama.d.ts#ChatMessage
-type ChatOptions: dist/local/wllama.d.ts#ChatOptions
-type ConnectionFacts: dist/local/fetch-step.d.ts#ConnectionFacts
-type ConnectionLike: dist/local/store.d.ts#ConnectionLike
-type DirectoryLike: dist/local/store.d.ts#DirectoryLike
-type Embed: dist/local/wllama.d.ts#Embed
-type FetchRule: dist/local/models.d.ts#FetchRule
-type FetchState: dist/local/fetch-step.d.ts#FetchState
-type FetchStep: dist/local/fetch-step.d.ts#FetchStep
-type FetchStepKind: dist/local/fetch-step.d.ts#FetchStepKind
-type FileCheck: dist/local/keep.d.ts#FileCheck
-type FileFetch: dist/local/keep.d.ts#FileFetch
-type FileHandleLike: dist/local/store.d.ts#FileHandleLike
-type FileStore: dist/local/keep.d.ts#FileStore
-KEEP_DURATION_METRIC: dist/local/telemetry.d.ts#KEEP_DURATION_METRIC
-KEEP_SPAN: dist/local/telemetry.d.ts#KEEP_SPAN
-type KeptFile: dist/local/models.d.ts#KeptFile
-type KeptFileOptions: dist/local/keep.d.ts#KeptFileOptions
-LOAD_DURATION_METRIC: dist/local/telemetry.d.ts#LOAD_DURATION_METRIC
-LOAD_SPAN: dist/local/telemetry.d.ts#LOAD_SPAN
-LOCAL_MODELS: dist/local/models.d.ts#LOCAL_MODELS
-LOCAL_PROVIDER: dist/local/telemetry.d.ts#LOCAL_PROVIDER
-LOCAL_SCOPE: dist/local/telemetry.d.ts#LOCAL_SCOPE
-type LocalChat: dist/local/wllama.d.ts#LocalChat
-type LocalEmbedder: dist/local/wllama.d.ts#LocalEmbedder
-type LocalModel: dist/local/models.d.ts#LocalModel
-LocalModelError: dist/local/errors.d.ts#LocalModelError
-type LocalModelErrorCode: dist/local/errors.d.ts#LocalModelErrorCode
-type LocalModelRole: dist/local/models.d.ts#LocalModelRole
-METERED_TYPES: dist/local/fetch-step.d.ts#METERED_TYPES
-type NavigatorLike: dist/local/store.d.ts#NavigatorLike
-OPERATION_DURATION_METRIC: dist/local/telemetry.d.ts#OPERATION_DURATION_METRIC
-SEARCH_MODEL: dist/local/models.d.ts#SEARCH_MODEL
-type Sink: dist/local/keep.d.ts#Sink
-type StorageLike: dist/local/store.d.ts#StorageLike
-type WindowLike: dist/local/store.d.ts#WindowLike
-type WllamaClass: dist/local/wllama.d.ts#WllamaClass
-type WllamaEngine: dist/local/wllama.d.ts#WllamaEngine
-type WllamaHost: dist/local/wllama.d.ts#WllamaHost
-type WllamaLoadParams: dist/local/wllama.d.ts#WllamaLoadParams
-type WritableLike: dist/local/store.d.ts#WritableLike
-connectionOf: dist/local/store.d.ts#connectionOf
-fetchStep: dist/local/fetch-step.d.ts#fetchStep
-fileOf: dist/local/keep.d.ts#fileOf
-hasFileStore: dist/local/store.d.ts#hasFileStore
-keepStream: dist/local/keep.d.ts#keepStream
-keptFile: dist/local/keep.d.ts#keptFile
-loadChat: dist/local/wllama.d.ts#loadChat
-loadEmbedder: dist/local/wllama.d.ts#loadEmbedder
-localModel: dist/local/models.d.ts#localModel
-megabytes: dist/local/fetch-step.d.ts#megabytes
-memoryStore: dist/local/keep.d.ts#memoryStore
-metered: dist/local/fetch-step.d.ts#metered
-modelStep: dist/local/keep.d.ts#modelStep
-modelUrl: dist/local/keep.d.ts#modelUrl
-modelsFolder: dist/local/keep.d.ts#modelsFolder
-needsTap: dist/local/fetch-step.d.ts#needsTap
-offline: dist/local/fetch-step.d.ts#offline
-originStore: dist/local/store.d.ts#originStore
-pageNavigator: dist/local/store.d.ts#pageNavigator
-pageStore: dist/local/store.d.ts#pageStore
-pageWindow: dist/local/store.d.ts#pageWindow
-watchConnection: dist/local/store.d.ts#watchConnection
-workerWasm: dist/local/wllama.d.ts#workerWasm
+ANSWER_MODEL: .#ANSWER_MODEL
+ANSWER_TOKENS: ./browser#ANSWER_TOKENS
+AUTO_FETCH_MAX_BYTES: .#AUTO_FETCH_MAX_BYTES
+type Chat: ./browser#Chat
+type ChatMessage: ./browser#ChatMessage
+type ChatOptions: ./browser#ChatOptions
+type ConnectionFacts: .#ConnectionFacts
+type ConnectionLike: ./browser#ConnectionLike
+type DirectoryLike: ./browser#DirectoryLike
+type Embed: ./browser#Embed
+type FetchRule: .#FetchRule
+type FetchState: .#FetchState
+type FetchStep: .#FetchStep
+type FetchStepKind: .#FetchStepKind
+type FileCheck: ./browser#FileCheck
+type FileFetch: ./browser#FileFetch
+type FileHandleLike: ./browser#FileHandleLike
+type FileStore: ./browser#FileStore
+KEEP_DURATION_METRIC: ./browser#KEEP_DURATION_METRIC
+KEEP_SPAN: ./browser#KEEP_SPAN
+type KeptFile: .#KeptFile
+type KeptFileOptions: ./browser#KeptFileOptions
+LOAD_DURATION_METRIC: ./browser#LOAD_DURATION_METRIC
+LOAD_SPAN: ./browser#LOAD_SPAN
+LOCAL_MODELS: .#LOCAL_MODELS
+LOCAL_PROVIDER: ./browser#LOCAL_PROVIDER
+LOCAL_SCOPE: ./browser#LOCAL_SCOPE
+type LocalChat: ./browser#LocalChat
+type LocalEmbedder: ./browser#LocalEmbedder
+type LocalModel: .#LocalModel
+LocalModelError: .#LocalModelError
+type LocalModelErrorCode: .#LocalModelErrorCode
+type LocalModelRole: .#LocalModelRole
+METERED_TYPES: .#METERED_TYPES
+type NavigatorLike: ./browser#NavigatorLike
+OPERATION_DURATION_METRIC: ./browser#OPERATION_DURATION_METRIC
+SEARCH_MODEL: .#SEARCH_MODEL
+type Sink: ./browser#Sink
+type StorageLike: ./browser#StorageLike
+type WindowLike: ./browser#WindowLike
+type WllamaClass: ./browser#WllamaClass
+type WllamaEngine: ./browser#WllamaEngine
+type WllamaHost: ./browser#WllamaHost
+type WllamaLoadParams: ./browser#WllamaLoadParams
+type WritableLike: ./browser#WritableLike
+connectionOf: ./browser#connectionOf
+fetchStep: .#fetchStep
+fileOf: ./browser#fileOf
+hasFileStore: ./browser#hasFileStore
+keepStream: ./browser#keepStream
+keptFile: ./browser#keptFile
+loadChat: ./browser#loadChat
+loadEmbedder: ./browser#loadEmbedder
+localModel: .#localModel
+megabytes: .#megabytes
+memoryStore: ./browser#memoryStore
+metered: .#metered
+modelStep: ./browser#modelStep
+modelUrl: ./browser#modelUrl
+modelsFolder: ./browser#modelsFolder
+needsTap: .#needsTap
+offline: .#offline
+originStore: ./browser#originStore
+pageNavigator: ./browser#pageNavigator
+pageStore: ./browser#pageStore
+pageWindow: ./browser#pageWindow
+watchConnection: ./browser#watchConnection
+workerWasm: ./browser#workerWasm
 
 ## Declarations
 
-### dist/anthropic.d.ts#ANTHROPIC_VERSION
+### .#ANSWER_MODEL
+export declare const ANSWER_MODEL: LocalModel;
+
+### .#ANTHROPIC_VERSION
 export declare const ANTHROPIC_VERSION = "2023-06-01";
 
-### dist/anthropic.d.ts#DEFAULT_API_KEY_ENV
+### .#AUTO_FETCH_MAX_BYTES
+export declare const AUTO_FETCH_MAX_BYTES: number;
+
+### .#ConnectionFacts
+export interface ConnectionFacts {
+    readonly online?: boolean | undefined;
+    readonly type?: string | undefined;
+    readonly saveData?: boolean | undefined;
+}
+
+### .#DEFAULT_API_KEY_ENV
 export declare const DEFAULT_API_KEY_ENV = "ANTHROPIC_API_KEY";
 
-### dist/anthropic.d.ts#DEFAULT_BASE_URL
+### .#DEFAULT_BACKOFF
+export declare const DEFAULT_BACKOFF: Backoff;
+
+### .#DEFAULT_BASE_URL
 export declare const DEFAULT_BASE_URL = "https://api.anthropic.com";
 
-### dist/anthropic.d.ts#DEFAULT_LLM_SETTINGS
-export declare const DEFAULT_LLM_SETTINGS: LlmSettings;
-
-### dist/anthropic.d.ts#DEFAULT_MAX_TOKENS
-export declare const DEFAULT_MAX_TOKENS = 16000;
-
-### dist/anthropic.d.ts#DEFAULT_MODEL
-export declare const DEFAULT_MODEL = "claude-sonnet-5-5";
-
-### dist/anthropic.d.ts#DEFAULT_TIMEOUT_MS
-export declare const DEFAULT_TIMEOUT_MS = 600000;
-
-### dist/anthropic.d.ts#EnvSource
-export type EnvSource = Readonly<Record<string, string | undefined>>;
-
-### dist/anthropic.d.ts#FALLBACK_BETA
-export declare const FALLBACK_BETA = "server-side-fallback-2026-07-01";
-
-### dist/anthropic.d.ts#FetchFunction
-export type FetchFunction = (url: string, init: RequestInit) => Promise<Response>;
-
-### dist/anthropic.d.ts#LlmCredential
-export interface LlmCredential {
-    readonly get: (signal: AbortSignal) => Promise<string>;
-    readonly drop: (token: string) => void;
-}
-
-### dist/anthropic.d.ts#LlmSettings
-export interface LlmSettings {
-    readonly apiKeyEnv: string;
-    readonly credential?: LlmCredential | undefined;
-    readonly env: () => EnvSource;
-    readonly fetch: FetchFunction;
-    readonly baseUrl: string;
-    readonly defaultModel: string;
-    readonly fallback: boolean;
-    readonly retries: number;
-    readonly backoff: Backoff;
-}
-
-### dist/embed-pace.d.ts#EMBED_POLICY
-export declare const EMBED_POLICY: PolicyOptions;
-
-### dist/embed-pace.d.ts#createEmbedPace
-export declare function createEmbedPace(clock?: Clock, policy?: PolicyOptions): Pace;
-
-### dist/embed-prefixes.d.ts#DEFAULT_EMBED_PREFIXES
-export declare const DEFAULT_EMBED_PREFIXES: readonly LlmEmbedPrefixRule[];
-
-### dist/embed-prefixes.d.ts#LlmEmbedPrefixRule
-export interface LlmEmbedPrefixRule {
-    readonly model: string;
-    readonly query: string;
-    readonly document: string;
-}
-
-### dist/embed-prefixes.d.ts#LlmEmbedRole
-export type LlmEmbedRole = "query" | "document";
-
-### dist/embed-prefixes.d.ts#embedPrefix
-export declare function embedPrefix(model: string, role: LlmEmbedRole, rules: readonly LlmEmbedPrefixRule[]): string | undefined;
-
-### dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_BASE_URL
+### .#DEFAULT_EMBEDDINGS_BASE_URL
 export declare const DEFAULT_EMBEDDINGS_BASE_URL = "https://api.openai.com";
 
-### dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_KEY_ENV
+### .#DEFAULT_EMBEDDINGS_KEY_ENV
 export declare const DEFAULT_EMBEDDINGS_KEY_ENV = "OPENAI_API_KEY";
 
-### dist/embeddings.d.ts#DEFAULT_EMBEDDINGS_MODEL
+### .#DEFAULT_EMBEDDINGS_MODEL
 export declare const DEFAULT_EMBEDDINGS_MODEL = "text-embedding-3-small";
 
-### dist/embeddings.d.ts#EmbeddingOptions
+### .#DEFAULT_EMBED_PREFIXES
+export declare const DEFAULT_EMBED_PREFIXES: readonly LlmEmbedPrefixRule[];
+
+### .#DEFAULT_LLM_SETTINGS
+export declare const DEFAULT_LLM_SETTINGS: LlmSettings;
+
+### .#DEFAULT_MAX_ROUNDS
+export declare const DEFAULT_MAX_ROUNDS = 8;
+
+### .#DEFAULT_MAX_TOKENS
+export declare const DEFAULT_MAX_TOKENS = 16000;
+
+### .#DEFAULT_MODEL
+export declare const DEFAULT_MODEL = "claude-sonnet-5-5";
+
+### .#DEFAULT_REQUEST_RETRIES
+export declare const DEFAULT_REQUEST_RETRIES = 2;
+
+### .#DEFAULT_TIMEOUT_MS
+export declare const DEFAULT_TIMEOUT_MS = 600000;
+
+### .#EMBED_POLICY
+export declare const EMBED_POLICY: PolicyOptions;
+
+### .#EmbeddingOptions
 export interface EmbeddingOptions {
     readonly baseUrl?: string | undefined;
     readonly apiKeyEnv?: string | undefined;
@@ -286,98 +264,44 @@ export interface EmbeddingOptions {
     readonly pace?: Pace | undefined;
 }
 
-### dist/embeddings.d.ts#LlmEmbedInput
-export interface LlmEmbedInput {
-    readonly texts: readonly string[];
-    readonly role: LlmEmbedRole;
-    readonly prefix?: string | undefined;
-    readonly model?: string | undefined;
-    readonly dimensions?: number | undefined;
-    readonly encoding?: "float" | "base64" | undefined;
-    readonly batchSize?: number | undefined;
-    readonly timeoutMs?: number | undefined;
-    readonly retries?: number | undefined;
+### .#EnvSource
+export type EnvSource = Readonly<Record<string, string | undefined>>;
+
+### .#FALLBACK_BETA
+export declare const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+
+### .#FetchFunction
+export type FetchFunction = (url: string, init: RequestInit) => Promise<Response>;
+
+### .#FetchRule
+export type FetchRule = "auto" | "tap";
+
+### .#FetchState
+export interface FetchState {
+    readonly kept: boolean;
+    readonly tapped: boolean;
 }
 
-### dist/embeddings.d.ts#LlmEmbedOutput
-export interface LlmEmbedOutput {
-    readonly model: string;
-    readonly role: LlmEmbedRole;
-    readonly dimensions: number;
-    readonly vectors: number[][];
-    readonly inputTokens: number;
-    readonly requests: number;
-    readonly prefix?: string | undefined;
+### .#FetchStep
+export interface FetchStep {
+    readonly step: FetchStepKind;
+    readonly reason: string;
 }
 
-### dist/errors.d.ts#LlmError
-export declare class LlmError extends Error {
-    readonly name = "LlmError";
-    readonly code: LlmErrorCode;
-    readonly status: number | undefined;
-    readonly retryable: boolean;
-    readonly retryAfterMs: number | undefined;
-    constructor(code: LlmErrorCode, message: string, options?: LlmErrorOptions);
+### .#FetchStepKind
+export type FetchStepKind = "use" | "fetch" | "wait-tap" | "wait-network" | "offline";
+
+### .#KeptFile
+export interface KeptFile {
+    readonly file: string;
+    readonly bytes?: number | undefined;
+    readonly sha256?: string | undefined;
 }
 
-### dist/errors.d.ts#LlmErrorCode
-export type LlmErrorCode =
-"NO_API_KEY"
- | "NO_MODEL"
- | "API_ERROR"
- | "CONNECTION"
- | "BAD_RESPONSE"
- | "REFUSAL"
- | "BAD_TOOL"
- | "MAX_TOKENS"
- | "INVALID_OUTPUT";
+### .#LOCAL_MODELS
+export declare const LOCAL_MODELS: readonly LocalModel[];
 
-### dist/errors.d.ts#LlmErrorOptions
-export interface LlmErrorOptions {
-    readonly status?: number | undefined;
-    readonly retryable?: boolean | undefined;
-    readonly retryAfterMs?: number | undefined;
-}
-
-### dist/federation.d.ts#DEFAULT_EXCHANGE_TIMEOUT_MS
-export declare const DEFAULT_EXCHANGE_TIMEOUT_MS = 30000;
-
-### dist/federation.d.ts#FederationOptions
-export interface FederationOptions extends FederationRule {
-    readonly identityToken: IdentityToken;
-    readonly baseUrl?: string | undefined;
-    readonly fetch?: FetchFunction | undefined;
-    readonly timeoutMs?: number | undefined;
-    readonly now?: (() => number) | undefined;
-}
-
-### dist/federation.d.ts#FederationRule
-export interface FederationRule {
-    readonly federationRuleId: string;
-    readonly organizationId: string;
-    readonly serviceAccountId?: string | undefined;
-    readonly workspaceId?: string | undefined;
-}
-
-### dist/federation.d.ts#GoogleIdentityOptions
-export interface GoogleIdentityOptions {
-    readonly audience?: string | undefined;
-    readonly fetch?: FetchFunction | undefined;
-}
-
-### dist/federation.d.ts#IdentityToken
-export type IdentityToken = (signal: AbortSignal) => Promise<string>;
-
-### dist/federation.d.ts#federatedCredential
-export declare function federatedCredential(options: FederationOptions): LlmCredential;
-
-### dist/federation.d.ts#federationRuleFromEnv
-export declare function federationRuleFromEnv(env: EnvSource): FederationRule | undefined;
-
-### dist/federation.d.ts#googleIdentityToken
-export declare function googleIdentityToken(options?: GoogleIdentityOptions): IdentityToken;
-
-### dist/llama-bench.d.ts#LlamaBenchTest
+### .#LlamaBenchTest
 export interface LlamaBenchTest {
     readonly build: string;
     readonly buildNumber: number;
@@ -396,141 +320,270 @@ export interface LlamaBenchTest {
     readonly samples: readonly number[];
 }
 
-### dist/llama-bench.d.ts#parseLlamaBench
-export declare function parseLlamaBench(output: string): LlamaBenchTest[];
+### .#LlmCompleteInput
+export interface LlmCompleteInput extends LlmRequestInput, LlmToolInput {
+}
 
-### dist/local/errors.d.ts#LocalModelError
-export declare class LocalModelError extends Error {
-    readonly name = "LocalModelError";
-    readonly code: LocalModelErrorCode;
+### .#LlmCompleteOutput
+export interface LlmCompleteOutput {
+    text: string;
+    model: string;
+    stopReason: string;
+    usage: LlmUsage;
+    toolUses: LlmToolUse[];
+    toolCalls: LlmToolCall[];
+    rounds: number;
+    roundLimit: boolean;
+}
+
+### .#LlmCredential
+export interface LlmCredential {
+    readonly get: (signal: AbortSignal) => Promise<string>;
+    readonly drop: (token: string) => void;
+}
+
+### .#LlmEffort
+export type LlmEffort = "low" | "medium" | "high" | "xhigh" | "max";
+
+### .#LlmEmbedInput
+export interface LlmEmbedInput {
+    readonly texts: readonly string[];
+    readonly role: LlmEmbedRole;
+    readonly prefix?: string | undefined;
+    readonly model?: string | undefined;
+    readonly dimensions?: number | undefined;
+    readonly encoding?: "float" | "base64" | undefined;
+    readonly batchSize?: number | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly retries?: number | undefined;
+}
+
+### .#LlmEmbedOutput
+export interface LlmEmbedOutput {
+    readonly model: string;
+    readonly role: LlmEmbedRole;
+    readonly dimensions: number;
+    readonly vectors: number[][];
+    readonly inputTokens: number;
+    readonly requests: number;
+    readonly prefix?: string | undefined;
+}
+
+### .#LlmEmbedPrefixRule
+export interface LlmEmbedPrefixRule {
+    readonly model: string;
+    readonly query: string;
+    readonly document: string;
+}
+
+### .#LlmEmbedRole
+export type LlmEmbedRole = "query" | "document";
+
+### .#LlmError
+export declare class LlmError extends Error {
+    readonly name = "LlmError";
+    readonly code: LlmErrorCode;
     readonly status: number | undefined;
-    constructor(code: LocalModelErrorCode, message: string, options?: {
-        readonly status?: number | undefined;
-        readonly cause?: unknown;
-    });
+    readonly retryable: boolean;
+    readonly retryAfterMs: number | undefined;
+    constructor(code: LlmErrorCode, message: string, options?: LlmErrorOptions);
 }
 
-### dist/local/errors.d.ts#LocalModelErrorCode
-export type LocalModelErrorCode =
-"NO_FILE_STORE"
- | "NOT_KEPT"
- | "FETCH"
- | "CHECK"
- | "LOAD"
- | "WASM_URL"
- | "BAD_OUTPUT";
+### .#LlmErrorCode
+export type LlmErrorCode =
+"NO_API_KEY"
+ | "NO_MODEL"
+ | "API_ERROR"
+ | "CONNECTION"
+ | "BAD_RESPONSE"
+ | "REFUSAL"
+ | "BAD_TOOL"
+ | "MAX_TOKENS"
+ | "INVALID_OUTPUT";
 
-### dist/local/fetch-step.d.ts#AUTO_FETCH_MAX_BYTES
-export declare const AUTO_FETCH_MAX_BYTES: number;
-
-### dist/local/fetch-step.d.ts#ConnectionFacts
-export interface ConnectionFacts {
-    readonly online?: boolean | undefined;
-    readonly type?: string | undefined;
-    readonly saveData?: boolean | undefined;
+### .#LlmErrorOptions
+export interface LlmErrorOptions {
+    readonly status?: number | undefined;
+    readonly retryable?: boolean | undefined;
+    readonly retryAfterMs?: number | undefined;
 }
 
-### dist/local/fetch-step.d.ts#FetchState
-export interface FetchState {
-    readonly kept: boolean;
-    readonly tapped: boolean;
+### .#LlmModuleOptions
+export interface LlmModuleOptions {
+    readonly apiKeyEnv?: string | undefined;
+    readonly credential?: LlmCredential | undefined;
+    readonly defaultModel?: string | undefined;
+    readonly baseUrl?: string | undefined;
+    readonly fallback?: boolean | undefined;
+    readonly fetch?: FetchFunction | undefined;
+    readonly env?: EnvSource | (() => EnvSource) | undefined;
+    readonly retries?: number | undefined;
+    readonly backoff?: Backoff | undefined;
+    readonly embeddings?: EmbeddingOptions | undefined;
 }
 
-### dist/local/fetch-step.d.ts#FetchStep
-export interface FetchStep {
-    readonly step: FetchStepKind;
-    readonly reason: string;
+### .#LlmRequestInput
+export interface LlmRequestInput {
+    prompt: string;
+    system?: string | undefined;
+    model?: string | undefined;
+    maxTokens?: number | undefined;
+    temperature?: number | undefined;
+    effort?: LlmEffort | undefined;
+    timeoutMs?: number | undefined;
+    fallback?: boolean | undefined;
 }
 
-### dist/local/fetch-step.d.ts#FetchStepKind
-export type FetchStepKind = "use" | "fetch" | "wait-tap" | "wait-network" | "offline";
-
-### dist/local/fetch-step.d.ts#METERED_TYPES
-export declare const METERED_TYPES: ReadonlySet<string>;
-
-### dist/local/fetch-step.d.ts#fetchStep
-export declare function fetchStep(model: Pick<LocalModel, "fetch" | "bytes">, facts: ConnectionFacts, state: FetchState): FetchStep;
-
-### dist/local/fetch-step.d.ts#megabytes
-export declare function megabytes(bytes: number): string;
-
-### dist/local/fetch-step.d.ts#metered
-export declare function metered(facts: ConnectionFacts): boolean;
-
-### dist/local/fetch-step.d.ts#needsTap
-export declare function needsTap(model: {
-    readonly fetch: FetchRule;
-    readonly bytes: number;
-}): boolean;
-
-### dist/local/fetch-step.d.ts#offline
-export declare function offline(facts: ConnectionFacts): boolean;
-
-### dist/local/keep.d.ts#FileCheck
-export type FileCheck = "ok" | "wrong-size" | "wrong-hash";
-
-### dist/local/keep.d.ts#FileFetch
-export type FileFetch = (url: string) => Promise<Response>;
-
-### dist/local/keep.d.ts#FileStore
-export interface FileStore {
-    readonly read: (kept: KeptFile) => Promise<Blob | undefined>;
-    readonly open: (kept: KeptFile) => Promise<Sink>;
-    readonly remove: (kept: KeptFile) => Promise<void>;
-    readonly names: () => Promise<string[]>;
+### .#LlmSettings
+export interface LlmSettings {
+    readonly apiKeyEnv: string;
+    readonly credential?: LlmCredential | undefined;
+    readonly env: () => EnvSource;
+    readonly fetch: FetchFunction;
+    readonly baseUrl: string;
+    readonly defaultModel: string;
+    readonly fallback: boolean;
+    readonly retries: number;
+    readonly backoff: Backoff;
 }
 
-### dist/local/keep.d.ts#KeptFileOptions
-export interface KeptFileOptions {
-    readonly progress?: ((bytes: number) => void) | undefined;
-    readonly fetch?: FileFetch | undefined;
+### .#LlmStreamInput
+export interface LlmStreamInput extends LlmRequestInput, LlmToolInput {
 }
 
-### dist/local/keep.d.ts#Sink
-export interface Sink {
-    readonly write: (chunk: Uint8Array) => Promise<void>;
-    readonly close: () => Promise<void>;
-    readonly abort: () => Promise<void>;
+### .#LlmStreamOutput
+export type LlmStreamOutput = LlmStreamStart | LlmStreamText | LlmStreamToolUse | LlmStreamToolCall | LlmStreamToolResult | LlmStreamStop;
+
+### .#LlmStreamStart
+export interface LlmStreamStart {
+    type: "start";
+    id: string;
+    model: string;
+    usage: LlmUsage;
 }
 
-### dist/local/keep.d.ts#fileOf
-export declare function fileOf(url: string): string;
-
-### dist/local/keep.d.ts#keepStream
-export declare function keepStream(stream: ReadableStream<Uint8Array>, kept: KeptFile, sink: Sink, progress?: (bytes: number) => void): Promise<FileCheck>;
-
-### dist/local/keep.d.ts#keptFile
-export declare function keptFile(kept: KeptFile, url: string, store: FileStore, options?: KeptFileOptions): Promise<Blob>;
-
-### dist/local/keep.d.ts#memoryStore
-export declare function memoryStore(): FileStore;
-
-### dist/local/keep.d.ts#modelStep
-export declare function modelStep(model: LocalModel, store: FileStore, facts: ConnectionFacts, tapped: boolean): Promise<FetchStep>;
-
-### dist/local/keep.d.ts#modelUrl
-export declare function modelUrl(kept: KeptFile, folder: string): string;
-
-### dist/local/keep.d.ts#modelsFolder
-export declare function modelsFolder(folder: string | undefined, base?: string): string | undefined;
-
-### dist/local/models.d.ts#ANSWER_MODEL
-export declare const ANSWER_MODEL: LocalModel;
-
-### dist/local/models.d.ts#FetchRule
-export type FetchRule = "auto" | "tap";
-
-### dist/local/models.d.ts#KeptFile
-export interface KeptFile {
-    readonly file: string;
-    readonly bytes?: number | undefined;
-    readonly sha256?: string | undefined;
+### .#LlmStreamStop
+export interface LlmStreamStop {
+    type: "stop";
+    model: string;
+    stopReason: string;
+    usage: LlmUsage;
+    text: string;
+    toolUses: LlmToolUse[];
+    toolCalls?: LlmToolCall[] | undefined;
+    rounds?: number | undefined;
+    roundLimit?: boolean | undefined;
 }
 
-### dist/local/models.d.ts#LOCAL_MODELS
-export declare const LOCAL_MODELS: readonly LocalModel[];
+### .#LlmStreamText
+export interface LlmStreamText {
+    type: "text";
+    index: number;
+    text: string;
+}
 
-### dist/local/models.d.ts#LocalModel
+### .#LlmStreamToolCall
+export interface LlmStreamToolCall {
+    type: "tool_call";
+    round: number;
+    id: string;
+    name: string;
+    procedure: string;
+    input: unknown;
+}
+
+### .#LlmStreamToolResult
+export interface LlmStreamToolResult extends LlmToolCall {
+    type: "tool_result";
+    round: number;
+}
+
+### .#LlmStreamToolUse
+export interface LlmStreamToolUse {
+    type: "tool_use";
+    index: number;
+    id: string;
+    name: string;
+    input: unknown;
+    partialJson?: string | undefined;
+}
+
+### .#LlmStructuredInput
+export interface LlmStructuredInput extends LlmRequestInput {
+    schema: Record<string, unknown>;
+    constrained?: boolean | undefined;
+    retries?: number | undefined;
+    requestRetries?: number | undefined;
+}
+
+### .#LlmStructuredOutput
+export interface LlmStructuredOutput {
+    value: unknown;
+    model: string;
+    attempts: number;
+    usage: LlmUsage;
+    unchecked: string[];
+}
+
+### .#LlmTool
+export interface LlmTool {
+    name: string;
+    description?: string | undefined;
+    inputSchema: Record<string, unknown>;
+    strict?: boolean | undefined;
+}
+
+### .#LlmToolCall
+export interface LlmToolCall {
+    id: string;
+    name: string;
+    procedure: string;
+    input: unknown;
+    isError: boolean;
+    output?: unknown;
+    error?: string | undefined;
+}
+
+### .#LlmToolChoice
+export type LlmToolChoice = {
+    type: "auto";
+    disableParallelToolUse?: boolean | undefined;
+} | {
+    type: "any";
+    disableParallelToolUse?: boolean | undefined;
+} | {
+    type: "tool";
+    name: string;
+    disableParallelToolUse?: boolean | undefined;
+} | {
+    type: "none";
+};
+
+### .#LlmToolInput
+export interface LlmToolInput {
+    tools?: LlmTool[] | undefined;
+    toolChoice?: LlmToolChoice | undefined;
+    retries?: number | undefined;
+    procedures?: string[] | undefined;
+    maxRounds?: number | undefined;
+}
+
+### .#LlmToolUse
+export interface LlmToolUse {
+    id: string;
+    name: string;
+    input: unknown;
+}
+
+### .#LlmUsage
+export interface LlmUsage {
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadInputTokens: number;
+    cacheCreationInputTokens: number;
+}
+
+### .#LocalModel
 export interface LocalModel extends KeptFile {
     readonly id: string;
     readonly title: string;
@@ -544,16 +597,132 @@ export interface LocalModel extends KeptFile {
     readonly dims?: number | undefined;
 }
 
-### dist/local/models.d.ts#LocalModelRole
+### .#LocalModelError
+export declare class LocalModelError extends Error {
+    readonly name = "LocalModelError";
+    readonly code: LocalModelErrorCode;
+    readonly status: number | undefined;
+    constructor(code: LocalModelErrorCode, message: string, options?: {
+        readonly status?: number | undefined;
+        readonly cause?: unknown;
+    });
+}
+
+### .#LocalModelErrorCode
+export type LocalModelErrorCode =
+"NO_FILE_STORE"
+ | "NOT_KEPT"
+ | "FETCH"
+ | "CHECK"
+ | "LOAD"
+ | "WASM_URL"
+ | "BAD_OUTPUT";
+
+### .#LocalModelRole
 export type LocalModelRole = "embeddings" | "chat";
 
-### dist/local/models.d.ts#SEARCH_MODEL
+### .#MAX_REQUEST_RETRIES
+export declare const MAX_REQUEST_RETRIES = 10;
+
+### .#MAX_RETRIES
+export declare const MAX_RETRIES = 2;
+
+### .#MAX_RETRY_AFTER_MS
+export declare const MAX_RETRY_AFTER_MS = 60000;
+
+### .#MAX_TOOL_RESULT_CHARS
+export declare const MAX_TOOL_RESULT_CHARS = 200000;
+
+### .#METERED_TYPES
+export declare const METERED_TYPES: ReadonlySet<string>;
+
+### .#SEARCH_MODEL
 export declare const SEARCH_MODEL: LocalModel;
 
-### dist/local/models.d.ts#localModel
+### .#ToolContext
+export type ToolContext = Pick<ProcedureContext, "signal" | "capability"> & Partial<Pick<ProcedureContext, "client" | "registry" | "expose">>;
+
+### .#UNSUPPORTED_KEYWORDS
+export declare const UNSUPPORTED_KEYWORDS: readonly string[];
+
+### .#constrainedSchema
+export declare function constrainedSchema(schema: unknown): unknown;
+
+### .#createEmbedPace
+export declare function createEmbedPace(clock?: Clock, policy?: PolicyOptions): Pace;
+
+### .#createLlmModule
+export declare function createLlmModule(options?: LlmModuleOptions): ProcedureModule;
+
+### .#embedPrefix
+export declare function embedPrefix(model: string, role: LlmEmbedRole, rules: readonly LlmEmbedPrefixRule[]): string | undefined;
+
+### .#fetchStep
+export declare function fetchStep(model: Pick<LocalModel, "fetch" | "bytes">, facts: ConnectionFacts, state: FetchState): FetchStep;
+
+### .#llmComplete
+export declare function llmComplete(input: LlmCompleteInput, ctx?: ToolContext, settings?: LlmSettings): Promise<LlmCompleteOutput>;
+
+### .#llmModule
+export declare const llmModule: ProcedureModule;
+
+### .#llmStream
+export declare function llmStream(input: LlmStreamInput, ctx?: ToolContext, settings?: LlmSettings): AsyncGenerator<LlmStreamOutput, void, undefined>;
+
+### .#llmStructured
+export declare function llmStructured(input: LlmStructuredInput, ctx?: CallLimits["ctx"], settings?: LlmSettings): Promise<LlmStructuredOutput>;
+
+### .#localModel
 export declare function localModel(id: string): LocalModel | undefined;
 
-### dist/local/store.d.ts#ConnectionLike
+### .#megabytes
+export declare function megabytes(bytes: number): string;
+
+### .#metered
+export declare function metered(facts: ConnectionFacts): boolean;
+
+### .#needsTap
+export declare function needsTap(model: {
+    readonly fetch: FetchRule;
+    readonly bytes: number;
+}): boolean;
+
+### .#offline
+export declare function offline(facts: ConnectionFacts): boolean;
+
+### .#parseAnswer
+export declare function parseAnswer(text: string): ParsedAnswer;
+
+### .#parseLlamaBench
+export declare function parseLlamaBench(output: string): LlamaBenchTest[];
+
+### .#registerLlmProcedures
+export declare function registerLlmProcedures(registry?: ProcedureRegistry, options?: LlmModuleOptions): void;
+
+### .#retryAfterMs
+export declare function retryAfterMs(headers: Pick<Headers, "get">, now?: number): number | undefined;
+
+### .#toolNameOf
+export declare function toolNameOf(key: string): string;
+
+### ./browser#ANSWER_TOKENS
+export declare const ANSWER_TOKENS = 256;
+
+### ./browser#Chat
+export type Chat = (messages: readonly ChatMessage[], options?: ChatOptions) => Promise<string>;
+
+### ./browser#ChatMessage
+export interface ChatMessage {
+    readonly role: "system" | "user" | "assistant";
+    readonly content: string;
+}
+
+### ./browser#ChatOptions
+export interface ChatOptions {
+    readonly maxTokens?: number | undefined;
+}
+
+### ./browser#ConnectionLike
 export interface ConnectionLike {
     readonly type?: string | undefined;
     readonly saveData?: boolean | undefined;
@@ -561,7 +730,7 @@ export interface ConnectionLike {
     removeEventListener?(type: "change", listener: () => void): void;
 }
 
-### dist/local/store.d.ts#DirectoryLike
+### ./browser#DirectoryLike
 export interface DirectoryLike {
     getFileHandle(name: string, options?: {
         create?: boolean;
@@ -570,122 +739,104 @@ export interface DirectoryLike {
     keys(): AsyncIterable<string>;
 }
 
-### dist/local/store.d.ts#FileHandleLike
+### ./browser#Embed
+export type Embed = (texts: readonly string[]) => Promise<number[][]>;
+
+### ./browser#FileCheck
+export type FileCheck = "ok" | "wrong-size" | "wrong-hash";
+
+### ./browser#FileFetch
+export type FileFetch = (url: string) => Promise<Response>;
+
+### ./browser#FileHandleLike
 export interface FileHandleLike {
     getFile(): Promise<Blob>;
     createWritable(): Promise<WritableLike>;
 }
 
-### dist/local/store.d.ts#NavigatorLike
-export interface NavigatorLike {
-    readonly onLine?: boolean | undefined;
-    readonly storage?: Partial<StorageLike> | undefined;
-    readonly connection?: ConnectionLike | undefined;
+### ./browser#FileStore
+export interface FileStore {
+    readonly read: (kept: KeptFile) => Promise<Blob | undefined>;
+    readonly open: (kept: KeptFile) => Promise<Sink>;
+    readonly remove: (kept: KeptFile) => Promise<void>;
+    readonly names: () => Promise<string[]>;
 }
 
-### dist/local/store.d.ts#StorageLike
-export interface StorageLike {
-    getDirectory(): Promise<DirectoryLike>;
-    persist?(): Promise<boolean>;
-}
-
-### dist/local/store.d.ts#WindowLike
-export interface WindowLike {
-    addEventListener(type: "online" | "offline", listener: () => void): void;
-    removeEventListener(type: "online" | "offline", listener: () => void): void;
-}
-
-### dist/local/store.d.ts#WritableLike
-export interface WritableLike {
-    write(chunk: Uint8Array): Promise<void>;
-    close(): Promise<void>;
-    abort(): Promise<void>;
-}
-
-### dist/local/store.d.ts#connectionOf
-export declare function connectionOf(navigator?: NavigatorLike | undefined): ConnectionFacts;
-
-### dist/local/store.d.ts#hasFileStore
-export declare function hasFileStore(navigator?: NavigatorLike | undefined): boolean;
-
-### dist/local/store.d.ts#originStore
-export declare function originStore(storage: StorageLike): FileStore;
-
-### dist/local/store.d.ts#pageNavigator
-export declare function pageNavigator(): NavigatorLike | undefined;
-
-### dist/local/store.d.ts#pageStore
-export declare function pageStore(navigator?: NavigatorLike | undefined): FileStore;
-
-### dist/local/store.d.ts#pageWindow
-export declare function pageWindow(): WindowLike | undefined;
-
-### dist/local/store.d.ts#watchConnection
-export declare function watchConnection(onChange: (facts: ConnectionFacts) => void, navigator?: NavigatorLike | undefined, page?: WindowLike | undefined): () => void;
-
-### dist/local/telemetry.d.ts#KEEP_DURATION_METRIC
+### ./browser#KEEP_DURATION_METRIC
 export declare const KEEP_DURATION_METRIC = "llm.model.keep.duration";
 
-### dist/local/telemetry.d.ts#KEEP_SPAN
+### ./browser#KEEP_SPAN
 export declare const KEEP_SPAN = "llm.model.keep";
 
-### dist/local/telemetry.d.ts#LOAD_DURATION_METRIC
+### ./browser#KeptFileOptions
+export interface KeptFileOptions {
+    readonly progress?: ((bytes: number) => void) | undefined;
+    readonly fetch?: FileFetch | undefined;
+}
+
+### ./browser#LOAD_DURATION_METRIC
 export declare const LOAD_DURATION_METRIC = "llm.model.load.duration";
 
-### dist/local/telemetry.d.ts#LOAD_SPAN
+### ./browser#LOAD_SPAN
 export declare const LOAD_SPAN = "llm.model.load";
 
-### dist/local/telemetry.d.ts#LOCAL_PROVIDER
+### ./browser#LOCAL_PROVIDER
 export declare const LOCAL_PROVIDER = "llama.cpp";
 
-### dist/local/telemetry.d.ts#LOCAL_SCOPE
+### ./browser#LOCAL_SCOPE
 export declare const LOCAL_SCOPE = "@procedures/llm";
 
-### dist/local/telemetry.d.ts#OPERATION_DURATION_METRIC
-export declare const OPERATION_DURATION_METRIC = "gen_ai.client.operation.duration";
-
-### dist/local/wllama.d.ts#ANSWER_TOKENS
-export declare const ANSWER_TOKENS = 256;
-
-### dist/local/wllama.d.ts#Chat
-export type Chat = (messages: readonly ChatMessage[], options?: ChatOptions) => Promise<string>;
-
-### dist/local/wllama.d.ts#ChatMessage
-export interface ChatMessage {
-    readonly role: "system" | "user" | "assistant";
-    readonly content: string;
-}
-
-### dist/local/wllama.d.ts#ChatOptions
-export interface ChatOptions {
-    readonly maxTokens?: number | undefined;
-}
-
-### dist/local/wllama.d.ts#Embed
-export type Embed = (texts: readonly string[]) => Promise<number[][]>;
-
-### dist/local/wllama.d.ts#LocalChat
+### ./browser#LocalChat
 export interface LocalChat {
     readonly model: LocalModel;
     readonly chat: Chat;
     readonly exit: () => Promise<void>;
 }
 
-### dist/local/wllama.d.ts#LocalEmbedder
+### ./browser#LocalEmbedder
 export interface LocalEmbedder {
     readonly model: LocalModel;
     readonly embed: Embed;
     readonly exit: () => Promise<void>;
 }
 
-### dist/local/wllama.d.ts#WllamaClass
+### ./browser#NavigatorLike
+export interface NavigatorLike {
+    readonly onLine?: boolean | undefined;
+    readonly storage?: Partial<StorageLike> | undefined;
+    readonly connection?: ConnectionLike | undefined;
+}
+
+### ./browser#OPERATION_DURATION_METRIC
+export declare const OPERATION_DURATION_METRIC = "gen_ai.client.operation.duration";
+
+### ./browser#Sink
+export interface Sink {
+    readonly write: (chunk: Uint8Array) => Promise<void>;
+    readonly close: () => Promise<void>;
+    readonly abort: () => Promise<void>;
+}
+
+### ./browser#StorageLike
+export interface StorageLike {
+    getDirectory(): Promise<DirectoryLike>;
+    persist?(): Promise<boolean>;
+}
+
+### ./browser#WindowLike
+export interface WindowLike {
+    addEventListener(type: "online" | "offline", listener: () => void): void;
+    removeEventListener(type: "online" | "offline", listener: () => void): void;
+}
+
+### ./browser#WllamaClass
 export type WllamaClass = new (paths: {
     default: string;
 }, config?: {
     suppressNativeLog?: boolean;
 }) => WllamaEngine;
 
-### dist/local/wllama.d.ts#WllamaEngine
+### ./browser#WllamaEngine
 export interface WllamaEngine {
     loadModel(blobs: Blob[], params?: WllamaLoadParams): Promise<void>;
     getModelMetadata(): {
@@ -720,13 +871,13 @@ export interface WllamaEngine {
     exit(): Promise<void>;
 }
 
-### dist/local/wllama.d.ts#WllamaHost
+### ./browser#WllamaHost
 export interface WllamaHost {
     readonly Wllama: WllamaClass;
     readonly wasm: string;
 }
 
-### dist/local/wllama.d.ts#WllamaLoadParams
+### ./browser#WllamaLoadParams
 export interface WllamaLoadParams {
     readonly n_ctx?: number;
     readonly n_gpu_layers?: number;
@@ -734,249 +885,98 @@ export interface WllamaLoadParams {
     readonly pooling_type?: "mean" | "cls" | "last" | "none";
 }
 
-### dist/local/wllama.d.ts#loadChat
+### ./browser#WritableLike
+export interface WritableLike {
+    write(chunk: Uint8Array): Promise<void>;
+    close(): Promise<void>;
+    abort(): Promise<void>;
+}
+
+### ./browser#connectionOf
+export declare function connectionOf(navigator?: NavigatorLike | undefined): ConnectionFacts;
+
+### ./browser#fileOf
+export declare function fileOf(url: string): string;
+
+### ./browser#hasFileStore
+export declare function hasFileStore(navigator?: NavigatorLike | undefined): boolean;
+
+### ./browser#keepStream
+export declare function keepStream(stream: ReadableStream<Uint8Array>, kept: KeptFile, sink: Sink, progress?: (bytes: number) => void): Promise<FileCheck>;
+
+### ./browser#keptFile
+export declare function keptFile(kept: KeptFile, url: string, store: FileStore, options?: KeptFileOptions): Promise<Blob>;
+
+### ./browser#loadChat
 export declare function loadChat(file: Blob, host: WllamaHost, model?: LocalModel): Promise<LocalChat>;
 
-### dist/local/wllama.d.ts#loadEmbedder
+### ./browser#loadEmbedder
 export declare function loadEmbedder(file: Blob, host: WllamaHost, model?: LocalModel): Promise<LocalEmbedder>;
 
-### dist/local/wllama.d.ts#workerWasm
+### ./browser#memoryStore
+export declare function memoryStore(): FileStore;
+
+### ./browser#modelStep
+export declare function modelStep(model: LocalModel, store: FileStore, facts: ConnectionFacts, tapped: boolean): Promise<FetchStep>;
+
+### ./browser#modelUrl
+export declare function modelUrl(kept: KeptFile, folder: string): string;
+
+### ./browser#modelsFolder
+export declare function modelsFolder(folder: string | undefined, base?: string): string | undefined;
+
+### ./browser#originStore
+export declare function originStore(storage: StorageLike): FileStore;
+
+### ./browser#pageNavigator
+export declare function pageNavigator(): NavigatorLike | undefined;
+
+### ./browser#pageStore
+export declare function pageStore(navigator?: NavigatorLike | undefined): FileStore;
+
+### ./browser#pageWindow
+export declare function pageWindow(): WindowLike | undefined;
+
+### ./browser#watchConnection
+export declare function watchConnection(onChange: (facts: ConnectionFacts) => void, navigator?: NavigatorLike | undefined, page?: WindowLike | undefined): () => void;
+
+### ./browser#workerWasm
 export declare function workerWasm(url: string, page: string): string;
 
-### dist/module.d.ts#LlmModuleOptions
-export interface LlmModuleOptions {
-    readonly apiKeyEnv?: string | undefined;
-    readonly credential?: LlmCredential | undefined;
-    readonly defaultModel?: string | undefined;
+### ./federation#DEFAULT_EXCHANGE_TIMEOUT_MS
+export declare const DEFAULT_EXCHANGE_TIMEOUT_MS = 30000;
+
+### ./federation#FederationOptions
+export interface FederationOptions extends FederationRule {
+    readonly identityToken: IdentityToken;
     readonly baseUrl?: string | undefined;
-    readonly fallback?: boolean | undefined;
     readonly fetch?: FetchFunction | undefined;
-    readonly env?: EnvSource | (() => EnvSource) | undefined;
-    readonly retries?: number | undefined;
-    readonly backoff?: Backoff | undefined;
-    readonly embeddings?: EmbeddingOptions | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly now?: (() => number) | undefined;
 }
 
-### dist/module.d.ts#createLlmModule
-export declare function createLlmModule(options?: LlmModuleOptions): ProcedureModule;
-
-### dist/module.d.ts#llmModule
-export declare const llmModule: ProcedureModule;
-
-### dist/module.d.ts#registerLlmProcedures
-export declare function registerLlmProcedures(registry?: ProcedureRegistry, options?: LlmModuleOptions): void;
-
-### dist/procedures/llm/complete.d.ts#llmComplete
-export declare function llmComplete(input: LlmCompleteInput, ctx?: ToolContext, settings?: LlmSettings): Promise<LlmCompleteOutput>;
-
-### dist/procedures/llm/stream.d.ts#llmStream
-export declare function llmStream(input: LlmStreamInput, ctx?: ToolContext, settings?: LlmSettings): AsyncGenerator<LlmStreamOutput, void, undefined>;
-
-### dist/procedures/llm/structured.d.ts#MAX_RETRIES
-export declare const MAX_RETRIES = 2;
-
-### dist/procedures/llm/structured.d.ts#llmStructured
-export declare function llmStructured(input: LlmStructuredInput, ctx?: CallLimits["ctx"], settings?: LlmSettings): Promise<LlmStructuredOutput>;
-
-### dist/retry.d.ts#DEFAULT_BACKOFF
-export declare const DEFAULT_BACKOFF: Backoff;
-
-### dist/retry.d.ts#DEFAULT_REQUEST_RETRIES
-export declare const DEFAULT_REQUEST_RETRIES = 2;
-
-### dist/retry.d.ts#MAX_REQUEST_RETRIES
-export declare const MAX_REQUEST_RETRIES = 10;
-
-### dist/retry.d.ts#MAX_RETRY_AFTER_MS
-export declare const MAX_RETRY_AFTER_MS = 60000;
-
-### dist/retry.d.ts#retryAfterMs
-export declare function retryAfterMs(headers: Pick<Headers, "get">, now?: number): number | undefined;
-
-### dist/schema.d.ts#UNSUPPORTED_KEYWORDS
-export declare const UNSUPPORTED_KEYWORDS: readonly string[];
-
-### dist/schema.d.ts#constrainedSchema
-export declare function constrainedSchema(schema: unknown): unknown;
-
-### dist/schema.d.ts#parseAnswer
-export declare function parseAnswer(text: string): ParsedAnswer;
-
-### dist/tools.d.ts#DEFAULT_MAX_ROUNDS
-export declare const DEFAULT_MAX_ROUNDS = 8;
-
-### dist/tools.d.ts#MAX_TOOL_RESULT_CHARS
-export declare const MAX_TOOL_RESULT_CHARS = 200000;
-
-### dist/tools.d.ts#ToolContext
-export type ToolContext = Pick<ProcedureContext, "signal" | "capability"> & Partial<Pick<ProcedureContext, "client" | "registry" | "expose">>;
-
-### dist/tools.d.ts#toolNameOf
-export declare function toolNameOf(key: string): string;
-
-### dist/types.d.ts#LlmCompleteInput
-export interface LlmCompleteInput extends LlmRequestInput, LlmToolInput {
+### ./federation#FederationRule
+export interface FederationRule {
+    readonly federationRuleId: string;
+    readonly organizationId: string;
+    readonly serviceAccountId?: string | undefined;
+    readonly workspaceId?: string | undefined;
 }
 
-### dist/types.d.ts#LlmCompleteOutput
-export interface LlmCompleteOutput {
-    text: string;
-    model: string;
-    stopReason: string;
-    usage: LlmUsage;
-    toolUses: LlmToolUse[];
-    toolCalls: LlmToolCall[];
-    rounds: number;
-    roundLimit: boolean;
+### ./federation#GoogleIdentityOptions
+export interface GoogleIdentityOptions {
+    readonly audience?: string | undefined;
+    readonly fetch?: FetchFunction | undefined;
 }
 
-### dist/types.d.ts#LlmEffort
-export type LlmEffort = "low" | "medium" | "high" | "xhigh" | "max";
+### ./federation#IdentityToken
+export type IdentityToken = (signal: AbortSignal) => Promise<string>;
 
-### dist/types.d.ts#LlmRequestInput
-export interface LlmRequestInput {
-    prompt: string;
-    system?: string | undefined;
-    model?: string | undefined;
-    maxTokens?: number | undefined;
-    temperature?: number | undefined;
-    effort?: LlmEffort | undefined;
-    timeoutMs?: number | undefined;
-    fallback?: boolean | undefined;
-}
+### ./federation#federatedCredential
+export declare function federatedCredential(options: FederationOptions): LlmCredential;
 
-### dist/types.d.ts#LlmStreamInput
-export interface LlmStreamInput extends LlmRequestInput, LlmToolInput {
-}
+### ./federation#federationRuleFromEnv
+export declare function federationRuleFromEnv(env: EnvSource): FederationRule | undefined;
 
-### dist/types.d.ts#LlmStreamOutput
-export type LlmStreamOutput = LlmStreamStart | LlmStreamText | LlmStreamToolUse | LlmStreamToolCall | LlmStreamToolResult | LlmStreamStop;
-
-### dist/types.d.ts#LlmStreamStart
-export interface LlmStreamStart {
-    type: "start";
-    id: string;
-    model: string;
-    usage: LlmUsage;
-}
-
-### dist/types.d.ts#LlmStreamStop
-export interface LlmStreamStop {
-    type: "stop";
-    model: string;
-    stopReason: string;
-    usage: LlmUsage;
-    text: string;
-    toolUses: LlmToolUse[];
-    toolCalls?: LlmToolCall[] | undefined;
-    rounds?: number | undefined;
-    roundLimit?: boolean | undefined;
-}
-
-### dist/types.d.ts#LlmStreamText
-export interface LlmStreamText {
-    type: "text";
-    index: number;
-    text: string;
-}
-
-### dist/types.d.ts#LlmStreamToolCall
-export interface LlmStreamToolCall {
-    type: "tool_call";
-    round: number;
-    id: string;
-    name: string;
-    procedure: string;
-    input: unknown;
-}
-
-### dist/types.d.ts#LlmStreamToolResult
-export interface LlmStreamToolResult extends LlmToolCall {
-    type: "tool_result";
-    round: number;
-}
-
-### dist/types.d.ts#LlmStreamToolUse
-export interface LlmStreamToolUse {
-    type: "tool_use";
-    index: number;
-    id: string;
-    name: string;
-    input: unknown;
-    partialJson?: string | undefined;
-}
-
-### dist/types.d.ts#LlmStructuredInput
-export interface LlmStructuredInput extends LlmRequestInput {
-    schema: Record<string, unknown>;
-    constrained?: boolean | undefined;
-    retries?: number | undefined;
-    requestRetries?: number | undefined;
-}
-
-### dist/types.d.ts#LlmStructuredOutput
-export interface LlmStructuredOutput {
-    value: unknown;
-    model: string;
-    attempts: number;
-    usage: LlmUsage;
-    unchecked: string[];
-}
-
-### dist/types.d.ts#LlmTool
-export interface LlmTool {
-    name: string;
-    description?: string | undefined;
-    inputSchema: Record<string, unknown>;
-    strict?: boolean | undefined;
-}
-
-### dist/types.d.ts#LlmToolCall
-export interface LlmToolCall {
-    id: string;
-    name: string;
-    procedure: string;
-    input: unknown;
-    isError: boolean;
-    output?: unknown;
-    error?: string | undefined;
-}
-
-### dist/types.d.ts#LlmToolChoice
-export type LlmToolChoice = {
-    type: "auto";
-    disableParallelToolUse?: boolean | undefined;
-} | {
-    type: "any";
-    disableParallelToolUse?: boolean | undefined;
-} | {
-    type: "tool";
-    name: string;
-    disableParallelToolUse?: boolean | undefined;
-} | {
-    type: "none";
-};
-
-### dist/types.d.ts#LlmToolInput
-export interface LlmToolInput {
-    tools?: LlmTool[] | undefined;
-    toolChoice?: LlmToolChoice | undefined;
-    retries?: number | undefined;
-    procedures?: string[] | undefined;
-    maxRounds?: number | undefined;
-}
-
-### dist/types.d.ts#LlmToolUse
-export interface LlmToolUse {
-    id: string;
-    name: string;
-    input: unknown;
-}
-
-### dist/types.d.ts#LlmUsage
-export interface LlmUsage {
-    inputTokens: number;
-    outputTokens: number;
-    cacheReadInputTokens: number;
-    cacheCreationInputTokens: number;
-}
+### ./federation#googleIdentityToken
+export declare function googleIdentityToken(options?: GoogleIdentityOptions): IdentityToken;

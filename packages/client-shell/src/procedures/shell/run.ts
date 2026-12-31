@@ -4,6 +4,7 @@
  * Run a command with arguments and return output.
  */
 
+import { outcomeOf } from "../../command/outcome.js";
 import { runCommand } from "../../command/run.js";
 import type { ShellRunInput, ShellRunOutput } from "../../types.js";
 
@@ -34,16 +35,12 @@ export async function shellRun(
   });
 
   const note = `\n[output truncated at ${MAX_OUTPUT_BYTES} bytes]`;
-  const output: ShellRunOutput = {
+  return {
     exitCode: result.exitCode,
     stdout: result.truncated?.stdout ? result.stdout + note : result.stdout,
     stderr: result.truncated?.stderr ? result.stderr + note : result.stderr,
     success: result.success,
     duration: result.duration,
+    ...outcomeOf(result),
   };
-  // A signal means the process was killed (for example by the timeout)
-  if (result.signal) {
-    output.signal = result.signal;
-  }
-  return output;
 }
