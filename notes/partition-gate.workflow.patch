@@ -46,10 +46,10 @@ index 3f6dcf058..10fa41c69 100644
        shell: bash
        working-directory: packages/client-mongo
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index 506ef23a7..6e2609dfe 100644
+index 0e5e2bf60..7aacc4266 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
-@@ -733,7 +733,7 @@ jobs:
+@@ -736,7 +736,7 @@ jobs:
          run: pnpm --filter @procedures/mongo exec vitest run bench/gate-verdict.test.ts
        - name: Test the verdict of the partitions
          if: steps.partition.outputs.changed == 'true' || steps.partition.outputs.limits == 'true'
@@ -58,7 +58,7 @@ index 506ef23a7..6e2609dfe 100644
        # A tighter limit and a new model are free. A looser limit needs a new reason in the file.
        - name: Check the file of limits against its base
          if: steps.partition.outputs.limits == 'true'
-@@ -891,10 +891,11 @@ jobs:
+@@ -898,10 +898,11 @@ jobs:
            gate: speed
  
    # The gate row of the partition store (roadmap CLI-96). A pull request that changes the source of the
@@ -74,7 +74,7 @@ index 506ef23a7..6e2609dfe 100644
    mongo-partition:
      name: MongoDB (the partition gate row, ${{ matrix.case }})
      needs: plan
-@@ -910,15 +911,17 @@ jobs:
+@@ -917,15 +918,17 @@ jobs:
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
          with:
            persist-credentials: false
@@ -93,7 +93,7 @@ index 506ef23a7..6e2609dfe 100644
    mongo-partition-bounds:
      name: MongoDB (the partition gate row, ${{ matrix.bound }} writes in flight)
      needs: [plan, mongo-partition]
-@@ -934,8 +937,10 @@ jobs:
+@@ -941,8 +944,10 @@ jobs:
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
          with:
            persist-credentials: false
@@ -104,7 +104,7 @@ index 506ef23a7..6e2609dfe 100644
            job: ${{ matrix.bound }}
            case: 200-p2
            artifact: partition-gate-bound-${{ matrix.bound }}
-@@ -964,8 +969,7 @@ jobs:
+@@ -971,8 +976,7 @@ jobs:
          id: look
          working-directory: packages/client-mongo
          run: |
@@ -114,7 +114,7 @@ index 506ef23a7..6e2609dfe 100644
  
    mongo-partition-more:
      name: MongoDB (the second look of the partition gate row, ${{ matrix.case }})
-@@ -982,8 +986,10 @@ jobs:
+@@ -989,8 +993,10 @@ jobs:
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
          with:
            persist-credentials: false
@@ -125,7 +125,7 @@ index 506ef23a7..6e2609dfe 100644
            job: "2"
            case: ${{ matrix.case }}
            artifact: partition-gate-more-${{ matrix.case }}
-@@ -1019,10 +1025,9 @@ jobs:
+@@ -1026,10 +1032,9 @@ jobs:
          working-directory: packages/client-mongo
          run: |
            status=0
@@ -139,7 +139,7 @@ index 506ef23a7..6e2609dfe 100644
            if [ "$status" = 1 ]; then echo "::error title=The partition gate row blocks this change::$(jq -r .text partition-gate.json)"; fi
            exit "$status"
        - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-@@ -1032,7 +1037,6 @@ jobs:
+@@ -1039,7 +1044,6 @@ jobs:
            path: |
              packages/client-mongo/bench-out/
              packages/client-mongo/bench-bounds/
@@ -208,7 +208,7 @@ index e99e4c097..a73f57053 100644
            name: partition-candidates
            path: ${{ runner.temp }}/candidates.json
 diff --git a/.github/workflows/stream-cost.yml b/.github/workflows/stream-cost.yml
-index 0326d2e81..d2754e1d2 100644
+index 49a7f88b9..8d6310317 100644
 --- a/.github/workflows/stream-cost.yml
 +++ b/.github/workflows/stream-cost.yml
 @@ -285,19 +285,12 @@ jobs:
