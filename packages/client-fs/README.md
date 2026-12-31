@@ -17,7 +17,7 @@ File system operations as RPC procedures. Read, write, copy, move, glob files an
 - **JSON utilities**: Read and parse JSON files
 - **Zod validation**: Runtime type safety on all inputs
 
-The package has 11 procedures. Its register entry (`import "@procedures/fs/register"`) registers them:
+The package has 15 procedures. Its register entry (`import "@procedures/fs/register"`) registers them:
 `fs.read`, `fs.write`, `fs.exists`, `fs.stat`, `fs.mkdir`, `fs.rm`, `fs.readdir`, `fs.copy`, `fs.move`, `fs.glob`, `fs.read.json`, `fs.write.json`, `fs.hash`, `fs.temp`, `fs.watch`
 
 ## Architecture
@@ -128,6 +128,7 @@ const { root, fs, confined, programs, refused, unchanged } = confineToRoot(regis
 - Each `fs.*` procedure gets the handler of `createFsModule({ root })`.
 - Each other procedure gets the decision of `rootDecisionOf(procedure)`. The decision reads the rules of `metadata.fsRoot`, or the effects of a procedure without rules.
 - A confined procedure gets each path of its rules in the root. A procedure that the root cannot confine gives `FORBIDDEN` with the reason `outside-root`, as a path outside the root does.
+- A program reads a `..` after a symlink from the target of the symlink. `confineToRoot()` refuses such a name when the check reads another path.
 - The handler of a confined procedure and of a program procedure gets the root in `ctx.fsRoot`. A procedure that starts a program uses it to keep the program in the root, as `git.*` does.
 - A nested call of another procedure finds the new handler in the registry. Thus `lib.scan`, which calls `fs.readdir`, reads only the folders in the root.
 - The root must be a folder that exists. Otherwise the function throws, and the host does not start.
@@ -152,7 +153,11 @@ The entry `@procedures/fs/root` has the rules of the root without the procedures
 - For a path that does not exist, the check uses the real path of the nearest folder above it. Thus a write or `fs.mkdir` cannot go out of the root through a symlinked folder.
 - The check follows a symlink to its target, also when the target does not exist, because a write follows the symlink too.
 - Each path input of each procedure gets the check: `path`, `src`, `dest` and the `cwd` of `fs.glob`.
-- `fs.glob` refuses an absolute pattern, a pattern that starts with a drive and a pattern with a `..` segment. It also removes each match whose real path is outside the root.
+- `fs.glob` refuses an absolute pattern, a pattern that starts with a drive and a pattern with a `..` segment.
+- The search of `fs.glob` opens no folder outside the root. The names before the first wildcard can go through a symlink in the root. A wildcard and a brace group do not enter a symlink.
+- `fs.glob` leaves out a symlink that goes out of the root, and a symlink that has no real path.
+- `fs.rm`, `fs.move` and the destination of `fs.copy` refuse the root itself: `.`, an empty path, `sub/..` and the absolute path of the root. `fs.write.json` refuses it too.
+- `fs.rm`, `fs.move` and the destination of `fs.copy` refuse a symlink outside the root, also when it goes into the root.
 - `fs.readdir` with `includeStats` gives no stats for an entry that goes out of the root.
 - The procedures get the absolute path, so the paths of the output are absolute.
 - On Windows, the check ignores the case of the letters, and `/` and `\` are equal.
@@ -160,11 +165,54 @@ The entry `@procedures/fs/root` has the rules of the root without the procedures
 - If the root does not exist, each procedure fails with the code `ENOENT`.
 - Without a root, the procedures operate on each path as before. `createFsModule()` gives `fsModule`.
 
+### The hold of the root
+
+The check of a path and its operation start in one hold of the root. The hold keeps the links of the root the same between the two steps, for the calls of one process.
+
+- `fs.copy` and `fs.move` can move a link, so they have the root alone. The other procedures share the root.
+- The hold covers one tree: the root, the folders in it, and the symlinks that its path goes through. Calls of two different folders do not wait for each other.
+- `fs.read`, `fs.read.json` and `fs.hash` hold the root only until the file is open. A slow read thus does not stop the other calls.
+- A wait for the root has a limit. At the limit, the call gives an `InvocationError` with the code `TIMEOUT`.
+- The default limit is 60,000 milliseconds. Set another limit with the option `waitMs` of `createFsModule()` or `confineToRoot()`. With `waitMs: 0`, a call does not wait.
+- Two loaded copies of this package in one process share the hold.
+
+```ts
+import { confineToRoot, createFsModule } from "@procedures/fs/module";
+
+const files = createFsModule({ root: "/work/project", waitMs: 5_000 });
+const result = confineToRoot(registry, "/work/project", { waitMs: 5_000 });
+```
+
+Another package takes the hold with `holdRoot(root, mode, work, options)` of `@procedures/fs/root`. The `mode` is `shared`, or `exclusive` for work that can make a link.
+
+Each hold gives a measurement of the histogram `procedure.root_hold.wait.duration`, with the mode and the end of the wait. Each wait also gives a span `root_hold.wait`. They hold no path.
+
 ### Limits
 
-- The check and the operation are two steps. The check does not see a symlink that a process changes between the two steps.
+- The check and the operation are two steps. The check does not see a symlink that another process changes between the two steps.
+- A path in the root can go through a folder outside the root and back into the root. The hold does not cover the links in that other folder.
 - `createFsModule({ root })` and `confineFsProcedures()` confine only the `fs.*` procedures and their nested calls. `confineToRoot()` also confines or refuses the other procedures.
 - The root does not replace the permissions of the operating system.
+
+## The stop of a call
+
+Each file procedure ends at the abort of the signal of its call. The error has the code `ABORTED`. When a time limit stopped the signal, the code is `TIMEOUT`. The stream of `fs.watch` ends without an error.
+
+- The caller gets the answer at the abort, also when the file system gives no answer.
+- An operation that the system started continues to its end, because Node.js cannot stop it. The call starts no new operation after the abort.
+- The call keeps the hold of its root until that operation ends.
+- A long work stops between two parts: a read, a hash, a walk, a copy or a delete of a folder. A stopped delete leaves the other entries. A stopped copy or move removes its part, and the destination stays as it was.
+- A stopped `fs.write` can leave a part of the content. `fs.write.json` leaves the old file or the new file.
+- `fs.glob` with `dot: true` and without a root stops only after its walk. The caller still gets the answer at the abort.
+
+## A pipe, a socket and a device
+
+The open of a pipe waits for its other side, and Node.js cannot stop that wait. Thus the procedures refuse such a path at once, with the code `ERR_FS_NOT_A_FILE`:
+
+- `fs.read`, `fs.read.json`, `fs.hash` and the source of `fs.copy` refuse a pipe, a socket and a device.
+- `fs.write` refuses a pipe and a socket. It accepts a device, for example `/dev/null`.
+- The destination of `fs.copy` and `fs.move` refuses a pipe, a socket and a device.
+- `fs.copy` and `fs.move` do not follow a symlink, so a symlink to a pipe is a correct source and a correct destination.
 
 ## File helpers
 
@@ -518,9 +566,7 @@ interface ReaddirEntry {
 
 #### `fs.copy`
 
-Copy a file or directory.
-
-Without `overwrite`, an existing destination is an error with the code `EEXIST`, and the copy changes nothing. This applies to a file and to a folder. With `overwrite`, the copy replaces the files at the destination.
+Copy a file, a symlink or a directory. The section [The rules of a copy and a move](#the-rules-of-a-copy-and-a-move) applies.
 
 ```typescript
 // Copy file
@@ -564,7 +610,7 @@ interface CopyOutput {
 
 #### `fs.move`
 
-Move or rename a file or directory.
+Move or rename a file, a symlink or a directory. The section [The rules of a copy and a move](#the-rules-of-a-copy-and-a-move) applies.
 
 ```typescript
 await client.exec(
@@ -594,11 +640,51 @@ interface MoveOutput {
 }
 ```
 
+#### The rules of a copy and a move
+
+**The same tree.** A symlink stays a symlink with the same target text. Each entry keeps its times and its mode. Some systems and Node.js versions round a time when they write it, so its last digits can differ. A move to another disk gives the same result as a move on one disk.
+
+**An existing destination.** Without `overwrite`, it is an error with the code `EEXIST`, and the call changes nothing. The system refuses the name, so this is also true when another process makes the entry during the call.
+
+**`overwrite` replaces the destination as a whole:**
+
+| Source | Destination | Result |
+| --- | --- | --- |
+| a file or a symlink | a file or a symlink | The source replaces it. The target of an old symlink does not change. |
+| a folder | a folder | The source replaces it. Files that are only in the old folder are removed. |
+| a file or a symlink | a folder | An error with the code `EISDIR`. |
+| a folder | a file or a symlink | An error with the code `ENOTDIR`. |
+
+To keep the files that are only in the old folder, copy each entry of the source to its own destination.
+
+A pipe, a socket and a device at the destination always stay, and the call gives the code `ERR_FS_NOT_A_FILE`. A symlink to one of them is a symlink.
+
+**A failure or a stop.** The copy grows next to the destination, with a name such as `.dist.4f1c0a9be2d37586.tmp`. It gets the correct name at the end. After a failure, the call removes this part, and the source and the destination are as they were.
+
+When the process itself stops at once, an entry with such a name can stay. **Examine it before you remove it.** It is one of these:
+
+- A part of a copy. The source is still whole at its name.
+- The old entry of a destination that has no entry. The process stopped between the two steps of a replacement.
+- The old entry of a complete replacement, or the source of a complete move. The new entry is whole at the destination.
+
+**Other rules:**
+
+- A move to another disk deletes the source only after the whole copy has its name.
+- An entry can stay when the system refuses its delete or its way back. Then the error has the path of that entry in `path`.
+- A source in its destination, a destination in its source, and a copy of an entry onto itself give the code `EINVAL`.
+
+**Limits:**
+
+- The replacement of a folder has two renames. Between them, the destination does not exist for a short time. A file that a move from another disk replaces has the same limit.
+- The owner of a file, hard links and extended attributes do not stay in a copy.
+- A file system that cannot keep a time or a mode gets only the content.
+- The files of the two folders use the disk together until the end of the call.
+
 ### Pattern Matching Operations
 
 #### `fs.glob`
 
-Find files matching a glob pattern using the Node.js `fs.glob` API (`node:fs/promises`, requires Node >= 22).
+Find files matching a glob pattern using the Node.js `fs.glob` API (`node:fs/promises`, requires Node >= 22). With a root, the procedure uses its own walk with the same matches, because the walk of Node.js enters symlinks.
 
 With `dot: true`, the walk uses the glob matcher of `@mark1russell7/files`. Each wildcard matches a name that starts with `.`, and a brace group can hold a dot name, for example `{.github,docs}/**`. The matcher knows `*`, `**`, `?`, sets and brace groups.
 
@@ -715,7 +801,7 @@ await client.exec(["fs", "write", "json"], { path: "./data.json", value: { a: 1 
 
 #### `fs.hash`
 
-The procedure gives the hash of a file as hexadecimal text: `sha256` (the default), `sha512`, `sha1` or `md5`. It reads the file as a stream.
+The procedure gives the hash of a file as hexadecimal text: `sha256` (the default), `sha512`, `sha1` or `md5`. It reads the file in parts, so a large file does not fill the memory.
 
 ```typescript
 const { hash, size } = await client.exec(["fs", "hash"], { path: "./archive.tgz" });
@@ -1017,6 +1103,8 @@ import "@procedures/cli-run/register"; // registers its procedures
 ### Runtime Dependencies
 
 - **@procedures/client** - Core client procedure system
+- **@mark1russell7/files** - Paths, glob matching and the atomic write
+- **@opentelemetry/api** - The span and the histogram of the wait for a root
 - **zod** (^3.24.0) - Runtime type validation
 
 ### Implicit Dependencies
@@ -1041,7 +1129,9 @@ client-fs/
 │   ├── index.ts                  # Main entry point
 │   ├── module.ts                 # fsModule, createFsModule({ root })
 │   ├── root.ts                   # The check of a path against the root (the ./root entry)
+│   ├── root-hold.ts              # The hold of a root: the lock, its wait and its limit
 │   ├── handlers.ts               # The handlers with a root
+│   ├── stop.ts                   # The end of a call at the abort of its signal
 │   ├── confine.ts                # The root for the other procedures of a registry
 │   ├── files/                    # The file helpers (the ./files entry): atomic write, NDJSON tail, lock, edit
 │   ├── procedures/

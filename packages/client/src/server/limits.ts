@@ -43,6 +43,8 @@ import { millisecondsIn } from "../duration.js";
 import { writeLog } from "../logger.js";
 import { effectsOf, isReadOnly } from "../procedures/capability.js";
 import { pathToKey, type Effects, type ProcedurePath } from "../procedures/types.js";
+import { CallLimitError } from "./call-limit-error.js";
+import { errorResponse } from "./error-response.js";
 import { exposePatterns } from "./host-policy.js";
 import type { Principal, ServerRequest, ServerResponse } from "./types.js";
 
@@ -407,5 +409,87 @@ export function rateLimitedResponse(id: string, refusal: CallLimitRefusal, what 
       retryable: true,
     },
     metadata: { [RETRY_AFTER]: waitMs, reason: refused.cause },
+  };
+}
+
+/** The facts of a call target that the limits read: a procedure, or the method of a handler of `register()`. */
+export type LimitTarget = { readonly path: ProcedurePath; readonly metadata?: unknown };
+
+/** The facts of a nested call that the limits read: its procedure, its path, its depth and its input. */
+export interface NestedLimitTarget extends NestedPlace {
+  readonly path: ProcedurePath;
+  readonly procedure: LimitTarget;
+}
+
+/**
+ * The admission of a call by the limits: the refusal, or the call goes in. A call that holds units
+ * of an in-flight bound also gets their release (CLI-132).
+ */
+export type LimitAdmission =
+  | { readonly refusal: ServerResponse<unknown>; readonly release?: undefined }
+  | { readonly refusal?: undefined; readonly release?: CallLimitRelease | undefined };
+
+/**
+ * The limits of a server, as the engine reads them (CLI-40). `serverLimits()` makes them from the
+ * declarations. The engine imports only this interface, so a server without limits loads no limiter.
+ */
+export interface ServerLimits {
+  /** The keyed limiters, in the sequence of the limits. */
+  readonly limiters: readonly KeyedLimiter[];
+  /** True when a limit takes the units of the nested calls. */
+  readonly coversNested: boolean;
+  /**
+   * The limits of a call at the door: the refusal, or the admission with the release of the units
+   * of the in-flight bounds (CLI-132). A key or a cover function that throws gives
+   * `INTERNAL_ERROR`, so a defect of a limit does not let a call in.
+   */
+  admit(target: LimitTarget, request: ServerRequest<unknown>): Promise<LimitAdmission>;
+  /**
+   * The limits of a nested call: the units of each limit without `nested: false` that covers it.
+   * The method throws a refusal as a `CallLimitError`, so the error has the code, the wait and the
+   * metadata of a refusal at the door. A key or a cover function that throws gives
+   * `INTERNAL_ERROR`. The invocation calls the release at the end of the nested call (CLI-132).
+   */
+  admitNested(target: NestedLimitTarget, request: ServerRequest<unknown>): Promise<CallLimitRelease | undefined>;
+}
+
+/** This function gives an error with the code of a defect of the server. */
+function internalError(message: string): Error {
+  return Object.assign(new Error(message), { code: "INTERNAL_ERROR" });
+}
+
+/**
+ * This function makes the limits of a server from their declarations: one keyed limiter for each
+ * limit, on the clock of the server (CLI-40). `ProcedureServer` calls it for its option `limits`.
+ *
+ * @example
+ * ```typescript
+ * const server = new ServerEngine({ limits: serverLimits([{ name: "calls", key: "principal", limit }], { clock }) });
+ * ```
+ */
+export function serverLimits(limits: readonly CallLimit[], options: CallLimiterOptions): ServerLimits {
+  const limiter = callLimiter(limits, options);
+  return {
+    limiters: limiter.limiters,
+    coversNested: limiter.coversNested,
+    async admit(target, request) {
+      try {
+        const entry = await limiter.enter(limitedCall(target, request));
+        return entry.refused ? { refusal: rateLimitedResponse(request.id, entry.refused) } : { release: entry.release };
+      } catch (error) {
+        return { refusal: errorResponse(request.id, internalError(`The limits of the server cannot admit the call: ${errorMessage(error)}`), request) };
+      }
+    },
+    async admitNested(target, request) {
+      const name = pathToKey(target.path);
+      let entry: CallEntry;
+      try {
+        entry = await limiter.enter(limitedCall(target.procedure, request, target));
+      } catch (error) {
+        throw internalError(`The limits of the server cannot admit the nested call of ${name}: ${errorMessage(error)}`);
+      }
+      if (entry.refused) throw new CallLimitError(rateLimitedResponse(request.id, entry.refused, `the nested call of ${name}`));
+      return entry.release;
+    },
   };
 }

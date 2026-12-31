@@ -6,228 +6,238 @@
 
 ## . (dist/index.d.ts): names
 
-ACCESS_ATTRIBUTES: dist/people-telemetry.d.ts#ACCESS_ATTRIBUTES
-ACCESS_SCOPE: dist/people-telemetry.d.ts#ACCESS_SCOPE
-Access: dist/access.d.ts#Access
-AccessAdmitOptions: dist/admit.d.ts#AccessAdmitOptions
-AccessContext: dist/access.d.ts#AccessContext
-AccessEntry: dist/access.d.ts#AccessEntry
-AccessList: dist/access.d.ts#AccessList
-AccessLists: dist/access.d.ts#AccessLists
-AccessPolicy: dist/access.d.ts#AccessPolicy
-AccessSubject: dist/access.d.ts#AccessSubject
-AccessWriteGuardOptions: dist/admit.d.ts#AccessWriteGuardOptions
-CHANGE_COUNT: dist/people-telemetry.d.ts#CHANGE_COUNT
-CHANGE_DURATION: dist/people-telemetry.d.ts#CHANGE_DURATION
-CHANGE_SPAN: dist/people-telemetry.d.ts#CHANGE_SPAN
-ChangeErrorCode: dist/people-telemetry.d.ts#ChangeErrorCode
-ChangeOutcome: dist/people-telemetry.d.ts#ChangeOutcome
-DEFAULT_RIGHTS: dist/access.d.ts#DEFAULT_RIGHTS
-PEOPLE_MODULE_NAME: dist/module.d.ts#PEOPLE_MODULE_NAME
-PeopleCaller: dist/people.d.ts#PeopleCaller
-PeopleChangeError: dist/people-telemetry.d.ts#PeopleChangeError
-PeopleChangeOutput: dist/people.d.ts#PeopleChangeOutput
-PeopleCheckOutput: dist/people.d.ts#PeopleCheckOutput
-PeopleCommit: dist/people.d.ts#PeopleCommit
-PeopleCommitResult: dist/people.d.ts#PeopleCommitResult
-PeopleProceduresOptions: dist/people.d.ts#PeopleProceduresOptions
-PeopleSnapshot: dist/people.d.ts#PeopleSnapshot
-PeopleStore: dist/people.d.ts#PeopleStore
-Right: dist/access.d.ts#Right
-RightsModel: dist/access.d.ts#RightsModel
-SubjectOfOptions: dist/admit.d.ts#SubjectOfOptions
-accessAdmitItem: dist/admit.d.ts#accessAdmitItem
-accessModule: dist/module.d.ts#accessModule
-accessWriteGuard: dist/admit.d.ts#accessWriteGuard
-asAccessList: dist/access.d.ts#asAccessList
-createPeopleModule: dist/module.d.ts#createPeopleModule
-observeChange: dist/people-telemetry.d.ts#observeChange
-peopleProcedures: dist/people.d.ts#peopleProcedures
-registerAccessProcedures: dist/module.d.ts#registerAccessProcedures
-subjectOf: dist/admit.d.ts#subjectOf
-traceparentOf: dist/people-telemetry.d.ts#traceparentOf
+ACCESS_ATTRIBUTES: .#ACCESS_ATTRIBUTES
+ACCESS_SCOPE: .#ACCESS_SCOPE
+Access: .#Access
+AccessAdmitOptions: .#AccessAdmitOptions
+AccessContext: .#AccessContext
+AccessEntry: .#AccessEntry
+AccessList: .#AccessList
+AccessLists: .#AccessLists
+AccessPolicy: .#AccessPolicy
+AccessSubject: .#AccessSubject
+AccessWriteGuardOptions: .#AccessWriteGuardOptions
+CHANGE_COUNT: .#CHANGE_COUNT
+CHANGE_DURATION: .#CHANGE_DURATION
+CHANGE_SPAN: .#CHANGE_SPAN
+ChangeErrorCode: .#ChangeErrorCode
+ChangeOutcome: .#ChangeOutcome
+DEFAULT_RIGHTS: .#DEFAULT_RIGHTS
+PEOPLE_MODULE_NAME: .#PEOPLE_MODULE_NAME
+PeopleCaller: .#PeopleCaller
+PeopleChangeError: .#PeopleChangeError
+PeopleChangeOutput: .#PeopleChangeOutput
+PeopleCheckOutput: .#PeopleCheckOutput
+PeopleCommit: .#PeopleCommit
+PeopleCommitResult: .#PeopleCommitResult
+PeopleProceduresOptions: .#PeopleProceduresOptions
+PeopleSnapshot: .#PeopleSnapshot
+PeopleStore: .#PeopleStore
+Right: .#Right
+RightsModel: .#RightsModel
+SubjectOfOptions: .#SubjectOfOptions
+accessAdmitItem: .#accessAdmitItem
+accessModule: .#accessModule
+accessWriteGuard: .#accessWriteGuard
+asAccessList: .#asAccessList
+createPeopleModule: .#createPeopleModule
+observeChange: .#observeChange
+peopleProcedures: .#peopleProcedures
+registerAccessProcedures: .#registerAccessProcedures
+subjectOf: .#subjectOf
+traceparentOf: .#traceparentOf
 
 ## ./workspaces (dist/workspaces/index.d.ts): names
 
-ACCESS: dist/workspaces/model.d.ts#ACCESS
-ALL: dist/workspaces/checks.d.ts#ALL
-type AccessDecision: dist/workspaces/checks.d.ts#AccessDecision
-type Budget: dist/workspaces/model.d.ts#Budget
-type BuiltInRole: dist/workspaces/roles.d.ts#BuiltInRole
-CHANGE_EVENT_PREFIX: dist/workspaces/changes.d.ts#CHANGE_EVENT_PREFIX
-CHANGE_KINDS: dist/workspaces/changes.d.ts#CHANGE_KINDS
-type ChangeBefore: dist/workspaces/changes.d.ts#ChangeBefore
-type ChangeDecision: dist/workspaces/changes.d.ts#ChangeDecision
-type ChangeKind: dist/workspaces/changes.d.ts#ChangeKind
-type ChangeRequest: dist/workspaces/changes.d.ts#ChangeRequest
-DEFAULT_ROLES: dist/workspaces/roles.d.ts#DEFAULT_ROLES
-type DecisionChange: dist/workspaces/decisions.d.ts#DecisionChange
-type DecisionEngine: dist/workspaces/decisions.d.ts#DecisionEngine
-type FlowCheck: dist/workspaces/checks.d.ts#FlowCheck
-type FlowRow: dist/workspaces/checks.d.ts#FlowRow
-type Grant: dist/workspaces/model.d.ts#Grant
-type GrantAccess: dist/workspaces/model.d.ts#GrantAccess
-ID_PATTERN: dist/workspaces/ids.d.ts#ID_PATTERN
-type JoinNode: dist/workspaces/joins.d.ts#JoinNode
-type JoinScope: dist/workspaces/joins.d.ts#JoinScope
-type Label: dist/workspaces/labels.d.ts#Label
-type LabelCounts: dist/workspaces/labels.d.ts#LabelCounts
-type LabelOptions: dist/workspaces/labels.d.ts#LabelOptions
-type LabelRule: dist/workspaces/model.d.ts#LabelRule
-type LabelRules: dist/workspaces/model.d.ts#LabelRules
-type LabelSource: dist/workspaces/labels.d.ts#LabelSource
-type LinkTarget: dist/workspaces/checks.d.ts#LinkTarget
-type LinkView: dist/workspaces/checks.d.ts#LinkView
-MEMBER_ROLES: dist/workspaces/roles.d.ts#MEMBER_ROLES
-type Member: dist/workspaces/model.d.ts#Member
-type MemberRole: dist/workspaces/roles.d.ts#MemberRole
-type MoveDecision: dist/workspaces/pipeline.d.ts#MoveDecision
-PIPELINE_NOTES: dist/workspaces/pipeline.d.ts#PIPELINE_NOTES
-PIPELINE_PROBLEMS: dist/workspaces/pipeline.d.ts#PIPELINE_PROBLEMS
-PRIVATE_ITEM: dist/workspaces/checks.d.ts#PRIVATE_ITEM
-type PeopleChange: dist/workspaces/changes.d.ts#PeopleChange
-type PeopleEvent: dist/workspaces/changes.d.ts#PeopleEvent
-type PeopleView: dist/workspaces/changes.d.ts#PeopleView
-type PeopleWorkspaceView: dist/workspaces/changes.d.ts#PeopleWorkspaceView
-type Person: dist/workspaces/model.d.ts#Person
-type PickResult: dist/workspaces/checks.d.ts#PickResult
-type Pipeline: dist/workspaces/pipeline.d.ts#Pipeline
-type PipelineFinding: dist/workspaces/pipeline.d.ts#PipelineFinding
-type PipelineFindingCode: dist/workspaces/pipeline.d.ts#PipelineFindingCode
-type PipelineMove: dist/workspaces/pipeline.d.ts#PipelineMove
-type PipelinePlan: dist/workspaces/pipeline.d.ts#PipelinePlan
-type PipelinePlanOptions: dist/workspaces/pipeline.d.ts#PipelinePlanOptions
-type PipelineRow: dist/workspaces/pipeline.d.ts#PipelineRow
-type PipelineStage: dist/workspaces/pipeline.d.ts#PipelineStage
-RECORD_KINDS: dist/workspaces/records.d.ts#RECORD_KINDS
-RECORD_POLICY: dist/workspaces/records.d.ts#RECORD_POLICY
-RECORD_PREFIX: dist/workspaces/records.d.ts#RECORD_PREFIX
-REFUSAL_CODES: dist/workspaces/changes.d.ts#REFUSAL_CODES
-ROLE_RIGHTS: dist/workspaces/roles.d.ts#ROLE_RIGHTS
-type RecordGrant: dist/workspaces/records.d.ts#RecordGrant
-type RecordGrantApproval: dist/workspaces/records.d.ts#RecordGrantApproval
-type RecordGrantModel: dist/workspaces/records.d.ts#RecordGrantModel
-type RecordGrantState: dist/workspaces/records.d.ts#RecordGrantState
-type RecordKind: dist/workspaces/records.d.ts#RecordKind
-type RecordRef: dist/workspaces/records.d.ts#RecordRef
-type RefusalCode: dist/workspaces/changes.d.ts#RefusalCode
-type RightExplanation: dist/workspaces/changes.d.ts#RightExplanation
-type Role: dist/workspaces/roles.d.ts#Role
-type RulePattern: dist/workspaces/model.d.ts#RulePattern
-STEP_UP_MAX_AGE_MS: dist/workspaces/changes.d.ts#STEP_UP_MAX_AGE_MS
-STEP_UP_MAX_SKEW_MS: dist/workspaces/changes.d.ts#STEP_UP_MAX_SKEW_MS
-type StepUp: dist/workspaces/changes.d.ts#StepUp
-type Subject: dist/workspaces/labels.d.ts#Subject
-WORKSPACE_POLICY: dist/workspaces/policy.d.ts#WORKSPACE_POLICY
-WORKSPACE_PREFIX: dist/workspaces/policy.d.ts#WORKSPACE_PREFIX
-WORKSPACE_RIGHTS: dist/workspaces/roles.d.ts#WORKSPACE_RIGHTS
-type Workspace: dist/workspaces/model.d.ts#Workspace
-type WorkspaceModel: dist/workspaces/model.d.ts#WorkspaceModel
-type WorkspaceSubject: dist/workspaces/policy.d.ts#WorkspaceSubject
-type WriteChoice: dist/workspaces/checks.d.ts#WriteChoice
-applyChange: dist/workspaces/changes.d.ts#applyChange
-canAccess: dist/workspaces/checks.d.ts#canAccess
-canFlow: dist/workspaces/checks.d.ts#canFlow
-canIn: dist/workspaces/policy.d.ts#canIn
-canRead: dist/workspaces/checks.d.ts#canRead
-canReadDoc: dist/workspaces/checks.d.ts#canReadDoc
-canWrite: dist/workspaces/checks.d.ts#canWrite
-canWriteDoc: dist/workspaces/checks.d.ts#canWriteDoc
-changeBefore: dist/workspaces/changes.d.ts#changeBefore
-changeEvent: dist/workspaces/changes.d.ts#changeEvent
-changeRight: dist/workspaces/changes.d.ts#changeRight
-changeWorkspace: dist/workspaces/changes.d.ts#changeWorkspace
-changeWorkspaces: dist/workspaces/changes.d.ts#changeWorkspaces
-checkChange: dist/workspaces/changes.d.ts#checkChange
-countLabels: dist/workspaces/labels.d.ts#countLabels
-decisionCount: dist/workspaces/decisions.d.ts#decisionCount
-decisionDiff: dist/workspaces/decisions.d.ts#decisionDiff
-decisionsOf: dist/workspaces/decisions.d.ts#decisionsOf
-explainRight: dist/workspaces/changes.d.ts#explainRight
-flowPaths: dist/workspaces/checks.d.ts#flowPaths
-flowTable: dist/workspaces/checks.d.ts#flowTable
-homeOfScope: dist/workspaces/records.d.ts#homeOfScope
-isJoin: dist/workspaces/joins.d.ts#isJoin
-joinNotes: dist/workspaces/joins.d.ts#joinNotes
-joinProblems: dist/workspaces/joins.d.ts#joinProblems
-joinScope: dist/workspaces/joins.d.ts#joinScope
-joinSides: dist/workspaces/joins.d.ts#joinSides
-joinTree: dist/workspaces/joins.d.ts#joinTree
-labelOf: dist/workspaces/labels.d.ts#labelOf
-linkView: dist/workspaces/checks.d.ts#linkView
-memberships: dist/workspaces/checks.d.ts#memberships
-mixedLabels: dist/workspaces/checks.d.ts#mixedLabels
-modelProblems: dist/workspaces/model.d.ts#modelProblems
-moveKey: dist/workspaces/pipeline.d.ts#moveKey
-peopleView: dist/workspaces/changes.d.ts#peopleView
-personOf: dist/workspaces/model.d.ts#personOf
-personSubject: dist/workspaces/policy.d.ts#personSubject
-pickWorkspace: dist/workspaces/checks.d.ts#pickWorkspace
-pipelineFindings: dist/workspaces/pipeline.d.ts#pipelineFindings
-pipelineMove: dist/workspaces/pipeline.d.ts#pipelineMove
-pipelinePlan: dist/workspaces/pipeline.d.ts#pipelinePlan
-pipelineTable: dist/workspaces/pipeline.d.ts#pipelineTable
-reach: dist/workspaces/checks.d.ts#reach
-readable: dist/workspaces/checks.d.ts#readable
-readersOf: dist/workspaces/checks.d.ts#readersOf
-recordAccess: dist/workspaces/records.d.ts#recordAccess
-recordGrantState: dist/workspaces/records.d.ts#recordGrantState
-recordGrantWaitsFor: dist/workspaces/records.d.ts#recordGrantWaitsFor
-recordGrantsOf: dist/workspaces/records.d.ts#recordGrantsOf
-recordLists: dist/workspaces/records.d.ts#recordLists
-recordScope: dist/workspaces/records.d.ts#recordScope
-roleApplies: dist/workspaces/roles.d.ts#roleApplies
-roleGives: dist/workspaces/roles.d.ts#roleGives
-roleProblems: dist/workspaces/roles.d.ts#roleProblems
-roleRights: dist/workspaces/roles.d.ts#roleRights
-rolesOf: dist/workspaces/roles.d.ts#rolesOf
-ruleMatches: dist/workspaces/labels.d.ts#ruleMatches
-selectionOf: dist/workspaces/checks.d.ts#selectionOf
-valueMatches: dist/workspaces/labels.d.ts#valueMatches
-withPipelinePlan: dist/workspaces/pipeline.d.ts#withPipelinePlan
-workspaceAccess: dist/workspaces/policy.d.ts#workspaceAccess
-workspaceById: dist/workspaces/model.d.ts#workspaceById
-workspaceLists: dist/workspaces/policy.d.ts#workspaceLists
-workspaceScope: dist/workspaces/policy.d.ts#workspaceScope
-workspaceSubject: dist/workspaces/policy.d.ts#workspaceSubject
-writable: dist/workspaces/checks.d.ts#writable
-writeChoices: dist/workspaces/checks.d.ts#writeChoices
+ACCESS: ./workspaces#ACCESS
+ALL: ./workspaces#ALL
+type AccessDecision: ./workspaces#AccessDecision
+type Budget: ./workspaces#Budget
+type BuiltInRole: ./workspaces#BuiltInRole
+CHANGE_EVENT_PREFIX: ./workspaces#CHANGE_EVENT_PREFIX
+CHANGE_KINDS: ./workspaces#CHANGE_KINDS
+type ChangeBefore: ./workspaces#ChangeBefore
+type ChangeDecision: ./workspaces#ChangeDecision
+type ChangeKind: ./workspaces#ChangeKind
+type ChangeRequest: ./workspaces#ChangeRequest
+DEFAULT_ROLES: ./workspaces#DEFAULT_ROLES
+type DecisionChange: ./workspaces#DecisionChange
+type DecisionEngine: ./workspaces#DecisionEngine
+type FlowCheck: ./workspaces#FlowCheck
+type FlowRow: ./workspaces#FlowRow
+type Grant: ./workspaces#Grant
+type GrantAccess: ./workspaces#GrantAccess
+ID_PATTERN: ./workspaces#ID_PATTERN
+type JoinNode: ./workspaces#JoinNode
+type JoinScope: ./workspaces#JoinScope
+type Label: ./workspaces#Label
+type LabelCounts: ./workspaces#LabelCounts
+type LabelOptions: ./workspaces#LabelOptions
+type LabelRule: ./workspaces#LabelRule
+type LabelRules: ./workspaces#LabelRules
+type LabelSource: ./workspaces#LabelSource
+type LinkTarget: ./workspaces#LinkTarget
+type LinkView: ./workspaces#LinkView
+MEMBER_ROLES: ./workspaces#MEMBER_ROLES
+type Member: ./workspaces#Member
+type MemberRole: ./workspaces#MemberRole
+type MoveDecision: ./workspaces#MoveDecision
+PIPELINE_NOTES: ./workspaces#PIPELINE_NOTES
+PIPELINE_PROBLEMS: ./workspaces#PIPELINE_PROBLEMS
+PRIVATE_ITEM: ./workspaces#PRIVATE_ITEM
+type PeopleChange: ./workspaces#PeopleChange
+type PeopleEvent: ./workspaces#PeopleEvent
+type PeopleView: ./workspaces#PeopleView
+type PeopleWorkspaceView: ./workspaces#PeopleWorkspaceView
+type Person: ./workspaces#Person
+type PickResult: ./workspaces#PickResult
+type Pipeline: ./workspaces#Pipeline
+type PipelineFinding: ./workspaces#PipelineFinding
+type PipelineFindingCode: ./workspaces#PipelineFindingCode
+type PipelineMove: ./workspaces#PipelineMove
+type PipelinePlan: ./workspaces#PipelinePlan
+type PipelinePlanOptions: ./workspaces#PipelinePlanOptions
+type PipelineRow: ./workspaces#PipelineRow
+type PipelineStage: ./workspaces#PipelineStage
+RECORD_KINDS: ./workspaces#RECORD_KINDS
+RECORD_POLICY: ./workspaces#RECORD_POLICY
+RECORD_PREFIX: ./workspaces#RECORD_PREFIX
+REFUSAL_CODES: ./workspaces#REFUSAL_CODES
+ROLE_RIGHTS: ./workspaces#ROLE_RIGHTS
+type RecordGrant: ./workspaces#RecordGrant
+type RecordGrantApproval: ./workspaces#RecordGrantApproval
+type RecordGrantModel: ./workspaces#RecordGrantModel
+type RecordGrantState: ./workspaces#RecordGrantState
+type RecordKind: ./workspaces#RecordKind
+type RecordRef: ./workspaces#RecordRef
+type RefusalCode: ./workspaces#RefusalCode
+type RightExplanation: ./workspaces#RightExplanation
+type Role: ./workspaces#Role
+type RulePattern: ./workspaces#RulePattern
+STEP_UP_MAX_AGE_MS: ./workspaces#STEP_UP_MAX_AGE_MS
+STEP_UP_MAX_SKEW_MS: ./workspaces#STEP_UP_MAX_SKEW_MS
+type StepUp: ./workspaces#StepUp
+type Subject: ./workspaces#Subject
+WORKSPACE_POLICY: ./workspaces#WORKSPACE_POLICY
+WORKSPACE_PREFIX: ./workspaces#WORKSPACE_PREFIX
+WORKSPACE_RIGHTS: ./workspaces#WORKSPACE_RIGHTS
+type Workspace: ./workspaces#Workspace
+type WorkspaceModel: ./workspaces#WorkspaceModel
+type WorkspaceSubject: ./workspaces#WorkspaceSubject
+type WriteChoice: ./workspaces#WriteChoice
+applyChange: ./workspaces#applyChange
+canAccess: ./workspaces#canAccess
+canFlow: ./workspaces#canFlow
+canIn: ./workspaces#canIn
+canRead: ./workspaces#canRead
+canReadDoc: ./workspaces#canReadDoc
+canWrite: ./workspaces#canWrite
+canWriteDoc: ./workspaces#canWriteDoc
+changeBefore: ./workspaces#changeBefore
+changeEvent: ./workspaces#changeEvent
+changeRight: ./workspaces#changeRight
+changeWorkspace: ./workspaces#changeWorkspace
+changeWorkspaces: ./workspaces#changeWorkspaces
+checkChange: ./workspaces#checkChange
+countLabels: ./workspaces#countLabels
+decisionCount: ./workspaces#decisionCount
+decisionDiff: ./workspaces#decisionDiff
+decisionsOf: ./workspaces#decisionsOf
+explainRight: ./workspaces#explainRight
+flowPaths: ./workspaces#flowPaths
+flowTable: ./workspaces#flowTable
+homeOfScope: ./workspaces#homeOfScope
+isJoin: ./workspaces#isJoin
+joinNotes: ./workspaces#joinNotes
+joinProblems: ./workspaces#joinProblems
+joinScope: ./workspaces#joinScope
+joinSides: ./workspaces#joinSides
+joinTree: ./workspaces#joinTree
+labelOf: ./workspaces#labelOf
+linkView: ./workspaces#linkView
+memberships: ./workspaces#memberships
+mixedLabels: ./workspaces#mixedLabels
+modelProblems: ./workspaces#modelProblems
+moveKey: ./workspaces#moveKey
+peopleView: ./workspaces#peopleView
+personOf: ./workspaces#personOf
+personSubject: ./workspaces#personSubject
+pickWorkspace: ./workspaces#pickWorkspace
+pipelineFindings: ./workspaces#pipelineFindings
+pipelineMove: ./workspaces#pipelineMove
+pipelinePlan: ./workspaces#pipelinePlan
+pipelineTable: ./workspaces#pipelineTable
+reach: ./workspaces#reach
+readable: ./workspaces#readable
+readersOf: ./workspaces#readersOf
+recordAccess: ./workspaces#recordAccess
+recordGrantState: ./workspaces#recordGrantState
+recordGrantWaitsFor: ./workspaces#recordGrantWaitsFor
+recordGrantsOf: ./workspaces#recordGrantsOf
+recordLists: ./workspaces#recordLists
+recordScope: ./workspaces#recordScope
+roleApplies: ./workspaces#roleApplies
+roleGives: ./workspaces#roleGives
+roleProblems: ./workspaces#roleProblems
+roleRights: ./workspaces#roleRights
+rolesOf: ./workspaces#rolesOf
+ruleMatches: ./workspaces#ruleMatches
+selectionOf: ./workspaces#selectionOf
+valueMatches: ./workspaces#valueMatches
+withPipelinePlan: ./workspaces#withPipelinePlan
+workspaceAccess: ./workspaces#workspaceAccess
+workspaceById: ./workspaces#workspaceById
+workspaceLists: ./workspaces#workspaceLists
+workspaceScope: ./workspaces#workspaceScope
+workspaceSubject: ./workspaces#workspaceSubject
+writable: ./workspaces#writable
+writeChoices: ./workspaces#writeChoices
 
 ## ./app-rights (dist/app-rights.d.ts): names
 
-APP_FAMILIES: dist/app-rights.d.ts#APP_FAMILIES
-APP_RIGHTS: dist/app-rights.d.ts#APP_RIGHTS
-AppFamily: dist/app-rights.d.ts#AppFamily
-AppProcedure: dist/app-rights.d.ts#AppProcedure
-AppRightsNeeds: dist/app-rights.d.ts#AppRightsNeeds
-WAITING_FAMILIES: dist/app-rights.d.ts#WAITING_FAMILIES
-exposeOfRights: dist/app-rights.d.ts#exposeOfRights
-permitsProcedure: dist/app-rights.d.ts#permitsProcedure
-proceduresOfRights: dist/app-rights.d.ts#proceduresOfRights
-readRights: dist/app-rights.d.ts#readRights
-refusalOfCall: dist/app-rights.d.ts#refusalOfCall
-rightOfProcedure: dist/app-rights.d.ts#rightOfProcedure
-rightsOfCall: dist/app-rights.d.ts#rightsOfCall
-rightsOfProcedures: dist/app-rights.d.ts#rightsOfProcedures
+APP_FAMILIES: ./app-rights#APP_FAMILIES
+APP_RIGHTS: ./app-rights#APP_RIGHTS
+AppFamily: ./app-rights#AppFamily
+AppProcedure: ./app-rights#AppProcedure
+AppRightsNeeds: ./app-rights#AppRightsNeeds
+WAITING_FAMILIES: ./app-rights#WAITING_FAMILIES
+exposeOfRights: ./app-rights#exposeOfRights
+permitsProcedure: ./app-rights#permitsProcedure
+proceduresOfRights: ./app-rights#proceduresOfRights
+readRights: ./app-rights#readRights
+refusalOfCall: ./app-rights#refusalOfCall
+rightOfProcedure: ./app-rights#rightOfProcedure
+rightsOfCall: ./app-rights#rightsOfCall
+rightsOfProcedures: ./app-rights#rightsOfProcedures
 
 ## ./module (dist/module.d.ts): names
 
-PEOPLE_MODULE_NAME: dist/module.d.ts#PEOPLE_MODULE_NAME
-accessModule: dist/module.d.ts#accessModule
-createPeopleModule: dist/module.d.ts#createPeopleModule
-default: dist/module.d.ts#accessModule
-registerAccessProcedures: dist/module.d.ts#registerAccessProcedures
+PEOPLE_MODULE_NAME: .#PEOPLE_MODULE_NAME
+accessModule: .#accessModule
+createPeopleModule: .#createPeopleModule
+default: .#accessModule
+registerAccessProcedures: .#registerAccessProcedures
 
 ## ./register (dist/register.d.ts): names
 
-PEOPLE_MODULE_NAME: dist/module.d.ts#PEOPLE_MODULE_NAME
-accessModule: dist/module.d.ts#accessModule
-createPeopleModule: dist/module.d.ts#createPeopleModule
-registerAccessProcedures: dist/module.d.ts#registerAccessProcedures
+PEOPLE_MODULE_NAME: .#PEOPLE_MODULE_NAME
+accessModule: .#accessModule
+createPeopleModule: .#createPeopleModule
+registerAccessProcedures: .#registerAccessProcedures
 
 ## Declarations
 
-### dist/access.d.ts#Access
+### .#ACCESS_ATTRIBUTES
+export declare const ACCESS_ATTRIBUTES: {
+    readonly kind: "procedures.access.change.kind";
+    readonly outcome: "procedures.access.change.outcome";
+    readonly errorType: "error.type";
+};
+
+### .#ACCESS_SCOPE
+export declare const ACCESS_SCOPE = "@procedures/access";
+
+### .#Access
 export declare class Access {
     constructor(policy?: AccessPolicy);
     implied(rights: Iterable<Right>): Set<Right>;
@@ -239,30 +249,40 @@ export declare class Access {
     readable(scopes: readonly string[], subject: AccessSubject, lists: AccessLists): string[];
 }
 
-### dist/access.d.ts#AccessContext
+### .#AccessAdmitOptions
+export interface AccessAdmitOptions {
+    readonly access: Access;
+    readonly lists: (invocation: Invocation) => AccessLists | Promise<AccessLists>;
+    readonly scopeOf: (item: unknown) => string | undefined;
+    readonly subjectOf?: ((principal: Principal | undefined) => AccessSubject) | undefined;
+    readonly right?: Right | undefined;
+    readonly docOf?: ((item: unknown) => unknown) | undefined;
+}
+
+### .#AccessContext
 export interface AccessContext {
     readonly op: string;
     readonly doc?: unknown;
     readonly prev?: unknown;
 }
 
-### dist/access.d.ts#AccessEntry
+### .#AccessEntry
 export interface AccessEntry {
     readonly principal: string;
     readonly rights: readonly Right[];
     readonly when?: unknown;
 }
 
-### dist/access.d.ts#AccessList
+### .#AccessList
 export interface AccessList {
     readonly owner?: string | undefined;
     readonly access?: readonly AccessEntry[] | undefined;
 }
 
-### dist/access.d.ts#AccessLists
+### .#AccessLists
 export type AccessLists = ReadonlyMap<string, AccessList>;
 
-### dist/access.d.ts#AccessPolicy
+### .#AccessPolicy
 export interface AccessPolicy {
     readonly rights?: RightsModel | undefined;
     readonly evaluate?: ((condition: unknown, variables: Readonly<Record<string, unknown>>) => boolean) | undefined;
@@ -273,7 +293,7 @@ export interface AccessPolicy {
     readonly superuser?: ((subject: AccessSubject) => boolean) | undefined;
 }
 
-### dist/access.d.ts#AccessSubject
+### .#AccessSubject
 export interface AccessSubject {
     readonly user?: string | undefined;
     readonly email?: string | undefined;
@@ -284,32 +304,7 @@ export interface AccessSubject {
     readonly agent?: boolean | undefined;
 }
 
-### dist/access.d.ts#DEFAULT_RIGHTS
-export declare const DEFAULT_RIGHTS: RightsModel;
-
-### dist/access.d.ts#Right
-export type Right = string;
-
-### dist/access.d.ts#RightsModel
-export interface RightsModel {
-    readonly all: readonly Right[];
-    readonly implies: Readonly<Record<Right, readonly Right[]>>;
-}
-
-### dist/access.d.ts#asAccessList
-export declare function asAccessList(raw: unknown): AccessList | undefined;
-
-### dist/admit.d.ts#AccessAdmitOptions
-export interface AccessAdmitOptions {
-    readonly access: Access;
-    readonly lists: (invocation: Invocation) => AccessLists | Promise<AccessLists>;
-    readonly scopeOf: (item: unknown) => string | undefined;
-    readonly subjectOf?: ((principal: Principal | undefined) => AccessSubject) | undefined;
-    readonly right?: Right | undefined;
-    readonly docOf?: ((item: unknown) => unknown) | undefined;
-}
-
-### dist/admit.d.ts#AccessWriteGuardOptions
+### .#AccessWriteGuardOptions
 export interface AccessWriteGuardOptions {
     readonly access: Access;
     readonly lists: (invocation: Invocation) => AccessLists | Promise<AccessLists>;
@@ -318,138 +313,48 @@ export interface AccessWriteGuardOptions {
     readonly right?: Right | undefined;
 }
 
-### dist/admit.d.ts#SubjectOfOptions
-export interface SubjectOfOptions {
-    readonly anonymousVia?: readonly string[] | undefined;
-    readonly serviceVia?: readonly string[] | undefined;
-}
-
-### dist/admit.d.ts#accessAdmitItem
-export declare function accessAdmitItem(options: AccessAdmitOptions): AdmitItem;
-
-### dist/admit.d.ts#accessWriteGuard
-export declare function accessWriteGuard(options: AccessWriteGuardOptions): CollectionWriteGuard;
-
-### dist/admit.d.ts#subjectOf
-export declare function subjectOf(principal: Principal | undefined, options?: SubjectOfOptions): AccessSubject;
-
-### dist/app-rights.d.ts#APP_FAMILIES
-export declare const APP_FAMILIES: readonly AppFamily[];
-
-### dist/app-rights.d.ts#APP_RIGHTS
-export declare const APP_RIGHTS: readonly string[];
-
-### dist/app-rights.d.ts#AppFamily
-export interface AppFamily {
-    readonly name: string;
-    readonly title: string;
-    readonly procedures: readonly AppProcedure[];
-}
-
-### dist/app-rights.d.ts#AppProcedure
-export interface AppProcedure {
-    readonly name: string;
-    readonly right: string;
-}
-
-### dist/app-rights.d.ts#AppRightsNeeds
-export interface AppRightsNeeds {
-    readonly rights?: readonly string[] | undefined;
-}
-
-### dist/app-rights.d.ts#WAITING_FAMILIES
-export declare const WAITING_FAMILIES: readonly string[];
-
-### dist/app-rights.d.ts#exposeOfRights
-export declare function exposeOfRights(rights: readonly string[]): (path: ProcedurePath) => boolean;
-
-### dist/app-rights.d.ts#permitsProcedure
-export declare function permitsProcedure(rights: readonly string[], procedure: string): boolean;
-
-### dist/app-rights.d.ts#proceduresOfRights
-export declare function proceduresOfRights(rights: readonly string[]): string[];
-
-### dist/app-rights.d.ts#readRights
-export declare function readRights(rights: readonly string[]): string[];
-
-### dist/app-rights.d.ts#refusalOfCall
-export declare function refusalOfCall(rights: readonly string[], procedure: string, open?: ReadonlySet<string>): string | undefined;
-
-### dist/app-rights.d.ts#rightOfProcedure
-export declare function rightOfProcedure(procedure: string): string | undefined;
-
-### dist/app-rights.d.ts#rightsOfCall
-export declare function rightsOfCall(needs: AppRightsNeeds, callerRights: readonly string[]): string[];
-
-### dist/app-rights.d.ts#rightsOfProcedures
-export declare function rightsOfProcedures(procedures: Iterable<string>): string[];
-
-### dist/module.d.ts#PEOPLE_MODULE_NAME
-export declare const PEOPLE_MODULE_NAME = "@procedures/access/people";
-
-### dist/module.d.ts#accessModule
-export declare const accessModule: ProcedureModule;
-
-### dist/module.d.ts#createPeopleModule
-export declare function createPeopleModule(options: PeopleProceduresOptions): ProcedureModule;
-
-### dist/module.d.ts#registerAccessProcedures
-export declare const registerAccessProcedures: PackageDefinition["register"];
-
-### dist/people-telemetry.d.ts#ACCESS_ATTRIBUTES
-export declare const ACCESS_ATTRIBUTES: {
-    readonly kind: "procedures.access.change.kind";
-    readonly outcome: "procedures.access.change.outcome";
-    readonly errorType: "error.type";
-};
-
-### dist/people-telemetry.d.ts#ACCESS_SCOPE
-export declare const ACCESS_SCOPE = "@procedures/access";
-
-### dist/people-telemetry.d.ts#CHANGE_COUNT
+### .#CHANGE_COUNT
 export declare const CHANGE_COUNT = "procedures.access.changes";
 
-### dist/people-telemetry.d.ts#CHANGE_DURATION
+### .#CHANGE_DURATION
 export declare const CHANGE_DURATION = "procedures.access.change.duration";
 
-### dist/people-telemetry.d.ts#CHANGE_SPAN
+### .#CHANGE_SPAN
 export declare const CHANGE_SPAN = "access.people.change";
 
-### dist/people-telemetry.d.ts#ChangeErrorCode
+### .#ChangeErrorCode
 export type ChangeErrorCode = RefusalCode | "stale";
 
-### dist/people-telemetry.d.ts#ChangeOutcome
+### .#ChangeOutcome
 export type ChangeOutcome = "applied" | "unchanged";
 
-### dist/people-telemetry.d.ts#PeopleChangeError
+### .#DEFAULT_RIGHTS
+export declare const DEFAULT_RIGHTS: RightsModel;
+
+### .#PEOPLE_MODULE_NAME
+export declare const PEOPLE_MODULE_NAME = "@procedures/access/people";
+
+### .#PeopleCaller
+export interface PeopleCaller {
+    readonly person?: string | undefined;
+    readonly stepUp?: StepUp | undefined;
+}
+
+### .#PeopleChangeError
 export declare class PeopleChangeError extends ServerError {
     readonly refusal: ChangeErrorCode;
     readonly problems: readonly string[];
     constructor(refusal: ChangeErrorCode, why: string, problems?: readonly string[]);
 }
 
-### dist/people-telemetry.d.ts#observeChange
-export declare function observeChange<T extends {
-    readonly outcome: ChangeOutcome;
-}>(kind: ChangeKind, run: (span: Span) => Promise<T>): Promise<T>;
-
-### dist/people-telemetry.d.ts#traceparentOf
-export declare function traceparentOf(span: Span): string | undefined;
-
-### dist/people.d.ts#PeopleCaller
-export interface PeopleCaller {
-    readonly person?: string | undefined;
-    readonly stepUp?: StepUp | undefined;
-}
-
-### dist/people.d.ts#PeopleChangeOutput
+### .#PeopleChangeOutput
 export interface PeopleChangeOutput {
     readonly changed: boolean;
     readonly version: string;
     readonly event: PeopleEvent | null;
 }
 
-### dist/people.d.ts#PeopleCheckOutput
+### .#PeopleCheckOutput
 export type PeopleCheckOutput = {
     readonly ok: true;
     readonly changed: boolean;
@@ -463,14 +368,14 @@ export type PeopleCheckOutput = {
     readonly problems: readonly string[];
 };
 
-### dist/people.d.ts#PeopleCommit
+### .#PeopleCommit
 export interface PeopleCommit {
     readonly expected: string;
     readonly model: WorkspaceModel;
     readonly event: PeopleEvent;
 }
 
-### dist/people.d.ts#PeopleCommitResult
+### .#PeopleCommitResult
 export type PeopleCommitResult = {
     readonly ok: true;
     readonly version: string;
@@ -479,38 +384,155 @@ export type PeopleCommitResult = {
     readonly reason: "stale";
 };
 
-### dist/people.d.ts#PeopleProceduresOptions
+### .#PeopleProceduresOptions
 export interface PeopleProceduresOptions {
     readonly store: PeopleStore;
     readonly callerOf: (context: ProcedureContext) => PeopleCaller | Promise<PeopleCaller>;
     readonly now?: (() => number) | undefined;
 }
 
-### dist/people.d.ts#PeopleSnapshot
+### .#PeopleSnapshot
 export interface PeopleSnapshot {
     readonly model: WorkspaceModel;
     readonly version: string;
 }
 
-### dist/people.d.ts#PeopleStore
+### .#PeopleStore
 export interface PeopleStore {
     read(): PeopleSnapshot | Promise<PeopleSnapshot>;
     commit(write: PeopleCommit): PeopleCommitResult | Promise<PeopleCommitResult>;
 }
 
-### dist/people.d.ts#peopleProcedures
+### .#Right
+export type Right = string;
+
+### .#RightsModel
+export interface RightsModel {
+    readonly all: readonly Right[];
+    readonly implies: Readonly<Record<Right, readonly Right[]>>;
+}
+
+### .#SubjectOfOptions
+export interface SubjectOfOptions {
+    readonly anonymousVia?: readonly string[] | undefined;
+    readonly serviceVia?: readonly string[] | undefined;
+}
+
+### .#accessAdmitItem
+export declare function accessAdmitItem(options: AccessAdmitOptions): AdmitItem;
+
+### .#accessModule
+export declare const accessModule: ProcedureModule;
+
+### .#accessWriteGuard
+export declare function accessWriteGuard(options: AccessWriteGuardOptions): CollectionWriteGuard;
+
+### .#asAccessList
+export declare function asAccessList(raw: unknown): AccessList | undefined;
+
+### .#createPeopleModule
+export declare function createPeopleModule(options: PeopleProceduresOptions): ProcedureModule;
+
+### .#observeChange
+export declare function observeChange<T extends {
+    readonly outcome: ChangeOutcome;
+}>(kind: ChangeKind, run: (span: Span) => Promise<T>): Promise<T>;
+
+### .#peopleProcedures
 export declare function peopleProcedures(options: PeopleProceduresOptions): AnyProcedure[];
 
-### dist/workspaces/changes.d.ts#CHANGE_EVENT_PREFIX
+### .#registerAccessProcedures
+export declare const registerAccessProcedures: PackageDefinition["register"];
+
+### .#subjectOf
+export declare function subjectOf(principal: Principal | undefined, options?: SubjectOfOptions): AccessSubject;
+
+### .#traceparentOf
+export declare function traceparentOf(span: Span): string | undefined;
+
+### ./app-rights#APP_FAMILIES
+export declare const APP_FAMILIES: readonly AppFamily[];
+
+### ./app-rights#APP_RIGHTS
+export declare const APP_RIGHTS: readonly string[];
+
+### ./app-rights#AppFamily
+export interface AppFamily {
+    readonly name: string;
+    readonly title: string;
+    readonly procedures: readonly AppProcedure[];
+}
+
+### ./app-rights#AppProcedure
+export interface AppProcedure {
+    readonly name: string;
+    readonly right: string;
+}
+
+### ./app-rights#AppRightsNeeds
+export interface AppRightsNeeds {
+    readonly rights?: readonly string[] | undefined;
+}
+
+### ./app-rights#WAITING_FAMILIES
+export declare const WAITING_FAMILIES: readonly string[];
+
+### ./app-rights#exposeOfRights
+export declare function exposeOfRights(rights: readonly string[]): (path: ProcedurePath) => boolean;
+
+### ./app-rights#permitsProcedure
+export declare function permitsProcedure(rights: readonly string[], procedure: string): boolean;
+
+### ./app-rights#proceduresOfRights
+export declare function proceduresOfRights(rights: readonly string[]): string[];
+
+### ./app-rights#readRights
+export declare function readRights(rights: readonly string[]): string[];
+
+### ./app-rights#refusalOfCall
+export declare function refusalOfCall(rights: readonly string[], procedure: string, open?: ReadonlySet<string>): string | undefined;
+
+### ./app-rights#rightOfProcedure
+export declare function rightOfProcedure(procedure: string): string | undefined;
+
+### ./app-rights#rightsOfCall
+export declare function rightsOfCall(needs: AppRightsNeeds, callerRights: readonly string[]): string[];
+
+### ./app-rights#rightsOfProcedures
+export declare function rightsOfProcedures(procedures: Iterable<string>): string[];
+
+### ./workspaces#ACCESS
+export declare const ACCESS: readonly ["read", "write"];
+
+### ./workspaces#ALL
+export declare const ALL = "all";
+
+### ./workspaces#AccessDecision
+export interface AccessDecision {
+    readonly ok: boolean;
+    readonly why: string;
+    readonly grant?: Grant | undefined;
+}
+
+### ./workspaces#Budget
+export interface Budget {
+    readonly share: number;
+    readonly flex?: number | undefined;
+}
+
+### ./workspaces#BuiltInRole
+export type BuiltInRole = (typeof MEMBER_ROLES)[number];
+
+### ./workspaces#CHANGE_EVENT_PREFIX
 export declare const CHANGE_EVENT_PREFIX = "access.";
 
-### dist/workspaces/changes.d.ts#CHANGE_KINDS
+### ./workspaces#CHANGE_KINDS
 export declare const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke", "role.set", "role.remove"];
 
-### dist/workspaces/changes.d.ts#ChangeBefore
+### ./workspaces#ChangeBefore
 export type ChangeBefore = Member | Grant | Role | null;
 
-### dist/workspaces/changes.d.ts#ChangeDecision
+### ./workspaces#ChangeDecision
 export type ChangeDecision = {
     readonly ok: true;
     readonly changed: boolean;
@@ -526,10 +548,10 @@ export type ChangeDecision = {
     readonly problems?: readonly string[] | undefined;
 };
 
-### dist/workspaces/changes.d.ts#ChangeKind
+### ./workspaces#ChangeKind
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
-### dist/workspaces/changes.d.ts#ChangeRequest
+### ./workspaces#ChangeRequest
 export interface ChangeRequest {
     readonly actor: string | undefined;
     readonly change: PeopleChange;
@@ -537,7 +559,159 @@ export interface ChangeRequest {
     readonly now: number;
 }
 
-### dist/workspaces/changes.d.ts#PeopleChange
+### ./workspaces#DEFAULT_ROLES
+export declare const DEFAULT_ROLES: readonly Role[];
+
+### ./workspaces#DecisionChange
+export interface DecisionChange {
+    readonly decision: string;
+    readonly before: boolean | "absent";
+    readonly after: boolean | "absent";
+}
+
+### ./workspaces#DecisionEngine
+export interface DecisionEngine {
+    readonly canFlow: typeof canFlow;
+    readonly canIn: typeof canIn;
+    readonly personSubject: typeof personSubject;
+    readonly workspaceSubject: typeof workspaceSubject;
+    readonly WORKSPACE_RIGHTS: typeof WORKSPACE_RIGHTS;
+}
+
+### ./workspaces#FlowCheck
+export interface FlowCheck {
+    readonly ok: boolean;
+    readonly via: string;
+    readonly read: AccessDecision;
+    readonly write: AccessDecision;
+}
+
+### ./workspaces#FlowRow
+export interface FlowRow {
+    readonly source: string;
+    readonly target: string;
+    readonly paths: readonly FlowCheck[];
+    readonly widens: readonly string[];
+}
+
+### ./workspaces#Grant
+export interface Grant {
+    readonly from: string;
+    readonly to: string;
+    readonly access: readonly GrantAccess[];
+    readonly why?: string | undefined;
+}
+
+### ./workspaces#GrantAccess
+export type GrantAccess = (typeof ACCESS)[number];
+
+### ./workspaces#ID_PATTERN
+export declare const ID_PATTERN: RegExp;
+
+### ./workspaces#JoinNode
+export interface JoinNode {
+    readonly id: string;
+    readonly parent?: string | undefined;
+    readonly children: readonly string[];
+    readonly sides: readonly string[];
+    readonly read: readonly string[];
+    readonly write: readonly string[];
+    readonly canonical: boolean;
+    readonly full: boolean;
+}
+
+### ./workspaces#JoinScope
+export interface JoinScope {
+    readonly read: readonly string[];
+    readonly write: readonly string[];
+}
+
+### ./workspaces#Label
+export interface Label {
+    readonly workspace: string;
+    readonly by: LabelSource;
+    readonly rule?: number | undefined;
+    readonly why: string;
+}
+
+### ./workspaces#LabelCounts
+export interface LabelCounts {
+    readonly byWorkspace: Readonly<Record<string, number>>;
+    readonly bySource: Readonly<Record<LabelSource, number>>;
+}
+
+### ./workspaces#LabelOptions
+export interface LabelOptions {
+    readonly explicit?: unknown;
+    readonly parent?: Label | undefined;
+}
+
+### ./workspaces#LabelRule
+export interface LabelRule {
+    readonly when: Readonly<Record<string, RulePattern>>;
+    readonly workspace: string;
+    readonly why: string;
+}
+
+### ./workspaces#LabelRules
+export interface LabelRules {
+    readonly rules: readonly LabelRule[];
+    readonly fallback: string;
+}
+
+### ./workspaces#LabelSource
+export type LabelSource = "explicit" | "rule" | "parent" | "fallback";
+
+### ./workspaces#LinkTarget
+export interface LinkTarget {
+    readonly title: string;
+    readonly href: string;
+    readonly labels: readonly string[];
+}
+
+### ./workspaces#LinkView
+export type LinkView = {
+    readonly private: false;
+    readonly title: string;
+    readonly href: string;
+} | {
+    readonly private: true;
+    readonly title: typeof PRIVATE_ITEM;
+    readonly href: null;
+};
+
+### ./workspaces#MEMBER_ROLES
+export declare const MEMBER_ROLES: readonly ["owner", "member", "reader"];
+
+### ./workspaces#Member
+export interface Member {
+    readonly person: string;
+    readonly role: MemberRole;
+}
+
+### ./workspaces#MemberRole
+export type MemberRole = BuiltInRole | (string & {});
+
+### ./workspaces#MoveDecision
+export interface MoveDecision {
+    readonly ok: boolean;
+    readonly why: string;
+    readonly via?: string | undefined;
+    readonly flow?: FlowCheck | undefined;
+    readonly labels: readonly string[];
+    readonly widens: readonly string[];
+}
+
+### ./workspaces#PIPELINE_NOTES
+export declare const PIPELINE_NOTES: readonly ["widens", "via-wider", "back-move", "stage-alone"];
+
+### ./workspaces#PIPELINE_PROBLEMS
+export declare const PIPELINE_PROBLEMS: readonly ["pipeline-id", "no-stage", "stage-twice", "stage-missing", "stage-parent", "move-stage", "move-self", "move-twice", "via-missing", "via-stage", "no-flow"];
+
+### ./workspaces#PRIVATE_ITEM
+export declare const PRIVATE_ITEM = "A private item";
+
+### ./workspaces#PeopleChange
 export type PeopleChange =
 {
     readonly kind: "member.set";
@@ -573,7 +747,7 @@ export type PeopleChange =
     readonly role: string;
 };
 
-### dist/workspaces/changes.d.ts#PeopleEvent
+### ./workspaces#PeopleEvent
 export interface PeopleEvent {
     readonly type: `access.${ChangeKind}`;
     readonly workspace: string;
@@ -585,7 +759,7 @@ export interface PeopleEvent {
     readonly traceparent?: string | undefined;
 }
 
-### dist/workspaces/changes.d.ts#PeopleView
+### ./workspaces#PeopleView
 export interface PeopleView {
     readonly people: readonly {
         readonly id: string;
@@ -594,7 +768,7 @@ export interface PeopleView {
     readonly workspaces: readonly PeopleWorkspaceView[];
 }
 
-### dist/workspaces/changes.d.ts#PeopleWorkspaceView
+### ./workspaces#PeopleWorkspaceView
 export interface PeopleWorkspaceView {
     readonly id: string;
     readonly title: string;
@@ -605,13 +779,132 @@ export interface PeopleWorkspaceView {
     readonly canShare: boolean;
 }
 
-### dist/workspaces/changes.d.ts#REFUSAL_CODES
+### ./workspaces#Person
+export interface Person {
+    readonly id: string;
+    readonly title: string;
+    readonly identities: readonly string[];
+    readonly home?: string | undefined;
+}
+
+### ./workspaces#PickResult
+export type PickResult = {
+    readonly workspace: string | null;
+    readonly problem?: undefined;
+} | {
+    readonly workspace?: undefined;
+    readonly problem: string;
+};
+
+### ./workspaces#Pipeline
+export interface Pipeline {
+    readonly id: string;
+    readonly title: string;
+    readonly stages: readonly PipelineStage[];
+    readonly moves: readonly PipelineMove[];
+}
+
+### ./workspaces#PipelineFinding
+export interface PipelineFinding {
+    readonly level: "problem" | "note";
+    readonly code: PipelineFindingCode;
+    readonly subject: string;
+    readonly text: string;
+}
+
+### ./workspaces#PipelineFindingCode
+export type PipelineFindingCode = (typeof PIPELINE_PROBLEMS)[number] | (typeof PIPELINE_NOTES)[number];
+
+### ./workspaces#PipelineMove
+export interface PipelineMove {
+    readonly from: string;
+    readonly to: string;
+    readonly via: string;
+    readonly title?: string | undefined;
+    readonly parent?: string | undefined;
+}
+
+### ./workspaces#PipelinePlan
+export interface PipelinePlan {
+    readonly workspaces: readonly Workspace[];
+    readonly grants: readonly Grant[];
+}
+
+### ./workspaces#PipelinePlanOptions
+export interface PipelinePlanOptions {
+    readonly members: readonly Member[];
+    readonly budget?: Budget | undefined;
+}
+
+### ./workspaces#PipelineRow
+export interface PipelineRow {
+    readonly move: PipelineMove;
+    readonly flow: FlowCheck;
+    readonly widens: readonly string[];
+    readonly back: boolean;
+}
+
+### ./workspaces#PipelineStage
+export interface PipelineStage {
+    readonly workspace: string;
+    readonly title?: string | undefined;
+    readonly parent?: string | undefined;
+}
+
+### ./workspaces#RECORD_KINDS
+export declare const RECORD_KINDS: readonly ["table", "workflow", "unit", "file"];
+
+### ./workspaces#RECORD_POLICY
+export declare const RECORD_POLICY: AccessPolicy;
+
+### ./workspaces#RECORD_PREFIX
+export declare const RECORD_PREFIX = "record:";
+
+### ./workspaces#REFUSAL_CODES
 export declare const REFUSAL_CODES: readonly ["model", "actor", "self-raise", "right", "step-up"];
 
-### dist/workspaces/changes.d.ts#RefusalCode
+### ./workspaces#ROLE_RIGHTS
+export declare const ROLE_RIGHTS: Readonly<Record<BuiltInRole, readonly Right[]>>;
+
+### ./workspaces#RecordGrant
+export interface RecordGrant {
+    readonly record: RecordRef;
+    readonly home: string;
+    readonly grantee: string;
+    readonly access: readonly string[];
+    readonly why?: string | undefined;
+    readonly by: string;
+    readonly at: string;
+    readonly approvals?: readonly RecordGrantApproval[] | undefined;
+}
+
+### ./workspaces#RecordGrantApproval
+export interface RecordGrantApproval {
+    readonly person: string;
+    readonly at: string;
+}
+
+### ./workspaces#RecordGrantModel
+export interface RecordGrantModel extends WorkspaceModel {
+    readonly recordGrants?: readonly RecordGrant[] | undefined;
+}
+
+### ./workspaces#RecordGrantState
+export type RecordGrantState = "active" | "waiting";
+
+### ./workspaces#RecordKind
+export type RecordKind = (typeof RECORD_KINDS)[number];
+
+### ./workspaces#RecordRef
+export interface RecordRef {
+    readonly kind: RecordKind;
+    readonly id: string;
+}
+
+### ./workspaces#RefusalCode
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
-### dist/workspaces/changes.d.ts#RightExplanation
+### ./workspaces#RightExplanation
 export interface RightExplanation {
     readonly person: string;
     readonly right: Right;
@@ -623,320 +916,44 @@ export interface RightExplanation {
     readonly why: string;
 }
 
-### dist/workspaces/changes.d.ts#STEP_UP_MAX_AGE_MS
+### ./workspaces#Role
+export interface Role {
+    readonly id: string;
+    readonly title: string;
+    readonly rights: readonly Right[];
+    readonly includes?: readonly string[] | undefined;
+    readonly workspaces?: readonly string[] | undefined;
+}
+
+### ./workspaces#RulePattern
+export type RulePattern = string | readonly string[];
+
+### ./workspaces#STEP_UP_MAX_AGE_MS
 export declare const STEP_UP_MAX_AGE_MS: number;
 
-### dist/workspaces/changes.d.ts#STEP_UP_MAX_SKEW_MS
+### ./workspaces#STEP_UP_MAX_SKEW_MS
 export declare const STEP_UP_MAX_SKEW_MS: number;
 
-### dist/workspaces/changes.d.ts#StepUp
+### ./workspaces#StepUp
 export interface StepUp {
     readonly person: string;
     readonly method: "passkey";
     readonly at: number;
 }
 
-### dist/workspaces/changes.d.ts#applyChange
-export declare function applyChange(model: WorkspaceModel, change: PeopleChange): WorkspaceModel;
-
-### dist/workspaces/changes.d.ts#changeBefore
-export declare function changeBefore(model: WorkspaceModel, change: PeopleChange): ChangeBefore;
-
-### dist/workspaces/changes.d.ts#changeEvent
-export declare function changeEvent(request: ChangeRequest & {
-    readonly actor: string;
-}, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[]): PeopleEvent;
-
-### dist/workspaces/changes.d.ts#changeRight
-export declare function changeRight(change: PeopleChange): Right;
-
-### dist/workspaces/changes.d.ts#changeWorkspace
-export declare function changeWorkspace(change: PeopleChange): string;
-
-### dist/workspaces/changes.d.ts#changeWorkspaces
-export declare function changeWorkspaces(model: WorkspaceModel, change: PeopleChange): readonly string[];
-
-### dist/workspaces/changes.d.ts#checkChange
-export declare function checkChange(model: WorkspaceModel, request: ChangeRequest): ChangeDecision;
-
-### dist/workspaces/changes.d.ts#explainRight
-export declare function explainRight(model: WorkspaceModel, person: string, right: Right, workspace: string): RightExplanation;
-
-### dist/workspaces/changes.d.ts#peopleView
-export declare function peopleView(model: WorkspaceModel, viewer: string | undefined): PeopleView;
-
-### dist/workspaces/checks.d.ts#ALL
-export declare const ALL = "all";
-
-### dist/workspaces/checks.d.ts#AccessDecision
-export interface AccessDecision {
-    readonly ok: boolean;
-    readonly why: string;
-    readonly grant?: Grant | undefined;
-}
-
-### dist/workspaces/checks.d.ts#FlowCheck
-export interface FlowCheck {
-    readonly ok: boolean;
-    readonly via: string;
-    readonly read: AccessDecision;
-    readonly write: AccessDecision;
-}
-
-### dist/workspaces/checks.d.ts#FlowRow
-export interface FlowRow {
-    readonly source: string;
-    readonly target: string;
-    readonly paths: readonly FlowCheck[];
-    readonly widens: readonly string[];
-}
-
-### dist/workspaces/checks.d.ts#LinkTarget
-export interface LinkTarget {
-    readonly title: string;
-    readonly href: string;
-    readonly labels: readonly string[];
-}
-
-### dist/workspaces/checks.d.ts#LinkView
-export type LinkView = {
-    readonly private: false;
-    readonly title: string;
-    readonly href: string;
-} | {
-    readonly private: true;
-    readonly title: typeof PRIVATE_ITEM;
-    readonly href: null;
-};
-
-### dist/workspaces/checks.d.ts#PRIVATE_ITEM
-export declare const PRIVATE_ITEM = "A private item";
-
-### dist/workspaces/checks.d.ts#PickResult
-export type PickResult = {
-    readonly workspace: string | null;
-    readonly problem?: undefined;
-} | {
-    readonly workspace?: undefined;
-    readonly problem: string;
-};
-
-### dist/workspaces/checks.d.ts#WriteChoice
-export interface WriteChoice {
-    readonly choices: readonly string[];
-    readonly preset: string | null;
-}
-
-### dist/workspaces/checks.d.ts#canAccess
-export declare function canAccess(model: WorkspaceModel, from: string, access: GrantAccess, target: string): AccessDecision;
-
-### dist/workspaces/checks.d.ts#canFlow
-export declare function canFlow(model: WorkspaceModel, via: string, source: string, target: string): FlowCheck;
-
-### dist/workspaces/checks.d.ts#canRead
-export declare function canRead(model: WorkspaceModel, person: string | undefined, labels: readonly string[], selection?: ReadonlySet<string>): boolean;
-
-### dist/workspaces/checks.d.ts#canReadDoc
-export declare function canReadDoc(model: WorkspaceModel, person: string | undefined, folder: string, doc: string, selection?: ReadonlySet<string>): boolean;
-
-### dist/workspaces/checks.d.ts#canWrite
-export declare function canWrite(model: WorkspaceModel, person: string | undefined, label: string): boolean;
-
-### dist/workspaces/checks.d.ts#canWriteDoc
-export declare function canWriteDoc(model: WorkspaceModel, person: string | undefined, folder: string, doc: string): boolean;
-
-### dist/workspaces/checks.d.ts#flowPaths
-export declare function flowPaths(model: WorkspaceModel, source: string, target: string): readonly FlowCheck[];
-
-### dist/workspaces/checks.d.ts#flowTable
-export declare function flowTable(model: WorkspaceModel): readonly FlowRow[];
-
-### dist/workspaces/checks.d.ts#linkView
-export declare function linkView(model: WorkspaceModel, person: string | undefined, target: LinkTarget, selection?: ReadonlySet<string>): LinkView;
-
-### dist/workspaces/checks.d.ts#memberships
-export declare function memberships(model: WorkspaceModel, person: string | undefined): ReadonlyMap<string, MemberRole>;
-
-### dist/workspaces/checks.d.ts#mixedLabels
-export declare function mixedLabels(...inputs: readonly (readonly string[])[]): readonly string[];
-
-### dist/workspaces/checks.d.ts#pickWorkspace
-export declare function pickWorkspace(model: WorkspaceModel, person: string | undefined, pick: string | undefined, selected?: string): PickResult;
-
-### dist/workspaces/checks.d.ts#reach
-export declare function reach(model: WorkspaceModel, from: string): {
-    readonly read: ReadonlySet<string>;
-    readonly write: ReadonlySet<string>;
-};
-
-### dist/workspaces/checks.d.ts#readable
-export declare function readable(model: WorkspaceModel, person: string | undefined): ReadonlySet<string>;
-
-### dist/workspaces/checks.d.ts#readersOf
-export declare function readersOf(model: WorkspaceModel, labels: readonly string[]): ReadonlySet<string>;
-
-### dist/workspaces/checks.d.ts#selectionOf
-export declare function selectionOf(model: WorkspaceModel, person: string | undefined, choice?: string): ReadonlySet<string>;
-
-### dist/workspaces/checks.d.ts#writable
-export declare function writable(model: WorkspaceModel, person: string | undefined): ReadonlySet<string>;
-
-### dist/workspaces/checks.d.ts#writeChoices
-export declare function writeChoices(model: WorkspaceModel, person: string | undefined, selected?: string): WriteChoice;
-
-### dist/workspaces/decisions.d.ts#DecisionChange
-export interface DecisionChange {
-    readonly decision: string;
-    readonly before: boolean | "absent";
-    readonly after: boolean | "absent";
-}
-
-### dist/workspaces/decisions.d.ts#DecisionEngine
-export interface DecisionEngine {
-    readonly canFlow: typeof canFlow;
-    readonly canIn: typeof canIn;
-    readonly personSubject: typeof personSubject;
-    readonly workspaceSubject: typeof workspaceSubject;
-    readonly WORKSPACE_RIGHTS: typeof WORKSPACE_RIGHTS;
-}
-
-### dist/workspaces/decisions.d.ts#decisionCount
-export declare function decisionCount(model: WorkspaceModel, engine?: Pick<DecisionEngine, "WORKSPACE_RIGHTS">): number;
-
-### dist/workspaces/decisions.d.ts#decisionDiff
-export declare function decisionDiff(before: ReadonlyMap<string, boolean>, after: ReadonlyMap<string, boolean>): readonly DecisionChange[];
-
-### dist/workspaces/decisions.d.ts#decisionsOf
-export declare function decisionsOf(model: WorkspaceModel, engine?: DecisionEngine): ReadonlyMap<string, boolean>;
-
-### dist/workspaces/ids.d.ts#ID_PATTERN
-export declare const ID_PATTERN: RegExp;
-
-### dist/workspaces/joins.d.ts#JoinNode
-export interface JoinNode {
-    readonly id: string;
-    readonly parent?: string | undefined;
-    readonly children: readonly string[];
-    readonly sides: readonly string[];
-    readonly read: readonly string[];
-    readonly write: readonly string[];
-    readonly canonical: boolean;
-    readonly full: boolean;
-}
-
-### dist/workspaces/joins.d.ts#JoinScope
-export interface JoinScope {
-    readonly read: readonly string[];
-    readonly write: readonly string[];
-}
-
-### dist/workspaces/joins.d.ts#isJoin
-export declare function isJoin(model: WorkspaceModel, id: string): boolean;
-
-### dist/workspaces/joins.d.ts#joinNotes
-export declare function joinNotes(model: WorkspaceModel): string[];
-
-### dist/workspaces/joins.d.ts#joinProblems
-export declare function joinProblems(model: WorkspaceModel): string[];
-
-### dist/workspaces/joins.d.ts#joinScope
-export declare function joinScope(model: WorkspaceModel, id: string): JoinScope;
-
-### dist/workspaces/joins.d.ts#joinSides
-export declare function joinSides(model: WorkspaceModel, id: string): readonly string[];
-
-### dist/workspaces/joins.d.ts#joinTree
-export declare function joinTree(model: WorkspaceModel): readonly JoinNode[];
-
-### dist/workspaces/labels.d.ts#Label
-export interface Label {
-    readonly workspace: string;
-    readonly by: LabelSource;
-    readonly rule?: number | undefined;
-    readonly why: string;
-}
-
-### dist/workspaces/labels.d.ts#LabelCounts
-export interface LabelCounts {
-    readonly byWorkspace: Readonly<Record<string, number>>;
-    readonly bySource: Readonly<Record<LabelSource, number>>;
-}
-
-### dist/workspaces/labels.d.ts#LabelOptions
-export interface LabelOptions {
-    readonly explicit?: unknown;
-    readonly parent?: Label | undefined;
-}
-
-### dist/workspaces/labels.d.ts#LabelSource
-export type LabelSource = "explicit" | "rule" | "parent" | "fallback";
-
-### dist/workspaces/labels.d.ts#Subject
+### ./workspaces#Subject
 export type Subject = Readonly<Record<string, string | undefined>>;
 
-### dist/workspaces/labels.d.ts#countLabels
-export declare function countLabels(labels: Iterable<Label>): LabelCounts;
+### ./workspaces#WORKSPACE_POLICY
+export declare const WORKSPACE_POLICY: AccessPolicy;
 
-### dist/workspaces/labels.d.ts#labelOf
-export declare function labelOf(model: WorkspaceModel, subject: Subject, options?: LabelOptions): Label;
+### ./workspaces#WORKSPACE_PREFIX
+export declare const WORKSPACE_PREFIX = "workspace:";
 
-### dist/workspaces/labels.d.ts#ruleMatches
-export declare function ruleMatches(rule: LabelRule, subject: Subject): boolean;
+### ./workspaces#WORKSPACE_RIGHTS
+export declare const WORKSPACE_RIGHTS: RightsModel;
 
-### dist/workspaces/labels.d.ts#valueMatches
-export declare function valueMatches(value: string | undefined, pattern: RulePattern): boolean;
-
-### dist/workspaces/model.d.ts#ACCESS
-export declare const ACCESS: readonly ["read", "write"];
-
-### dist/workspaces/model.d.ts#Budget
-export interface Budget {
-    readonly share: number;
-    readonly flex?: number | undefined;
-}
-
-### dist/workspaces/model.d.ts#Grant
-export interface Grant {
-    readonly from: string;
-    readonly to: string;
-    readonly access: readonly GrantAccess[];
-    readonly why?: string | undefined;
-}
-
-### dist/workspaces/model.d.ts#GrantAccess
-export type GrantAccess = (typeof ACCESS)[number];
-
-### dist/workspaces/model.d.ts#LabelRule
-export interface LabelRule {
-    readonly when: Readonly<Record<string, RulePattern>>;
-    readonly workspace: string;
-    readonly why: string;
-}
-
-### dist/workspaces/model.d.ts#LabelRules
-export interface LabelRules {
-    readonly rules: readonly LabelRule[];
-    readonly fallback: string;
-}
-
-### dist/workspaces/model.d.ts#Member
-export interface Member {
-    readonly person: string;
-    readonly role: MemberRole;
-}
-
-### dist/workspaces/model.d.ts#Person
-export interface Person {
-    readonly id: string;
-    readonly title: string;
-    readonly identities: readonly string[];
-    readonly home?: string | undefined;
-}
-
-### dist/workspaces/model.d.ts#RulePattern
-export type RulePattern = string | readonly string[];
-
-### dist/workspaces/model.d.ts#Workspace
+### ./workspaces#Workspace
 export interface Workspace {
     readonly id: string;
     readonly title: string;
@@ -949,7 +966,7 @@ export interface Workspace {
     readonly parent?: string | undefined;
 }
 
-### dist/workspaces/model.d.ts#WorkspaceModel
+### ./workspaces#WorkspaceModel
 export interface WorkspaceModel {
     readonly people: readonly Person[];
     readonly memberRoles?: readonly Role[] | undefined;
@@ -958,236 +975,219 @@ export interface WorkspaceModel {
     readonly labels: LabelRules;
 }
 
-### dist/workspaces/model.d.ts#modelProblems
-export declare function modelProblems(model: WorkspaceModel): string[];
-
-### dist/workspaces/model.d.ts#personOf
-export declare function personOf(model: WorkspaceModel, identity: string): Person | undefined;
-
-### dist/workspaces/model.d.ts#workspaceById
-export declare function workspaceById(model: WorkspaceModel, id: string): Workspace | undefined;
-
-### dist/workspaces/pipeline.d.ts#MoveDecision
-export interface MoveDecision {
-    readonly ok: boolean;
-    readonly why: string;
-    readonly via?: string | undefined;
-    readonly flow?: FlowCheck | undefined;
-    readonly labels: readonly string[];
-    readonly widens: readonly string[];
-}
-
-### dist/workspaces/pipeline.d.ts#PIPELINE_NOTES
-export declare const PIPELINE_NOTES: readonly ["widens", "via-wider", "back-move", "stage-alone"];
-
-### dist/workspaces/pipeline.d.ts#PIPELINE_PROBLEMS
-export declare const PIPELINE_PROBLEMS: readonly ["pipeline-id", "no-stage", "stage-twice", "stage-missing", "stage-parent", "move-stage", "move-self", "move-twice", "via-missing", "via-stage", "no-flow"];
-
-### dist/workspaces/pipeline.d.ts#Pipeline
-export interface Pipeline {
-    readonly id: string;
-    readonly title: string;
-    readonly stages: readonly PipelineStage[];
-    readonly moves: readonly PipelineMove[];
-}
-
-### dist/workspaces/pipeline.d.ts#PipelineFinding
-export interface PipelineFinding {
-    readonly level: "problem" | "note";
-    readonly code: PipelineFindingCode;
-    readonly subject: string;
-    readonly text: string;
-}
-
-### dist/workspaces/pipeline.d.ts#PipelineFindingCode
-export type PipelineFindingCode = (typeof PIPELINE_PROBLEMS)[number] | (typeof PIPELINE_NOTES)[number];
-
-### dist/workspaces/pipeline.d.ts#PipelineMove
-export interface PipelineMove {
-    readonly from: string;
-    readonly to: string;
-    readonly via: string;
-    readonly title?: string | undefined;
-    readonly parent?: string | undefined;
-}
-
-### dist/workspaces/pipeline.d.ts#PipelinePlan
-export interface PipelinePlan {
-    readonly workspaces: readonly Workspace[];
-    readonly grants: readonly Grant[];
-}
-
-### dist/workspaces/pipeline.d.ts#PipelinePlanOptions
-export interface PipelinePlanOptions {
-    readonly members: readonly Member[];
-    readonly budget?: Budget | undefined;
-}
-
-### dist/workspaces/pipeline.d.ts#PipelineRow
-export interface PipelineRow {
-    readonly move: PipelineMove;
-    readonly flow: FlowCheck;
-    readonly widens: readonly string[];
-    readonly back: boolean;
-}
-
-### dist/workspaces/pipeline.d.ts#PipelineStage
-export interface PipelineStage {
-    readonly workspace: string;
-    readonly title?: string | undefined;
-    readonly parent?: string | undefined;
-}
-
-### dist/workspaces/pipeline.d.ts#moveKey
-export declare function moveKey(move: Pick<PipelineMove, "from" | "to">): string;
-
-### dist/workspaces/pipeline.d.ts#pipelineFindings
-export declare function pipelineFindings(model: WorkspaceModel, pipeline: Pipeline): PipelineFinding[];
-
-### dist/workspaces/pipeline.d.ts#pipelineMove
-export declare function pipelineMove(model: WorkspaceModel, pipeline: Pipeline, from: string, to: string, labels: readonly string[]): MoveDecision;
-
-### dist/workspaces/pipeline.d.ts#pipelinePlan
-export declare function pipelinePlan(model: WorkspaceModel, pipeline: Pipeline, options: PipelinePlanOptions): PipelinePlan;
-
-### dist/workspaces/pipeline.d.ts#pipelineTable
-export declare function pipelineTable(model: WorkspaceModel, pipeline: Pipeline): PipelineRow[];
-
-### dist/workspaces/pipeline.d.ts#withPipelinePlan
-export declare function withPipelinePlan(model: WorkspaceModel, plan: PipelinePlan): WorkspaceModel;
-
-### dist/workspaces/policy.d.ts#WORKSPACE_POLICY
-export declare const WORKSPACE_POLICY: AccessPolicy;
-
-### dist/workspaces/policy.d.ts#WORKSPACE_PREFIX
-export declare const WORKSPACE_PREFIX = "workspace:";
-
-### dist/workspaces/policy.d.ts#WorkspaceSubject
+### ./workspaces#WorkspaceSubject
 export interface WorkspaceSubject extends AccessSubject {
     readonly workspace?: string | undefined;
 }
 
-### dist/workspaces/policy.d.ts#canIn
+### ./workspaces#WriteChoice
+export interface WriteChoice {
+    readonly choices: readonly string[];
+    readonly preset: string | null;
+}
+
+### ./workspaces#applyChange
+export declare function applyChange(model: WorkspaceModel, change: PeopleChange): WorkspaceModel;
+
+### ./workspaces#canAccess
+export declare function canAccess(model: WorkspaceModel, from: string, access: GrantAccess, target: string): AccessDecision;
+
+### ./workspaces#canFlow
+export declare function canFlow(model: WorkspaceModel, via: string, source: string, target: string): FlowCheck;
+
+### ./workspaces#canIn
 export declare function canIn(model: WorkspaceModel, right: Right, id: string, subject: AccessSubject): boolean;
 
-### dist/workspaces/policy.d.ts#personSubject
-export declare function personSubject(person: string | undefined): AccessSubject;
+### ./workspaces#canRead
+export declare function canRead(model: WorkspaceModel, person: string | undefined, labels: readonly string[], selection?: ReadonlySet<string>): boolean;
 
-### dist/workspaces/policy.d.ts#workspaceAccess
-export declare const workspaceAccess: Access;
+### ./workspaces#canReadDoc
+export declare function canReadDoc(model: WorkspaceModel, person: string | undefined, folder: string, doc: string, selection?: ReadonlySet<string>): boolean;
 
-### dist/workspaces/policy.d.ts#workspaceLists
-export declare function workspaceLists(model: WorkspaceModel): AccessLists;
+### ./workspaces#canWrite
+export declare function canWrite(model: WorkspaceModel, person: string | undefined, label: string): boolean;
 
-### dist/workspaces/policy.d.ts#workspaceScope
-export declare function workspaceScope(id: string): string;
+### ./workspaces#canWriteDoc
+export declare function canWriteDoc(model: WorkspaceModel, person: string | undefined, folder: string, doc: string): boolean;
 
-### dist/workspaces/policy.d.ts#workspaceSubject
-export declare function workspaceSubject(id: string): WorkspaceSubject;
+### ./workspaces#changeBefore
+export declare function changeBefore(model: WorkspaceModel, change: PeopleChange): ChangeBefore;
 
-### dist/workspaces/records.d.ts#RECORD_KINDS
-export declare const RECORD_KINDS: readonly ["table", "workflow", "unit", "file"];
+### ./workspaces#changeEvent
+export declare function changeEvent(request: ChangeRequest & {
+    readonly actor: string;
+}, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[]): PeopleEvent;
 
-### dist/workspaces/records.d.ts#RECORD_POLICY
-export declare const RECORD_POLICY: AccessPolicy;
+### ./workspaces#changeRight
+export declare function changeRight(change: PeopleChange): Right;
 
-### dist/workspaces/records.d.ts#RECORD_PREFIX
-export declare const RECORD_PREFIX = "record:";
+### ./workspaces#changeWorkspace
+export declare function changeWorkspace(change: PeopleChange): string;
 
-### dist/workspaces/records.d.ts#RecordGrant
-export interface RecordGrant {
-    readonly record: RecordRef;
-    readonly home: string;
-    readonly grantee: string;
-    readonly access: readonly string[];
-    readonly why?: string | undefined;
-    readonly by: string;
-    readonly at: string;
-    readonly approvals?: readonly RecordGrantApproval[] | undefined;
-}
+### ./workspaces#changeWorkspaces
+export declare function changeWorkspaces(model: WorkspaceModel, change: PeopleChange): readonly string[];
 
-### dist/workspaces/records.d.ts#RecordGrantApproval
-export interface RecordGrantApproval {
-    readonly person: string;
-    readonly at: string;
-}
+### ./workspaces#checkChange
+export declare function checkChange(model: WorkspaceModel, request: ChangeRequest): ChangeDecision;
 
-### dist/workspaces/records.d.ts#RecordGrantModel
-export interface RecordGrantModel extends WorkspaceModel {
-    readonly recordGrants?: readonly RecordGrant[] | undefined;
-}
+### ./workspaces#countLabels
+export declare function countLabels(labels: Iterable<Label>): LabelCounts;
 
-### dist/workspaces/records.d.ts#RecordGrantState
-export type RecordGrantState = "active" | "waiting";
+### ./workspaces#decisionCount
+export declare function decisionCount(model: WorkspaceModel, engine?: Pick<DecisionEngine, "WORKSPACE_RIGHTS">): number;
 
-### dist/workspaces/records.d.ts#RecordKind
-export type RecordKind = (typeof RECORD_KINDS)[number];
+### ./workspaces#decisionDiff
+export declare function decisionDiff(before: ReadonlyMap<string, boolean>, after: ReadonlyMap<string, boolean>): readonly DecisionChange[];
 
-### dist/workspaces/records.d.ts#RecordRef
-export interface RecordRef {
-    readonly kind: RecordKind;
-    readonly id: string;
-}
+### ./workspaces#decisionsOf
+export declare function decisionsOf(model: WorkspaceModel, engine?: DecisionEngine): ReadonlyMap<string, boolean>;
 
-### dist/workspaces/records.d.ts#homeOfScope
+### ./workspaces#explainRight
+export declare function explainRight(model: WorkspaceModel, person: string, right: Right, workspace: string): RightExplanation;
+
+### ./workspaces#flowPaths
+export declare function flowPaths(model: WorkspaceModel, source: string, target: string): readonly FlowCheck[];
+
+### ./workspaces#flowTable
+export declare function flowTable(model: WorkspaceModel): readonly FlowRow[];
+
+### ./workspaces#homeOfScope
 export declare function homeOfScope(scope: string): string | undefined;
 
-### dist/workspaces/records.d.ts#recordAccess
+### ./workspaces#isJoin
+export declare function isJoin(model: WorkspaceModel, id: string): boolean;
+
+### ./workspaces#joinNotes
+export declare function joinNotes(model: WorkspaceModel): string[];
+
+### ./workspaces#joinProblems
+export declare function joinProblems(model: WorkspaceModel): string[];
+
+### ./workspaces#joinScope
+export declare function joinScope(model: WorkspaceModel, id: string): JoinScope;
+
+### ./workspaces#joinSides
+export declare function joinSides(model: WorkspaceModel, id: string): readonly string[];
+
+### ./workspaces#joinTree
+export declare function joinTree(model: WorkspaceModel): readonly JoinNode[];
+
+### ./workspaces#labelOf
+export declare function labelOf(model: WorkspaceModel, subject: Subject, options?: LabelOptions): Label;
+
+### ./workspaces#linkView
+export declare function linkView(model: WorkspaceModel, person: string | undefined, target: LinkTarget, selection?: ReadonlySet<string>): LinkView;
+
+### ./workspaces#memberships
+export declare function memberships(model: WorkspaceModel, person: string | undefined): ReadonlyMap<string, MemberRole>;
+
+### ./workspaces#mixedLabels
+export declare function mixedLabels(...inputs: readonly (readonly string[])[]): readonly string[];
+
+### ./workspaces#modelProblems
+export declare function modelProblems(model: WorkspaceModel): string[];
+
+### ./workspaces#moveKey
+export declare function moveKey(move: Pick<PipelineMove, "from" | "to">): string;
+
+### ./workspaces#peopleView
+export declare function peopleView(model: WorkspaceModel, viewer: string | undefined): PeopleView;
+
+### ./workspaces#personOf
+export declare function personOf(model: WorkspaceModel, identity: string): Person | undefined;
+
+### ./workspaces#personSubject
+export declare function personSubject(person: string | undefined): AccessSubject;
+
+### ./workspaces#pickWorkspace
+export declare function pickWorkspace(model: WorkspaceModel, person: string | undefined, pick: string | undefined, selected?: string): PickResult;
+
+### ./workspaces#pipelineFindings
+export declare function pipelineFindings(model: WorkspaceModel, pipeline: Pipeline): PipelineFinding[];
+
+### ./workspaces#pipelineMove
+export declare function pipelineMove(model: WorkspaceModel, pipeline: Pipeline, from: string, to: string, labels: readonly string[]): MoveDecision;
+
+### ./workspaces#pipelinePlan
+export declare function pipelinePlan(model: WorkspaceModel, pipeline: Pipeline, options: PipelinePlanOptions): PipelinePlan;
+
+### ./workspaces#pipelineTable
+export declare function pipelineTable(model: WorkspaceModel, pipeline: Pipeline): PipelineRow[];
+
+### ./workspaces#reach
+export declare function reach(model: WorkspaceModel, from: string): {
+    readonly read: ReadonlySet<string>;
+    readonly write: ReadonlySet<string>;
+};
+
+### ./workspaces#readable
+export declare function readable(model: WorkspaceModel, person: string | undefined): ReadonlySet<string>;
+
+### ./workspaces#readersOf
+export declare function readersOf(model: WorkspaceModel, labels: readonly string[]): ReadonlySet<string>;
+
+### ./workspaces#recordAccess
 export declare const recordAccess: Access;
 
-### dist/workspaces/records.d.ts#recordGrantState
+### ./workspaces#recordGrantState
 export declare function recordGrantState(model: WorkspaceModel, grant: RecordGrant): RecordGrantState;
 
-### dist/workspaces/records.d.ts#recordGrantWaitsFor
+### ./workspaces#recordGrantWaitsFor
 export declare function recordGrantWaitsFor(model: WorkspaceModel, grant: RecordGrant): string[];
 
-### dist/workspaces/records.d.ts#recordGrantsOf
+### ./workspaces#recordGrantsOf
 export declare function recordGrantsOf(model: RecordGrantModel): readonly RecordGrant[];
 
-### dist/workspaces/records.d.ts#recordLists
+### ./workspaces#recordLists
 export declare function recordLists(model: RecordGrantModel): AccessLists;
 
-### dist/workspaces/records.d.ts#recordScope
+### ./workspaces#recordScope
 export declare function recordScope(home: string, record: RecordRef): string;
 
-### dist/workspaces/roles.d.ts#BuiltInRole
-export type BuiltInRole = (typeof MEMBER_ROLES)[number];
-
-### dist/workspaces/roles.d.ts#DEFAULT_ROLES
-export declare const DEFAULT_ROLES: readonly Role[];
-
-### dist/workspaces/roles.d.ts#MEMBER_ROLES
-export declare const MEMBER_ROLES: readonly ["owner", "member", "reader"];
-
-### dist/workspaces/roles.d.ts#MemberRole
-export type MemberRole = BuiltInRole | (string & {});
-
-### dist/workspaces/roles.d.ts#ROLE_RIGHTS
-export declare const ROLE_RIGHTS: Readonly<Record<BuiltInRole, readonly Right[]>>;
-
-### dist/workspaces/roles.d.ts#Role
-export interface Role {
-    readonly id: string;
-    readonly title: string;
-    readonly rights: readonly Right[];
-    readonly includes?: readonly string[] | undefined;
-    readonly workspaces?: readonly string[] | undefined;
-}
-
-### dist/workspaces/roles.d.ts#WORKSPACE_RIGHTS
-export declare const WORKSPACE_RIGHTS: RightsModel;
-
-### dist/workspaces/roles.d.ts#roleApplies
+### ./workspaces#roleApplies
 export declare function roleApplies(role: Role, workspace: string): boolean;
 
-### dist/workspaces/roles.d.ts#roleGives
+### ./workspaces#roleGives
 export declare function roleGives(model: WorkspaceModel, id: string, workspace: string, right: Right): boolean;
 
-### dist/workspaces/roles.d.ts#roleProblems
+### ./workspaces#roleProblems
 export declare function roleProblems(model: WorkspaceModel): string[];
 
-### dist/workspaces/roles.d.ts#roleRights
+### ./workspaces#roleRights
 export declare function roleRights(model: WorkspaceModel, id: string, workspace: string): readonly Right[];
 
-### dist/workspaces/roles.d.ts#rolesOf
+### ./workspaces#rolesOf
 export declare function rolesOf(model: WorkspaceModel): ReadonlyMap<string, Role>;
+
+### ./workspaces#ruleMatches
+export declare function ruleMatches(rule: LabelRule, subject: Subject): boolean;
+
+### ./workspaces#selectionOf
+export declare function selectionOf(model: WorkspaceModel, person: string | undefined, choice?: string): ReadonlySet<string>;
+
+### ./workspaces#valueMatches
+export declare function valueMatches(value: string | undefined, pattern: RulePattern): boolean;
+
+### ./workspaces#withPipelinePlan
+export declare function withPipelinePlan(model: WorkspaceModel, plan: PipelinePlan): WorkspaceModel;
+
+### ./workspaces#workspaceAccess
+export declare const workspaceAccess: Access;
+
+### ./workspaces#workspaceById
+export declare function workspaceById(model: WorkspaceModel, id: string): Workspace | undefined;
+
+### ./workspaces#workspaceLists
+export declare function workspaceLists(model: WorkspaceModel): AccessLists;
+
+### ./workspaces#workspaceScope
+export declare function workspaceScope(id: string): string;
+
+### ./workspaces#workspaceSubject
+export declare function workspaceSubject(id: string): WorkspaceSubject;
+
+### ./workspaces#writable
+export declare function writable(model: WorkspaceModel, person: string | undefined): ReadonlySet<string>;
+
+### ./workspaces#writeChoices
+export declare function writeChoices(model: WorkspaceModel, person: string | undefined, selected?: string): WriteChoice;

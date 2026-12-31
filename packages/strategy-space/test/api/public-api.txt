@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-registerStrategySpaceProcedures: dist/module.d.ts#registerStrategySpaceProcedures
-strategySpaceManifest: dist/manifest.d.ts#manifest
-strategySpaceModule: dist/module.d.ts#strategySpaceModule
+registerStrategySpaceProcedures: .#registerStrategySpaceProcedures
+strategySpaceManifest: .:strategySpaceManifest#manifest
+strategySpaceModule: .#strategySpaceModule
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#strategySpaceModule
-registerStrategySpaceProcedures: dist/module.d.ts#registerStrategySpaceProcedures
-strategySpaceManifest: dist/manifest.d.ts#manifest
-strategySpaceModule: dist/module.d.ts#strategySpaceModule
+default: .#strategySpaceModule
+registerStrategySpaceProcedures: .#registerStrategySpaceProcedures
+strategySpaceManifest: .:strategySpaceManifest#manifest
+strategySpaceModule: .#strategySpaceModule
 
 ## ./register (dist/register.d.ts): names
 
-registerStrategySpaceProcedures: dist/module.d.ts#registerStrategySpaceProcedures
-strategySpaceManifest: dist/manifest.d.ts#manifest
-strategySpaceModule: dist/module.d.ts#strategySpaceModule
+registerStrategySpaceProcedures: .#registerStrategySpaceProcedures
+strategySpaceManifest: .:strategySpaceManifest#manifest
+strategySpaceModule: .#strategySpaceModule
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#registerStrategySpaceProcedures
+### .#registerStrategySpaceProcedures
 export declare function registerStrategySpaceProcedures(registry?: ProcedureRegistry): void;
 
-### dist/module.d.ts#strategySpaceModule
+### .#strategySpaceModule
 export declare const strategySpaceModule: ProcedureModule;
+
+### .:strategySpaceManifest#manifest
+export declare const manifest: ExportsManifest;

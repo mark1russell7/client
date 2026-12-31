@@ -91,6 +91,13 @@ describe("schtasks.query", () => {
     expect(out).toEqual({ found: false, tasks: [], message: "ERROR: The system cannot find the file specified." });
   });
 
+  it("reads no answer from a query that something stopped", async () => {
+    useShell({ timedOut: true, timeLimitMs: 50, signal: "SIGTERM" });
+    await expect(call(["schtasks", "query"], { name: "\\Tools\\Backup" })).rejects.toThrow("schtasks /Query failed (the time limit of 50 ms stopped it)");
+    useShell({ exitCode: 0, aborted: true, signal: "SIGTERM" });
+    await expect(call(["schtasks", "query"], { name: "\\Tools\\Backup" })).rejects.toThrow("schtasks /Query failed (an abort stopped it)");
+  });
+
   it("throws for a failure of a query of all the tasks, and for a program that did not start", async () => {
     useShell({ exitCode: 1, stderr: "ERROR: Access is denied.\r\n" });
     await expect(call(["schtasks", "query"], {})).rejects.toThrow(/schtasks \/Query failed \(exit 1\): ERROR: Access is denied\./);

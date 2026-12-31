@@ -189,6 +189,27 @@ describe("confineToRoot", () => {
     expect(items).toEqual([root, "end"]);
   });
 
+  it("refuses a name that a program reads as another path than the check", async () => {
+    // The text `door/../sub/a.txt` is `sub/a.txt`. A program follows the link first, so it is outside.
+    const link = (target: string, path: string): void => symlinkSync(target, path, process.platform === "win32" ? "junction" : "dir");
+    mkdirSync(join(root, "far", "deep"), { recursive: true });
+    mkdirSync(join(outside, "work"));
+    link(join(outside, "work"), join(root, "door"));
+    link(join(root, "far", "deep"), join(root, "near"));
+    confineToRoot(registry, root);
+    expect(await refused("t.read", { entries: ["door/../sub/a.txt"] })).toContain("after a symlink");
+    expect(await refused("t.read", { entries: ["door/../new.txt"] })).toContain("after a symlink");
+    // The working folder is a link too: a program goes up from its target
+    expect(await refused("t.read", { cwd: "near", entries: ["../../new.txt"] })).toContain("outside the root");
+    expect(await refused("t.read", { cwd: "near", entries: ["../sub/a.txt"] })).toContain("after a symlink");
+    // The two readings are in the root, and they are not the same path
+    expect(await refused("t.read", { entries: ["near/../new.txt"] })).toContain("after a symlink");
+    expect(seen["t.read"]).toBeUndefined();
+    // The two readings are the same path
+    const same = ["sub/../far/new.txt", "near/new.txt", "new/../sub/a.txt", join(root, "sub", "..", "far")];
+    expect(await call("t.read", { entries: same })).toEqual({ cwd: root, entries: same });
+  });
+
   it("refuses a path outside the root in the working folder, a path and a name, before the handler starts", async () => {
     confineToRoot(registry, root);
     expect(await refused("t.read", { cwd: outside })).toContain("outside the root");

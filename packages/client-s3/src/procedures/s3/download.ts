@@ -6,10 +6,11 @@
 
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { rename, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
+import { renameWithRetry } from "@mark1russell7/files/atomic";
 import { getS3Client } from "../../s3-client.js";
 import type { S3DownloadInput, S3DownloadOutput } from "../../types.js";
 
@@ -110,7 +111,7 @@ export async function s3Download(input: S3DownloadInput): Promise<S3DownloadOutp
       } else {
         await pipeline(source, createWriteStream(partPath));
       }
-      await rename(partPath, input.destPath);
+      await renameWithRetry(partPath, input.destPath);
     } catch (error) {
       await rm(partPath, { force: true });
       throw error;

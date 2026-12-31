@@ -6,86 +6,34 @@
 
 ## . (dist/index.d.ts): names
 
-CLIENT_RULES: dist/rules.d.ts#CLIENT_RULES
-SystemsTimersInput: dist/types.d.ts#SystemsTimersInput
-SystemsTimersOutput: dist/types.d.ts#SystemsTimersOutput
-type TimerFinding: dist/lint.d.ts#TimerFinding
-type TimerSettings: dist/lint.d.ts#TimerSettings
-bindingOf: dist/lint.d.ts#bindingOf
-lintTimers: dist/lint.d.ts#lintTimers
-registerSystemsProcedures: dist/module.d.ts#registerSystemsProcedures
-settingsOf: dist/procedures/systems/timers.d.ts#settingsOf
-systemsModule: dist/module.d.ts#systemsModule
+CLIENT_RULES: .#CLIENT_RULES
+SystemsTimersInput: .#SystemsTimersInput
+SystemsTimersOutput: .#SystemsTimersOutput
+type TimerFinding: .#TimerFinding
+type TimerSettings: .#TimerSettings
+bindingOf: .#bindingOf
+lintTimers: .#lintTimers
+registerSystemsProcedures: .#registerSystemsProcedures
+settingsOf: .#settingsOf
+systemsModule: .#systemsModule
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#systemsModule
-registerSystemsProcedures: dist/module.d.ts#registerSystemsProcedures
-systemsModule: dist/module.d.ts#systemsModule
+default: .#systemsModule
+registerSystemsProcedures: .#registerSystemsProcedures
+systemsModule: .#systemsModule
 
 ## ./register (dist/register.d.ts): names
 
-registerSystemsProcedures: dist/module.d.ts#registerSystemsProcedures
-systemsModule: dist/module.d.ts#systemsModule
+registerSystemsProcedures: .#registerSystemsProcedures
+systemsModule: .#systemsModule
 
 ## Declarations
 
-### dist/lint.d.ts#TimerFinding
-export interface TimerFinding {
-    readonly rule: string;
-    readonly verdict: Verdict;
-    readonly statement: string;
-    readonly window?: string | undefined;
-    readonly evaluated: readonly Evaluated[];
-    readonly unbound: readonly string[];
-}
-
-### dist/lint.d.ts#TimerSettings
-export interface TimerSettings {
-    readonly perAttempt?: Duration | undefined;
-    readonly overall?: Duration | undefined;
-    readonly retry?: {
-        readonly maxRetries?: number | undefined;
-        readonly retryDelay?: Duration | undefined;
-        readonly backoffMultiplier?: number | undefined;
-        readonly maxDelay?: Duration | undefined;
-    } | undefined;
-    readonly circuitBreaker?: {
-        readonly resetTimeout?: Duration | undefined;
-    } | undefined;
-    readonly webSocketClient?: {
-        readonly requestTimeout?: Duration | undefined;
-        readonly heartbeatInterval?: Duration | undefined;
-        readonly heartbeatTimeout?: Duration | undefined;
-        readonly heartbeatMisses?: number | undefined;
-    } | undefined;
-    readonly webSocketServer?: {
-        readonly heartbeatInterval?: Duration | undefined;
-        readonly heartbeatMisses?: number | undefined;
-        readonly reverseRequestTimeout?: Duration | undefined;
-    } | undefined;
-    readonly idempotencyTtl?: Duration | undefined;
-}
-
-### dist/lint.d.ts#bindingOf
-export declare function bindingOf(settings?: TimerSettings): Binding;
-
-### dist/lint.d.ts#lintTimers
-export declare function lintTimers(settings?: TimerSettings, rules?: readonly Rule[]): TimerFinding[];
-
-### dist/module.d.ts#registerSystemsProcedures
-export declare const registerSystemsProcedures: PackageDefinition["register"];
-
-### dist/module.d.ts#systemsModule
-export declare const systemsModule: ProcedureModule;
-
-### dist/procedures/systems/timers.d.ts#settingsOf
-export declare function settingsOf(input: SystemsTimersInput): TimerSettings;
-
-### dist/rules.d.ts#CLIENT_RULES
+### .#CLIENT_RULES
 export declare const CLIENT_RULES: readonly Rule[];
 
-### dist/types.d.ts#SystemsTimersInput
+### .#SystemsTimersInput
 export interface SystemsTimersInput {
     perAttemptMs?: number | undefined;
     overallMs?: number | undefined;
@@ -112,7 +60,7 @@ export interface SystemsTimersInput {
     idempotencyTtlMs?: number | undefined;
 }
 
-### dist/types.d.ts#SystemsTimersOutput
+### .#SystemsTimersOutput
 export interface SystemsTimersOutput {
     ok: boolean;
     findings: Array<{
@@ -129,3 +77,55 @@ export interface SystemsTimersOutput {
         unbound: string[];
     }>;
 }
+
+### .#TimerFinding
+export interface TimerFinding {
+    readonly rule: string;
+    readonly verdict: Verdict;
+    readonly statement: string;
+    readonly window?: string | undefined;
+    readonly evaluated: readonly Evaluated[];
+    readonly unbound: readonly string[];
+}
+
+### .#TimerSettings
+export interface TimerSettings {
+    readonly perAttempt?: Duration | undefined;
+    readonly overall?: Duration | undefined;
+    readonly retry?: {
+        readonly maxRetries?: number | undefined;
+        readonly retryDelay?: Duration | undefined;
+        readonly backoffMultiplier?: number | undefined;
+        readonly maxDelay?: Duration | undefined;
+    } | undefined;
+    readonly circuitBreaker?: {
+        readonly resetTimeout?: Duration | undefined;
+    } | undefined;
+    readonly webSocketClient?: {
+        readonly requestTimeout?: Duration | undefined;
+        readonly heartbeatInterval?: Duration | undefined;
+        readonly heartbeatTimeout?: Duration | undefined;
+        readonly heartbeatMisses?: number | undefined;
+    } | undefined;
+    readonly webSocketServer?: {
+        readonly heartbeatInterval?: Duration | undefined;
+        readonly heartbeatMisses?: number | undefined;
+        readonly reverseRequestTimeout?: Duration | undefined;
+    } | undefined;
+    readonly idempotencyTtl?: Duration | undefined;
+}
+
+### .#bindingOf
+export declare function bindingOf(settings?: TimerSettings): Binding;
+
+### .#lintTimers
+export declare function lintTimers(settings?: TimerSettings, rules?: readonly Rule[]): TimerFinding[];
+
+### .#registerSystemsProcedures
+export declare const registerSystemsProcedures: PackageDefinition["register"];
+
+### .#settingsOf
+export declare function settingsOf(input: SystemsTimersInput): TimerSettings;
+
+### .#systemsModule
+export declare const systemsModule: ProcedureModule;

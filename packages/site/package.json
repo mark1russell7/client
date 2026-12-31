@@ -100,7 +100,7 @@
     "@vitejs/plugin-react": "^4.0.0",
     "fast-check": "^4.10.2",
     "highlight.js": "11.12.0",
-    "marked": "18.4.0",
+    "marked": "18.4.4",
     "typescript": "^7.0.2",
     "typescript-api": "npm:typescript@^5.9.3",
     "vite": "^6.0.0",
@@ -109,7 +109,7 @@
     "@procedures/workflow": "workspace:*"
   },
   "scripts": {
-    "build": "node scripts/gen-data.ts && vite build && node scripts/check-schema-chunks.ts && node scripts/kpi.ts",
+    "build": "node scripts/gen-data.ts && vite build && node scripts/worker-sizes.ts && node scripts/check-schema-chunks.ts && node scripts/kpi.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "clean": "rm -rf dist .tsbuildinfo",
     "dev": "node scripts/gen-data.ts && vite",

@@ -6,36 +6,36 @@
 
 ## . (dist/index.d.ts): names
 
-filesArchiveManifest: dist/manifests/archive.d.ts#manifest
-filesManifest: dist/manifest.d.ts#manifest
-filesModule: dist/module.d.ts#filesModule
-registerFilesProcedures: dist/module.d.ts#registerFilesProcedures
+filesArchiveManifest: .:filesArchiveManifest#manifest
+filesManifest: .:filesManifest#manifest
+filesModule: .#filesModule
+registerFilesProcedures: .#registerFilesProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#filesModule
-filesArchiveManifest: dist/manifests/archive.d.ts#manifest
-filesManifest: dist/manifest.d.ts#manifest
-filesModule: dist/module.d.ts#filesModule
-registerFilesProcedures: dist/module.d.ts#registerFilesProcedures
+default: .#filesModule
+filesArchiveManifest: .:filesArchiveManifest#manifest
+filesManifest: .:filesManifest#manifest
+filesModule: .#filesModule
+registerFilesProcedures: .#registerFilesProcedures
 
 ## ./register (dist/register.d.ts): names
 
-filesArchiveManifest: dist/manifests/archive.d.ts#manifest
-filesManifest: dist/manifest.d.ts#manifest
-filesModule: dist/module.d.ts#filesModule
-registerFilesProcedures: dist/module.d.ts#registerFilesProcedures
+filesArchiveManifest: .:filesArchiveManifest#manifest
+filesManifest: .:filesManifest#manifest
+filesModule: .#filesModule
+registerFilesProcedures: .#registerFilesProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/archive.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#filesModule
+### .#filesModule
 export declare const filesModule: ProcedureModule;
 
-### dist/module.d.ts#registerFilesProcedures
+### .#registerFilesProcedures
 export declare function registerFilesProcedures(registry?: ProcedureRegistry): void;
+
+### .:filesArchiveManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:filesManifest#manifest
+export declare const manifest: ExportsManifest;

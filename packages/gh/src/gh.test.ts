@@ -102,16 +102,19 @@ describe("the gh procedures (R42)", () => {
   it("declare the effects and the call of shell.run of each procedure", () => {
     const { registry } = fake();
     const all = registry.getAll().filter((procedure) => procedure.path[0] === "gh");
-    expect(all).toHaveLength(36);
+    expect(all).toHaveLength(42);
     // gh.run.change reads the environment, the event file and git of its own process, and it calls no procedure.
     const step = all.find((procedure) => procedure.path.join(".") === "gh.run.change")!;
     expect(effectsOf(step)).toMatchObject({ reads: ["env", "fs", "network"], writes: [] });
     expect((step.metadata as { calls?: string[] }).calls).toBeUndefined();
+    // gh.status.incidents reads the status page of GitHub over HTTP, so it starts no gh.
+    const status = all.find((procedure) => procedure.path.join(".") === "gh.status.incidents")!;
+    expect(effectsOf(status)).toMatchObject({ reads: ["network"], writes: [] });
     // Four procedures are pure functions of their input: no effect, and no call of shell.run
-    const pure = all.filter((procedure) => procedure !== step && (procedure.metadata as { calls?: string[] }).calls === undefined);
+    const pure = all.filter((procedure) => procedure !== step && procedure !== status && (procedure.metadata as { calls?: string[] }).calls === undefined);
     expect(pure.map((procedure) => procedure.path.join(".")).sort()).toEqual(["gh.call.parse", "gh.fault.kind", "gh.pr.ref", "gh.workflow.faults"]);
     for (const procedure of pure) expect(effectsOf(procedure)).toMatchObject({ reads: [], writes: [] });
-    const gh = all.filter((procedure) => procedure !== step && !pure.includes(procedure));
+    const gh = all.filter((procedure) => procedure !== step && procedure !== status && !pure.includes(procedure));
     const writesOf: Record<string, string[]> = { "gh.run.download": ["fs"], "gh.api": ["network"], "gh.workflow.run": ["network"] };
     for (const procedure of gh) {
       const key = procedure.path.join(".");
@@ -191,6 +194,8 @@ describe("gh.workflow.run, gh.run.download and gh.api", () => {
     expect(await call("gh.run.log", { job: 9, repo: "o/n", contains: "found" })).toEqual({
       job: 9,
       steps: [{ title: "Set up job", seconds: 0 }, { title: "if missing; then echo 'not found'; fi", seconds: 4 }],
+      errors: [],
+      errorTotal: 0,
       lines: [{ at: "2026-12-01T10:00:05.0000000Z", text: "found it", step: 1 }],
       total: 1,
     });
@@ -203,10 +208,10 @@ describe("gh.workflow.run, gh.run.download and gh.api", () => {
   it("read the mergeable state again until GitHub has it, and give unknown after the last read", async () => {
     const none = { stdout: '{"state":"open","mergeable":null}' };
     const { calls, call } = fake([none, { stdout: '{"state":"open","mergeable":false,"merge_commit_sha":"tm1","head":{"sha":"sha7"}}' }, none, none, { exitCode: 1, stderr: "gh: Not Found (HTTP 404)" }]);
-    expect(await call("gh.pr.mergeable", { pr: 7, repo: "o/n", waitMs: 0 })).toEqual({ pr: 7, state: "conflict", head: "sha7", testMerge: "tm1", reads: 2 });
+    expect(await call("gh.pr.mergeable", { pr: 7, repo: "o/n", waitMs: 0 })).toEqual({ pr: 7, state: "conflict", head: "sha7", testMerge: "tm1", reads: 2, at: [expect.any(Number), expect.any(Number)] });
     expect(calls[0]!.args).toEqual(["api", "repos/{owner}/{repo}/pulls/7", "--method", "GET"]);
     expect(calls[0]!.env).toEqual({ GH_REPO: "o/n" });
-    expect(await call("gh.pr.mergeable", { pr: 7, reads: 2, waitMs: 0 })).toEqual({ pr: 7, state: "unknown", head: null, testMerge: null, reads: 2 });
+    expect(await call("gh.pr.mergeable", { pr: 7, reads: 2, waitMs: 0 })).toEqual({ pr: 7, state: "unknown", head: null, testMerge: null, reads: 2, at: [expect.any(Number), expect.any(Number)] });
     // A pull request that does not exist is an error at the first read, not a late answer
     await expect(call("gh.pr.mergeable", { pr: 8, waitMs: 0 })).rejects.toThrow("HTTP 404");
     expect(calls).toHaveLength(5);
@@ -220,9 +225,10 @@ describe("gh.workflow.run, gh.run.download and gh.api", () => {
       state: "found",
       pulls: [{ number: 9, state: "closed", mergedAt: "2026-12-01T10:00:00Z", base: "main", url: "https://x/9" }],
       reads: 2,
+      at: [expect.any(Number), expect.any(Number)],
     });
     expect(calls[0]!.args).toEqual(["api", "repos/{owner}/{repo}/commits/abc1234/pulls", "--method", "GET"]);
-    expect(await call("gh.commit.pulls", { sha: "abc1234", reads: 1 })).toEqual({ sha: "abc1234", state: "unknown", pulls: [], reads: 1 });
+    expect(await call("gh.commit.pulls", { sha: "abc1234", reads: 1 })).toEqual({ sha: "abc1234", state: "unknown", pulls: [], reads: 1, at: [expect.any(Number)] });
     await expect(call("gh.commit.pulls", { sha: "--hostname" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     expect(calls).toHaveLength(3);
   });

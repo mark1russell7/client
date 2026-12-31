@@ -19,7 +19,7 @@ import { metrics } from "@opentelemetry/api";
 import { readObjects } from "./objects.js";
 import { tracedStep } from "./traced-step.js";
 import { commitOf } from "./procedures/git/refs.js";
-import { git, GitError, gitTry, type GitRunOptions } from "./procedures/git/run.js";
+import { git, gitAnswerCode, GitError, gitFailure, gitTry, type GitRunOptions } from "./procedures/git/run.js";
 
 /** The name of the tracer and of the meter of the check */
 export const JOIN_CHECK_SCOPE = "@procedures/git/join-check";
@@ -316,7 +316,7 @@ async function linesElsewhere(trees: Trees, texts: readonly string[], run: GitRu
   const args = ["grep", "--no-color", "-h", "-I", "-F", "-f", "-", trees.target, "--", ...trees.paths];
   const found = await gitTry(args, { ...run, input: `${[...new Set(texts)].join("\n")}\n` });
   // The exit code 1 is an answer: no file of the target has one of the lines
-  if (!found.success && (found.exitCode !== 1 || found.stderr !== "" || found.aborted || found.error !== undefined)) throw new GitError(args, found.exitCode, "", found.stderr);
+  if (!found.success && (gitAnswerCode(found) !== 1 || found.stderr !== "")) throw gitFailure(args, found, run.timeout);
   return lineKeys(found.stdout);
 }
 
@@ -329,8 +329,9 @@ async function examine(member: JoinMember, trees: Trees, run: GitRunOptions): Pr
   if (base === head) {
     return { ...known, added: 0, missing: 0, share: 0, files: [], removals: [], holds: ["the base has the head of the member already, so git gives no own lines to compare: give the base from before the merge"] };
   }
-  const ancestor = await gitTry(["merge-base", "--is-ancestor", head, join], run);
-  if (ancestor.exitCode > 1) throw new GitError(["merge-base", "--is-ancestor", head, join], ancestor.exitCode, "", ancestor.stderr);
+  const question = ["merge-base", "--is-ancestor", head, join];
+  const ancestor = await gitTry(question, run);
+  if (!ancestor.success && gitAnswerCode(ancestor) !== 1) throw gitFailure(question, ancestor, run.timeout);
   const joined = ancestor.success;
   const lines = addedLines(await git(["-c", "core.quotePath=false", "diff", ...PATCH_OPTIONS, base, head, "--", ...paths], run));
   const files = await targetFiles(target, [...lines.keys()], run);

@@ -6,36 +6,36 @@
 
 ## . (dist/index.d.ts): names
 
-packageIdLockfileManifest: dist/manifests/lockfile.d.ts#manifest
-packageIdManifest: dist/manifest.d.ts#manifest
-packageIdModule: dist/module.d.ts#packageIdModule
-registerPackageIdProcedures: dist/module.d.ts#registerPackageIdProcedures
+packageIdLockfileManifest: .:packageIdLockfileManifest#manifest
+packageIdManifest: .:packageIdManifest#manifest
+packageIdModule: .#packageIdModule
+registerPackageIdProcedures: .#registerPackageIdProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#packageIdModule
-packageIdLockfileManifest: dist/manifests/lockfile.d.ts#manifest
-packageIdManifest: dist/manifest.d.ts#manifest
-packageIdModule: dist/module.d.ts#packageIdModule
-registerPackageIdProcedures: dist/module.d.ts#registerPackageIdProcedures
+default: .#packageIdModule
+packageIdLockfileManifest: .:packageIdLockfileManifest#manifest
+packageIdManifest: .:packageIdManifest#manifest
+packageIdModule: .#packageIdModule
+registerPackageIdProcedures: .#registerPackageIdProcedures
 
 ## ./register (dist/register.d.ts): names
 
-packageIdLockfileManifest: dist/manifests/lockfile.d.ts#manifest
-packageIdManifest: dist/manifest.d.ts#manifest
-packageIdModule: dist/module.d.ts#packageIdModule
-registerPackageIdProcedures: dist/module.d.ts#registerPackageIdProcedures
+packageIdLockfileManifest: .:packageIdLockfileManifest#manifest
+packageIdManifest: .:packageIdManifest#manifest
+packageIdModule: .#packageIdModule
+registerPackageIdProcedures: .#registerPackageIdProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/manifests/lockfile.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#packageIdModule
+### .#packageIdModule
 export declare const packageIdModule: ProcedureModule;
 
-### dist/module.d.ts#registerPackageIdProcedures
+### .#registerPackageIdProcedures
 export declare function registerPackageIdProcedures(registry?: ProcedureRegistry): void;
+
+### .:packageIdLockfileManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:packageIdManifest#manifest
+export declare const manifest: ExportsManifest;

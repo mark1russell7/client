@@ -1,5 +1,21 @@
 # @procedures/mcp-server
 
+## 0.77.1
+
+### Patch Changes
+
+- The one-file build has the new code of the packages in it.
+- Updated dependencies [2405872]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+  - @procedures/mcp@0.77.0
+
 ## 0.77.0
 
 ### Patch Changes

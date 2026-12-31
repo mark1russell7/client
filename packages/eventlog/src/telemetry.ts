@@ -60,33 +60,59 @@ function errorType(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
 }
 
+/** This function records the outcome and the duration of a step that ended. */
+function endFollow(span: Span, started: number, step: ObservedStep): void {
+  span.setAttribute(EVENTLOG_ATTRIBUTES.outcome, step.kind);
+  if (step.kind === "events") {
+    span.setAttribute(EVENTLOG_ATTRIBUTES.events, step.events.length);
+    span.setAttribute(EVENTLOG_ATTRIBUTES.caughtUp, step.caughtUp);
+  }
+  durationHistogram().record((performance.now() - started) / 1000, { [EVENTLOG_ATTRIBUTES.outcome]: step.kind });
+}
+
+/** This function records a step that failed: its status, its duration and a log record. */
+function failFollow(span: Span, started: number, error: unknown): void {
+  const type = errorType(error);
+  span.setAttributes({ [EVENTLOG_ATTRIBUTES.outcome]: "error", [EVENTLOG_ATTRIBUTES.errorType]: type });
+  span.setStatus({ code: SpanStatusCode.ERROR });
+  durationHistogram().record((performance.now() - started) / 1000, { [EVENTLOG_ATTRIBUTES.outcome]: "error", [EVENTLOG_ATTRIBUTES.errorType]: type });
+  logs.getLogger(EVENTLOG_SCOPE).emit({
+    eventName: FOLLOW_FAILURE_EVENT,
+    severityNumber: SeverityNumber.ERROR,
+    severityText: "ERROR",
+    body: "A step of a follow of the event log failed.",
+    attributes: { [EVENTLOG_ATTRIBUTES.errorType]: type },
+    context: trace.setSpan(context.active(), span),
+  });
+}
+
 /** This function starts one step of a follow in its span, and records its duration and its outcome. */
 export function observeFollow<T extends ObservedStep>(step: () => T): T {
   const started = performance.now();
   return trace.getTracer(EVENTLOG_SCOPE).startActiveSpan(FOLLOW_SPAN, { kind: SpanKind.INTERNAL }, (span) => {
     try {
-      const result: T = step();
-      span.setAttribute(EVENTLOG_ATTRIBUTES.outcome, result.kind);
-      const observed: ObservedStep = result;
-      if (observed.kind === "events") {
-        span.setAttribute(EVENTLOG_ATTRIBUTES.events, observed.events.length);
-        span.setAttribute(EVENTLOG_ATTRIBUTES.caughtUp, observed.caughtUp);
-      }
-      durationHistogram().record((performance.now() - started) / 1000, { [EVENTLOG_ATTRIBUTES.outcome]: result.kind });
+      const result = step();
+      endFollow(span, started, result);
       return result;
     } catch (error) {
-      const type = errorType(error);
-      span.setAttributes({ [EVENTLOG_ATTRIBUTES.outcome]: "error", [EVENTLOG_ATTRIBUTES.errorType]: type });
-      span.setStatus({ code: SpanStatusCode.ERROR });
-      durationHistogram().record((performance.now() - started) / 1000, { [EVENTLOG_ATTRIBUTES.outcome]: "error", [EVENTLOG_ATTRIBUTES.errorType]: type });
-      logs.getLogger(EVENTLOG_SCOPE).emit({
-        eventName: FOLLOW_FAILURE_EVENT,
-        severityNumber: SeverityNumber.ERROR,
-        severityText: "ERROR",
-        body: "A step of a follow of the event log failed.",
-        attributes: { [EVENTLOG_ATTRIBUTES.errorType]: type },
-        context: context.active(),
-      });
+      failFollow(span, started, error);
+      throw error;
+    } finally {
+      span.end();
+    }
+  });
+}
+
+/** This function is `observeFollow` for a step that awaits. */
+export function observeFollowAsync<T extends ObservedStep>(step: () => Promise<T>): Promise<T> {
+  const started = performance.now();
+  return trace.getTracer(EVENTLOG_SCOPE).startActiveSpan(FOLLOW_SPAN, { kind: SpanKind.INTERNAL }, async (span) => {
+    try {
+      const result = await step();
+      endFollow(span, started, result);
+      return result;
+    } catch (error) {
+      failFollow(span, started, error);
       throw error;
     } finally {
       span.end();

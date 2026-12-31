@@ -1,5 +1,5 @@
 /**
- * Kill a child process and all the processes that it started (deep dive WRP-10).
+ * End a child process and all the processes that it started (deep dive WRP-10).
  *
  * `child.kill()` reaches only the direct child. On Windows it calls `TerminateProcess`, so the
  * grandchildren keep running (a `pnpm` that starts `node`, a `vite` that starts `esbuild`).
@@ -8,8 +8,13 @@
  *   negative pid reaches every process of the group. The group can outlive the child: a
  *   descendant keeps it. The signal then goes to the group while a process of the group lives.
  *
+ * `endCommand()` is the one end of a command: a signal, then SIGKILL after a grace, then the close of the output pipes. Each
+ * command form uses it, so a call always settles.
+ *
  * The module also records each live child. When the host process ends (a normal exit, or
- * SIGINT, SIGTERM or SIGHUP), it kills each recorded tree, so no child keeps running alone.
+ * SIGINT, SIGTERM or SIGHUP), it ends each recorded tree, so no child keeps running alone. At a
+ * signal, the trees first get that signal and a grace, so a program can remove its lock files. At a
+ * normal exit there is no time to wait, and the trees get SIGKILL.
  *
  * A signal kills the trees only when no other handler owns the signal. A host under `run()` of
  * `@mark1russell7/service` owns its signals: the drain aborts each call, and the abort of a
@@ -19,6 +24,7 @@
 
 import { execFile, spawnSync, type ChildProcess } from "node:child_process";
 import { systemProgram } from "./program.js";
+import { MAX_DELAY_MS } from "./time-limit.js";
 
 const WINDOWS = process.platform === "win32";
 
@@ -42,7 +48,8 @@ function running(child: ChildProcess): boolean {
  * True when a process of the group of `pid` lives. The id of a group stays reserved while a
  * process of the group lives, so a signal to the group then reaches only that group.
  */
-function groupLives(pid: number): boolean {
+function groupLives(pid: number | undefined): boolean {
+  if (WINDOWS || pid === undefined) return false;
   try {
     process.kill(-pid, 0);
     return true;
@@ -55,9 +62,9 @@ function groupLives(pid: number): boolean {
  * This function signals the group of a child that ended, while a process of the group lives. It
  * does nothing on Windows, where the tree of an ended process is not known.
  */
-function signalOrphans(child: ChildProcess, signal: NodeJS.Signals): void {
+function signalOrphans(child: ChildProcess, signal: NodeJS.Signals | number): void {
   const pid = child.pid;
-  if (WINDOWS || pid === undefined || !groupLives(pid)) return;
+  if (pid === undefined || !groupLives(pid)) return;
   try {
     process.kill(-pid, signal);
   } catch {
@@ -69,7 +76,7 @@ function signalOrphans(child: ChildProcess, signal: NodeJS.Signals): void {
  * This function kills the process tree of `child`. When the child ended and a descendant keeps
  * its process group (POSIX), the function signals that group.
  */
-export function killTree(child: ChildProcess, signal: NodeJS.Signals = "SIGTERM"): void {
+export function killTree(child: ChildProcess, signal: NodeJS.Signals | number = "SIGTERM"): void {
   if (!running(child)) {
     signalOrphans(child, signal);
     return;
@@ -113,12 +120,144 @@ function killTreeSync(child: ChildProcess): void {
 }
 
 // =============================================================================
-// The live children, and the hooks that kill them when the host ends
+// The end of a command
+// =============================================================================
+
+/**
+ * The default time from the first signal to SIGKILL, in milliseconds. The end of a process after SIGKILL gets the same time.
+ * It is the grace that the stop of the process registry always had.
+ */
+export const END_GRACE_MS = 5000;
+
+/**
+ * The time in milliseconds that the output pipes get after the end of the child, at a time limit,
+ * an abort or a stop. The data in the pipes arrives in this time.
+ */
+const PIPE_DRAIN_MS = 250;
+
+/** The time in milliseconds between two looks at a process group that outlives its child. */
+const GROUP_LOOK_MS = 50;
+
+/** The options of `endCommand`. */
+export interface EndCommandOptions {
+  /** The first signal (default: `SIGTERM`). */
+  readonly signal?: NodeJS.Signals | number | undefined;
+  /** The time from the first signal to SIGKILL, in milliseconds (default: `END_GRACE_MS`). With 0, SIGKILL follows at once. */
+  readonly graceMs?: number | undefined;
+  /** This function runs when the child did not end after SIGKILL. No `close` event tells the end then, so the caller settles its call here. */
+  readonly noEnd?: (() => void) | undefined;
+}
+
+/** The commands that got the signal of `endCommand`, with the `noEnd` functions of the callers. */
+const endings = new Map<ChildProcess, Set<() => void>>();
+
+/** The first signal of the end of each command that `endCommand` ended. */
+const firstSignals = new WeakMap<ChildProcess, NodeJS.Signals>();
+
+/**
+ * This function gives the first signal that `endCommand` sent to a command, or `undefined`. The end of the host at a signal
+ * uses `endCommand` too, and the command form does not know of it. A program can exit with 0 after such a signal, so
+ * the form reads the stop here.
+ */
+export function stopSignal(child: ChildProcess): NodeJS.Signals | undefined {
+  return firstSignals.get(child);
+}
+
+/**
+ * This function ends a command at its time limit, its abort or its stop, in these steps:
+ * 1. The process tree gets the first signal.
+ * 2. After the grace, each process of the tree that is alive gets SIGKILL. This is also true for a descendant that ignored
+ *    the signal while the child ended.
+ * 3. After the end of the child, the output pipes get `PIPE_DRAIN_MS`, then the function closes them. Thus a descendant that
+ *    keeps the pipes (a process outside the group of the child) does not hold the command. The `close` event follows.
+ * 4. When the child is alive after SIGKILL and one more grace, the function closes the pipes and calls `noEnd`. An example
+ *    is a program of another user, which this process cannot signal.
+ *
+ * A second call for the same child sends its signal, and the first grace goes on.
+ *
+ * Windows has no process groups and no SIGTERM. There, `taskkill /T /F` ends the tree at once at step 1, and the program
+ * cannot ignore it. Step 2 does the same again for a child that is alive. After the end of the child, its descendants
+ * are not known, so only step 3 applies to them.
+ */
+export function endCommand(child: ChildProcess, options: EndCommandOptions = {}): void {
+  const { signal = "SIGTERM", graceMs = END_GRACE_MS, noEnd } = options;
+  if (child.pid === undefined) return;
+  if (typeof signal === "string" && !firstSignals.has(child)) firstSignals.set(child, signal);
+  killTree(child, signal);
+  const before = endings.get(child);
+  if (before !== undefined) {
+    if (noEnd !== undefined) before.add(noEnd);
+    return;
+  }
+  const settle = new Set(noEnd === undefined ? [] : [noEnd]);
+  endings.set(child, settle);
+  // The caller can stop a child that ended with its pipes: then no `close` follows, and only its group can live
+  let closed = !running(child) && child.stdio.every((stream) => stream?.closed !== false);
+  let forced = false;
+  let last: NodeJS.Timeout | undefined;
+  let drain: NodeJS.Timeout | undefined;
+  const closePipes = (): void => {
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+  };
+  const done = (): void => {
+    clearTimeout(kill);
+    clearTimeout(last);
+    clearTimeout(drain);
+    endings.delete(child);
+    if (closed) forget(child);
+  };
+  const kill = setTimeout(() => {
+    forced = true;
+    killTree(child, "SIGKILL");
+    if (closed) {
+      done();
+      return;
+    }
+    last = setTimeout(() => {
+      closePipes();
+      // The host does not wait for a process that it cannot end
+      child.unref();
+      done();
+      // No signal ends this process, so the end of the host does not wait for it
+      forget(child);
+      for (const call of settle) call();
+    }, END_GRACE_MS);
+  }, Math.min(graceMs, MAX_DELAY_MS));
+
+  /** This function waits for the end of the group, at most until SIGKILL. The timers do not hold the host: its exit kills the group. */
+  const look = (): void => {
+    if (forced || !groupLives(child.pid)) done();
+    else last = setTimeout(look, GROUP_LOOK_MS).unref();
+  };
+  const ended = (): void => {
+    closed = true;
+    clearTimeout(drain);
+    clearTimeout(last);
+    kill.unref();
+    look();
+  };
+  if (closed) {
+    ended();
+    return;
+  }
+  const exited = (): void => {
+    drain = setTimeout(closePipes, PIPE_DRAIN_MS);
+  };
+  if (running(child)) child.once("exit", exited);
+  else exited();
+  child.once("close", ended);
+}
+
+// =============================================================================
+// The live children, and the hooks that end them when the host ends
 // =============================================================================
 
 const live = new Set<ChildProcess>();
 const SIGNALS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 let hooked = false;
+/** The end of the host after a signal, while the trees have their grace. */
+let ending: { readonly signal: NodeJS.Signals; readonly now: () => void } | undefined;
 
 function killAll(): void {
   for (const child of live) killTreeSync(child);
@@ -133,42 +272,69 @@ function onExit(): void {
  * The handler of SIGINT, SIGTERM and SIGHUP. Another handler of the signal (the runner of the
  * service, or the interrupt of `mark`) owns the stop: this handler then does nothing. Before, it
  * killed each tree at the signal, before the drain, so a stream ended with `done` and not in band.
+ *
+ * As the only handler, it ends the host as Node does without a handler, but after the trees. Each
+ * tree gets the signal, and the host ends when the last tree ends. After `graceMs`, or at a second
+ * signal, the trees that are alive get SIGKILL. Before, each tree got SIGKILL at once, and a git
+ * that ended in this way left its `index.lock`.
  */
-export function onSignal(signal: NodeJS.Signals): void {
+export function onSignal(signal: NodeJS.Signals, graceMs: number = END_GRACE_MS): void {
   if (process.listenerCount(signal) > 1) return;
-  // Without this handler, Node ends the process on the signal. As the only handler, do the same:
-  // kill the trees, remove the hooks and send the signal again.
-  killAll();
-  unhook();
-  process.kill(process.pid, signal);
+  if (ending !== undefined) {
+    ending.now();
+    return;
+  }
+  const now = (): void => {
+    ending = undefined;
+    clearTimeout(timer);
+    killAll();
+    unhook();
+    process.kill(process.pid, signal);
+  };
+  const timer = setTimeout(now, graceMs);
+  ending = { signal, now };
+  for (const child of [...live]) endCommand(child, { signal, graceMs });
+  if (live.size === 0) now();
 }
+
+/** The listener of the signals. Node gives it the number of the signal too, and that is no grace. */
+const onHostSignal = (signal: NodeJS.Signals): void => onSignal(signal);
 
 function hook(): void {
   if (hooked) return;
   hooked = true;
   process.on("exit", onExit);
-  for (const signal of SIGNALS) process.on(signal, onSignal);
+  for (const signal of SIGNALS) process.on(signal, onHostSignal);
 }
 
 function unhook(): void {
   if (!hooked) return;
   hooked = false;
   process.off("exit", onExit);
-  for (const signal of SIGNALS) process.off(signal, onSignal);
+  for (const signal of SIGNALS) process.off(signal, onHostSignal);
+}
+
+/** This function removes the record of a child that ended. After the last one, the hooks go, or the host ends when a signal asked for it. */
+function forget(child: ChildProcess): void {
+  live.delete(child);
+  if (live.size > 0) return;
+  if (ending !== undefined) ending.now();
+  else unhook();
 }
 
 /**
  * This function records a child until it and its output pipes end (`close`). A descendant can
- * keep the pipes after the end of the child. While at least one child is recorded, the hooks
- * kill the recorded trees when the host ends. With no recorded child, the host has no hooks.
+ * keep the pipes after the end of the child. After `endCommand`, the record stays until the group of
+ * the child ends too. While at least one child is recorded, the hooks end the recorded trees when
+ * the host ends. With no recorded child, the host has no hooks.
  */
 export function track(child: ChildProcess): void {
   if (!running(child)) return;
   live.add(child);
   hook();
-  const forget = (): void => {
-    live.delete(child);
-    if (live.size === 0) unhook();
-  };
-  child.once("close", forget);
+  child.once("close", () => {
+    if (!endings.has(child)) forget(child);
+  });
+  // The host ends: a command that starts now ends too, so it does not use the whole grace
+  if (ending !== undefined) endCommand(child, { signal: ending.signal });
 }

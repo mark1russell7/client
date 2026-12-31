@@ -1,6 +1,6 @@
 name: Event brokers
 
-# The tests of the event log on real servers of NATS JetStream and Redis Streams, and the bench that
+# The tests of the event log on real servers of NATS JetStream, Redis Streams and Kafka, and the bench that
 # compares the delay and the cost of each backend (packages/eventlog/bench/backends.ts). The usual
 # tests use servers in the test process, so only this workflow shows a fault of a real broker.
 on:
@@ -17,23 +17,24 @@ concurrency:
 
 jobs:
   brokers:
-    name: NATS and Redis
+    name: NATS, Redis and Kafka
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       EVENTLOG_NATS_PORT: "4222"
       EVENTLOG_REDIS_PORT: "6379"
+      EVENTLOG_KAFKA_PORT: "9092"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # The pnpm version comes from "packageManager" in package.json
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - name: Start NATS with JetStream, and Redis with a sync at each write
         run: |
           docker run -d --name nats -p 4222:4222 -p 8222:8222 nats:2.11-alpine -js -sd /data -m 8222
@@ -45,10 +46,24 @@ jobs:
           docker logs nats
           docker logs redis
           exit 1
+      - name: Start one Kafka server, which is its own controller
+        timeout-minutes: 5
+        run: |
+          docker run -d --name kafka -p 9092:9092 apache/kafka:4.1.0
+          for i in $(seq 1 60); do
+            docker exec kafka /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          docker logs kafka
+          exit 1
       - run: pnpm --filter "@procedures/eventlog..." run build
       - name: The tests on each broker
         run: pnpm exec vitest run src/broker-log.test.ts src/conformance.test.ts
         working-directory: packages/eventlog
+      - run: pnpm --filter "@procedures/datastore..." run build
+      - name: A live query that moves between the backends with a change of the address only
+        run: pnpm exec vitest run src/eventlog/backend-live-source.test.ts
+        working-directory: packages/datastore
       - name: The delay and the cost of each backend
         run: node --import tsx bench/backends.ts --out=backends.json
         working-directory: packages/eventlog

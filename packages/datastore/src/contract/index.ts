@@ -5,6 +5,7 @@
  */
 
 export * from "./capabilities.js";
+export * from "./capability-rows.js";
 export * from "./closed.js";
 export * from "./adapter.js";
 export * from "./faults.js";

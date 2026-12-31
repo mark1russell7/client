@@ -1,5 +1,55 @@
 # @procedures/archive
 
+## 0.78.1
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+
+## 0.78.0
+
+### Minor Changes
+
+- 7506b23: A call holds only its own root folder. Calls of two different roots do not wait for each other.
+  
+  - **Breaking:** the wait of a call for its root has a limit of 60,000 milliseconds. At the limit, the call gives `TIMEOUT`. Before, it waited with no limit.
+  - The wait of an archive procedure also ends at the abort of the signal of its call.
+  
+  Migration: an archive call waits before its work, so a client can start it again after `TIMEOUT`. A call of a store in a folder can wait for each of its steps. Read the state of the store before you start such a write again.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [7506b23]
+- Updated dependencies [7506b23]
+  - @procedures/client@0.77.4
+  - @procedures/fs@0.78.0
+
+## 0.77.1
+
+### Patch Changes
+
+- 28ba78a: The atomic write of a file has one home, the entry `./atomic` of `@mark1russell7/files`.
+  
+  - `@procedures/fs/files` exports `writeFileAtomic()` and `writeFileAtomicSync()` from the home. The names and the options are the same.
+  - A close of the temporary file that fails does not close the same descriptor two times.
+  - The file stores of `@procedures/store` and the kept tiles of `@procedures/geo` use the function of the home. The program store now flushes its file to the disk before the rename.
+  - An archive, a download of S3, a shot of a page and a copy of a database try the last rename again while Windows holds the target.
+- Updated dependencies [2405872]
+- Updated dependencies [28ba78a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+  - @procedures/fs@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

@@ -15,11 +15,14 @@
  *   the trace link. The record has the tool, the operation, the exit code and the error type.
  * - No span, point or record has an argument, the environment, the working folder, the output or
  *   the text of an error. Each one of them can hold a secret or a path.
+ * - A command that did not end by itself has the cause as its error type: `timeout`, `aborted`, `output_limit`, the signal or
+ *   the code of the start error. It has no exit code, because that code is no answer of the program.
  * - With no SDK, the API does nothing.
  */
 
 import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Context, type Histogram, type MeterProvider } from "@opentelemetry/api";
-import { executableName } from "../command/trace.js";
+import { stopWords, type CommandOutcome } from "../command/outcome.js";
+import { commandErrorType, executableName } from "../command/trace.js";
 
 /** The name of the tracer, the meter and the logger of the commands of a CLI tool */
 export const CLI_TOOL_SCOPE = "@procedures/shell/cli";
@@ -37,7 +40,7 @@ export const CLI_TOOL_ATTRIBUTES = {
   command: "process.command",
   /** The exit code of the program. It is only on the span. */
   exitCode: "process.exit.code",
-  /** The class of the failure: the exit code, or the code or the class of the error */
+  /** The class of the failure: the exit code, the cause of a stop (`timeout`, `aborted`), or the code or the class of the error */
   errorType: "error.type",
   /** The operation of the command, for example `install` */
   operation: "procedure.cli.operation",
@@ -95,8 +98,8 @@ export interface CliToolTelemetry {
   readonly context: Context;
   /** This method records the program that the shell starts: only its base name. */
   launched(command: string): void;
-  /** This method ends the telemetry of a command that ran. An exit code other than 0 is a failure, unless it is an answer. */
-  exited(exitCode: number, answer: boolean): void;
+  /** This method ends the telemetry of a command that ran. A command that did not end by itself is a failure. An exit code other than 0 is a failure, unless it is an answer. */
+  exited(end: CommandOutcome & { readonly exitCode: number }, answer: boolean): void;
   /** This method ends the telemetry of a command that did not run, or whose call failed. */
   failed(error: unknown): void;
 }
@@ -151,8 +154,11 @@ export function startCliToolCommand(
     launched(command) {
       if (!ended) span.setAttribute(CLI_TOOL_ATTRIBUTES.command, executableName(command));
     },
-    exited(exitCode, answer) {
-      finish(exitCode, exitCode === 0 || answer ? undefined : String(exitCode));
+    exited(end, answer) {
+      const stopped = stopWords(end) !== undefined;
+      const { exitCode, errorCode: code } = end;
+      const startError = end.error === undefined ? undefined : { code };
+      finish(stopped ? undefined : exitCode, commandErrorType({ ...end, code: stopped ? null : exitCode, answer, startError }));
     },
     failed(error) {
       finish(undefined, cliToolErrorType(error));

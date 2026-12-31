@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { KEY_DOCUMENT_LINES, keyDocuments, type StoreAdapter, type StoreKeySpace } from "../contract/index.js";
 import type { Catalog } from "../catalog/index.js";
 import { sqliteAdapter } from "../sqlite/index.js";
-import { adapterContract } from "../testing/index.js";
+import { adapterContract, CONTRACT_CATALOG } from "../testing/index.js";
 
-// The clock goes on by one millisecond for each use, because a document with an end in the past has a limit of one millisecond
+// The clock stands still between two cases of a time, so a read comes in the same millisecond as the write before it
 let time = 1_000_000;
-const now = (): number => ++time;
+const now = (): number => time;
 /** This function gives an adapter of a SQLite file with documents over its keys. */
 function create(catalog: Catalog): StoreAdapter {
   const keys = sqliteAdapter({ catalog, now });
@@ -43,13 +43,33 @@ describe("the parts that the contract does not see", () => {
     await documents.set("c", {}, { seconds: 1, from: 5_000, expectedVersion: "7" });
     await documents.set("d", {}, {});
     await documents.delete("a");
-    expect(writes).toEqual([["a", {}, { seconds: 60 }], ["b", {}, { seconds: 55 }], ["c", {}, { expectedVersion: "7", seconds: 0.001 }], ["d", {}, {}], ["a", {}]]);
+    expect(writes).toEqual([["a", {}, { seconds: 60 }], ["b", {}, { seconds: 55 }], ["c", { expectedVersion: "7" }], ["d", {}, {}], ["a", {}]]);
   });
 
   it("use the clock of the host when they get none", async () => {
     const { keys, writes } = keysOf();
     await keyDocuments(keys).set("a", {}, { seconds: 1, from: 0 });
-    expect(writes).toEqual([["a", {}, { seconds: 0.001 }]]);
+    expect(writes).toEqual([["a", {}]]);
+  });
+
+  it("remove the document of a write whose end is in the past, in the same millisecond", async () => {
+    const at = 5_000;
+    const notes = { id: "ctr-notes00000", name: "notes", title: "notes", stored: "s-notes", shape: "key" } as const;
+    const keys = sqliteAdapter({ catalog: { ...CONTRACT_CATALOG, containers: [notes] }, now: () => at }).keySpace!(notes);
+    const documents = keyDocuments(keys, () => at);
+    await documents.set("a", { n: 1 }, {});
+    const { version } = (await documents.get("a"))!;
+    const past = { seconds: 1, from: 0 };
+    for (const expectedVersion of [null, "old"]) await expect(documents.set("a", { n: 2 }, { ...past, expectedVersion })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(await documents.get("a")).toEqual({ id: "a", value: { n: 1 }, version });
+    await documents.set("a", { n: 2 }, { ...past, expectedVersion: version });
+    expect(await documents.get("a")).toBeUndefined();
+    await documents.set("b", { n: 1 }, { ...past, expectedVersion: null });
+    expect(await documents.get("b")).toBeUndefined();
+    // An end in this millisecond is over, and an end in the next one is not
+    await documents.set("c", {}, { seconds: 1, from: at - 1000 });
+    await documents.set("d", {}, { seconds: 1, from: at - 999 });
+    expect([await documents.get("c"), (await documents.get("d"))?.id]).toEqual([undefined, "d"]);
   });
 
   it("have a list only when the keys have one", async () => {

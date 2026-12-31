@@ -58,6 +58,16 @@ describe("pipeLauncher with a fake browser program", () => {
     await connection.transport.close(100);
   });
 
+  // Windows has no SIGTERM, so a program cannot ignore the first end there
+  it.skipIf(process.platform === "win32")("ends a browser that ignores SIGTERM before the close settles", async () => {
+    const connection = new CdpConnection(pipeLauncher(process.execPath, [FIXTURE, "--deaf"]));
+    const { pid } = (await connection.send("Pid")) as { pid: number };
+    await connection.transport.close(100);
+    const left = alive(pid);
+    if (left) process.kill(pid, "SIGKILL");
+    expect(left).toBe(false);
+  }, 30_000);
+
   it("stops the process tree after the grace time when the program does not stop by itself", async () => {
     const connection = new CdpConnection(pipeLauncher(process.execPath, [FIXTURE, "--stay"]));
     const { pid } = (await connection.send("Pid")) as { pid: number };

@@ -6,35 +6,17 @@
 
 ## . (dist/index.d.ts): names
 
-type SignalDbCollection: dist/storage.d.ts#SignalDbCollection
-type SignalDbItem: dist/codec.d.ts#SignalDbItem
-type SignalDbItemCodec: dist/codec.d.ts#SignalDbItemCodec
-SignalDbStorage: dist/storage.d.ts#SignalDbStorage
-type SignalDbStorageOptions: dist/storage.d.ts#SignalDbStorageOptions
-VALUE_FIELD: dist/codec.d.ts#VALUE_FIELD
-documentCodec: dist/codec.d.ts#documentCodec
+type SignalDbCollection: .#SignalDbCollection
+type SignalDbItem: .#SignalDbItem
+type SignalDbItemCodec: .#SignalDbItemCodec
+SignalDbStorage: .#SignalDbStorage
+type SignalDbStorageOptions: .#SignalDbStorageOptions
+VALUE_FIELD: .#VALUE_FIELD
+documentCodec: .#documentCodec
 
 ## Declarations
 
-### dist/codec.d.ts#SignalDbItem
-export interface SignalDbItem {
-    readonly id: string;
-    readonly [field: string]: unknown;
-}
-
-### dist/codec.d.ts#SignalDbItemCodec
-export interface SignalDbItemCodec<T> {
-    toItem(id: string, value: T): SignalDbItem;
-    fromItem(item: SignalDbItem): T;
-}
-
-### dist/codec.d.ts#VALUE_FIELD
-export declare const VALUE_FIELD = "__value";
-
-### dist/codec.d.ts#documentCodec
-export declare function documentCodec<T>(valueField?: string): SignalDbItemCodec<T>;
-
-### dist/storage.d.ts#SignalDbCollection
+### .#SignalDbCollection
 export interface SignalDbCollection {
     readonly name: string;
     isReady(): Promise<void> | boolean;
@@ -55,7 +37,19 @@ export interface SignalDbCollection {
     off(event: any, listener: any): any;
 }
 
-### dist/storage.d.ts#SignalDbStorage
+### .#SignalDbItem
+export interface SignalDbItem {
+    readonly id: string;
+    readonly [field: string]: unknown;
+}
+
+### .#SignalDbItemCodec
+export interface SignalDbItemCodec<T> {
+    toItem(id: string, value: T): SignalDbItem;
+    fromItem(item: SignalDbItem): T;
+}
+
+### .#SignalDbStorage
 export declare class SignalDbStorage<T> implements CollectionStorage<T> {
     constructor(collection: SignalDbCollection, options?: SignalDbStorageOptions<T>);
     get name(): string;
@@ -78,10 +72,16 @@ export declare class SignalDbStorage<T> implements CollectionStorage<T> {
     getMetadata(): Promise<StorageMetadata>;
 }
 
-### dist/storage.d.ts#SignalDbStorageOptions
+### .#SignalDbStorageOptions
 export interface SignalDbStorageOptions<T = unknown> {
     codec?: SignalDbItemCodec<T> | undefined;
     queryPolicy?: StorageQueryPolicy | undefined;
     versionOf?: ((item: T) => string | undefined) | undefined;
     onObserverError?: ListenerErrorHandler | undefined;
 }
+
+### .#VALUE_FIELD
+export declare const VALUE_FIELD = "__value";
+
+### .#documentCodec
+export declare function documentCodec<T>(valueField?: string): SignalDbItemCodec<T>;

@@ -2,7 +2,7 @@
  * The procedures of `@mark1russell7/highways` as data. An import of this file registers nothing.
  *
  * The manifest comes from the types of the home: `node scripts/wraps.ts generate` writes
- * `src/manifest.ts`. No procedure is written by hand, so no procedure can drift from its function.
+ * `src/manifest.ts`. Thus a generated procedure cannot drift from its function. `procedures.ts` has the hand-written ones.
  */
 
 import * as home from "@mark1russell7/highways";

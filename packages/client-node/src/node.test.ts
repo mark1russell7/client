@@ -56,6 +56,12 @@ describe("node.run", () => {
     expect(result.stdout.length).toBeLessThanOrEqual(1000);
   });
 
+  // On Windows, a killed process has an exit code and no signal
+  it.skipIf(process.platform === "win32")("names the signal that ended the script", async () => {
+    const path = script("killed.cjs", "process.kill(process.pid, 'SIGKILL')");
+    expect(await nodeRun({ script: path })).toMatchObject({ exitCode: 1, signal: "SIGKILL" });
+  });
+
   it("kills the whole process tree at the timeout", async () => {
     const path = script("parent.cjs", PARENT_OF_SLEEPER);
     let message = "";

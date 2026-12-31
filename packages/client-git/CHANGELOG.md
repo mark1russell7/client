@@ -1,5 +1,49 @@
 # @procedures/git
 
+## 0.78.3
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+
+## 0.78.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [7506b23]
+- Updated dependencies [7506b23]
+  - @procedures/client@0.77.4
+  - @procedures/fs@0.78.0
+
+## 0.78.1
+
+### Patch Changes
+
+- 827d91f: Add the procedure `git.changeNotes` and the entry `@procedures/git/change-notes`. They list the change notes of Changesets that wait on a branch for a release, with the oldest one and its age. The time of a note is the time when it came to the branch.
+- Updated dependencies
+- Updated dependencies [3af6331]
+  - @procedures/client@0.77.3
+  - @procedures/shell@0.78.1
+
+## 0.78.0
+
+### Minor Changes
+
+- 0403197: A git that a signal ended is no answer. `gitTry` gives the field `signal`. The questions with the answer "no" at exit code 1, for example an ancestor check or a merge check, throw an error with the signal. Before, they answered "no".
+  
+  This is a MINOR version before 1.0.0, because the class of one error changes. When a signal ended git, `git()` throws an `Error` that names the signal, not a `GitError` with the exit code 1. A time limit and an abort already gave an `Error`. `gitMergeFile` and the check of a join now give these errors too, and an error for a git that did not start. Before, they gave a `GitError` for each of them. To handle a signal in a `catch`, do not test for `GitError`, or call `gitTry` and read `signal`.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/shell@0.78.0
+
 ## 0.77.0
 
 ### Patch Changes

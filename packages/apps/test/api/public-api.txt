@@ -6,545 +6,595 @@
 
 ## . (dist/index.d.ts): names
 
-APPS_CODE_DURATION_METRIC: dist/telemetry.d.ts#APPS_CODE_DURATION_METRIC
-APPS_CODE_SPAN: dist/telemetry.d.ts#APPS_CODE_SPAN
-APPS_DURATION_METRIC: dist/telemetry.d.ts#APPS_DURATION_METRIC
-APPS_EXTRA_NEEDS_METRIC: dist/telemetry.d.ts#APPS_EXTRA_NEEDS_METRIC
-APPS_FAILURE_EVENT: dist/telemetry.d.ts#APPS_FAILURE_EVENT
-APPS_GAPS_METRIC: dist/telemetry.d.ts#APPS_GAPS_METRIC
-APPS_PROBLEMS_METRIC: dist/telemetry.d.ts#APPS_PROBLEMS_METRIC
-APPS_REFUSALS_METRIC: dist/telemetry.d.ts#APPS_REFUSALS_METRIC
-APPS_SCOPE: dist/telemetry.d.ts#APPS_SCOPE
-APPS_STORE_DURATION_METRIC: dist/telemetry.d.ts#APPS_STORE_DURATION_METRIC
-APPS_STORE_SPAN: dist/telemetry.d.ts#APPS_STORE_SPAN
-APP_CODE_LIMIT: dist/schema.d.ts#APP_CODE_LIMIT
+APPS_CODE_DURATION_METRIC: .#APPS_CODE_DURATION_METRIC
+APPS_CODE_SPAN: .#APPS_CODE_SPAN
+APPS_DURATION_METRIC: .#APPS_DURATION_METRIC
+APPS_EXTRA_NEEDS_METRIC: .#APPS_EXTRA_NEEDS_METRIC
+APPS_FAILURE_EVENT: .#APPS_FAILURE_EVENT
+APPS_GAPS_METRIC: .#APPS_GAPS_METRIC
+APPS_PROBLEMS_METRIC: .#APPS_PROBLEMS_METRIC
+APPS_REFUSALS_METRIC: .#APPS_REFUSALS_METRIC
+APPS_SCOPE: .#APPS_SCOPE
+APPS_STORE_DURATION_METRIC: .#APPS_STORE_DURATION_METRIC
+APPS_STORE_SPAN: .#APPS_STORE_SPAN
+APP_CODE_LIMIT: .#APP_CODE_LIMIT
 APP_FAMILIES: @procedures/access/app-rights#APP_FAMILIES (external)
-APP_FORMAT: dist/types.d.ts#APP_FORMAT
-APP_NAME_KEY: dist/app-context.d.ts#APP_NAME_KEY
-APP_NAME_PATTERN: dist/schema.d.ts#APP_NAME_PATTERN
+APP_FORMAT: .#APP_FORMAT
+APP_NAME_KEY: .#APP_NAME_KEY
+APP_NAME_PATTERN: .#APP_NAME_PATTERN
 APP_RIGHTS: @procedures/access/app-rights#APP_RIGHTS (external)
-APP_SCHEMA: dist/schema.d.ts#APP_SCHEMA
-APP_SCHEMA_ID: dist/schema.d.ts#APP_SCHEMA_ID
-AppAccess: dist/types.d.ts#AppAccess
-AppCheck: dist/types.d.ts#AppCheck
-AppCode: dist/types.d.ts#AppCode
-type AppCodeCheck: dist/code.d.ts#AppCodeCheck
-AppCodeProblemCode: dist/types.d.ts#AppCodeProblemCode
-AppComponent: dist/types.d.ts#AppComponent
-AppDependency: dist/types.d.ts#AppDependency
-AppDescription: dist/types.d.ts#AppDescription
+APP_SCHEMA: .#APP_SCHEMA
+APP_SCHEMA_ID: .#APP_SCHEMA_ID
+AppAccess: .#AppAccess
+AppCheck: .#AppCheck
+AppCode: .#AppCode
+type AppCodeCheck: .#AppCodeCheck
+AppCodeProblemCode: .#AppCodeProblemCode
+AppComponent: .#AppComponent
+AppDependency: .#AppDependency
+AppDescription: .#AppDescription
 type AppFamily: @procedures/access/app-rights#AppFamily (external)
-AppField: dist/types.d.ts#AppField
-AppGrant: dist/types.d.ts#AppGrant
-AppHistory: dist/types.d.ts#AppHistory
-type AppHostFacts: dist/code.d.ts#AppHostFacts
-AppIdentity: dist/types.d.ts#AppIdentity
-AppLifecycle: dist/types.d.ts#AppLifecycle
-AppManifest: dist/types.d.ts#AppManifest
-AppNeeds: dist/types.d.ts#AppNeeds
-AppNode: dist/check.d.ts#AppNode
-AppOperation: dist/types.d.ts#AppOperation
-AppOwnProcedure: dist/types.d.ts#AppOwnProcedure
-AppPath: dist/types.d.ts#AppPath
-AppPowers: dist/types.d.ts#AppPowers
-AppProblem: dist/types.d.ts#AppProblem
-AppProblemCode: dist/types.d.ts#AppProblemCode
+AppField: .#AppField
+AppGrant: .#AppGrant
+AppHistory: .#AppHistory
+type AppHostFacts: .#AppHostFacts
+AppIdentity: .#AppIdentity
+AppLifecycle: .#AppLifecycle
+AppManifest: .#AppManifest
+AppNeeds: .#AppNeeds
+AppNode: .#AppNode
+AppOperation: .#AppOperation
+AppOwnProcedure: .#AppOwnProcedure
+AppPath: .#AppPath
+AppPowers: .#AppPowers
+AppProblem: .#AppProblem
+AppProblemCode: .#AppProblemCode
 type AppProcedure: @procedures/access/app-rights#AppProcedure (external)
 type AppRightsNeeds: @procedures/access/app-rights#AppRightsNeeds (external)
-AppRole: dist/types.d.ts#AppRole
-AppShape: dist/types.d.ts#AppShape
-AppSource: dist/types.d.ts#AppSource
-AppTheme: dist/style.d.ts#AppTheme
-AppUpgrade: dist/types.d.ts#AppUpgrade
-AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
-AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
-AppsCheckInput: dist/module.d.ts#AppsCheckInput
-AppsCheckInstructionsInput: dist/module.d.ts#AppsCheckInstructionsInput
-AppsCheckInstructionsOutput: dist/module.d.ts#AppsCheckInstructionsOutput
-AppsCheckNeedsInput: dist/module.d.ts#AppsCheckNeedsInput
-AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
-AppsDiffInput: dist/module.d.ts#AppsDiffInput
-AppsDiffOutput: dist/module.d.ts#AppsDiffOutput
-AppsError: dist/errors.d.ts#AppsError
-AppsErrorCode: dist/errors.d.ts#AppsErrorCode
-AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
-AppsNextStepsInput: dist/module.d.ts#AppsNextStepsInput
-AppsNextStepsOutput: dist/module.d.ts#AppsNextStepsOutput
-AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
-AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
-AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
-ArtifactApp: dist/artifact.d.ts#ArtifactApp
-ArtifactGap: dist/artifact.d.ts#ArtifactGap
-ArtifactGapCode: dist/artifact.d.ts#ArtifactGapCode
-CheckAppOptions: dist/check.d.ts#CheckAppOptions
-EXPORT_PATTERN: dist/schema.d.ts#EXPORT_PATTERN
-ExtraNeeds: dist/needs.d.ts#ExtraNeeds
-FIELD_TYPES: dist/schema.d.ts#FIELD_TYPES
-FieldType: dist/types.d.ts#FieldType
-MAX_INSTRUCTIONS: dist/style.d.ts#MAX_INSTRUCTIONS
-MAX_NEXT_STEPS: dist/next-steps.d.ts#MAX_NEXT_STEPS
-MODULE_PATTERN: dist/schema.d.ts#MODULE_PATTERN
-NAME_PATTERN: dist/schema.d.ts#NAME_PATTERN
-NO_CODE: dist/code.d.ts#NO_CODE
-NO_NEEDS: dist/needs.d.ts#NO_NEEDS
-NeedsCheck: dist/needs.d.ts#NeedsCheck
-NextStep: dist/next-steps.d.ts#NextStep
-NextStepsApp: dist/next-steps.d.ts#NextStepsApp
-OPERATION_PATTERN: dist/schema.d.ts#OPERATION_PATTERN
-POWERS: dist/powers.d.ts#POWERS
-POWER_NAMES: dist/powers.d.ts#POWER_NAMES
-Power: dist/powers.d.ts#Power
-PowerName: dist/types.d.ts#PowerName
-SHAPE_KINDS: dist/schema.d.ts#SHAPE_KINDS
-SHAPE_VERSION_LIMIT: dist/schema.d.ts#SHAPE_VERSION_LIMIT
-ServedFamily: dist/families.d.ts#ServedFamily
-ServedProcedure: dist/families.d.ts#ServedProcedure
-ShapeDescription: dist/types.d.ts#ShapeDescription
-ShapeKind: dist/types.d.ts#ShapeKind
-THEME_CHOICES: dist/style.d.ts#THEME_CHOICES
-THEME_PARTS: dist/style.d.ts#THEME_PARTS
-ThemeId: dist/style.d.ts#ThemeId
-ThemePart: dist/style.d.ts#ThemePart
-ThemeTokens: dist/style.d.ts#ThemeTokens
-VERSION_PATTERN: dist/schema.d.ts#VERSION_PATTERN
+AppRole: .#AppRole
+AppShape: .#AppShape
+AppSource: .#AppSource
+AppTheme: .#AppTheme
+AppUpgrade: .#AppUpgrade
+AppsApplyChangesInput: .#AppsApplyChangesInput
+AppsApplyChangesOutput: .#AppsApplyChangesOutput
+AppsCheckInput: .#AppsCheckInput
+AppsCheckInstructionsInput: .#AppsCheckInstructionsInput
+AppsCheckInstructionsOutput: .#AppsCheckInstructionsOutput
+AppsCheckNeedsInput: .#AppsCheckNeedsInput
+AppsDescribeInput: .#AppsDescribeInput
+AppsDiffInput: .#AppsDiffInput
+AppsDiffOutput: .#AppsDiffOutput
+AppsError: .#AppsError
+AppsErrorCode: .#AppsErrorCode
+AppsFamiliesOutput: .#AppsFamiliesOutput
+AppsNextStepsInput: .#AppsNextStepsInput
+AppsNextStepsOutput: .#AppsNextStepsOutput
+AppsOfArtifactInput: .#AppsOfArtifactInput
+AppsRightsOfCallInput: .#AppsRightsOfCallInput
+AppsRightsOfCallOutput: .#AppsRightsOfCallOutput
+ArtifactApp: .#ArtifactApp
+ArtifactGap: .#ArtifactGap
+ArtifactGapCode: .#ArtifactGapCode
+CheckAppOptions: .#CheckAppOptions
+EXPORT_PATTERN: .#EXPORT_PATTERN
+ExtraNeeds: .#ExtraNeeds
+FIELD_TYPES: .#FIELD_TYPES
+FieldType: .#FieldType
+MAX_INSTRUCTIONS: .#MAX_INSTRUCTIONS
+MAX_NEXT_STEPS: .#MAX_NEXT_STEPS
+MODULE_PATTERN: .#MODULE_PATTERN
+NAME_PATTERN: .#NAME_PATTERN
+NO_CODE: .#NO_CODE
+NO_NEEDS: .#NO_NEEDS
+NeedsCheck: .#NeedsCheck
+NextStep: .#NextStep
+NextStepsApp: .#NextStepsApp
+OPERATION_PATTERN: .#OPERATION_PATTERN
+POWERS: .#POWERS
+POWER_NAMES: .#POWER_NAMES
+Power: .#Power
+PowerName: .#PowerName
+SHAPE_KINDS: .#SHAPE_KINDS
+SHAPE_VERSION_LIMIT: .#SHAPE_VERSION_LIMIT
+ServedFamily: .#ServedFamily
+ServedProcedure: .#ServedProcedure
+ShapeDescription: .#ShapeDescription
+ShapeKind: .#ShapeKind
+THEME_CHOICES: .#THEME_CHOICES
+THEME_PARTS: .#THEME_PARTS
+ThemeId: .#ThemeId
+ThemePart: .#ThemePart
+ThemeTokens: .#ThemeTokens
+VERSION_PATTERN: .#VERSION_PATTERN
 WAITING_FAMILIES: @procedures/access/app-rights#WAITING_FAMILIES (external)
-WAITING_POWERS: dist/powers.d.ts#WAITING_POWERS
-appOfArtifact: dist/artifact.d.ts#appOfArtifact
-appOfContext: dist/app-context.d.ts#appOfContext
-appsApplyChanges: dist/module.d.ts#appsApplyChanges
-appsCheck: dist/module.d.ts#appsCheck
-appsCheckInstructions: dist/module.d.ts#appsCheckInstructions
-appsCheckNeeds: dist/module.d.ts#appsCheckNeeds
-appsDescribe: dist/module.d.ts#appsDescribe
-appsDiff: dist/module.d.ts#appsDiff
-appsFamilies: dist/module.d.ts#appsFamilies
-appsModule: dist/module.d.ts#appsModule
-appsNextSteps: dist/module.d.ts#appsNextSteps
-appsOfArtifact: dist/module.d.ts#appsOfArtifact
-appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
-asApp: dist/app-context.d.ts#asApp
-checkApp: dist/check.d.ts#checkApp
-checkNeeds: dist/needs.d.ts#checkNeeds
-describeApp: dist/check.d.ts#describeApp
+WAITING_POWERS: .#WAITING_POWERS
+appOfArtifact: .#appOfArtifact
+appOfContext: .#appOfContext
+appsApplyChanges: .#appsApplyChanges
+appsCheck: .#appsCheck
+appsCheckInstructions: .#appsCheckInstructions
+appsCheckNeeds: .#appsCheckNeeds
+appsDescribe: .#appsDescribe
+appsDiff: .#appsDiff
+appsFamilies: .#appsFamilies
+appsModule: .#appsModule
+appsNextSteps: .#appsNextSteps
+appsOfArtifact: .#appsOfArtifact
+appsRightsOfCall: .#appsRightsOfCall
+asApp: .#asApp
+checkApp: .#checkApp
+checkNeeds: .#checkNeeds
+describeApp: .#describeApp
 exposeOfRights: @procedures/access/app-rights#exposeOfRights (external)
-extraCount: dist/needs.d.ts#extraCount
-extraNeeds: dist/needs.d.ts#extraNeeds
-extraNeedsText: dist/needs.d.ts#extraNeedsText
-hasExtraNeeds: dist/needs.d.ts#hasExtraNeeds
-instructionsProblem: dist/style.d.ts#instructionsProblem
-isGranted: dist/code.d.ts#isGranted
-leastNeeds: dist/needs.d.ts#leastNeeds
-narrowed: dist/needs.d.ts#narrowed
-nextSteps: dist/next-steps.d.ts#nextSteps
-operationWrites: dist/code.d.ts#operationWrites
+extraCount: .#extraCount
+extraNeeds: .#extraNeeds
+extraNeedsText: .#extraNeedsText
+hasExtraNeeds: .#hasExtraNeeds
+instructionsProblem: .#instructionsProblem
+isGranted: .#isGranted
+leastNeeds: .#leastNeeds
+narrowed: .#narrowed
+nextSteps: .#nextSteps
+operationWrites: .#operationWrites
 permitsProcedure: @procedures/access/app-rights#permitsProcedure (external)
-powerOf: dist/powers.d.ts#powerOf
-powersOfShape: dist/powers.d.ts#powersOfShape
+powerOf: .#powerOf
+powersOfShape: .#powersOfShape
 proceduresOfRights: @procedures/access/app-rights#proceduresOfRights (external)
-readCode: dist/code.d.ts#readCode
+readCode: .#readCode
 readRights: @procedures/access/app-rights#readRights (external)
 refusalOfCall: @procedures/access/app-rights#refusalOfCall (external)
-registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
+registerAppsProcedures: .#registerAppsProcedures
 rightOfProcedure: @procedures/access/app-rights#rightOfProcedure (external)
 rightsOfCall: @procedures/access/app-rights#rightsOfCall (external)
-rightsOfHost: dist/code.d.ts#rightsOfHost
+rightsOfHost: .#rightsOfHost
 rightsOfProcedures: @procedures/access/app-rights#rightsOfProcedures (external)
-servedFamilies: dist/families.d.ts#servedFamilies
-themeTokens: dist/style.d.ts#themeTokens
+servedFamilies: .#servedFamilies
+themeTokens: .#themeTokens
 
 ## ./changes (dist/changes.d.ts): names
 
-APP_CHANGES: dist/changes.d.ts#APP_CHANGES
-APP_CHANGE_LIMIT: dist/size.d.ts#APP_CHANGE_LIMIT
-APP_CHANGE_OPS: dist/changes.d.ts#APP_CHANGE_OPS
-APP_FIELDS: dist/changes.d.ts#APP_FIELDS
-APP_LISTS: dist/changes.d.ts#APP_LISTS
-APP_LIST_LIMIT: dist/size.d.ts#APP_LIST_LIMIT
-APP_VALUE_LIMIT: dist/size.d.ts#APP_VALUE_LIMIT
-AppChange: dist/changes.d.ts#AppChange
-AppChangeProblem: dist/changes.d.ts#AppChangeProblem
-AppFieldName: dist/changes.d.ts#AppFieldName
-AppFixedField: dist/changes.d.ts#AppFixedField
-AppList: dist/changes.d.ts#AppList
-RENAMED_LISTS: dist/changes.d.ts#RENAMED_LISTS
-RenamedList: dist/changes.d.ts#RenamedList
-appChangePointer: dist/changes.d.ts#appChangePointer
-appChangeProblemText: dist/changes.d.ts#appChangeProblemText
-appChangeText: dist/changes.d.ts#appChangeText
-appChangesFit: dist/changes.d.ts#appChangesFit
-appItemKey: dist/changes.d.ts#appItemKey
-applyAppChanges: dist/changes.d.ts#applyAppChanges
-diffApps: dist/changes.d.ts#diffApps
-emptyApp: dist/changes.d.ts#emptyApp
-inverseOf: dist/changes.d.ts#inverseOf
-inverseOfChange: dist/changes.d.ts#inverseOfChange
-isAppChange: dist/changes.d.ts#isAppChange
-readAppChange: dist/changes.d.ts#readAppChange
-readAppDoc: dist/changes.d.ts#readAppDoc
+APP_CHANGES: ./changes#APP_CHANGES
+APP_CHANGE_LIMIT: ./changes#APP_CHANGE_LIMIT
+APP_CHANGE_OPS: ./changes#APP_CHANGE_OPS
+APP_FIELDS: ./changes#APP_FIELDS
+APP_LISTS: ./changes#APP_LISTS
+APP_LIST_LIMIT: ./changes#APP_LIST_LIMIT
+APP_VALUE_LIMIT: ./changes#APP_VALUE_LIMIT
+AppChange: ./changes#AppChange
+AppChangeProblem: ./changes#AppChangeProblem
+AppFieldName: ./changes#AppFieldName
+AppFixedField: ./changes#AppFixedField
+AppList: ./changes#AppList
+RENAMED_LISTS: ./changes#RENAMED_LISTS
+RenamedList: ./changes#RenamedList
+appChangePointer: ./changes#appChangePointer
+appChangeProblemText: ./changes#appChangeProblemText
+appChangeText: ./changes#appChangeText
+appChangesFit: ./changes#appChangesFit
+appItemKey: ./changes#appItemKey
+applyAppChanges: ./changes#applyAppChanges
+diffApps: ./changes#diffApps
+emptyApp: ./changes#emptyApp
+inverseOf: ./changes#inverseOf
+inverseOfChange: ./changes#inverseOfChange
+isAppChange: ./changes#isAppChange
+readAppChange: ./changes#readAppChange
+readAppDoc: ./changes#readAppDoc
 
 ## ./datastore (dist/datastore/index.d.ts): names
 
-APP_COLUMNS: dist/datastore/index.d.ts#APP_COLUMNS
-APP_DOCUMENT_KINDS: dist/datastore/index.d.ts#APP_DOCUMENT_KINDS
-APP_TABLE: dist/datastore/index.d.ts#APP_TABLE
-AppDocumentKind: dist/datastore/index.d.ts#AppDocumentKind
-DatastoreAppStoreOptions: dist/datastore/index.d.ts#DatastoreAppStoreOptions
-appRowId: dist/datastore/index.d.ts#appRowId
-datastoreAppStore: dist/datastore/index.d.ts#datastoreAppStore
-withAppTable: dist/datastore/index.d.ts#withAppTable
+APP_COLUMNS: ./datastore#APP_COLUMNS
+APP_DOCUMENT_KINDS: ./datastore#APP_DOCUMENT_KINDS
+APP_TABLE: ./datastore#APP_TABLE
+AppDocumentKind: ./datastore#AppDocumentKind
+DatastoreAppStoreOptions: ./datastore#DatastoreAppStoreOptions
+appRowId: ./datastore#appRowId
+datastoreAppStore: ./datastore#datastoreAppStore
+withAppTable: ./datastore#withAppTable
 
 ## ./engine (dist/engine/index.d.ts): names
 
-APP_CODE_PATH: dist/engine/scope.d.ts#APP_CODE_PATH
-APP_PART_KINDS: dist/engine/parts.d.ts#APP_PART_KINDS
-type AppBookmark: dist/engine/store.d.ts#AppBookmark
-AppCallContext: dist/engine/scope.d.ts#AppCallContext
-AppCallOperation: dist/engine/engine.d.ts#AppCallOperation
-AppCard: dist/engine/publish.d.ts#AppCard
-AppCodeError: dist/engine/errors.d.ts#AppCodeError
-AppCodeHost: dist/engine/scope.d.ts#AppCodeHost
-AppCodePlace: dist/engine/scope.d.ts#AppCodePlace
-AppCodeTimeout: dist/engine/errors.d.ts#AppCodeTimeout
-AppEngine: dist/engine/engine.d.ts#AppEngine
-AppFactsPlace: dist/engine/engine.d.ts#AppFactsPlace
-AppFile: dist/engine/carry.d.ts#AppFile
-AppHistoryDocs: dist/engine/history.d.ts#AppHistoryDocs
-AppHistoryProposal: dist/engine/engine.d.ts#AppHistoryProposal
-AppHistoryVersion: dist/engine/engine.d.ts#AppHistoryVersion
-AppLinkPart: dist/engine/parts.d.ts#AppLinkPart
-type AppLive: dist/engine/store.d.ts#AppLive
-AppOperation: dist/engine/engine.d.ts#AppOperation
-AppPart: dist/engine/parts.d.ts#AppPart
-AppPartKind: dist/engine/parts.d.ts#AppPartKind
-AppParts: dist/engine/parts.d.ts#AppParts
-AppPlace: dist/engine/engine.d.ts#AppPlace
-AppPreview: dist/engine/preview.d.ts#AppPreview
-AppPreviewAt: dist/engine/preview.d.ts#AppPreviewAt
-AppPreviewFacts: dist/engine/preview.d.ts#AppPreviewFacts
-AppPreviewItem: dist/engine/preview.d.ts#AppPreviewItem
-AppPreviewState: dist/engine/preview.d.ts#AppPreviewState
-AppPreviewTable: dist/engine/preview.d.ts#AppPreviewTable
-AppPreviewView: dist/engine/preview.d.ts#AppPreviewView
-AppProcedureFactory: dist/engine/scope.d.ts#AppProcedureFactory
-AppProposalDoc: dist/engine/history.d.ts#AppProposalDoc
-AppProposalRow: dist/engine/history.d.ts#AppProposalRow
-type AppRecord: dist/engine/store.d.ts#AppRecord
-AppRefusal: dist/engine/engine.d.ts#AppRefusal
-AppRefusalCode: dist/engine/engine.d.ts#AppRefusalCode
-AppRow: dist/engine/engine.d.ts#AppRow
-AppScope: dist/engine/scope.d.ts#AppScope
-AppScopeRefusal: dist/engine/scope.d.ts#AppScopeRefusal
-AppSdk: dist/engine/scope.d.ts#AppSdk
-AppState: dist/engine/engine.d.ts#AppState
-type AppStore: dist/engine/store.d.ts#AppStore
-AppStoreCallError: dist/engine/errors.d.ts#AppStoreCallError
-AppStoreError: dist/engine/errors.d.ts#AppStoreError
-AppStoreOperation: dist/engine/errors.d.ts#AppStoreOperation
-AppVersionDoc: dist/engine/history.d.ts#AppVersionDoc
-AppVersionRow: dist/engine/history.d.ts#AppVersionRow
-AppView: dist/engine/parts.d.ts#AppView
-AppWorkspaceFacts: dist/engine/parts.d.ts#AppWorkspaceFacts
-type AppWrite: dist/engine/store.d.ts#AppWrite
-AppsBookmarkAnswer: dist/engine/engine.d.ts#AppsBookmarkAnswer
-AppsBookmarkInput: dist/engine/engine.d.ts#AppsBookmarkInput
-AppsCallAnswer: dist/engine/engine.d.ts#AppsCallAnswer
-AppsCallInput: dist/engine/engine.d.ts#AppsCallInput
-AppsCopyAnswer: dist/engine/engine.d.ts#AppsCopyAnswer
-AppsCopyInput: dist/engine/engine.d.ts#AppsCopyInput
-AppsDecideAnswer: dist/engine/engine.d.ts#AppsDecideAnswer
-AppsDecideInput: dist/engine/engine.d.ts#AppsDecideInput
-AppsDownloadAnswer: dist/engine/engine.d.ts#AppsDownloadAnswer
-AppsDownloadInput: dist/engine/engine.d.ts#AppsDownloadInput
-AppsHistoryAnswer: dist/engine/engine.d.ts#AppsHistoryAnswer
-AppsHistoryInput: dist/engine/engine.d.ts#AppsHistoryInput
-AppsHostOptions: dist/engine/engine.d.ts#AppsHostOptions
-AppsImportInput: dist/engine/engine.d.ts#AppsImportInput
-AppsListAnswer: dist/engine/engine.d.ts#AppsListAnswer
-AppsListInput: dist/engine/engine.d.ts#AppsListInput
-AppsPreviewAnswer: dist/engine/engine.d.ts#AppsPreviewAnswer
-AppsPreviewInput: dist/engine/engine.d.ts#AppsPreviewInput
-AppsProposeAnswer: dist/engine/engine.d.ts#AppsProposeAnswer
-AppsProposeInput: dist/engine/engine.d.ts#AppsProposeInput
-AppsPublishAnswer: dist/engine/engine.d.ts#AppsPublishAnswer
-AppsPublishInput: dist/engine/engine.d.ts#AppsPublishInput
-AppsReadAnswer: dist/engine/engine.d.ts#AppsReadAnswer
-AppsReadInput: dist/engine/engine.d.ts#AppsReadInput
-AppsRemoveAnswer: dist/engine/engine.d.ts#AppsRemoveAnswer
-AppsRemovedAnswer: dist/engine/engine.d.ts#AppsRemovedAnswer
-AppsRemovedInput: dist/engine/engine.d.ts#AppsRemovedInput
-AppsRestoreAnswer: dist/engine/engine.d.ts#AppsRestoreAnswer
-AppsRevInput: dist/engine/engine.d.ts#AppsRevInput
-AppsSaveAnswer: dist/engine/engine.d.ts#AppsSaveAnswer
-AppsSaveInput: dist/engine/engine.d.ts#AppsSaveInput
-AppsUnpublishAnswer: dist/engine/engine.d.ts#AppsUnpublishAnswer
-AppsUnpublishInput: dist/engine/engine.d.ts#AppsUnpublishInput
-CODE_BUDGET_MS: dist/engine/engine.d.ts#CODE_BUDGET_MS
-CardInput: dist/engine/publish.d.ts#CardInput
-MAX_APP_TEXT: dist/engine/carry.d.ts#MAX_APP_TEXT
-MAX_BOOKMARK: dist/engine/engine.d.ts#MAX_BOOKMARK
-MAX_OPEN_PROPOSALS: dist/engine/engine.d.ts#MAX_OPEN_PROPOSALS
-ManifestProblem: dist/engine/history.d.ts#ManifestProblem
-NO_PARTS: dist/engine/parts.d.ts#NO_PARTS
-NeedKey: dist/engine/publish.d.ts#NeedKey
-OpenChecks: dist/engine/history.d.ts#OpenChecks
-REMOVED_DAYS: dist/engine/engine.d.ts#REMOVED_DAYS
-RemovedApp: dist/engine/engine.d.ts#RemovedApp
-RoleView: dist/engine/role-view.d.ts#RoleView
-anchored: dist/engine/links.d.ts#anchored
-appFileOf: dist/engine/carry.d.ts#appFileOf
-cardOf: dist/engine/publish.d.ts#cardOf
-changeNeeds: dist/engine/links.d.ts#changeNeeds
-copyNameOf: dist/engine/carry.d.ts#copyNameOf
-createAppEngine: dist/engine/engine.d.ts#createAppEngine
-createAppsModule: dist/engine/module.d.ts#createAppsModule
-engineProcedures: dist/engine/module.d.ts#engineProcedures
-historyOf: dist/engine/history.d.ts#historyOf
-historyRows: dist/engine/history.d.ts#historyRows
-iconProblem: dist/engine/publish.d.ts#iconProblem
-isTable: dist/engine/parts.d.ts#isTable
-keptOf: dist/engine/links.d.ts#keptOf
-manifestAt: dist/engine/history.d.ts#manifestAt
-manifestOfRole: dist/engine/role-view.d.ts#manifestOfRole
-narrowedClient: dist/engine/scope.d.ts#narrowedClient
-needKeys: dist/engine/publish.d.ts#needKeys
-neededByAll: dist/engine/links.d.ts#neededByAll
-newNeeds: dist/engine/publish.d.ts#newNeeds
-openChecks: dist/engine/history.d.ts#openChecks
-openFacts: dist/engine/history.d.ts#openFacts
-partsOfApp: dist/engine/parts.d.ts#partsOfApp
-pictureProblem: dist/engine/publish.d.ts#pictureProblem
-placeProblems: dist/engine/parts.d.ts#placeProblems
-previewOfApp: dist/engine/preview.d.ts#previewOfApp
-procedureOfFactory: dist/engine/scope.d.ts#procedureOfFactory
-proposalDoc: dist/engine/history.d.ts#proposalDoc
-readAppText: dist/engine/carry.d.ts#readAppText
-roleViewOf: dist/engine/role-view.d.ts#roleViewOf
-runAppProcedure: dist/engine/scope.d.ts#runAppProcedure
-unnamedNeeds: dist/engine/publish.d.ts#unnamedNeeds
-versionDoc: dist/engine/history.d.ts#versionDoc
-viewShapesOf: dist/engine/parts.d.ts#viewShapesOf
-withoutDropped: dist/engine/links.d.ts#withoutDropped
+APP_CODE_PATH: ./engine#APP_CODE_PATH
+APP_PART_KINDS: ./engine#APP_PART_KINDS
+type AppBookmark: ./engine#AppBookmark
+AppCallContext: ./engine#AppCallContext
+AppCallOperation: ./engine#AppCallOperation
+AppCard: ./engine#AppCard
+AppCodeError: ./engine#AppCodeError
+AppCodeHost: ./engine#AppCodeHost
+AppCodePlace: ./engine#AppCodePlace
+AppCodeTimeout: ./engine#AppCodeTimeout
+AppEngine: ./engine#AppEngine
+AppFactsPlace: ./engine#AppFactsPlace
+AppFile: ./engine#AppFile
+AppHistoryDocs: ./engine#AppHistoryDocs
+AppHistoryProposal: ./engine#AppHistoryProposal
+AppHistoryVersion: ./engine#AppHistoryVersion
+AppLinkPart: ./engine#AppLinkPart
+type AppLive: ./engine#AppLive
+AppOperation: ./engine#AppOperation
+AppPart: ./engine#AppPart
+AppPartKind: ./engine#AppPartKind
+AppParts: ./engine#AppParts
+AppPlace: ./engine#AppPlace
+AppPreview: ./engine#AppPreview
+AppPreviewAt: ./engine#AppPreviewAt
+AppPreviewFacts: ./engine#AppPreviewFacts
+AppPreviewItem: ./engine#AppPreviewItem
+AppPreviewState: ./engine#AppPreviewState
+AppPreviewTable: ./engine#AppPreviewTable
+AppPreviewView: ./engine#AppPreviewView
+AppProcedureFactory: ./engine#AppProcedureFactory
+AppProposalDoc: ./engine#AppProposalDoc
+AppProposalRow: ./engine#AppProposalRow
+type AppRecord: ./engine#AppRecord
+AppRefusal: ./engine#AppRefusal
+AppRefusalCode: ./engine#AppRefusalCode
+AppRow: ./engine#AppRow
+AppScope: ./engine#AppScope
+AppScopeRefusal: ./engine#AppScopeRefusal
+AppSdk: ./engine#AppSdk
+AppState: ./engine#AppState
+type AppStore: ./engine#AppStore
+AppStoreCallError: ./engine#AppStoreCallError
+AppStoreError: ./engine#AppStoreError
+AppStoreOperation: ./engine#AppStoreOperation
+AppVersionDoc: ./engine#AppVersionDoc
+AppVersionRow: ./engine#AppVersionRow
+AppView: ./engine#AppView
+AppWorkspaceFacts: ./engine#AppWorkspaceFacts
+type AppWrite: ./engine#AppWrite
+AppsBookmarkAnswer: ./engine#AppsBookmarkAnswer
+AppsBookmarkInput: ./engine#AppsBookmarkInput
+AppsCallAnswer: ./engine#AppsCallAnswer
+AppsCallInput: ./engine#AppsCallInput
+AppsCopyAnswer: ./engine#AppsCopyAnswer
+AppsCopyInput: ./engine#AppsCopyInput
+AppsDecideAnswer: ./engine#AppsDecideAnswer
+AppsDecideInput: ./engine#AppsDecideInput
+AppsDownloadAnswer: ./engine#AppsDownloadAnswer
+AppsDownloadInput: ./engine#AppsDownloadInput
+AppsHistoryAnswer: ./engine#AppsHistoryAnswer
+AppsHistoryInput: ./engine#AppsHistoryInput
+AppsHostOptions: ./engine#AppsHostOptions
+AppsImportInput: ./engine#AppsImportInput
+AppsListAnswer: ./engine#AppsListAnswer
+AppsListInput: ./engine#AppsListInput
+AppsPreviewAnswer: ./engine#AppsPreviewAnswer
+AppsPreviewInput: ./engine#AppsPreviewInput
+AppsProposeAnswer: ./engine#AppsProposeAnswer
+AppsProposeInput: ./engine#AppsProposeInput
+AppsPublishAnswer: ./engine#AppsPublishAnswer
+AppsPublishInput: ./engine#AppsPublishInput
+AppsReadAnswer: ./engine#AppsReadAnswer
+AppsReadInput: ./engine#AppsReadInput
+AppsRemoveAnswer: ./engine#AppsRemoveAnswer
+AppsRemovedAnswer: ./engine#AppsRemovedAnswer
+AppsRemovedInput: ./engine#AppsRemovedInput
+AppsRestoreAnswer: ./engine#AppsRestoreAnswer
+AppsRevInput: ./engine#AppsRevInput
+AppsSaveAnswer: ./engine#AppsSaveAnswer
+AppsSaveInput: ./engine#AppsSaveInput
+AppsUnpublishAnswer: ./engine#AppsUnpublishAnswer
+AppsUnpublishInput: ./engine#AppsUnpublishInput
+CODE_BUDGET_MS: ./engine#CODE_BUDGET_MS
+CardInput: ./engine#CardInput
+MAX_APP_TEXT: ./engine#MAX_APP_TEXT
+MAX_BOOKMARK: ./engine#MAX_BOOKMARK
+MAX_OPEN_PROPOSALS: ./engine#MAX_OPEN_PROPOSALS
+ManifestProblem: ./engine#ManifestProblem
+NO_PARTS: ./engine#NO_PARTS
+NeedKey: ./engine#NeedKey
+OpenChecks: ./engine#OpenChecks
+REMOVED_DAYS: ./engine#REMOVED_DAYS
+RemovedApp: ./engine#RemovedApp
+RoleView: ./engine#RoleView
+anchored: ./engine#anchored
+appFileOf: ./engine#appFileOf
+cardOf: ./engine#cardOf
+changeNeeds: ./engine#changeNeeds
+copyNameOf: ./engine#copyNameOf
+createAppEngine: ./engine#createAppEngine
+createAppsModule: ./engine#createAppsModule
+engineProcedures: ./engine#engineProcedures
+historyOf: ./engine#historyOf
+historyRows: ./engine#historyRows
+iconProblem: ./engine#iconProblem
+isTable: ./engine#isTable
+keptOf: ./engine#keptOf
+manifestAt: ./engine#manifestAt
+manifestOfRole: ./engine#manifestOfRole
+narrowedClient: ./engine#narrowedClient
+needKeys: ./engine#needKeys
+neededByAll: ./engine#neededByAll
+newNeeds: ./engine#newNeeds
+openChecks: ./engine#openChecks
+openFacts: ./engine#openFacts
+partsOfApp: ./engine#partsOfApp
+pictureProblem: ./engine#pictureProblem
+placeProblems: ./engine#placeProblems
+previewOfApp: ./engine#previewOfApp
+procedureOfFactory: ./engine#procedureOfFactory
+proposalDoc: ./engine#proposalDoc
+readAppText: ./engine#readAppText
+roleViewOf: ./engine#roleViewOf
+runAppProcedure: ./engine#runAppProcedure
+unnamedNeeds: ./engine#unnamedNeeds
+versionDoc: ./engine#versionDoc
+viewShapesOf: ./engine#viewShapesOf
+withoutDropped: ./engine#withoutDropped
 
 ## ./folder (dist/folder/index.d.ts): names
 
-FolderAppCodeOptions: dist/folder/index.d.ts#FolderAppCodeOptions
-folderAppCode: dist/folder/index.d.ts#folderAppCode
-runtimeImportsOf: dist/folder/index.d.ts#runtimeImportsOf
+FolderAppCodeOptions: ./folder#FolderAppCodeOptions
+folderAppCode: ./folder#folderAppCode
+runtimeImportsOf: ./folder#runtimeImportsOf
 
 ## ./module (dist/module.d.ts): names
 
-AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
-AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
-AppsCheckInput: dist/module.d.ts#AppsCheckInput
-AppsCheckInstructionsInput: dist/module.d.ts#AppsCheckInstructionsInput
-AppsCheckInstructionsOutput: dist/module.d.ts#AppsCheckInstructionsOutput
-AppsCheckNeedsInput: dist/module.d.ts#AppsCheckNeedsInput
-AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
-AppsDiffInput: dist/module.d.ts#AppsDiffInput
-AppsDiffOutput: dist/module.d.ts#AppsDiffOutput
-AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
-AppsNextStepsInput: dist/module.d.ts#AppsNextStepsInput
-AppsNextStepsOutput: dist/module.d.ts#AppsNextStepsOutput
-AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
-AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
-AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
-appsApplyChanges: dist/module.d.ts#appsApplyChanges
-appsCheck: dist/module.d.ts#appsCheck
-appsCheckInstructions: dist/module.d.ts#appsCheckInstructions
-appsCheckNeeds: dist/module.d.ts#appsCheckNeeds
-appsDescribe: dist/module.d.ts#appsDescribe
-appsDiff: dist/module.d.ts#appsDiff
-appsFamilies: dist/module.d.ts#appsFamilies
-appsModule: dist/module.d.ts#appsModule
-appsNextSteps: dist/module.d.ts#appsNextSteps
-appsOfArtifact: dist/module.d.ts#appsOfArtifact
-appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
-default: dist/module.d.ts#appsModule
-registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
+AppsApplyChangesInput: .#AppsApplyChangesInput
+AppsApplyChangesOutput: .#AppsApplyChangesOutput
+AppsCheckInput: .#AppsCheckInput
+AppsCheckInstructionsInput: .#AppsCheckInstructionsInput
+AppsCheckInstructionsOutput: .#AppsCheckInstructionsOutput
+AppsCheckNeedsInput: .#AppsCheckNeedsInput
+AppsDescribeInput: .#AppsDescribeInput
+AppsDiffInput: .#AppsDiffInput
+AppsDiffOutput: .#AppsDiffOutput
+AppsFamiliesOutput: .#AppsFamiliesOutput
+AppsNextStepsInput: .#AppsNextStepsInput
+AppsNextStepsOutput: .#AppsNextStepsOutput
+AppsOfArtifactInput: .#AppsOfArtifactInput
+AppsRightsOfCallInput: .#AppsRightsOfCallInput
+AppsRightsOfCallOutput: .#AppsRightsOfCallOutput
+appsApplyChanges: .#appsApplyChanges
+appsCheck: .#appsCheck
+appsCheckInstructions: .#appsCheckInstructions
+appsCheckNeeds: .#appsCheckNeeds
+appsDescribe: .#appsDescribe
+appsDiff: .#appsDiff
+appsFamilies: .#appsFamilies
+appsModule: .#appsModule
+appsNextSteps: .#appsNextSteps
+appsOfArtifact: .#appsOfArtifact
+appsRightsOfCall: .#appsRightsOfCall
+default: .#appsModule
+registerAppsProcedures: .#registerAppsProcedures
 
 ## ./needs (dist/needs.d.ts): names
 
-ExtraNeeds: dist/needs.d.ts#ExtraNeeds
-NO_NEEDS: dist/needs.d.ts#NO_NEEDS
-NeedsCheck: dist/needs.d.ts#NeedsCheck
-checkNeeds: dist/needs.d.ts#checkNeeds
-extraCount: dist/needs.d.ts#extraCount
-extraNeeds: dist/needs.d.ts#extraNeeds
-extraNeedsText: dist/needs.d.ts#extraNeedsText
-hasExtraNeeds: dist/needs.d.ts#hasExtraNeeds
-leastNeeds: dist/needs.d.ts#leastNeeds
-narrowed: dist/needs.d.ts#narrowed
+ExtraNeeds: .#ExtraNeeds
+NO_NEEDS: .#NO_NEEDS
+NeedsCheck: .#NeedsCheck
+checkNeeds: .#checkNeeds
+extraCount: .#extraCount
+extraNeeds: .#extraNeeds
+extraNeedsText: .#extraNeedsText
+hasExtraNeeds: .#hasExtraNeeds
+leastNeeds: .#leastNeeds
+narrowed: .#narrowed
 
 ## ./register (dist/register.d.ts): names
 
-AppsApplyChangesInput: dist/module.d.ts#AppsApplyChangesInput
-AppsApplyChangesOutput: dist/module.d.ts#AppsApplyChangesOutput
-AppsCheckInput: dist/module.d.ts#AppsCheckInput
-AppsCheckInstructionsInput: dist/module.d.ts#AppsCheckInstructionsInput
-AppsCheckInstructionsOutput: dist/module.d.ts#AppsCheckInstructionsOutput
-AppsCheckNeedsInput: dist/module.d.ts#AppsCheckNeedsInput
-AppsDescribeInput: dist/module.d.ts#AppsDescribeInput
-AppsDiffInput: dist/module.d.ts#AppsDiffInput
-AppsDiffOutput: dist/module.d.ts#AppsDiffOutput
-AppsFamiliesOutput: dist/module.d.ts#AppsFamiliesOutput
-AppsNextStepsInput: dist/module.d.ts#AppsNextStepsInput
-AppsNextStepsOutput: dist/module.d.ts#AppsNextStepsOutput
-AppsOfArtifactInput: dist/module.d.ts#AppsOfArtifactInput
-AppsRightsOfCallInput: dist/module.d.ts#AppsRightsOfCallInput
-AppsRightsOfCallOutput: dist/module.d.ts#AppsRightsOfCallOutput
-appsApplyChanges: dist/module.d.ts#appsApplyChanges
-appsCheck: dist/module.d.ts#appsCheck
-appsCheckInstructions: dist/module.d.ts#appsCheckInstructions
-appsCheckNeeds: dist/module.d.ts#appsCheckNeeds
-appsDescribe: dist/module.d.ts#appsDescribe
-appsDiff: dist/module.d.ts#appsDiff
-appsFamilies: dist/module.d.ts#appsFamilies
-appsModule: dist/module.d.ts#appsModule
-appsNextSteps: dist/module.d.ts#appsNextSteps
-appsOfArtifact: dist/module.d.ts#appsOfArtifact
-appsRightsOfCall: dist/module.d.ts#appsRightsOfCall
-registerAppsProcedures: dist/module.d.ts#registerAppsProcedures
+AppsApplyChangesInput: .#AppsApplyChangesInput
+AppsApplyChangesOutput: .#AppsApplyChangesOutput
+AppsCheckInput: .#AppsCheckInput
+AppsCheckInstructionsInput: .#AppsCheckInstructionsInput
+AppsCheckInstructionsOutput: .#AppsCheckInstructionsOutput
+AppsCheckNeedsInput: .#AppsCheckNeedsInput
+AppsDescribeInput: .#AppsDescribeInput
+AppsDiffInput: .#AppsDiffInput
+AppsDiffOutput: .#AppsDiffOutput
+AppsFamiliesOutput: .#AppsFamiliesOutput
+AppsNextStepsInput: .#AppsNextStepsInput
+AppsNextStepsOutput: .#AppsNextStepsOutput
+AppsOfArtifactInput: .#AppsOfArtifactInput
+AppsRightsOfCallInput: .#AppsRightsOfCallInput
+AppsRightsOfCallOutput: .#AppsRightsOfCallOutput
+appsApplyChanges: .#appsApplyChanges
+appsCheck: .#appsCheck
+appsCheckInstructions: .#appsCheckInstructions
+appsCheckNeeds: .#appsCheckNeeds
+appsDescribe: .#appsDescribe
+appsDiff: .#appsDiff
+appsFamilies: .#appsFamilies
+appsModule: .#appsModule
+appsNextSteps: .#appsNextSteps
+appsOfArtifact: .#appsOfArtifact
+appsRightsOfCall: .#appsRightsOfCall
+registerAppsProcedures: .#registerAppsProcedures
 
 ## ./visuals (dist/visuals.d.ts): names
 
-APP_VISUAL_PLACE: dist/visuals.d.ts#APP_VISUAL_PLACE
-VISUAL_ROWS_MAX: dist/visuals.d.ts#VISUAL_ROWS_MAX
-appVisuals: dist/visuals.d.ts#appVisuals
+APP_VISUAL_PLACE: ./visuals#APP_VISUAL_PLACE
+VISUAL_ROWS_MAX: ./visuals#VISUAL_ROWS_MAX
+appVisuals: ./visuals#appVisuals
 
 ## Declarations
 
-### dist/app-context.d.ts#APP_NAME_KEY
+### .#APPS_CODE_DURATION_METRIC
+export declare const APPS_CODE_DURATION_METRIC = "apps.code.duration";
+
+### .#APPS_CODE_SPAN
+export declare const APPS_CODE_SPAN = "apps.code";
+
+### .#APPS_DURATION_METRIC
+export declare const APPS_DURATION_METRIC = "apps.call.duration";
+
+### .#APPS_EXTRA_NEEDS_METRIC
+export declare const APPS_EXTRA_NEEDS_METRIC = "apps.needs.extra";
+
+### .#APPS_FAILURE_EVENT
+export declare const APPS_FAILURE_EVENT = "apps.call.failure";
+
+### .#APPS_GAPS_METRIC
+export declare const APPS_GAPS_METRIC = "apps.artifact.gaps";
+
+### .#APPS_PROBLEMS_METRIC
+export declare const APPS_PROBLEMS_METRIC = "apps.check.problems";
+
+### .#APPS_REFUSALS_METRIC
+export declare const APPS_REFUSALS_METRIC = "apps.call.refusals";
+
+### .#APPS_SCOPE
+export declare const APPS_SCOPE = "@procedures/apps";
+
+### .#APPS_STORE_DURATION_METRIC
+export declare const APPS_STORE_DURATION_METRIC = "apps.store.duration";
+
+### .#APPS_STORE_SPAN
+export declare const APPS_STORE_SPAN = "apps.store";
+
+### .#APP_CODE_LIMIT
+export declare const APP_CODE_LIMIT = 50;
+
+### .#APP_FORMAT
+export declare const APP_FORMAT = "app/1";
+
+### .#APP_NAME_KEY
 export declare const APP_NAME_KEY = "apps.app.name";
 
-### dist/app-context.d.ts#appOfContext
-export declare function appOfContext(): string | undefined;
+### .#APP_NAME_PATTERN
+export declare const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
 
-### dist/app-context.d.ts#asApp
-export declare function asApp<T>(app: string, run: () => T): T;
+### .#APP_SCHEMA
+export declare const APP_SCHEMA: Readonly<Record<string, unknown>>;
 
-### dist/artifact.d.ts#ArtifactApp
-export interface ArtifactApp {
-    readonly manifest: AppManifest;
-    readonly gaps: readonly ArtifactGap[];
+### .#APP_SCHEMA_ID
+export declare const APP_SCHEMA_ID = "https://mark1russell7.github.io/client/schemas/app-1.json";
+
+### .#AppAccess
+export interface AppAccess {
+    readonly roles: readonly AppRole[];
+    readonly grants: readonly AppGrant[];
 }
 
-### dist/artifact.d.ts#ArtifactGap
-export interface ArtifactGap {
-    readonly code: ArtifactGapCode;
-    readonly path: AppPath;
-    readonly pointer: string;
-    readonly target?: string;
-    readonly message: string;
+### .#AppCheck
+export interface AppCheck {
+    readonly ok: boolean;
+    readonly problems: readonly AppProblem[];
 }
 
-### dist/artifact.d.ts#ArtifactGapCode
-export type ArtifactGapCode = "no-place" | "missing" | "bad-value";
-
-### dist/artifact.d.ts#appOfArtifact
-export declare function appOfArtifact(artifactJson: unknown, folder: string): ArtifactApp;
-
-### dist/changes.d.ts#APP_CHANGES
-export declare const APP_CHANGES: ChangeAlgebra<AppManifest, AppChange, AppChangeProblem>;
-
-### dist/changes.d.ts#APP_CHANGE_OPS
-export declare const APP_CHANGE_OPS: readonly AppChange["op"][];
-
-### dist/changes.d.ts#APP_FIELDS
-export declare const APP_FIELDS: readonly AppFixedField[];
-
-### dist/changes.d.ts#APP_LISTS
-export declare const APP_LISTS: readonly AppList[];
-
-### dist/changes.d.ts#AppChange
-export type AppChange = {
-    readonly op: "set";
-    readonly field: AppFieldName;
-    readonly before: unknown;
-    readonly after: unknown;
-} | {
-    readonly op: "add";
-    readonly list: AppList;
-    readonly after: string | null;
-    readonly item: unknown;
-} | {
-    readonly op: "remove";
-    readonly list: AppList;
-    readonly after: string | null;
-    readonly item: unknown;
-} | {
-    readonly op: "edit";
-    readonly list: AppList;
-    readonly key: string;
-    readonly before: unknown;
-    readonly after: unknown;
-} | {
-    readonly op: "rename";
-    readonly list: RenamedList;
-    readonly from: string;
-    readonly to: string;
-};
-
-### dist/changes.d.ts#AppChangeProblem
-export interface AppChangeProblem {
-    readonly pointer: string;
-    readonly message: string;
+### .#AppCode
+export interface AppCode {
+    readonly components: readonly AppComponent[];
+    readonly procedures: readonly AppOwnProcedure[];
+    readonly rights: readonly string[];
 }
 
-### dist/changes.d.ts#AppFieldName
-export type AppFieldName = AppFixedField | `powers.${string}`;
+### .#AppCodeCheck
+export interface AppCodeCheck {
+    readonly code: AppCode;
+    readonly problems: readonly AppProblem[];
+}
 
-### dist/changes.d.ts#AppFixedField
-export type AppFixedField = "$schema" | "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights" | "accent" | "font" | "corners" | "instructions";
+### .#AppCodeProblemCode
+export type AppCodeProblemCode = "code-form" | "code-place" | "code-name" | "code-link" | "code-props" | "code-needs";
 
-### dist/changes.d.ts#AppList
-export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "upgrades" | "components" | "procedures";
+### .#AppComponent
+export interface AppComponent {
+    readonly name: string;
+    readonly title?: string;
+    readonly module: string;
+    readonly export: string;
+    readonly schema: Readonly<Record<string, unknown>>;
+    readonly props?: Readonly<Record<string, unknown>>;
+    readonly data?: string;
+    readonly on?: Readonly<Record<string, string>>;
+}
 
-### dist/changes.d.ts#RENAMED_LISTS
-export declare const RENAMED_LISTS: readonly RenamedList[];
+### .#AppDependency
+export interface AppDependency {
+    readonly name: string;
+    readonly version: string;
+}
 
-### dist/changes.d.ts#RenamedList
-export type RenamedList = "shapes" | "operations" | "roles";
+### .#AppDescription
+export interface AppDescription {
+    readonly name: string;
+    readonly title: string;
+    readonly owner: string;
+    readonly version: string;
+    readonly shapes: readonly ShapeDescription[];
+    readonly operations: readonly string[];
+    readonly roles: readonly string[];
+    readonly powers: readonly string[];
+    readonly scheduled: readonly string[];
+    readonly apps: readonly string[];
+    readonly rights: readonly string[];
+    readonly components: readonly string[];
+    readonly procedures: readonly string[];
+    readonly ungranted: readonly string[];
+    readonly keepDays: number | null;
+    readonly upgrades: number;
+}
 
-### dist/changes.d.ts#appChangePointer
-export declare function appChangePointer(manifest: AppManifest, change: AppChange): string | undefined;
+### .#AppField
+export interface AppField {
+    readonly name: string;
+    readonly type: FieldType;
+    readonly to?: string;
+    readonly cases?: readonly string[];
+    readonly optional?: boolean;
+}
 
-### dist/changes.d.ts#appChangeProblemText
-export declare const appChangeProblemText: (problem: AppChangeProblem) => string;
+### .#AppGrant
+export interface AppGrant {
+    readonly role: string;
+    readonly operations: readonly string[];
+}
 
-### dist/changes.d.ts#appChangeText
-export declare function appChangeText(change: AppChange, before?: AppManifest): string;
+### .#AppHistory
+export interface AppHistory {
+    readonly keepDays: number | null;
+}
 
-### dist/changes.d.ts#appChangesFit
-export declare function appChangesFit(manifest: AppManifest, lists: readonly (readonly AppChange[])[]): boolean[];
+### .#AppHostFacts
+export interface AppHostFacts {
+    readonly source?: AppSource | undefined;
+    readonly open?: ReadonlySet<string> | undefined;
+}
 
-### dist/changes.d.ts#appItemKey
-export declare const appItemKey: (list: AppList, item: unknown) => string | undefined;
+### .#AppIdentity
+export interface AppIdentity {
+    readonly name: string;
+    readonly title: string;
+    readonly owner: string;
+    readonly version: string;
+}
 
-### dist/changes.d.ts#applyAppChanges
-export declare function applyAppChanges(manifest: AppManifest, changes: readonly AppChange[]): Result<AppManifest, readonly AppChangeProblem[]>;
+### .#AppLifecycle
+export interface AppLifecycle {
+    readonly install?: string;
+    readonly upgrades: readonly AppUpgrade[];
+    readonly remove: "archive";
+}
 
-### dist/changes.d.ts#diffApps
-export declare function diffApps(a: AppManifest, b: AppManifest): AppChange[];
+### .#AppManifest
+export interface AppManifest {
+    readonly format: typeof APP_FORMAT;
+    readonly identity: AppIdentity;
+    readonly shapes: readonly AppShape[];
+    readonly operations: readonly AppOperation[];
+    readonly access: AppAccess;
+    readonly needs: AppNeeds;
+    readonly history: AppHistory;
+    readonly lifecycle: AppLifecycle;
+    readonly theme?: AppTheme;
+    readonly instructions?: string;
+    readonly components?: readonly AppComponent[];
+    readonly procedures?: readonly AppOwnProcedure[];
+}
 
-### dist/changes.d.ts#emptyApp
-export declare function emptyApp(): AppManifest;
+### .#AppNeeds
+export interface AppNeeds {
+    readonly powers: AppPowers;
+    readonly apps: readonly AppDependency[];
+    readonly rights?: readonly string[];
+}
 
-### dist/changes.d.ts#inverseOf
-export declare const inverseOf: (changes: readonly AppChange[]) => AppChange[];
-
-### dist/changes.d.ts#inverseOfChange
-export declare function inverseOfChange(change: AppChange): AppChange;
-
-### dist/changes.d.ts#isAppChange
-export declare const isAppChange: (value: unknown) => value is AppChange;
-
-### dist/changes.d.ts#readAppChange
-export declare function readAppChange(value: unknown): Result<AppChange, DecodeError>;
-
-### dist/changes.d.ts#readAppDoc
-export declare function readAppDoc(data: unknown): Result<AppManifest, readonly AppChangeProblem[]>;
-
-### dist/check.d.ts#AppNode
+### .#AppNode
 export interface AppNode {
     readonly identity: {
         readonly name: string;
@@ -556,918 +606,98 @@ export interface AppNode {
     };
 }
 
-### dist/check.d.ts#CheckAppOptions
-export interface CheckAppOptions extends AppHostFacts {
-    readonly apps?: readonly AppNode[];
-}
-
-### dist/check.d.ts#checkApp
-export declare function checkApp(value: unknown, options?: CheckAppOptions): AppCheck;
-
-### dist/check.d.ts#describeApp
-export declare function describeApp(manifest: AppManifest): AppDescription;
-
-### dist/code.d.ts#AppCodeCheck
-export interface AppCodeCheck {
-    readonly code: AppCode;
-    readonly problems: readonly AppProblem[];
-}
-
-### dist/code.d.ts#AppHostFacts
-export interface AppHostFacts {
-    readonly source?: AppSource | undefined;
-    readonly open?: ReadonlySet<string> | undefined;
-}
-
-### dist/code.d.ts#NO_CODE
-export declare const NO_CODE: AppCode;
-
-### dist/code.d.ts#isGranted
-export declare function isGranted(manifest: Pick<AppManifest, "access">, operation: string): boolean;
-
-### dist/code.d.ts#operationWrites
-export declare function operationWrites(manifest: Pick<AppManifest, "operations">, operation: string): boolean;
-
-### dist/code.d.ts#readCode
-export declare function readCode(manifest: AppManifest, facts?: AppHostFacts): AppCodeCheck;
-
-### dist/code.d.ts#rightsOfHost
-export declare function rightsOfHost(facts?: AppHostFacts): readonly string[];
-
-### dist/datastore/index.d.ts#APP_COLUMNS
-export declare const APP_COLUMNS: readonly ColumnRecord[];
-
-### dist/datastore/index.d.ts#APP_DOCUMENT_KINDS
-export declare const APP_DOCUMENT_KINDS: readonly ["app", "version", "proposal"];
-
-### dist/datastore/index.d.ts#APP_TABLE
-export declare const APP_TABLE: TableRecord;
-
-### dist/datastore/index.d.ts#AppDocumentKind
-export type AppDocumentKind = (typeof APP_DOCUMENT_KINDS)[number];
-
-### dist/datastore/index.d.ts#DatastoreAppStoreOptions
-export interface DatastoreAppStoreOptions {
-    readonly versionOf?: (row: DatastoreRow) => string | undefined;
-}
-
-### dist/datastore/index.d.ts#appRowId
-export declare const appRowId: (kind: AppDocumentKind, workspace: string, name: string, number?: number) => string;
-
-### dist/datastore/index.d.ts#datastoreAppStore
-export declare function datastoreAppStore(datastore: Datastore<unknown>, options?: DatastoreAppStoreOptions): AppStore;
-
-### dist/datastore/index.d.ts#withAppTable
-export declare function withAppTable(catalog: Catalog): Catalog;
-
-### dist/engine/carry.d.ts#AppFile
-export interface AppFile {
-    readonly file: string;
-    readonly type: "application/json";
-    readonly text: string;
-}
-
-### dist/engine/carry.d.ts#MAX_APP_TEXT
-export declare const MAX_APP_TEXT = 2000000;
-
-### dist/engine/carry.d.ts#appFileOf
-export declare const appFileOf: (manifest: AppManifest) => AppFile;
-
-### dist/engine/carry.d.ts#copyNameOf
-export declare function copyNameOf(name: string, taken: Pick<ReadonlySet<string>, "has">): string;
-
-### dist/engine/carry.d.ts#readAppText
-export declare function readAppText(text: string): Result<unknown, ManifestProblem>;
-
-### dist/engine/engine.d.ts#AppCallOperation
-export type AppCallOperation = (input: AppsCallInput, principal: Principal | undefined, context: AppCallContext) => Promise<AppsCallAnswer | AppRefusal>;
-
-### dist/engine/engine.d.ts#AppEngine
-export interface AppEngine {
-    readonly list: AppOperation<AppsListInput, AppsListAnswer>;
-    readonly read: AppOperation<AppsReadInput, AppsReadAnswer>;
-    readonly save: AppOperation<AppsSaveInput, AppsSaveAnswer>;
-    readonly history: AppOperation<AppsHistoryInput, AppsHistoryAnswer>;
-    readonly propose: AppOperation<AppsProposeInput, AppsProposeAnswer>;
-    readonly decide: AppOperation<AppsDecideInput, AppsDecideAnswer>;
-    readonly publish: AppOperation<AppsPublishInput, AppsPublishAnswer>;
-    readonly unpublish: AppOperation<AppsUnpublishInput, AppsUnpublishAnswer>;
-    readonly remove: AppOperation<AppsRevInput, AppsRemoveAnswer>;
-    readonly removed: AppOperation<AppsRemovedInput, AppsRemovedAnswer>;
-    readonly restore: AppOperation<AppsRevInput, AppsRestoreAnswer>;
-    readonly preview: AppOperation<AppsPreviewInput, AppsPreviewAnswer>;
-    readonly call: AppCallOperation;
-    readonly callWrite: AppCallOperation;
-    readonly download: AppOperation<AppsDownloadInput, AppsDownloadAnswer>;
-    readonly import: AppOperation<AppsImportInput, AppsSaveAnswer>;
-    readonly copy: AppOperation<AppsCopyInput, AppsCopyAnswer>;
-    readonly bookmark: AppOperation<AppsBookmarkInput, AppsBookmarkAnswer>;
-}
-
-### dist/engine/engine.d.ts#AppFactsPlace
-export interface AppFactsPlace {
-    readonly workspace: string;
-    readonly name?: string;
-    readonly source: AppSource;
-}
-
-### dist/engine/engine.d.ts#AppHistoryProposal
-export interface AppHistoryProposal extends AppProposalRow {
-    readonly checks?: readonly (readonly ManifestProblem[])[];
-    readonly problems?: readonly ManifestProblem[];
-}
-
-### dist/engine/engine.d.ts#AppHistoryVersion
-export interface AppHistoryVersion extends AppVersionRow {
-    readonly bookmark?: Omit<AppBookmark, "version">;
-}
-
-### dist/engine/engine.d.ts#AppOperation
-export type AppOperation<Input, Answer> = (input: Input, principal?: Principal) => Promise<Answer | AppRefusal>;
-
-### dist/engine/engine.d.ts#AppPlace
-export interface AppPlace {
-    readonly workspace: string;
+### .#AppOperation
+export interface AppOperation {
     readonly name: string;
+    readonly description?: string;
+    readonly input?: string;
+    readonly output?: string;
+    readonly reads?: readonly string[];
+    readonly writes?: readonly string[];
+    readonly errors?: readonly string[];
 }
 
-### dist/engine/engine.d.ts#AppRefusal
-export interface AppRefusal {
-    readonly ok: false;
-    readonly code: AppRefusalCode;
-    readonly problems: readonly ManifestProblem[];
-    readonly head?: number;
-    readonly rev?: number;
-    readonly needs?: readonly NeedKey[];
-}
-
-### dist/engine/engine.d.ts#AppRefusalCode
-export type AppRefusalCode = "NOT_FOUND" | "FORBIDDEN" | "CONFLICT" | "INVALID";
-
-### dist/engine/engine.d.ts#AppRow
-export interface AppRow extends AppPlace {
-    readonly title: string;
-    readonly owner: string | null;
-    readonly source: "saved" | "folder";
-    readonly state: AppState;
-    readonly live?: number | null;
-    readonly card?: AppCard | null;
-    readonly rev?: number;
-    readonly head?: number;
-    readonly open?: number;
-    readonly by?: string;
-    readonly at?: string;
-}
-
-### dist/engine/engine.d.ts#AppState
-export type AppState = "proposed" | "draft" | "live";
-
-### dist/engine/engine.d.ts#AppsBookmarkAnswer
-export interface AppsBookmarkAnswer {
-    readonly ok: true;
-    readonly bookmark: AppBookmark | null;
-}
-
-### dist/engine/engine.d.ts#AppsBookmarkInput
-export interface AppsBookmarkInput extends AppPlace {
-    readonly version: number;
-    readonly title: string;
-}
-
-### dist/engine/engine.d.ts#AppsCallAnswer
-export interface AppsCallAnswer {
-    readonly ok: true;
-    readonly output?: unknown;
-}
-
-### dist/engine/engine.d.ts#AppsCallInput
-export interface AppsCallInput extends AppPlace {
-    readonly operation: string;
-    readonly input?: unknown;
-}
-
-### dist/engine/engine.d.ts#AppsCopyAnswer
-export interface AppsCopyAnswer extends AppPlace {
-    readonly ok: true;
-    readonly rev: number;
-    readonly version: number;
-}
-
-### dist/engine/engine.d.ts#AppsCopyInput
-export interface AppsCopyInput extends AppPlace {
-    readonly to?: string | undefined;
-    readonly as?: string | undefined;
-    readonly title?: string | undefined;
-}
-
-### dist/engine/engine.d.ts#AppsDecideAnswer
-export interface AppsDecideAnswer {
-    readonly ok: true;
-    readonly number: number;
-    readonly version: number | null;
-    readonly kept: number;
-    readonly dropped: number;
-    readonly rev: number;
-}
-
-### dist/engine/engine.d.ts#AppsDecideInput
-export interface AppsDecideInput extends AppPlace {
-    readonly number: number;
-    readonly head: number;
-    readonly keep: readonly number[];
-}
-
-### dist/engine/engine.d.ts#AppsDownloadAnswer
-export interface AppsDownloadAnswer extends AppFile {
-    readonly ok: true;
-}
-
-### dist/engine/engine.d.ts#AppsDownloadInput
-export type AppsDownloadInput = AppsReadInput;
-
-### dist/engine/engine.d.ts#AppsHistoryAnswer
-export interface AppsHistoryAnswer {
-    readonly ok: true;
-    readonly head: number;
-    readonly live: number | null;
-    readonly versions: readonly AppHistoryVersion[];
-    readonly proposals: readonly AppHistoryProposal[];
-    readonly canPropose: boolean;
-    readonly canDecide: boolean;
-}
-
-### dist/engine/engine.d.ts#AppsHistoryInput
-export type AppsHistoryInput = AppPlace;
-
-### dist/engine/engine.d.ts#AppsHostOptions
-export interface AppsHostOptions {
-    readonly store: AppStore;
-    readonly workspaces: WorkspaceModel | (() => WorkspaceModel | Promise<WorkspaceModel>);
-    readonly subjectOf?: ((principal: Principal | undefined) => AccessSubject) | undefined;
-    readonly folders?: ((workspace: string) => readonly AppManifest[] | Promise<readonly AppManifest[]>) | undefined;
-    readonly check?: ((manifest: AppManifest, workspace: string) => readonly ManifestProblem[]) | undefined;
-    readonly facts?: ((app: AppFactsPlace, principal: Principal | undefined) => AppWorkspaceFacts | Promise<AppWorkspaceFacts>) | undefined;
-    readonly code?: AppCodeHost | undefined;
-    readonly removedDays?: number | undefined;
-    readonly storeBudgetMs?: number | undefined;
-    readonly codeBudgetMs?: number | undefined;
-    readonly storeClock?: BudgetClock | undefined;
-    readonly clock?: (() => number) | undefined;
-}
-
-### dist/engine/engine.d.ts#AppsImportInput
-export interface AppsImportInput {
-    readonly workspace: string;
-    readonly text: string;
-    readonly name?: string | undefined;
-}
-
-### dist/engine/engine.d.ts#AppsListAnswer
-export interface AppsListAnswer {
-    readonly ok: true;
-    readonly workspaces: readonly {
-        readonly id: string;
-        readonly title: string;
-        readonly write: boolean;
-    }[];
-    readonly apps: readonly AppRow[];
-    readonly unread: number;
-}
-
-### dist/engine/engine.d.ts#AppsListInput
-export interface AppsListInput {
-    readonly workspace?: string | undefined;
-}
-
-### dist/engine/engine.d.ts#AppsPreviewAnswer
-export interface AppsPreviewAnswer extends AppPreview {
-    readonly ok: true;
-}
-
-### dist/engine/engine.d.ts#AppsPreviewInput
-export interface AppsPreviewInput {
-    readonly workspace: string;
-    readonly name?: string | undefined;
-    readonly version?: number | undefined;
-    readonly manifest?: unknown;
-    readonly role?: string | undefined;
-}
-
-### dist/engine/engine.d.ts#AppsProposeAnswer
-export interface AppsProposeAnswer {
-    readonly ok: true;
-    readonly number: number;
-    readonly base: number;
-    readonly words: readonly string[];
-}
-
-### dist/engine/engine.d.ts#AppsProposeInput
-export interface AppsProposeInput extends AppPlace {
-    readonly base?: number | undefined;
-    readonly manifest?: unknown;
-    readonly changes?: readonly unknown[] | undefined;
-    readonly back?: number | undefined;
-    readonly note?: string | undefined;
-}
-
-### dist/engine/engine.d.ts#AppsPublishAnswer
-export interface AppsPublishAnswer {
-    readonly ok: true;
-    readonly version: number;
-    readonly card: AppCard;
-    readonly needs: readonly NeedKey[];
-}
-
-### dist/engine/engine.d.ts#AppsPublishInput
-export interface AppsPublishInput extends AppPlace {
-    readonly head: number;
-    readonly needs?: readonly string[] | undefined;
-    readonly icon?: string | null | undefined;
-    readonly picture?: string | null | undefined;
-}
-
-### dist/engine/engine.d.ts#AppsReadAnswer
-export interface AppsReadAnswer extends AppPlace {
-    readonly ok: true;
-    readonly source: "saved" | "folder";
-    readonly state: AppState;
-    readonly manifest: AppManifest;
-    readonly version?: number;
-    readonly live?: number | null;
-    readonly card?: AppCard | null;
-    readonly rev?: number;
-    readonly head?: number;
-    readonly open?: number;
-    readonly was?: number | null;
-}
-
-### dist/engine/engine.d.ts#AppsReadInput
-export interface AppsReadInput extends AppPlace {
-    readonly version?: number | undefined;
-}
-
-### dist/engine/engine.d.ts#AppsRemoveAnswer
-export interface AppsRemoveAnswer {
-    readonly ok: true;
-    readonly until: string;
-}
-
-### dist/engine/engine.d.ts#AppsRemovedAnswer
-export interface AppsRemovedAnswer {
-    readonly ok: true;
-    readonly apps: readonly RemovedApp[];
-}
-
-### dist/engine/engine.d.ts#AppsRemovedInput
-export interface AppsRemovedInput {
-    readonly workspace: string;
-}
-
-### dist/engine/engine.d.ts#AppsRestoreAnswer
-export interface AppsRestoreAnswer {
-    readonly ok: true;
-    readonly rev: number;
-}
-
-### dist/engine/engine.d.ts#AppsRevInput
-export interface AppsRevInput extends AppPlace {
-    readonly rev: number;
-}
-
-### dist/engine/engine.d.ts#AppsSaveAnswer
-export interface AppsSaveAnswer {
-    readonly ok: true;
+### .#AppOwnProcedure
+export interface AppOwnProcedure {
     readonly name: string;
-    readonly rev: number;
-    readonly version: number | null;
+    readonly module: string;
+    readonly export: string;
+    readonly calls: readonly string[];
 }
 
-### dist/engine/engine.d.ts#AppsSaveInput
-export interface AppsSaveInput {
-    readonly workspace: string;
-    readonly manifest: unknown;
-    readonly rev?: number | undefined;
+### .#AppPath
+export type AppPath = readonly (string | number)[];
+
+### .#AppPowers
+export interface AppPowers {
+    readonly pages?: readonly string[];
+    readonly versions?: readonly string[];
+    readonly events?: readonly string[];
+    readonly sync?: readonly string[];
+    readonly search?: readonly string[];
+    readonly notifications?: readonly string[];
+    readonly files?: readonly string[];
+    readonly comments?: readonly string[];
+    readonly schedules?: readonly string[];
+    readonly presence?: readonly string[];
 }
 
-### dist/engine/engine.d.ts#AppsUnpublishAnswer
-export interface AppsUnpublishAnswer {
-    readonly ok: true;
-    readonly was: number;
-}
-
-### dist/engine/engine.d.ts#AppsUnpublishInput
-export interface AppsUnpublishInput extends AppPlace {
-    readonly version: number;
-}
-
-### dist/engine/engine.d.ts#CODE_BUDGET_MS
-export declare const CODE_BUDGET_MS = 30000;
-
-### dist/engine/engine.d.ts#MAX_BOOKMARK
-export declare const MAX_BOOKMARK = 80;
-
-### dist/engine/engine.d.ts#MAX_OPEN_PROPOSALS
-export declare const MAX_OPEN_PROPOSALS = 100;
-
-### dist/engine/engine.d.ts#REMOVED_DAYS
-export declare const REMOVED_DAYS = 60;
-
-### dist/engine/engine.d.ts#RemovedApp
-export interface RemovedApp {
-    readonly name: string;
-    readonly title: string;
-    readonly rev: number;
-    readonly versions: number;
-    readonly by: string;
-    readonly at: string;
-    readonly until: string;
-    readonly daysLeft: number;
-}
-
-### dist/engine/engine.d.ts#createAppEngine
-export declare function createAppEngine(options: AppsHostOptions): AppEngine;
-
-### dist/engine/errors.d.ts#AppCodeError
-export declare class AppCodeError extends Error {
-    readonly name = "AppCodeError";
-    readonly code = "BAD_CODE";
-    readonly retryable = false;
-}
-
-### dist/engine/errors.d.ts#AppCodeTimeout
-export declare class AppCodeTimeout extends Error {
-    readonly name = "AppCodeTimeout";
-    readonly code = "CODE_TIMEOUT";
-    readonly retryable: boolean;
-    constructor(writes: boolean);
-}
-
-### dist/engine/errors.d.ts#AppStoreCallError
-export declare class AppStoreCallError extends Error {
-    readonly name = "AppStoreCallError";
-    readonly code: "STORE_TIMEOUT" | "STORE_FAILED";
-    readonly operation: AppStoreOperation;
-    readonly retryable: boolean;
-    constructor(operation: AppStoreOperation, code: "STORE_TIMEOUT" | "STORE_FAILED", cause?: unknown);
-}
-
-### dist/engine/errors.d.ts#AppStoreError
-export declare class AppStoreError extends Error {
-    readonly name = "AppStoreError";
-    readonly code = "BAD_STORE";
-}
-
-### dist/engine/errors.d.ts#AppStoreOperation
-export type AppStoreOperation = "app" | "apps" | "versions" | "proposals" | "commit" | "workspaces" | "folders" | "facts" | "code";
-
-### dist/engine/history.d.ts#AppHistoryDocs
-export interface AppHistoryDocs {
-    readonly versions: readonly AppVersionDoc[];
-    readonly proposals: readonly AppProposalDoc[];
-    readonly head: number;
-}
-
-### dist/engine/history.d.ts#AppProposalDoc
-export type AppProposalDoc = ProposalDoc<AppChange, "app">;
-
-### dist/engine/history.d.ts#AppProposalRow
-export interface AppProposalRow {
-    readonly number: number;
-    readonly base: number;
-    readonly at: string;
-    readonly by: string;
-    readonly note: string;
-    readonly words: readonly string[];
-    readonly decisions: readonly ProposalDecision[];
-    readonly fits?: readonly boolean[];
-    readonly needs?: readonly (readonly number[])[];
-    readonly always?: readonly number[];
-    readonly decided?: ProposalEnd;
-}
-
-### dist/engine/history.d.ts#AppVersionDoc
-export type AppVersionDoc = VersionDoc<AppChange, "app">;
-
-### dist/engine/history.d.ts#AppVersionRow
-export interface AppVersionRow {
-    readonly version: number;
-    readonly at: string;
-    readonly by: string;
-    readonly words: readonly string[];
-}
-
-### dist/engine/history.d.ts#ManifestProblem
-export interface ManifestProblem {
+### .#AppProblem
+export interface AppProblem {
+    readonly code: AppProblemCode;
+    readonly path: AppPath;
     readonly pointer: string;
     readonly message: string;
-    readonly code?: string;
 }
 
-### dist/engine/history.d.ts#OpenChecks
-export interface OpenChecks {
-    readonly checks: readonly (readonly ManifestProblem[])[];
-    readonly problems: readonly ManifestProblem[];
-}
+### .#AppProblemCode
+export type AppProblemCode = "schema" | "duplicate" | "unknown-shape" | "unknown-operation" | "unknown-role" | "unknown-app" | "unknown-power" | "unknown-right" | "wrong-shape" | "field-type" | "bad-upgrade" | "missing-upgrade" | "cycle" | AppCodeProblemCode;
 
-### dist/engine/history.d.ts#historyOf
-export declare function historyOf(versions: readonly AppVersionDoc[], proposals: readonly AppProposalDoc[]): AppHistoryDocs;
-
-### dist/engine/history.d.ts#historyRows
-export declare function historyRows(docs: AppHistoryDocs, head: AppManifest): {
-    readonly versions: AppVersionRow[];
-    readonly proposals: AppProposalRow[];
-};
-
-### dist/engine/history.d.ts#manifestAt
-export declare function manifestAt(docs: Pick<AppHistoryDocs, "versions">, version: number): {
-    readonly manifest: AppManifest;
-} | {
-    readonly problem: string;
-};
-
-### dist/engine/history.d.ts#openChecks
-export declare function openChecks(changes: readonly AppChange[], head: AppManifest, check: (manifest: AppManifest) => readonly ManifestProblem[], fits?: readonly boolean[]): OpenChecks;
-
-### dist/engine/history.d.ts#openFacts
-export declare function openFacts(changes: readonly AppChange[], head: AppManifest): Required<Pick<AppProposalRow, "fits" | "needs" | "always">>;
-
-### dist/engine/history.d.ts#proposalDoc
-export declare const proposalDoc: (app: string, number: number, base: number, changes: readonly AppChange[], by: string, at: string, note: string) => AppProposalDoc;
-
-### dist/engine/history.d.ts#versionDoc
-export declare const versionDoc: (app: string, version: number, changes: readonly AppChange[], by: string, at: string) => AppVersionDoc;
-
-### dist/engine/links.d.ts#anchored
-export declare function anchored(changes: readonly AppChange[], keep: ReadonlySet<number>): AppChange[];
-
-### dist/engine/links.d.ts#changeNeeds
-export declare function changeNeeds(changes: readonly AppChange[], head: AppManifest): number[][];
-
-### dist/engine/links.d.ts#keptOf
-export declare const keptOf: (changes: readonly AppChange[], keep: ReadonlySet<number>) => AppChange[];
-
-### dist/engine/links.d.ts#neededByAll
-export declare function neededByAll(changes: readonly AppChange[], head: AppManifest): number[];
-
-### dist/engine/links.d.ts#withoutDropped
-export declare function withoutDropped(manifest: AppManifest, changes: readonly AppChange[], keep: ReadonlySet<number>): AppManifest;
-
-### dist/engine/module.d.ts#createAppsModule
-export declare function createAppsModule(options: AppsHostOptions): ProcedureModule;
-
-### dist/engine/module.d.ts#engineProcedures
-export declare function engineProcedures(engine: AppEngine): AnyProcedure[];
-
-### dist/engine/parts.d.ts#APP_PART_KINDS
-export declare const APP_PART_KINDS: readonly ["tables", "views", "workflows", "pages", "roles", "needs"];
-
-### dist/engine/parts.d.ts#AppLinkPart
-export type AppLinkPart =
-{
-    readonly kind: "table" | "workflow" | "page" | "app";
+### .#AppRole
+export interface AppRole {
     readonly name: string;
-}
- | {
-    readonly kind: "view";
-    readonly name: string;
-    readonly reads: readonly string[];
-};
-
-### dist/engine/parts.d.ts#AppPart
-export interface AppPart {
-    readonly name: string;
-    readonly href: string | null;
-    readonly note?: string;
-    readonly pointers: readonly string[];
-}
-
-### dist/engine/parts.d.ts#AppPartKind
-export type AppPartKind = (typeof APP_PART_KINDS)[number];
-
-### dist/engine/parts.d.ts#AppParts
-export type AppParts = Readonly<Record<AppPartKind, readonly AppPart[]>>;
-
-### dist/engine/parts.d.ts#AppView
-export interface AppView {
-    readonly name: string;
-    readonly kind: "list" | "table";
-    readonly operation: string;
     readonly description?: string;
-    readonly reads: readonly string[];
 }
 
-### dist/engine/parts.d.ts#AppWorkspaceFacts
-export interface AppWorkspaceFacts {
-    readonly tables: Pick<ReadonlySet<string>, "has">;
-    readonly workflowOf?: ((operation: string) => {
-        readonly id: string;
-        readonly found: boolean;
-    } | undefined) | undefined;
-    readonly link?: ((part: AppLinkPart) => string | undefined) | undefined;
-}
-
-### dist/engine/parts.d.ts#NO_PARTS
-export declare const NO_PARTS: AppParts;
-
-### dist/engine/parts.d.ts#isTable
-export declare const isTable: (shape: AppShape) => boolean;
-
-### dist/engine/parts.d.ts#partsOfApp
-export declare function partsOfApp(manifest: AppManifest, facts: AppWorkspaceFacts, place?: AppSource): AppParts;
-
-### dist/engine/parts.d.ts#placeProblems
-export declare function placeProblems(manifest: AppManifest, facts: AppWorkspaceFacts): readonly ManifestProblem[];
-
-### dist/engine/parts.d.ts#viewShapesOf
-export declare function viewShapesOf(manifest: AppManifest): readonly AppView[];
-
-### dist/engine/preview.d.ts#AppPreview
-export interface AppPreview extends AppPreviewAt {
-    readonly app: {
-        readonly workspace: string;
-        readonly name: string;
-        readonly title: string;
-        readonly version: string;
-    };
-    readonly page: string | null;
-    readonly tables: readonly AppPreviewTable[];
-    readonly views: readonly AppPreviewView[];
-    readonly workflows: readonly AppPreviewItem[];
-    readonly roles: readonly AppPreviewItem[];
-    readonly problems: number;
-    readonly theme: AppTheme | null;
-    readonly role: string | null;
-}
-
-### dist/engine/preview.d.ts#AppPreviewAt
-export interface AppPreviewAt {
-    readonly state: AppPreviewState;
-    readonly version: number | null;
-    readonly head: number | null;
-}
-
-### dist/engine/preview.d.ts#AppPreviewFacts
-export interface AppPreviewFacts {
-    readonly workspace: string;
+### .#AppShape
+export interface AppShape {
     readonly name: string;
-    readonly source?: AppSource | undefined;
-    readonly manifest: unknown;
-    readonly good: AppManifest | undefined;
-    readonly at: AppPreviewAt;
-    readonly problems: number;
-    readonly facts: AppWorkspaceFacts;
-    readonly role?: RoleView | undefined;
-    readonly rows?: Pick<ReadonlySet<string>, "has"> | undefined;
+    readonly kind: ShapeKind;
+    readonly version: number;
+    readonly fields?: readonly AppField[];
+    readonly stored?: boolean;
 }
 
-### dist/engine/preview.d.ts#AppPreviewItem
-export type AppPreviewItem = Omit<AppPart, "pointers">;
+### .#AppSource
+export type AppSource = "folder" | "saved";
 
-### dist/engine/preview.d.ts#AppPreviewState
-export type AppPreviewState = "head" | "version" | "draft" | "folder";
-
-### dist/engine/preview.d.ts#AppPreviewTable
-export interface AppPreviewTable {
-    readonly name: string;
-    readonly rows: boolean;
-    readonly closed?: true;
-    readonly href: string | null;
-    readonly fields: readonly {
-        readonly name: string;
-        readonly type: string;
-    }[];
-}
-
-### dist/engine/preview.d.ts#AppPreviewView
-export interface AppPreviewView {
-    readonly name: string;
-    readonly kind: "list" | "table";
-    readonly reads: readonly string[];
-    readonly note?: string;
-}
-
-### dist/engine/preview.d.ts#previewOfApp
-export declare function previewOfApp({ workspace, name, source, manifest, good, at, problems, facts, role, rows }: AppPreviewFacts): AppPreview;
-
-### dist/engine/publish.d.ts#AppCard
-export interface AppCard {
-    readonly title: string;
-    readonly icon: string | null;
-    readonly picture: string | null;
-}
-
-### dist/engine/publish.d.ts#CardInput
-export interface CardInput {
-    readonly icon?: string | null | undefined;
-    readonly picture?: string | null | undefined;
-}
-
-### dist/engine/publish.d.ts#NeedKey
-export type NeedKey = string;
-
-### dist/engine/publish.d.ts#cardOf
-export declare function cardOf(manifest: AppManifest, input: CardInput, last: AppCard | null): {
-    readonly card: AppCard;
-} | {
-    readonly problems: readonly ManifestProblem[];
+### .#AppTheme
+export type AppTheme = {
+    readonly [Part in ThemePart]?: ThemeId<Part>;
 };
 
-### dist/engine/publish.d.ts#iconProblem
-export declare function iconProblem(icon: string): string | undefined;
-
-### dist/engine/publish.d.ts#needKeys
-export declare function needKeys(needs: AppNeeds): NeedKey[];
-
-### dist/engine/publish.d.ts#newNeeds
-export declare const newNeeds: (draft: AppManifest, live: AppManifest | null) => NeedKey[];
-
-### dist/engine/publish.d.ts#pictureProblem
-export declare function pictureProblem(picture: string): string | undefined;
-
-### dist/engine/publish.d.ts#unnamedNeeds
-export declare function unnamedNeeds(added: readonly NeedKey[], named: readonly string[]): {
-    readonly key: NeedKey;
-    readonly message: string;
-}[];
-
-### dist/engine/role-view.d.ts#RoleView
-export interface RoleView {
-    readonly role: string;
-    readonly operations: ReadonlySet<string>;
-    readonly reads: ReadonlySet<string>;
-    readonly writes: ReadonlySet<string>;
+### .#AppUpgrade
+export interface AppUpgrade {
+    readonly shape: string;
+    readonly from: number;
+    readonly to: number;
+    readonly step: string;
 }
 
-### dist/engine/role-view.d.ts#manifestOfRole
-export declare function manifestOfRole(manifest: AppManifest, view: RoleView): AppManifest;
-
-### dist/engine/role-view.d.ts#roleViewOf
-export declare function roleViewOf(manifest: AppManifest, role: string): RoleView | undefined;
-
-### dist/engine/scope.d.ts#APP_CODE_PATH
-export declare const APP_CODE_PATH: ProcedurePath;
-
-### dist/engine/scope.d.ts#AppCallContext
-export type AppCallContext = Pick<ProcedureContext, "client"> & Partial<Pick<ProcedureContext, "signal" | "capability">>;
-
-### dist/engine/scope.d.ts#AppCodeHost
-export interface AppCodeHost {
-    readonly open: ReadonlySet<string>;
-    readonly load: (place: AppCodePlace, part: AppOwnProcedure) => AppProcedureFactory | Promise<AppProcedureFactory>;
-}
-
-### dist/engine/scope.d.ts#AppCodePlace
-export interface AppCodePlace {
-    readonly workspace: string;
-    readonly name: string;
-}
-
-### dist/engine/scope.d.ts#AppProcedureFactory
-export type AppProcedureFactory = (sdk: AppSdk) => AnyProcedure;
-
-### dist/engine/scope.d.ts#AppScope
-export interface AppScope {
-    readonly workspace: string;
-    readonly rights: readonly string[];
-    readonly calls: readonly string[];
-    readonly open: ReadonlySet<string>;
-}
-
-### dist/engine/scope.d.ts#AppScopeRefusal
-export declare class AppScopeRefusal extends Error {
-    readonly name = "AppScopeRefusal";
-    readonly code = "FORBIDDEN";
-    readonly retryable = false;
-    readonly procedure: string;
-    constructor(procedure: string, reason: string);
-}
-
-### dist/engine/scope.d.ts#AppSdk
-export interface AppSdk {
-    readonly procedure: () => ReturnType<ReturnType<typeof createProcedure>["path"]>;
-    readonly z: typeof z;
-    readonly zodAdapter: typeof zodAdapter;
-}
-
-### dist/engine/scope.d.ts#narrowedClient
-export declare function narrowedClient(client: ProcedureContext["client"], scope: AppScope, refused?: (refusal: AppScopeRefusal) => void, signal?: ProcedureContext["signal"]): ProcedureContext["client"];
-
-### dist/engine/scope.d.ts#procedureOfFactory
-export declare function procedureOfFactory(factory: AppProcedureFactory): AnyProcedure;
-
-### dist/engine/scope.d.ts#runAppProcedure
-export declare function runAppProcedure(procedure: AnyProcedure, input: unknown, scope: AppScope, { client, principal, signal, capability }: AppCallContext & Partial<Pick<ProcedureContext, "principal">>): Promise<unknown>;
-
-### dist/engine/store.d.ts#AppBookmark
-export interface AppBookmark {
-    readonly version: number;
-    readonly title: string;
-    readonly by: string;
-    readonly at: string;
-}
-
-### dist/engine/store.d.ts#AppLive
-export interface AppLive {
-    readonly version: number;
-    readonly manifest: AppManifest;
-    readonly by: string;
-    readonly at: string;
-}
-
-### dist/engine/store.d.ts#AppRecord
-export interface AppRecord {
-    readonly workspace: string;
-    readonly name: string;
-    readonly seq: number;
-    readonly rev: number;
-    readonly head: number;
-    readonly manifest: AppManifest | null;
-    readonly by: string;
-    readonly at: string;
-    readonly proposals: number;
-    readonly open: number;
-    readonly live: AppLive | null;
-    readonly card: AppCard | null;
-    readonly was: number | null;
-    readonly removed: {
-        readonly by: string;
-        readonly at: string;
-    } | null;
-    readonly bookmarks?: readonly AppBookmark[];
-}
-
-### dist/engine/store.d.ts#AppStore
-export interface AppStore {
-    readonly app: (workspace: string, name: string) => unknown;
-    readonly apps: (workspace: string) => readonly unknown[] | Promise<readonly unknown[]>;
-    readonly versions: (workspace: string, name: string) => readonly unknown[] | Promise<readonly unknown[]>;
-    readonly proposals: (workspace: string, name: string) => readonly unknown[] | Promise<readonly unknown[]>;
-    readonly commit: (write: AppWrite) => boolean | Promise<boolean>;
-}
-
-### dist/engine/store.d.ts#AppWrite
-export interface AppWrite {
-    readonly workspace: string;
-    readonly name: string;
-    readonly seq: number;
-    readonly record: AppRecord;
-    readonly versions: readonly AppVersionDoc[];
-    readonly proposal?: AppProposalDoc;
-}
-
-### dist/errors.d.ts#AppsError
-export declare class AppsError extends Error {
-    readonly name = "AppsError";
-    readonly code: AppsErrorCode;
-    readonly problems: readonly AppProblem[];
-    constructor(code: AppsErrorCode, message: string, problems?: readonly AppProblem[]);
-}
-
-### dist/errors.d.ts#AppsErrorCode
-export type AppsErrorCode = "INVALID_MANIFEST" | "INVALID_APP_NAME";
-
-### dist/families.d.ts#ServedFamily
-export interface ServedFamily extends Omit<AppFamily, "procedures"> {
-    readonly procedures: readonly ServedProcedure[];
-}
-
-### dist/families.d.ts#ServedProcedure
-export interface ServedProcedure extends AppProcedure {
-    readonly served: boolean;
-    readonly description?: string;
-    readonly input?: unknown;
-    readonly output?: unknown;
-}
-
-### dist/families.d.ts#servedFamilies
-export declare function servedFamilies(entries: readonly ProcedureEntry[]): ServedFamily[];
-
-### dist/folder/index.d.ts#FolderAppCodeOptions
-export interface FolderAppCodeOptions {
-    readonly open: ReadonlySet<string>;
-    readonly folderOf: (place: AppCodePlace) => string | Promise<string>;
-}
-
-### dist/folder/index.d.ts#folderAppCode
-export declare function folderAppCode({ open, folderOf }: FolderAppCodeOptions): AppCodeHost;
-
-### dist/folder/index.d.ts#runtimeImportsOf
-export declare function runtimeImportsOf(source: string): string[];
-
-### dist/module.d.ts#AppsApplyChangesInput
+### .#AppsApplyChangesInput
 export interface AppsApplyChangesInput {
     readonly manifest: unknown;
     readonly changes: readonly unknown[];
 }
 
-### dist/module.d.ts#AppsApplyChangesOutput
+### .#AppsApplyChangesOutput
 export interface AppsApplyChangesOutput {
     readonly ok: boolean;
     readonly manifest: AppManifest | null;
     readonly problems: readonly AppChangeProblem[];
 }
 
-### dist/module.d.ts#AppsCheckInput
+### .#AppsCheckInput
 export interface AppsCheckInput {
     readonly manifest: unknown;
     readonly apps?: readonly AppNode[] | undefined;
@@ -1475,47 +705,58 @@ export interface AppsCheckInput {
     readonly open?: readonly string[] | undefined;
 }
 
-### dist/module.d.ts#AppsCheckInstructionsInput
+### .#AppsCheckInstructionsInput
 export interface AppsCheckInstructionsInput {
     readonly text: string;
 }
 
-### dist/module.d.ts#AppsCheckInstructionsOutput
+### .#AppsCheckInstructionsOutput
 export interface AppsCheckInstructionsOutput {
     readonly ok: boolean;
     readonly problem: string | null;
 }
 
-### dist/module.d.ts#AppsCheckNeedsInput
+### .#AppsCheckNeedsInput
 export interface AppsCheckNeedsInput {
     readonly needs: AppNeeds;
     readonly saved?: AppNeeds | undefined;
 }
 
-### dist/module.d.ts#AppsDescribeInput
+### .#AppsDescribeInput
 export interface AppsDescribeInput {
     readonly manifest: unknown;
 }
 
-### dist/module.d.ts#AppsDiffInput
+### .#AppsDiffInput
 export interface AppsDiffInput {
     readonly before: unknown;
     readonly after: unknown;
 }
 
-### dist/module.d.ts#AppsDiffOutput
+### .#AppsDiffOutput
 export interface AppsDiffOutput {
     readonly ok: boolean;
     readonly changes: readonly AppChange[];
     readonly problems: readonly AppChangeProblem[];
 }
 
-### dist/module.d.ts#AppsFamiliesOutput
+### .#AppsError
+export declare class AppsError extends Error {
+    readonly name = "AppsError";
+    readonly code: AppsErrorCode;
+    readonly problems: readonly AppProblem[];
+    constructor(code: AppsErrorCode, message: string, problems?: readonly AppProblem[]);
+}
+
+### .#AppsErrorCode
+export type AppsErrorCode = "INVALID_MANIFEST" | "INVALID_APP_NAME";
+
+### .#AppsFamiliesOutput
 export interface AppsFamiliesOutput {
     readonly families: readonly ServedFamily[];
 }
 
-### dist/module.d.ts#AppsNextStepsInput
+### .#AppsNextStepsInput
 export interface AppsNextStepsInput {
     readonly manifest: unknown;
     readonly workflows?: readonly {
@@ -1524,20 +765,20 @@ export interface AppsNextStepsInput {
     }[] | undefined;
 }
 
-### dist/module.d.ts#AppsNextStepsOutput
+### .#AppsNextStepsOutput
 export interface AppsNextStepsOutput {
     readonly ok: boolean;
     readonly steps: readonly NextStep[];
     readonly problems: readonly AppChangeProblem[];
 }
 
-### dist/module.d.ts#AppsOfArtifactInput
+### .#AppsOfArtifactInput
 export interface AppsOfArtifactInput {
     readonly artifact?: unknown;
     readonly folder: string;
 }
 
-### dist/module.d.ts#AppsRightsOfCallInput
+### .#AppsRightsOfCallInput
 export interface AppsRightsOfCallInput {
     readonly needs: {
         readonly rights?: readonly string[] | undefined;
@@ -1545,55 +786,66 @@ export interface AppsRightsOfCallInput {
     readonly callerRights: readonly string[];
 }
 
-### dist/module.d.ts#AppsRightsOfCallOutput
+### .#AppsRightsOfCallOutput
 export interface AppsRightsOfCallOutput {
     readonly rights: readonly string[];
     readonly procedures: readonly string[];
 }
 
-### dist/module.d.ts#appsApplyChanges
-export declare function appsApplyChanges(input: AppsApplyChangesInput): Promise<AppsApplyChangesOutput>;
+### .#ArtifactApp
+export interface ArtifactApp {
+    readonly manifest: AppManifest;
+    readonly gaps: readonly ArtifactGap[];
+}
 
-### dist/module.d.ts#appsCheck
-export declare function appsCheck(input: AppsCheckInput): Promise<AppCheck>;
+### .#ArtifactGap
+export interface ArtifactGap {
+    readonly code: ArtifactGapCode;
+    readonly path: AppPath;
+    readonly pointer: string;
+    readonly target?: string;
+    readonly message: string;
+}
 
-### dist/module.d.ts#appsCheckInstructions
-export declare function appsCheckInstructions(input: AppsCheckInstructionsInput): Promise<AppsCheckInstructionsOutput>;
+### .#ArtifactGapCode
+export type ArtifactGapCode = "no-place" | "missing" | "bad-value";
 
-### dist/module.d.ts#appsCheckNeeds
-export declare function appsCheckNeeds(input: AppsCheckNeedsInput): Promise<NeedsCheck>;
+### .#CheckAppOptions
+export interface CheckAppOptions extends AppHostFacts {
+    readonly apps?: readonly AppNode[];
+}
 
-### dist/module.d.ts#appsDescribe
-export declare function appsDescribe(input: AppsDescribeInput): Promise<AppDescription>;
+### .#EXPORT_PATTERN
+export declare const EXPORT_PATTERN = "^[A-Za-z_$][A-Za-z0-9_$]*$";
 
-### dist/module.d.ts#appsDiff
-export declare function appsDiff(input: AppsDiffInput): Promise<AppsDiffOutput>;
-
-### dist/module.d.ts#appsFamilies
-export declare function appsFamilies(_input: unknown, ctx?: ProcedureContext): Promise<AppsFamiliesOutput>;
-
-### dist/module.d.ts#appsModule
-export declare const appsModule: ProcedureModule;
-
-### dist/module.d.ts#appsNextSteps
-export declare function appsNextSteps(input: AppsNextStepsInput): Promise<AppsNextStepsOutput>;
-
-### dist/module.d.ts#appsOfArtifact
-export declare function appsOfArtifact(input: AppsOfArtifactInput): Promise<ArtifactApp>;
-
-### dist/module.d.ts#appsRightsOfCall
-export declare function appsRightsOfCall(input: AppsRightsOfCallInput): Promise<AppsRightsOfCallOutput>;
-
-### dist/module.d.ts#registerAppsProcedures
-export declare function registerAppsProcedures(registry?: ProcedureRegistry): void;
-
-### dist/needs.d.ts#ExtraNeeds
+### .#ExtraNeeds
 export type ExtraNeeds = Required<AppNeeds>;
 
-### dist/needs.d.ts#NO_NEEDS
+### .#FIELD_TYPES
+export declare const FIELD_TYPES: readonly FieldType[];
+
+### .#FieldType
+export type FieldType = "boolean" | "number" | "text" | "time" | "bytes" | "choice" | "link";
+
+### .#MAX_INSTRUCTIONS
+export declare const MAX_INSTRUCTIONS = 4000;
+
+### .#MAX_NEXT_STEPS
+export declare const MAX_NEXT_STEPS = 3;
+
+### .#MODULE_PATTERN
+export declare const MODULE_PATTERN = "^(?!db/)[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\\.ts$";
+
+### .#NAME_PATTERN
+export declare const NAME_PATTERN = "^[a-z][A-Za-z0-9_-]{0,63}$";
+
+### .#NO_CODE
+export declare const NO_CODE: AppCode;
+
+### .#NO_NEEDS
 export declare const NO_NEEDS: AppNeeds;
 
-### dist/needs.d.ts#NeedsCheck
+### .#NeedsCheck
 export interface NeedsCheck {
     readonly ok: boolean;
     readonly least: AppNeeds;
@@ -1601,52 +853,25 @@ export interface NeedsCheck {
     readonly message?: string;
 }
 
-### dist/needs.d.ts#checkNeeds
-export declare function checkNeeds(manifest: Pick<AppManifest, "needs">, saved?: AppNeeds): NeedsCheck;
-
-### dist/needs.d.ts#extraCount
-export declare function extraCount(extra: ExtraNeeds): number;
-
-### dist/needs.d.ts#extraNeeds
-export declare function extraNeeds(manifest: Pick<AppManifest, "needs">, saved?: AppNeeds): ExtraNeeds;
-
-### dist/needs.d.ts#extraNeedsText
-export declare function extraNeedsText(extra: ExtraNeeds): string;
-
-### dist/needs.d.ts#hasExtraNeeds
-export declare function hasExtraNeeds(extra: ExtraNeeds): boolean;
-
-### dist/needs.d.ts#leastNeeds
-export declare function leastNeeds(manifest: Pick<AppManifest, "needs">, saved?: AppNeeds): AppNeeds;
-
-### dist/needs.d.ts#narrowed
-export declare function narrowed(manifest: AppManifest, saved?: AppNeeds): AppManifest;
-
-### dist/next-steps.d.ts#MAX_NEXT_STEPS
-export declare const MAX_NEXT_STEPS = 3;
-
-### dist/next-steps.d.ts#NextStep
+### .#NextStep
 export interface NextStep {
     readonly title: string;
     readonly text: string;
 }
 
-### dist/next-steps.d.ts#NextStepsApp
+### .#NextStepsApp
 export type NextStepsApp = Pick<AppManifest, "shapes" | "operations" | "access">;
 
-### dist/next-steps.d.ts#nextSteps
-export declare function nextSteps(app: NextStepsApp, workflows?: readonly {
-    readonly operation: string;
-    readonly title: string;
-}[]): readonly NextStep[];
+### .#OPERATION_PATTERN
+export declare const OPERATION_PATTERN = "^[a-z][A-Za-z0-9_-]{0,63}(\\.[a-z][A-Za-z0-9_-]{0,63}){0,7}$";
 
-### dist/powers.d.ts#POWERS
+### .#POWERS
 export declare const POWERS: readonly Power[];
 
-### dist/powers.d.ts#POWER_NAMES
+### .#POWER_NAMES
 export declare const POWER_NAMES: readonly PowerName[];
 
-### dist/powers.d.ts#Power
+### .#Power
 export interface Power {
     readonly name: PowerName;
     readonly title: string;
@@ -1655,69 +880,43 @@ export interface Power {
     readonly fits: (shape: AppShape) => boolean;
 }
 
-### dist/powers.d.ts#WAITING_POWERS
-export declare const WAITING_POWERS: readonly string[];
+### .#PowerName
+export type PowerName = keyof AppPowers;
 
-### dist/powers.d.ts#powerOf
-export declare function powerOf(name: string): Power | undefined;
-
-### dist/powers.d.ts#powersOfShape
-export declare function powersOfShape(shape: AppShape): PowerName[];
-
-### dist/schema.d.ts#APP_CODE_LIMIT
-export declare const APP_CODE_LIMIT = 50;
-
-### dist/schema.d.ts#APP_NAME_PATTERN
-export declare const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
-
-### dist/schema.d.ts#APP_SCHEMA
-export declare const APP_SCHEMA: Readonly<Record<string, unknown>>;
-
-### dist/schema.d.ts#APP_SCHEMA_ID
-export declare const APP_SCHEMA_ID = "https://mark1russell7.github.io/client/schemas/app-1.json";
-
-### dist/schema.d.ts#EXPORT_PATTERN
-export declare const EXPORT_PATTERN = "^[A-Za-z_$][A-Za-z0-9_$]*$";
-
-### dist/schema.d.ts#FIELD_TYPES
-export declare const FIELD_TYPES: readonly FieldType[];
-
-### dist/schema.d.ts#MODULE_PATTERN
-export declare const MODULE_PATTERN = "^(?!db/)[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\\.ts$";
-
-### dist/schema.d.ts#NAME_PATTERN
-export declare const NAME_PATTERN = "^[a-z][A-Za-z0-9_-]{0,63}$";
-
-### dist/schema.d.ts#OPERATION_PATTERN
-export declare const OPERATION_PATTERN = "^[a-z][A-Za-z0-9_-]{0,63}(\\.[a-z][A-Za-z0-9_-]{0,63}){0,7}$";
-
-### dist/schema.d.ts#SHAPE_KINDS
+### .#SHAPE_KINDS
 export declare const SHAPE_KINDS: readonly ShapeKind[];
 
-### dist/schema.d.ts#SHAPE_VERSION_LIMIT
+### .#SHAPE_VERSION_LIMIT
 export declare const SHAPE_VERSION_LIMIT = 1000;
 
-### dist/schema.d.ts#VERSION_PATTERN
-export declare const VERSION_PATTERN = "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$";
+### .#ServedFamily
+export interface ServedFamily extends Omit<AppFamily, "procedures"> {
+    readonly procedures: readonly ServedProcedure[];
+}
 
-### dist/size.d.ts#APP_CHANGE_LIMIT
-export declare const APP_CHANGE_LIMIT = 1000;
+### .#ServedProcedure
+export interface ServedProcedure extends AppProcedure {
+    readonly served: boolean;
+    readonly description?: string;
+    readonly input?: unknown;
+    readonly output?: unknown;
+}
 
-### dist/size.d.ts#APP_LIST_LIMIT
-export declare const APP_LIST_LIMIT = 1000;
+### .#ShapeDescription
+export interface ShapeDescription {
+    readonly name: string;
+    readonly kind: ShapeKind;
+    readonly version: number;
+    readonly stored: boolean;
+    readonly fields: number;
+    readonly canHave: readonly string[];
+    readonly has: readonly string[];
+}
 
-### dist/size.d.ts#APP_VALUE_LIMIT
-export declare const APP_VALUE_LIMIT = 20000;
+### .#ShapeKind
+export type ShapeKind = "value" | "record" | "list" | "set" | "table" | "tree" | "graph" | "grid" | "series" | "stream" | "event" | "document" | "file";
 
-### dist/style.d.ts#AppTheme
-export type AppTheme = {
-    readonly [Part in ThemePart]?: ThemeId<Part>;
-};
-
-### dist/style.d.ts#MAX_INSTRUCTIONS
-export declare const MAX_INSTRUCTIONS = 4000;
-
-### dist/style.d.ts#THEME_CHOICES
+### .#THEME_CHOICES
 export declare const THEME_CHOICES: {
     readonly accent: readonly [{
         readonly id: "blue";
@@ -1751,278 +950,1079 @@ export declare const THEME_CHOICES: {
     }];
 };
 
-### dist/style.d.ts#THEME_PARTS
+### .#THEME_PARTS
 export declare const THEME_PARTS: readonly ThemePart[];
 
-### dist/style.d.ts#ThemeId
+### .#ThemeId
 export type ThemeId<Part extends ThemePart> = (typeof THEME_CHOICES)[Part][number]["id"];
 
-### dist/style.d.ts#ThemePart
+### .#ThemePart
 export type ThemePart = keyof typeof THEME_CHOICES;
 
-### dist/style.d.ts#ThemeTokens
+### .#ThemeTokens
 export type ThemeTokens = {
     readonly [Part in ThemePart]: Readonly<Record<ThemeId<Part>, Readonly<Record<string, string>>>>;
 };
 
-### dist/style.d.ts#instructionsProblem
+### .#VERSION_PATTERN
+export declare const VERSION_PATTERN = "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$";
+
+### .#WAITING_POWERS
+export declare const WAITING_POWERS: readonly string[];
+
+### .#appOfArtifact
+export declare function appOfArtifact(artifactJson: unknown, folder: string): ArtifactApp;
+
+### .#appOfContext
+export declare function appOfContext(): string | undefined;
+
+### .#appsApplyChanges
+export declare function appsApplyChanges(input: AppsApplyChangesInput): Promise<AppsApplyChangesOutput>;
+
+### .#appsCheck
+export declare function appsCheck(input: AppsCheckInput): Promise<AppCheck>;
+
+### .#appsCheckInstructions
+export declare function appsCheckInstructions(input: AppsCheckInstructionsInput): Promise<AppsCheckInstructionsOutput>;
+
+### .#appsCheckNeeds
+export declare function appsCheckNeeds(input: AppsCheckNeedsInput): Promise<NeedsCheck>;
+
+### .#appsDescribe
+export declare function appsDescribe(input: AppsDescribeInput): Promise<AppDescription>;
+
+### .#appsDiff
+export declare function appsDiff(input: AppsDiffInput): Promise<AppsDiffOutput>;
+
+### .#appsFamilies
+export declare function appsFamilies(_input: unknown, ctx?: ProcedureContext): Promise<AppsFamiliesOutput>;
+
+### .#appsModule
+export declare const appsModule: ProcedureModule;
+
+### .#appsNextSteps
+export declare function appsNextSteps(input: AppsNextStepsInput): Promise<AppsNextStepsOutput>;
+
+### .#appsOfArtifact
+export declare function appsOfArtifact(input: AppsOfArtifactInput): Promise<ArtifactApp>;
+
+### .#appsRightsOfCall
+export declare function appsRightsOfCall(input: AppsRightsOfCallInput): Promise<AppsRightsOfCallOutput>;
+
+### .#asApp
+export declare function asApp<T>(app: string, run: () => T): T;
+
+### .#checkApp
+export declare function checkApp(value: unknown, options?: CheckAppOptions): AppCheck;
+
+### .#checkNeeds
+export declare function checkNeeds(manifest: Pick<AppManifest, "needs">, saved?: AppNeeds): NeedsCheck;
+
+### .#describeApp
+export declare function describeApp(manifest: AppManifest): AppDescription;
+
+### .#extraCount
+export declare function extraCount(extra: ExtraNeeds): number;
+
+### .#extraNeeds
+export declare function extraNeeds(manifest: Pick<AppManifest, "needs">, saved?: AppNeeds): ExtraNeeds;
+
+### .#extraNeedsText
+export declare function extraNeedsText(extra: ExtraNeeds): string;
+
+### .#hasExtraNeeds
+export declare function hasExtraNeeds(extra: ExtraNeeds): boolean;
+
+### .#instructionsProblem
 export declare function instructionsProblem(text: unknown): string | undefined;
 
-### dist/style.d.ts#themeTokens
+### .#isGranted
+export declare function isGranted(manifest: Pick<AppManifest, "access">, operation: string): boolean;
+
+### .#leastNeeds
+export declare function leastNeeds(manifest: Pick<AppManifest, "needs">, saved?: AppNeeds): AppNeeds;
+
+### .#narrowed
+export declare function narrowed(manifest: AppManifest, saved?: AppNeeds): AppManifest;
+
+### .#nextSteps
+export declare function nextSteps(app: NextStepsApp, workflows?: readonly {
+    readonly operation: string;
+    readonly title: string;
+}[]): readonly NextStep[];
+
+### .#operationWrites
+export declare function operationWrites(manifest: Pick<AppManifest, "operations">, operation: string): boolean;
+
+### .#powerOf
+export declare function powerOf(name: string): Power | undefined;
+
+### .#powersOfShape
+export declare function powersOfShape(shape: AppShape): PowerName[];
+
+### .#readCode
+export declare function readCode(manifest: AppManifest, facts?: AppHostFacts): AppCodeCheck;
+
+### .#registerAppsProcedures
+export declare function registerAppsProcedures(registry?: ProcedureRegistry): void;
+
+### .#rightsOfHost
+export declare function rightsOfHost(facts?: AppHostFacts): readonly string[];
+
+### .#servedFamilies
+export declare function servedFamilies(entries: readonly ProcedureEntry[]): ServedFamily[];
+
+### .#themeTokens
 export declare function themeTokens(theme: AppTheme | undefined, tokens: ThemeTokens): Readonly<Record<string, string>>;
 
-### dist/telemetry.d.ts#APPS_CODE_DURATION_METRIC
-export declare const APPS_CODE_DURATION_METRIC = "apps.code.duration";
+### ./changes#APP_CHANGES
+export declare const APP_CHANGES: ChangeAlgebra<AppManifest, AppChange, AppChangeProblem>;
 
-### dist/telemetry.d.ts#APPS_CODE_SPAN
-export declare const APPS_CODE_SPAN = "apps.code";
+### ./changes#APP_CHANGE_LIMIT
+export declare const APP_CHANGE_LIMIT = 1000;
 
-### dist/telemetry.d.ts#APPS_DURATION_METRIC
-export declare const APPS_DURATION_METRIC = "apps.call.duration";
+### ./changes#APP_CHANGE_OPS
+export declare const APP_CHANGE_OPS: readonly AppChange["op"][];
 
-### dist/telemetry.d.ts#APPS_EXTRA_NEEDS_METRIC
-export declare const APPS_EXTRA_NEEDS_METRIC = "apps.needs.extra";
+### ./changes#APP_FIELDS
+export declare const APP_FIELDS: readonly AppFixedField[];
 
-### dist/telemetry.d.ts#APPS_FAILURE_EVENT
-export declare const APPS_FAILURE_EVENT = "apps.call.failure";
+### ./changes#APP_LISTS
+export declare const APP_LISTS: readonly AppList[];
 
-### dist/telemetry.d.ts#APPS_GAPS_METRIC
-export declare const APPS_GAPS_METRIC = "apps.artifact.gaps";
+### ./changes#APP_LIST_LIMIT
+export declare const APP_LIST_LIMIT = 1000;
 
-### dist/telemetry.d.ts#APPS_PROBLEMS_METRIC
-export declare const APPS_PROBLEMS_METRIC = "apps.check.problems";
+### ./changes#APP_VALUE_LIMIT
+export declare const APP_VALUE_LIMIT = 20000;
 
-### dist/telemetry.d.ts#APPS_REFUSALS_METRIC
-export declare const APPS_REFUSALS_METRIC = "apps.call.refusals";
+### ./changes#AppChange
+export type AppChange = {
+    readonly op: "set";
+    readonly field: AppFieldName;
+    readonly before: unknown;
+    readonly after: unknown;
+} | {
+    readonly op: "add";
+    readonly list: AppList;
+    readonly after: string | null;
+    readonly item: unknown;
+} | {
+    readonly op: "remove";
+    readonly list: AppList;
+    readonly after: string | null;
+    readonly item: unknown;
+} | {
+    readonly op: "edit";
+    readonly list: AppList;
+    readonly key: string;
+    readonly before: unknown;
+    readonly after: unknown;
+} | {
+    readonly op: "rename";
+    readonly list: RenamedList;
+    readonly from: string;
+    readonly to: string;
+};
 
-### dist/telemetry.d.ts#APPS_SCOPE
-export declare const APPS_SCOPE = "@procedures/apps";
-
-### dist/telemetry.d.ts#APPS_STORE_DURATION_METRIC
-export declare const APPS_STORE_DURATION_METRIC = "apps.store.duration";
-
-### dist/telemetry.d.ts#APPS_STORE_SPAN
-export declare const APPS_STORE_SPAN = "apps.store";
-
-### dist/types.d.ts#APP_FORMAT
-export declare const APP_FORMAT = "app/1";
-
-### dist/types.d.ts#AppAccess
-export interface AppAccess {
-    readonly roles: readonly AppRole[];
-    readonly grants: readonly AppGrant[];
-}
-
-### dist/types.d.ts#AppCheck
-export interface AppCheck {
-    readonly ok: boolean;
-    readonly problems: readonly AppProblem[];
-}
-
-### dist/types.d.ts#AppCode
-export interface AppCode {
-    readonly components: readonly AppComponent[];
-    readonly procedures: readonly AppOwnProcedure[];
-    readonly rights: readonly string[];
-}
-
-### dist/types.d.ts#AppCodeProblemCode
-export type AppCodeProblemCode = "code-form" | "code-place" | "code-name" | "code-link" | "code-props" | "code-needs";
-
-### dist/types.d.ts#AppComponent
-export interface AppComponent {
-    readonly name: string;
-    readonly title?: string;
-    readonly module: string;
-    readonly export: string;
-    readonly schema: Readonly<Record<string, unknown>>;
-    readonly props?: Readonly<Record<string, unknown>>;
-    readonly data?: string;
-    readonly on?: Readonly<Record<string, string>>;
-}
-
-### dist/types.d.ts#AppDependency
-export interface AppDependency {
-    readonly name: string;
-    readonly version: string;
-}
-
-### dist/types.d.ts#AppDescription
-export interface AppDescription {
-    readonly name: string;
-    readonly title: string;
-    readonly owner: string;
-    readonly version: string;
-    readonly shapes: readonly ShapeDescription[];
-    readonly operations: readonly string[];
-    readonly roles: readonly string[];
-    readonly powers: readonly string[];
-    readonly scheduled: readonly string[];
-    readonly apps: readonly string[];
-    readonly rights: readonly string[];
-    readonly components: readonly string[];
-    readonly procedures: readonly string[];
-    readonly ungranted: readonly string[];
-    readonly keepDays: number | null;
-    readonly upgrades: number;
-}
-
-### dist/types.d.ts#AppField
-export interface AppField {
-    readonly name: string;
-    readonly type: FieldType;
-    readonly to?: string;
-    readonly cases?: readonly string[];
-    readonly optional?: boolean;
-}
-
-### dist/types.d.ts#AppGrant
-export interface AppGrant {
-    readonly role: string;
-    readonly operations: readonly string[];
-}
-
-### dist/types.d.ts#AppHistory
-export interface AppHistory {
-    readonly keepDays: number | null;
-}
-
-### dist/types.d.ts#AppIdentity
-export interface AppIdentity {
-    readonly name: string;
-    readonly title: string;
-    readonly owner: string;
-    readonly version: string;
-}
-
-### dist/types.d.ts#AppLifecycle
-export interface AppLifecycle {
-    readonly install?: string;
-    readonly upgrades: readonly AppUpgrade[];
-    readonly remove: "archive";
-}
-
-### dist/types.d.ts#AppManifest
-export interface AppManifest {
-    readonly format: typeof APP_FORMAT;
-    readonly identity: AppIdentity;
-    readonly shapes: readonly AppShape[];
-    readonly operations: readonly AppOperation[];
-    readonly access: AppAccess;
-    readonly needs: AppNeeds;
-    readonly history: AppHistory;
-    readonly lifecycle: AppLifecycle;
-    readonly theme?: AppTheme;
-    readonly instructions?: string;
-    readonly components?: readonly AppComponent[];
-    readonly procedures?: readonly AppOwnProcedure[];
-}
-
-### dist/types.d.ts#AppNeeds
-export interface AppNeeds {
-    readonly powers: AppPowers;
-    readonly apps: readonly AppDependency[];
-    readonly rights?: readonly string[];
-}
-
-### dist/types.d.ts#AppOperation
-export interface AppOperation {
-    readonly name: string;
-    readonly description?: string;
-    readonly input?: string;
-    readonly output?: string;
-    readonly reads?: readonly string[];
-    readonly writes?: readonly string[];
-    readonly errors?: readonly string[];
-}
-
-### dist/types.d.ts#AppOwnProcedure
-export interface AppOwnProcedure {
-    readonly name: string;
-    readonly module: string;
-    readonly export: string;
-    readonly calls: readonly string[];
-}
-
-### dist/types.d.ts#AppPath
-export type AppPath = readonly (string | number)[];
-
-### dist/types.d.ts#AppPowers
-export interface AppPowers {
-    readonly pages?: readonly string[];
-    readonly versions?: readonly string[];
-    readonly events?: readonly string[];
-    readonly sync?: readonly string[];
-    readonly search?: readonly string[];
-    readonly notifications?: readonly string[];
-    readonly files?: readonly string[];
-    readonly comments?: readonly string[];
-    readonly schedules?: readonly string[];
-    readonly presence?: readonly string[];
-}
-
-### dist/types.d.ts#AppProblem
-export interface AppProblem {
-    readonly code: AppProblemCode;
-    readonly path: AppPath;
+### ./changes#AppChangeProblem
+export interface AppChangeProblem {
     readonly pointer: string;
     readonly message: string;
 }
 
-### dist/types.d.ts#AppProblemCode
-export type AppProblemCode = "schema" | "duplicate" | "unknown-shape" | "unknown-operation" | "unknown-role" | "unknown-app" | "unknown-power" | "unknown-right" | "wrong-shape" | "field-type" | "bad-upgrade" | "missing-upgrade" | "cycle" | AppCodeProblemCode;
+### ./changes#AppFieldName
+export type AppFieldName = AppFixedField | `powers.${string}`;
 
-### dist/types.d.ts#AppRole
-export interface AppRole {
+### ./changes#AppFixedField
+export type AppFixedField = "$schema" | "name" | "title" | "owner" | "version" | "keepDays" | "install" | "remove" | "rights" | "accent" | "font" | "corners" | "instructions";
+
+### ./changes#AppList
+export type AppList = "shapes" | "operations" | "roles" | "grants" | "apps" | "upgrades" | "components" | "procedures";
+
+### ./changes#RENAMED_LISTS
+export declare const RENAMED_LISTS: readonly RenamedList[];
+
+### ./changes#RenamedList
+export type RenamedList = "shapes" | "operations" | "roles";
+
+### ./changes#appChangePointer
+export declare function appChangePointer(manifest: AppManifest, change: AppChange): string | undefined;
+
+### ./changes#appChangeProblemText
+export declare const appChangeProblemText: (problem: AppChangeProblem) => string;
+
+### ./changes#appChangeText
+export declare function appChangeText(change: AppChange, before?: AppManifest): string;
+
+### ./changes#appChangesFit
+export declare function appChangesFit(manifest: AppManifest, lists: readonly (readonly AppChange[])[]): boolean[];
+
+### ./changes#appItemKey
+export declare const appItemKey: (list: AppList, item: unknown) => string | undefined;
+
+### ./changes#applyAppChanges
+export declare function applyAppChanges(manifest: AppManifest, changes: readonly AppChange[]): Result<AppManifest, readonly AppChangeProblem[]>;
+
+### ./changes#diffApps
+export declare function diffApps(a: AppManifest, b: AppManifest): AppChange[];
+
+### ./changes#emptyApp
+export declare function emptyApp(): AppManifest;
+
+### ./changes#inverseOf
+export declare const inverseOf: (changes: readonly AppChange[]) => AppChange[];
+
+### ./changes#inverseOfChange
+export declare function inverseOfChange(change: AppChange): AppChange;
+
+### ./changes#isAppChange
+export declare const isAppChange: (value: unknown) => value is AppChange;
+
+### ./changes#readAppChange
+export declare function readAppChange(value: unknown): Result<AppChange, DecodeError>;
+
+### ./changes#readAppDoc
+export declare function readAppDoc(data: unknown): Result<AppManifest, readonly AppChangeProblem[]>;
+
+### ./datastore#APP_COLUMNS
+export declare const APP_COLUMNS: readonly ColumnRecord[];
+
+### ./datastore#APP_DOCUMENT_KINDS
+export declare const APP_DOCUMENT_KINDS: readonly ["app", "version", "proposal"];
+
+### ./datastore#APP_TABLE
+export declare const APP_TABLE: TableRecord;
+
+### ./datastore#AppDocumentKind
+export type AppDocumentKind = (typeof APP_DOCUMENT_KINDS)[number];
+
+### ./datastore#DatastoreAppStoreOptions
+export interface DatastoreAppStoreOptions {
+    readonly versionOf?: (row: DatastoreRow) => string | undefined;
+}
+
+### ./datastore#appRowId
+export declare const appRowId: (kind: AppDocumentKind, workspace: string, name: string, number?: number) => string;
+
+### ./datastore#datastoreAppStore
+export declare function datastoreAppStore(datastore: Datastore<unknown>, options?: DatastoreAppStoreOptions): AppStore;
+
+### ./datastore#withAppTable
+export declare function withAppTable(catalog: Catalog): Catalog;
+
+### ./engine#APP_CODE_PATH
+export declare const APP_CODE_PATH: ProcedurePath;
+
+### ./engine#APP_PART_KINDS
+export declare const APP_PART_KINDS: readonly ["tables", "views", "workflows", "pages", "roles", "needs"];
+
+### ./engine#AppBookmark
+export interface AppBookmark {
+    readonly version: number;
+    readonly title: string;
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./engine#AppCallContext
+export type AppCallContext = Pick<ProcedureContext, "client"> & Partial<Pick<ProcedureContext, "signal" | "capability">>;
+
+### ./engine#AppCallOperation
+export type AppCallOperation = (input: AppsCallInput, principal: Principal | undefined, context: AppCallContext) => Promise<AppsCallAnswer | AppRefusal>;
+
+### ./engine#AppCard
+export interface AppCard {
+    readonly title: string;
+    readonly icon: string | null;
+    readonly picture: string | null;
+}
+
+### ./engine#AppCodeError
+export declare class AppCodeError extends Error {
+    readonly name = "AppCodeError";
+    readonly code = "BAD_CODE";
+    readonly retryable = false;
+}
+
+### ./engine#AppCodeHost
+export interface AppCodeHost {
+    readonly open: ReadonlySet<string>;
+    readonly load: (place: AppCodePlace, part: AppOwnProcedure) => AppProcedureFactory | Promise<AppProcedureFactory>;
+}
+
+### ./engine#AppCodePlace
+export interface AppCodePlace {
+    readonly workspace: string;
     readonly name: string;
+}
+
+### ./engine#AppCodeTimeout
+export declare class AppCodeTimeout extends Error {
+    readonly name = "AppCodeTimeout";
+    readonly code = "CODE_TIMEOUT";
+    readonly retryable: boolean;
+    constructor(writes: boolean);
+}
+
+### ./engine#AppEngine
+export interface AppEngine {
+    readonly list: AppOperation<AppsListInput, AppsListAnswer>;
+    readonly read: AppOperation<AppsReadInput, AppsReadAnswer>;
+    readonly save: AppOperation<AppsSaveInput, AppsSaveAnswer>;
+    readonly history: AppOperation<AppsHistoryInput, AppsHistoryAnswer>;
+    readonly propose: AppOperation<AppsProposeInput, AppsProposeAnswer>;
+    readonly decide: AppOperation<AppsDecideInput, AppsDecideAnswer>;
+    readonly publish: AppOperation<AppsPublishInput, AppsPublishAnswer>;
+    readonly unpublish: AppOperation<AppsUnpublishInput, AppsUnpublishAnswer>;
+    readonly remove: AppOperation<AppsRevInput, AppsRemoveAnswer>;
+    readonly removed: AppOperation<AppsRemovedInput, AppsRemovedAnswer>;
+    readonly restore: AppOperation<AppsRevInput, AppsRestoreAnswer>;
+    readonly preview: AppOperation<AppsPreviewInput, AppsPreviewAnswer>;
+    readonly call: AppCallOperation;
+    readonly callWrite: AppCallOperation;
+    readonly download: AppOperation<AppsDownloadInput, AppsDownloadAnswer>;
+    readonly import: AppOperation<AppsImportInput, AppsSaveAnswer>;
+    readonly copy: AppOperation<AppsCopyInput, AppsCopyAnswer>;
+    readonly bookmark: AppOperation<AppsBookmarkInput, AppsBookmarkAnswer>;
+}
+
+### ./engine#AppFactsPlace
+export interface AppFactsPlace {
+    readonly workspace: string;
+    readonly name?: string;
+    readonly source: AppSource;
+}
+
+### ./engine#AppFile
+export interface AppFile {
+    readonly file: string;
+    readonly type: "application/json";
+    readonly text: string;
+}
+
+### ./engine#AppHistoryDocs
+export interface AppHistoryDocs {
+    readonly versions: readonly AppVersionDoc[];
+    readonly proposals: readonly AppProposalDoc[];
+    readonly head: number;
+}
+
+### ./engine#AppHistoryProposal
+export interface AppHistoryProposal extends AppProposalRow {
+    readonly checks?: readonly (readonly ManifestProblem[])[];
+    readonly problems?: readonly ManifestProblem[];
+}
+
+### ./engine#AppHistoryVersion
+export interface AppHistoryVersion extends AppVersionRow {
+    readonly bookmark?: Omit<AppBookmark, "version">;
+}
+
+### ./engine#AppLinkPart
+export type AppLinkPart =
+{
+    readonly kind: "table" | "workflow" | "page" | "app";
+    readonly name: string;
+}
+ | {
+    readonly kind: "view";
+    readonly name: string;
+    readonly reads: readonly string[];
+};
+
+### ./engine#AppLive
+export interface AppLive {
+    readonly version: number;
+    readonly manifest: AppManifest;
+    readonly by: string;
+    readonly at: string;
+}
+
+### ./engine#AppOperation
+export type AppOperation<Input, Answer> = (input: Input, principal?: Principal) => Promise<Answer | AppRefusal>;
+
+### ./engine#AppPart
+export interface AppPart {
+    readonly name: string;
+    readonly href: string | null;
+    readonly note?: string;
+    readonly pointers: readonly string[];
+}
+
+### ./engine#AppPartKind
+export type AppPartKind = (typeof APP_PART_KINDS)[number];
+
+### ./engine#AppParts
+export type AppParts = Readonly<Record<AppPartKind, readonly AppPart[]>>;
+
+### ./engine#AppPlace
+export interface AppPlace {
+    readonly workspace: string;
+    readonly name: string;
+}
+
+### ./engine#AppPreview
+export interface AppPreview extends AppPreviewAt {
+    readonly app: {
+        readonly workspace: string;
+        readonly name: string;
+        readonly title: string;
+        readonly version: string;
+    };
+    readonly page: string | null;
+    readonly tables: readonly AppPreviewTable[];
+    readonly views: readonly AppPreviewView[];
+    readonly workflows: readonly AppPreviewItem[];
+    readonly roles: readonly AppPreviewItem[];
+    readonly problems: number;
+    readonly theme: AppTheme | null;
+    readonly role: string | null;
+}
+
+### ./engine#AppPreviewAt
+export interface AppPreviewAt {
+    readonly state: AppPreviewState;
+    readonly version: number | null;
+    readonly head: number | null;
+}
+
+### ./engine#AppPreviewFacts
+export interface AppPreviewFacts {
+    readonly workspace: string;
+    readonly name: string;
+    readonly source?: AppSource | undefined;
+    readonly manifest: unknown;
+    readonly good: AppManifest | undefined;
+    readonly at: AppPreviewAt;
+    readonly problems: number;
+    readonly facts: AppWorkspaceFacts;
+    readonly role?: RoleView | undefined;
+    readonly rows?: Pick<ReadonlySet<string>, "has"> | undefined;
+}
+
+### ./engine#AppPreviewItem
+export type AppPreviewItem = Omit<AppPart, "pointers">;
+
+### ./engine#AppPreviewState
+export type AppPreviewState = "head" | "version" | "draft" | "folder";
+
+### ./engine#AppPreviewTable
+export interface AppPreviewTable {
+    readonly name: string;
+    readonly rows: boolean;
+    readonly closed?: true;
+    readonly href: string | null;
+    readonly fields: readonly {
+        readonly name: string;
+        readonly type: string;
+    }[];
+}
+
+### ./engine#AppPreviewView
+export interface AppPreviewView {
+    readonly name: string;
+    readonly kind: "list" | "table";
+    readonly reads: readonly string[];
+    readonly note?: string;
+}
+
+### ./engine#AppProcedureFactory
+export type AppProcedureFactory = (sdk: AppSdk) => AnyProcedure;
+
+### ./engine#AppProposalDoc
+export type AppProposalDoc = ProposalDoc<AppChange, "app">;
+
+### ./engine#AppProposalRow
+export interface AppProposalRow {
+    readonly number: number;
+    readonly base: number;
+    readonly at: string;
+    readonly by: string;
+    readonly note: string;
+    readonly words: readonly string[];
+    readonly decisions: readonly ProposalDecision[];
+    readonly fits?: readonly boolean[];
+    readonly needs?: readonly (readonly number[])[];
+    readonly always?: readonly number[];
+    readonly decided?: ProposalEnd;
+}
+
+### ./engine#AppRecord
+export interface AppRecord {
+    readonly workspace: string;
+    readonly name: string;
+    readonly seq: number;
+    readonly rev: number;
+    readonly head: number;
+    readonly manifest: AppManifest | null;
+    readonly by: string;
+    readonly at: string;
+    readonly proposals: number;
+    readonly open: number;
+    readonly live: AppLive | null;
+    readonly card: AppCard | null;
+    readonly was: number | null;
+    readonly removed: {
+        readonly by: string;
+        readonly at: string;
+    } | null;
+    readonly bookmarks?: readonly AppBookmark[];
+}
+
+### ./engine#AppRefusal
+export interface AppRefusal {
+    readonly ok: false;
+    readonly code: AppRefusalCode;
+    readonly problems: readonly ManifestProblem[];
+    readonly head?: number;
+    readonly rev?: number;
+    readonly needs?: readonly NeedKey[];
+}
+
+### ./engine#AppRefusalCode
+export type AppRefusalCode = "NOT_FOUND" | "FORBIDDEN" | "CONFLICT" | "INVALID";
+
+### ./engine#AppRow
+export interface AppRow extends AppPlace {
+    readonly title: string;
+    readonly owner: string | null;
+    readonly source: "saved" | "folder";
+    readonly state: AppState;
+    readonly live?: number | null;
+    readonly card?: AppCard | null;
+    readonly rev?: number;
+    readonly head?: number;
+    readonly open?: number;
+    readonly by?: string;
+    readonly at?: string;
+}
+
+### ./engine#AppScope
+export interface AppScope {
+    readonly workspace: string;
+    readonly rights: readonly string[];
+    readonly calls: readonly string[];
+    readonly open: ReadonlySet<string>;
+}
+
+### ./engine#AppScopeRefusal
+export declare class AppScopeRefusal extends Error {
+    readonly name = "AppScopeRefusal";
+    readonly code = "FORBIDDEN";
+    readonly retryable = false;
+    readonly procedure: string;
+    constructor(procedure: string, reason: string);
+}
+
+### ./engine#AppSdk
+export interface AppSdk {
+    readonly procedure: () => ReturnType<ReturnType<typeof createProcedure>["path"]>;
+    readonly z: typeof z;
+    readonly zodAdapter: typeof zodAdapter;
+}
+
+### ./engine#AppState
+export type AppState = "proposed" | "draft" | "live";
+
+### ./engine#AppStore
+export interface AppStore {
+    readonly app: (workspace: string, name: string) => unknown;
+    readonly apps: (workspace: string) => readonly unknown[] | Promise<readonly unknown[]>;
+    readonly versions: (workspace: string, name: string) => readonly unknown[] | Promise<readonly unknown[]>;
+    readonly proposals: (workspace: string, name: string) => readonly unknown[] | Promise<readonly unknown[]>;
+    readonly commit: (write: AppWrite) => boolean | Promise<boolean>;
+}
+
+### ./engine#AppStoreCallError
+export declare class AppStoreCallError extends Error {
+    readonly name = "AppStoreCallError";
+    readonly code: "STORE_TIMEOUT" | "STORE_FAILED";
+    readonly operation: AppStoreOperation;
+    readonly retryable: boolean;
+    constructor(operation: AppStoreOperation, code: "STORE_TIMEOUT" | "STORE_FAILED", cause?: unknown);
+}
+
+### ./engine#AppStoreError
+export declare class AppStoreError extends Error {
+    readonly name = "AppStoreError";
+    readonly code = "BAD_STORE";
+}
+
+### ./engine#AppStoreOperation
+export type AppStoreOperation = "app" | "apps" | "versions" | "proposals" | "commit" | "workspaces" | "folders" | "facts" | "code";
+
+### ./engine#AppVersionDoc
+export type AppVersionDoc = VersionDoc<AppChange, "app">;
+
+### ./engine#AppVersionRow
+export interface AppVersionRow {
+    readonly version: number;
+    readonly at: string;
+    readonly by: string;
+    readonly words: readonly string[];
+}
+
+### ./engine#AppView
+export interface AppView {
+    readonly name: string;
+    readonly kind: "list" | "table";
+    readonly operation: string;
     readonly description?: string;
+    readonly reads: readonly string[];
 }
 
-### dist/types.d.ts#AppShape
-export interface AppShape {
+### ./engine#AppWorkspaceFacts
+export interface AppWorkspaceFacts {
+    readonly tables: Pick<ReadonlySet<string>, "has">;
+    readonly workflowOf?: ((operation: string) => {
+        readonly id: string;
+        readonly found: boolean;
+    } | undefined) | undefined;
+    readonly link?: ((part: AppLinkPart) => string | undefined) | undefined;
+}
+
+### ./engine#AppWrite
+export interface AppWrite {
+    readonly workspace: string;
     readonly name: string;
-    readonly kind: ShapeKind;
+    readonly seq: number;
+    readonly record: AppRecord;
+    readonly versions: readonly AppVersionDoc[];
+    readonly proposal?: AppProposalDoc;
+}
+
+### ./engine#AppsBookmarkAnswer
+export interface AppsBookmarkAnswer {
+    readonly ok: true;
+    readonly bookmark: AppBookmark | null;
+}
+
+### ./engine#AppsBookmarkInput
+export interface AppsBookmarkInput extends AppPlace {
     readonly version: number;
-    readonly fields?: readonly AppField[];
-    readonly stored?: boolean;
+    readonly title: string;
 }
 
-### dist/types.d.ts#AppSource
-export type AppSource = "folder" | "saved";
-
-### dist/types.d.ts#AppUpgrade
-export interface AppUpgrade {
-    readonly shape: string;
-    readonly from: number;
-    readonly to: number;
-    readonly step: string;
+### ./engine#AppsCallAnswer
+export interface AppsCallAnswer {
+    readonly ok: true;
+    readonly output?: unknown;
 }
 
-### dist/types.d.ts#FieldType
-export type FieldType = "boolean" | "number" | "text" | "time" | "bytes" | "choice" | "link";
+### ./engine#AppsCallInput
+export interface AppsCallInput extends AppPlace {
+    readonly operation: string;
+    readonly input?: unknown;
+}
 
-### dist/types.d.ts#PowerName
-export type PowerName = keyof AppPowers;
+### ./engine#AppsCopyAnswer
+export interface AppsCopyAnswer extends AppPlace {
+    readonly ok: true;
+    readonly rev: number;
+    readonly version: number;
+}
 
-### dist/types.d.ts#ShapeDescription
-export interface ShapeDescription {
+### ./engine#AppsCopyInput
+export interface AppsCopyInput extends AppPlace {
+    readonly to?: string | undefined;
+    readonly as?: string | undefined;
+    readonly title?: string | undefined;
+}
+
+### ./engine#AppsDecideAnswer
+export interface AppsDecideAnswer {
+    readonly ok: true;
+    readonly number: number;
+    readonly version: number | null;
+    readonly kept: number;
+    readonly dropped: number;
+    readonly rev: number;
+}
+
+### ./engine#AppsDecideInput
+export interface AppsDecideInput extends AppPlace {
+    readonly number: number;
+    readonly head: number;
+    readonly keep: readonly number[];
+}
+
+### ./engine#AppsDownloadAnswer
+export interface AppsDownloadAnswer extends AppFile {
+    readonly ok: true;
+}
+
+### ./engine#AppsDownloadInput
+export type AppsDownloadInput = AppsReadInput;
+
+### ./engine#AppsHistoryAnswer
+export interface AppsHistoryAnswer {
+    readonly ok: true;
+    readonly head: number;
+    readonly live: number | null;
+    readonly versions: readonly AppHistoryVersion[];
+    readonly proposals: readonly AppHistoryProposal[];
+    readonly canPropose: boolean;
+    readonly canDecide: boolean;
+}
+
+### ./engine#AppsHistoryInput
+export type AppsHistoryInput = AppPlace;
+
+### ./engine#AppsHostOptions
+export interface AppsHostOptions {
+    readonly store: AppStore;
+    readonly workspaces: WorkspaceModel | (() => WorkspaceModel | Promise<WorkspaceModel>);
+    readonly subjectOf?: ((principal: Principal | undefined) => AccessSubject) | undefined;
+    readonly folders?: ((workspace: string) => readonly AppManifest[] | Promise<readonly AppManifest[]>) | undefined;
+    readonly check?: ((manifest: AppManifest, workspace: string) => readonly ManifestProblem[]) | undefined;
+    readonly facts?: ((app: AppFactsPlace, principal: Principal | undefined) => AppWorkspaceFacts | Promise<AppWorkspaceFacts>) | undefined;
+    readonly code?: AppCodeHost | undefined;
+    readonly removedDays?: number | undefined;
+    readonly storeBudgetMs?: number | undefined;
+    readonly codeBudgetMs?: number | undefined;
+    readonly storeClock?: BudgetClock | undefined;
+    readonly clock?: (() => number) | undefined;
+}
+
+### ./engine#AppsImportInput
+export interface AppsImportInput {
+    readonly workspace: string;
+    readonly text: string;
+    readonly name?: string | undefined;
+}
+
+### ./engine#AppsListAnswer
+export interface AppsListAnswer {
+    readonly ok: true;
+    readonly workspaces: readonly {
+        readonly id: string;
+        readonly title: string;
+        readonly write: boolean;
+    }[];
+    readonly apps: readonly AppRow[];
+    readonly unread: number;
+}
+
+### ./engine#AppsListInput
+export interface AppsListInput {
+    readonly workspace?: string | undefined;
+}
+
+### ./engine#AppsPreviewAnswer
+export interface AppsPreviewAnswer extends AppPreview {
+    readonly ok: true;
+}
+
+### ./engine#AppsPreviewInput
+export interface AppsPreviewInput {
+    readonly workspace: string;
+    readonly name?: string | undefined;
+    readonly version?: number | undefined;
+    readonly manifest?: unknown;
+    readonly role?: string | undefined;
+}
+
+### ./engine#AppsProposeAnswer
+export interface AppsProposeAnswer {
+    readonly ok: true;
+    readonly number: number;
+    readonly base: number;
+    readonly words: readonly string[];
+}
+
+### ./engine#AppsProposeInput
+export interface AppsProposeInput extends AppPlace {
+    readonly base?: number | undefined;
+    readonly manifest?: unknown;
+    readonly changes?: readonly unknown[] | undefined;
+    readonly back?: number | undefined;
+    readonly note?: string | undefined;
+}
+
+### ./engine#AppsPublishAnswer
+export interface AppsPublishAnswer {
+    readonly ok: true;
+    readonly version: number;
+    readonly card: AppCard;
+    readonly needs: readonly NeedKey[];
+}
+
+### ./engine#AppsPublishInput
+export interface AppsPublishInput extends AppPlace {
+    readonly head: number;
+    readonly needs?: readonly string[] | undefined;
+    readonly icon?: string | null | undefined;
+    readonly picture?: string | null | undefined;
+}
+
+### ./engine#AppsReadAnswer
+export interface AppsReadAnswer extends AppPlace {
+    readonly ok: true;
+    readonly source: "saved" | "folder";
+    readonly state: AppState;
+    readonly manifest: AppManifest;
+    readonly version?: number;
+    readonly live?: number | null;
+    readonly card?: AppCard | null;
+    readonly rev?: number;
+    readonly head?: number;
+    readonly open?: number;
+    readonly was?: number | null;
+}
+
+### ./engine#AppsReadInput
+export interface AppsReadInput extends AppPlace {
+    readonly version?: number | undefined;
+}
+
+### ./engine#AppsRemoveAnswer
+export interface AppsRemoveAnswer {
+    readonly ok: true;
+    readonly until: string;
+}
+
+### ./engine#AppsRemovedAnswer
+export interface AppsRemovedAnswer {
+    readonly ok: true;
+    readonly apps: readonly RemovedApp[];
+}
+
+### ./engine#AppsRemovedInput
+export interface AppsRemovedInput {
+    readonly workspace: string;
+}
+
+### ./engine#AppsRestoreAnswer
+export interface AppsRestoreAnswer {
+    readonly ok: true;
+    readonly rev: number;
+}
+
+### ./engine#AppsRevInput
+export interface AppsRevInput extends AppPlace {
+    readonly rev: number;
+}
+
+### ./engine#AppsSaveAnswer
+export interface AppsSaveAnswer {
+    readonly ok: true;
     readonly name: string;
-    readonly kind: ShapeKind;
-    readonly version: number;
-    readonly stored: boolean;
-    readonly fields: number;
-    readonly canHave: readonly string[];
-    readonly has: readonly string[];
+    readonly rev: number;
+    readonly version: number | null;
 }
 
-### dist/types.d.ts#ShapeKind
-export type ShapeKind = "value" | "record" | "list" | "set" | "table" | "tree" | "graph" | "grid" | "series" | "stream" | "event" | "document" | "file";
+### ./engine#AppsSaveInput
+export interface AppsSaveInput {
+    readonly workspace: string;
+    readonly manifest: unknown;
+    readonly rev?: number | undefined;
+}
 
-### dist/visuals.d.ts#APP_VISUAL_PLACE
+### ./engine#AppsUnpublishAnswer
+export interface AppsUnpublishAnswer {
+    readonly ok: true;
+    readonly was: number;
+}
+
+### ./engine#AppsUnpublishInput
+export interface AppsUnpublishInput extends AppPlace {
+    readonly version: number;
+}
+
+### ./engine#CODE_BUDGET_MS
+export declare const CODE_BUDGET_MS = 30000;
+
+### ./engine#CardInput
+export interface CardInput {
+    readonly icon?: string | null | undefined;
+    readonly picture?: string | null | undefined;
+}
+
+### ./engine#MAX_APP_TEXT
+export declare const MAX_APP_TEXT = 2000000;
+
+### ./engine#MAX_BOOKMARK
+export declare const MAX_BOOKMARK = 80;
+
+### ./engine#MAX_OPEN_PROPOSALS
+export declare const MAX_OPEN_PROPOSALS = 100;
+
+### ./engine#ManifestProblem
+export interface ManifestProblem {
+    readonly pointer: string;
+    readonly message: string;
+    readonly code?: string;
+}
+
+### ./engine#NO_PARTS
+export declare const NO_PARTS: AppParts;
+
+### ./engine#NeedKey
+export type NeedKey = string;
+
+### ./engine#OpenChecks
+export interface OpenChecks {
+    readonly checks: readonly (readonly ManifestProblem[])[];
+    readonly problems: readonly ManifestProblem[];
+}
+
+### ./engine#REMOVED_DAYS
+export declare const REMOVED_DAYS = 60;
+
+### ./engine#RemovedApp
+export interface RemovedApp {
+    readonly name: string;
+    readonly title: string;
+    readonly rev: number;
+    readonly versions: number;
+    readonly by: string;
+    readonly at: string;
+    readonly until: string;
+    readonly daysLeft: number;
+}
+
+### ./engine#RoleView
+export interface RoleView {
+    readonly role: string;
+    readonly operations: ReadonlySet<string>;
+    readonly reads: ReadonlySet<string>;
+    readonly writes: ReadonlySet<string>;
+}
+
+### ./engine#anchored
+export declare function anchored(changes: readonly AppChange[], keep: ReadonlySet<number>): AppChange[];
+
+### ./engine#appFileOf
+export declare const appFileOf: (manifest: AppManifest) => AppFile;
+
+### ./engine#cardOf
+export declare function cardOf(manifest: AppManifest, input: CardInput, last: AppCard | null): {
+    readonly card: AppCard;
+} | {
+    readonly problems: readonly ManifestProblem[];
+};
+
+### ./engine#changeNeeds
+export declare function changeNeeds(changes: readonly AppChange[], head: AppManifest): number[][];
+
+### ./engine#copyNameOf
+export declare function copyNameOf(name: string, taken: Pick<ReadonlySet<string>, "has">): string;
+
+### ./engine#createAppEngine
+export declare function createAppEngine(options: AppsHostOptions): AppEngine;
+
+### ./engine#createAppsModule
+export declare function createAppsModule(options: AppsHostOptions): ProcedureModule;
+
+### ./engine#engineProcedures
+export declare function engineProcedures(engine: AppEngine): AnyProcedure[];
+
+### ./engine#historyOf
+export declare function historyOf(versions: readonly AppVersionDoc[], proposals: readonly AppProposalDoc[]): AppHistoryDocs;
+
+### ./engine#historyRows
+export declare function historyRows(docs: AppHistoryDocs, head: AppManifest): {
+    readonly versions: AppVersionRow[];
+    readonly proposals: AppProposalRow[];
+};
+
+### ./engine#iconProblem
+export declare function iconProblem(icon: string): string | undefined;
+
+### ./engine#isTable
+export declare const isTable: (shape: AppShape) => boolean;
+
+### ./engine#keptOf
+export declare const keptOf: (changes: readonly AppChange[], keep: ReadonlySet<number>) => AppChange[];
+
+### ./engine#manifestAt
+export declare function manifestAt(docs: Pick<AppHistoryDocs, "versions">, version: number): {
+    readonly manifest: AppManifest;
+} | {
+    readonly problem: string;
+};
+
+### ./engine#manifestOfRole
+export declare function manifestOfRole(manifest: AppManifest, view: RoleView): AppManifest;
+
+### ./engine#narrowedClient
+export declare function narrowedClient(client: ProcedureContext["client"], scope: AppScope, refused?: (refusal: AppScopeRefusal) => void, signal?: ProcedureContext["signal"]): ProcedureContext["client"];
+
+### ./engine#needKeys
+export declare function needKeys(needs: AppNeeds): NeedKey[];
+
+### ./engine#neededByAll
+export declare function neededByAll(changes: readonly AppChange[], head: AppManifest): number[];
+
+### ./engine#newNeeds
+export declare const newNeeds: (draft: AppManifest, live: AppManifest | null) => NeedKey[];
+
+### ./engine#openChecks
+export declare function openChecks(changes: readonly AppChange[], head: AppManifest, check: (manifest: AppManifest) => readonly ManifestProblem[], fits?: readonly boolean[]): OpenChecks;
+
+### ./engine#openFacts
+export declare function openFacts(changes: readonly AppChange[], head: AppManifest): Required<Pick<AppProposalRow, "fits" | "needs" | "always">>;
+
+### ./engine#partsOfApp
+export declare function partsOfApp(manifest: AppManifest, facts: AppWorkspaceFacts, place?: AppSource): AppParts;
+
+### ./engine#pictureProblem
+export declare function pictureProblem(picture: string): string | undefined;
+
+### ./engine#placeProblems
+export declare function placeProblems(manifest: AppManifest, facts: AppWorkspaceFacts): readonly ManifestProblem[];
+
+### ./engine#previewOfApp
+export declare function previewOfApp({ workspace, name, source, manifest, good, at, problems, facts, role, rows }: AppPreviewFacts): AppPreview;
+
+### ./engine#procedureOfFactory
+export declare function procedureOfFactory(factory: AppProcedureFactory): AnyProcedure;
+
+### ./engine#proposalDoc
+export declare const proposalDoc: (app: string, number: number, base: number, changes: readonly AppChange[], by: string, at: string, note: string) => AppProposalDoc;
+
+### ./engine#readAppText
+export declare function readAppText(text: string): Result<unknown, ManifestProblem>;
+
+### ./engine#roleViewOf
+export declare function roleViewOf(manifest: AppManifest, role: string): RoleView | undefined;
+
+### ./engine#runAppProcedure
+export declare function runAppProcedure(procedure: AnyProcedure, input: unknown, scope: AppScope, { client, principal, signal, capability }: AppCallContext & Partial<Pick<ProcedureContext, "principal">>): Promise<unknown>;
+
+### ./engine#unnamedNeeds
+export declare function unnamedNeeds(added: readonly NeedKey[], named: readonly string[]): {
+    readonly key: NeedKey;
+    readonly message: string;
+}[];
+
+### ./engine#versionDoc
+export declare const versionDoc: (app: string, version: number, changes: readonly AppChange[], by: string, at: string) => AppVersionDoc;
+
+### ./engine#viewShapesOf
+export declare function viewShapesOf(manifest: AppManifest): readonly AppView[];
+
+### ./engine#withoutDropped
+export declare function withoutDropped(manifest: AppManifest, changes: readonly AppChange[], keep: ReadonlySet<number>): AppManifest;
+
+### ./folder#FolderAppCodeOptions
+export interface FolderAppCodeOptions {
+    readonly open: ReadonlySet<string>;
+    readonly folderOf: (place: AppCodePlace) => string | Promise<string>;
+}
+
+### ./folder#folderAppCode
+export declare function folderAppCode({ open, folderOf }: FolderAppCodeOptions): AppCodeHost;
+
+### ./folder#runtimeImportsOf
+export declare function runtimeImportsOf(source: string): string[];
+
+### ./visuals#APP_VISUAL_PLACE
 export declare const APP_VISUAL_PLACE = "app";
 
-### dist/visuals.d.ts#VISUAL_ROWS_MAX
+### ./visuals#VISUAL_ROWS_MAX
 export declare const VISUAL_ROWS_MAX = 500;
 
-### dist/visuals.d.ts#appVisuals
+### ./visuals#appVisuals
 export declare const appVisuals: (href: string) => readonly ComponentRecord[];

@@ -1,5 +1,49 @@
 # @procedures/bundle-mcp
 
+## 0.77.1
+
+### Patch Changes
+
+- 5f589d1: `@procedures/sqlite` has the worker of checkpoints of `@mark1russell7/sqlite` as procedures.
+  
+  - `sqlite.startCheckpointWorker` starts a thread that copies the WAL files of databases into their files, and gives its handle. `handle.close` and the end of the handle scope stop the thread.
+  - `sqlite.checkpointWorker.pause`, `.resume`, `.round` and `.startLog` take the handle. A round gives the outcome of each file.
+  - Each pause, each round and each log start gives a span below the span of the call, a duration metric and a log record. Each file of a round has a span below the span of the round, with the times of the thread.
+  - A file that is behind, a slow checkpoint, a fault and a thread that ends with no stop give log records. The signals have the name of a file, with no folder.
+  - The start and each resume give a span, a duration metric and an ERROR record for a failure.
+  - The MCP server of `@procedures/bundle-mcp` does not show the five procedures as tools, because an agent has no use for a thread of checkpoints.
+- fbcc6f5: New versions of the home packages give new procedures: the due, the first and the last fire time of a schedule (`algebra.cron.dueFire`, `firstFire`, `lastFire`), the cycles of a directed graph (`collections.graph.directedCycles`, `cycleThrough`), the unique keys of a list (`collections.uniqueKeys`), and the facts, the check and the copy of the databases of a folder (`sqlite.databaseFacts`, `checkDatabases`, `copyDatabases`, `databaseNames`). The four sqlite procedures are not tools of the MCP server yet. The charts of `@procedures/pages` accept the field kind `json` and the field role `content` of splay.
+- 5c41889: Each route of the sink now has a procedure or a written reason for none, and a failed request leaves a log record.
+  
+  - The new procedure `sink.flameSpans` gives the spans of one function of the flame graph. It reads `GET /api/flame/spans` of `@mark1russell7/otel-sink` 0.6.0. It is not an MCP tool of `@procedures/bundle-mcp`.
+  - A failed request to the sink gives one log record of severity WARN, with the trace link of its span. The record has the method, the path template, the host, the port, the status and the error type. It holds no value of the input.
+  - A test compares the routes of `@mark1russell7/otel-sink` with the procedures. It fails for a route with no procedure and no reason.
+- Updated dependencies [2405872]
+- Updated dependencies [28ba78a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [5f589d1]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [fbcc6f5]
+- Updated dependencies [739d537]
+- Updated dependencies [7137c36]
+- Updated dependencies [8820a26]
+- Updated dependencies [8820a26]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+- Updated dependencies [5c41889]
+- Updated dependencies [0626009]
+  - @procedures/client@0.77.1
+  - @procedures/sqlite@0.77.1
+  - @procedures/dag@0.77.1
+  - @procedures/lib@0.77.1
+  - @procedures/sink@0.77.1
+  - @procedures/vitest@0.77.1
+  - @procedures/pnpm@0.77.1
+  - @procedures/mongo@0.77.1
+  - @procedures/workflow@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

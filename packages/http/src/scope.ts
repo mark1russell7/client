@@ -44,6 +44,9 @@ export class CallScope {
   readonly #onAbort = (): void => this.stop("aborted");
   #idle: ReturnType<typeof setTimeout> | undefined;
   #reason: StopReason | undefined;
+  /** The time of the first stop that a timer gives, on the clock of `Date.now()`. */
+  #endsAt = Infinity;
+  #idleEndsAt = Infinity;
 
   constructor(
     path: ProcedurePath,
@@ -65,7 +68,13 @@ export class CallScope {
   }
 
   #later(ms: number, stop: () => void): void {
+    this.#endsAt = Math.min(this.#endsAt, Date.now() + ms);
     if (ms <= MAX_TIMER_MS) this.#timers.push(setTimeout(stop, ms));
+  }
+
+  /** The time until the next stop of a timer, in milliseconds. It is `Infinity` for a call with no time limit. */
+  get remainingMs(): number {
+    return Math.max(0, Math.min(this.#endsAt, this.#idleEndsAt) - Date.now());
   }
 
   /** The signal that aborts the request at the stop. */
@@ -91,6 +100,7 @@ export class CallScope {
     const idle = this.limits.idleTimeoutMs;
     if (idle === undefined || this.#reason !== undefined) return;
     this.#clearIdle();
+    this.#idleEndsAt = Date.now() + idle;
     if (idle <= MAX_TIMER_MS) this.#idle = setTimeout(() => this.stop("idle"), idle);
   }
 
@@ -102,6 +112,7 @@ export class CallScope {
   #clearIdle(): void {
     if (this.#idle !== undefined) clearTimeout(this.#idle);
     this.#idle = undefined;
+    this.#idleEndsAt = Infinity;
   }
 
   /** The error of the stop. Before a stop, an `ABORTED` error. */

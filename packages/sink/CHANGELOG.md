@@ -1,5 +1,29 @@
 # @procedures/sink
 
+## 0.77.1
+
+### Patch Changes
+
+- 8820a26: A point in the answer of `sink.points` has the new optional field `resource`: the attributes of its resource, for example `host.name`.
+  
+  The sink sends this field, but the schema of the answer dropped it. With the field, a caller tells apart the points of two computers with the same service. The field is null for a point that an old sink stored. An older sink gives no such field.
+- 5c41889: Each route of the sink now has a procedure or a written reason for none, and a failed request leaves a log record.
+  
+  - The new procedure `sink.flameSpans` gives the spans of one function of the flame graph. It reads `GET /api/flame/spans` of `@mark1russell7/otel-sink` 0.6.0. It is not an MCP tool of `@procedures/bundle-mcp`.
+  - A failed request to the sink gives one log record of severity WARN, with the trace link of its span. The record has the method, the path template, the host, the port, the status and the error type. It holds no value of the input.
+  - A test compares the routes of `@mark1russell7/otel-sink` with the procedures. It fails for a route with no procedure and no reason.
+- Updated dependencies [2405872]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [68695ef]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+  - @procedures/http@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

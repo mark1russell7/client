@@ -1,7 +1,8 @@
 /**
  * The verdict of the speed gate of the store (roadmap CLI-94): `--jobs <folder> --out <file> [--run <id>] [--pr <number>] [--enforce] [--more <file>]`.
  * This script reads the claim "not slower by more than the limit of the case" of `gate-limit.json` over the job files of the folder.
- * With `--enforce`, the exit code is 1 for a block and 2 for no read. With `--more`, the file takes the line `more=<cases>` for the next look.
+ * With `--enforce`, the exit code is 1 for a block and 2 for no read. With `--more`, the file takes the lines
+ * `more=<cases>`, `from=<round>` and `rounds=<n>` of the second look, and nothing when the first look is final.
  *
  * At the last look, an annotation on the check line names each no read and each block, with the cases and the CPU models.
  * With `--enforce`, the annotation is an error. A run with no `--enforce` and no `--more` only reports, so its annotation is a warning.
@@ -12,7 +13,7 @@ import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:f
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { gateLine, gateRecord, gateRunPlace, jobModels, type PairedTime, writeGateLine, writeGateRecord } from "@mark1russell7/rigor-bench";
-import { caseClaim, joinJobs, overStated, passingLimit, READ_CASES, SLOW_RATIO, slowRounds, storeGate, storeRecordCases, WRITE_CASES, type GateLimit } from "./gate-verdict.js";
+import { caseClaim, joinJobs, overStated, passingLimit, READ_CASES, secondLook, SLOW_RATIO, slowRounds, storeGate, storeRecordCases, WRITE_CASES, type GateLimit } from "./gate-verdict.js";
 import { poolErrors, type KeptError } from "./write-cases.js";
 
 /** The CI runs that a limit needs. */
@@ -106,5 +107,6 @@ if (last) {
   // The report-only cases never decide the check, so their line is a warning
   if (result.reported.length > 0) writeGateLine(gateLine(result.reported, { title: "The report-only cases of the store gate", models }));
 }
-if (values.more !== undefined && result.more.length > 0) appendFileSync(values.more, `more=${result.more.join(",")}\n`);
+const second = secondLook(result);
+if (values.more !== undefined && second !== undefined) appendFileSync(values.more, `more=${second.cases.join(",")}\nfrom=${String(second.from)}\nrounds=${String(second.rounds)}\n`);
 if (values.enforce === true) process.exitCode = result.exitCode;

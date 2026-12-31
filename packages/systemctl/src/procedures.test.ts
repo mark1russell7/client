@@ -72,4 +72,12 @@ describe("the questions", () => {
     expect(await call(fakeShell({ stdout: "static\n" }), "isEnabled", { unit: "a.service" })).toEqual({ enabled: true, state: "static" });
     await expect(call(fakeShell({ exitCode: 1, stderr: "Failed to connect to bus" }), "isEnabled", { unit: "a.service" })).rejects.toThrow("Failed to connect to bus");
   });
+
+  it("reads no answer from a systemctl that something stopped", async () => {
+    const late = { stdout: "inactive\n", timedOut: true, timeLimitMs: 50, signal: "SIGTERM" } as const;
+    await expect(call(fakeShell(late), "isActive", { unit: "a.service" })).rejects.toMatchObject({ message: "systemctl is-active failed (the time limit of 50 ms stopped it):", end: { timedOut: true } });
+    await expect(call(fakeShell({ stdout: "disabled\n", signal: "SIGKILL" }), "isEnabled", { unit: "a.service" })).rejects.toThrow("the signal SIGKILL ended it");
+    await expect(call(fakeShell({ ...late, exitCode: 0 }), "show", { unit: "a.service" })).rejects.toThrow("systemctl show failed (the time limit of 50 ms stopped it)");
+    await expect(call(fakeShell({ ...late, exitCode: 0 }), "stop", { units: ["a.service"] })).rejects.toThrow("systemctl stop failed (the time limit of 50 ms stopped it)");
+  });
 });

@@ -12,11 +12,11 @@
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { pathToKey, type AnyProcedure, type Effects, type ProcedurePath } from "./types.js";
 import { jsonSchemaOf, type JsonSchema } from "./schema.js";
+import { MANIFEST_FORMAT } from "./meta-constants.js";
 import { isDataDriven } from "./ref.js";
 import { isRuntimeDefined } from "./runtime-programs.js";
 
-/** The format of a manifest. A change that is not compatible makes a new format. */
-export const MANIFEST_FORMAT = "procedures.manifest/1";
+export { MANIFEST_FORMAT };
 
 /** The command-line metadata of a procedure: how `mark` reads its arguments and prints its result. */
 export interface CliDescription {

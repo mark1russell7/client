@@ -1,5 +1,94 @@
 # @procedures/fs
 
+## 0.79.0
+
+### Minor Changes
+
+- 1f7cb44: `fs.copy` and `fs.move` give the same tree, or they change nothing.
+  
+  - **Breaking:** with `overwrite`, a folder replaces a folder as a whole. Files that are only in the old folder are **removed**. Before, `fs.copy` kept them, and `fs.move` failed on one disk and kept them on a second disk.
+  - **Breaking:** a copy into the root itself is refused with `FORBIDDEN`, because a copy replaces its destination.
+  - **Breaking:** a copy keeps the times of each entry. Before, the copy had the time of the call.
+  - **Breaking:** a symlink stays a symlink with the same target text. Before, a copy changed a relative target into an absolute path in the source. With `recursive: false`, it copied the file behind the symlink.
+  - **Breaking:** a symlink at the destination of a copy is replaced, and its target does not change. The destination of a copy or a move refuses a pipe, a socket and a device.
+  - **Breaking:** the error codes are the same for the two procedures: `EEXIST` for an existing destination, `EISDIR` and `ENOTDIR` for a file and a folder, and `EINVAL` for a folder in itself.
+  - Fixed: without `overwrite`, two calls at the same time do not write over each other. The system refuses the second name.
+  - Fixed: a copy or a move that fails or stops leaves no part, and the destination is as it was. Thus the same call can start again.
+  - Fixed: a move to a second disk keeps the relative symlinks and the times. It deletes the source only after the whole copy has its name.
+  - Fixed: a move of a hard link onto another link of the same file removes the old name. Before, the call gave no error and the old name stayed.
+  
+  Migration:
+  
+  1. Does your call of `fs.copy` with `overwrite: true` add files to a folder? Copy each entry of the source to its own destination.
+  2. To copy into the root, do the same.
+  3. To copy the file behind a symlink, give the path of that file.
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.5
+
+## 0.78.0
+
+### Minor Changes
+
+- 7506b23: The file procedures under a root stay in the root for more kinds of path. Each refusal has the code `FORBIDDEN` and the reason `outside-root`.
+  
+  - **Breaking:** `fs.rm` and `fs.move` refuse the root itself, and `fs.write.json` refuses it as its file.
+  - **Breaking:** `fs.rm`, `fs.move` and the destination of `fs.copy` refuse a symlink that is outside the root, also when it goes into the root.
+  - **Breaking:** `confineToRoot()` refuses a name when a program reads another path than the check. This occurs for a `..` after a symlink.
+  - `fs.glob` opens no folder outside the root. A wildcard or a brace group does not enter a symlink to a folder. The names before the first wildcard still can go through a symlink in the root.
+  - One symlink that has no real path does not stop a search. `fs.glob` leaves it out.
+  - `@procedures/fs/root` has the new functions `entryInRoot()` and `isSamePath()`.
+  
+  Migration for a host with a root:
+  
+  1. To empty the root, remove each of its entries, not the root itself.
+  2. To replace the root folder, use the host process, not a procedure.
+  3. Give each name without a `..` after a symlink.
+  4. For the files behind a symlink in the root, give the names of the symlink: `link/**`, not `*/**`.
+- 7506b23: Each file procedure can stop, and a slow call does not stop the calls of other folders.
+  
+  - **Breaking:** `fs.read`, `fs.read.json`, `fs.hash` and the source of `fs.copy` refuse a pipe, a socket and a device at once. `fs.write` and the destination of a copy of one file refuse a pipe and a socket. The error has the code `ERR_FS_NOT_A_FILE`.
+  - **Breaking:** the wait of a call for its root has a limit of 60,000 milliseconds. At the limit, the call gives `TIMEOUT`. The new option `waitMs` of `createFsModule()`, `confineToRoot()` and `confineFsProcedures()` sets another limit.
+  - Each procedure ends at the abort of the signal of its call, with the code `ABORTED`. It starts no new operation after the abort.
+  - The hold covers one tree of folders. Calls of two different roots do not wait for each other.
+  - `fs.read`, `fs.read.json` and `fs.hash` hold the root only until the file is open.
+  - Two loaded copies of the package in one process share the hold of the roots, the keys of `withLock()` and the paths of `editFile()`.
+  - `@procedures/fs/root` has the new function `holdRoot()`. `holdRoots()` accepts the options `places`, `signal`, `waitMs` and `procedure`.
+  - Each wait for a root gives the span `root_hold.wait` and a measurement of `procedure.root_hold.wait.duration`.
+  
+  Migration:
+  
+  1. Read a pipe or a device with `node:fs`, not with `fs.read`.
+  2. A host whose confined calls work for more than one minute, for example a clone, gives a larger `waitMs`.
+  3. At the limit of the wait, a call changed nothing. Thus a client can start the same call again.
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.4
+
+## 0.77.1
+
+### Patch Changes
+
+- 28ba78a: The atomic write of a file has one home, the entry `./atomic` of `@mark1russell7/files`.
+  
+  - `@procedures/fs/files` exports `writeFileAtomic()` and `writeFileAtomicSync()` from the home. The names and the options are the same.
+  - A close of the temporary file that fails does not close the same descriptor two times.
+  - The file stores of `@procedures/store` and the kept tiles of `@procedures/geo` use the function of the home. The program store now flushes its file to the disk before the rename.
+  - An archive, a download of S3, a shot of a page and a copy of a database try the last rename again while Windows holds the target.
+- Updated dependencies [2405872]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

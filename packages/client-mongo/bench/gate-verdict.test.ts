@@ -1,13 +1,13 @@
 /** The tests of the verdict of the speed gate of the store (roadmap CLI-94). The rounds are data, so the tests do not depend on the computer. */
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { gateRecordOutcome, readGateRecord, type JobRecords, type PairedTime } from "@mark1russell7/rigor-bench";
-import { BLOCK_EXIT, NO_READ_EXIT, READ_CASES, WRITE_CASES, caseClaim, caseLimits, heldSlowdown, joinJobs, outcomeAtCaseLimits, overStated, passingLimit, rerunCounts, shortOfLastLook, slowRounds, storeGate, storeRecordCases, type GateLimit } from "./gate-verdict.js";
+import { gateRecordOutcome, readGateRecord, readTwice, type JobRecords, type PairedTime } from "@mark1russell7/rigor-bench";
+import { BLOCK_EXIT, NO_READ_EXIT, READ_CASES, WRITE_CASES, caseClaim, caseLimits, heldSlowdown, joinJobs, outcomeAtCaseLimits, overStated, passingLimit, rerunCounts, secondLook, shortOfLastLook, slowRounds, STORE_LOOKS, STORE_ROUNDS, storeGate, storeRecordCases, type GateLimit, type StoreGate } from "./gate-verdict.js";
 
 const CASES = [...READ_CASES, ...WRITE_CASES];
 const LIMIT = 1.1;
@@ -91,6 +91,43 @@ describe("storeGate", () => {
 
   it("states the attempt, because a rerun is a further look", () => {
     expect(storeGate([jobOf("1", same), jobOf("2", same)], { ...INPUT, attempt: 3 }).text).toContain("Attempt 3.");
+  });
+});
+
+describe("secondLook", () => {
+  type Ratio = (name: string, round: number) => number;
+  /** The case has `slow` slow rounds in each 4 of the first look, which is no outcome for 1 to 3. Then each round has the ratio `later`. */
+  const loud = (slow: number, later: number): Ratio => (name, round) => (name !== "part-1" ? 1 : round < STORE_ROUNDS ? (round % 4 < slow ? 1.3 : 1) : later);
+
+  /** This function reads the gate as the jobs of CI do: a second look adds its rounds of its cases. It gives the rounds of each look and the last gate. */
+  function looksOf(ratio: Ratio): { rounds: number[]; gate: StoreGate } {
+    const first = [jobOf("1", ratio, STORE_ROUNDS), jobOf("2", ratio, STORE_ROUNDS)];
+    const gate = storeGate(first, INPUT);
+    const look = secondLook(gate);
+    if (look === undefined) return { rounds: [STORE_ROUNDS], gate };
+    const more = ["1", "2"].map((job) => jobOf(job, ratio, look.rounds, look.from, look.cases));
+    return { rounds: [STORE_ROUNDS, look.from + look.rounds], gate: storeGate(joinJobs([...first, ...more]), INPUT) };
+  }
+
+  it.each<[string, Ratio, number[], string]>([
+    ["a pass is final", same, [12], "pass"],
+    ["a block is final", (name) => (name === "part-1" ? 1.3 : 1), [12], "block"],
+    ["a no read, and then a pass", loud(1, 1), [12, 24], "pass"],
+    ["a no read, and then a block", loud(3, 1.3), [12, 24], "block"],
+    ["a no read, and then a no read that is final", (name, round) => (name === "part-1" && round % 2 === 0 ? 1.3 : 1), [12, 24], "no read"],
+  ])("starts only after a no read, with two times the rounds: %s", async (_name, ratio, rounds, outcome) => {
+    const looks = looksOf(ratio);
+    expect([looks.rounds, looks.gate.outcome]).toEqual([rounds, outcome]);
+    expect(looks.rounds).toEqual(STORE_LOOKS.slice(0, looks.rounds.length));
+    // The two processes of CI decide as readTwice does in one process, where the second read has all the rounds
+    const twice = await readTwice((count) => storeGate([jobOf("1", ratio, count), jobOf("2", ratio, count)], INPUT), { rounds: STORE_ROUNDS, outcomeOf: (gate) => gate.outcome, canDecide: (gate) => gate.more.length > 0 });
+    expect([twice.rounds, twice.read.outcome]).toEqual([rounds.at(-1), outcome]);
+  });
+
+  it("gives no second look when more rounds cannot decide: a case with no records, or a failed write", () => {
+    const names = CASES.filter((name) => name !== "one-1");
+    expect(secondLook(storeGate([jobOf("1", loud(1, 1), 12, 0, names), jobOf("2", loud(1, 1), 12, 0, names)], INPUT))).toBeUndefined();
+    expect(secondLook(storeGate([jobOf("1", loud(1, 1)), jobOf("2", loud(1, 1))], { ...INPUT, failures: 1 }))).toBeUndefined();
   });
 });
 
@@ -284,19 +321,38 @@ describe("caseClaim", () => {
   });
 });
 
-/** This function runs the command of a gate on the jobs, and gives its exit code and the gate record that it writes. */
+/** The argument that `runGate` replaces with the path of the file of the second look. */
+const MORE = "<more>";
+
+/** This function runs the command of a gate on the jobs, and gives its exit code, the gate record and the lines of the second look that it writes. */
 function runGate(gate: string, jobs: readonly JobRecords[], ...args: readonly string[]) {
   const folder = mkdtempSync(join(tmpdir(), "gate-record-"));
   try {
     for (const job of jobs) writeFileSync(join(folder, `${job.job}.json`), JSON.stringify(job));
     const records = join(folder, "records");
     const env = { ...process.env, GATE_RECORD_DIR: records, GITHUB_STEP_SUMMARY: "" };
-    const { status } = spawnSync(process.execPath, ["--import", "tsx", "bench/gate-report.ts", "--out", join(folder, "report.txt"), ...args, "--jobs", folder], { cwd: fileURLToPath(new URL("..", import.meta.url)), env });
-    return { status, record: readGateRecord(JSON.parse(readFileSync(join(records, `${gate}.json`), "utf8"))) };
+    const { status } = spawnSync(process.execPath, ["--import", "tsx", "bench/gate-report.ts", "--out", join(folder, "report.txt"), ...args.map((arg) => (arg === MORE ? join(folder, "more.txt") : arg)), "--jobs", folder], { cwd: fileURLToPath(new URL("..", import.meta.url)), env });
+    const file = join(records, `${gate}.json`);
+    const more = join(folder, "more.txt");
+    return { status, record: existsSync(file) ? readGateRecord(JSON.parse(readFileSync(file, "utf8"))) : undefined, more: existsSync(more) ? readFileSync(more, "utf8") : "" };
   } finally {
     rmSync(folder, { recursive: true });
   }
 }
+
+describe("the jobs of the second look", () => {
+  const rounds = secondLook({ outcome: "no read", more: ["part-1"] });
+  const text = (path: string): string => readFileSync(new URL(`../../../.github/${path}`, import.meta.url), "utf8");
+  const job = /^ {2}mongo-speed-more:\n[\s\S]*?(?=^ {2}[\w-]+:$)/m.exec(text("workflows/ci.yml"))?.[0] ?? "";
+  const action = text("actions/store-gate-job/action.yml");
+
+  // The workflow has the rounds as a number, or it takes the output of the first look. A number must be the number of the rule.
+  it.each(["from", "rounds"] as const)("take the input %s from the rule", (name) => {
+    const given = new RegExp(`^ {10}${name}: (.+)$`, "m").exec(job)?.[1];
+    const value = given ?? new RegExp(`^ {2}${name}:\\n {4}description: .+\\n {4}default: (.+)$`, "m").exec(action)?.[1];
+    expect([JSON.stringify(String(rounds?.[name])), `\${{ needs.mongo-speed-look.outputs.${name} }}`]).toContain(value);
+  });
+});
 
 describe("the gate record of the store", () => {
   const slower = (name: string): number => (name === "part-1" ? 1.3 : 1);
@@ -337,5 +393,11 @@ describe("the gate record of the store", () => {
   ])("is written by the command for %s", (_name, files, outcome, status) => {
     expect(runGate("mongo-store-speed", files, "--enforce")).toMatchObject({ status, record: { outcome, enforced: true } });
     // The test starts a program, and a loaded runner starts it slowly
+  }, 60_000);
+
+  it("gives the second look to the workflow only after a no read", () => {
+    const first = (files: readonly JobRecords[]) => runGate("mongo-store-speed", files, "--more", MORE);
+    expect(first([jobOf("1", slower), jobOf("2", same)])).toEqual({ status: 0, record: undefined, more: "more=part-1\nfrom=12\nrounds=12\n" });
+    expect(first([jobOf("1", slower), jobOf("2", slower)]).more).toBe("");
   }, 60_000);
 });

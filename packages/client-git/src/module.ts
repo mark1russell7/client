@@ -160,6 +160,7 @@ import { gitBranchDelete } from "./procedures/git/branch/delete.js";
 import { gitTreeWrite } from "./procedures/git/tree/write.js";
 import { gitTreeCommit } from "./procedures/git/tree/commit.js";
 import { gitRefUpdate } from "./procedures/git/ref/update.js";
+import { gitChangeNotes } from "./procedures/git/changeNotes.js";
 import { gitObjectsRead } from "./procedures/git/objects/read.js";
 import { gitMergeFile } from "./procedures/git/mergeFile.js";
 import { gitSharedTreeCheck } from "./procedures/git/sharedTree/check.js";
@@ -264,6 +265,10 @@ import {
   GitRefUpdateOutputSchema,
   type GitRefUpdateInput,
   type GitRefUpdateOutput,
+  GitChangeNotesInputSchema,
+  GitChangeNotesOutputSchema,
+  type GitChangeNotesInput,
+  type GitChangeNotesOutput,
   GitObjectsReadInputSchema,
   GitObjectsReadOutputSchema,
   type GitObjectsReadInput,
@@ -1244,6 +1249,20 @@ const gitRefUpdateProcedure = createProcedure()
   .handler(async (input: GitRefUpdateInput, ctx): Promise<GitRefUpdateOutput> => gitRefUpdate(input, ctx))
   .build();
 
+const gitChangeNotesProcedure = createProcedure()
+  .path(["git", "changeNotes"])
+  .input(GitChangeNotesInputSchema)
+  .output(GitChangeNotesOutputSchema)
+  .meta({
+    description: "List the change notes of Changesets that wait on a branch for a release, with the oldest one and its age",
+    args: [],
+    shorts: { ref: "r", cwd: "C" },
+    output: "json",
+    effects: READS_REPOSITORY,
+  })
+  .handler(async (input: GitChangeNotesInput, ctx): Promise<GitChangeNotesOutput> => gitChangeNotes(input, ctx))
+  .build();
+
 const gitObjectsReadProcedure = createProcedure()
   .path(["git", "objects", "read"])
   .input(GitObjectsReadInputSchema)
@@ -1351,6 +1370,7 @@ const gitPackage: PackageDefinition = definePackage("@procedures/git", [
     gitTreeCommitProcedure,
     gitRefUpdateProcedure,
     // Objects, a merge of three texts and the guard of a shared checkout
+    gitChangeNotesProcedure,
     gitObjectsReadProcedure,
     gitMergeFileProcedure,
     gitSharedTreeCheckProcedure,

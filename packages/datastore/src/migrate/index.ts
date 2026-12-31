@@ -4,6 +4,7 @@
  */
 
 export type { StepLoss, StepRows } from "./count.js";
+export * from "./draft.js";
 export * from "./locks.js";
 export * from "./plan.js";
 export * from "./run.js";
