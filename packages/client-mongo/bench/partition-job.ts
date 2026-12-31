@@ -104,9 +104,9 @@ export async function runPartitionJob({ job, case: name, step, capSeconds, out, 
         job: String(job),
         env,
         timeoutMs: capSeconds * 1000,
-        start: async (argv, options) => {
-          const exit = await start(argv, options);
-          if (exit.code !== 0 || exit.timedOut === true || exit.error !== undefined) failed.push(argv[argv.indexOf("--arm") + 1]!);
+        start: async (command, options) => {
+          const exit = await start(command, options);
+          if (exit.code !== 0 || exit.timedOut === true || exit.error !== undefined) failed.push(command.includes(HEAD_ARM) ? HEAD_ARM : BASE_ARM);
           return exit;
         },
       });
