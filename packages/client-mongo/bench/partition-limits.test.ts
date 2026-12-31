@@ -84,6 +84,13 @@ describe("the file of the limits", () => {
     expect(limitMoves(limits, at(1.3)).refused).toHaveLength(1);
     expect(limitMoves(limits, at(1.3, "a wider noise in 60 jobs")).refused).toEqual([]);
   });
+
+  it("needs a new reason for a larger slowdown that the gate finds, also with the same limit", () => {
+    const at = (finds: number, reason = limits.reason): PartitionLimitsFile => ({ ...limits, reason, cases: { ...limits.cases, "200-p2": { ...entry, finds } } });
+    expect(limitMoves(limits, at(1.3))).toEqual({ changes: ["200-p2: the smallest slowdown that the gate finds from 1.35 to 1.3"], refused: [] });
+    expect(limitMoves(limits, at(3)).refused).toEqual(["200-p2: the smallest slowdown that the gate finds goes up from 1.35 to 3 with no new reason"]);
+    expect(limitMoves(limits, at(3, "a wider noise in 60 jobs")).refused).toEqual([]);
+  });
 });
 
 describe("the programs of the gate", () => {

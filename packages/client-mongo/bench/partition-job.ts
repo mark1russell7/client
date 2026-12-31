@@ -9,7 +9,8 @@
  * jobs. The variable `TENANT_WRITES_IN_FLIGHT` gives another bound of the writes in flight.
  *
  * When a child stops with an error or takes longer than its cap, the job drops its step and starts the step again. After two
- * such children of one side, the job ends and its record names them. When no round came to its end, the job itself has a
+ * such children of one side, the job ends and its record names them. The record also keeps the aborts of the head from the
+ * dropped steps, because one abort blocks. When no round came to its end, the job itself has a
  * fault, and it leaves no record. The job starts no step after `JOB_MINUTES`, and it then reads the rounds that it has.
  *
  * The folder `base/src` has the source of the base commit. When it is absent, the job copies the source of this tree there,
@@ -21,7 +22,7 @@ import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { benchEnv, freshRun, startProcess, type BenchEnv, type FreshRun, type StartChild } from "@mark1russell7/rigor-bench/fresh";
 import { PARTITION_FORM, readLimits } from "./partition-limits.js";
-import { BASE_ARM, DEFAULT_BOUND, FAILED_CHILDREN, HEAD_ARM, nextRounds, pairOf, planOfBound, type PairLimit, type PairRound, type PairSource } from "./partition-pairs.js";
+import { BASE_ARM, DEFAULT_BOUND, FAILED_CHILDREN, HEAD_ARM, abortsOf, nextRounds, pairOf, planOfBound, type PairLimit, type PairRound, type PairSource } from "./partition-pairs.js";
 import { writesInFlightOf, type TenantCount } from "./tenant-cases.js";
 
 /** The file in the folder `base` that tells that the folder is a copy of the source of this tree. */
@@ -85,6 +86,7 @@ export async function runPartitionJob({ job, case: name, step, capSeconds, out, 
   const end = now() + JOB_MINUTES * 60_000;
   // Each child adds one line to the file of the counts, in the order of the starts
   let read = 0;
+  let droppedAborts = 0;
   let noisy = false;
   for (let count = nextRounds(rounds, plan, step); count > 0 && failures() < FAILED_CHILDREN && now() < end; count = nextRounds(rounds, plan, step, noisy)) {
     const done = rounds.length;
@@ -111,7 +113,9 @@ export async function runPartitionJob({ job, case: name, step, capSeconds, out, 
     } catch (error) {
       if (failed.length === before || (rounds.length === 0 && failures() >= FAILED_CHILDREN)) throw error;
       console.log(`The job drops ${count} rounds after round ${done}: ${error instanceof Error ? error.message : String(error)}`);
-      read = countLines().length;
+      const lines = countLines();
+      droppedAborts += abortsOf(lines.slice(read).map((line) => JSON.parse(line) as TenantCount).filter((count) => count.arm === HEAD_ARM));
+      read = lines.length;
       continue;
     }
     const orders = run.orders ?? [];
@@ -122,10 +126,10 @@ export async function runPartitionJob({ job, case: name, step, capSeconds, out, 
     read += started;
     let line = warm;
     for (const [index, { arms }] of orders.entries()) rounds.push({ round: done + index, children: arms.map((id) => ({ id, count: JSON.parse(lines[line++]!) as TenantCount })) });
-    noisy ||= rounds.length >= plan.first && pairOf({ file: out, case: name, cpu: env.cpu, at: "", source, rounds }, limits).noRead === "noise";
+    noisy ||= rounds.length >= plan.first && pairOf({ file: out, case: name, cpu: env.cpu, at: "", source, rounds, droppedAborts }, limits).noRead === "noise";
   }
   if (rounds.length === 0) throw new RangeError(`the job has no round after ${JOB_MINUTES} minutes`);
-  writeFileSync(out, `${JSON.stringify({ form: PARTITION_FORM, job: String(job), at: new Date().toISOString(), case: name, source, step, env, rounds, failed })}\n`);
+  writeFileSync(out, `${JSON.stringify({ form: PARTITION_FORM, job: String(job), at: new Date().toISOString(), case: name, source, step, env, rounds, failed, droppedAborts })}\n`);
   rmSync(counts, { force: true });
 }
 

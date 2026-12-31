@@ -95,6 +95,26 @@ describe("runPartitionJob", () => {
     expect(pairOf(job!, LIMITS)).toMatchObject({ outcome: "pass", rounds: 12, steady: 12 });
   });
 
+  it("keeps an abort of the head from a step that it drops, and blocks", async () => {
+    // The children 11 to 19 are the second step. A child of the head aborts there before another child stalls
+    let aborted = false;
+    await run((child, arm) => {
+      if (child >= 11 && arm === HEAD_ARM && !aborted) return (aborted = true), { transactionsAborted: 2 };
+      return child === 19 ? "stall" : {};
+    });
+    const [job] = loadPartitionJobs([folder]).jobs;
+    expect(job!.rounds.flatMap((round) => round.children).every((child) => child.count.transactionsAborted === 0)).toBe(true);
+    expect(job!.droppedAborts).toBe(2);
+    expect(pairOf(job!, LIMITS)).toMatchObject({ outcome: "block", aborts: 2 });
+  });
+
+  it("does not count an abort of the base, or beside a late driver, from a step that it drops", async () => {
+    await run((child, arm) => (child === 19 ? "stall" : child >= 11 && child < 19 ? { transactionsAborted: 1, driverHeld: arm !== HEAD_ARM } : {}));
+    const [job] = loadPartitionJobs([folder]).jobs;
+    expect(job!.droppedAborts).toBe(0);
+    expect(pairOf(job!, LIMITS)).toMatchObject({ outcome: "pass", aborts: 0 });
+  });
+
   it("gives no read when children of the base stall, and blocks when only children of the head do", async () => {
     await run((child, arm) => (child > 10 && arm === BASE_ARM ? "stall" : {}));
     expect(pairOf(loadPartitionJobs([folder]).jobs[0]!, LIMITS)).toMatchObject({ outcome: "no read", noRead: "child", rounds: 3 });

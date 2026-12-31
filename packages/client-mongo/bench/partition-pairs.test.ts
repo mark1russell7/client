@@ -120,7 +120,8 @@ describe("pairOf on the 12 real jobs with one store in both arms", () => {
   });
 
   it("blocks two failed children of the head only when no child of the base failed", () => {
-    expect(pairOf({ ...realJob(), failed: [HEAD_ARM] }, LIMIT).outcome).toBe("pass");
+    expect(pairOf({ ...realJob(), failed: [HEAD_ARM] }, LIMIT)).toMatchObject({ outcome: "pass", note: expect.stringContaining("The job dropped a step for each failed child: 1 of the head and 0 of the base") });
+    expect(pairOf(realJob(), LIMIT).note).not.toContain("dropped");
     expect(pairOf({ ...realJob(), failed: [HEAD_ARM, HEAD_ARM] }, LIMIT)).toMatchObject({ outcome: "block", note: expect.stringContaining("2 children of the head stopped") });
     expect(pairOf({ ...realJob(), failed: [HEAD_ARM, BASE_ARM, HEAD_ARM] }, LIMIT)).toMatchObject({ outcome: "no read", noRead: "child" });
   });

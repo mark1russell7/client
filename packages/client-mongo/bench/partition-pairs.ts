@@ -93,6 +93,8 @@ export interface PairJob {
   readonly rounds: readonly PairRound[];
   /** The id of the arm of each child that stopped with an error or took longer than its cap, in the order of the starts. */
   readonly failed?: readonly string[];
+  /** The transactions of the head that aborted in the steps that the job dropped after a failed child. */
+  readonly droppedAborts?: number;
 }
 
 /**
@@ -161,6 +163,12 @@ export function roundState(round: PairRound): RoundState {
   if (base.some((count) => !steadyDisk(count))) return "disk";
   return base.some((count) => !count.driverHeld) ? "driver" : "steady";
 }
+
+/**
+ * This function gives the transactions that aborted in the children of the head. An abort beside a late driver can come from
+ * the burst of that driver, so only a driver on its schedule counts here.
+ */
+export const abortsOf = (head: readonly Pick<PairCount, "driverHeld" | "transactionsAborted">[]): number => head.filter((count) => count.driverHeld).reduce((sum, count) => sum + count.transactionsAborted, 0);
 
 /** The largest p of the rank test with which a slower head blocks. The value is two-sided, so equal stores block in at most 0.0005 of the reads. */
 export const BLOCK_P = 0.001;
@@ -250,8 +258,12 @@ export function pairOf(job: PairJob, limits: PairLimit | null): PairRead {
   const of = (id: string): PairCount[] => steady.filter((child) => child.id === id).map((child) => child.count);
   const head = of(HEAD_ARM);
   const base = steady.filter(isBase).map((child) => child.count);
-  // An abort beside a late driver can come from the burst of that driver, so only a driver on its schedule counts here
-  const aborts = all.filter((child) => child.id === HEAD_ARM && child.count.driverHeld).reduce((sum, child) => sum + child.count.transactionsAborted, 0);
+  const aborts = abortsOf(all.filter((child) => child.id === HEAD_ARM).map((child) => child.count)) + (job.droppedAborts ?? 0);
+  const failed = job.failed ?? [];
+  const failedHead = failed.filter((id) => id === HEAD_ARM).length;
+  const failedBase = failed.length - failedHead;
+  // One failed child does not decide, so a pass tells it
+  const dropped = failed.length === 0 ? "" : `. The job dropped a step for each failed child: ${failedHead} of the head and ${failedBase} of the base`;
   const headShare = middle(head);
   const baseShare = middle(base);
   // The writes that are in flight at the end of the load complete after it, in each arm
@@ -277,14 +289,11 @@ export function pairOf(job: PairJob, limits: PairLimit | null): PairRead {
     p: rounded(p99?.p ?? null),
     outcome,
     noRead,
-    note: `${job.case} at ${bound} writes in flight on ${job.cpu}: ${words}`,
+    note: `${job.case} at ${bound} writes in flight on ${job.cpu}: ${words}${outcome === "pass" ? dropped : ""}`,
   });
   if (!(bound >= PAIR_BOUNDS.least && bound <= PAIR_BOUNDS.most)) throw new RangeError(`${job.file}: the rules hold for ${PAIR_BOUNDS.least} to ${PAIR_BOUNDS.most} writes in flight, not ${bound}`);
   // An abort needs no steady disk: no child of the records has one, also on a slow disk
   if (aborts > 0) return read("block", `${aborts} transactions of the head aborted, and the limit is 0`);
-  const failed = job.failed ?? [];
-  const failedHead = failed.filter((id) => id === HEAD_ARM).length;
-  const failedBase = failed.length - failedHead;
   // The children of the base have the store that the change does not touch. When they fail too, the runner can be the cause
   if (failedHead >= FAILED_CHILDREN && failedBase === 0) return read("block", `${failedHead} children of the head stopped with an error or took longer than their cap, and no child of the base did`);
   if (failedHead >= FAILED_CHILDREN) return read("no read", `no read: the children of this runner. ${failedHead} children of the head and ${failedBase} of the base stopped with an error or took longer than their cap`, "child");

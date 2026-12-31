@@ -1,7 +1,8 @@
 /**
  * The verdict of the gate row of the partition store, over the reads of `partition-pairs.ts`. The file `partition-limits.json`
  * freezes the largest ratio of the p99 for each case, by the rule of `partition-power.ts`. The nightly reads only a proposal,
- * and only a commit changes the file. A smaller limit is free, and a larger limit needs a new reason in the file.
+ * and only a commit changes the file. A smaller limit is free. A larger limit, or a larger slowdown that the
+ * gate finds, needs a new reason in the file.
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -75,11 +76,16 @@ export function limitFaults(file: PartitionLimitsFile): string[] {
 export function limitMoves(before: PartitionLimitsFile, after: PartitionLimitsFile): { changes: string[]; refused: string[] } {
   const changes: string[] = [];
   const refused: string[] = [];
-  for (const [name, { limit }] of Object.entries(after.cases)) {
-    const old = before.cases[name]?.limit;
-    if (old === undefined || old === limit) continue;
-    changes.push(`${name}: from ${old} to ${limit}`);
-    if (limit > old && after.reason === before.reason) refused.push(`${name}: the limit goes up from ${old} to ${limit} with no new reason`);
+  const sameReason = after.reason === before.reason;
+  for (const [name, { limit, finds }] of Object.entries(after.cases)) {
+    const old = before.cases[name];
+    if (old === undefined) continue;
+    if (limit !== old.limit) changes.push(`${name}: from ${old.limit} to ${limit}`);
+    if (limit > old.limit && sameReason) refused.push(`${name}: the limit goes up from ${old.limit} to ${limit} with no new reason`);
+    // A pass excludes only this slowdown, so a larger value makes the gate pass more
+    const words = `${name}: the smallest slowdown that the gate finds`;
+    if (finds !== old.finds) changes.push(`${words} from ${old.finds} to ${finds}`);
+    if (finds > old.finds && sameReason) refused.push(`${words} goes up from ${old.finds} to ${finds} with no new reason`);
   }
   return { changes, refused };
 }
@@ -104,8 +110,8 @@ export function loadPartitionJobs(folders: readonly string[]): PartitionRecords 
     const before = jobs.length + old.length;
     for (const name of names.filter((entry) => entry.endsWith(".json"))) {
       const file = join(folder, name);
-      const value = JSON.parse(readFileSync(file, "utf8")) as { form?: string; case: string; at: string; source: PairSource; env: { cpu: string }; rounds: PairRound[]; failed?: string[] };
-      if (value.form === PARTITION_FORM) jobs.push({ file, case: value.case, cpu: value.env.cpu.trim() || "unknown", at: value.at, source: value.source, rounds: value.rounds, failed: value.failed ?? [] });
+      const value = JSON.parse(readFileSync(file, "utf8")) as { form?: string; case: string; at: string; source: PairSource; env: { cpu: string }; rounds: PairRound[]; failed?: string[]; droppedAborts?: number };
+      if (value.form === PARTITION_FORM) jobs.push({ file, case: value.case, cpu: value.env.cpu.trim() || "unknown", at: value.at, source: value.source, rounds: value.rounds, failed: value.failed ?? [], droppedAborts: value.droppedAborts ?? 0 });
       else if (names.includes(`${name}.counts.jsonl`)) old.push(file);
     }
     if (jobs.length + old.length === before) throw new RangeError(`the folder ${folder} has no job of the gate row: a job is a JSON file of the form ${PARTITION_FORM}`);
