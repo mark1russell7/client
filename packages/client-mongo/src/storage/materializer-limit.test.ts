@@ -106,6 +106,25 @@ describe("a stopped run in groups of a target in a stored form", () => {
   });
 });
 
+describe("a command of a run that the server refuses", () => {
+  const refused = new MongoServerError({ message: "the write is not valid", code: 121 });
+
+  it("keeps the error of the driver as the cause: the write of a group", async () => {
+    const { materializer } = storageRun(0);
+    materializer["resultGroups"] = async function* () {
+      yield [{ id: "r0", key: "k0", doc: { _id: "r0" } } as never];
+    };
+    const target = { bulkWrite: async () => Promise.reject(refused) };
+    await expect(materializer["runInGroups"](VIEW, "t1", target as never, undefined, [], undefined)).rejects.toMatchObject({ cause: refused });
+  });
+
+  it("keeps the error of the driver as the cause: the removal of the old generations", async () => {
+    const { materializer } = storageRun(0);
+    const target = { deleteMany: async () => Promise.reject(refused) };
+    await expect(materializer["dropOldGenerations"](target as never, "t1", { generation: new ObjectId() }, new Date())).rejects.toMatchObject({ cause: refused });
+  });
+});
+
 describe("a run whose result ends in time, with many rows to remove", () => {
   it.each([
     ["in a transaction", "runInTransaction"],

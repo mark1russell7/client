@@ -65,7 +65,7 @@ import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { collectionChangeTopic, ms, optionalMs, realClock, writeLog, type Cancel, type Clock, type CollectionChangeEvent, type Duration, type LogFields, type Logger } from "@procedures/client";
 import { errorTypeOf } from "@procedures/client/observed";
 import { DEFAULT_STORED_FORM, DOCUMENT_STORAGE_FIELDS, MongoDocumentStorage, TOMBSTONE_FIELD, storageWriteTarget, type StorageWriteTarget, type StoredForm } from "./document-storage.js";
-import { PassSlots, SLOW_RUN_MS, type NextView } from "./pass-slots.js";
+import { NORMAL_RUN_MS, PassSlots, SLOW_RUN_MS, type NextView } from "./pass-slots.js";
 import { observePass, type ObservedPass } from "./pass-telemetry.js";
 import { scopePipeline } from "./pipeline-scope.js";
 import { poolShare } from "./pool-share.js";
@@ -297,6 +297,12 @@ export class RunStopped extends ViewRunError {
 
 /** The time at which a run of a view must stop, on the clock of the materializer. It is `undefined` for a run with no limit of its place. */
 type RunEnd = number | undefined;
+
+/** The class of the failure of a view. This package wraps an error of the driver in a `ViewRunError` or in a plain `Error`, and the cause has the class. */
+function failureOf(error: unknown): string {
+  const wraps = error instanceof ViewRunError || (error instanceof Error && error.constructor === Error);
+  return errorTypeOf(wraps ? (error.cause ?? error) : error);
+}
 
 /** True when the server stopped an operation at its `maxTimeMS` (code 50). */
 function isTimeLimit(error: unknown): boolean {
@@ -545,6 +551,8 @@ export class ViewMaterializer {
   private readonly dirty = new Map<string, Set<string>>();
   /** The time of the first change of each partition in `dirty`: the start of the delay of its pass. */
   private readonly dirtySince = new Map<string, number>();
+  /** The time of the first change that is not in a view because its run gave way, by the key of the view. */
+  private readonly owedSince = new Map<string, number>();
   private readonly timers = new Map<string, Cancel>();
   /** The time of the last change of each partition with a timer: the end of the wait of the pass. */
   private readonly lastChange = new Map<string, number>();
@@ -724,6 +732,7 @@ export class ViewMaterializer {
     this.lastChange.clear();
     this.dirty.clear();
     this.dirtySince.clear();
+    this.owedSince.clear();
   }
 
   /**
@@ -938,6 +947,7 @@ export class ViewMaterializer {
     this.unwatch(view);
     this.running.delete(key);
     this.storageClaims.delete(key);
+    this.owedSince.delete(key);
     this.passes.forget(view.partition, view.view._id);
   }
 
@@ -1201,14 +1211,13 @@ export class ViewMaterializer {
     this.retries.add(cancel);
   }
 
-  /** This method marks a collection as changed since a time, and starts the pass of the partition after the burst. */
-  private schedule(partition: string, collection: string, since: number = this.clock.now()): void {
+  /** This method marks a collection as changed, and starts the pass of the partition after the burst. */
+  private schedule(partition: string, collection: string): void {
     if (this.stopped || !this.intake) return;
     let dirty = this.dirty.get(partition);
     if (!dirty) this.dirty.set(partition, (dirty = new Set()));
     dirty.add(collection);
-    // The retry of a view that gave way brings an older change into a pass that can wait already
-    this.dirtySince.set(partition, Math.min(since, this.dirtySince.get(partition) ?? since));
+    if (!this.dirtySince.has(partition)) this.dirtySince.set(partition, this.clock.now());
     this.lastChange.set(partition, this.clock.now());
     if (!this.timers.has(partition)) this.waitForPass(partition, this.debounceMs);
   }
@@ -1307,13 +1316,13 @@ export class ViewMaterializer {
     if (!dirty || dirty.size === 0) return;
     // The pass takes the set: a change during the pass goes into a new set and a new pass
     this.dirty.delete(partition);
-    const since = this.dirtySince.get(partition) ?? this.clock.now();
+    let since = this.dirtySince.get(partition) ?? this.clock.now();
     this.dirtySince.delete(partition);
     const isDue = (view: MaterializedView): boolean => {
       const running = this.running.get(this.keyOf(partition, view._id));
       return running?.view === view && running.state === "active" && view.collections.some((collection) => dirty.has(collection));
     };
-    let gaveWay = false;
+    const gaveWay: string[] = [];
     for (const view of this.order(partition).sorted) {
       if (!isDue(view)) continue;
       const limitMs = await next();
@@ -1331,48 +1340,62 @@ export class ViewMaterializer {
         result = await this.runAndWriteStatus(view, partition, since);
       }
       if (result.failed !== undefined) observed.failed(result.failed);
-      gaveWay ||= result.gaveWay === true;
+      if (result.gaveWay) gaveWay.push(this.keyOf(partition, view._id));
+      // The run can also write an older change, from a pass in which the view gave way
+      since = Math.min(since, result.since ?? since);
       // A view whose result changed makes its target dirty: the views after it run in this pass
       if (result.changed) dirty.add(view.targetCollection);
     }
-    // The change is not in a view that gave way: the pass of its retry measures the delay from the same time
-    if (!gaveWay) observed.ended(this.clock.now() - since);
+    if (gaveWay.length === 0) observed.ended(this.clock.now() - since);
+    // The change is not in a view that gave way: the next run of the view that ends measures the delay from the same time
+    for (const key of gaveWay) if (this.owedSince.has(key)) this.owedSince.set(key, Math.min(since, this.owedSince.get(key)!));
   }
 
   /**
    * This method runs a view, and writes its status. A failed view does not make its target dirty, and it gives the class of its failure.
-   * A run that `limitMs` stopped writes no status, because the view runs again. A run that gives way comes back later, with the time `since` of its change.
+   * A run that `limitMs` stopped writes no status, because the view runs again. A run that gives way comes back later, if no other pass ran the
+   * view before. The result of a run that ends has the time `since` of its first change, with the changes of the runs that gave way before it.
    */
-  private async runAndWriteStatus(view: MaterializedView, partition: string, since: number, limitMs?: number): Promise<{ changed: boolean; failed?: string; stopped?: boolean; gaveWay?: boolean }> {
+  private async runAndWriteStatus(view: MaterializedView, partition: string, since: number, limitMs?: number): Promise<{ changed: boolean; since?: number; failed?: string; stopped?: boolean; gaveWay?: boolean }> {
+    const key = this.keyOf(partition, view._id);
+    const first = Math.min(since, this.owedSince.get(key) ?? since);
     try {
       const changed = await this.timed(view, partition, limitMs);
       await this.writeStatus(view, partition, { state: "ok", at: Date.now() });
-      return { changed };
+      this.owedSince.delete(key);
+      return { changed, since: first };
     } catch (error) {
       if (error instanceof RunStopped) return { changed: error.wrote, stopped: true };
       if (error instanceof PassSuperseded) {
         // Not an error of the view: another process builds it now. A pass comes back after `rewatch`
         this.log("info", "The pass gave way: the view runs again later", { view: view._id, partition, reason: error.message }, `${view._id}: ${error.message}: the view runs again later`);
-        this.later(() => this.schedule(partition, view.collections[0]!, since));
+        // A view whose document changed during the run has a rebalance that runs its new form
+        if (this.running.get(key)?.view === view) this.owedSince.set(key, first);
+        this.later(() => {
+          if (this.owedSince.has(key)) this.schedule(partition, view.collections[0]!);
+        });
         return { changed: false, gaveWay: true };
       }
       const message = String((error as Error)?.message ?? error);
       this.log("error", "The view failed", { view: view._id, partition, error }, `${view._id}: ${message}`);
       await this.writeStatus(view, partition, { state: "errored", lastError: message, at: Date.now() });
-      // The class of the cause: the pipeline gives the class of the driver, and a limit of the package gives `ViewRunError`
-      return { changed: false, failed: errorTypeOf(error instanceof ViewRunError ? (error.cause ?? error) : error) };
+      return { changed: false, failed: failureOf(error) };
     }
   }
 
   /**
-   * This method runs a view, and notes its time: a pass of a partition with a slow view takes one of the slow places. A run that fails has
-   * a time too. A run that its limit stopped is slow, also when the clock of the server is a little faster than the clock of the process.
+   * This method runs a view, and notes its time: a pass of a partition with a slow view takes one of the slow places. A run that fails or
+   * gives way can make the view slow, but it does not make a slow view normal: its short time tells nothing about a whole run.
+   * A run that its limit stopped is slow, also when the clock of the server is a little faster than the clock of the process.
    */
   private async timed(view: MaterializedView, partition: string, limitMs: number | undefined): Promise<boolean> {
     const began = this.clock.now();
-    let least = 0;
+    // The time of a run that did not end is above the time of a fast run
+    let least = NORMAL_RUN_MS + 1;
     try {
-      return await this.run(view, partition, limitMs === undefined ? undefined : began + limitMs);
+      const changed = await this.run(view, partition, limitMs === undefined ? undefined : began + limitMs);
+      least = 0;
+      return changed;
     } catch (error) {
       if (error instanceof RunStopped) least = SLOW_RUN_MS + 1;
       throw error;
@@ -1517,7 +1540,7 @@ export class ViewMaterializer {
     try {
       await target.deleteMany({ [this.partitionField]: partition, [VIEW_GENERATION_FIELD]: { $exists: true, $nin: keep } });
     } catch (error) {
-      throw new Error(`the removal of the old generations: ${String((error as Error)?.message ?? error)}`);
+      throw new Error(`the removal of the old generations: ${String((error as Error)?.message ?? error)}`, { cause: error });
     }
   }
 
@@ -1742,7 +1765,7 @@ export class ViewMaterializer {
         try {
           await target.bulkWrite(group.map((row) => this.replaceOf(row, partition)) as never, { ordered: false });
         } catch (error) {
-          throw new Error(`the write of a group of rows: ${String((error as Error)?.message ?? error)}`);
+          throw new Error(`the write of a group of rows: ${String((error as Error)?.message ?? error)}`, { cause: error });
         }
         if (!(await this.renewLease(view, partition, owner))) throw new PassSuperseded("the pass lost its lease");
       }

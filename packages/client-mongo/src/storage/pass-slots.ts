@@ -46,7 +46,7 @@ export class PassSlots {
   private readonly all: Semaphore;
   private readonly slow: Semaphore;
   private readonly clock: Clock;
-  /** The slow views of each partition: a run took more than `SLOW_RUN_MS`, and no run after it took `NORMAL_RUN_MS` or less. */
+  /** The slow views of each partition: a run took more than `SLOW_RUN_MS`, and no whole run after it took `NORMAL_RUN_MS` or less. */
   private readonly slowViews = new Map<string, Set<string>>();
 
   constructor(places: number, clock: Clock = realClock) {

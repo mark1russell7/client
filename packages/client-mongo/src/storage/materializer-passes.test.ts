@@ -135,6 +135,32 @@ describe("a view that becomes slow", () => {
   });
 });
 
+describe("a slow view whose next run does not end", () => {
+  it.each([
+    ["gives way to another process", () => new PassSuperseded("a pass of another process holds the view")],
+    ["fails", () => new RangeError("the view fails")],
+  ])("stays slow when a short run of it %s, so its next run takes a slow place and does not stop", async (_how, errorOf) => {
+    let runMs = 5_000;
+    let error: Error | undefined;
+    const views = await fakeViews({ views: new Map([["a", ["v"]]]), runMs: () => runMs, outcome: () => {
+      if (error) throw error;
+      return true;
+    } });
+    views.change("a");
+    await settle(views);
+    [runMs, error] = [5, errorOf()];
+    views.change("a");
+    await settle(views);
+    [runMs, error] = [5_000, undefined];
+    views.change("a");
+    await settle(views);
+    await views.end();
+    // Only the first run of all is on a normal place
+    expect(views.runs.map((run) => run.stopped)).toEqual([true, ...views.runs.slice(1).map(() => false)]);
+    expect(views.runs.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
 describe("the end of the intake", () => {
   it("starts no view of a pass that waits for a slow place, and the stop waits only for the views that run", async () => {
     // 20 views become slow: 16 of them get the slow places, and 4 wait
@@ -287,6 +313,72 @@ describe("the telemetry of a pass", () => {
     expect(views.runs).toHaveLength(1);
     const [span] = (await capture.spans()).filter((each) => each.name === PASS_SPAN);
     expect([span?.attributes["error.type"], span?.status.code]).toEqual(["RangeError", SpanStatusCode.ERROR]);
+  });
+
+  it("gives a change that gave way one delay when another change of the same source writes it, and its retry runs no pass", async () => {
+    let held = true;
+    const views = await fakeViews({ views: new Map([["a", ["v0"]]]), runMs: () => 20, outcome: () => {
+      if (held) throw new PassSuperseded("a pass of another process holds the view");
+      return true;
+    } });
+    views.change("a");
+    await settle(views);
+    held = false;
+    // The pass of the second change writes both changes: 0.2 s after the first one, 0.1 s and 0.02 s
+    views.change("a");
+    await settle(views);
+    await views.clock.advance(1_500);
+    await settle(views);
+    await views.end();
+    expect(views.runs).toHaveLength(2);
+    const point = (await capture.metricPoints()).find((each) => each.name === CHANGE_DELAY)!.value as { count: number; max: number };
+    expect(point.count).toBe(1);
+    expect(point.max).toBeCloseTo((views.runs[1]!.end - views.runs[0]!.start + DEBOUNCE_MS) / 1000, 6);
+  });
+
+  it("keeps the time of the first change when two views give way in turns", async () => {
+    let held = "v1";
+    const views = await fakeViews({ views: new Map([["a", ["v0", "v1"]]]), runMs: () => 20, outcome: (_partition, view) => {
+      if (view === held) throw new PassSuperseded("a pass of another process holds the view");
+      return true;
+    } });
+    const began = views.clock.now();
+    views.change("a");
+    await settle(views);
+    held = "v0";
+    views.change("a");
+    await settle(views);
+    expect((await capture.metricPoints()).filter((point) => point.name === CHANGE_DELAY)).toEqual([]);
+    held = "";
+    await views.clock.advance(1_500);
+    await settle(views);
+    await views.end();
+    const point = (await capture.metricPoints()).find((each) => each.name === CHANGE_DELAY)!.value as { count: number; max: number };
+    expect(point.count).toBe(1);
+    expect(point.max).toBeCloseTo((views.runs.at(-1)!.end - began) / 1000, 6);
+  });
+
+  it("keeps no time of a view that is deleted while its run gives way", async () => {
+    const views = await fakeViews({ views: new Map([["a", ["v0"]]]), runMs: () => 20, outcome: () => {
+      throw new PassSuperseded("a pass of another process holds the view");
+    } });
+    views.change("a");
+    await views.clock.advance(DEBOUNCE_MS + 10);
+    views.materializer["tearDown"]("a::v0");
+    await settle(views);
+    expect(views.materializer["owedSince"].size).toBe(0);
+    await views.end();
+  });
+
+  it("gives a failed write the class of the error of the driver", async () => {
+    const views = await fakeViews({ views: new Map([["a", ["v0"]]]), runMs: () => 20, outcome: () => {
+      throw new Error("the write of a group of rows: the range is wrong", { cause: new RangeError("the range is wrong") });
+    } });
+    views.change("a");
+    await settle(views);
+    await views.end();
+    const [span] = (await capture.spans()).filter((each) => each.name === PASS_SPAN);
+    expect(span?.attributes["error.type"]).toBe("RangeError");
   });
 
   it("counts the runs that the limit of a normal place stopped, with no partition in the attributes", async () => {
