@@ -1,5 +1,14 @@
 # @procedures/archive
 
+## 0.78.1
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+
 ## 0.78.0
 
 ### Minor Changes

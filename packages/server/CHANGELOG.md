@@ -1,5 +1,14 @@
 # @procedures/server
 
+## 0.77.4
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+
 ## 0.77.3
 
 ### Patch Changes

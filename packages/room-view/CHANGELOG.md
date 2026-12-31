@@ -1,5 +1,12 @@
 # @procedures/room-view
 
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.5
+
 ## 0.77.4
 
 ### Patch Changes

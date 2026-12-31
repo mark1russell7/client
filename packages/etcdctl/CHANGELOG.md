@@ -1,5 +1,13 @@
 # @procedures/etcdctl
 
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.5
+  - @procedures/shell@0.78.1
+
 ## 0.77.4
 
 ### Patch Changes

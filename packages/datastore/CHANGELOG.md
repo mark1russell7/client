@@ -1,5 +1,15 @@
 # @procedures/datastore
 
+## 0.79.1
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+  - @procedures/media@0.77.3
+
 ## 0.79.0
 
 ### Minor Changes
