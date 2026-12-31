@@ -96,6 +96,16 @@ describe("weather.forecast", () => {
     await expect(call({ days: 2 })).rejects.toThrow(/lat/);
   });
 
+  it("gives the fetch the time limit of the input", async () => {
+    const limits: (number | undefined)[] = [];
+    const call = caller(async (_url, init) => {
+      limits.push(init.timeoutMs);
+      return Response.json(answer);
+    });
+    await call({ lat: 0, lon: 0, timeoutMs: 4_000 });
+    expect(limits).toEqual([4_000]);
+  });
+
   it("reports an HTTP error", async () => {
     const call = caller(async () => new Response("busy", { status: 503 }));
     await expect(call({ lat: 0, lon: 0 })).rejects.toThrow(/HTTP 503/);

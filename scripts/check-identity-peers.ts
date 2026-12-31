@@ -103,9 +103,10 @@ export function identityPeerProblems(packages: readonly IdentityPackage[], ident
 
 /**
  * The packages of npm that can bring their own copy of service. `polite-crawler` has an old range (`^0.8.20`). It
- * gives no value of service in its API, so its copy shares no state with the copy of this workspace.
+ * gives no value of service in its API, so its copy shares no state with the copy of this workspace. `@mark1russell7/conventions`
+ * asks for `^0.13.9` from 0.74.16. It uses only `retry`, `backoffDelay` and `realClock`, and its API has only the plain shape `Clock`.
  */
-export const OWN_COPY: readonly string[] = ["polite-crawler"];
+export const OWN_COPY: readonly string[] = ["polite-crawler", "@mark1russell7/conventions"];
 
 /** One use of service in the lockfile: the workspace folder or the npm package that uses it, and the copy. */
 export interface ServiceUse {

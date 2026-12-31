@@ -24,7 +24,7 @@ Each query procedure declares the effects `reads: ["network"]`, `writes: []` and
 | `sink.trace` | `GET /api/trace?id=` | The spans and the logs of one trace, in the order of their times. |
 | `sink.stitchedTrace` | `GET /api/trace/stitched?id=` | One trace with each trace that continues its work, and the junctions between them. |
 | `sink.events` | `GET /api/events` | The event records whose name matches `name`, the newest first. |
-| `sink.points` | `GET /api/points` | The metric points whose name matches `name`, the newest first. |
+| `sink.points` | `GET /api/points` | The metric points whose name matches `name`, the newest first. The `resource` of a point names its computer in `host.name`. |
 | `sink.stats` | `GET /api/stats` | The rows and bytes of each signal, the file size and the retention rules. |
 | `sink.metrics` | `GET /api/metrics` | The readings of the metrics of the sink itself. |
 | `sink.slo` | `GET /api/slo` | The error budget and the burn rates of each SLO of the sink. |

@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-boundariesManifest: dist/manifest.d.ts#manifest
-boundariesModule: dist/module.d.ts#boundariesModule
-registerBoundariesProcedures: dist/module.d.ts#registerBoundariesProcedures
+boundariesManifest: .:boundariesManifest#manifest
+boundariesModule: .#boundariesModule
+registerBoundariesProcedures: .#registerBoundariesProcedures
 
 ## ./module (dist/module.d.ts): names
 
-boundariesManifest: dist/manifest.d.ts#manifest
-boundariesModule: dist/module.d.ts#boundariesModule
-default: dist/module.d.ts#boundariesModule
-registerBoundariesProcedures: dist/module.d.ts#registerBoundariesProcedures
+boundariesManifest: .:boundariesManifest#manifest
+boundariesModule: .#boundariesModule
+default: .#boundariesModule
+registerBoundariesProcedures: .#registerBoundariesProcedures
 
 ## ./register (dist/register.d.ts): names
 
-boundariesManifest: dist/manifest.d.ts#manifest
-boundariesModule: dist/module.d.ts#boundariesModule
-registerBoundariesProcedures: dist/module.d.ts#registerBoundariesProcedures
+boundariesManifest: .:boundariesManifest#manifest
+boundariesModule: .#boundariesModule
+registerBoundariesProcedures: .#registerBoundariesProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#boundariesModule
+### .#boundariesModule
 export declare const boundariesModule: ProcedureModule;
 
-### dist/module.d.ts#registerBoundariesProcedures
+### .#registerBoundariesProcedures
 export declare function registerBoundariesProcedures(registry?: ProcedureRegistry): void;
+
+### .:boundariesManifest#manifest
+export declare const manifest: ExportsManifest;

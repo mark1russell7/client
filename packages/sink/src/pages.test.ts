@@ -183,7 +183,7 @@ describe("the telemetry of the pages", () => {
     context.disable();
   });
 
-  /** The input of each route. The test checks that no signal holds the number 7919. */
+  /** The input of each route. The test checks that no name and no attribute of a signal holds the number 7919. A measured time can hold it by chance. */
   const INPUTS = {
     logsPage: { text: "tenant-7919", cursor: "7919791979197919-0-7919" },
     tracesPage: { name: "tenant-7919", cursor: "7919791979197919-7919" },
@@ -205,7 +205,7 @@ describe("the telemetry of the pages", () => {
         const points = (await capture.metricPoints()).filter((point) => point.name === "rpc.server.call.duration" && point.attributes["rpc.method"] === `sink.${name}`);
         expect(points).toHaveLength(1);
         expect("error.type" in (points[0]?.attributes ?? {})).toBe(status === 400);
-        expect(JSON.stringify([spans.map((span) => [span.name, span.attributes, span.status]), points])).not.toContain("7919");
+        expect(JSON.stringify([spans.map((span) => [span.name, span.attributes, span.status]), points.map((point) => [point.name, point.attributes])])).not.toContain("7919");
       });
     }
   }

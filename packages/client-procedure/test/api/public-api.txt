@@ -6,40 +6,31 @@
 
 ## . (dist/index.d.ts): names
 
-ProcedureNewInput: dist/types.d.ts#ProcedureNewInput
-ProcedureNewInputSchema: dist/types.d.ts#ProcedureNewInputSchema
-ProcedureNewOutput: dist/types.d.ts#ProcedureNewOutput
-ProcedureNewOutputSchema: dist/types.d.ts#ProcedureNewOutputSchema
-procedureModule: dist/module.d.ts#procedureModule
-procedureNew: dist/procedures/procedure/new.d.ts#procedureNew
-registerProcedureProcedures: dist/module.d.ts#registerProcedureProcedures
+ProcedureNewInput: .#ProcedureNewInput
+ProcedureNewInputSchema: .#ProcedureNewInputSchema
+ProcedureNewOutput: .#ProcedureNewOutput
+ProcedureNewOutputSchema: .#ProcedureNewOutputSchema
+procedureModule: .#procedureModule
+procedureNew: .#procedureNew
+registerProcedureProcedures: .#registerProcedureProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#procedureModule
-procedureModule: dist/module.d.ts#procedureModule
-registerProcedureProcedures: dist/module.d.ts#registerProcedureProcedures
+default: .#procedureModule
+procedureModule: .#procedureModule
+registerProcedureProcedures: .#registerProcedureProcedures
 
 ## ./register (dist/register.d.ts): names
 
-procedureModule: dist/module.d.ts#procedureModule
-registerProcedureProcedures: dist/module.d.ts#registerProcedureProcedures
+procedureModule: .#procedureModule
+registerProcedureProcedures: .#registerProcedureProcedures
 
 ## Declarations
 
-### dist/module.d.ts#procedureModule
-export declare const procedureModule: ProcedureModule;
-
-### dist/module.d.ts#registerProcedureProcedures
-export declare function registerProcedureProcedures(registry?: ProcedureRegistry): void;
-
-### dist/procedures/procedure/new.d.ts#procedureNew
-export declare function procedureNew(input: ProcedureNewInput, ctx: ProcedureContext): Promise<ProcedureNewOutput>;
-
-### dist/types.d.ts#ProcedureNewInput
+### .#ProcedureNewInput
 export type ProcedureNewInput = z.infer<typeof ProcedureNewInputSchema>;
 
-### dist/types.d.ts#ProcedureNewInputSchema
+### .#ProcedureNewInputSchema
 export declare const ProcedureNewInputSchema: z.ZodObject<{
     name: z.ZodString;
     namespace: z.ZodOptional<z.ZodString>;
@@ -48,7 +39,7 @@ export declare const ProcedureNewInputSchema: z.ZodObject<{
     dryRun: z.ZodDefault<z.ZodBoolean>;
 }>;
 
-### dist/types.d.ts#ProcedureNewOutput
+### .#ProcedureNewOutput
 export interface ProcedureNewOutput {
     success: boolean;
     procedurePath: string[];
@@ -58,5 +49,14 @@ export interface ProcedureNewOutput {
     errors: string[];
 }
 
-### dist/types.d.ts#ProcedureNewOutputSchema
+### .#ProcedureNewOutputSchema
 export declare const ProcedureNewOutputSchema: z.ZodType<ProcedureNewOutput>;
+
+### .#procedureModule
+export declare const procedureModule: ProcedureModule;
+
+### .#procedureNew
+export declare function procedureNew(input: ProcedureNewInput, ctx: ProcedureContext): Promise<ProcedureNewOutput>;
+
+### .#registerProcedureProcedures
+export declare function registerProcedureProcedures(registry?: ProcedureRegistry): void;

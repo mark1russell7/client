@@ -34,7 +34,7 @@ A host registers the procedures with `createRegistry(kubeModule)`, or with `impo
 | `kind.load` | `kind load docker-image` | writes `docker`, `kubernetes` and `fs` |
 | `kind.version` | `kind version` | reads `process`, idempotent |
 
-`kube.wait` and `kube.rollout` give `met: false` at the time limit. `kube.drain` gives `drained: false`. The end of a time limit is an answer, but its span has the error status of the program.
+`kube.wait` and `kube.rollout` give `met: false` at the time limit. `kube.drain` gives `drained: false`. The end of a time limit of `kubectl` is an answer, but its span has the error status of the program. A `kubectl` that a signal, an abort or the `timeoutMs` of the call stopped is an error, not an answer.
 
 `kube.apply` gives the objects to `kubectl` on the standard input. So an argument list has no object. `kube.delete`, `kube.wait` and `kube.mark` take exactly one of `name`, `selector` and `all: true`.
 

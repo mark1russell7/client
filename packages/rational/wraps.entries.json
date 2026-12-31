@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/rational": {
+      "./structure": {
+        "kind": "object-output",
+        "reason": "The entry exports the algebraic structures of the rationals as constants, and each one holds functions. It exports no function."
+      }
+    }
+  }
+}

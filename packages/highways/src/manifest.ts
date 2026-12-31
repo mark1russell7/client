@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/highways 0.20.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/highways 0.25.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/highways",
-  "version": "0.20.0",
+  "version": "0.25.1",
   "entry": ".",
   "namespace": [
     "highways"
@@ -24,7 +24,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ActivationRow"
-          }
+          },
+          "description": "The activation of each strategy."
         },
         "groups": {
           "type": "array",
@@ -52,7 +53,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "base": {
           "type": "string",
@@ -88,7 +90,8 @@ export const manifest: ExportsManifest = {
           "enum": [
             "exercised",
             "not-exercised"
-          ]
+          ],
+          "description": "The verdict: `exercised` when the inputs make the strategy act."
         },
         "group": {
           "type": "string",
@@ -104,6 +107,32 @@ export const manifest: ExportsManifest = {
         "verdict",
         "group"
       ]
+    },
+    "AgglomerativeOptions": {
+      "type": "object",
+      "properties": {
+        "linkage": {
+          "enum": [
+            "average",
+            "complete",
+            "single",
+            "ward"
+          ],
+          "description": "The distance of two groups, from the squared distances of their nodes. The value `ward` is the growth of the sum of the squared distances to the mean. The value `average` is the mean over the pairs, `single` is the nearest pair of neighbours, and `complete` is the farthest pair. The default is `ward`."
+        },
+        "alpha": {
+          "type": "number",
+          "description": "The weight of the edges in the distance (`α`), from 0 to 1. Two nodes with an edge have the distance 0 on the edges, and two nodes without one have the distance 1. With 0, the rule reads the positions only. The default is 0."
+        },
+        "neighbours": {
+          "type": "number",
+          "description": "The number of nearest centers that are the neighbours of each node (`κ`). With 0, the neighbours are the links of the Delaunay graph of the centers. Only two groups that touch in this graph merge, so each group is one region. The default is 0."
+        },
+        "ratio": {
+          "type": "number",
+          "description": "The level ratio (`r`): each level has this many times fewer groups than the level below it. The default is 4."
+        }
+      }
     },
     "Ambiguity": {
       "type": "object",
@@ -167,7 +196,8 @@ export const manifest: ExportsManifest = {
             "room",
             "router",
             "whole"
-          ]
+          ],
+          "description": "The step that the strategy implements."
         },
         "boxes": {
           "type": "array",
@@ -185,7 +215,7 @@ export const manifest: ExportsManifest = {
         },
         "ms": {
           "type": "number",
-          "description": "The time of the step, in milliseconds. For the step `router`, it is the median of two routes."
+          "description": "The time of the step, in milliseconds. For the step `router`, it is the larger time of two routes."
         },
         "values": {
           "type": "object",
@@ -200,11 +230,19 @@ export const manifest: ExportsManifest = {
           "description": "The tree of the grouping rule, for the step `group`."
         },
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "violations": {
           "type": "number",
           "description": "The violations of the hard rules, as `runSuite` counts them. A strategy with a violation does not enter the front."
+        },
+        "msRuns": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The time of each timed route, in milliseconds, in the order of the routes. A step with one timed run has no such list."
         },
         "skipped": {
           "type": "string",
@@ -240,22 +278,6 @@ export const manifest: ExportsManifest = {
         "violations"
       ]
     },
-    "AnyOption": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/BooleanOption"
-        },
-        {
-          "$ref": "#/$defs/EnumOption_string"
-        },
-        {
-          "$ref": "#/$defs/NumberOption"
-        },
-        {
-          "$ref": "#/$defs/ValueOption_unknown"
-        }
-      ]
-    },
     "AnyStepComparison": {
       "type": "object",
       "properties": {
@@ -269,7 +291,8 @@ export const manifest: ExportsManifest = {
             "room",
             "router",
             "whole"
-          ]
+          ],
+          "description": "The step that the strategies implement."
         },
         "rows": {
           "type": "array",
@@ -380,31 +403,147 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "Badge": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "string",
+          "description": "The id of its line."
+        },
+        "box": {
+          "$ref": "#/$defs/Box"
+        },
+        "shift": {
+          "type": "number",
+          "description": "The distance of the center of the badge from its line, as a share of its side. The value 0 is a badge on the middle of the line."
+        }
+      },
+      "required": [
+        "line",
+        "box",
+        "shift"
+      ]
+    },
+    "BadgeFaults": {
+      "type": "object",
+      "properties": {
+        "badges": {
+          "type": "number"
+        },
+        "onBox": {
+          "type": "number",
+          "description": "The badges that cover a part of a box."
+        },
+        "onBadge": {
+          "type": "number",
+          "description": "The badges that cover a part of another badge."
+        },
+        "onCrossing": {
+          "type": "number",
+          "description": "The badges that cover a crossing of two lines."
+        }
+      },
+      "required": [
+        "badges",
+        "onBox",
+        "onBadge",
+        "onCrossing"
+      ]
+    },
+    "BadgeLine": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "count": {
+          "type": "number",
+          "description": "The number of edges in the line."
+        }
+      },
+      "required": [
+        "id",
+        "points",
+        "count"
+      ]
+    },
+    "BadgeOptions": {
+      "type": "object",
+      "properties": {
+        "badgeSize": {
+          "type": "number",
+          "description": "The side of a badge, in units of the board. The default is 16."
+        },
+        "minCount": {
+          "type": "number",
+          "description": "The least count of a line with a badge. The default is 2."
+        }
+      }
+    },
+    "BadgePlan": {
+      "type": "object",
+      "properties": {
+        "badges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Badge"
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "badges",
+        "missing"
+      ]
+    },
     "BenchRow": {
       "type": "object",
       "properties": {
         "router": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the router."
         },
         "fixture": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the fixture."
         },
         "nodes": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of nodes of the fixture."
         },
         "edges": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of edges of the fixture."
         },
         "ms": {
           "type": "number",
           "description": "The median time of one run, in milliseconds."
         },
         "deterministic": {
-          "type": "boolean",
-          "description": "This value is false when two runs on the same input gave different results."
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "This value is false when the first two runs on the same input gave different results, and true when they gave the same result. It is null when the cell limit stopped the cell after one run. Then no second result exists, and the row makes no claim (BENCH-ONE-RUN)."
         },
         "violations": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of violations of the hard rules."
         },
         "sample": {
           "type": "array",
@@ -414,7 +553,8 @@ export const manifest: ExportsManifest = {
           "description": "The first violations, for the report."
         },
         "quality": {
-          "$ref": "#/$defs/Quality"
+          "$ref": "#/$defs/Quality",
+          "description": "The quality measures of the result."
         },
         "faults": {
           "$ref": "#/$defs/LinkFaults",
@@ -466,9 +606,10 @@ export const manifest: ExportsManifest = {
         "board": {
           "enum": [
             "room",
-            "room + bends"
+            "room + bends",
+            "room + bends + stubs"
           ],
-          "description": "The board: `room` opens the gaps for the links only, and `room + bends` also opens them for the bends of the bundles."
+          "description": "The board: `room` opens the gaps for the links only, and `room + bends` also opens them for the bends of the bundles. With `+ stubs`, `longStubs` also makes the plug stubs longer."
         },
         "area": {
           "type": "number",
@@ -578,6 +719,28 @@ export const manifest: ExportsManifest = {
         "b"
       ]
     },
+    "BoardCounts": {
+      "type": "object",
+      "properties": {
+        "first": {
+          "type": "number",
+          "description": "The count of the first routes."
+        },
+        "afterPass": {
+          "type": "number",
+          "description": "The count after the pass of crossings of the solver."
+        },
+        "final": {
+          "type": "number",
+          "description": "The count after the fix of hard rules. The last guard reads this count."
+        }
+      },
+      "required": [
+        "first",
+        "afterPass",
+        "final"
+      ]
+    },
     "BooleanOption": {
       "type": "object",
       "properties": {
@@ -591,6 +754,14 @@ export const manifest: ExportsManifest = {
         "describe": {
           "type": "string",
           "description": "One short sentence that tells what the option sets. The site and the documents show it."
+        },
+        "noDefault": {
+          "$ref": "#/$defs/NoDefault",
+          "description": "This field tells why the option has no default. The catalog of an engine has this field or a `default` on each option."
+        },
+        "when": {
+          "$ref": "#/$defs/ParamWhen",
+          "description": "The option is active only when an earlier option of the same strategy has one of these values."
         }
       },
       "required": [
@@ -602,13 +773,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "median": {
-          "type": "number"
+          "type": "number",
+          "description": "The median of the values."
         },
         "lo": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval."
         },
         "hi": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval."
         }
       },
       "required": [
@@ -621,16 +795,20 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "x": {
-          "type": "number"
+          "type": "number",
+          "description": "The x coordinate of the left side."
         },
         "y": {
-          "type": "number"
+          "type": "number",
+          "description": "The y coordinate of the top side."
         },
         "w": {
-          "type": "number"
+          "type": "number",
+          "description": "The width."
         },
         "h": {
-          "type": "number"
+          "type": "number",
+          "description": "The height."
         }
       },
       "required": [
@@ -644,10 +822,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the item."
         },
         "box": {
-          "$ref": "#/$defs/Box"
+          "$ref": "#/$defs/Box",
+          "description": "The box of the item."
         }
       },
       "required": [
@@ -666,7 +846,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the bundle."
         },
         "key": {
           "type": "string",
@@ -712,6 +893,23 @@ export const manifest: ExportsManifest = {
     "BundleOrder": {
       "enum": [
         "input",
+        "length"
+      ]
+    },
+    "BundlePurity": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number",
+          "description": "The mean share of the largest group of a shared segment, by length, from 0 to 1. The value is 1 when no shared segment has two edges with a group. Higher is better."
+        },
+        "length": {
+          "type": "number",
+          "description": "The length of the shared segments that count, in units of the board. Each segment counts one time."
+        }
+      },
+      "required": [
+        "value",
         "length"
       ]
     },
@@ -783,13 +981,16 @@ export const manifest: ExportsManifest = {
             "room",
             "router",
             "whole"
-          ]
+          ],
+          "description": "The step that the strategy implements."
         },
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "fixture": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the fixture family."
         },
         "nodes": {
           "type": "number",
@@ -808,17 +1009,57 @@ export const manifest: ExportsManifest = {
         "cap"
       ]
     },
+    "CellCount": {
+      "type": "object",
+      "properties": {
+        "dimension": {
+          "enum": [
+            "count",
+            "edgeDensity",
+            "edgeShape",
+            "groups",
+            "itemShape",
+            "mode",
+            "obstacles",
+            "ports",
+            "sizes"
+          ]
+        },
+        "value": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "number",
+          "description": "The number of inputs of the sets with this value."
+        },
+        "sets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The ids of the sets with an input of this value, in the order of the sets."
+        }
+      },
+      "required": [
+        "dimension",
+        "value",
+        "inputs",
+        "sets"
+      ]
+    },
     "CellGroups": {
       "type": "object",
       "properties": {
         "cell": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the cell."
         },
         "groups": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/OutputGroup"
-          }
+          },
+          "description": "The groups of the strategies with equal output in the cell."
         }
       },
       "required": [
@@ -917,14 +1158,33 @@ export const manifest: ExportsManifest = {
         "inputs"
       ]
     },
+    "Closure": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number",
+          "description": "The current value. A value below 0 tells that the ends do not touch."
+        },
+        "need": {
+          "type": "number",
+          "description": "The least value that the link asks for. A value of 0 or less asks for nothing."
+        }
+      },
+      "required": [
+        "value",
+        "need"
+      ]
+    },
     "CompareRow": {
       "type": "object",
       "properties": {
         "step": {
-          "$ref": "#/$defs/CompareStep"
+          "$ref": "#/$defs/CompareStep",
+          "description": "The step that the strategy implements."
         },
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "violations": {
           "type": "number",
@@ -932,7 +1192,14 @@ export const manifest: ExportsManifest = {
         },
         "ms": {
           "type": "number",
-          "description": "The time of the step, in milliseconds. For the step `router`, it is the median of two routes."
+          "description": "The time of the step, in milliseconds. For the step `router`, it is the larger time of two routes."
+        },
+        "msRuns": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The time of each timed route, in milliseconds, in the order of the routes. A step with one timed run has no such list."
         },
         "values": {
           "type": "object",
@@ -984,7 +1251,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "direction": {
-          "$ref": "#/$defs/Direction"
+          "$ref": "#/$defs/Direction",
+          "description": "The better direction: `lower` or `higher`."
         },
         "minEffect": {
           "anyOf": [
@@ -1017,17 +1285,39 @@ export const manifest: ExportsManifest = {
         "router"
       ]
     },
+    "ConcaveKeys": {
+      "enum": [
+        "all",
+        "collection"
+      ]
+    },
     "ConsensusLinkage": {
       "enum": [
         "average",
         "single"
       ]
     },
+    "CornerGraphCounts": {
+      "type": "object",
+      "properties": {
+        "built": {
+          "type": "number"
+        },
+        "reused": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "built",
+        "reused"
+      ]
+    },
     "CorpusClaims": {
       "type": "object",
       "properties": {
         "declared": {
-          "$ref": "#/$defs/DeclaredClaim"
+          "$ref": "#/$defs/DeclaredClaim",
+          "description": "The count of the inputs of each family."
         }
       },
       "required": [
@@ -1079,6 +1369,14 @@ export const manifest: ExportsManifest = {
         "precision": {
           "type": "number",
           "description": "The count of decimal places that the family uses for a value of a numeric dimension: a whole number of 0 or more. Only the `invalidates` compare reads it. The registry rounds the value and the default to it before the compare. The cells, the cell keys, `rngOf` and the value that `generate` gets do not change."
+        },
+        "distributions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "#/$defs/DistributionSpec"
+          },
+          "description": "The distribution of each value of an `enum` that names a distribution of sizes or aspects, as a `DistributionSpec` of `rigor-generators`. Each key is a value of the dimension. A value with no key draws nothing."
         },
         "name": {
           "type": "string"
@@ -1140,21 +1438,25 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "generator": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the generator."
         },
         "version": {
-          "type": "number"
+          "type": "number",
+          "description": "The version of the generator."
         },
         "params": {
           "type": "object",
           "properties": {},
-          "additionalProperties": {}
+          "additionalProperties": {},
+          "description": "The parameters of the generator."
         },
         "seeds": {
           "type": "array",
           "items": {
             "type": "number"
-          }
+          },
+          "description": "The seeds that the corpus uses."
         }
       },
       "required": [
@@ -1168,10 +1470,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "schema": {
-          "const": "corpus-split/1"
+          "const": "corpus-split/1",
+          "description": "The name of the format of the split file."
         },
         "corpus": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the corpus."
         },
         "corpusHash": {
           "type": "string",
@@ -1209,11 +1513,33 @@ export const manifest: ExportsManifest = {
       "properties": {
         "limit": {
           "type": "number",
-          "description": "The largest number of segments for a full count. Above it, a sample of 2 000 segments gives an estimate. The default is 20 000."
+          "description": "The largest number of segments for a full count. Above it, a sample of 2 000 segments gives an estimate, and `budget` has no effect. With no limit, `budget` selects the method."
+        },
+        "budget": {
+          "type": "number",
+          "description": "The largest number of crossings of a full count above 20 000 segments. The default is `CROSSING_BUDGET`. The count stops when it goes past this number, and a sample of 2 000 segments gives an estimate."
         },
         "seed": {
           "type": "number",
           "description": "The seed of the draw of the sample. The default is the number of segments."
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Point"
+                }
+              }
+            },
+            "required": [
+              "points"
+            ]
+          },
+          "description": "The routes that draw the segments. With them, a count of 20 000 segments or fewer reads an end that lies on another segment by the rule of `paintedCrossings`. Without them, the float sign of that end decides, and the sign can come from rounding. A count above that size always uses the sign."
         }
       }
     },
@@ -1277,6 +1603,40 @@ export const manifest: ExportsManifest = {
         "estimated",
         "mean",
         "min"
+      ]
+    },
+    "CrossingCount": {
+      "type": "object",
+      "properties": {
+        "crossings": {
+          "type": "number",
+          "description": "The number of crossings."
+        },
+        "method": {
+          "enum": [
+            "full",
+            "sample"
+          ],
+          "description": "The value `full` tells that the count reads each crossing. The value `sample` tells that `crossings` is an estimate."
+        },
+        "low": {
+          "type": "number",
+          "description": "The low end of the 95% interval of an estimate, from a bootstrap over the drawn segments. It equals `crossings` for a full count."
+        },
+        "high": {
+          "type": "number",
+          "description": "The high end of the 95% interval. It equals `crossings` for a full count."
+        },
+        "signs": {
+          "const": true,
+          "description": "The value is `true` when a count with `routes` has more pairs of routes than `RUN_PAIRS`. The float signs then decide each contact."
+        }
+      },
+      "required": [
+        "crossings",
+        "method",
+        "low",
+        "high"
       ]
     },
     "CubicSegment": {
@@ -1493,6 +1853,32 @@ export const manifest: ExportsManifest = {
         "straight"
       ]
     },
+    "CutLine": {
+      "type": "object",
+      "properties": {
+        "axis": {
+          "enum": [
+            "x",
+            "y"
+          ]
+        },
+        "c": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "hi": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "axis",
+        "c",
+        "lo",
+        "hi"
+      ]
+    },
     "CutOptions": {
       "type": "object",
       "properties": {
@@ -1526,9 +1912,50 @@ export const manifest: ExportsManifest = {
         },
         "guard": {
           "type": "boolean",
-          "description": "With `true`, each section also tests the split of the quadtree, and keeps the split that cuts fewer edges. Thus no section cuts more edges than the quadtree split of its cell. With the fan-out 2, the test uses each midline of the cell. The default is `true`."
+          "description": "With `true`, each section also tests the split of the quadtree, and keeps the split that cuts fewer edges. Thus no section cuts more edges than the quadtree split of its cell. With `boxCost`, the test adds the boxes on the lines of the two splits. With the fan-out 2, the test uses each midline of the cell. The default is `true`."
+        },
+        "boxCost": {
+          "type": "number",
+          "description": "The cost of a box that a line goes through, in edges. A line between two centers can go through the boxes of a third node, or of the two nodes. Then the boxes of the two parts overlap, and a route that goes around one group goes through the other one. With 0, a line reads the edges only. The default is 0."
+        },
+        "refine": {
+          "type": "number",
+          "description": "The number of passes that move nodes across each line (Fiduccia and Mattheyses, 1982). A pass cuts no more edges than the line. A part is then no longer the nodes of a rectangle, but `balance` stays. With 0, no node moves. The default is 0."
+        },
+        "band": {
+          "type": "number",
+          "description": "A pass of `refine` moves only the nodes with their center within this distance of the line, in units `u` of the board. The default is 1."
         }
       }
+    },
+    "CutStreetGrouping": {
+      "enum": [
+        "cut",
+        "kd"
+      ]
+    },
+    "Decision": {
+      "type": "object",
+      "properties": {
+        "split": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SplitEvent"
+          },
+          "description": "The links that split at this evaluation, in the order that the policy applied them."
+        },
+        "merged": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The links that merged at this evaluation, in the order of the links."
+        }
+      },
+      "required": [
+        "split",
+        "merged"
+      ]
     },
     "DeclaredClaim": {
       "type": "object",
@@ -1575,13 +2002,57 @@ export const manifest: ExportsManifest = {
         },
         "familyMin": {
           "type": "number",
-          "description": "The minimum count of the inputs of each family. Without it, `checkDeclared` does not count the families."
+          "description": "The minimum count of the inputs of each family. Without it, `checkDeclared` does not count the families. Without `familyBy`, the key is `DEFAULT_FAMILY_BY`."
         }
       },
       "required": [
         "minCount",
         "thin",
         "counts"
+      ]
+    },
+    "DeclaredStrategy_O_string": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the strategy in a message."
+        },
+        "defaults": {
+          "type": "object"
+        },
+        "schema": {
+          "type": [
+            "boolean",
+            "number",
+            "string",
+            "array",
+            "object"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "defaults"
+      ]
+    },
+    "DeclaredStrategy_object_string": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the strategy in a message."
+        },
+        "defaults": {
+          "type": "object"
+        },
+        "schema": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "defaults"
       ]
     },
     "DensityGrid": {
@@ -1615,19 +2086,24 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "w": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of columns."
         },
         "h": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of rows."
         },
         "cell": {
-          "type": "number"
+          "type": "number",
+          "description": "The side of one cell, in units of the board."
         },
         "x0": {
-          "type": "number"
+          "type": "number",
+          "description": "The x coordinate of the first cell."
         },
         "y0": {
-          "type": "number"
+          "type": "number",
+          "description": "The y coordinate of the first cell."
         },
         "rho": {
           "type": "array",
@@ -1635,7 +2111,8 @@ export const manifest: ExportsManifest = {
             "type": "number"
           },
           "x-procedures-codec": "typed-array",
-          "x-procedures-typed-array": "Float64Array"
+          "x-procedures-typed-array": "Float64Array",
+          "description": "The density of each cell, row by row."
         }
       },
       "required": [
@@ -1682,11 +2159,11 @@ export const manifest: ExportsManifest = {
         },
         "throughCost": {
           "type": "number",
-          "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. The value 0 turns the second way off and gives the links of version 0.1.5. The default is 8."
+          "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
         },
         "levelJoinWork": {
           "type": "number",
-          "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items can go through a wall box, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+          "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
         },
         "outSteps": {
           "type": "boolean",
@@ -1706,7 +2183,8 @@ export const manifest: ExportsManifest = {
           "description": "The `0.95` quantile of `δ(e)`: the tail of bad routes."
         },
         "mean": {
-          "type": "number"
+          "type": "number",
+          "description": "The mean of `δ(e)`."
         }
       },
       "required": [
@@ -1721,22 +2199,206 @@ export const manifest: ExportsManifest = {
         "lower"
       ]
     },
+    "DistributionSpec": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "family": {
+              "const": "beta"
+            },
+            "a": {
+              "$ref": "#/$defs/Param"
+            },
+            "b": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "required": [
+            "family",
+            "a",
+            "b"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "family": {
+              "const": "lognormal"
+            },
+            "mu": {
+              "$ref": "#/$defs/Param"
+            },
+            "sigma": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "required": [
+            "family",
+            "mu",
+            "sigma"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "family": {
+              "const": "mixture"
+            },
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "weight": {
+                    "type": "number"
+                  },
+                  "part": {
+                    "$ref": "#/$defs/DistributionSpec"
+                  }
+                },
+                "required": [
+                  "weight",
+                  "part"
+                ]
+              }
+            }
+          },
+          "required": [
+            "family",
+            "parts"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "family": {
+              "const": "pareto"
+            },
+            "scale": {
+              "$ref": "#/$defs/Param"
+            },
+            "shape": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "required": [
+            "family",
+            "scale",
+            "shape"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "family": {
+              "const": "recorded"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "required": [
+            "family",
+            "values"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "family": {
+              "const": "zipf"
+            },
+            "n": {
+              "type": "number"
+            },
+            "exponent": {
+              "$ref": "#/$defs/Param"
+            }
+          },
+          "required": [
+            "family",
+            "n",
+            "exponent"
+          ]
+        }
+      ]
+    },
+    "DropCauses": {
+      "type": "object",
+      "properties": {
+        "pair": {
+          "type": "boolean",
+          "description": "Two moved routes cross more than their first shapes do, and neither route alone removes that rise."
+        },
+        "fix": {
+          "type": "boolean",
+          "description": "The fix of hard rules raised the count of the board, or it left a moved route worse than its first shape. No check of crossings ran after it."
+        },
+        "cap": {
+          "type": "boolean",
+          "description": "The pass of crossings stopped at its cap of rounds, with routes still going back."
+        },
+        "counts": {
+          "type": "boolean",
+          "description": "The count of the board rose, and the count of the pass, which adds the routes, did not rise."
+        },
+        "shared": {
+          "type": "boolean",
+          "description": "Two moved routes fall with each other, and each route counts that fall against its own rises. So no route is worse, and the board rises."
+        },
+        "chain": {
+          "type": "boolean",
+          "description": "A moved route rises with a second route, and its way back crosses a third route that moved or stayed. So the route is not worse, and it does not go back."
+        },
+        "outside": {
+          "type": "boolean",
+          "description": "None of the six causes applied."
+        },
+        "boardRise": {
+          "type": "number",
+          "description": "The rise of the count of the board."
+        },
+        "routeRise": {
+          "type": "number",
+          "description": "The rise of the count of the pass over the same routes."
+        }
+      },
+      "required": [
+        "pair",
+        "fix",
+        "cap",
+        "counts",
+        "shared",
+        "chain",
+        "outside",
+        "boardRise",
+        "routeRise"
+      ]
+    },
     "Edge": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the edge."
         },
         "source": {
-          "$ref": "#/$defs/End"
+          "$ref": "#/$defs/End",
+          "description": "The end where the edge starts."
         },
         "target": {
-          "$ref": "#/$defs/End"
+          "$ref": "#/$defs/End",
+          "description": "The end where the edge stops."
         },
         "data": {
           "type": "object",
           "properties": {},
-          "additionalProperties": {}
+          "additionalProperties": {},
+          "description": "The free data of the edge. The grouping rules read it."
         }
       },
       "required": [
@@ -1802,6 +2464,13 @@ export const manifest: ExportsManifest = {
         "alone"
       ]
     },
+    "EdgeOrder": {
+      "enum": [
+        "long",
+        "short",
+        "stable"
+      ]
+    },
     "EdgePlugs": {
       "type": "object",
       "properties": {
@@ -1825,14 +2494,81 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "node": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the node."
         },
         "port": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the plug. Without it, the router places the end."
         }
       },
       "required": [
         "node"
+      ]
+    },
+    "EndReading": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number",
+          "description": "The current size of the end."
+        },
+        "restSize": {
+          "type": "number",
+          "description": "The rest size of the end: its size with no pressure."
+        },
+        "minSize": {
+          "type": "number",
+          "description": "The least usable size of the end. The value 0 gives no least size."
+        },
+        "pressure": {
+          "type": "number",
+          "description": "The current pressure on the end, in the units of `yieldPressure`."
+        }
+      },
+      "required": [
+        "id",
+        "size",
+        "restSize",
+        "minSize",
+        "pressure"
+      ]
+    },
+    "EntryRead": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "hashes": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The hash of each probe, by the id of the probe. A refused probe has the hash `REFUSED_PROBE`."
+        },
+        "refused": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The reason of each refused probe, by the id of the probe. The hash does not read the reason."
+        },
+        "fingerprint": {
+          "type": "string",
+          "description": "The value of `fingerprintOf` over `hashes`."
+        }
+      },
+      "required": [
+        "key",
+        "hashes",
+        "refused",
+        "fingerprint"
       ]
     },
     "EnumOption_string": {
@@ -1859,12 +2595,37 @@ export const manifest: ExportsManifest = {
         "describe": {
           "type": "string",
           "description": "One short sentence that tells what the option sets. The site and the documents show it."
+        },
+        "noDefault": {
+          "$ref": "#/$defs/NoDefault",
+          "description": "This field tells why the option has no default. The catalog of an engine has this field or a `default` on each option."
+        },
+        "when": {
+          "$ref": "#/$defs/ParamWhen",
+          "description": "The option is active only when an earlier option of the same strategy has one of these values."
         }
       },
       "required": [
         "type",
         "values",
         "describe"
+      ]
+    },
+    "Evaluation": {
+      "type": "object",
+      "properties": {
+        "memory": {
+          "$ref": "#/$defs/SplitMemory",
+          "description": "The memory for the next evaluation."
+        },
+        "decision": {
+          "$ref": "#/$defs/Decision",
+          "description": "The links that split and the links that merged."
+        }
+      },
+      "required": [
+        "memory",
+        "decision"
       ]
     },
     "ExactClass": {
@@ -1879,10 +2640,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "schema": {
-          "const": "exact-optima/1"
+          "const": "exact-optima/1",
+          "description": "The name of the format of the file."
         },
         "set": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the screen set."
         },
         "seconds": {
           "type": "number",
@@ -1893,13 +2656,15 @@ export const manifest: ExportsManifest = {
           "description": "The commit of the code and the CI run of the solves."
         },
         "run": {
-          "type": "string"
+          "type": "string",
+          "description": "The CI run of the solves."
         },
         "optima": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ExactOptimum"
-          }
+          },
+          "description": "The optimum of each input, rule and cap."
         }
       },
       "required": [
@@ -1925,16 +2690,20 @@ export const manifest: ExportsManifest = {
           "description": "The class of the input: its family in the set."
         },
         "nodes": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of nodes of the input."
         },
         "edges": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of edges of the input."
         },
         "rule": {
-          "$ref": "#/$defs/GapRule"
+          "$ref": "#/$defs/ConcaveKeys",
+          "description": "The rule of the model: which edges can share a link."
         },
         "cap": {
-          "type": "number"
+          "type": "number",
+          "description": "The stretch cap of the model."
         },
         "status": {
           "type": "string",
@@ -1963,7 +2732,8 @@ export const manifest: ExportsManifest = {
             {
               "type": "number"
             }
-          ]
+          ],
+          "description": "The dual bound, or `null` when HiGHS gives none."
         },
         "mipGap": {
           "anyOf": [
@@ -1973,7 +2743,8 @@ export const manifest: ExportsManifest = {
             {
               "type": "number"
             }
-          ]
+          ],
+          "description": "The relative MIP gap, or `null` when HiGHS gives none."
         },
         "seconds": {
           "type": "number",
@@ -2168,10 +2939,176 @@ export const manifest: ExportsManifest = {
         "edges"
       ]
     },
+    "FanTree": {
+      "type": "object",
+      "properties": {
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "parent": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "leaf": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "points",
+        "parent",
+        "leaf"
+      ]
+    },
     "FieldEnd": {
       "enum": [
         "source",
         "target"
+      ]
+    },
+    "FingerprintProbe": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id: `<family>@<version>` for the defaults, and `<family>@<version>/<dimension>=<value>` for a board of a size band."
+        },
+        "family": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "number",
+          "description": "The count of the nodes of the board."
+        },
+        "band": {
+          "type": "string",
+          "description": "The id of the size band of the board, from `portfolioBand`."
+        },
+        "graph": {
+          "$ref": "#/$defs/Graph"
+        }
+      },
+      "required": [
+        "id",
+        "family",
+        "nodes",
+        "band",
+        "graph"
+      ]
+    },
+    "Fire": {
+      "type": "object",
+      "properties": {
+        "w": {
+          "type": "number",
+          "description": "The number of columns."
+        },
+        "h": {
+          "type": "number",
+          "description": "The number of rows."
+        },
+        "cell": {
+          "type": "number",
+          "description": "The side of one cell, in units of the board."
+        },
+        "x0": {
+          "type": "number",
+          "description": "The x coordinate of the first cell."
+        },
+        "y0": {
+          "type": "number",
+          "description": "The y coordinate of the first cell."
+        },
+        "clearance": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "x-procedures-codec": "typed-array",
+          "x-procedures-typed-array": "Float64Array",
+          "description": "The distance of each cell to the nearest box, row by row."
+        },
+        "label": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "x-procedures-codec": "typed-array",
+          "x-procedures-typed-array": "Int32Array",
+          "description": "The index of the nearest box of each cell, row by row."
+        }
+      },
+      "required": [
+        "w",
+        "h",
+        "cell",
+        "x0",
+        "y0",
+        "clearance",
+        "label"
+      ]
+    },
+    "FixedGraph": {
+      "type": "object",
+      "properties": {
+        "plugs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FixedPlug"
+          },
+          "description": "The plugs that the call chose, in the order of the nodes and then of their ports. Each new port of `newPorts` has a plug too. A port that was fixed before the call has no plug here. The places are those after the option `ranges`."
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "description": "The nodes of the graph."
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Edge"
+          },
+          "description": "The edges between the nodes."
+        }
+      },
+      "required": [
+        "nodes",
+        "edges"
+      ]
+    },
+    "FixedPlug": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "type": "string"
+        },
+        "port": {
+          "type": "string"
+        },
+        "point": {
+          "$ref": "#/$defs/Point",
+          "description": "The place of the plug on the board. It is the box of the node plus the `at` of the port."
+        },
+        "side": {
+          "$ref": "#/$defs/Side"
+        }
+      },
+      "required": [
+        "node",
+        "port",
+        "point",
+        "side"
       ]
     },
     "FixtureKind": {
@@ -2187,20 +3124,24 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the fixture."
         },
         "kind": {
-          "$ref": "#/$defs/FixtureKind"
+          "$ref": "#/$defs/FixtureKind",
+          "description": "The kind of the graph that the fixture makes."
         },
         "nodes": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of nodes."
         },
         "edgesPerNode": {
           "type": "number",
           "description": "The number of edges is about `nodes × edgesPerNode`."
         },
         "seed": {
-          "type": "number"
+          "type": "number",
+          "description": "The seed of the generator."
         },
         "locality": {
           "type": "number",
@@ -2248,8 +3189,55 @@ export const manifest: ExportsManifest = {
         "outSteps": {
           "type": "boolean",
           "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+        },
+        "linkCost": {
+          "type": "number",
+          "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
         }
       }
+    },
+    "FrameItem": {
+      "type": "object",
+      "properties": {
+        "wall": {
+          "$ref": "#/$defs/Plug"
+        },
+        "edge": {
+          "$ref": "#/$defs/Edge",
+          "description": "The edge."
+        },
+        "frame": {
+          "type": "string",
+          "description": "The id of the frame node."
+        },
+        "plug": {
+          "enum": [
+            "source",
+            "target"
+          ],
+          "description": "The end of the edge that is a plug of the frame."
+        }
+      },
+      "required": [
+        "edge",
+        "frame"
+      ]
+    },
+    "FrameLabel": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/ZoomLabel"
+        },
+        "box": {
+          "$ref": "#/$defs/Box",
+          "description": "The box of the label, in pixels from the top left corner of the view."
+        }
+      },
+      "required": [
+        "label",
+        "box"
+      ]
     },
     "FrameOptions": {
       "type": "object",
@@ -2292,6 +3280,10 @@ export const manifest: ExportsManifest = {
         "outSteps": {
           "type": "boolean",
           "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+        },
+        "linkCost": {
+          "type": "number",
+          "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
         }
       }
     },
@@ -2342,10 +3334,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "a": {
-          "$ref": "#/$defs/Point"
+          "$ref": "#/$defs/Point",
+          "description": "The start of the street."
         },
         "b": {
-          "$ref": "#/$defs/Point"
+          "$ref": "#/$defs/Point",
+          "description": "The end of the street."
         }
       },
       "required": [
@@ -2360,7 +3354,8 @@ export const manifest: ExportsManifest = {
           "enum": [
             "x",
             "y"
-          ]
+          ],
+          "description": "The axis that the gap opens along."
         },
         "index": {
           "type": "number",
@@ -2395,6 +3390,14 @@ export const manifest: ExportsManifest = {
         "need": {
           "type": "number",
           "description": "The width that the gap needs: at least the current width, and at least `gutter + lanes × spacing`."
+        },
+        "moves": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "The move of each box along the axis for this gap, by the id of the box. A box that is not in the record does not move for this gap. Without the record, each box after the gap moves by the growth of the gap: `need - width`."
         }
       },
       "required": [
@@ -2415,10 +3418,12 @@ export const manifest: ExportsManifest = {
           "enum": [
             "x",
             "y"
-          ]
+          ],
+          "description": "The axis that the gap opens along."
         },
         "at": {
-          "type": "number"
+          "type": "number",
+          "description": "The coordinate of the gap on its axis."
         },
         "width": {
           "type": "number",
@@ -2467,45 +3472,66 @@ export const manifest: ExportsManifest = {
         },
         "tracks": {
           "enum": [
+            "dogleg",
             "free",
+            "greedy",
             "left-edge",
             "stack"
           ],
           "description": "The rule that gives each piece its lane. The default is `stack`."
+        },
+        "maxJogs": {
+          "type": "number",
+          "description": "The most lane changes of one piece with the rule `dogleg`. The default is 1."
+        },
+        "jogCost": {
+          "type": "number",
+          "description": "The price of one lane change with the rule `greedy`, in crossings. A change must remove more crossings than its price. The default is 1. One passed piece saves at most two crossings. So with 2 or more, no piece changes its lane."
+        },
+        "spareLanes": {
+          "type": "number",
+          "description": "The most lanes that the rule `greedy` adds to the density of a gap. The default is 0. A gap gets no more lanes than the rule `left-edge` gives it. More free lanes give fewer crossings, so this option trades lanes for crossings."
+        },
+        "minPart": {
+          "type": "number",
+          "description": "The shortest part of a piece that changes its lane, in lanes of the width `spacing`. The default is 0: a part can have any length. The rules `dogleg` and `greedy` read it. It keeps two bends of a link apart, so an arc has room between them."
+        },
+        "passes": {
+          "type": "number",
+          "description": "The most passes over all gaps (EDA-013). The default is 1: each gap gets its lanes one time, from the links as they come. Each later pass reads the lanes of the other gaps. So it also sees the crossings of two links that turn at the same junction of two gaps. A gap gets new lanes only when they give fewer crossings. Thus no pass adds a crossing. Only the order `crossings` with a rule that gives each piece one lane (`stack`, `left-edge` or `free`) has later passes."
         }
       }
-    },
-    "GapRule": {
-      "enum": [
-        "all",
-        "collection"
-      ]
     },
     "GapSummary": {
       "type": "object",
       "properties": {
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "rule": {
-          "$ref": "#/$defs/GapView"
+          "$ref": "#/$defs/GapView",
+          "description": "The view of the gap closed: one rule, or `chosen`."
         },
         "runs": {
           "type": "number",
           "description": "The number of runs, and the number of runs with a value. A run has no value above the largest cap, or without a proven optimum."
         },
         "values": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of runs with a value."
         },
         "median": {
           "type": "number",
           "description": "The median over the inputs with a value, and its paired bootstrap interval."
         },
         "lo": {
-          "type": "number"
+          "type": "number",
+          "description": "The low end of the interval of the median."
         },
         "hi": {
-          "type": "number"
+          "type": "number",
+          "description": "The high end of the interval of the median."
         },
         "byClass": {
           "type": "object",
@@ -2553,6 +3579,23 @@ export const manifest: ExportsManifest = {
         "collection"
       ]
     },
+    "GlideLength": {
+      "type": "object",
+      "properties": {
+        "length": {
+          "type": "number",
+          "description": "The smallest length of an S curve."
+        },
+        "slope": {
+          "type": "number",
+          "description": "The length for each unit of the shift."
+        }
+      },
+      "required": [
+        "length",
+        "slope"
+      ]
+    },
     "GlobalKey": {
       "enum": [
         "angle",
@@ -2566,13 +3609,15 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Node"
-          }
+          },
+          "description": "The nodes of the graph."
         },
         "edges": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Edge"
-          }
+          },
+          "description": "The edges between the nodes."
         }
       },
       "required": [
@@ -2602,6 +3647,55 @@ export const manifest: ExportsManifest = {
       },
       "required": [
         "graph"
+      ]
+    },
+    "GroupGame": {
+      "type": "object",
+      "properties": {
+        "near": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "The neighbours on the board. A node can go only to a group with one of its neighbours."
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "before": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "near",
+        "edges",
+        "before"
       ]
     },
     "GroupSpine": {
@@ -2676,7 +3770,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the highway."
         },
         "key": {
           "type": "string",
@@ -2860,7 +3955,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "graph": {
-          "$ref": "#/$defs/Graph"
+          "$ref": "#/$defs/Graph",
+          "description": "The boxes and the edges."
         },
         "routes": {
           "$ref": "#/$defs/Result",
@@ -2874,13 +3970,16 @@ export const manifest: ExportsManifest = {
             },
             "plan": {
               "$ref": "#/$defs/HighwayPlan"
+            },
+            "splits": {
+              "$ref": "#/$defs/SplitState"
             }
           },
           "required": [
             "graph",
             "plan"
           ],
-          "description": "This value is the graph before an edit and the plan of the same strategy on it. A strategy that keeps its highways stable over edits reads it. The gates `hysteresis` (HWY-046) and `ids` (HWY-054) read it. The other strategies ignore it."
+          "description": "This value is the graph before an edit and the plan of the same strategy on it. A strategy that keeps its highways stable over edits reads it. The gates `hysteresis` (HWY-046), `ids` (HWY-054) and `split-hysteresis` (HWY-061) read it. The other strategies ignore it. The gate `split-hysteresis` reads its memory from `splits`. `previousOf` gives this value from the plan of the run before."
         }
       },
       "required": [
@@ -2973,7 +4072,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "edge": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the edge."
         },
         "on": {
           "type": "number",
@@ -3012,7 +4112,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Highway"
-          }
+          },
+          "description": "The highways of the plan."
         },
         "laneRule": {
           "anyOf": [
@@ -3049,6 +4150,10 @@ export const manifest: ExportsManifest = {
             }
           ],
           "description": "The lane rule of the shared runs. Most strategies give no rule."
+        },
+        "splits": {
+          "$ref": "#/$defs/SplitState",
+          "description": "The memory of the gate `split-hysteresis` after this plan. Only that gate gives it. The next run gets it in `previous.splits`."
         }
       },
       "required": [
@@ -3111,6 +4216,159 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "HubSpringOptions": {
+      "type": "object",
+      "properties": {
+        "pull": {
+          "type": "number",
+          "description": "The weight of the spring to the far ends of the edges that leave the section. The spring to its boxes has the weight 1. The default is 0.25."
+        },
+        "spacing": {
+          "type": "number",
+          "description": "The distance at which two hubs with one ideal place come to rest, in mean box sizes. The value 0 turns the repulsion off. The default is 4."
+        },
+        "rounds": {
+          "type": "number",
+          "description": "The largest number of steps at each depth. The value 0 keeps each hub at the balance of its two springs. The default is 30."
+        },
+        "moves": {
+          "type": "number",
+          "description": "The work limit: the largest number of moves of a hub at each depth. The default is 200,000."
+        },
+        "cap": {
+          "type": "number",
+          "description": "A section with more nodes splits. The default is 8."
+        },
+        "maxDepth": {
+          "type": "number",
+          "description": "The tree stops at this depth. The default is 16."
+        },
+        "collapse": {
+          "type": "number",
+          "description": "A cell shrinks to one quarter at most this many times without a split. Then it stops. The default is 32."
+        }
+      }
+    },
+    "ImageLoss": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "number",
+          "description": "The weighted sum of the three parts."
+        },
+        "density": {
+          "type": "number",
+          "description": "The sum over the cells of the squared ink over the cap (RULE-027)."
+        },
+        "boxInk": {
+          "type": "number",
+          "description": "The sum of the ink on the cells in the boxes (RULE-027)."
+        },
+        "clutter": {
+          "type": "number",
+          "description": "The sum over the cells of the ink with no common direction: `Σ w − ‖Σ w (cos nθ, sin nθ)‖`, with `n` the option `symmetry` (RULE-029)."
+        },
+        "peak": {
+          "type": "number",
+          "description": "The largest ink of a cell at the first level."
+        },
+        "gradient": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "x-procedures-codec": "typed-array",
+            "x-procedures-typed-array": "Float64Array"
+          },
+          "description": "The gradient of `total`: for each polyline, the x part and the y part of each point, one after the other."
+        }
+      },
+      "required": [
+        "total",
+        "density",
+        "boxInk",
+        "clutter",
+        "peak",
+        "gradient"
+      ]
+    },
+    "ImageReport": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "$ref": "#/$defs/Result",
+          "description": "The routes after the descent. They are the input routes when the descent gives no lower loss."
+        },
+        "before": {
+          "$ref": "#/$defs/ImageLoss",
+          "description": "The loss of the input routes."
+        },
+        "after": {
+          "$ref": "#/$defs/ImageLoss",
+          "description": "The loss of the routes of `result`, on the same image."
+        },
+        "free": {
+          "type": "number",
+          "description": "The number of points that the descent can move."
+        },
+        "moved": {
+          "type": "number",
+          "description": "The number of routes of `result` with other points than the input."
+        },
+        "repaired": {
+          "type": "number",
+          "description": "The number of moved routes that broke a hard rule, and that the repair step then made good (RULE-046)."
+        },
+        "back": {
+          "type": "number",
+          "description": "The number of moved routes that went back to their input points, for a crossing or a break of a hard rule."
+        }
+      },
+      "required": [
+        "result",
+        "before",
+        "after",
+        "free",
+        "moved",
+        "repaired",
+        "back"
+      ]
+    },
+    "IncumbentGroups": {
+      "type": "object",
+      "properties": {
+        "graph": {
+          "$ref": "#/$defs/Graph"
+        },
+        "tree": {
+          "$ref": "#/$defs/Section",
+          "description": "The tree of sections of `graph`. The tree of each grouping rule is correct here."
+        }
+      },
+      "required": [
+        "graph",
+        "tree"
+      ]
+    },
+    "IncumbentWeights": {
+      "type": "object",
+      "properties": {
+        "crowd": {
+          "type": "number",
+          "description": "The cost of each other node in the group of a node. The default is 0.1."
+        },
+        "bonus": {
+          "type": "number",
+          "description": "The bonus of the group that a node had before the edit. The default is 2."
+        }
+      },
+      "required": [
+        "crowd",
+        "bonus"
+      ]
+    },
     "InflectionOptions": {
       "type": "object",
       "properties": {
@@ -3128,20 +4386,45 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "InkFloor": {
+      "type": "object",
+      "properties": {
+        "floor": {
+          "type": "number",
+          "description": "The dual value: no drawing of the pairs has less ink."
+        },
+        "pairs": {
+          "type": "number",
+          "description": "The number of pairs."
+        },
+        "read": {
+          "type": "number",
+          "description": "The number of pairs that the floor reads."
+        }
+      },
+      "required": [
+        "floor",
+        "pairs",
+        "read"
+      ]
+    },
     "InnerEdge": {
       "type": "object",
       "properties": {
         "edge": {
-          "$ref": "#/$defs/Edge"
+          "$ref": "#/$defs/Edge",
+          "description": "The edge."
         },
         "frame": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the frame node."
         },
         "plug": {
           "enum": [
             "source",
             "target"
-          ]
+          ],
+          "description": "The end of the edge that is a plug of the frame."
         }
       },
       "required": [
@@ -3217,7 +4500,8 @@ export const manifest: ExportsManifest = {
           "description": "The median and the largest of the peak curvature of each S curve with the shape of the row."
         },
         "peakMax": {
-          "type": "number"
+          "type": "number",
+          "description": "The largest peak curvature of the S curves with the shape of the row."
         },
         "peakRatio": {
           "type": "number",
@@ -3324,6 +4608,10 @@ export const manifest: ExportsManifest = {
         "split": {
           "$ref": "#/$defs/SectionOptions",
           "description": "With this value, a group with more nodes than its `cap` splits into the cells of a quadtree, as `buildSections` does. Without it, each group is one leaf. The default is no split."
+        },
+        "nest": {
+          "type": "boolean",
+          "description": "With `true`, a key is a path, and each `/` of the key starts a group in a group (KEYS-PATH). Thus the key `G1/g2` gives the group `g2` in the group `G1`. A group can have inner groups and nodes with its own key. Those nodes make one more leaf in the group. The id of that leaf is the id of the group and a `/`. The default is `false`: each key is one group at depth 1."
         }
       }
     },
@@ -3353,6 +4641,10 @@ export const manifest: ExportsManifest = {
     "KeysOptions": {
       "type": "object",
       "properties": {
+        "alpha": {
+          "type": "number",
+          "description": "The exponent of the flow cost of the split `gilbert`, from 0 to 1. The default is 0.5."
+        },
         "margin": {
           "type": "number",
           "description": "The distance from a box to the corners of the graph. The default is 5."
@@ -3365,6 +4657,13 @@ export const manifest: ExportsManifest = {
           "type": "number",
           "description": "A group with fewer edges stays unbundled. The default is 2."
         },
+        "leave": {
+          "enum": [
+            "part",
+            "split"
+          ],
+          "description": "The place where each lane leaves the trunk. With `part`, the default, a lane leaves where its way parts from the ways of the other lanes. A lane that turns back over the trunk leaves at an earlier point of the trunk. With `split`, each lane leaves at the split point, as in version 0.2.0."
+        },
         "split": {
           "type": "number",
           "description": "The split point is at this share of the way to the center of the targets. The default is 0.5."
@@ -3372,6 +4671,10 @@ export const manifest: ExportsManifest = {
         "smooth": {
           "type": "boolean",
           "description": "With `smooth`, a way in clear view uses the inflection rule, and the other ways get round corners."
+        },
+        "linkCost": {
+          "type": "number",
+          "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
         },
         "outSteps": {
           "type": "boolean",
@@ -3422,23 +4725,12 @@ export const manifest: ExportsManifest = {
           ],
           "description": "The grouping rule, or the name of a built-in rule (`GROUP_RULE_NAMES`). The edges from one plug with one key share a trunk."
         },
-        "alpha": {
-          "type": "number",
-          "description": "The exponent of the flow cost of the split `gilbert`, from 0 to 1. The default is 0.5."
-        },
         "laneOrder": {
           "enum": [
             "bundle",
             "run"
           ],
           "description": "The lane order of a trunk. With `bundle`, the default, the branches part in lane order. With `run`, the first leg of each branch tells the order."
-        },
-        "leave": {
-          "enum": [
-            "part",
-            "split"
-          ],
-          "description": "The place where each lane leaves the trunk. With `part`, the default, a lane leaves where its way parts from the ways of the other lanes. A lane that turns back over the trunk leaves at an earlier point of the trunk. With `split`, each lane leaves at the split point, as in version 0.2.0."
         },
         "splitAt": {
           "enum": [
@@ -3467,6 +4759,129 @@ export const manifest: ExportsManifest = {
       "enum": [
         "chord",
         "weights"
+      ]
+    },
+    "LabelInput": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "description": "The places that the label can name. The label stands at one of them."
+        },
+        "level": {
+          "type": "number",
+          "description": "The level of the kind of the label in its rung, from 0. A marker of a later level does not move the label."
+        },
+        "radius": {
+          "type": "number",
+          "description": "The distance from an anchor to the label. With 0, the label can also stand on the anchor."
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "from": {
+          "type": "number",
+          "description": "The range of scales in which the rungs show the label."
+        },
+        "to": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "anchors",
+        "level",
+        "radius",
+        "w",
+        "h",
+        "from",
+        "to"
+      ]
+    },
+    "LabelObstacle": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "number"
+        },
+        "radius": {
+          "type": "number"
+        },
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number",
+          "description": "The x coordinate. It grows to the right."
+        },
+        "y": {
+          "type": "number",
+          "description": "The y coordinate. It grows downward."
+        }
+      },
+      "required": [
+        "level",
+        "radius",
+        "from",
+        "to",
+        "x",
+        "y"
+      ]
+    },
+    "LaneBound": {
+      "type": "object",
+      "properties": {
+        "crossings": {
+          "type": "number",
+          "description": "The crossings of the drawn links: each place where a leg of one link goes through the inside of a leg of another link. Two links that only touch count one time."
+        },
+        "least": {
+          "type": "number",
+          "description": "The crossings that stay with each lane order. Each pair of links gets its own best order in each gap, so no order of all links gives fewer. The best order of all links can have more, because two pairs can ask for orders that do not fit together."
+        },
+        "skipped": {
+          "type": "number",
+          "description": "The number of pairs with more than `MOST_ORDERS` orders. The bound counts 0 crossings for such a pair."
+        }
+      },
+      "required": [
+        "crossings",
+        "least",
+        "skipped"
+      ]
+    },
+    "LaneBreaks": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "number",
+          "description": "The broken pairs of lanes, one time for each shared segment."
+        },
+        "breaks": {
+          "type": "number",
+          "description": "The distinct pairs of edges of these pairs."
+        },
+        "crossings": {
+          "type": "number",
+          "description": "The crossings of the lanes along the common ways of the routes, with the crossings at the two ends of each way."
+        }
+      },
+      "required": [
+        "count",
+        "breaks",
+        "crossings"
       ]
     },
     "LaneCurve": {
@@ -3513,10 +4928,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "left": {
-          "type": "number"
+          "type": "number",
+          "description": "The free room on the left of the way."
         },
         "right": {
-          "type": "number"
+          "type": "number",
+          "description": "The free room on the right of the way."
         }
       },
       "required": [
@@ -3616,29 +5033,45 @@ export const manifest: ExportsManifest = {
     },
     "LaneTracks": {
       "enum": [
+        "dogleg",
         "free",
+        "greedy",
         "left-edge",
         "stack"
+      ]
+    },
+    "LayerOrder": {
+      "enum": [
+        "crossings,detour,ink",
+        "crossings,ink,detour",
+        "detour,crossings,ink",
+        "detour,ink,crossings",
+        "ink,crossings,detour",
+        "ink,detour,crossings"
       ]
     },
     "LayoutBox": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the box."
         },
         "w": {
-          "type": "number"
+          "type": "number",
+          "description": "The width of the box."
         },
         "h": {
-          "type": "number"
+          "type": "number",
+          "description": "The height of the box."
         },
         "x": {
           "type": "number",
           "description": "The position of the top-left corner. The packer writes it. The router reads it."
         },
         "y": {
-          "type": "number"
+          "type": "number",
+          "description": "The y coordinate of the top side. The packer writes it. The router reads it."
         },
         "parent": {
           "type": "string",
@@ -3660,7 +5093,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/LayoutPort"
-          }
+          },
+          "description": "The ports of the box."
         },
         "shape": {
           "anyOf": [
@@ -3791,6 +5225,32 @@ export const manifest: ExportsManifest = {
           ],
           "description": "The shape of the box, relative to the top-left corner of the box. The router ignores it and uses `w` and `h` as the bounding box."
         },
+        "margin": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/Sides"
+            }
+          ],
+          "description": "The ring around the box: a number, or `top`, `right`, `bottom` and `left`. No box and no route goes into it, apart from the stub of a plug (`Node.margin`)."
+        },
+        "orbit": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/Sides"
+            }
+          ],
+          "description": "The soft ring around the box, in the form of `margin`. The router `around` keeps out of it when that is cheap (`Node.orbit`)."
+        },
+        "turnable": {
+          "type": "boolean",
+          "description": "With `true`, the packer can turn the box by 90 degrees. The file holds the turned box, so the router ignores it."
+        },
         "data": {
           "type": "object",
           "properties": {},
@@ -3814,7 +5274,8 @@ export const manifest: ExportsManifest = {
             "freeAspect",
             "freeHeight",
             "freeWidth"
-          ]
+          ],
+          "description": "The sides of the container that are fixed or free."
         },
         "containerShape": {
           "enum": [
@@ -3824,7 +5285,8 @@ export const manifest: ExportsManifest = {
             "holes",
             "polygon",
             "rect"
-          ]
+          ],
+          "description": "The shape of the container."
         },
         "obstacles": {
           "enum": [
@@ -3835,7 +5297,8 @@ export const manifest: ExportsManifest = {
             "scattered",
             "touching",
             "wall"
-          ]
+          ],
+          "description": "The arrangement of the obstacles."
         },
         "sizes": {
           "enum": [
@@ -3845,7 +5308,8 @@ export const manifest: ExportsManifest = {
             "identical",
             "nearIdentical",
             "uniform"
-          ]
+          ],
+          "description": "The spread of the sizes of the boxes."
         },
         "count": {
           "enum": [
@@ -3854,21 +5318,24 @@ export const manifest: ExportsManifest = {
             "100",
             "10k",
             "1k"
-          ]
+          ],
+          "description": "The number of boxes, as an order of size."
         },
         "mode": {
           "enum": [
             "incremental",
             "offline",
             "online"
-          ]
+          ],
+          "description": "The arrival of the boxes: all at once, one by one, or as changes of a layout."
         },
         "edgeDensity": {
           "enum": [
             "dense",
             "medium",
             "sparse"
-          ]
+          ],
+          "description": "The number of edges for each box, in three steps."
         },
         "edgeShape": {
           "enum": [
@@ -3878,21 +5345,24 @@ export const manifest: ExportsManifest = {
             "longRange",
             "random",
             "tree"
-          ]
+          ],
+          "description": "The pattern of the edges."
         },
         "groups": {
           "enum": [
             "flat",
             "nested",
             "none"
-          ]
+          ],
+          "description": "The groups of the boxes: none, one level, or groups in groups."
         },
         "ports": {
           "enum": [
             "fixed",
             "free",
             "sides"
-          ]
+          ],
+          "description": "The freedom of the ports: free, on given sides, or at fixed points."
         },
         "edgeKey": {
           "enum": [
@@ -3901,6 +5371,16 @@ export const manifest: ExportsManifest = {
             "random"
           ],
           "description": "The key of each edge in `data.collection`, as the dimension `edgeKey` of the contract gives it."
+        },
+        "itemShape": {
+          "enum": [
+            "circle",
+            "free",
+            "mixed",
+            "polygon",
+            "rect"
+          ],
+          "description": "The shape kinds of the boxes: one kind, or `mixed` for more kinds. Without it, each box is a `rect`."
         }
       }
     },
@@ -3908,10 +5388,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "w": {
-          "type": "number"
+          "type": "number",
+          "description": "The width of the container."
         },
         "h": {
-          "type": "number"
+          "type": "number",
+          "description": "The height of the container."
         },
         "fixed": {
           "enum": [
@@ -4054,6 +5536,14 @@ export const manifest: ExportsManifest = {
             }
           ],
           "description": "The shape of the container."
+        },
+        "inset": {
+          "type": "number",
+          "description": "The free space between the container and the boxes. Only the packer reads it."
+        },
+        "aspectWeight": {
+          "type": "number",
+          "description": "The weight of the `aspect` for the packer."
         }
       },
       "required": [
@@ -4064,16 +5554,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "schema": {
-          "const": "layout-corpus/1"
+          "const": "layout-corpus/1",
+          "description": "The name of the format of the manifest."
         },
         "corpus": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the corpus."
         },
         "specs": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/CorpusSpec"
-          }
+          },
+          "description": "The specs that make the inputs."
         },
         "inputs": {
           "type": "array",
@@ -4095,10 +5588,12 @@ export const manifest: ExportsManifest = {
               "hash",
               "cell"
             ]
-          }
+          },
+          "description": "The id, the hash and the cell of each input."
         },
         "claims": {
-          "$ref": "#/$defs/CorpusClaims"
+          "$ref": "#/$defs/CorpusClaims",
+          "description": "The claims of the corpus."
         }
       },
       "required": [
@@ -4112,24 +5607,30 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the edge."
         },
         "source": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the box where the edge starts."
         },
         "target": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the box where the edge stops."
         },
         "sourcePort": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the port at the source. Without it, the router picks the place."
         },
         "targetPort": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the port at the target. Without it, the router picks the place."
         },
         "data": {
           "type": "object",
           "properties": {},
-          "additionalProperties": {}
+          "additionalProperties": {},
+          "description": "The free data of the edge. The grouping rules read it."
         }
       },
       "required": [
@@ -4142,18 +5643,22 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the generator."
         },
         "version": {
-          "type": "number"
+          "type": "number",
+          "description": "The version of the generator."
         },
         "params": {
           "type": "object",
           "properties": {},
-          "additionalProperties": {}
+          "additionalProperties": {},
+          "description": "The parameters of the generator."
         },
         "seed": {
-          "type": "number"
+          "type": "number",
+          "description": "The seed of the generator."
         }
       },
       "required": [
@@ -4167,7 +5672,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "schema": {
-          "const": "layout-input/1"
+          "const": "layout-input/1",
+          "description": "The name of the format of the input."
         },
         "source": {
           "$ref": "#/$defs/LayoutSource",
@@ -4189,7 +5695,8 @@ export const manifest: ExportsManifest = {
           "description": "The first 16 hex characters of the SHA-256 of the canonical file without this field. `documentHash` calculates it."
         },
         "container": {
-          "$ref": "#/$defs/LayoutContainer"
+          "$ref": "#/$defs/LayoutContainer",
+          "description": "The outer rectangle of the packing."
         },
         "gap": {
           "type": "number",
@@ -4206,26 +5713,31 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/LayoutBox"
-          }
+          },
+          "description": "The boxes of the input."
         },
         "edges": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/LayoutEdge"
-          }
+          },
+          "description": "The edges between the boxes."
         },
         "id": {
           "type": "string",
           "description": "The id: `<set>/<family>/s<seed>`."
         },
         "set": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the set that has the input."
         },
         "family": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the family of the input."
         },
         "seed": {
-          "type": "number"
+          "type": "number",
+          "description": "The seed of the input."
         },
         "base": {
           "type": "string",
@@ -4238,14 +5750,16 @@ export const manifest: ExportsManifest = {
             "remove",
             "reorder",
             "resize"
-          ]
+          ],
+          "description": "The change from the base input to this variant."
         },
         "step": {
           "type": "number",
           "description": "The place of the input in a change sequence."
         },
         "cell": {
-          "$ref": "#/$defs/LayoutCell"
+          "$ref": "#/$defs/LayoutCell",
+          "description": "The cell of the input in the taxonomy of the corpus."
         }
       },
       "required": [
@@ -4269,13 +5783,16 @@ export const manifest: ExportsManifest = {
           "description": "The id: `<set>/<family>/s<seed>`."
         },
         "set": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the set that has the input."
         },
         "family": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the family of the input."
         },
         "seed": {
-          "type": "number"
+          "type": "number",
+          "description": "The seed of the input."
         },
         "base": {
           "type": "string",
@@ -4288,7 +5805,8 @@ export const manifest: ExportsManifest = {
             "remove",
             "reorder",
             "resize"
-          ]
+          ],
+          "description": "The change from the base input to this variant."
         },
         "step": {
           "type": "number",
@@ -4320,7 +5838,8 @@ export const manifest: ExportsManifest = {
           "description": "The origin of the input. The default is `made-up`."
         },
         "cell": {
-          "$ref": "#/$defs/LayoutCell"
+          "$ref": "#/$defs/LayoutCell",
+          "description": "The cell of the input in the taxonomy of the corpus."
         }
       },
       "required": [
@@ -4334,10 +5853,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the obstacle."
         },
         "region": {
-          "$ref": "#/$defs/Region"
+          "$ref": "#/$defs/Region",
+          "description": "The area of the obstacle."
         },
         "move": {
           "type": "object",
@@ -4361,7 +5882,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the port."
         },
         "side": {
           "enum": [
@@ -4377,7 +5899,8 @@ export const manifest: ExportsManifest = {
           "description": "The fixed place of the port, from the top-left corner of the box. The router does not move a port with `x` and `y`."
         },
         "y": {
-          "type": "number"
+          "type": "number",
+          "description": "The fixed place of the port, from the top side of the box."
         },
         "along": {
           "type": "number",
@@ -4392,16 +5915,20 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "schema": {
-          "const": "layout-prediction/1"
+          "const": "layout-prediction/1",
+          "description": "The name of the format of the line."
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the prediction. A record names it."
         },
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "set": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the set."
         },
         "input": {
           "type": "string",
@@ -4412,7 +5939,8 @@ export const manifest: ExportsManifest = {
           "description": "The name of the measure, from `MEASURES`."
         },
         "expected": {
-          "type": "number"
+          "type": "number",
+          "description": "The value that the prediction compares with."
         },
         "op": {
           "enum": [
@@ -4421,10 +5949,12 @@ export const manifest: ExportsManifest = {
             "=",
             ">",
             ">="
-          ]
+          ],
+          "description": "The comparison of the measured value with `expected`."
         },
         "reason": {
-          "type": "string"
+          "type": "string",
+          "description": "The reason for the prediction."
         }
       },
       "required": [
@@ -4440,7 +5970,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "schema": {
-          "const": "layout-record/1"
+          "const": "layout-record/1",
+          "description": "The name of the format of the record."
         },
         "stage": {
           "enum": [
@@ -4451,10 +5982,12 @@ export const manifest: ExportsManifest = {
           "description": "`pack`, `route` or `joint`. The screen of this package writes `route`."
         },
         "step": {
-          "type": "string"
+          "type": "string",
+          "description": "The step that the strategy implements."
         },
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "options": {
           "type": "object",
@@ -4475,16 +6008,20 @@ export const manifest: ExportsManifest = {
           "description": "The `hash` of the input file."
         },
         "set": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the set of the input."
         },
         "seed": {
-          "type": "number"
+          "type": "number",
+          "description": "The seed of the input."
         },
         "nodes": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of nodes of the input."
         },
         "edges": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of edges of the input."
         },
         "measures": {
           "type": "object",
@@ -4527,7 +6064,14 @@ export const manifest: ExportsManifest = {
         },
         "ms": {
           "type": "number",
-          "description": "The time of the run, in milliseconds. Only the times of CI compare."
+          "description": "The time of the run, in milliseconds. With `msRuns`, it is their median, or the larger middle time of an even count. Only the times of CI compare."
+        },
+        "msRuns": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The time of each timed repeat, in milliseconds, in the order of the runs. A record of one timed run has no such list."
         },
         "commit": {
           "type": "string",
@@ -4540,6 +6084,10 @@ export const manifest: ExportsManifest = {
         "outputHash": {
           "type": "string",
           "description": "The first 16 hex characters of the SHA-256 of the output in the highways form (ACTIVATION). `resultHash` gives it for a router. Two records with the same hash have the same output, at the precision `RECORD_EPS`."
+        },
+        "env": {
+          "$ref": "#/$defs/RunEnv",
+          "description": "The facts of the computer of the run. A skipped record has none, because nothing ran."
         },
         "trace": {
           "type": "array",
@@ -4581,23 +6129,55 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "LeidenOptions": {
+      "type": "object",
+      "properties": {
+        "resolution": {
+          "type": "number",
+          "description": "The resolution of the modularity (`γ`). A larger value gives smaller groups. The default is 1."
+        },
+        "spatial": {
+          "type": "number",
+          "description": "The share of the weight that the pairs of near nodes get, from 0 to 1. The edges of the graph get the rest. With 0, the rule reads the edges only. The default is 0.3."
+        },
+        "neighbours": {
+          "type": "number",
+          "description": "The number of nearest centers that are near a node (`κ`). With 0, the near nodes are the links of the Delaunay graph of the centers. The default is 8."
+        },
+        "contiguous": {
+          "type": "boolean",
+          "description": "With `true`, each group splits into its connected parts in the graph of near nodes. Thus each group is one region. The default is `true`."
+        },
+        "seed": {
+          "type": "number",
+          "description": "The seed of the order of the nodes. The default is 1."
+        },
+        "runs": {
+          "type": "number",
+          "description": "The number of seeds. With more than 1, the groups are the consensus of the runs of these seeds. The default is 1."
+        }
+      }
+    },
     "Level": {
       "type": "object",
       "properties": {
         "depth": {
-          "type": "number"
+          "type": "number",
+          "description": "The depth of the level in the tree of sections. The root has the depth 0."
         },
         "items": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/LevelItem"
-          }
+          },
+          "description": "The shown items of the level."
         },
         "links": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/LevelLink"
-          }
+          },
+          "description": "The links between the shown items."
         }
       },
       "required": [
@@ -4633,7 +6213,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "depth": {
-          "type": "number"
+          "type": "number",
+          "description": "The depth of the level."
         },
         "items": {
           "type": "number",
@@ -4694,7 +6275,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "graph": {
-          "$ref": "#/$defs/Graph"
+          "$ref": "#/$defs/Graph",
+          "description": "The graph of the routes."
         },
         "root": {
           "$ref": "#/$defs/Section",
@@ -4718,16 +6300,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the item: the id of its node or of its group."
         },
         "box": {
-          "$ref": "#/$defs/Box"
+          "$ref": "#/$defs/Box",
+          "description": "The box that the item takes."
         },
         "nodes": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The ids of the nodes that the item stands for."
         }
       },
       "required": [
@@ -4740,19 +6325,30 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "source": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the item where the link starts."
         },
         "target": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the item where the link stops."
         },
         "count": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of edges that the link stands for."
         },
         "points": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Point"
-          }
+          },
+          "description": "The points of the path of the link."
+        },
+        "through": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The ids of the items of the level that this link goes through, sorted. A clean link does not have the field. The two ends do not count. An item whose box holds a whole end does not count either, because each way goes through it."
         }
       },
       "required": [
@@ -4899,16 +6495,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "router": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the router."
         },
         "fixture": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the fixture."
         },
         "levelFaults": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/LevelFaults"
-          }
+          },
+          "description": "The faults of the links of each zoom level."
         }
       },
       "required": [
@@ -4946,33 +6545,6 @@ export const manifest: ExportsManifest = {
         "u",
         "v"
       ]
-    },
-    "LinkFaultOptions": {
-      "type": "object",
-      "properties": {
-        "slack": {
-          "type": "number",
-          "description": "A link that goes farther than this distance outside the bounding box of all the boxes counts in `outside`. The default is 24."
-        },
-        "shapes": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "prefixItems": [
-              {
-                "type": "string"
-              },
-              {
-                "$ref": "#/$defs/Region"
-              }
-            ],
-            "minItems": 2,
-            "maxItems": 2
-          },
-          "x-procedures-codec": "map",
-          "description": "The true shape of each box that has one, relative to the top-left corner of the box. The shape lies inside the box. A link goes through a box with a shape only when `segmentThroughShape` of the contract says so. Two boxes with a shape overlap only when `shapesOverlap` of the contract says so."
-        }
-      }
     },
     "LinkFaults": {
       "type": "object",
@@ -5016,12 +6588,72 @@ export const manifest: ExportsManifest = {
         "outside"
       ]
     },
+    "LinkReading": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "This id is stable from evaluation to evaluation. The memory keeps the timers by this id."
+        },
+        "a": {
+          "type": "string",
+          "description": "The id of the first end."
+        },
+        "b": {
+          "type": "string",
+          "description": "The id of the second end."
+        },
+        "order": {
+          "type": "number",
+          "description": "The rank of the link. The policy reads the links in this order. A tie of two candidates goes to the higher rank."
+        },
+        "forced": {
+          "type": "boolean",
+          "description": "A forced link splits at its first evaluation and does not merge again."
+        },
+        "closure": {
+          "$ref": "#/$defs/Closure",
+          "description": "The closure of the link. A link without a closure does not split by closure."
+        }
+      },
+      "required": [
+        "id",
+        "a",
+        "b",
+        "order"
+      ]
+    },
     "Linkage": {
       "enum": [
         "average",
         "complete",
         "single"
       ]
+    },
+    "LongStubOptions": {
+      "type": "object",
+      "properties": {
+        "spacing": {
+          "type": "number",
+          "description": "The distance between two lanes of a bundle. The default is 4."
+        },
+        "maxWidth": {
+          "type": "number",
+          "description": "The largest width of a bundle, from its outer lane to its outer lane. The default is `Infinity`."
+        },
+        "minRadius": {
+          "type": "number",
+          "description": "The smallest radius of each lane. A stub grows until its arcs have this radius. The default is 4."
+        },
+        "maxStub": {
+          "type": "number",
+          "description": "The largest length of a stub. The default is 24."
+        },
+        "clearance": {
+          "type": "number",
+          "description": "The free space that a longer stub, and the leg after it, keep to each box. The default is 2.5, half of the margin of the routers."
+        }
+      }
     },
     "ManyGroupsOptions": {
       "type": "object",
@@ -5052,6 +6684,44 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "MarketResult": {
+      "type": "object",
+      "properties": {
+        "gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Gap"
+          }
+        },
+        "rounds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MarketRound"
+          }
+        }
+      },
+      "required": [
+        "gaps",
+        "rounds"
+      ]
+    },
+    "MarketRound": {
+      "type": "object",
+      "properties": {
+        "cost": {
+          "type": "number",
+          "description": "The area of the open board in mean boxes, plus `alpha` times the length of all ways in mean box sides."
+        },
+        "moved": {
+          "type": "number",
+          "description": "The number of links that do not take their first way."
+        }
+      },
+      "required": [
+        "cost",
+        "moved"
+      ]
+    },
     "MeasureInfo": {
       "type": "object",
       "properties": {
@@ -5068,17 +6738,27 @@ export const manifest: ExportsManifest = {
           "description": "The name in a record: lowercase, with a dot after the stage, for example `route.detour.median`."
         },
         "unit": {
-          "type": "string"
+          "type": "string",
+          "description": "The unit of the value."
         },
         "better": {
           "enum": [
             "higher",
             "lower"
-          ]
+          ],
+          "description": "The better direction of the value."
         },
         "placementDependent": {
           "type": "boolean",
           "description": "This value is `true` when the positions of the boxes alone can move the value, with the same router. Then two values compare only on the same input. The value is `false` when the measure scores the routes or the curves for a fixed placement."
+        },
+        "min": {
+          "type": "number",
+          "description": "The least value of the measure. `RANGES` gives it by the unit, or by the key for a row with its own range."
+        },
+        "max": {
+          "type": "number",
+          "description": "The largest value of the measure. The value `Infinity` tells that the measure has no upper limit."
         },
         "minEffect": {
           "anyOf": [
@@ -5106,6 +6786,10 @@ export const manifest: ExportsManifest = {
         "estimatedBy": {
           "type": "string",
           "description": "The name of the measure of 0 or 1 that tells that this value is an estimate from a sample (BENCH-PAIRS-HEAP). A gate does not compare an estimate with a full count. `sameKind` applies this rule."
+        },
+        "inactive": {
+          "type": "string",
+          "description": "The reason why the value gives no information on two strategies: each correct output has the same value. A record keeps the value. A guard does not read the measure, and `activeMeasures` does not give it."
         }
       },
       "required": [
@@ -5114,23 +6798,39 @@ export const manifest: ExportsManifest = {
         "name",
         "unit",
         "better",
-        "placementDependent"
+        "placementDependent",
+        "min",
+        "max"
       ]
     },
     "MeasuredLink": {
       "type": "object",
       "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id of the link. `measureRouteFaults` gives the id of the edge."
+        },
         "source": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the box where the link starts."
         },
         "target": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the box where the link stops."
         },
         "points": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Point"
-          }
+          },
+          "description": "The points of the link."
+        },
+        "skip": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The ids of the boxes that do not count for this link. They are the frames that hold an end: a route from a node in a frame must leave that frame."
         }
       },
       "required": [
@@ -5184,10 +6884,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the member."
         },
         "status": {
-          "$ref": "#/$defs/MemberStatus"
+          "$ref": "#/$defs/MemberStatus",
+          "description": "The status of the member: `ran`, `cut` or `error`."
         },
         "values": {
           "type": "object",
@@ -5196,6 +6898,10 @@ export const manifest: ExportsManifest = {
             "type": "number"
           },
           "description": "The value of each level, with the key `hard` for the hard level. Only a member with the status `ran` has values."
+        },
+        "partial": {
+          "const": true,
+          "description": "The value `true` tells that the member stopped early, at its time budget. Its output is the best output that it had at that time."
         },
         "ms": {
           "type": "number",
@@ -5215,6 +6921,47 @@ export const manifest: ExportsManifest = {
         "status"
       ]
     },
+    "MergeMeasures": {
+      "type": "object",
+      "properties": {
+        "samples": {
+          "type": "number",
+          "description": "The number of sample points."
+        },
+        "near": {
+          "type": "number",
+          "description": "The number of samples with an error over `SPACING_LIMIT`: the two lanes are too near to each other."
+        },
+        "tight": {
+          "type": "number",
+          "description": "The number of samples with an error over `SPACING_WIDE`."
+        },
+        "onward": {
+          "type": "number",
+          "description": "The samples of the pairs that go on next to each other in the next bundle. The other pairs part at the end."
+        },
+        "onwardNear": {
+          "type": "number",
+          "description": "The samples of `onward` with an error over `SPACING_LIMIT`."
+        },
+        "mean": {
+          "type": "number",
+          "description": "The mean error and the largest error."
+        },
+        "worst": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "samples",
+        "near",
+        "tight",
+        "onward",
+        "onwardNear",
+        "mean",
+        "worst"
+      ]
+    },
     "MlsFit": {
       "enum": [
         "line",
@@ -5227,6 +6974,22 @@ export const manifest: ExportsManifest = {
         "near"
       ]
     },
+    "MorphOptions": {
+      "type": "object",
+      "properties": {
+        "clear": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Box"
+          },
+          "description": "The boxes that the blend goes around. Each box that the coarse line or the fine line goes through does not count. Without the option, a blend can go through a box that the two lines pass on different sides."
+        },
+        "margin": {
+          "type": "number",
+          "description": "The distance of the blend from a box of `clear`. The default is 2."
+        }
+      }
+    },
     "MoveResponse": {
       "type": "object",
       "properties": {
@@ -5237,11 +7000,20 @@ export const manifest: ExportsManifest = {
         "spill": {
           "type": "number",
           "description": "The share of the other routes that move more than 1 unit of length, as `moved` of Z10. An other route has no end at the moved node."
+        },
+        "others": {
+          "type": "number",
+          "description": "The mean Fréchet distance of the other routes, divided by the unit of the board (Z11b). A value of 0 tells that each other route stays where it is. `spill` counts the other routes that move, and this value tells how far they move."
+        },
+        "own": {
+          "type": "number",
+          "description": "The mean Fréchet distance of the routes with an end at the moved node, divided by the distance that its box moves (Z11b). A value of 1 or less tells that a route follows its box. A larger value tells that a route takes a different way. There is no value when no such route is in the results."
         }
       },
       "required": [
         "gain",
-        "spill"
+        "spill",
+        "others"
       ]
     },
     "MoveSegment": {
@@ -5259,20 +7031,82 @@ export const manifest: ExportsManifest = {
         "to"
       ]
     },
+    "MultilevelResult": {
+      "type": "object",
+      "properties": {
+        "routes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Route"
+          }
+        },
+        "moves": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "routes",
+        "moves"
+      ]
+    },
+    "NetworkLoops": {
+      "type": "object",
+      "properties": {
+        "loops": {
+          "type": "number",
+          "description": "The count of the independent loops: `segments - junctions + parts`."
+        },
+        "tolerance": {
+          "type": "number",
+          "description": "The share of the length of the network that is on a loop. A cut of one such piece keeps the network in one part."
+        }
+      },
+      "required": [
+        "loops",
+        "tolerance"
+      ]
+    },
+    "NoDefault": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/NoDefaultReason"
+        },
+        "describe": {
+          "type": "string",
+          "description": "One short sentence that tells what the strategy does without a value."
+        }
+      },
+      "required": [
+        "reason",
+        "describe"
+      ]
+    },
+    "NoDefaultReason": {
+      "enum": [
+        "derived",
+        "function",
+        "required",
+        "unset"
+      ]
+    },
     "Node": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the node."
         },
         "box": {
-          "$ref": "#/$defs/Box"
+          "$ref": "#/$defs/Box",
+          "description": "The box of the node, in absolute coordinates."
         },
         "ports": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Port"
-          }
+          },
+          "description": "The plugs of the node."
         },
         "data": {
           "type": "object",
@@ -5411,7 +7245,29 @@ export const manifest: ExportsManifest = {
               ]
             }
           ],
-          "description": "The true shape of the node, relative to the top-left corner of its box. It lies inside the box. The routers read only the box. The measure `through` reads the shape (`segmentThroughShape` of the contract)."
+          "description": "The true shape of the node, relative to the top-left corner of its box. It lies inside the box. The routers read only the box. The router `corners` with `trueShapes` also reads the shape: its ways go around it. The measure `through` reads a circle (`segmentThroughShape` of the contract). It reads the box of each other shape."
+        },
+        "margin": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/Sides"
+            }
+          ],
+          "description": "The ring around the box: one distance, or a distance for each side (`top`, `right`, `bottom`, `left`). No route goes into it, apart from the stub of a plug. The stub leaves the box at a right angle. The `margin` of the options of a router counts from the ring. The default is 0. A ring gives way to a box: when the rings of near boxes close each way, they shrink until a lane fits (`routeRings`)."
+        },
+        "orbit": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/Sides"
+            }
+          ],
+          "description": "The orbit: a soft ring around the box that stays mostly clear, one distance or a distance for each side, as in the contract. It is a cost and not a rule. The router `around` reads it: a way of another edge goes into the ring only when the way around costs more. Each other router ignores it."
         }
       },
       "required": [
@@ -5465,6 +7321,40 @@ export const manifest: ExportsManifest = {
       "required": [
         "key",
         "links"
+      ]
+    },
+    "NodeRule": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "leastRank": {
+          "type": "number",
+          "description": "The least rank that the rung shows. The default is each node."
+        },
+        "radius": {
+          "type": "number",
+          "description": "The radius of the marker. With 0, the node has no marker, and its label stands on its center."
+        },
+        "label": {
+          "enum": [
+            "full",
+            "name",
+            "none"
+          ],
+          "description": "A `name` label shows the name. A `full` label also shows the tags."
+        },
+        "text": {
+          "type": "number",
+          "description": "The size of the text."
+        }
+      },
+      "required": [
+        "kind",
+        "radius",
+        "label",
+        "text"
       ]
     },
     "NumberFields": {
@@ -5562,6 +7452,14 @@ export const manifest: ExportsManifest = {
         "describe": {
           "type": "string",
           "description": "One short sentence that tells what the option sets. The site and the documents show it."
+        },
+        "noDefault": {
+          "$ref": "#/$defs/NoDefault",
+          "description": "This field tells why the option has no default. The catalog of an engine has this field or a `default` on each option."
+        },
+        "when": {
+          "$ref": "#/$defs/ParamWhen",
+          "description": "The option is active only when an earlier option of the same strategy has one of these values."
         }
       },
       "required": [
@@ -5575,7 +7473,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "key": {
-          "type": "string"
+          "type": "string",
+          "description": "The key of the measure."
         },
         "better": {
           "enum": [
@@ -5613,6 +7512,44 @@ export const manifest: ExportsManifest = {
         "graph",
         "lanes",
         "width"
+      ]
+    },
+    "OpticalSpacing": {
+      "type": "object",
+      "properties": {
+        "gain": {
+          "type": "number"
+        },
+        "cap": {
+          "type": "number",
+          "description": "The largest spacing on a bend, as a multiple of the lane spacing."
+        }
+      },
+      "required": [
+        "gain",
+        "cap"
+      ]
+    },
+    "OptionSetting_O": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The key and the value of each option of the setting, for example `stretch 1.5`."
+        },
+        "options": {
+          "type": [
+            "boolean",
+            "number",
+            "string",
+            "array",
+            "object"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "options"
       ]
     },
     "OrderFragility": {
@@ -5711,6 +7648,30 @@ export const manifest: ExportsManifest = {
         "runs"
       ]
     },
+    "PackOptions": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "enum": [
+            "hilbert",
+            "str"
+          ],
+          "description": "The sort of the nodes. The value `str` cuts the board into slices across x, and sorts each slice on y. It does the same with the boxes of each level. The value `hilbert` sorts the centers along a Hilbert curve one time, and each level takes runs of that order. The default is `str`."
+        },
+        "leaf": {
+          "type": "number",
+          "description": "The number of nodes of a full leaf (`b`). The default is 8, as `cap` of the quadtree."
+        },
+        "fanout": {
+          "type": "number",
+          "description": "The largest number of children of a section above the leaves. The default is 4."
+        },
+        "fill": {
+          "type": "number",
+          "description": "The share of `leaf` that each leaf holds. The default is 1."
+        }
+      }
+    },
     "PackedGridOptions": {
       "type": "object",
       "properties": {
@@ -5749,7 +7710,7 @@ export const manifest: ExportsManifest = {
         },
         "touch": {
           "type": "number",
-          "description": "The other crossings that are not strict on the grid `EPS`: the segments touch, or an end of one lies on the other."
+          "description": "The other crossings that are not strict on the grid `EPS`. The pair count has each crossing of a shared run, so such a run is not in this class."
         }
       },
       "required": [
@@ -5783,6 +7744,26 @@ export const manifest: ExportsManifest = {
         "ms",
         "baseMs",
         "ratio"
+      ]
+    },
+    "Param": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        }
       ]
     },
     "ParamKind": {
@@ -5830,13 +7811,15 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "edge": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the edge."
         },
         "segments": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/SegmentRef"
-          }
+          },
+          "description": "The segments of the route, from the source to the target."
         }
       },
       "required": [
@@ -5859,14 +7842,88 @@ export const manifest: ExportsManifest = {
         "back"
       ]
     },
+    "Peg": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Point"
+        },
+        "radius": {
+          "type": "number"
+        },
+        "side": {
+          "enum": [
+            -1,
+            0,
+            1
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "radius",
+        "side"
+      ]
+    },
+    "PlacedZoomLabel": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "anchor": {
+          "type": "number",
+          "description": "The index of the anchor that the label names."
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "ox": {
+          "type": "number",
+          "description": "The place of the top left corner of the label, in pixels from its anchor."
+        },
+        "oy": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "anchor",
+        "x",
+        "y",
+        "ox",
+        "oy",
+        "w",
+        "h",
+        "from",
+        "to"
+      ]
+    },
     "Plug": {
       "type": "object",
       "properties": {
         "point": {
-          "$ref": "#/$defs/Point"
+          "$ref": "#/$defs/Point",
+          "description": "The point on the side of the node."
         },
         "normal": {
-          "$ref": "#/$defs/Point"
+          "$ref": "#/$defs/Point",
+          "description": "The unit vector that points out of the side."
         },
         "noStep": {
           "const": true,
@@ -5882,13 +7939,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "edge": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the edge."
         },
         "source": {
-          "$ref": "#/$defs/Plug"
+          "$ref": "#/$defs/Plug",
+          "description": "The plug at the source."
         },
         "target": {
-          "$ref": "#/$defs/Plug"
+          "$ref": "#/$defs/Plug",
+          "description": "The plug at the target."
         }
       },
       "required": [
@@ -5923,10 +7983,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "x": {
-          "type": "number"
+          "type": "number",
+          "description": "The x coordinate. It grows to the right."
         },
         "y": {
-          "type": "number"
+          "type": "number",
+          "description": "The y coordinate. It grows downward."
         }
       },
       "required": [
@@ -5934,11 +7996,29 @@ export const manifest: ExportsManifest = {
         "y"
       ]
     },
+    "PointAlong": {
+      "type": "object",
+      "properties": {
+        "point": {
+          "$ref": "#/$defs/Point",
+          "description": "The point on the line."
+        },
+        "tangent": {
+          "$ref": "#/$defs/Point",
+          "description": "The unit vector of the direction of travel at the point. A line of length 0 gives the vector (0, 0)."
+        }
+      },
+      "required": [
+        "point",
+        "tangent"
+      ]
+    },
     "Port": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the plug. An end of an edge names it."
         },
         "at": {
           "$ref": "#/$defs/Point",
@@ -5973,7 +8053,7 @@ export const manifest: ExportsManifest = {
         },
         "rowHeight": {
           "type": "number",
-          "description": "This length is the height of the row of the port on its card, along the wall (PLUG-ROW-GAP). The row is centered on the plug. The plug rules `spread` and `leaders` read it. Two neighbor plugs stay as far apart as the mean of their rows, and a free plug leaves the row of a fixed plug. When the wall has too little room, the distances shrink evenly. The other plug rules do not read it. `resolvePorts` throws a `RangeError` for a bad height."
+          "description": "This length is the height of the row of the port on its card, along the wall (PLUG-ROW-GAP). The row is centered on the plug. The plug rules `spread` and `leaders` read it. Two neighbor plugs stay as far apart as the mean of their rows, and a free plug leaves the row of a fixed plug. The plug rule `assign` uses the tallest row of a wall as the least gap of that wall. When the wall has too little room, the distances shrink evenly. The other plug rules do not read it. `resolvePorts` throws a `RangeError` for a bad height."
         }
       },
       "required": [
@@ -5984,7 +8064,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the band, for example `n13-24`."
         },
         "maxNodes": {
           "type": "number",
@@ -6055,13 +8136,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "result": {
-          "$ref": "#/$defs/Result"
+          "$ref": "#/$defs/Result",
+          "description": "The output of the winner."
         },
         "winner": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the member that won."
         },
         "trace": {
-          "$ref": "#/$defs/PortfolioTrace"
+          "$ref": "#/$defs/PortfolioTrace",
+          "description": "The facts of the pick."
         },
         "moves": {
           "type": "object",
@@ -6081,6 +8165,10 @@ export const manifest: ExportsManifest = {
             "type": "string"
           },
           "description": "The names of the members, in their order."
+        },
+        "graphs": {
+          "$ref": "#/$defs/CornerGraphCounts",
+          "description": "The corner graphs of the pick: the key and the members that ran share each equal graph. The counts are deterministic when the trace is."
         }
       },
       "required": [
@@ -6089,7 +8177,8 @@ export const manifest: ExportsManifest = {
         "trace",
         "moves",
         "band",
-        "members"
+        "members",
+        "graphs"
       ]
     },
     "PortfolioRouterOptions": {
@@ -6173,7 +8262,8 @@ export const manifest: ExportsManifest = {
           "description": "One entry for each member, in the order of the members. A cut member is also in the list."
         },
         "winner": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the winner."
         },
         "winnerIndex": {
           "type": "number",
@@ -6188,18 +8278,24 @@ export const manifest: ExportsManifest = {
           "description": "The time of the full pick, in milliseconds."
         },
         "budgetMs": {
-          "type": "number"
+          "type": "number",
+          "description": "The time limit of the pick, in milliseconds."
         },
         "maxMembers": {
-          "type": "number"
+          "type": "number",
+          "description": "The largest count of members that can run."
         },
         "cut": {
           "type": "number",
           "description": "The count of the cut members."
         },
+        "partial": {
+          "type": "number",
+          "description": "The count of the members that stopped early at the time budget. A trace with no such member has no field `partial`."
+        },
         "deterministic": {
           "type": "boolean",
-          "description": "The value `false` tells that the time limit cut one member or more. Then a run on a different computer can give a different pick."
+          "description": "The value `false` tells that the time limit cut one member or more, or that a member stopped early. Then a run on a different computer can give a different pick."
         },
         "kept": {
           "type": "array",
@@ -6227,7 +8323,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "op": {
-          "$ref": "#/$defs/PredictionOp"
+          "$ref": "#/$defs/PredictionOp",
+          "description": "The comparison of the prediction, with the default filled in."
         },
         "measured": {
           "type": "number",
@@ -6238,16 +8335,20 @@ export const manifest: ExportsManifest = {
           "description": "This value is `true` when the measured value meets the prediction. It is absent when there is no measured value."
         },
         "schema": {
-          "const": "layout-prediction/1"
+          "const": "layout-prediction/1",
+          "description": "The name of the format of the line."
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the prediction. A record names it."
         },
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "set": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the set."
         },
         "input": {
           "type": "string",
@@ -6258,10 +8359,12 @@ export const manifest: ExportsManifest = {
           "description": "The name of the measure, from `MEASURES`."
         },
         "expected": {
-          "type": "number"
+          "type": "number",
+          "description": "The value that the prediction compares with."
         },
         "reason": {
-          "type": "string"
+          "type": "string",
+          "description": "The reason for the prediction."
         }
       },
       "required": [
@@ -6290,14 +8393,16 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "type": "number"
-          }
+          },
+          "description": "The weight of each feature."
         },
         "agreement": {
           "type": "number",
           "description": "The share of 50 held-out made-up pairs where the weights agree with the panel."
         },
         "source": {
-          "type": "string"
+          "type": "string",
+          "description": "The source of the pairs of the fit."
         }
       },
       "required": [
@@ -6313,19 +8418,22 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "type": "number"
-          }
+          },
+          "description": "The features of the first route."
         },
         "b": {
           "type": "array",
           "items": {
             "type": "number"
-          }
+          },
+          "description": "The features of the second route."
         },
         "first": {
           "enum": [
             0,
             1
-          ]
+          ],
+          "description": "The value 1 tells that the panel prefers the first route."
         }
       },
       "required": [
@@ -6364,11 +8472,19 @@ export const manifest: ExportsManifest = {
         },
         "crossings": {
           "type": "number",
-          "description": "The number of points where two drawn segments cross."
+          "description": "The number of points where two drawn segments cross. A route that joins another route and leaves it on the other side crosses it one time."
         },
         "crossingsEstimated": {
           "type": "boolean",
-          "description": "This value is true when `crossings` is an estimate from a sample of the segments."
+          "description": "This value is true when `crossings` is an estimate. It comes from a sample of the segments, or from the signs when the pairs of routes are too many (`RUN_PAIRS`)."
+        },
+        "crossingsLow": {
+          "type": "number",
+          "description": "The low end of the 95% interval of an estimate. A full count has no interval."
+        },
+        "crossingsHigh": {
+          "type": "number",
+          "description": "The high end of the 95% interval of an estimate."
         },
         "bends": {
           "type": "number",
@@ -6407,21 +8523,54 @@ export const manifest: ExportsManifest = {
         "plugAngle"
       ]
     },
+    "Reading": {
+      "type": "object",
+      "properties": {
+        "ends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EndReading"
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LinkReading"
+          }
+        },
+        "yieldPressure": {
+          "type": "number",
+          "description": "An end with a pressure above this value is pressed."
+        },
+        "demand": {
+          "type": "number",
+          "description": "The total demand of the system. A split keeps the demand of its evaluation. The link merges only after the demand drops below that value. A reading without a demand does not use this rule."
+        }
+      },
+      "required": [
+        "ends",
+        "links",
+        "yieldPressure"
+      ]
+    },
     "RecordTrace": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the stage."
         },
         "ms": {
-          "type": "number"
+          "type": "number",
+          "description": "The time of the stage, in milliseconds."
         },
         "measures": {
           "type": "object",
           "properties": {},
           "additionalProperties": {
             "type": "number"
-          }
+          },
+          "description": "The trace measures of the stage, by name."
         }
       },
       "required": [
@@ -6663,15 +8812,111 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "result": {
-          "$ref": "#/$defs/Result"
+          "$ref": "#/$defs/Result",
+          "description": "The result with its faulty routes repaired."
         },
         "counts": {
-          "$ref": "#/$defs/RepairCounts"
+          "$ref": "#/$defs/RepairCounts",
+          "description": "The counts of the repairs."
         }
       },
       "required": [
         "result",
         "counts"
+      ]
+    },
+    "RerouteInput": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "description": "The nodes of the routes of before."
+        },
+        "after": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Node"
+          },
+          "description": "The nodes after the change."
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Edge"
+          },
+          "description": "The edges of the picture."
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "edge": {
+                "type": "string",
+                "description": "The id of the edge."
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Point"
+                },
+                "description": "The points of the polyline, from the source plug to the target plug."
+              }
+            },
+            "required": [
+              "edge",
+              "points"
+            ]
+          },
+          "description": "The routes of before. An edge with no route here needs a route."
+        },
+        "key": {
+          "type": "object",
+          "description": "The rule of the edges that share their ways. When one edge of a key needs a new route, each edge of that key gets one. Give it for a router with shared ways, so that a trunk stays whole. Without it, each edge is alone.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "edge"
+            ],
+            "inputs": [
+              {
+                "$ref": "#/$defs/Edge"
+              }
+            ],
+            "output": {
+              "type": "string"
+            },
+            "undefinedForNull": true
+          }
+        },
+        "margin": {
+          "type": "number",
+          "description": "The distance at which a route is near a box. The default is 10, twice the margin of the routers."
+        }
+      },
+      "required": [
+        "before",
+        "after",
+        "edges",
+        "routes"
       ]
     },
     "Result": {
@@ -6681,19 +8926,22 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Route"
-          }
+          },
+          "description": "The route of each edge."
         },
         "levels": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Level"
-          }
+          },
+          "description": "The zoom levels, if the router makes them."
         },
         "bundles": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Bundle"
-          }
+          },
+          "description": "The bundles of edges, if the router makes them."
         },
         "runs": {
           "type": "array",
@@ -6709,6 +8957,23 @@ export const manifest: ExportsManifest = {
       },
       "required": [
         "routes"
+      ]
+    },
+    "Ridge": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/Point",
+          "description": "The first end."
+        },
+        "b": {
+          "$ref": "#/$defs/Point",
+          "description": "The second end."
+        }
+      },
+      "required": [
+        "a",
+        "b"
       ]
     },
     "RoomBenchRow": {
@@ -6766,13 +9031,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the family."
         },
         "cols": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of columns of boxes."
         },
         "rows": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of rows of boxes."
         },
         "long": {
           "type": "number",
@@ -6833,13 +9101,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "source": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the box where the link starts."
         },
         "target": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the box where the link stops."
         },
         "count": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of edges of the link."
         }
       },
       "required": [
@@ -6854,13 +9125,15 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Gap"
-          }
+          },
+          "description": "The gaps of the board with their demands."
         },
         "items": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Boxed"
-          }
+          },
+          "description": "The items with their boxes on the open board."
         }
       },
       "required": [
@@ -6872,13 +9145,15 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "edge": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the edge."
         },
         "points": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Point"
-          }
+          },
+          "description": "The points of the polyline, from the source plug to the target plug."
         },
         "through": {
           "type": "array",
@@ -6886,6 +9161,13 @@ export const manifest: ExportsManifest = {
             "type": "string"
           },
           "description": "The ids of the boxes that this route goes through, sorted. A route with no way gets this field. A clean route does not have it. An inner route reads the boxes of its room."
+        },
+        "near": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The ids of the boxes that this route passes nearer than `NEAR_WIDTH` to, sorted (THIN-GAP). Only a route with no `through` gets this field. Such a route goes through no box, but its drawn line can cover the wall of a box. A route with room does not have the field."
         },
         "frame": {
           "type": "string",
@@ -6912,6 +9194,10 @@ export const manifest: ExportsManifest = {
           "type": "number",
           "description": "The share of the overlap with a gap less than half of the weighted median gap."
         },
+        "gap": {
+          "type": "number",
+          "description": "The weighted median gap, in units of the board: the usual distance between two parallel routes. It is `NaN` when no pair is there."
+        },
         "pairs": {
           "type": "number",
           "description": "The count of the pairs of neighbor legs."
@@ -6920,6 +9206,7 @@ export const manifest: ExportsManifest = {
       "required": [
         "cv",
         "low",
+        "gap",
         "pairs"
       ]
     },
@@ -6953,6 +9240,13 @@ export const manifest: ExportsManifest = {
     "RouteInput": {
       "type": "object",
       "properties": {
+        "obstacles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LayoutObstacle"
+          },
+          "description": "The areas that the boxes and the routes must not use."
+        },
         "id": {
           "type": "string",
           "description": "The id: `<set>/<family>/s<seed>`."
@@ -6961,14 +9255,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/LayoutBox"
-          }
-        },
-        "obstacles": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/LayoutObstacle"
           },
-          "description": "The areas that the boxes and the routes must not use."
+          "description": "The boxes of the input."
         },
         "edges": {
           "type": "array",
@@ -7003,7 +9291,7 @@ export const manifest: ExportsManifest = {
         },
         "low": {
           "type": "number",
-          "description": "The low end of the 95% interval of `pairs`, from a bootstrap over the sampled routes (BENCH-PAIRS-HEAP). It equals `pairs` when the count reads all routes. The interval does not include the error of a sample of the pairs in `contact`."
+          "description": "The low end of the 95% interval of `pairs`, from `uStatisticInterval` over the sampled routes (BENCH-PAIRS-HEAP). It equals `pairs` when the count reads all routes. The interval does not include the error of a sample of the pairs in `contact`."
         },
         "high": {
           "type": "number",
@@ -7065,11 +9353,11 @@ export const manifest: ExportsManifest = {
       "properties": {
         "mean": {
           "type": "number",
-          "description": "The mean Fréchet distance between the two routes of an edge, divided by the unit of the board."
+          "description": "The mean Fréchet distance between the two routes of an edge, divided by the width `W` of the board (`boardWidth`)."
         },
         "max": {
           "type": "number",
-          "description": "The largest Fréchet distance, divided by the unit of the board."
+          "description": "The largest Fréchet distance, divided by the width `W` of the board."
         },
         "moved": {
           "type": "number",
@@ -7104,10 +9392,124 @@ export const manifest: ExportsManifest = {
         "gap": {
           "type": "number",
           "description": "The least distance of two neighbor plugs of one wall, in the mean height of their rows. A wall with one plug gives no value."
+        },
+        "corner": {
+          "type": "number",
+          "description": "The number of pairs of overlapping plugs near a corner, one plug on each of the two walls. Lower is better. The row of a plug is a square around it, with the row height as its side. The field `fit` reads one wall, so it does not see such a pair."
         }
       },
       "required": [
-        "fit"
+        "fit",
+        "corner"
+      ]
+    },
+    "RudyOptions": {
+      "type": "object",
+      "properties": {
+        "read": {
+          "enum": [
+            "mean",
+            "peak"
+          ],
+          "description": "The value that a gap reads from the density along it. The default is `peak`."
+        },
+        "wire": {
+          "type": "number",
+          "description": "The number of lanes that one expected wire takes. A value above 1 leaves room for detours. The default is 1."
+        },
+        "spacing": {
+          "type": "number",
+          "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+        },
+        "snap": {
+          "type": "number",
+          "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+        },
+        "gutter": {
+          "type": "number",
+          "description": "The smallest width of each gap. The default is 8."
+        },
+        "lanes": {
+          "enum": [
+            "count",
+            "link"
+          ],
+          "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+        }
+      }
+    },
+    "Rule": {
+      "type": "object",
+      "properties": {
+        "select": {
+          "$ref": "#/$defs/RuleSelect"
+        },
+        "term": {
+          "$ref": "#/$defs/RuleTerm"
+        },
+        "weight": {
+          "type": "number",
+          "description": "The weight of the term in the energy, a number larger than 0."
+        },
+        "distance": {
+          "type": "number",
+          "description": "The distance of a term `gap`. The default is the option `clearance` of the solver."
+        },
+        "window": {
+          "type": "number",
+          "description": "The number of points on each side of a crossing that a term `angle` turns, from 1 to 6 (RULE-049). The default is 1: only the two ends of the leg. Each point farther from the crossing gets half the part of the point before it."
+        },
+        "directions": {
+          "type": "number",
+          "description": "The number of directions of the field of a term `direction`, from 2 to 16 (RULE-004). The value 4 is orthogonal, and 8 is octilinear. The default is 8."
+        },
+        "image": {
+          "type": "object",
+          "properties": {
+            "side": {
+              "type": "number",
+              "description": "The number of cells along the longer side of the image at the first level, from 32 to 512. The default is 128."
+            },
+            "kernel": {
+              "type": "number",
+              "description": "The radius of a drawn line, in cells, from 1 to 4. It is the same at each level, as a line width in screen pixels. The default is 2."
+            },
+            "cap": {
+              "type": "number",
+              "description": "The ink of a cell that costs nothing, from 0 to 8. One line gives the ink 1 at its center. The default is 1.5."
+            },
+            "density": {
+              "type": "number",
+              "description": "The weight of the ink over the cap (RULE-027), from 0 to 8. The default is 1."
+            },
+            "boxInk": {
+              "type": "number",
+              "description": "The weight of the ink over the boxes (RULE-027), from 0 to 8. The default is 1."
+            },
+            "clutter": {
+              "type": "number",
+              "description": "The weight of the direction clutter (RULE-029), from 0 to 8. The default is 0."
+            },
+            "window": {
+              "type": "number",
+              "description": "The radius of the window of the direction clutter, in cells, from 1 to 16. The default is 4."
+            },
+            "symmetry": {
+              "type": "number",
+              "description": "The symmetry of the common direction. With 2, only parallel legs have a common direction, as in the record. With 4, legs at right angles have it too. The default is 2."
+            },
+            "levels": {
+              "type": "number",
+              "description": "The number of zoom levels in the sum (RULE-031), from 1 to 4. Each level draws the board at half the scale of the level before it. The default is 1."
+            }
+          },
+          "description": "The options of the loss of a term `image`. The default is `IMAGE_LOSS_DEFAULTS`: the ink over a cap and over the boxes, at one level."
+        }
+      },
+      "required": [
+        "select",
+        "term",
+        "weight"
       ]
     },
     "RuleCount": {
@@ -7123,16 +9525,20 @@ export const manifest: ExportsManifest = {
             "room",
             "router",
             "whole"
-          ]
+          ],
+          "description": "The step that the strategy implements."
         },
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "rule": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the proposed rule."
         },
         "count": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of times that the strategy broke the rule."
         }
       },
       "required": [
@@ -7140,6 +9546,98 @@ export const manifest: ExportsManifest = {
         "strategy",
         "rule",
         "count"
+      ]
+    },
+    "RuleSelect": {
+      "enum": [
+        "free",
+        "free-boxes",
+        "free-crossings",
+        "free-image",
+        "free-pairs"
+      ]
+    },
+    "RuleSet": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rule"
+          }
+        },
+        "variable": {
+          "enum": [
+            "legs",
+            "points"
+          ],
+          "description": "What the solver moves. The default is `legs`."
+        },
+        "guard": {
+          "enum": [
+            "board",
+            "routes"
+          ],
+          "description": "What the solver does when the crossings of the board rise. The default is `board`."
+        }
+      },
+      "required": [
+        "rules"
+      ]
+    },
+    "RuleTerm": {
+      "enum": [
+        "angle",
+        "direction",
+        "gap",
+        "hold",
+        "image",
+        "spring"
+      ]
+    },
+    "RunEnv": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "type": "string",
+          "description": "The version of Node.js."
+        },
+        "os": {
+          "type": "string",
+          "description": "The operating system."
+        },
+        "arch": {
+          "type": "string",
+          "description": "The architecture of the processor."
+        },
+        "runner": {
+          "type": "string",
+          "description": "The name of the runner, for example `ubuntu-latest` or `local`."
+        },
+        "cpu": {
+          "type": "string",
+          "description": "The model of the processor."
+        },
+        "cpus": {
+          "type": "number",
+          "description": "The count of the logical processors."
+        },
+        "mode": {
+          "type": "string",
+          "description": "The mode of the timing, for example `process` or `fresh` of `paired-time/1`. Each timing record names its mode."
+        },
+        "context": {
+          "type": "string",
+          "description": "The context of the run, for example `ci` or `local`, with the Node flags."
+        }
+      },
+      "required": [
+        "node",
+        "os",
+        "arch",
+        "runner",
+        "cpu",
+        "cpus"
       ]
     },
     "RunProfile": {
@@ -7164,7 +9662,22 @@ export const manifest: ExportsManifest = {
         "max"
       ]
     },
-    "Sample": {
+    "Rung": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "number"
+        },
+        "links": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "items",
+        "links"
+      ]
+    },
+    "Sample_1": {
       "type": "object",
       "properties": {
         "p": {
@@ -7181,6 +9694,27 @@ export const manifest: ExportsManifest = {
         "p",
         "tx",
         "ty"
+      ]
+    },
+    "SavingsRider": {
+      "type": "object",
+      "properties": {
+        "own": {
+          "type": "number"
+        },
+        "alone": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "own",
+        "alone"
+      ]
+    },
+    "SavingsShare": {
+      "enum": [
+        "equal",
+        "length"
       ]
     },
     "ScaleCluster": {
@@ -7207,11 +9741,19 @@ export const manifest: ExportsManifest = {
         "death"
       ]
     },
+    "SchematicDirections": {
+      "enum": [
+        "4",
+        "6",
+        "8"
+      ]
+    },
     "ScreenFamily": {
       "type": "object",
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the family."
         },
         "shows": {
           "type": "string",
@@ -7290,6 +9832,95 @@ export const manifest: ExportsManifest = {
         "cell": {
           "$ref": "#/$defs/LayoutCell",
           "description": "The cell of each member in the taxonomy of the corpus."
+        },
+        "variant": {
+          "type": "object",
+          "description": "This function gives the base, the change and the step of the member `k` of a change sequence. Without it, no member is a variant.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "k"
+            ],
+            "inputs": [
+              {
+                "type": "number"
+              }
+            ],
+            "output": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "type": "number",
+                  "description": "The place of the input in a change sequence."
+                },
+                "base": {
+                  "type": "string",
+                  "description": "The id of the base input of a variant. The stability measures compare the run on the variant with the run on its base."
+                },
+                "change": {
+                  "enum": [
+                    "add",
+                    "packed",
+                    "remove",
+                    "reorder",
+                    "resize"
+                  ],
+                  "description": "The change from the base input to this variant."
+                }
+              }
+            }
+          }
+        },
+        "obstacles": {
+          "type": "object",
+          "description": "This function gives the ids of the nodes of the member `k` that the input file writes as `obstacles`. Without it, the input has no obstacles.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "k"
+            ],
+            "inputs": [
+              {
+                "type": "number"
+              }
+            ],
+            "output": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       },
       "required": [
@@ -7308,10 +9939,12 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/LayoutRecord"
-          }
+          },
+          "description": "One record for each strategy and input."
         },
         "summary": {
-          "$ref": "#/$defs/ScreenSummary"
+          "$ref": "#/$defs/ScreenSummary",
+          "description": "The summary over the inputs."
         }
       },
       "required": [
@@ -7330,7 +9963,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/ScreenFamily"
-          }
+          },
+          "description": "The families of boards of the set."
         },
         "claims": {
           "$ref": "#/$defs/CorpusClaims",
@@ -7364,7 +9998,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "candidate": {
           "type": "boolean",
@@ -7450,10 +10085,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "set": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the screen set."
         },
         "step": {
-          "$ref": "#/$defs/ScreenStep"
+          "$ref": "#/$defs/ScreenStep",
+          "description": "The step that the screen ran."
         },
         "inputs": {
           "type": "number",
@@ -7495,7 +10132,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/PredictionCheck"
-          }
+          },
+          "description": "Each prediction with its measured value."
         },
         "gap": {
           "type": "array",
@@ -7564,6 +10202,15 @@ export const manifest: ExportsManifest = {
         "work"
       ]
     },
+    "SearchRunOptions": {
+      "type": "object",
+      "properties": {
+        "full": {
+          "type": "boolean",
+          "description": "With `true`, the search routes and scores all the edges of each plan. The default is `false`: it keeps the routes and the parts of the score that a move does not change."
+        }
+      }
+    },
     "SearchTermWork": {
       "type": "object",
       "properties": {
@@ -7586,13 +10233,15 @@ export const manifest: ExportsManifest = {
       "properties": {
         "id": {
           "type": "string",
-          "description": "The path from the root: \"s\", then one digit from 0 to 3 for each step down."
+          "description": "The path from the root: \"s\", then one digit from 0 to 3 for each step down. A grouping rule can have more children for a section. Such a rule puts a separator before the number of each child."
         },
         "depth": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of steps from the root. The root has the depth 0."
         },
         "cell": {
-          "$ref": "#/$defs/Box"
+          "$ref": "#/$defs/Box",
+          "description": "The box of the section."
         },
         "nodes": {
           "type": "array",
@@ -7605,7 +10254,12 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Section"
-          }
+          },
+          "description": "The sections in this section. A leaf has none."
+        },
+        "hub": {
+          "$ref": "#/$defs/Point",
+          "description": "The place of the hub of the section. The router `sections` takes the corner nearest to it. Without it, the router uses the mean of the centers of the nodes."
         }
       },
       "required": [
@@ -7692,13 +10346,15 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the segment."
         },
         "points": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Point"
-          }
+          },
+          "description": "The points of the segment."
         },
         "edges": {
           "type": "array",
@@ -7730,13 +10386,15 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Segment"
-          }
+          },
+          "description": "Each segment one time."
         },
         "paths": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Path"
-          }
+          },
+          "description": "The path of each edge through the segments."
         }
       },
       "required": [
@@ -7748,14 +10406,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "segment": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the segment."
         },
         "reverse": {
           "type": "boolean",
           "description": "This value is true when the edge goes from the last point of the segment to its first point."
         },
         "lane": {
-          "type": "number"
+          "type": "number",
+          "description": "The index of the lane of the edge in the segment, from 0."
         }
       },
       "required": [
@@ -7802,7 +10462,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "winner": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the best candidate."
         },
         "kept": {
           "type": "array",
@@ -7818,6 +10479,14 @@ export const manifest: ExportsManifest = {
       "required": [
         "winner",
         "kept"
+      ]
+    },
+    "SequenceChange": {
+      "enum": [
+        "add",
+        "remove",
+        "reorder",
+        "resize"
       ]
     },
     "ShapeSkeleton": {
@@ -7857,7 +10526,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the run."
         },
         "key": {
           "type": "string",
@@ -7867,7 +10537,8 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Point"
-          }
+          },
+          "description": "The points of the shared way."
         },
         "edges": {
           "type": "array",
@@ -7891,6 +10562,10 @@ export const manifest: ExportsManifest = {
     "SharedWaysOptions": {
       "type": "object",
       "properties": {
+        "alpha": {
+          "type": "number",
+          "description": "The exponent of the flow cost, from 0.1 to 1. A smaller value gives more sharing. The default is 0.6. Only the cost `flow` uses it."
+        },
         "margin": {
           "type": "number",
           "description": "The distance from a box to the corners of the graph. The default is 5."
@@ -7923,6 +10598,10 @@ export const manifest: ExportsManifest = {
         "smooth": {
           "type": "boolean",
           "description": "With `smooth`, a way in clear view uses the inflection rule, and the other ways get round corners."
+        },
+        "linkCost": {
+          "type": "number",
+          "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
         },
         "outSteps": {
           "type": "boolean",
@@ -7973,10 +10652,6 @@ export const manifest: ExportsManifest = {
           ],
           "description": "The edges with one key share their ways. The option takes a rule or the name of a built-in rule (`GROUP_RULE_NAMES`). Without a rule, or with `all`, all edges share. An edge without a key shares with no edge."
         },
-        "alpha": {
-          "type": "number",
-          "description": "The exponent of the flow cost, from 0.1 to 1. A smaller value gives more sharing. The default is 0.6. Only the cost `flow` uses it."
-        },
         "capacity": {
           "type": "number",
           "description": "The cost of a lane that does not fit in its channel (HWY-016). One more edge on a link with `f` edges of the key costs `capacity * max(0, (f + 1) * laneWidth - width)` more. `width` is the free space across the link (`channelWidth`). The default is 0: the router does not read the channels."
@@ -8025,6 +10700,45 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "Sheet": {
+      "type": "object",
+      "properties": {
+        "x0": {
+          "type": "number"
+        },
+        "y0": {
+          "type": "number"
+        },
+        "size": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "free": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "x-procedures-codec": "typed-array",
+          "x-procedures-typed-array": "Uint8Array",
+          "description": "The value is 1 for a cell that conducts, else 0."
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "size",
+        "w",
+        "h",
+        "free"
+      ]
+    },
     "Side": {
       "enum": [
         "east",
@@ -8033,10 +10747,91 @@ export const manifest: ExportsManifest = {
         "west"
       ]
     },
+    "SideFlips": {
+      "type": "object",
+      "properties": {
+        "links": {
+          "type": "number"
+        },
+        "flips": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "links",
+        "flips"
+      ]
+    },
+    "Sides": {
+      "type": "object",
+      "properties": {
+        "top": {
+          "type": "number",
+          "description": "The value of the top side."
+        },
+        "right": {
+          "type": "number",
+          "description": "The value of the right side."
+        },
+        "bottom": {
+          "type": "number",
+          "description": "The value of the bottom side."
+        },
+        "left": {
+          "type": "number",
+          "description": "The value of the left side."
+        }
+      },
+      "required": [
+        "top",
+        "right",
+        "bottom",
+        "left"
+      ]
+    },
+    "SimplifyMethod": {
+      "enum": [
+        "dp",
+        "vw"
+      ]
+    },
     "SkeletonGroups": {
       "enum": [
         "keys",
         "quickbundles"
+      ]
+    },
+    "SkeletonResult": {
+      "type": "object",
+      "properties": {
+        "routes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Route"
+          }
+        },
+        "tried": {
+          "type": "number"
+        },
+        "free": {
+          "type": "number",
+          "description": "The bends that a move can change: each bend of a route that is not an end."
+        },
+        "reached": {
+          "type": "number",
+          "description": "The free bends that went the full way. With the share 1, these bends are on the skeleton."
+        },
+        "stopped": {
+          "type": "number",
+          "description": "The free bends with a point of the skeleton in reach, where the guard of the boxes refused each move."
+        }
+      },
+      "required": [
+        "routes",
+        "tried",
+        "free",
+        "reached",
+        "stopped"
       ]
     },
     "SkeletonTarget": {
@@ -8223,6 +11018,25 @@ export const manifest: ExportsManifest = {
         "children"
       ]
     },
+    "SplitEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/SplitReason"
+        },
+        "forced": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "reason",
+        "forced"
+      ]
+    },
     "SplitFold": {
       "type": "object",
       "properties": {
@@ -8230,18 +11044,228 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {
             "type": "number"
-          }
+          },
+          "description": "The seeds that fit a selector."
         },
         "heldOut": {
           "type": "array",
           "items": {
             "type": "number"
-          }
+          },
+          "description": "The seeds that score the selector."
         }
       },
       "required": [
         "train",
         "heldOut"
+      ]
+    },
+    "SplitMemory": {
+      "type": "object",
+      "properties": {
+        "evaluations": {
+          "type": "number",
+          "description": "The count of the evaluations before this one. The next evaluation has this index."
+        },
+        "pressed": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "x-procedures-codec": "map",
+          "description": "This map gives, for each link that is not split, the count of the evaluations in a row with a split condition."
+        },
+        "relaxed": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "x-procedures-codec": "map",
+          "description": "This map gives, for each split link, the count of the evaluations in a row with the merge condition."
+        },
+        "split": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/SplitRecord"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "x-procedures-codec": "map",
+          "description": "The split links."
+        }
+      },
+      "required": [
+        "evaluations",
+        "pressed",
+        "relaxed",
+        "split"
+      ]
+    },
+    "SplitOptions": {
+      "type": "object",
+      "properties": {
+        "pressEvaluations": {
+          "type": "number",
+          "description": "A split condition must hold for this count of evaluations in a row."
+        },
+        "mergeEvaluations": {
+          "type": "number",
+          "description": "The merge condition must hold for this count of evaluations in a row. This value must be more than `pressEvaluations`."
+        },
+        "mergeSize": {
+          "type": "number",
+          "description": "A merge needs each end at `mergeSize * restSize` or more."
+        },
+        "relief": {
+          "type": "number",
+          "description": "A merge needs each end below `relief * yieldPressure`."
+        },
+        "unclosed": {
+          "type": "number",
+          "description": "A link cannot close when its closure value is below `unclosed * need`. The value 0 tells that the ends do not touch."
+        },
+        "demandDrop": {
+          "type": "number",
+          "description": "The least drop of the demand that counts for a merge."
+        }
+      },
+      "required": [
+        "pressEvaluations",
+        "mergeEvaluations",
+        "mergeSize",
+        "relief",
+        "unclosed",
+        "demandDrop"
+      ]
+    },
+    "SplitReason": {
+      "enum": [
+        "forced",
+        "unclosed",
+        "undersize"
+      ]
+    },
+    "SplitRecord": {
+      "type": "object",
+      "properties": {
+        "since": {
+          "type": "number",
+          "description": "The index of the evaluation that split the link, from 0."
+        },
+        "forced": {
+          "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/SplitReason"
+        },
+        "demand": {
+          "type": "number",
+          "description": "The demand of the evaluation that split the link, when the reading had a demand."
+        }
+      },
+      "required": [
+        "since",
+        "forced",
+        "reason"
+      ]
+    },
+    "SplitState": {
+      "type": "object",
+      "properties": {
+        "evaluations": {
+          "type": "number",
+          "description": "The count of the runs of the gate before this run."
+        },
+        "pressed": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "The count of the runs in a row with a split condition, for each link that is not split."
+        },
+        "relaxed": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "The count of the runs in a row with the merge condition, for each split link."
+        },
+        "split": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/SplitRecord"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "description": "The split links."
+        },
+        "base": {
+          "$ref": "#/$defs/HighwayPlan",
+          "description": "The plan before the gate, with stable ids. The next run matches its highways with these highways."
+        }
+      },
+      "required": [
+        "evaluations",
+        "pressed",
+        "relaxed",
+        "split",
+        "base"
       ]
     },
     "Spread": {
@@ -8252,7 +11276,8 @@ export const manifest: ExportsManifest = {
           "description": "The number of values."
         },
         "median": {
-          "type": "number"
+          "type": "number",
+          "description": "The middle value."
         },
         "q1": {
           "type": "number",
@@ -8267,10 +11292,12 @@ export const manifest: ExportsManifest = {
           "description": "The interquartile range: `q3 - q1`."
         },
         "min": {
-          "type": "number"
+          "type": "number",
+          "description": "The smallest value."
         },
         "max": {
-          "type": "number"
+          "type": "number",
+          "description": "The largest value."
         }
       },
       "required": [
@@ -8304,10 +11331,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "mean": {
-          "type": "number"
+          "type": "number",
+          "description": "The mean distance over the edges, in units of the board."
         },
         "max": {
-          "type": "number"
+          "type": "number",
+          "description": "The largest distance over the edges, in units of the board."
         },
         "moved": {
           "type": "number",
@@ -8368,7 +11397,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "step": {
-          "$ref": "#/$defs/CompareStep"
+          "$ref": "#/$defs/CompareStep",
+          "description": "The step that the strategies implement."
         },
         "rows": {
           "type": "array",
@@ -8407,6 +11437,22 @@ export const manifest: ExportsManifest = {
         "excluded"
       ]
     },
+    "StraightStopOptions": {
+      "type": "object",
+      "properties": {
+        "turnsBack": {
+          "enum": [
+            "drop",
+            "keep"
+          ],
+          "description": "With `drop`, a tip where the line turns back on itself goes too, so the drawn line gets shorter. The default is `keep`."
+        },
+        "same": {
+          "type": "number",
+          "description": "Two points at this distance or less are one point. The default is 0."
+        }
+      }
+    },
     "StrategyConfig": {
       "type": "object",
       "properties": {
@@ -8438,16 +11484,20 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "edge": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of the edge."
         },
         "s": {
-          "$ref": "#/$defs/Point"
+          "$ref": "#/$defs/Point",
+          "description": "The point out of the source plug."
         },
         "t": {
-          "$ref": "#/$defs/Point"
+          "$ref": "#/$defs/Point",
+          "description": "The point out of the target plug."
         },
         "base": {
-          "type": "number"
+          "type": "number",
+          "description": "The length of the first route of the edge."
         }
       },
       "required": [
@@ -8457,14 +11507,61 @@ export const manifest: ExportsManifest = {
         "base"
       ]
     },
+    "StreetGraph": {
+      "type": "object",
+      "properties": {
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "description": "The points of the nodes."
+        },
+        "adj": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "description": "The indices of the neighbor nodes of each node."
+        },
+        "streets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FreeLine"
+          },
+          "description": "The free pieces of the cut lines."
+        },
+        "along": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "description": "The nodes on each street, in their order along it."
+        }
+      },
+      "required": [
+        "points",
+        "adj",
+        "streets",
+        "along"
+      ]
+    },
     "StreetRide": {
       "type": "object",
       "properties": {
         "on": {
-          "$ref": "#/$defs/Point"
+          "$ref": "#/$defs/Point",
+          "description": "The point where the edge joins the street."
         },
         "off": {
-          "$ref": "#/$defs/Point"
+          "$ref": "#/$defs/Point",
+          "description": "The point where the edge leaves the street."
         },
         "ride": {
           "type": "number",
@@ -8488,6 +11585,102 @@ export const manifest: ExportsManifest = {
         "room"
       ]
     },
+    "StressResult": {
+      "type": "object",
+      "properties": {
+        "routes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Route"
+          }
+        },
+        "stress": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "routes",
+        "stress"
+      ]
+    },
+    "StrokeRule": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "area"
+            },
+            "one": {
+              "const": true
+            },
+            "width": {
+              "type": "number"
+            },
+            "link": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "rule",
+            "width",
+            "link"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "lanes"
+            },
+            "by": {
+              "type": "string"
+            },
+            "width": {
+              "type": "number"
+            },
+            "gap": {
+              "type": "number"
+            },
+            "minor": {
+              "const": true
+            }
+          },
+          "required": [
+            "rule",
+            "by",
+            "width",
+            "gap"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rule": {
+              "const": "merge"
+            },
+            "tolerance": {
+              "type": "number"
+            },
+            "width": {
+              "type": "number"
+            },
+            "most": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "rule",
+            "tolerance",
+            "width",
+            "most"
+          ]
+        }
+      ]
+    },
     "StubEnds": {
       "enum": [
         "both",
@@ -8508,19 +11701,23 @@ export const manifest: ExportsManifest = {
             "room",
             "router",
             "whole"
-          ]
+          ],
+          "description": "The step that the strategies implement."
         },
         "fixture": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the fixture family."
         },
         "nodes": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of nodes of the fixture."
         },
         "objectives": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Objective"
-          }
+          },
+          "description": "The axes of the front."
         },
         "front": {
           "type": "array",
@@ -8590,31 +11787,36 @@ export const manifest: ExportsManifest = {
             "stabilityMax",
             "curveMax",
             "curveRouter"
-          ]
+          ],
+          "description": "The options of the run, with the defaults filled in."
         },
         "rows": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/SuiteRow"
-          }
+          },
+          "description": "One row for each strategy, fixture and seed."
         },
         "summaries": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/SuiteSummary"
-          }
+          },
+          "description": "The spread of each measure over the seeds."
         },
         "fronts": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/SuiteFront"
-          }
+          },
+          "description": "The Pareto front of each step on each fixture family."
         },
         "rules": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/RuleCount"
-          }
+          },
+          "description": "The counts of the proposed hard rules."
         },
         "capped": {
           "type": "array",
@@ -8645,7 +11847,8 @@ export const manifest: ExportsManifest = {
             "room",
             "router",
             "whole"
-          ]
+          ],
+          "description": "The step that the strategy implements."
         },
         "fixture": {
           "type": "string",
@@ -8656,13 +11859,16 @@ export const manifest: ExportsManifest = {
           "description": "The index of the seed in the family, from 0."
         },
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "nodes": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of nodes of the fixture."
         },
         "edges": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of edges of the fixture."
         },
         "violations": {
           "type": "number",
@@ -8728,19 +11934,24 @@ export const manifest: ExportsManifest = {
             "room",
             "router",
             "whole"
-          ]
+          ],
+          "description": "The step that the strategy implements."
         },
         "fixture": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the fixture family."
         },
         "strategy": {
-          "type": "string"
+          "type": "string",
+          "description": "The name of the strategy."
         },
         "nodes": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of nodes of the fixture."
         },
         "seeds": {
-          "type": "number"
+          "type": "number",
+          "description": "The number of seeds of the summary."
         },
         "violations": {
           "type": "number",
@@ -8751,7 +11962,8 @@ export const manifest: ExportsManifest = {
           "properties": {},
           "additionalProperties": {
             "$ref": "#/$defs/Spread"
-          }
+          },
+          "description": "The spread of each measure, by its key."
         }
       },
       "required": [
@@ -8768,10 +11980,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "min": {
-          "type": "number"
+          "type": "number",
+          "description": "The least supported value."
         },
         "max": {
-          "type": "number"
+          "type": "number",
+          "description": "The largest supported value."
         }
       }
     },
@@ -8779,10 +11993,12 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "discount": {
-          "type": "number"
+          "type": "number",
+          "description": "The option `discount` of the router `shared`."
         },
         "margin": {
-          "type": "number"
+          "type": "number",
+          "description": "The option `margin` of the router `shared`."
         }
       },
       "required": [
@@ -8803,12 +12019,79 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "TermiteOptions": {
+      "type": "object",
+      "properties": {
+        "radius": {
+          "type": "number",
+          "description": "The smallest distance between two peaks, in mean node sizes, from 2 to 10. The default is 4."
+        },
+        "steps": {
+          "type": "number",
+          "description": "The number of growth steps, from 10 to 100. The default is 30."
+        },
+        "decay": {
+          "type": "number",
+          "description": "The share of the deposit that fades at each step, from 0.05 to 0.5. The default is 0.2."
+        },
+        "cell": {
+          "type": "number",
+          "description": "The size of a grid cell, in mean node sizes, from 0.5 to 2. The default is 1."
+        },
+        "cap": {
+          "type": "number",
+          "description": "A section with more nodes splits. The default is 8."
+        },
+        "maxDepth": {
+          "type": "number",
+          "description": "The tree stops at this depth. The default is 16."
+        },
+        "collapse": {
+          "type": "number",
+          "description": "A cell shrinks to one quarter at most this many times without a split. Then it stops. The default is 32."
+        }
+      }
+    },
+    "TermitePeak": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Point"
+        },
+        "strength": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "at",
+        "strength"
+      ]
+    },
     "TerritoryPoints": {
       "enum": [
         "bends",
         "both",
         "plugs"
       ]
+    },
+    "ThinLaneOptions": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "pixels": {
+          "type": "number"
+        },
+        "routesAt": {
+          "type": "number",
+          "description": "When a node is at least this wide on the screen, the view shows each route."
+        },
+        "itemAt": {
+          "type": "number",
+          "description": "A level is fine enough when its median item is at least this wide on the screen."
+        }
+      }
     },
     "TimingEnv": {
       "type": "object",
@@ -8833,6 +12116,10 @@ export const manifest: ExportsManifest = {
         },
         "context": {
           "type": "string"
+        },
+        "runner": {
+          "type": "string",
+          "description": "The name of the runner, for example `ubuntu-latest`."
         }
       },
       "required": [
@@ -8868,6 +12155,56 @@ export const manifest: ExportsManifest = {
         "q95"
       ]
     },
+    "TrackArm": {
+      "anyOf": [
+        {
+          "const": "dogleg"
+        },
+        {
+          "const": "free"
+        },
+        {
+          "const": "greedy"
+        },
+        {
+          "const": "left-edge"
+        },
+        {
+          "const": "stack"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tracks": {
+              "$ref": "#/$defs/LaneTracks"
+            },
+            "passes": {
+              "type": "number",
+              "description": "The most passes over all gaps (EDA-013). The default is 1: each gap gets its lanes one time, from the links as they come. Each later pass reads the lanes of the other gaps. So it also sees the crossings of two links that turn at the same junction of two gaps. A gap gets new lanes only when they give fewer crossings. Thus no pass adds a crossing. Only the order `crossings` with a rule that gives each piece one lane (`stack`, `left-edge` or `free`) has later passes."
+            },
+            "maxJogs": {
+              "type": "number",
+              "description": "The most lane changes of one piece with the rule `dogleg`. The default is 1."
+            },
+            "jogCost": {
+              "type": "number",
+              "description": "The price of one lane change with the rule `greedy`, in crossings. A change must remove more crossings than its price. The default is 1. One passed piece saves at most two crossings. So with 2 or more, no piece changes its lane."
+            },
+            "spareLanes": {
+              "type": "number",
+              "description": "The most lanes that the rule `greedy` adds to the density of a gap. The default is 0. A gap gets no more lanes than the rule `left-edge` gives it. More free lanes give fewer crossings, so this option trades lanes for crossings."
+            },
+            "minPart": {
+              "type": "number",
+              "description": "The shortest part of a piece that changes its lane, in lanes of the width `spacing`. The default is 0: a part can have any length. The rules `dogleg` and `greedy` read it. It keeps two bends of a link apart, so an arc has room between them."
+            }
+          },
+          "required": [
+            "tracks"
+          ]
+        }
+      ]
+    },
     "TrackBenchRow": {
       "type": "object",
       "properties": {
@@ -8880,6 +12217,10 @@ export const manifest: ExportsManifest = {
         },
         "tracks": {
           "$ref": "#/$defs/LaneTracks"
+        },
+        "option": {
+          "type": "string",
+          "description": "The option of the rule that is not the default, for example `passes 8`. With the defaults, it is empty."
         },
         "gaps": {
           "type": "number",
@@ -8901,6 +12242,10 @@ export const manifest: ExportsManifest = {
           "type": "number",
           "description": "The crossings of the links of the far view (`measureQuality`)."
         },
+        "pairs": {
+          "type": "number",
+          "description": "The crossings between two different links (`routePairCrossings`). Two links in one line count here, and `crossings` counts the line one time."
+        },
         "ink": {
           "type": "number",
           "description": "The ink of the links of the far view."
@@ -8912,26 +12257,100 @@ export const manifest: ExportsManifest = {
         "through": {
           "type": "number",
           "description": "The number of links of the far view that go through a box."
+        },
+        "bends": {
+          "type": "number",
+          "description": "R3: the mean number of bends of a link."
+        },
+        "junctions": {
+          "type": "number",
+          "description": "The crossings inside the junctions of two gaps (`junctionCrossings`)."
+        },
+        "spare": {
+          "type": "number",
+          "description": "The crossings inside a junction that a switchbox can remove with fixed lane ends (`junctionCrossings`)."
         }
       },
       "required": [
         "fixture",
         "board",
         "tracks",
+        "option",
         "gaps",
         "lanes",
         "density",
         "squeezed",
         "crossings",
+        "pairs",
         "ink",
         "separation",
-        "through"
+        "through",
+        "bends",
+        "junctions",
+        "spare"
       ]
     },
     "TrafficRule": {
       "enum": [
         "left",
         "right"
+      ]
+    },
+    "Trail": {
+      "type": "object",
+      "properties": {
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TrailRef"
+          }
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        }
+      },
+      "required": [
+        "refs",
+        "points"
+      ]
+    },
+    "TrailRef": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "number"
+        },
+        "reverse": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "track",
+        "reverse"
+      ]
+    },
+    "Trunk": {
+      "type": "object",
+      "properties": {
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "points",
+        "lines"
       ]
     },
     "TwoWaySide": {
@@ -8941,41 +12360,54 @@ export const manifest: ExportsManifest = {
         "right"
       ]
     },
-    "ValueOption_unknown": {
+    "Variable": {
       "type": "object",
       "properties": {
-        "type": {
-          "enum": [
-            "function",
-            "list",
-            "object",
-            "strategy"
-          ]
+        "route": {
+          "type": "number"
         },
-        "step": {
-          "enum": [
-            "curve",
-            "group",
-            "highway",
-            "levels",
-            "plugs",
-            "room",
-            "router",
-            "whole"
-          ],
-          "description": "The step of the strategy, for the type `strategy`. A control lists the strategies of this step of a registry."
+        "k": {
+          "type": "number",
+          "description": "The index of the first point that it moves."
         },
-        "default": {
-          "description": "The strategy uses this value when the caller and `defaults` give no value."
+        "last": {
+          "type": "number",
+          "description": "The index of the last point that it moves. A leg has `k + 1`, and a point has `k`."
         },
-        "describe": {
-          "type": "string",
-          "description": "One short sentence that tells what the option sets. The site and the documents show it."
+        "nx": {
+          "type": "number",
+          "description": "The unit direction of the move."
+        },
+        "ny": {
+          "type": "number"
+        },
+        "boxes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Box"
+          },
+          "description": "The boxes near the points that it moves."
         }
       },
       "required": [
-        "type",
-        "describe"
+        "route",
+        "k",
+        "last",
+        "nx",
+        "ny",
+        "boxes"
+      ]
+    },
+    "VariantMetric": {
+      "enum": [
+        "diamond",
+        "rank"
+      ]
+    },
+    "VascularOrder": {
+      "enum": [
+        "far",
+        "near"
       ]
     },
     "VenationBackbone": {
@@ -9104,6 +12536,10 @@ export const manifest: ExportsManifest = {
         },
         "found": {
           "type": "boolean"
+        },
+        "held": {
+          "type": "boolean",
+          "description": "The hook `refine` sets this value when the way keeps its corners. The router `shared` itself does not set it."
         }
       },
       "required": [
@@ -9134,6 +12570,10 @@ export const manifest: ExportsManifest = {
         "outSteps": {
           "type": "boolean",
           "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+        },
+        "linkCost": {
+          "type": "number",
+          "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
         }
       }
     },
@@ -9145,7 +12585,8 @@ export const manifest: ExportsManifest = {
           "description": "The board: the graph, or the graph with the gaps that a room strategy opened. It has the edges of the input."
         },
         "result": {
-          "$ref": "#/$defs/Result"
+          "$ref": "#/$defs/Result",
+          "description": "The routes on the board."
         }
       },
       "required": [
@@ -9217,6 +12658,588 @@ export const manifest: ExportsManifest = {
         "maxAngle",
         "adhesion",
         "minOverlap"
+      ]
+    },
+    "ZoomFault": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "empty",
+            "labels-overlap",
+            "rung-missing",
+            "way-back"
+          ]
+        },
+        "frame": {
+          "type": "number",
+          "description": "The index of the frame, or -1 for a fault of the full zoom."
+        },
+        "scale": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "frame",
+        "scale",
+        "text"
+      ]
+    },
+    "ZoomFrame": {
+      "type": "object",
+      "properties": {
+        "view": {
+          "$ref": "#/$defs/ZoomView"
+        },
+        "rung": {
+          "type": "number",
+          "description": "The index of the rung at this scale."
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ZoomLayer"
+          }
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FrameLabel"
+          }
+        }
+      },
+      "required": [
+        "view",
+        "rung",
+        "layers",
+        "labels"
+      ]
+    },
+    "ZoomGraph": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ZoomNode"
+          }
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ZoomLine"
+          }
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ZoomTrack"
+          }
+        }
+      },
+      "required": [
+        "nodes",
+        "lines",
+        "tracks"
+      ]
+    },
+    "ZoomLabel": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "type": "string",
+          "description": "The node that the label names."
+        },
+        "kind": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "size": {
+          "type": "number",
+          "description": "The size of the text in pixels."
+        },
+        "id": {
+          "type": "string"
+        },
+        "anchor": {
+          "type": "number",
+          "description": "The index of the anchor that the label names."
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "ox": {
+          "type": "number",
+          "description": "The place of the top left corner of the label, in pixels from its anchor."
+        },
+        "oy": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "node",
+        "kind",
+        "text",
+        "tags",
+        "size",
+        "id",
+        "anchor",
+        "x",
+        "y",
+        "ox",
+        "oy",
+        "w",
+        "h",
+        "from",
+        "to"
+      ]
+    },
+    "ZoomLadder": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "zoom-ladder/1"
+        },
+        "itemAt": {
+          "type": "number",
+          "description": "The width on the screen, in pixels, at which the things of a rung are apart."
+        },
+        "blend": {
+          "type": "number",
+          "description": "The share of the scale before and after each step in which the two rungs blend."
+        },
+        "scales": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "The least scale and the largest scale of the view, in pixels for each unit of the plane."
+        },
+        "rungs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ZoomRung"
+          },
+          "description": "The steps, from the largest size to the smallest size."
+        }
+      },
+      "required": [
+        "format",
+        "itemAt",
+        "blend",
+        "scales",
+        "rungs"
+      ]
+    },
+    "ZoomLayer": {
+      "type": "object",
+      "properties": {
+        "rung": {
+          "type": "number"
+        },
+        "share": {
+          "type": "number",
+          "description": "The share of this rung, from 0 to 1. The shares of a frame add up to 1."
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ZoomStroke"
+          },
+          "description": "The strokes that the view shows, in units of the plane."
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ZoomMarker"
+          },
+          "description": "The markers that the view shows, in units of the plane."
+        }
+      },
+      "required": [
+        "rung",
+        "share",
+        "strokes",
+        "markers"
+      ]
+    },
+    "ZoomLine": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id of the line."
+        },
+        "groups": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The value of each group of the line, for example `{ \"trunk\": \"red\" }`. A rung names the group that it draws."
+        }
+      },
+      "required": [
+        "id",
+        "groups"
+      ]
+    },
+    "ZoomMark": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ZoomMarkKind"
+        },
+        "view": {
+          "$ref": "#/$defs/ZoomView",
+          "description": "The camera at that moment."
+        },
+        "at": {
+          "$ref": "#/$defs/Point",
+          "description": "The place that looked wrong, in units of the plane. For the kind `wrong-place`, it is the place where the node belongs."
+        },
+        "node": {
+          "type": "string",
+          "description": "The id of the node that the mark is about. The kinds `name-missing`, `name-flickers` and `wrong-place` need it."
+        }
+      },
+      "required": [
+        "kind",
+        "view",
+        "at"
+      ]
+    },
+    "ZoomMarkKind": {
+      "enum": [
+        "empty",
+        "labels-overlap",
+        "name-flickers",
+        "name-missing",
+        "wrong-place"
+      ]
+    },
+    "ZoomMarkVerdict": {
+      "type": "object",
+      "properties": {
+        "good": {
+          "type": "boolean",
+          "description": "This value is true when the view does not have the fault."
+        },
+        "text": {
+          "type": "string",
+          "description": "What the check found, as one sentence."
+        }
+      },
+      "required": [
+        "good",
+        "text"
+      ]
+    },
+    "ZoomMarker": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "radius": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number",
+          "description": "The x coordinate. It grows to the right."
+        },
+        "y": {
+          "type": "number",
+          "description": "The y coordinate. It grows downward."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "radius",
+        "x",
+        "y"
+      ]
+    },
+    "ZoomNode": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id of the node."
+        },
+        "kind": {
+          "type": "string",
+          "description": "The kind of the node. A rung names the kinds that it shows."
+        },
+        "rank": {
+          "type": "number",
+          "description": "The importance of the node. A larger number comes first."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name that a label shows."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The short texts after the name, for example the lines that stop here. Only a full label shows them."
+        },
+        "group": {
+          "type": "string",
+          "description": "The nodes with one `group` and one name share one label. The label stands at one of them."
+        },
+        "x": {
+          "type": "number",
+          "description": "The x coordinate. It grows to the right."
+        },
+        "y": {
+          "type": "number",
+          "description": "The y coordinate. It grows downward."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "rank",
+        "name",
+        "x",
+        "y"
+      ]
+    },
+    "ZoomPath": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "steps": {
+          "type": "number",
+          "description": "The number of frames of one way."
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "from",
+        "to",
+        "steps"
+      ]
+    },
+    "ZoomRules": {
+      "type": "object",
+      "properties": {
+        "labels": {
+          "enum": [
+            "all",
+            "each-scale",
+            "ranges",
+            "unranked"
+          ]
+        },
+        "blend": {
+          "enum": [
+            "gap",
+            "share"
+          ]
+        },
+        "places": {
+          "enum": [
+            "merged",
+            "true"
+          ]
+        }
+      },
+      "required": [
+        "labels",
+        "blend",
+        "places"
+      ]
+    },
+    "ZoomRung": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "description": "What a person sees at this step, in a few words."
+        },
+        "size": {
+          "type": "number",
+          "description": "The size of the things that this rung shows apart, in units of the plane. The rung starts at the scale where this size has `itemAt` pixels on the screen, as `pickLevel` tells."
+        },
+        "strokes": {
+          "$ref": "#/$defs/StrokeRule"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NodeRule"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "size",
+        "strokes",
+        "nodes"
+      ]
+    },
+    "ZoomStroke": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "What the stroke shows: the area, `link`, `trunk`, or the value of the line group."
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "width": {
+          "type": "number",
+          "description": "The width in pixels."
+        },
+        "count": {
+          "type": "number",
+          "description": "The number of lines that the stroke stands for."
+        },
+        "minor": {
+          "const": true,
+          "description": "This flag marks a track with no line in regular use."
+        }
+      },
+      "required": [
+        "key",
+        "points",
+        "width",
+        "count"
+      ]
+    },
+    "ZoomTrack": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id of the track."
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "description": "The points of the track."
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The ids of the lines on the track."
+        },
+        "area": {
+          "type": "string",
+          "description": "The area of the track. A track between two areas has none."
+        },
+        "minor": {
+          "const": true,
+          "description": "This flag marks a track with no line in regular use. Only the last rungs draw it, as a thin stroke."
+        }
+      },
+      "required": [
+        "id",
+        "points",
+        "lines"
+      ]
+    },
+    "ZoomView": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number",
+          "description": "The x coordinate. It grows to the right."
+        },
+        "y": {
+          "type": "number",
+          "description": "The y coordinate. It grows downward."
+        }
+      },
+      "required": [
+        "scale",
+        "width",
+        "height",
+        "x",
+        "y"
       ]
     }
   },
@@ -9351,6 +13374,30 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "activeMeasures",
+      "path": [
+        "highways",
+        "activeMeasures"
+      ],
+      "description": "This function gives the measures of `MEASURES` that can tell two strategies apart: each measure without the field `inactive`.",
+      "params": [],
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/MeasureInfo"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "adamRoutes",
       "path": [
         "highways",
@@ -9393,6 +13440,13 @@ export const manifest: ExportsManifest = {
               "clearance": {
                 "type": "number",
                 "description": "A leg nearer than this distance to another leg or to a box gets a push, from 4 to 32. The default is 8."
+              },
+              "crossingCount": {
+                "enum": [
+                  "drawn",
+                  "pairs"
+                ],
+                "description": "The count of the crossings that sends the output back to `shared`: the drawn crossings, or the pairs of routes that cross. The default is `drawn`."
               }
             }
           }
@@ -9526,6 +13580,40 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "agglomerativeGroups",
+      "path": [
+        "highways",
+        "agglomerativeGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `agglomerative`: the contiguous merge of groups from the bottom up (P2 and M2 of GRP-R). Each node starts as a group. The two nearest groups that touch in the graph of neighbours merge, again and again. The merge tree nests by its design. The levels cut this tree at `n / ratio` groups, `n / ratio^2` groups and so on. A board that is too small for a level of two groups gives the root alone.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "$ref": "#/$defs/AgglomerativeOptions"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
       },
       "effects": {
         "reads": [],
@@ -9759,6 +13847,125 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "anchorLevels",
+      "path": [
+        "highways",
+        "anchorLevels"
+      ],
+      "description": "This function gives the zoom levels of the level strategy `anchor`: the levels of `depths` with a pull between two levels in sequence. The parent of a link is the link between the parents of its two items, in the level before it. A link between two items of one parent has no parent, so it does not change. Each inner point of a link moves to the least value of `|x - own|² + mu |x - parent|²`. The point `parent` is the nearest point of the parent link. When a leg of the point then goes through one more box, the point tries one half of the move, up to `TRIES` times. The ends of a link stay, and the last level shows the routes, so it does not change.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "mu": {
+                "type": "number",
+                "description": "The weight of the anchor at the first level, against the weight 1 of the own way of the link. With 0, the levels are those of `depths`. The default is 2."
+              },
+              "kappa": {
+                "type": "number",
+                "description": "Each finer level has this many times the weight of the level before it. The default is 0.7."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Level"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "applyChange",
+      "path": [
+        "highways",
+        "applyChange"
+      ],
+      "description": "This function makes one seeded change of a graph with no frames and no obstacles. The same graph, change and seed give the same graph. - `resize`: one node grows by a quarter, when its new box is free. - `add`: one new node at a free place, with two edges. - `remove`: one node goes, with its edges. - `reorder`: only the order of the nodes and of the edges changes. The routes of a stable router do not move.",
+      "params": [
+        "graph",
+        "change",
+        "seed"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "change": {
+            "$ref": "#/$defs/SequenceChange"
+          },
+          "seed": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "graph",
+          "change",
+          "seed"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Graph"
       },
       "effects": {
         "reads": [],
@@ -10049,12 +14256,131 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "aroundRoutes",
+      "path": [
+        "highways",
+        "aroundRoutes"
+      ],
+      "description": "This function gives a way for each edge that goes around all the other boxes of the graph, without the marks `through` and `near`.",
+      "params": [
+        "graph",
+        "costs"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "costs": {
+            "type": "object",
+            "properties": {
+              "margin": {
+                "type": "number",
+                "description": "The distance that a way keeps from each box. The default is 10."
+              },
+              "bendCost": {
+                "type": "number",
+                "description": "The cost of one bend, as a length. The default is 40."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "arrivalBoard",
+      "path": [
+        "highways",
+        "arrivalBoard"
+      ],
+      "description": "This function gives one step of an online sequence. The board has the first boxes in a random order of arrival, and the edges between them. The boxes and the edges stay in the order of their arrival. Thus each board starts with the board of the step before it, and the last step has each box of `graph`.",
+      "params": [
+        "graph",
+        "step",
+        "seed"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "step": {
+            "type": "number"
+          },
+          "seed": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "graph",
+          "step",
+          "seed"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Graph"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "arrivalFamily",
+      "path": [
+        "highways",
+        "arrivalFamily"
+      ],
+      "description": "The name of the family of the step `step` of the online sequences of `family`: `<family>.arrive-0`, `<family>.arrive-1` and so on.",
+      "params": [
+        "family",
+        "step"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "string"
+          },
+          "step": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "family",
+          "step"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "assignEnds",
       "path": [
         "highways",
         "assignEnds"
       ],
-      "description": "This function gives the plugs of the plug strategy `assign` (PLUG-ASSIGN). A fixed plug stays at its point, and a plug with a side stays on that side. Each free plug goes on the side that faces the other end (`sideToward`). Each end of a wall has an interval: the range of its port, or the room of the wall. Then `assignWall` places the plugs of each wall, with at least `plugGap` between two of them. The ends of one port share one plug.",
+      "description": "This function gives the plugs of the plug strategy `assign` (PLUG-ASSIGN). A fixed plug stays at its point, and a plug with a side stays on that side. Each free plug goes on the side that faces the other end (`sideToward`). Each end of a wall has an interval: the range of its port, or the room of the wall. Then `assignWall` places the plugs of each wall, with at least `plugGap` between two of them. The ends of one port share one plug. On a wall with rows, the gap is at least the height of the tallest row (`rowedWall`).",
       "params": [
         "input",
         "options"
@@ -10066,7 +14392,8 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {
               "graph": {
-                "$ref": "#/$defs/Graph"
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
               }
             },
             "required": [
@@ -10206,6 +14533,212 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "auctionAssign",
+      "path": [
+        "highways",
+        "auctionAssign"
+      ],
+      "description": "This function gives an assignment of each bidder to one place with the least sum of the costs, by the auction of Bertsekas with ε-scaling. `options(i)` gives the places of the bidder `i` and their costs. The step `eps` falls by 4 at each phase, down to `last`. A bid goes to the least index for a tie, so the result is the same each time. Each bidder needs one place at least. The first step is a quarter of the largest cost below `top`.",
+      "params": [
+        "bidders",
+        "places",
+        "options",
+        "last",
+        "top"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "bidders": {
+            "type": "number"
+          },
+          "places": {
+            "type": "number"
+          },
+          "options": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (i: number) => readonly (readonly [number, number])[]. It reads each parameter as {\"$ref\": \"<name>\"}: i.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "i"
+              ],
+              "inputs": [
+                {
+                  "type": "number"
+                }
+              ],
+              "output": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            }
+          },
+          "last": {
+            "type": "number"
+          },
+          "top": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "bidders",
+          "places",
+          "options",
+          "last"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "auctionEnds",
+      "path": [
+        "highways",
+        "auctionEnds"
+      ],
+      "description": "This function gives the plugs of the plug strategy `auction` (WILD-003). A fixed plug stays at its point, and a plug with a side bids only on that side. Each side of a box gets `slots` or more even slots. The cost of a slot is `angle × (1 - cos θ) + detour × d + crossing × x`. `θ` is the angle between the normal of the slot and the far end. `x` counts the crossings of the straight stubs. `d` is the extra length to the far end over the facing plug, as a share. A plug of a port with a range bids only on the slots in its range. It also bids on a private slot at its facing place in the range. The output has one entry for each edge with two known nodes, in the order of the edges.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "graph": {
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
+              }
+            },
+            "required": [
+              "graph"
+            ],
+            "additionalProperties": false,
+            "description": "The procedure does not take input.ways: it is not JSON."
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "slots": {
+                "type": "number",
+                "description": "The least number of slots on each side, from 2 to 16. A side gets more slots when its box has more plugs. The default is 6."
+              },
+              "angle": {
+                "type": "number",
+                "description": "The weight of the angle between the normal of the slot and the far end, from 0 to 4. The default is 1."
+              },
+              "detour": {
+                "type": "number",
+                "description": "The weight of the detour of the slot against the facing plug, from 0 to 4. The default is 1."
+              },
+              "crossing": {
+                "type": "number",
+                "description": "The weight of each crossing of the straight stubs, from 0 to 4. The default is 0.5."
+              },
+              "eps": {
+                "type": "number",
+                "description": "The last step of the prices, from 0.01 to 1. The auction stops with the step `eps / (k + 1)` for `k` plugs. The default is 0.1."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PlugPair"
+        }
+      },
+      "omitted": [
+        "input.ways"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "axisPoints",
+      "path": [
+        "highways",
+        "axisPoints"
+      ],
+      "description": "This function gives points on the medial axis: the free cells where the fronts of two boxes meet (the lines of the Voronoi diagram of the boxes). A point stays when no earlier point is nearer than `spacing`, in the order of the rows.",
+      "params": [
+        "fire",
+        "spacing"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "fire": {
+            "$ref": "#/$defs/Fire"
+          },
+          "spacing": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "fire",
+          "spacing"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "backboneLinks",
       "path": [
         "highways",
@@ -10284,6 +14817,133 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "number"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "badgeOverlaps",
+      "path": [
+        "highways",
+        "badgeOverlaps"
+      ],
+      "description": "This function counts the pairs of count badges that overlap (P1, from EDA-042). A host shows the count of a shared segment as a small badge. Each segment with two edges or more has a square badge with the side `size`, at half of its length. Lower is better, and 0 is correct. It gives `undefined` for a result with fewer than two shared segments, because one badge cannot overlap.",
+      "params": [
+        "graph",
+        "size"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/SegmentGraph"
+          },
+          "size": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "badgeRoom",
+      "path": [
+        "highways",
+        "badgeRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `badges`. The first demand is the demand of `routes`. The links go over the open board one more time, and `placeBadges` puts a badge on each line that `minCount` edges or more share. A line with no free place names one gap. It is the gap that it goes along for the longest way, or else the widest gap that it crosses. That gap opens to the side of a badge. A gap with this width stays as it is, because more width does not remove a crossing or another badge.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              },
+              "maxGrowth": {
+                "type": "number",
+                "description": "The largest growth of the board on each axis, as a share of its size. The default is `Infinity`. When the lanes need more, each gap gets its gutter, and the lanes share the rest in proportion."
+              },
+              "badgeSize": {
+                "type": "number",
+                "description": "The side of a badge, in units of the board. The default is 16."
+              },
+              "minCount": {
+                "type": "number",
+                "description": "The least count of a line with a badge. The default is 2."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -10438,6 +15098,49 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bandAround",
+      "path": [
+        "highways",
+        "bandAround"
+      ],
+      "description": "This function gives the corners of the band around the pegs: the crossings of its tangents. A circle of the radius of the peg in such a corner is the peg. A peg that the tight band does not touch goes out first. The result is `undefined` when two pegs have no tangent.",
+      "params": [
+        "pegs"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "pegs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Peg"
+            }
+          }
+        },
+        "required": [
+          "pegs"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -10677,7 +15380,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "benchTracks"
       ],
-      "description": "This function measures each lane rule of `gapLanes` (EDA-004) on the board as it is, and on the board that `makeRoom` opens. The lane order is `crossings` for each rule. The lanes are `spacing` apart where the gap has room.",
+      "description": "This function measures each lane rule of `gapLanes` (EDA-004, EDA-005, EDA-006 and EDA-013) on the board as it is, and on the board that `makeRoom` opens. The lane order is `crossings` for each rule. The lanes are `spacing` apart where the gap has room.",
       "params": [
         "fixture",
         "graph",
@@ -10699,7 +15402,7 @@ export const manifest: ExportsManifest = {
           "rules": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/LaneTracks"
+              "$ref": "#/$defs/TrackArm"
             }
           }
         },
@@ -10758,6 +15461,65 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "bendRod",
+      "path": [
+        "highways",
+        "bendRod"
+      ],
+      "description": "This function bends the inner samples of a rod. The first two and the last two samples do not move, so the rod keeps its tangents there. The energy is the sum of the squared second differences. For even samples and small turns, it is the bending energy of a discrete rod. Each step goes down its gradient, the fourth difference. Then the projection puts each sample out of the clearance of the boxes.",
+      "params": [
+        "rod",
+        "boxes",
+        "rounds",
+        "bend",
+        "clearance"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "rod": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "boxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Box"
+            }
+          },
+          "rounds": {
+            "type": "number"
+          },
+          "bend": {
+            "type": "number"
+          },
+          "clearance": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "rod",
+          "boxes",
+          "rounds",
+          "bend",
+          "clearance"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "bendingEnergy",
       "path": [
         "highways",
@@ -10789,6 +15551,182 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "number"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bestResponses",
+      "path": [
+        "highways",
+        "bestResponses"
+      ],
+      "description": "This function gives the groups after the best responses. In each sweep, each node in turn goes to the group with the best payoff. The payoff is the edges into the group, minus `crowd` for each other node in it. The old group of the node also gives `bonus`. Each move raises `groupPotential` by the gain of its node, so the sweeps stop. The last node of a group stays, so no group becomes empty.",
+      "params": [
+        "start",
+        "game",
+        "k",
+        "w",
+        "sweeps"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "game": {
+            "$ref": "#/$defs/GroupGame"
+          },
+          "k": {
+            "type": "number"
+          },
+          "w": {
+            "$ref": "#/$defs/IncumbentWeights"
+          },
+          "sweeps": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "start",
+          "game",
+          "k",
+          "w",
+          "sweeps"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "biarc",
+      "path": [
+        "highways",
+        "biarc"
+      ],
+      "description": "This function joins two points of a corner with two circular arcs that share one tangent at their joint (F8 of the note CURVES). The curve leaves `a` along the unit tangent `t0` and comes into `b` along the unit tangent `t1`. The two lines of the tangents must meet at the vertex of a corner between `a` and `b`.",
+      "params": [
+        "a",
+        "t0",
+        "b",
+        "t1",
+        "joint"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/Point"
+          },
+          "t0": {
+            "$ref": "#/$defs/Point"
+          },
+          "b": {
+            "$ref": "#/$defs/Point"
+          },
+          "t1": {
+            "$ref": "#/$defs/Point"
+          },
+          "joint": {
+            "enum": [
+              "equal",
+              "incenter"
+            ]
+          }
+        },
+        "required": [
+          "a",
+          "t0",
+          "b",
+          "t1"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "$ref": "#/$defs/CurveSegment"
+          },
+          {
+            "$ref": "#/$defs/CurveSegment"
+          }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "biarcCurve",
+      "path": [
+        "highways",
+        "biarcCurve"
+      ],
+      "description": "This function rounds each inner vertex of a polyline with a biarc: two circular arcs with one tangent at their joint. Each end of the corner has its own tangent length. It is the tangent length of an arc of `radius`, or half of its leg when the leg is shorter. So a short leg does not make the corner small on a long leg, as it does for `arcCurve`. With room on the two legs, the result is the arc of `arcCurve`.",
+      "params": [
+        "points",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "radius": {
+                "type": "number",
+                "description": "The radius of a corner where the two legs have room for it. The default is 12."
+              },
+              "joint": {
+                "enum": [
+                  "equal",
+                  "incenter"
+                ],
+                "description": "The joint of the two arcs of a corner. With `equal`, the two arcs have equal tangent lengths. With `incenter`, the joint is the incenter of the corner triangle, so its tangent is parallel to the chord. The default is `equal`."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.space: it is not JSON."
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CurveSegment"
+        }
+      },
+      "omitted": [
+        "options.space"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -11014,12 +15952,117 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "boardOnGrid",
+      "path": [
+        "highways",
+        "boardOnGrid"
+      ],
+      "description": "This function puts each side of each box of a graph on a grid. A side moves by half a step at most. A graph that is on the grid comes back as the same object. The function throws a `RangeError` for a step that is not a positive power of 2.",
+      "params": [
+        "graph",
+        "step"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "step": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Graph"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "boardSpan",
+      "path": [
+        "highways",
+        "boardSpan"
+      ],
+      "description": "This function gives the size of the board on an axis: from the first box edge to the last one. A board without boxes gives 0.",
+      "params": [
+        "items",
+        "axis"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "axis": {
+            "enum": [
+              "x",
+              "y"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "axis"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "boardUnit",
       "path": [
         "highways",
         "boardUnit"
       ],
       "description": "This function gives the unit of length of a board: the median of the short sides of the boxes of the nodes. A length divided by the unit has no unit, so boards of different sizes compare. The unit of a board without nodes is 1.",
+      "params": [
+        "graph"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "boardWidth",
+      "path": [
+        "highways",
+        "boardWidth"
+      ],
+      "description": "This function gives the width `W` of a board: the width of the bounding box of the boxes of the nodes. `W` is the unit of the stability lengths (Z10 and Z12), as the joint measures of `@mark1russell7/layout-contract` use it for a board without a fixed container. A board has no margins, so `W` has none. The width of a board without nodes, or with a bounding box of width 0, is 1.",
       "params": [
         "graph"
       ],
@@ -11306,6 +16349,138 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "branchCost",
+      "path": [
+        "highways",
+        "branchCost"
+      ],
+      "description": "This function gives the cost of a tree after Gilbert (1967) and Xia (2003): the sum of `load^alpha × length` over its links. With `alpha` 1, sharing gains nothing. With `alpha` 0, the cost is the length of the tree.",
+      "params": [
+        "tree",
+        "alpha"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "tree": {
+            "$ref": "#/$defs/FanTree"
+          },
+          "alpha": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tree",
+          "alpha"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "branchedPlan",
+      "path": [
+        "highways",
+        "branchedPlan"
+      ],
+      "description": "This function gives the highways of the branched transport trees (NAT-012), with one tree for each source node.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "alpha": {
+                "type": "number",
+                "description": "The exponent of the load in the cost of a way, from 0 to 1. With 0, the tree is as short as possible. With 1, no two ways merge. The default is 0.5."
+              },
+              "detour": {
+                "type": "number",
+                "description": "An edge rides the tree only when its path in the tree is this many times its first route or less. The default is 1.5."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A stretch of a tree with fewer edges than this number is not a highway. The default is 2."
+              }
+            },
+            "required": [
+              "alpha",
+              "detour",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "branchedTree",
+      "path": [
+        "highways",
+        "branchedTree"
+      ],
+      "description": "This function gives the branched transport tree of a fan. Each goal starts with its own line to the root. The parts go in the order of their angles around the root. The two neighbours with the largest saving merge at their junction, until no merge saves cost. The junctions then move to the points where their pulls balance.",
+      "params": [
+        "root",
+        "goals",
+        "alpha"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/$defs/Point"
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "alpha": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "root",
+          "goals",
+          "alpha"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/FanTree"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "breakEvenPlan",
       "path": [
         "highways",
@@ -11423,6 +16598,65 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "bsplineCurve",
+      "path": [
+        "highways",
+        "bsplineCurve"
+      ],
+      "description": "This function draws a B-spline with the polyline as its control polygon (F11 of the note CURVES). The curve cuts each corner, and it does not go through a vertex. The knots are clamped. So the curve starts at the first point along the first leg, and it ends at the last point along the last leg. With the degree 3 and the weight 1, the curve is C2, so it has no jump of the curvature.",
+      "params": [
+        "points",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "degree": {
+                "type": "number",
+                "description": "The degree of the spline: 2 or 3. The degree 3 has no jump of the curvature. The default is 3."
+              },
+              "corner": {
+                "type": "number",
+                "description": "The distance from a vertex to the two control points that the function adds on its legs. A smaller distance keeps the curve nearer to the vertex. With the value 0, the function adds no control point, so the size of a corner grows with its legs. The default is 12."
+              },
+              "weight": {
+                "type": "number",
+                "description": "The weight of each vertex, from 0.25 to 4. A larger weight pulls the curve to the vertex. The default is 1."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.space: it is not JSON."
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CurveSegment"
+        }
+      },
+      "omitted": [
+        "options.space"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "buildSections",
       "path": [
         "highways",
@@ -11453,6 +16687,79 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Section"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "bundlePurity",
+      "path": [
+        "highways",
+        "bundlePurity"
+      ],
+      "description": "This function gives the purity of the bundles (B13 of MEAS0): how much of each shared segment is of one group. A shared segment is a drawn segment of two edges or more with a group. Its share is the number of the edges of its largest group over the number of its edges with a group. The value is the mean of the shares, with the length of each segment as its weight. The share of a segment with two groups of equal size is 0.5.",
+      "params": [
+        "graph",
+        "routes",
+        "rule"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "rule": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function GroupRule. It reads each parameter as {\"$ref\": \"<name>\"}: edge.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "edge"
+              ],
+              "inputs": [
+                {
+                  "$ref": "#/$defs/Edge"
+                }
+              ],
+              "output": {
+                "type": "string"
+              },
+              "undefinedForNull": true
+            }
+          }
+        },
+        "required": [
+          "graph",
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/BundlePurity"
       },
       "effects": {
         "reads": [],
@@ -11524,6 +16831,49 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "burn",
+      "path": [
+        "highways",
+        "burn"
+      ],
+      "description": "This function burns the free cells of a grid over the boxes. Two passes of a chamfer transform give each cell its distance to the nearest box, and that box. The grid goes `pad` past the bounds of the boxes. Each pass is `O(G)`.",
+      "params": [
+        "boxes",
+        "cellSize",
+        "pad"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "boxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Box"
+            }
+          },
+          "cellSize": {
+            "type": "number"
+          },
+          "pad": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "boxes",
+          "cellSize",
+          "pad"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Fire"
       },
       "effects": {
         "reads": [],
@@ -11777,10 +17127,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "gain": {
-            "type": "number"
+            "type": "number",
+            "description": "The ink that the highway saves."
           },
           "extra": {
-            "type": "number"
+            "type": "number",
+            "description": "The sum of the extra lengths of the members."
           }
         },
         "required": [
@@ -11822,6 +17174,42 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "capPrices",
+      "path": [
+        "highways",
+        "capPrices"
+      ],
+      "description": "This function gives the nearest row of prices with no price below 0 and a sum of 1 at most. The sum is the price of one unit of width of a gap, and 1 is the area that this unit adds to the board. At that price the gap opens, so no price goes above it.",
+      "params": [
+        "prices"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "prices"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "caseSeed",
       "path": [
         "highways",
@@ -11845,6 +17233,91 @@ export const manifest: ExportsManifest = {
         "required": [
           "base",
           "k"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "cellCoverage",
+      "path": [
+        "highways",
+        "cellCoverage"
+      ],
+      "description": "This function counts the inputs of each value of `ROUTING_CELLS` over screen sets. A value with 0 inputs is a gap of the corpus. It reads the cells that the families declare, and it makes no board. A family that does not declare a dimension does not count for it.",
+      "params": [
+        "sets"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "sets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id of the set, for example `screen-v1`. The records name it in `set` and `corpus`."
+                },
+                "families": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ScreenFamily"
+                  },
+                  "description": "The families of boards of the set."
+                }
+              },
+              "required": [
+                "id",
+                "families"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CellCount"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "cellOf",
+      "path": [
+        "highways",
+        "cellOf"
+      ],
+      "description": "This function gives the cell of a point, or -1 for a point out of the sheet.",
+      "params": [
+        "s",
+        "p"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "s": {
+            "$ref": "#/$defs/Sheet"
+          },
+          "p": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "required": [
+          "s",
+          "p"
         ],
         "additionalProperties": false
       },
@@ -11899,6 +17372,40 @@ export const manifest: ExportsManifest = {
         "items": {
           "$ref": "#/$defs/CellStep"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "cellsCell",
+      "path": [
+        "highways",
+        "cellsCell"
+      ],
+      "description": "This function gives the cell of a board of `cells` from its dimension values. The missing values are the defaults. A board of 1 box has no edge, so its cell does not declare the edges.",
+      "params": [
+        "dims"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "dims": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dims"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/LayoutCell"
       },
       "effects": {
         "reads": [],
@@ -11986,6 +17493,61 @@ export const manifest: ExportsManifest = {
         },
         "x-procedures-codec": "typed-array",
         "x-procedures-typed-array": "Int32Array"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "chainLanes",
+      "path": [
+        "highways",
+        "chainLanes"
+      ],
+      "description": "This function gives each chain of open segments one lane width, the smallest one of the chain. A segment with a narrow room compresses its lanes, and the next segment does not. The lanes then change their distance at the join, and there they can cross. The function lowers the field `room` of the wider segments, so each lane keeps its distance through the join. No room gets larger, so no lane goes nearer to a box.",
+      "params": [
+        "source",
+        "open",
+        "laneWidth",
+        "maxWidth"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/SegmentGraph"
+              },
+              {
+                "$ref": "#/$defs/Result"
+              }
+            ]
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "x-procedures-codec": "set"
+          },
+          "laneWidth": {
+            "type": "number"
+          },
+          "maxWidth": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "open",
+          "laneWidth"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SegmentGraph"
       },
       "effects": {
         "reads": [],
@@ -12208,7 +17770,8 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {
               "graph": {
-                "$ref": "#/$defs/Graph"
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
               }
             },
             "required": [
@@ -12543,7 +18106,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "checkProperties"
       ],
-      "description": "This function checks the hard rules of a result. Each edge has one route, and each route starts and ends at its nodes. Fixed plugs stay in place. No route goes through a node that is not one of its ends. The counts of each level add up. Each link of a level starts on the box of its source and ends on the box of its target.",
+      "description": "This function checks the hard rules of a result. Each edge has one route, and each route starts and ends at its nodes. Fixed plugs stay in place. No route goes through a node that is not one of its ends or a frame that holds an end. The counts of each level add up. A route from a node in a frame must leave that frame, so such a frame does not count, as in the through check (THROUGH-CHECK). Each link of a level starts on the box of its source and ends on the box of its target.",
       "params": [
         "graph",
         "result",
@@ -12580,6 +18143,72 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "checkRules",
+      "path": [
+        "highways",
+        "checkRules"
+      ],
+      "description": "This function gives one text for each fault of a rule file. An empty list tells that the compiler takes the file.",
+      "params": [
+        "set"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "set": {
+            "$ref": "#/$defs/RuleSet"
+          }
+        },
+        "required": [
+          "set"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "checkSchema",
+      "path": [
+        "highways",
+        "checkSchema"
+      ],
+      "description": "This function examines the schema of a strategy. It gives one message for each option of `defaults` without a declaration. It also gives one message for each bad declaration, and for each value of `defaults` that does not fit its declaration. A good schema gives an empty list.",
+      "params": [
+        "strategy"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "strategy": {
+            "$ref": "#/$defs/DeclaredStrategy_object_string"
+          }
+        },
+        "required": [
+          "strategy"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "checkSections",
       "path": [
         "highways",
@@ -12608,6 +18237,447 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "null"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "checkSplitOptions",
+      "path": [
+        "highways",
+        "checkSplitOptions"
+      ],
+      "description": "This function checks the options. It throws a `RangeError` for a bad value.",
+      "params": [
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "o": {
+            "$ref": "#/$defs/SplitOptions"
+          }
+        },
+        "required": [
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "null"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "checkZoom",
+      "path": [
+        "highways",
+        "checkZoom"
+      ],
+      "description": "This function examines a recorded zoom from the first rung to the last rung and back. It gives one fault for each frame that breaks a rule:",
+      "params": [
+        "plan",
+        "frames"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "graph": {
+                "$ref": "#/$defs/ZoomGraph"
+              },
+              "ladder": {
+                "$ref": "#/$defs/ZoomLadder"
+              },
+              "width": {
+                "type": "object",
+                "description": "One call of a pure procedure, as data, for the function TextWidth. It reads each parameter as {\"$ref\": \"<name>\"}: text, size.",
+                "required": [
+                  "$proc"
+                ],
+                "properties": {
+                  "$proc": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "input": {},
+                  "$when": {
+                    "const": "$never"
+                  }
+                },
+                "x-procedures-program": {
+                  "params": [
+                    "text",
+                    "size"
+                  ],
+                  "inputs": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "output": {
+                    "type": "number"
+                  }
+                }
+              },
+              "rules": {
+                "type": "object",
+                "properties": {
+                  "labels": {
+                    "enum": [
+                      "all",
+                      "each-scale",
+                      "ranges",
+                      "unranked"
+                    ]
+                  },
+                  "blend": {
+                    "enum": [
+                      "gap",
+                      "share"
+                    ]
+                  },
+                  "places": {
+                    "enum": [
+                      "merged",
+                      "true"
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "graph",
+              "ladder",
+              "width"
+            ],
+            "additionalProperties": false,
+            "description": "The input of zoomPlan: the procedure makes the ZoomPlan with zoomPlan(graph, ladder, width, rules) before the call.",
+            "x-procedures-construct": {
+              "function": "zoomPlan",
+              "params": [
+                "graph",
+                "ladder",
+                "width",
+                "rules"
+              ]
+            }
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ZoomFrame"
+            }
+          }
+        },
+        "required": [
+          "plan",
+          "frames"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ZoomFault"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "checkZoomLadder",
+      "path": [
+        "highways",
+        "checkZoomLadder"
+      ],
+      "description": "This function gives the faults of a ladder. An empty list tells that a plan can use it.",
+      "params": [
+        "ladder"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "ladder": {
+            "$ref": "#/$defs/ZoomLadder"
+          }
+        },
+        "required": [
+          "ladder"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "checkZoomMark",
+      "path": [
+        "highways",
+        "checkZoomMark"
+      ],
+      "description": "This function examines the view of a mark with a plan, and it tells if the fault of the mark is there.",
+      "params": [
+        "plan",
+        "mark"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "graph": {
+                "$ref": "#/$defs/ZoomGraph"
+              },
+              "ladder": {
+                "$ref": "#/$defs/ZoomLadder"
+              },
+              "width": {
+                "type": "object",
+                "description": "One call of a pure procedure, as data, for the function TextWidth. It reads each parameter as {\"$ref\": \"<name>\"}: text, size.",
+                "required": [
+                  "$proc"
+                ],
+                "properties": {
+                  "$proc": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "input": {},
+                  "$when": {
+                    "const": "$never"
+                  }
+                },
+                "x-procedures-program": {
+                  "params": [
+                    "text",
+                    "size"
+                  ],
+                  "inputs": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "output": {
+                    "type": "number"
+                  }
+                }
+              },
+              "rules": {
+                "type": "object",
+                "properties": {
+                  "labels": {
+                    "enum": [
+                      "all",
+                      "each-scale",
+                      "ranges",
+                      "unranked"
+                    ]
+                  },
+                  "blend": {
+                    "enum": [
+                      "gap",
+                      "share"
+                    ]
+                  },
+                  "places": {
+                    "enum": [
+                      "merged",
+                      "true"
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "graph",
+              "ladder",
+              "width"
+            ],
+            "additionalProperties": false,
+            "description": "The input of zoomPlan: the procedure makes the ZoomPlan with zoomPlan(graph, ladder, width, rules) before the call.",
+            "x-procedures-construct": {
+              "function": "zoomPlan",
+              "params": [
+                "graph",
+                "ladder",
+                "width",
+                "rules"
+              ]
+            }
+          },
+          "mark": {
+            "$ref": "#/$defs/ZoomMark"
+          }
+        },
+        "required": [
+          "plan",
+          "mark"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ZoomMarkVerdict"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "choiceCrossings",
+      "path": [
+        "highways",
+        "choiceCrossings"
+      ],
+      "description": "This function gives the crossings that a chooser reads for the routes of one result. The default is `drawn`.",
+      "params": [
+        "graph",
+        "routes",
+        "kind"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "kind": {
+            "enum": [
+              "drawn",
+              "pairs"
+            ]
+          }
+        },
+        "required": [
+          "graph",
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "clampOptions",
+      "path": [
+        "highways",
+        "clampOptions"
+      ],
+      "description": "This function moves each number option into the range of its declaration, for a control. An integer option gets the nearest whole number. An option with a list of `values` gets the nearest value of the list. A special value stays. The function keeps each other value as it is. `checkOptions` reports the values that this function cannot correct.",
+      "params": [
+        "strategy",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "strategy": {
+            "$ref": "#/$defs/DeclaredStrategy_O_string"
+          },
+          "options": {
+            "type": [
+              "boolean",
+              "number",
+              "string",
+              "array",
+              "object"
+            ]
+          }
+        },
+        "required": [
+          "strategy",
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": [
+          "boolean",
+          "number",
+          "string",
+          "array",
+          "object"
+        ]
+      },
+      "generics": [
+        "O"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "clearanceAt",
+      "path": [
+        "highways",
+        "clearanceAt"
+      ],
+      "description": "This function gives the distance of a point to the nearest box, from the cell of the point. A point off the grid gives the value of the nearest cell.",
+      "params": [
+        "fire",
+        "p"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "fire": {
+            "$ref": "#/$defs/Fire"
+          },
+          "p": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "required": [
+          "fire",
+          "p"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -12820,6 +18890,122 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "colonyPlan",
+      "path": [
+        "highways",
+        "colonyPlan"
+      ],
+      "description": "This function gives the highways of the space colonization trees (NAT-015), with one tree for each source node.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "step": {
+                "type": "number",
+                "description": "The length of one step of growth, as a share of the distance from the root to the farthest target. The default is 0.05."
+              },
+              "kill": {
+                "type": "number",
+                "description": "A target joins the tree when a point of the tree is this many steps from it or nearer. The default is 1."
+              },
+              "detour": {
+                "type": "number",
+                "description": "An edge rides the tree only when its path in the tree is this many times its first route or less. The default is 1.5."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A stretch of a tree with fewer edges than this number is not a highway. The default is 2."
+              }
+            },
+            "required": [
+              "step",
+              "kill",
+              "detour",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "colonyTree",
+      "path": [
+        "highways",
+        "colonyTree"
+      ],
+      "description": "This function gives the space colonization tree of a fan. In each round, each target pulls the point of the tree nearest to it. A point grows one step toward the mean direction of its targets. A target joins the tree at the point that comes near it. Two opposite targets can hold a point in place. The point then grows toward its first target only, so each round makes progress. The rounds have a limit. After it, each target that is left joins the nearest point of the tree.",
+      "params": [
+        "root",
+        "goals",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/$defs/Point"
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "step": {
+                "type": "number",
+                "description": "The length of one step of growth, as a share of the distance from the root to the farthest target. The default is 0.05."
+              },
+              "kill": {
+                "type": "number",
+                "description": "A target joins the tree when a point of the tree is this many steps from it or nearer. The default is 1."
+              }
+            },
+            "required": [
+              "step",
+              "kill"
+            ]
+          }
+        },
+        "required": [
+          "root",
+          "goals",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/FanTree"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "commonEdges",
       "path": [
         "highways",
@@ -12864,7 +19050,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "compareAnyStep"
       ],
-      "description": "This function runs each strategy of any step of `STEPS` on one graph and measures it. Then it gives the Pareto front of `FRONT_OBJECTIVES`. The steps `group`, `router` and `curve` give the rows of `compareStep`. The step `highway` makes the plan of each strategy and routes it with `follow`, as the screen does. It measures the routes as the step `router`. The steps `plugs`, `levels` and `whole` also run each strategy as a router (`stepRouterStrategy`), and measure the routes as the step `router`. The step `room` opens the gaps of the board with each strategy (`openGaps`). It measures the open board as the step `room` of `runSuite`. The step `room` expects a packed board, for example `packedGridBoard`. On a board with wide gaps, a gap opens only when its links need more room.",
+      "description": "This function runs each strategy of any step of `STEPS` on one graph and measures it. Then it gives the Pareto front of `FRONT_OBJECTIVES`. The steps `group`, `router` and `curve` give the rows of `compareStep`. The step `highway` makes the plan of each strategy and routes it with `follow`, as the screen does. It measures the routes as the step `router`. With the option `edits`, the step `highway` also gives the measures over seeded edits: Z10 over edits and the flicker Z13. The steps `plugs`, `levels` and `whole` also run each strategy as a router (`stepRouterStrategy`), and measure the routes as the step `router`. The step `room` opens the gaps of the board with each strategy (`openBoard`). It measures the open board as the step `room` of `runSuite`. The step `room` expects a packed board, for example `packedGridBoard`. On a board with wide gaps, a gap opens only when its links need more room.",
       "params": [
         "step",
         "graph",
@@ -12929,6 +19115,10 @@ export const manifest: ExportsManifest = {
               "name": {
                 "type": "string",
                 "description": "The name of the graph in the rows. The default is `board`."
+              },
+              "edits": {
+                "type": "number",
+                "description": "The number of seeded edits for the stability of the highways (Z10 over edits and the flicker Z13). Only the step `highway` of `compareAnyStep` reads it. Each highway strategy runs again after each edit of `highwayEdits`, with its plan before the edit. The default is 0: no edits."
               }
             },
             "additionalProperties": false,
@@ -12978,7 +19168,8 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {
               "direction": {
-                "$ref": "#/$defs/Direction"
+                "$ref": "#/$defs/Direction",
+                "description": "The better direction: `lower` or `higher`."
               },
               "minEffect": {
                 "anyOf": [
@@ -13112,6 +19303,10 @@ export const manifest: ExportsManifest = {
               "name": {
                 "type": "string",
                 "description": "The name of the graph in the rows. The default is `board`."
+              },
+              "edits": {
+                "type": "number",
+                "description": "The number of seeded edits for the stability of the highways (Z10 over edits and the flicker Z13). Only the step `highway` of `compareAnyStep` reads it. Each highway strategy runs again after each edit of `highwayEdits`, with its plan before the edit. The default is 0: no edits."
               }
             },
             "additionalProperties": false,
@@ -13262,6 +19457,231 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "concaveCost",
+      "path": [
+        "highways",
+        "concaveCost"
+      ],
+      "description": "This function gives the cost of a link of length 1 and capacity `cap` (EDA-032). The link has `f` edges of all the keys and `own` edges of one key. The cost is `min(own, cap)^alpha`, plus `(f - cap) × mu × (1 + beta × ((f - cap) / cap)^power)` above the capacity.",
+      "params": [
+        "own",
+        "f",
+        "cap",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "own": {
+            "type": "number"
+          },
+          "f": {
+            "type": "number"
+          },
+          "cap": {
+            "type": "number"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "alpha": {
+                "type": "number",
+                "description": "The exponent of the concave cost below the capacity, from 0.3 to 1. The default is 0.5."
+              },
+              "mu": {
+                "type": "number",
+                "description": "The cost of each edge above the capacity, as a share of the length, from 1 to 10. The default is 4."
+              },
+              "beta": {
+                "type": "number",
+                "description": "The growth of the convex cost above the capacity, from 0.15 to 1. The default is 0.5."
+              },
+              "power": {
+                "type": "number",
+                "description": "The power of the convex cost above the capacity, from 1 to 4. The default is 2."
+              }
+            },
+            "required": [
+              "alpha",
+              "mu",
+              "beta",
+              "power"
+            ]
+          }
+        },
+        "required": [
+          "own",
+          "f",
+          "cap",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "concaveMarginal",
+      "path": [
+        "highways",
+        "concaveMarginal"
+      ],
+      "description": "This function gives the marginal cost of one more edge of the key, for a length of 1. The arguments are those of `concaveCost`.",
+      "params": [
+        "own",
+        "f",
+        "cap",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "own": {
+            "type": "number"
+          },
+          "f": {
+            "type": "number"
+          },
+          "cap": {
+            "type": "number"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "alpha": {
+                "type": "number",
+                "description": "The exponent of the concave cost below the capacity, from 0.3 to 1. The default is 0.5."
+              },
+              "mu": {
+                "type": "number",
+                "description": "The cost of each edge above the capacity, as a share of the length, from 1 to 10. The default is 4."
+              },
+              "beta": {
+                "type": "number",
+                "description": "The growth of the convex cost above the capacity, from 0.15 to 1. The default is 0.5."
+              },
+              "power": {
+                "type": "number",
+                "description": "The power of the convex cost above the capacity, from 1 to 4. The default is 2."
+              }
+            },
+            "required": [
+              "alpha",
+              "mu",
+              "beta",
+              "power"
+            ]
+          }
+        },
+        "required": [
+          "own",
+          "f",
+          "cap",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "concavePlan",
+      "path": [
+        "highways",
+        "concavePlan"
+      ],
+      "description": "This function gives the highways of the concave and convex cost (EDA-032). Each pass routes each edge through the corner graph in the order of the longest first. A link costs its length times the marginal cost of `concaveMarginal`, times `1 + 0.5 × history`. After each pass, the history of a link grows by its edges above its capacity. The ways of the last pass give the highways: each stretch that `minSize` ways of one key or more share is one highway.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "alpha": {
+                "type": "number",
+                "description": "The exponent of the concave cost below the capacity, from 0.3 to 1. The default is 0.5."
+              },
+              "beta": {
+                "type": "number",
+                "description": "The growth of the convex cost above the capacity, from 0.15 to 1. The default is 0.5."
+              },
+              "power": {
+                "type": "number",
+                "description": "The power of the convex cost above the capacity, from 1 to 4. The default is 2."
+              },
+              "mu": {
+                "type": "number",
+                "description": "The cost of each edge above the capacity, as a share of the length, from 1 to 10. The default is 4."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the capacity of a link is its free width over this value, from 2 to 8. The default is 4."
+              },
+              "passes": {
+                "type": "number",
+                "description": "The number of passes of the negotiation, from 1 to 4. The default is 3."
+              },
+              "keys": {
+                "$ref": "#/$defs/ConcaveKeys",
+                "description": "The edges that can share a link at a low cost. The default is `all`."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A highway has this number of edges or more, from 2 to 16. The default is 2."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              }
+            },
+            "required": [
+              "alpha",
+              "beta",
+              "power",
+              "mu",
+              "spacing",
+              "passes",
+              "keys",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "configOfMember",
       "path": [
         "highways",
@@ -13316,7 +19736,7 @@ export const manifest: ExportsManifest = {
                 "description": "A biclique `K(A, B)` becomes a track when `|A| |B|` is this value or more. The default is 4."
               },
               "scope": {
-                "$ref": "#/$defs/GapRule",
+                "$ref": "#/$defs/ConcaveKeys",
                 "description": "The edges of one track. With `collection`, a track holds the edges of one collection, and an edge without a collection is on no track. The default is `all`."
               },
               "spine": {
@@ -13655,6 +20075,107 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "corridorGroups",
+      "path": [
+        "highways",
+        "corridorGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `corridors`. Each edge takes the way of `levelLinks` around the boxes of all nodes. The vector of a node counts the cells that the ways of its edges touch. A cell that many nodes use has less weight: the weight is `1 - users / n`. The similarity of two groups mixes the mean cosine of these vectors with the nearness of the centers. `mergeNeighbours` merges the best pair.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "cell": {
+                "type": "number",
+                "description": "The side of a cell of the board, in means of the short sides of the boxes. The default is 4."
+              },
+              "place": {
+                "type": "number",
+                "description": "The weight of the positions against the corridors. With 0, only the corridors count. The default is 0.5."
+              },
+              "ratio": {
+                "type": "number",
+                "description": "The level ratio: each level has this many times fewer groups than the level below it. The default is 4."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "corridorLinks",
+      "path": [
+        "highways",
+        "corridorLinks"
+      ],
+      "description": "This function gives the links with current at the `q` quantile of the links with current, or more.",
+      "params": [
+        "currents",
+        "q"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "currents": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "x-procedures-codec": "map"
+          },
+          "q": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "currents",
+          "q"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "x-procedures-codec": "set"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "corridorPlan",
       "path": [
         "highways",
@@ -13732,12 +20253,70 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "corridorPrice",
+      "path": [
+        "highways",
+        "corridorPrice"
+      ],
+      "description": "This function gives the price of a leg for a corridor of ways. A cell has a share: the part of the ways that go through it or through a cell next to it. The price of a leg is `length · (1 + kappa · (1 - share))`, with the mean share of its cells. A leg that each way takes costs its length. The procedure calls the function that it gives with the inputs a, b, and gives the result.",
+      "params": [
+        "ways",
+        "kappa",
+        "reach"
+      ],
+      "secondCall": [
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "ways": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          },
+          "kappa": {
+            "type": "number"
+          },
+          "reach": {
+            "type": "number"
+          },
+          "a": {
+            "$ref": "#/$defs/Point"
+          },
+          "b": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "required": [
+          "ways",
+          "kappa",
+          "reach",
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "countCrossings",
       "path": [
         "highways",
         "countCrossings"
       ],
-      "description": "This function counts the crossings of a set of segments with a grid of buckets. Above 20 000 segments, it counts the crossings of a seeded sample of 2 000 segments and scales the count.",
+      "description": "This function gives the count of `readCrossings`, and a flag. The flag is true for an estimate from a sample or for a count from the signs.",
       "params": [
         "segs",
         "options"
@@ -13815,6 +20394,66 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "crackGroups",
+      "path": [
+        "highways",
+        "crackGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `cracks`. A section with more than `cap` nodes splits along its cheapest crack (`cheapestCrack`), across its longer side. When no crack keeps the balance on this side, it tries the other side. When no crack of the two sides keeps it, the order of the centers splits in half. The cell of a section is the bounding box of its nodes. Two cells can overlap where the crack bends.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "cap": {
+                "type": "number",
+                "description": "A section with more nodes splits. The default is 8."
+              },
+              "maxDepth": {
+                "type": "number",
+                "description": "The tree stops at this depth. The default is 16."
+              },
+              "fanout": {
+                "type": "number",
+                "description": "The number of children of a section: 2 or 4. With 4, a section splits two times on one level. The default is 4."
+              },
+              "balance": {
+                "type": "number",
+                "description": "The smallest share of the nodes in each part of a split. The default is 0.25."
+              },
+              "lambda": {
+                "type": "number",
+                "description": "The cost of a side step of one board unit, in cut edges. A large value gives a straight crack. The default is 0.5."
+              },
+              "turns": {
+                "type": "number",
+                "description": "The most side steps of one crack. With 0, each crack is a straight line. The default is 4."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
       },
       "effects": {
         "reads": [],
@@ -14012,9 +20651,10 @@ export const manifest: ExportsManifest = {
         "highways",
         "crossingAngles"
       ],
-      "description": "This function measures the crossings of a set of segments and their angles (R1 and R2 of MEAS0). It uses the grid and the sample of `countCrossings`. Above 20 000 segments, a seeded sample of 2 000 segments gives an estimate. The cost is `n log n`.",
+      "description": "This function measures the crossings of a set of segments and their angles (R1 and R2 of MEAS0). It uses the count of `readCrossings`. Thus it reads each crossing, or a seeded sample of 2 000 segments when the full count goes past its budget. With the option `routes`, a full count reads an end that lies on another segment by the rule of `paintedCrossings`. The cost is `n log n` and the number of the crossings.",
       "params": [
-        "segs"
+        "segs",
+        "options"
       ],
       "input": {
         "type": "object",
@@ -14034,6 +20674,9 @@ export const manifest: ExportsManifest = {
               "minItems": 2,
               "maxItems": 2
             }
+          },
+          "options": {
+            "$ref": "#/$defs/CountCrossingsOptions"
           }
         },
         "required": [
@@ -14095,6 +20738,75 @@ export const manifest: ExportsManifest = {
             "type": "null"
           }
         ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "crossingPrice",
+      "path": [
+        "highways",
+        "crossingPrice"
+      ],
+      "description": "This function gives the price of a crossing of the legs `ab` and `cd`: `alpha0 + alpha × (1 - sin θ)^p`. The sine comes from the cross product, so the value does not depend on `Math.sin`.",
+      "params": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/Point"
+          },
+          "b": {
+            "$ref": "#/$defs/Point"
+          },
+          "c": {
+            "$ref": "#/$defs/Point"
+          },
+          "d": {
+            "$ref": "#/$defs/Point"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "alpha": {
+                "type": "number",
+                "description": "The price of a shallow crossing on top of the base price, from 0 to 100. The default is 40."
+              },
+              "alpha0": {
+                "type": "number",
+                "description": "The base price of each crossing, from 0 to 50. The default is 10."
+              },
+              "p": {
+                "type": "number",
+                "description": "The whole power of `1 - sin θ`, from 1 to 4. The default is 2."
+              }
+            },
+            "required": [
+              "alpha",
+              "alpha0",
+              "p"
+            ]
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "c",
+          "d",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -14250,6 +20962,231 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "currentCorridorPlan",
+      "path": [
+        "highways",
+        "currentCorridorPlan"
+      ],
+      "description": "This function gives the highways of the corridors of NAT-037. The edges send their current, and the links at the `q` quantile or more become corridors. The edges route again with the discount on the corridors, as in `approval`. Each stretch on the corridors with `minSize` edges or more is a highway.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "q": {
+                "type": "number",
+                "description": "A link with current at this quantile of the links with current or more is a corridor, from 0.5 to 0.95. The default is 0.8."
+              },
+              "discount": {
+                "type": "number",
+                "description": "The second pass gives each corridor link this discount, as a share of its length, from 0.3 to 0.8. The default is 0.5."
+              },
+              "sketch": {
+                "type": "number",
+                "description": "A board with more edges than this number uses this number of seeded solves, from 8 to 32. The default is 16."
+              },
+              "seed": {
+                "type": "number",
+                "description": "The seed of the signs of the seeded solves. The default is 1."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A highway has this number of edges or more. The default is 2."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              }
+            },
+            "required": [
+              "q",
+              "discount",
+              "sketch",
+              "seed",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "currentOf",
+      "path": [
+        "highways",
+        "currentOf"
+      ],
+      "description": "This function gives the current `J = -∇u` at each free cell, by the differences to its free neighbours, as pairs of values.",
+      "params": [
+        "s",
+        "u"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "s": {
+            "$ref": "#/$defs/Sheet"
+          },
+          "u": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "x-procedures-codec": "typed-array",
+            "x-procedures-typed-array": "Float64Array"
+          }
+        },
+        "required": [
+          "s",
+          "u"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "x-procedures-codec": "typed-array",
+        "x-procedures-typed-array": "Float64Array"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "currentPlan",
+      "path": [
+        "highways",
+        "currentPlan"
+      ],
+      "description": "This function gives the highways of the summed currents (RULE-051). One solve for each direction class gives the potential `u` of the sum of its edges. Each edge puts +1 at the free cell of its source and -1 at the free cell of its target. An edge with its two ends in two parts of the sheet does not count. A link from corner `i` to corner `j` costs `d / (1 + beta × min(4, max(0, J · t) / mean |J|))`, with `J` the current of the class at the middle of the link. Each stretch that `minSize` ways of one class or more share is one highway.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "beta": {
+                "type": "number",
+                "description": "The pull of the current of the class on a way, from 0 to 2. The default is 1."
+              },
+              "cell": {
+                "type": "number",
+                "description": "The side of a cell of the sheet, from 2 to 8. A large board gets larger cells, so the sheet has at most `CURRENT_MAX_CELLS` cells on a side. The default is 4."
+              },
+              "classes": {
+                "type": "number",
+                "description": "The number of direction classes: 1, 2, 4 or 8. The default is 4."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A highway has this number of edges or more, from 2 to 16. The default is 2."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              }
+            },
+            "required": [
+              "beta",
+              "cell",
+              "classes",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "curvatureExtrema",
+      "path": [
+        "highways",
+        "curvatureExtrema"
+      ],
+      "description": "This function counts the curvature extrema of a sampled curve (C11 of MEAS0, Levien 2009): the local extrema of the curvature, and its changes of sign. The curvature is the one of `curvatureVariation`. A change below `noise` of the largest curvature does not count, because the samples of an arc are not exact. The two ends of the curve are not extrema. A straight line and an arc of a circle give 0, and lower is better. The cost is linear.",
+      "params": [
+        "points",
+        "tolerance",
+        "noise"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "tolerance": {
+            "type": "number"
+          },
+          "noise": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -14685,6 +21622,44 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "cutLines",
+      "path": [
+        "highways",
+        "cutLines"
+      ],
+      "description": "This function gives the cut lines of the sections of a tree, down to the depth `levels`. A side of a child cell that is inside the cell of its parent is a cut line. The list has no copies, and its order is the same each time.",
+      "params": [
+        "root",
+        "levels"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/$defs/Section"
+          },
+          "levels": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "root",
+          "levels"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CutLine"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "cutShare",
       "path": [
         "highways",
@@ -14727,6 +21702,143 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "cutStreetPlan",
+      "path": [
+        "highways",
+        "cutStreetPlan"
+      ],
+      "description": "This function gives the highways of the streets along the cuts (WILD-035). The cut lines of the tree, down to the depth `levels`, break into free pieces. The pieces are streets, with nodes where they cross. Each edge between two groups takes a ramp to a street near each end, and the shortest way on the streets. The edge keeps the street way only when it is at most `detour` times its first route. Each stretch of street that `minSize` ways or more share is one highway.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "grouping": {
+                "$ref": "#/$defs/CutStreetGrouping",
+                "description": "The grouping rule that cuts the board. The default is `cut`."
+              },
+              "levels": {
+                "type": "number",
+                "description": "The number of levels of the tree whose cut lines become streets, from 1 to 3. The default is 2."
+              },
+              "reach": {
+                "type": "number",
+                "description": "The cost of each ramp to a street or from it, in margins, from 0 to 4. The default is 1."
+              },
+              "detour": {
+                "type": "number",
+                "description": "An edge rides the streets only when its way is this many times its first route, or shorter, from 1 to 3. The default is 1.6."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A highway has this number of edges or more, from 2 to 16. The default is 2."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              }
+            },
+            "required": [
+              "grouping",
+              "levels",
+              "reach",
+              "detour",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "decideSplits",
+      "path": [
+        "highways",
+        "decideSplits"
+      ],
+      "description": "This function does one evaluation of the policy. It gives the new memory, and the splits and the merges of the evaluation.",
+      "params": [
+        "reading",
+        "memory",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "reading": {
+            "$ref": "#/$defs/Reading"
+          },
+          "memory": {
+            "$ref": "#/$defs/SplitMemory"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "pressEvaluations": {
+                "type": "number",
+                "description": "A split condition must hold for this count of evaluations in a row."
+              },
+              "mergeEvaluations": {
+                "type": "number",
+                "description": "The merge condition must hold for this count of evaluations in a row. This value must be more than `pressEvaluations`."
+              },
+              "mergeSize": {
+                "type": "number",
+                "description": "A merge needs each end at `mergeSize * restSize` or more."
+              },
+              "relief": {
+                "type": "number",
+                "description": "A merge needs each end below `relief * yieldPressure`."
+              },
+              "unclosed": {
+                "type": "number",
+                "description": "A link cannot close when its closure value is below `unclosed * need`. The value 0 tells that the ends do not touch."
+              },
+              "demandDrop": {
+                "type": "number",
+                "description": "The least drop of the demand that counts for a merge."
+              }
+            }
+          }
+        },
+        "required": [
+          "reading",
+          "memory"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Evaluation"
       },
       "effects": {
         "reads": [],
@@ -14946,7 +22058,55 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/FreeLine"
+          "$ref": "#/$defs/Ridge"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "depositPeaks",
+      "path": [
+        "highways",
+        "depositPeaks"
+      ],
+      "description": "This function gives the local maxima of the deposit, the strongest first. A peak has no stronger peak nearer than `radius`. A tie goes to the earlier cell, in the order of the rows.",
+      "params": [
+        "image",
+        "deposit",
+        "radius"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "$ref": "#/$defs/DensityImage"
+          },
+          "deposit": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "x-procedures-codec": "typed-array",
+            "x-procedures-typed-array": "Float64Array"
+          },
+          "radius": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "image",
+          "deposit",
+          "radius"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TermitePeak"
         }
       },
       "effects": {
@@ -14986,6 +22146,88 @@ export const manifest: ExportsManifest = {
           "$ref": "#/$defs/Level"
         }
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "desireRoom",
+      "path": [
+        "highways",
+        "desireRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `desire`. It routes the links one time on the board with each gap open to the gutter. A link with a detour of `threshold` or more draws its desire line between the centers of its boxes. The line crosses gaps, and it adds its weight to each of them. The gaps of an axis share the budget of that axis in proportion to these weights. A gap grows by one lane for each line that crosses it, at most.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "weight": {
+                "enum": [
+                  "count",
+                  "detour"
+                ],
+                "description": "The weight of a desire line. The default is `detour`."
+              },
+              "area": {
+                "type": "number",
+                "description": "The largest area of the board after the strategy, as a share of its area before. Each axis grows by the square root at most. The default is 1.25."
+              },
+              "threshold": {
+                "type": "number",
+                "description": "A link counts only when its first route is at least this many times longer than its straight line. The default is 1.4."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -15052,11 +22294,11 @@ export const manifest: ExportsManifest = {
               },
               "throughCost": {
                 "type": "number",
-                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. The value 0 turns the second way off and gives the links of version 0.1.5. The default is 8."
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
               },
               "levelJoinWork": {
                 "type": "number",
-                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items can go through a wall box, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
               },
               "outSteps": {
                 "type": "boolean",
@@ -15164,6 +22406,67 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/DetourSpread"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "diagonalEnds",
+      "path": [
+        "highways",
+        "diagonalEnds"
+      ],
+      "description": "This function gives the plugs of the plug strategy `diagonal`. It starts from the plugs of `facing`. A free end whose direction is near a diagonal goes to the corner of its box, until the corner has `limit` plugs. A corner is on two sides. So a fixed plug, a plug with a side and a plug of a port with a `range` do not move.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "graph": {
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
+              }
+            },
+            "required": [
+              "graph"
+            ],
+            "additionalProperties": false,
+            "description": "The procedure does not take input.ways: it is not JSON."
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "share": {
+                "type": "number",
+                "description": "The direction of an edge has a part on the x axis and a part on the y axis. The edge leaves from a corner when the smaller part is at least this share of the larger one. The value 0.4 is a window of approximately 23 degrees on each side of the diagonal, and 1 gives a corner to an exact diagonal only. The default is 0.4."
+              },
+              "limit": {
+                "type": "number",
+                "description": "The most plugs at one corner of a box. The edges nearest to the diagonal go first, and the other edges keep the plug of `facing`. The default is 2."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PlugPair"
+        }
+      },
+      "omitted": [
+        "input.ways"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -15347,6 +22650,46 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "directionClass",
+      "path": [
+        "highways",
+        "directionClass"
+      ],
+      "description": "This function gives the direction class of the vector from `a` to `b`, from 0 to `classes - 1`, by its pseudo-angle.",
+      "params": [
+        "a",
+        "b",
+        "classes"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/Point"
+          },
+          "b": {
+            "$ref": "#/$defs/Point"
+          },
+          "classes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "classes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "disagreement",
       "path": [
         "highways",
@@ -15407,6 +22750,92 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "number"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "displaceRoom",
+      "path": [
+        "highways",
+        "displaceRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `displace`. A box can also move to the left or up, so the board grows on both sides of a full channel. Two boxes that face each other keep the need of their lanes, and with no lane they keep their distance or the gutter.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "straight": {
+                "type": "boolean",
+                "description": "With `true`, the boxes that start at one line move together, so the columns and the rows stay straight. The default is `false`."
+              },
+              "passes": {
+                "type": "number",
+                "description": "The most passes over the rules of the distances. The default is 200."
+              },
+              "area": {
+                "type": "number",
+                "description": "The largest area of the board after the strategy, as a share of its area before. Each axis grows by the square root or less. The default is 1.25."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -15521,6 +22950,172 @@ export const manifest: ExportsManifest = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/Point"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "dividedEnds",
+      "path": [
+        "highways",
+        "dividedEnds"
+      ],
+      "description": "This function gives the plugs of the plug strategy `divided` (RULE-057): the plugs of `facing`, then two halves for the two directions on each side. A fixed plug does not move. A plug of a port with a `range` stays in its range (PORT-RANGE). The output has one entry for each edge with two known nodes, in the order of the edges.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "graph": {
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
+              }
+            },
+            "required": [
+              "graph"
+            ],
+            "additionalProperties": false,
+            "description": "The procedure does not take input.ways: it is not JSON."
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "rule": {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "description": "The side of the road of the traffic. With `right`, the edges that leave a box start on the right half of the side. The default is `right`."
+              },
+              "gap": {
+                "type": "number",
+                "description": "The least gap between two plugs of one direction. The default is 8."
+              },
+              "median": {
+                "type": "number",
+                "description": "The extra gap between the two directions. The default is 12."
+              },
+              "inset": {
+                "type": "number",
+                "description": "The distance from a plug to a corner of its box, or a quarter of the side when the side is short. The default is 6."
+              },
+              "most": {
+                "type": "number",
+                "description": "The work limit: a side with more free plugs keeps the plugs of `facing`. The default is 256."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PlugPair"
+        }
+      },
+      "omitted": [
+        "input.ways"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "dividedLevels",
+      "path": [
+        "highways",
+        "dividedLevels"
+      ],
+      "description": "This function gives the zoom levels of the level strategy `divided` (RULE-062). They are the levels of `depths`, with two sides for each pair of links in opposite directions. In `depths`, most of these pairs lie on one line, so the reader sees one link. A link with no partner keeps its way. A side of the road that goes through one more group comes nearer to the way: one half, and then one quarter of the offset. The items, the ends of the links and the last level do not change. A link that then goes through one more group keeps its own way (`moveLinks`).",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "rule": {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "description": "The side of the road of the traffic. With `right`, each link keeps to the right of its own way. The default is `right`."
+              },
+              "median": {
+                "type": "number",
+                "description": "The distance between the two directions, in units of the board. The value 0 keeps the links of `depths`. The default is 12."
+              },
+              "taper": {
+                "type": "number",
+                "description": "The length at each end of a link on which it goes to its side of the road. A short link uses a third of its length. The default is 12."
+              },
+              "most": {
+                "type": "number",
+                "description": "The work limit: a level with more links keeps the links of `depths`. The default is 2,000."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Level"
         }
       },
       "effects": {
@@ -15682,6 +23277,101 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "drainagePlan",
+      "path": [
+        "highways",
+        "drainagePlan"
+      ],
+      "description": "This function gives the highways of the drainage networks (NAT-011), with one network for each source node.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "gamma": {
+                "type": "number",
+                "description": "The exponent of the flow in the cost of a channel, from 0 to 1. With 1, the shortest ways are the best ones. The default is 0.5."
+              },
+              "sweeps": {
+                "type": "number",
+                "description": "The most passes over the points of the network, from 0 to 50. With 0, the network keeps the shortest ways. The default is 20."
+              },
+              "detour": {
+                "type": "number",
+                "description": "An edge rides the tree only when its path in the tree is this many times its first route or less. The default is 1.5."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A stretch of a tree with fewer edges than this number is not a highway. The default is 2."
+              }
+            },
+            "required": [
+              "gamma",
+              "sweeps",
+              "detour",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "drawnCrossings",
+      "path": [
+        "highways",
+        "drawnCrossings"
+      ],
+      "description": "This function gives the crossings of the drawn segments of routes. It is the count of `measureQuality`, with no other measure.",
+      "params": [
+        "routes"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "routes": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          }
+        },
+        "required": [
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "drawnSegments",
       "path": [
         "highways",
@@ -15720,6 +23410,103 @@ export const manifest: ExportsManifest = {
           ],
           "minItems": 2,
           "maxItems": 2
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "dropCauses",
+      "path": [
+        "highways",
+        "dropCauses"
+      ],
+      "description": "This function reads why a board went above its first count of crossings (RENDER-RULES). It compares each pair with one moved route or two.",
+      "params": [
+        "first",
+        "final",
+        "capped",
+        "board"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          },
+          "final": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "board": {
+            "$ref": "#/$defs/BoardCounts"
+          }
+        },
+        "required": [
+          "first",
+          "final",
+          "capped",
+          "board"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/DropCauses"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "dropStraightStops",
+      "path": [
+        "highways",
+        "dropStraightStops"
+      ],
+      "description": "This function removes each repeated point of a polyline, and each inner stop on a straight line between its two neighbours. Such a stop is not a bend, so the drawn line does not change. The first and the last point stay. A turn back stays too, unless the option `turnsBack` is `drop`. The test of a straight line is relative to the lengths of the two legs, so it does not depend on the scale. A polyline of two points or more keeps two points, so a route of zero length keeps an end on each node.",
+      "params": [
+        "points",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/StraightStopOptions"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Point"
         }
       },
       "effects": {
@@ -15938,18 +23725,18 @@ export const manifest: ExportsManifest = {
           "o": {
             "type": "object",
             "properties": {
-              "distortion": {
-                "type": "number",
-                "description": "An edge takes a path of other edges only when the path is this many times its own length or less. The default is 2."
-              },
               "power": {
                 "type": "number",
                 "description": "The weight of a link in the search is its length to this power. A larger power prefers paths of many short links. The default is 2."
+              },
+              "distortion": {
+                "type": "number",
+                "description": "An edge takes a path of other edges only when the path is this many times its own length or less. The default is 2."
               }
             },
             "required": [
-              "distortion",
-              "power"
+              "power",
+              "distortion"
             ]
           }
         },
@@ -16067,6 +23854,39 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "edgesToReroute",
+      "path": [
+        "highways",
+        "edgesToReroute"
+      ],
+      "description": "This function gives the edges that need a new route after a change of some nodes, in the order of `edges`. Each other edge can keep its route.",
+      "params": [
+        "input"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/RerouteInput"
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Edge"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "edgesWithNoWay",
       "path": [
         "highways",
@@ -16106,7 +23926,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "elasticCurve"
       ],
-      "description": "This function draws the curve `elastic`. The samples of the polyline between its two leads relax as an elastic band. Then a centripetal spline goes through the band. With `space`, the boxes near the band push it away. If the spline goes through a box that the polyline avoids, the band moves back toward the polyline. When the route has no band, or no weight of the band is clear, the result is the fallback. With a plug normal, the fallback is the spline of the polyline with the same normals and space. Thus the curve leaves along the normal (C10). Without a plug normal, the fallback is the polyline as it is.",
+      "description": "This function draws the curve `elastic`. The samples of the polyline between its two leads relax as an elastic band. Then a centripetal spline goes through the band. With `space`, the boxes near the band push it away. If the spline goes through a box that the polyline avoids, the band moves back toward the polyline. `bandCurve` gives the fallback for a route with no band and for a band that is not clear.",
       "params": [
         "points",
         "options"
@@ -16166,6 +23986,72 @@ export const manifest: ExportsManifest = {
       "omitted": [
         "options.space"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "elbowRoutes",
+      "path": [
+        "highways",
+        "elbowRoutes"
+      ],
+      "description": "This function gives the elbow of each edge, without the marks `through` and `near`. The strategy `elbow` gives the same routes with their marks. It reads the graph as it is, as `straightRoutes`. The strategy also reads inner edges, and an `along` or a `range` of a plug.",
+      "params": [
+        "graph"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "emptyBands",
+      "path": [
+        "highways",
+        "emptyBands"
+      ],
+      "description": "This function gives the ids of the size bands of `PORTFOLIO_BANDS` that no probe of the list covers. A good list of probes leaves none.",
+      "params": [
+        "probes"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "probes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FingerprintProbe"
+            }
+          }
+        },
+        "required": [
+          "probes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -16237,7 +24123,8 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {
               "graph": {
-                "$ref": "#/$defs/Graph"
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
               }
             },
             "required": [
@@ -16447,6 +24334,10 @@ export const manifest: ExportsManifest = {
               "outSteps": {
                 "type": "boolean",
                 "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
               }
             }
           }
@@ -16471,7 +24362,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "exactStretches"
       ],
-      "description": "This function gives the stretch of each route as the exact model counts it, by the edge id. The stretch of a route is its length without its two plug ends, divided by the shortest way in the network of the model. The function builds the network one time. The result function then measures each list of routes of the graph, so a portfolio pays for the network once. The first call finds the shortest ways with one A* search for each end point with edges (PORTFOLIO-SPEED). The later calls use them again. An edge without a route or without a way in the network has no value. The procedure calls the function that it gives with the inputs routes, and gives the result.",
+      "description": "This function gives the stretch of each route as the exact model counts it, by the edge id. The stretch of a route is its length without its two plug ends, divided by the shortest way in the network of the model. The function builds the network one time. The result function then measures each list of routes of the graph, so a portfolio pays for the network once. The first call finds the shortest ways with one A* search for each end point with edges (`PairSearch`). The later calls use them again. An edge without a route or without a way in the network has no value. The procedure calls the function that it gives with the inputs routes, and gives the result.",
       "params": [
         "graph",
         "o"
@@ -16503,6 +24394,10 @@ export const manifest: ExportsManifest = {
               "outSteps": {
                 "type": "boolean",
                 "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
               }
             }
           },
@@ -16588,7 +24483,8 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {
               "graph": {
-                "$ref": "#/$defs/Graph"
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
               }
             },
             "required": [
@@ -16612,6 +24508,63 @@ export const manifest: ExportsManifest = {
       "omitted": [
         "input.ways"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fairMerge",
+      "path": [
+        "highways",
+        "fairMerge"
+      ],
+      "description": "This function tells if each edge of a bundle pays no more than its way alone (WILD-033). An edge pays its share of `trunk`, its own legs and its detour: `share + own + max(0, ride - alone) ≤ alone`, with `ride = own + trunk`. The way along the bundle also stays at `detour` times the way alone or less.",
+      "params": [
+        "riders",
+        "trunk",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "riders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SavingsRider"
+            }
+          },
+          "trunk": {
+            "type": "number"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "detour": {
+                "type": "number",
+                "description": "The way of an edge along a bundle is this many times its way alone or less, from 1.1 to 2. The default is 1.5."
+              },
+              "share": {
+                "$ref": "#/$defs/SavingsShare",
+                "description": "The rule that divides the trunk among the edges. The default is `equal`."
+              }
+            },
+            "required": [
+              "detour",
+              "share"
+            ]
+          }
+        },
+        "required": [
+          "riders",
+          "trunk",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -16934,6 +24887,10 @@ export const manifest: ExportsManifest = {
               "k": {
                 "type": "number",
                 "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "groupWeight": {
+                "type": "number",
+                "description": "The weight of the groups, from 0 to 1. The compatibility of two edges of two groups gets the factor `1 - groupWeight`. With 0, the groups change nothing. With 1, two edges of two groups do not make a pair. The group is the string `data.collection`. An edge without a group keeps its full compatibility with each edge. The default is 0."
               }
             },
             "required": [
@@ -17012,6 +24969,97 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "fillRoom",
+      "path": [
+        "highways",
+        "fillRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `fill`. The demand is the demand of `routes` with no limit. On each axis, `waterFill` shares `maxGrowth` times the size of the board between the gaps. A gap can get less than the gutter.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "maxGrowth": {
+                "type": "number",
+                "description": "The largest growth of the board on each axis, as a share of its size. The default is 0.25."
+              },
+              "weight": {
+                "enum": [
+                  "lanes",
+                  "need",
+                  "one"
+                ],
+                "description": "The weight of the shortfall of a gap. The default is `lanes`."
+              },
+              "passes": {
+                "type": "number",
+                "description": "The number of passes of the demand. The default is 1. Each pass after the first finds the lanes again on the board that the passes before it opened, and adds the growth that it needs. The limit `maxGrowth` applies to the sum of the passes."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router, options.bends: they are not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router",
+        "options.bends"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "finderOf",
       "path": [
         "highways",
@@ -17042,6 +25090,79 @@ export const manifest: ExportsManifest = {
             "type": "null"
           }
         ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fingerprintFindings",
+      "path": [
+        "highways",
+        "fingerprintFindings"
+      ],
+      "description": "This function compares the fingerprints of a table with some reads. Each finding is one sentence that names an entry. With `all`, an entry of the table without a read is a finding.",
+      "params": [
+        "table",
+        "reads",
+        "all"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "reads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/EntryRead"
+            }
+          },
+          "all": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "table",
+          "reads"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fingerprintProbes",
+      "path": [
+        "highways",
+        "fingerprintProbes"
+      ],
+      "description": "This function gives the probes of the fingerprints, in the order of `HIGHWAYS_FAMILIES`: each family at its defaults, then each board of `BAND_PROBES`. Each board has the seed `PROBE_SEED`. The function reads no clock, so each call gives the same probes.",
+      "params": [],
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/FingerprintProbe"
+        }
       },
       "effects": {
         "reads": [],
@@ -17132,6 +25253,10 @@ export const manifest: ExportsManifest = {
                   "rule"
                 ],
                 "description": "The plugs of ports with a `range` (PORT-RANGE). With `keep`, a plug out of its range moves into it, and the new plugs of its side keep their order. With `rule`, each plug stays where the rule puts it. The default is `keep`, but `rule` for the rule `assign`: its plugs out of their ranges are on purpose."
+              },
+              "plugs": {
+                "type": "boolean",
+                "description": "With `true`, the output has the field `plugs`: the plug of each port that the call fixed. The default is `false`, and then the output has only the fields of a graph."
               }
             },
             "additionalProperties": false,
@@ -17145,7 +25270,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Graph"
+        "$ref": "#/$defs/FixedGraph"
       },
       "omitted": [
         "options.registry"
@@ -17531,10 +25656,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "d": {
-            "type": "number"
+            "type": "number",
+            "description": "The flow distance."
           },
           "flip": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "This value is `true` when the opposite direction is smaller."
           }
         },
         "required": [
@@ -17635,6 +25762,58 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "foamGroups",
+      "path": [
+        "highways",
+        "foamGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `foam`. Each section with more than `cap` nodes splits into `k` groups with equal counts (`foamLabels`). The cell of a section is the bounding box of its nodes. Two cells can overlap.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "cap": {
+                "type": "number",
+                "description": "A section with more nodes splits. The default is 8."
+              },
+              "maxDepth": {
+                "type": "number",
+                "description": "The tree stops at this depth. The default is 16."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of children of a section. The default is 4."
+              },
+              "rounds": {
+                "type": "number",
+                "description": "The most rounds of swaps and new centers in each split. The default is 10."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "follow",
       "path": [
         "highways",
@@ -17667,6 +25846,128 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Result"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "followLevels",
+      "path": [
+        "highways",
+        "followLevels"
+      ],
+      "description": "This function gives the zoom levels of the level strategy `follow`. They are the levels of `depths`, with a second search of each link that has a corridor. A link takes the new way only when it costs less at the prices of its corridor. The new way goes through no box that the old one missed. So no link gets worse at those prices. The items stay. The last level shows the routes, so it does not change.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "enum": [
+                  "cycle",
+                  "down",
+                  "up"
+                ],
+                "description": "The direction of the information between the levels. The default is `up`."
+              },
+              "kappa": {
+                "type": "number",
+                "description": "The price of a leg outside the corridor, on top of its length, as a share of its length. With 0, a link takes the shortest way between any two sides. The default is 2."
+              },
+              "reach": {
+                "type": "number",
+                "description": "The size of the cells of the corridor, in units of the board. The corridor is one to two cells wide on each side of a way. The default is 12."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Level"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "forgetLink",
+      "path": [
+        "highways",
+        "forgetLink"
+      ],
+      "description": "This function gives the memory without the timers and the split record of one link. It does not count an evaluation.",
+      "params": [
+        "memory",
+        "id"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "memory": {
+            "$ref": "#/$defs/SplitMemory"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SplitMemory"
       },
       "effects": {
         "reads": [],
@@ -18387,7 +26688,7 @@ export const manifest: ExportsManifest = {
           "inner": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/InnerEdge"
+              "$ref": "#/$defs/FrameItem"
             }
           },
           "options": {
@@ -18405,6 +26706,58 @@ export const manifest: ExportsManifest = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/Route"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "framesOf",
+      "path": [
+        "highways",
+        "framesOf"
+      ],
+      "description": "This function gives the ids of the frames that hold the node `id`, at any depth, the nearest first. A node does not hold itself. A parent that names no node ends the list, and so does a cycle of parents.",
+      "params": [
+        "byId",
+        "id"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "byId": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Node"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "x-procedures-codec": "map"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "byId",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
         }
       },
       "effects": {
@@ -18589,6 +26942,172 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "freeVariables",
+      "path": [
+        "highways",
+        "freeVariables"
+      ],
+      "description": "This function gives the variables that the rule file `set` moves on the routes of `result`.",
+      "params": [
+        "input",
+        "result",
+        "set",
+        "clearance"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/Graph"
+          },
+          "result": {
+            "$ref": "#/$defs/Result"
+          },
+          "set": {
+            "$ref": "#/$defs/RuleSet"
+          },
+          "clearance": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "input",
+          "result",
+          "set",
+          "clearance"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Variable"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "fromScreen",
+      "path": [
+        "highways",
+        "fromScreen"
+      ],
+      "description": "This function gives the point of the plane at a place of a view.",
+      "params": [
+        "view",
+        "p"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "$ref": "#/$defs/ZoomView"
+          },
+          "p": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "required": [
+          "view",
+          "p"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Point"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "frontierLevels",
+      "path": [
+        "highways",
+        "frontierLevels"
+      ],
+      "description": "This function gives the zoom levels of the level strategy `frontier`. One greedy order opens the sections by `openGain`. A level is the longest prefix of the order with at most its budget of items and links. Thus each level refines the level before it. The first level is always there. A level that opens nothing new is not in the result. The last level has each node alone, with no limit.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "budget": {
+                "type": "number",
+                "description": "The most elements of the far view: its items and its links. The default is 20."
+              },
+              "ratio": {
+                "type": "number",
+                "description": "The budget of each next level is this many times the budget before it. The default is 3."
+              },
+              "nodes": {
+                "type": "number",
+                "description": "The weight of the nodes in the gain, against the edges that a section shows when it opens. The default is 0.5."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Level"
+        }
       },
       "effects": {
         "reads": [],
@@ -18921,10 +27440,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "gap": {
-            "type": "string"
+            "type": "string",
+            "description": "The name of the gap closed."
           },
           "cap": {
-            "type": "string"
+            "type": "string",
+            "description": "The name of the cap of the gap closed."
           }
         },
         "required": [
@@ -18990,6 +27511,51 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "gapPrice",
+      "path": [
+        "highways",
+        "gapPrice"
+      ],
+      "description": "This function gives the price of a gap: the share of the width for its lanes that the gap does not have. A gap with no lane has the price 0.",
+      "params": [
+        "width",
+        "lanes",
+        "gutter",
+        "spacing"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "number"
+          },
+          "lanes": {
+            "type": "number"
+          },
+          "gutter": {
+            "type": "number"
+          },
+          "spacing": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "width",
+          "lanes",
+          "gutter",
+          "spacing"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -19097,6 +27663,127 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "gapWidth",
+      "path": [
+        "highways",
+        "gapWidth"
+      ],
+      "description": "This function gives the width of the gap that the spine of a highway goes through: two times the distance to the nearest box. The boxes of the ends of the members and the frames do not count. A spine with no box near it gives `Infinity`.",
+      "params": [
+        "graph",
+        "highway",
+        "frames"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "highway": {
+            "$ref": "#/$defs/Highway"
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "x-procedures-codec": "set"
+          }
+        },
+        "required": [
+          "graph",
+          "highway"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "gateLevels",
+      "path": [
+        "highways",
+        "gateLevels"
+      ],
+      "description": "This function gives the zoom levels of the level strategy `gate`: the levels of `depths` with a gate on the sides of each link. The old choice of a link is its two sides in the drawing `previous`. Without them, it is the sides of the link between the parents of its two items, in the level before it. The link takes a way from its old sides when that way is at most `1 + margin` times as long as its own way. The way goes through no box that the own way does not go through. A link with no old choice does not change, and the first level has none without `previous`. The last level shows the routes, so it does not change.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "previous": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Level"
+                },
+                "description": "The levels of the drawing before an edit. A link that was in the same level of that drawing keeps the sides of that link. Without them, only the parent level counts."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The share of its length that a link can lose to keep its sides. With 0, a link keeps its old sides only for a way that is not longer. The default is 0.1. The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Level"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "globalOrderPlan",
       "path": [
         "highways",
@@ -19184,6 +27871,111 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "goldenEnds",
+      "path": [
+        "highways",
+        "goldenEnds"
+      ],
+      "description": "This function gives the plugs of the plug strategy `golden`. The sides come from `facing`, and each side with 2 free plugs or more uses the golden slots. A side with one free plug keeps the plug of `facing`. A fixed plug does not move, and a plug of a port with a `range` gets its slot in its range.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "graph": {
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
+              }
+            },
+            "required": [
+              "graph"
+            ],
+            "additionalProperties": false,
+            "description": "The procedure does not take input.ways: it is not JSON."
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "order": {
+                "enum": [
+                  "angle",
+                  "arrival"
+                ],
+                "description": "The edge that takes each slot. The default is `arrival`: a new edge at the end of the list moves no other plug."
+              },
+              "offset": {
+                "type": "number",
+                "description": "The place of the slot number 0, as a share of the side from 0 to 1. The default is 0.5, the middle."
+              },
+              "inset": {
+                "type": "number",
+                "description": "The distance from a plug to a corner of its box, or a quarter of the side when the side is short. The default is 6."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PlugPair"
+        }
+      },
+      "omitted": [
+        "input.ways"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "goldenSlots",
+      "path": [
+        "highways",
+        "goldenSlots"
+      ],
+      "description": "This function gives the first `count` golden slots, each from 0 to 1. The slot k is the fraction part of `offset + k / phi`. The gaps between the sorted slots have at most 3 lengths. The slots of a smaller count are the first slots of a larger count.",
+      "params": [
+        "count",
+        "offset"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "offset": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "graphInput",
       "path": [
         "highways",
@@ -19192,7 +27984,8 @@ export const manifest: ExportsManifest = {
       "description": "This function writes a graph as an input file of the form `layout-input/1`, with its hash. A fixed plug gets `x`, `y` and the side that holds it. A plug with `along` keeps its `side` and `along`. `inputGraph` reads the file back.",
       "params": [
         "graph",
-        "head"
+        "head",
+        "obstacles"
       ],
       "input": {
         "type": "object",
@@ -19202,6 +27995,12 @@ export const manifest: ExportsManifest = {
           },
           "head": {
             "$ref": "#/$defs/LayoutInputHead"
+          },
+          "obstacles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -19212,6 +28011,83 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/LayoutInput"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "grassfirePlan",
+      "path": [
+        "highways",
+        "grassfirePlan"
+      ],
+      "description": "This function gives the highways on the medial axis of NAT-034. The edges route one after the other on the road graph, the longest first. A link costs `length × (1 + lambda / clearance)`, and a used link costs `discount` times that price. The stretches of two edges or more are highways. The spines keep their points, so a highway stays in the middle of its gap. A way with a spur longer than `spur` stays off the axis.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "lambda": {
+                "type": "number",
+                "description": "The price of a link near a box: a link costs `length × (1 + lambda / clearance)`, with the clearance in mean node sizes, from 0 to 4. The default is 1."
+              },
+              "spur": {
+                "type": "number",
+                "description": "The largest length of the first and the last link of a way, in mean node sizes, from 1 to 5. The default is 3. A way with a longer spur stays off the axis."
+              },
+              "cell": {
+                "type": "number",
+                "description": "The size of a grid cell, in mean node sizes, from 0.25 to 1. The default is 0.5."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The spacing of the points of the road graph, in mean node sizes, from 0.5 to 4. The default is 1.5."
+              },
+              "discount": {
+                "type": "number",
+                "description": "The cost of a used link, as a share of its price, from 0.2 to 1. The default is 0.5."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A highway has this number of edges or more. The default is 2."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              }
+            },
+            "required": [
+              "lambda",
+              "spur",
+              "cell",
+              "spacing",
+              "discount",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
       },
       "effects": {
         "reads": [],
@@ -19471,6 +28347,49 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "groupPotential",
+      "path": [
+        "highways",
+        "groupPotential"
+      ],
+      "description": "This function gives the potential of the groups. It is the edges in a group, minus `crowd` for each pair in a group, plus `bonus` for each node in its old group.",
+      "params": [
+        "label",
+        "game",
+        "w"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "game": {
+            "$ref": "#/$defs/GroupGame"
+          },
+          "w": {
+            "$ref": "#/$defs/IncumbentWeights"
+          }
+        },
+        "required": [
+          "label",
+          "game",
+          "w"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "groupStability",
       "path": [
         "highways",
@@ -19499,6 +28418,36 @@ export const manifest: ExportsManifest = {
           "before",
           "after",
           "count"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "groupWeightOf",
+      "path": [
+        "highways",
+        "groupWeightOf"
+      ],
+      "description": "This function gives a weight of the groups between 0 and 1. A missing value, and a value that is not a number, give 0.",
+      "params": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "value"
         ],
         "additionalProperties": false
       },
@@ -19574,6 +28523,10 @@ export const manifest: ExportsManifest = {
               "outSteps": {
                 "type": "boolean",
                 "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
               }
             },
             "required": [
@@ -19591,6 +28544,51 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "growDeposit",
+      "path": [
+        "highways",
+        "growDeposit"
+      ],
+      "description": "This function grows the deposit `C` of the image (NAT-010, the simple form): `C ← C + C blur(C) - decay C`, with the largest value scaled to 1 after each step. A strong cell gains more than a weak cell, so the weak cells fade between the peaks.",
+      "params": [
+        "image",
+        "steps",
+        "decay"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "$ref": "#/$defs/DensityImage"
+          },
+          "steps": {
+            "type": "number"
+          },
+          "decay": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "image",
+          "steps",
+          "decay"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "x-procedures-codec": "typed-array",
+        "x-procedures-typed-array": "Float64Array"
       },
       "effects": {
         "reads": [],
@@ -19697,7 +28695,7 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/PortfolioFacts"
           },
           "rule": {
-            "$ref": "#/$defs/GapRule"
+            "$ref": "#/$defs/ConcaveKeys"
           },
           "cap": {
             "type": "number"
@@ -19714,6 +28712,125 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "number"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "guardMeasure",
+      "path": [
+        "highways",
+        "guardMeasure"
+      ],
+      "description": "This function gives a measure that a guard can read. It throws for a measure that is not in `MEASURES`, and for an inactive measure, with its reason.",
+      "params": [
+        "keyOrName"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "keyOrName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyOrName"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/MeasureInfo"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "gussetRoom",
+      "path": [
+        "highways",
+        "gussetRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `gusset`. Each gap has the moves of its own boxes (`Gap.moves`), so a full column or row does not move for one place. No move is negative, and no box goes nearer to a box that it faces.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "radius": {
+                "type": "number",
+                "description": "The distance along the gap where the shift becomes 0, in mean longer sides of the boxes. The default is 3."
+              },
+              "fade": {
+                "enum": [
+                  "linear",
+                  "quadratic"
+                ],
+                "description": "The shape of the fade. The default is `quadratic`."
+              },
+              "area": {
+                "type": "number",
+                "description": "The largest area of the board after the strategy, as a share of its area before. Each axis grows by the square root or less. The default is 1.25."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -19856,7 +28973,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "hdbscanClusters"
       ],
-      "description": "This function gives the HDBSCAN clusters of the edges (HWY-028). The edges that are noise get no group. Each edge of a cluster gets `flip` when it goes opposite to the first edge of the cluster.",
+      "description": "This function gives the HDBSCAN clusters of the edges (HWY-028). The edges that are noise get no group. Each edge of a cluster gets `flip` when it goes opposite to the first edge of the cluster. With the distance `compatibility`, the group term scales the compatibility of two edges of two groups. With `flow`, it adds `groupWeight` to their distance.",
       "params": [
         "input",
         "o"
@@ -19885,6 +29002,10 @@ export const manifest: ExportsManifest = {
               "spine": {
                 "$ref": "#/$defs/GroupSpine",
                 "description": "The spine of each cluster. The default is `trunk`: one trunk from one area to the other area."
+              },
+              "groupWeight": {
+                "type": "number",
+                "description": "The weight of the groups, from 0 to 1. The compatibility of two edges of two groups gets the factor `1 - groupWeight`. With 0, the groups change nothing. With 1, two edges of two groups do not make a pair. The group is the string `data.collection`. An edge without a group keeps its full compatibility with each edge. The default is 0."
               }
             },
             "required": [
@@ -20015,6 +29136,10 @@ export const manifest: ExportsManifest = {
               "spine": {
                 "$ref": "#/$defs/GroupSpine",
                 "description": "The spine of each cluster. The default is `trunk`: one trunk from one area to the other area."
+              },
+              "groupWeight": {
+                "type": "number",
+                "description": "The weight of the groups, from 0 to 1. The compatibility of two edges of two groups gets the factor `1 - groupWeight`. With 0, the groups change nothing. With 1, two edges of two groups do not make a pair. The group is the string `data.collection`. An edge without a group keeps its full compatibility with each edge. The default is 0."
               }
             },
             "required": [
@@ -20219,10 +29344,10 @@ export const manifest: ExportsManifest = {
           "source": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Result"
+                "$ref": "#/$defs/SegmentGraph"
               },
               {
-                "$ref": "#/$defs/SegmentGraph"
+                "$ref": "#/$defs/Result"
               }
             ]
           },
@@ -20262,6 +29387,18 @@ export const manifest: ExportsManifest = {
               "jogPieces": {
                 "type": "number",
                 "description": "The number of cubic pieces of a `quintic` S curve, from 1 to 8. The default is 4."
+              },
+              "glide": {
+                "$ref": "#/$defs/GlideLength",
+                "description": "The length of a `quintic` S curve that grows with its shift (WILD-041). Without it, the radius alone gives the length."
+              },
+              "optical": {
+                "$ref": "#/$defs/OpticalSpacing",
+                "description": "The larger lane spacing at the middle of each bend of a bundle (WILD-043). Without it, the spacing on a bend is the spacing on a leg."
+              },
+              "river": {
+                "type": "boolean",
+                "description": "With `true`, the lanes that go from one bundle to the next in the same order shift as a river (EDA-016). They keep their distance. Such a shift is a biarc with the radius of its place in the river. A river that does not fit on its leg or is not clear gives the S curves of `jog`."
               }
             },
             "additionalProperties": false,
@@ -20284,6 +29421,50 @@ export const manifest: ExportsManifest = {
       "omitted": [
         "options.space"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "highwayFlips",
+      "path": [
+        "highways",
+        "highwayFlips"
+      ],
+      "description": "This function counts the joins and the leaves of the edges over one edit (Z13, SPLIT-HYSTERESIS). An edge joins when it is a member of no highway before the edit and of a highway after the edit. A leave is the reverse. A move from one highway to another highway is not a join or a leave. Only the edges of `edges` count.",
+      "params": [
+        "before",
+        "after",
+        "edges"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "$ref": "#/$defs/HighwayPlan"
+          },
+          "after": {
+            "$ref": "#/$defs/HighwayPlan"
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "x-procedures-codec": "set"
+          }
+        },
+        "required": [
+          "before",
+          "after",
+          "edges"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -20362,6 +29543,213 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "hobbyCurve",
+      "path": [
+        "highways",
+        "hobbyCurve"
+      ],
+      "description": "This function draws a Hobby curve through the points of a polyline (F10 of the note CURVES), as METAFONT and MetaPost do. It goes through each point, and its tangent has one direction on the two sides of a point. The function selects the tangents so that the mock curvature is continuous. Thus the true curvature has only a small jump at a point. Each piece between two points is one cubic Bezier curve.",
+      "params": [
+        "points",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "tension": {
+                "type": "number",
+                "description": "The tension of each piece, from 0.75 to 4. A larger tension pulls the curve toward the polyline. The default is 1."
+              },
+              "curl": {
+                "type": "number",
+                "description": "The curl at each end without a normal, from 0 to 4. The value 0 gives an end with no curvature. The value 1 gives an end near a circular arc. The default is 1."
+              },
+              "startNormal": {
+                "$ref": "#/$defs/Point",
+                "description": "The outward normal of the plug at the first point. With it, the curve leaves the first point along this normal."
+              },
+              "endNormal": {
+                "$ref": "#/$defs/Point",
+                "description": "The outward normal of the plug at the last point. With it, the curve comes into the last point against this normal."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.space: it is not JSON."
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CurveSegment"
+        }
+      },
+      "omitted": [
+        "options.space"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "hobbyVelocity",
+      "path": [
+        "highways",
+        "hobbyVelocity"
+      ],
+      "description": "This function gives the length of the first handle of a piece, as a share of its leg (Hobby, 1986). The curve leaves the leg at the angle `theta` and comes in at the angle `phi`.",
+      "params": [
+        "theta",
+        "phi"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "theta": {
+            "type": "number"
+          },
+          "phi": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "theta",
+          "phi"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "holdLevel",
+      "path": [
+        "highways",
+        "holdLevel"
+      ],
+      "description": "This function picks the level of a camera that moves, with a dead band around each threshold (WILD-014). The pick stays at `previous` until the scale is a share `band` past the threshold of another level. Thus a small move of the scale back and forth changes no level. The function goes to a finer level when `pickLevel` picks that level at `scale / (1 + band)`. It goes to a coarser level when `pickLevel` picks that level at `scale / (1 - band)`. Without `previous`, or with a `band` of 0, it gives `pickLevel(sizes, scale, options)`.",
+      "params": [
+        "sizes",
+        "scale",
+        "previous",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "sizes": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "scale": {
+            "type": "number"
+          },
+          "previous": {
+            "type": "number"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "routesAt": {
+                "type": "number",
+                "description": "When a node is at least this wide on the screen, the view shows each route."
+              },
+              "itemAt": {
+                "type": "number",
+                "description": "A level is fine enough when its median item is at least this wide on the screen."
+              },
+              "band": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "required": [
+          "sizes",
+          "scale",
+          "previous"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "hotSpots",
+      "path": [
+        "highways",
+        "hotSpots"
+      ],
+      "description": "This function gives the ink hot spots (W5, from WILD-058): `h = q_0.95(ink in a cell) / q_0.95(ink of the straight lines in a cell)`. The cells are squares of side `4u` from the origin, and each quantile reads the cells with ink. A shared segment counts one time, as in B1. B7 counts the cells that the ink touches, and this measure reads the fullest cells. The scale is a ratio, and lower is better. It gives `undefined` for routes without ink.",
+      "params": [
+        "routes",
+        "unit",
+        "cell"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "unit": {
+            "type": "number"
+          },
+          "cell": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "routes",
+          "unit"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -20747,6 +30135,40 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "hubSpringGroups",
+      "path": [
+        "highways",
+        "hubSpringGroups"
+      ],
+      "description": "This function gives the tree of sections of `quadtree`, with a hub for each section of two nodes or more (RULE-056). The ideal place of a hub is the balance of its two springs. One spring goes to the mean of the centers of its boxes. The other spring goes to the mean of the far ends of the edges that leave the section. The hubs of one depth then push each other apart (`pushApart`). A hub stays in the cell of its section. The order of the edges does not change the result.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "$ref": "#/$defs/HubSpringOptions"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "hysteresisPlan",
       "path": [
         "highways",
@@ -20801,6 +30223,260 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "imageBounds",
+      "path": [
+        "highways",
+        "imageBounds"
+      ],
+      "description": "This function gives the bounds of the boxes and the polylines of a drawing.",
+      "params": [
+        "boxes",
+        "lines"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "boxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Box"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          }
+        },
+        "required": [
+          "boxes",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Box"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "imageCell",
+      "path": [
+        "highways",
+        "imageCell"
+      ],
+      "description": "This function gives the size of a cell of the first level of the image of `bounds`.",
+      "params": [
+        "bounds",
+        "side"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "bounds": {
+            "$ref": "#/$defs/Box"
+          },
+          "side": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "bounds",
+          "side"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "imageLoss",
+      "path": [
+        "highways",
+        "imageLoss"
+      ],
+      "description": "This function draws the polylines `lines` into a small image, and gives the loss of the image and its gradient by each point (RULE-027, after Li, Lukáč, Gharbi and Ragan-Kelley 2020). The ink of a line at a cell is `(1 − d² / r²)²`, with `d` the distance to the line. It has a derivative at each place, and it is 0 from the radius `r` on. - `density` counts the ink over a cap, and `boxInk` counts the ink in the boxes. A box that holds another box is a frame, and it does not count. - `clutter` counts the ink with no common direction in a window (RULE-029, the direction part of Rosenholtz, Li and Nakano 2007). The ink is the weight of each cell, so an empty cell adds nothing. - With `levels` of 2 or more, the loss is the mean over that number of zoom levels (RULE-031). Each level has half the cells of the level before it, and the same line radius in cells.",
+      "params": [
+        "boxes",
+        "lines",
+        "options",
+        "bounds"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "boxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Box"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "side": {
+                "type": "number",
+                "description": "The number of cells along the longer side of the image at the first level, from 32 to 512. The default is 128."
+              },
+              "kernel": {
+                "type": "number",
+                "description": "The radius of a drawn line, in cells, from 1 to 4. It is the same at each level, as a line width in screen pixels. The default is 2."
+              },
+              "cap": {
+                "type": "number",
+                "description": "The ink of a cell that costs nothing, from 0 to 8. One line gives the ink 1 at its center. The default is 1.5."
+              },
+              "density": {
+                "type": "number",
+                "description": "The weight of the ink over the cap (RULE-027), from 0 to 8. The default is 1."
+              },
+              "boxInk": {
+                "type": "number",
+                "description": "The weight of the ink over the boxes (RULE-027), from 0 to 8. The default is 1."
+              },
+              "clutter": {
+                "type": "number",
+                "description": "The weight of the direction clutter (RULE-029), from 0 to 8. The default is 0."
+              },
+              "window": {
+                "type": "number",
+                "description": "The radius of the window of the direction clutter, in cells, from 1 to 16. The default is 4."
+              },
+              "symmetry": {
+                "type": "number",
+                "description": "The symmetry of the common direction. With 2, only parallel legs have a common direction, as in the record. With 4, legs at right angles have it too. The default is 2."
+              },
+              "levels": {
+                "type": "number",
+                "description": "The number of zoom levels in the sum (RULE-031), from 1 to 4. Each level draws the board at half the scale of the level before it. The default is 1."
+              }
+            }
+          },
+          "bounds": {
+            "$ref": "#/$defs/Box"
+          }
+        },
+        "required": [
+          "boxes",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ImageLoss"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "imageRoutes",
+      "path": [
+        "highways",
+        "imageRoutes"
+      ],
+      "description": "This function moves the free points of the routes of `input` down the gradient of the image loss (`imageLoss`), with the steps of Adam. It keeps the step with the lowest loss. Each point stays within 2 line radii of its first place.",
+      "params": [
+        "input",
+        "result",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/Graph"
+          },
+          "result": {
+            "$ref": "#/$defs/Result"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "number",
+                "description": "The number of steps of the descent, from 0 to 500. The default is 40."
+              },
+              "eta": {
+                "type": "number",
+                "description": "The first step size, in cells of the first level, from 0.05 to 2. It falls to a tenth of it at the last step. The default is 0.5."
+              },
+              "side": {
+                "type": "number",
+                "description": "The number of cells along the longer side of the image at the first level, from 32 to 512. The default is 128."
+              },
+              "kernel": {
+                "type": "number",
+                "description": "The radius of a drawn line, in cells, from 1 to 4. It is the same at each level, as a line width in screen pixels. The default is 2."
+              },
+              "cap": {
+                "type": "number",
+                "description": "The ink of a cell that costs nothing, from 0 to 8. One line gives the ink 1 at its center. The default is 1.5."
+              },
+              "density": {
+                "type": "number",
+                "description": "The weight of the ink over the cap (RULE-027), from 0 to 8. The default is 1."
+              },
+              "boxInk": {
+                "type": "number",
+                "description": "The weight of the ink over the boxes (RULE-027), from 0 to 8. The default is 1."
+              },
+              "clutter": {
+                "type": "number",
+                "description": "The weight of the direction clutter (RULE-029), from 0 to 8. The default is 0."
+              },
+              "window": {
+                "type": "number",
+                "description": "The radius of the window of the direction clutter, in cells, from 1 to 16. The default is 4."
+              },
+              "symmetry": {
+                "type": "number",
+                "description": "The symmetry of the common direction. With 2, only parallel legs have a common direction, as in the record. With 4, legs at right angles have it too. The default is 2."
+              },
+              "levels": {
+                "type": "number",
+                "description": "The number of zoom levels in the sum (RULE-031), from 1 to 4. Each level draws the board at half the scale of the level before it. The default is 1."
+              }
+            }
+          }
+        },
+        "required": [
+          "input",
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ImageReport"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "inBox",
       "path": [
         "highways",
@@ -20829,6 +30505,130 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "boolean"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "inEdgeOrder",
+      "path": [
+        "highways",
+        "inEdgeOrder"
+      ],
+      "description": "This function gives the items of the edges in the order of the edges of the graph. An item of an unknown edge goes to the end.",
+      "params": [
+        "graph",
+        "items"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "edge": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "edge"
+              ]
+            }
+          }
+        },
+        "required": [
+          "graph",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "edge": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "edge"
+          ]
+        }
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "incumbentGroups",
+      "path": [
+        "highways",
+        "incumbentGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `incumbent`. Each split starts from the old groups, or from `k` equal runs of a Hilbert curve (`equalRuns`). Then `bestResponses` moves the nodes. The neighbours on the board are the links of the Gabriel graph of the centers. The split of a section uses the old section with the largest share of common nodes. A new node starts in the group of its nearest node.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "previous": {
+                "$ref": "#/$defs/IncumbentGroups",
+                "description": "The groups before the edit. Without them, no node has a bonus."
+              },
+              "cap": {
+                "type": "number",
+                "description": "A section with more nodes splits. The default is 8."
+              },
+              "maxDepth": {
+                "type": "number",
+                "description": "The tree stops at this depth. The default is 16."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of children of a section. The default is 4."
+              },
+              "crowd": {
+                "type": "number",
+                "description": "The cost of each other node in the group of a node. The default is 0.1."
+              },
+              "bonus": {
+                "type": "number",
+                "description": "The bonus of the group that a node had before the edit. The default is 2."
+              },
+              "sweeps": {
+                "type": "number",
+                "description": "The most sweeps over the nodes in each split. The default is 20."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
       },
       "effects": {
         "reads": [],
@@ -20993,6 +30793,94 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "inkFloor",
+      "path": [
+        "highways",
+        "inkFloor"
+      ],
+      "description": "This function gives a floor of the ink of each drawing that joins the same pairs of ends (W1, from WILD-054, after Agrawal, Klein and Ravi 1995).",
+      "params": [
+        "routes",
+        "maxEnds"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "maxEnds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "inkOverFloor",
+      "path": [
+        "highways",
+        "inkOverFloor"
+      ],
+      "description": "This function gives the ink over its floor (W1): `ink(S) / floor`, with the floor of `inkFloor`. A value of 1 is a drawing that no bundle can make shorter. The scale is a ratio of 1 or more, and lower is better. It gives `undefined` without a floor, and for a floor of 0.",
+      "params": [
+        "routes",
+        "maxEnds"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "maxEnds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "inkSaved",
       "path": [
         "highways",
@@ -21018,6 +30906,36 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "inkShare",
+      "path": [
+        "highways",
+        "inkShare"
+      ],
+      "description": "This function gives the share of the largest saving of ink that a result gets: `(ΣL - ink) / (ΣL - floor)`, from 0 to 1. `ΣL` is the length of all the routes, and `ink` is the drawn length. It is `B1 / B1_max` of WILD-054. A result with no saving to get gives 1.",
+      "params": [
+        "result"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/Result"
+          }
+        },
+        "required": [
+          "result"
         ],
         "additionalProperties": false
       },
@@ -21076,7 +30994,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "inputGraph"
       ],
-      "description": "This function reads the graph of the router from an input file. The router reads the positions, the ports, the parents, the edges and the data. Each obstacle becomes a node without edges, with the bounding box of its region, after the boxes. The router ignores the other fields of the packer: `container`, `gap`, `locked`, `rank`, the `shape` of a box and the `move` of an obstacle. A box without `x` and `y` is an error.",
+      "description": "This function reads the graph of the router from an input file. The router reads the positions, the margins, the orbits, the ports, the parents, the edges and the data. Each obstacle becomes a node without edges, with the bounding box of its region, after the boxes. The router ignores the other fields of the packer: `container`, `gap`, `locked`, `rank`, the `shape` of a box and the `move` of an obstacle. A box without `x` and `y` is an error.",
       "params": [
         "input"
       ],
@@ -21644,6 +31562,59 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "junctionCrossings",
+      "path": [
+        "highways",
+        "junctionCrossings"
+      ],
+      "description": "This function counts the crossings of the links inside the junctions. A junction is the place where a gap of the axis x meets a gap of the axis y.",
+      "params": [
+        "items",
+        "links"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Node"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LevelLink"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "crossings": {
+            "type": "number"
+          },
+          "spare": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "crossings",
+          "spare"
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "kMeans",
       "path": [
         "highways",
@@ -21938,19 +31909,22 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "$ref": "#/$defs/Route"
-            }
+            },
+            "description": "The route of each edge."
           },
           "levels": {
             "type": "array",
             "items": {
               "$ref": "#/$defs/Level"
-            }
+            },
+            "description": "The zoom levels, if the router makes them."
           },
           "bundles": {
             "type": "array",
             "items": {
               "$ref": "#/$defs/Bundle"
-            }
+            },
+            "description": "The bundles of edges, if the router makes them."
           },
           "runs": {
             "type": "array",
@@ -21964,7 +31938,8 @@ export const manifest: ExportsManifest = {
             "description": "This flag tells that the limit of the work stopped the join of the corner graph. Then a route can miss a way that exists."
           },
           "fallbacks": {
-            "type": "number"
+            "type": "number",
+            "description": "The number of routes that are not from `routes`."
           }
         },
         "required": [
@@ -22355,6 +32330,257 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "labelOverlaps",
+      "path": [
+        "highways",
+        "labelOverlaps"
+      ],
+      "description": "This function gives the pairs of labels of a frame that are one over the other.",
+      "params": [
+        "frame"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "frame": {
+            "$ref": "#/$defs/ZoomFrame"
+          }
+        },
+        "required": [
+          "frame"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/FrameLabel"
+            },
+            {
+              "$ref": "#/$defs/FrameLabel"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "labelRanges",
+      "path": [
+        "highways",
+        "labelRanges"
+      ],
+      "description": "This function gives each label a place and one range of scales. The labels come in the order of their importance.",
+      "params": [
+        "labels",
+        "obstacles"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LabelInput"
+            }
+          },
+          "obstacles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LabelObstacle"
+            }
+          }
+        },
+        "required": [
+          "labels"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PlacedZoomLabel"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "labelWidth",
+      "path": [
+        "highways",
+        "labelWidth"
+      ],
+      "description": "This function gives the width of a label: its text, and then its tags.",
+      "params": [
+        "text",
+        "tags",
+        "size",
+        "width"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "size": {
+            "type": "number"
+          },
+          "width": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function TextWidth. It reads each parameter as {\"$ref\": \"<name>\"}: text, size.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "text",
+                "size"
+              ],
+              "inputs": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "output": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "required": [
+          "text",
+          "tags",
+          "size",
+          "width"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "ladderLevels",
+      "path": [
+        "highways",
+        "ladderLevels"
+      ],
+      "description": "This function gives the zoom levels of the level strategy `ladder`. The largest section opens first, so the candidates are the item counts of one merge tree. The first level is the root as one item. The last level has each node alone. `pickRungs` picks the levels between them.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "ratio": {
+                "type": "number",
+                "description": "The target ratio of the item counts of two levels in a row. The default is 4."
+              },
+              "budget": {
+                "type": "number",
+                "description": "The most elements of a level: its items and its links. The default is 100."
+              },
+              "over": {
+                "type": "number",
+                "description": "The cost of a level over the budget. The default is 1."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Level"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "laneArea",
       "path": [
         "highways",
@@ -22363,7 +32589,8 @@ export const manifest: ExportsManifest = {
       "description": "This function gives the area of a result (M1 of MEAS0) for a router: the growth of the board that the open lanes need. The value is the area of the bounding box of the boxes and the lane routes. The function divides it by the area of the bounding box of the boxes.",
       "params": [
         "graph",
-        "open"
+        "open",
+        "board"
       ],
       "input": {
         "type": "object",
@@ -22373,6 +32600,9 @@ export const manifest: ExportsManifest = {
           },
           "open": {
             "$ref": "#/$defs/OpenLanes"
+          },
+          "board": {
+            "$ref": "#/$defs/Graph"
           }
         },
         "required": [
@@ -22383,6 +32613,93 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "laneBound",
+      "path": [
+        "highways",
+        "laneBound"
+      ],
+      "description": "This function gives a lower limit for the crossings of the links with one lane for each piece (EDA-013).",
+      "params": [
+        "items",
+        "level",
+        "drawn"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "level": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LevelLink"
+            }
+          },
+          "drawn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LevelLink"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "level",
+          "drawn"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/LaneBound"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "laneBreaks",
+      "path": [
+        "highways",
+        "laneBreaks"
+      ],
+      "description": "This function reads the lanes of each pair of edges against the sides where their routes part (B5b). `laneCrossings` counts no crossing at an end of a shared segment.",
+      "params": [
+        "graph",
+        "routes"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/SegmentGraph"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          }
+        },
+        "required": [
+          "graph",
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/LaneBreaks"
       },
       "effects": {
         "reads": [],
@@ -22504,10 +32821,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "offset": {
-            "type": "number"
+            "type": "number",
+            "description": "The distance of the lane from the middle of its segment."
           },
           "out": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "This value is `true` when the lane stays outside the room of the segment."
           }
         },
         "required": [
@@ -22598,10 +32917,10 @@ export const manifest: ExportsManifest = {
           "source": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Result"
+                "$ref": "#/$defs/SegmentGraph"
               },
               {
-                "$ref": "#/$defs/SegmentGraph"
+                "$ref": "#/$defs/Result"
               }
             ]
           },
@@ -22734,6 +33053,49 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "lanesOnlyThrough",
+      "path": [
+        "highways",
+        "lanesOnlyThrough"
+      ],
+      "description": "This function counts the edges whose lane goes through a box although the route of the edge does not (M4 minus R9). M4 also counts the lanes of a route that is itself through a box, so it repeats R9. This count shows only the faults that the lanes add. Lower is better.",
+      "params": [
+        "graph",
+        "open",
+        "routes"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "open": {
+            "$ref": "#/$defs/OpenLanes"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          }
+        },
+        "required": [
+          "graph",
+          "open",
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "lanesPlan",
       "path": [
         "highways",
@@ -22843,6 +33205,110 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "latticeSpacing",
+      "path": [
+        "highways",
+        "latticeSpacing"
+      ],
+      "description": "This function gives the spacing of the lattice of a board of `width` by `height` with `boxes` boxes (LATTICE-LIMIT). It gives `spacing` back while the lattice stays within its limit, so a normal board keeps its points and its routes. A room rule can make a board 300,000 px wide. Then the spacing grows until the lattice is within the limit, and the graph fits in memory. The cells of the graph grow with the spacing, so the points of the lattice still find each other.",
+      "params": [
+        "spacing",
+        "width",
+        "height",
+        "boxes"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "spacing": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "boxes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "spacing",
+          "width",
+          "height",
+          "boxes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "layerPick",
+      "path": [
+        "highways",
+        "layerPick"
+      ],
+      "description": "This function gives the index of the entry that the layers keep (RULE-017), or -1 for a list with no entry. The entries already obey the hard rules: layer 0. Each next layer keeps the entries within `1 + slack` of its best value, or `1 - slack` for the ink saved. The first entry of the rest wins, so a tie goes to the earlier setting.",
+      "params": [
+        "entries",
+        "order",
+        "slack"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "detour": {
+                  "type": "number"
+                },
+                "crossings": {
+                  "type": "number"
+                },
+                "ink": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "detour",
+                "crossings",
+                "ink"
+              ]
+            }
+          },
+          "order": {
+            "$ref": "#/$defs/LayerOrder"
+          },
+          "slack": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "entries",
+          "order",
+          "slack"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "leaderEnds",
       "path": [
         "highways",
@@ -22860,7 +33326,8 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {
               "graph": {
-                "$ref": "#/$defs/Graph"
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
               }
             },
             "required": [
@@ -22953,6 +33420,88 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "legAlignment",
+      "path": [
+        "highways",
+        "legAlignment"
+      ],
+      "description": "This function gives the alignment of the legs (P3, from RULE-004 and RULE-052): the distinct coordinates of the axis-parallel legs, divided by the count of these legs. The coordinate of a vertical leg is its `x`, and the coordinate of a horizontal leg is its `y`. Two coordinates nearer than `snap` are one. A leg counts as in R14, within 1 degree of an axis, and a leg that several routes share counts one time. The scale is 0 to 1, and lower is better: many legs then lie on a few lines. It gives `undefined` without an axis-parallel leg.",
+      "params": [
+        "routes",
+        "snap",
+        "maxAngle"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "snap": {
+            "type": "number"
+          },
+          "maxAngle": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "leidenGroups",
+      "path": [
+        "highways",
+        "leidenGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `leiden` (L2 and M3 of GRP-R). Its groups are the communities of a graph with the edges and the pairs of near nodes. The groups make the modularity large, so many edges are inside the groups and few links are between the items of a level. The far view is the result of Leiden. Each level below it has the parts of an earlier pass, with twice the number of groups or more.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "$ref": "#/$defs/LeidenOptions"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "lengthBetween",
       "path": [
         "highways",
@@ -23016,10 +33565,12 @@ export const manifest: ExportsManifest = {
               "type": "object",
               "properties": {
                 "id": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The id of the node."
                 },
                 "box": {
-                  "$ref": "#/$defs/Box"
+                  "$ref": "#/$defs/Box",
+                  "description": "The box of the node, in absolute coordinates."
                 }
               },
               "required": [
@@ -23186,6 +33737,89 @@ export const manifest: ExportsManifest = {
         "additionalProperties": {
           "type": "number"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "levelOfCut",
+      "path": [
+        "highways",
+        "levelOfCut"
+      ],
+      "description": "This function gives the zoom level of a cut of the tree. A link joins two items and counts the edges between them. A link goes around the boxes of the other items (`levelLinks`). In the last level, the points of a link are the route of its first edge.",
+      "params": [
+        "input",
+        "arg1",
+        "depth",
+        "last",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "arg1": {
+            "$ref": "#/$defs/LevelCut"
+          },
+          "depth": {
+            "type": "number"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input",
+          "arg1",
+          "depth",
+          "last"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Level"
       },
       "effects": {
         "reads": [],
@@ -23454,6 +34088,53 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "lineCrossings",
+      "path": [
+        "highways",
+        "lineCrossings"
+      ],
+      "description": "This function gives the crossings between the lines. A line that ends on another line has no crossing there.",
+      "params": [
+        "lines"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Point"
+                  }
+                }
+              },
+              "required": [
+                "points"
+              ]
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "lineDensity",
       "path": [
         "highways",
@@ -23518,6 +34199,54 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/DensityImage"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "lineGroups",
+      "path": [
+        "highways",
+        "lineGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `lines`. It breaks the row of the nodes into leaves with `rowGroups`. Then it breaks the row of the groups again, until one section holds at most two times `fanout` groups. So the breaks of a far level are breaks of each nearer level. The cell of a section is the bounding box of its nodes. Two cells can overlap, because a stretch of the curve is not a box.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "size": {
+                "type": "number",
+                "description": "The target count of the nodes of a leaf. A leaf has from half of it to two times it. The default is 8."
+              },
+              "fanout": {
+                "type": "number",
+                "description": "The target count of the children of a section above the leaves. The default is 4."
+              },
+              "badness": {
+                "type": "number",
+                "description": "The weight of the badness of a size against one cut edge. The default is 1."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
       },
       "effects": {
         "reads": [],
@@ -23916,6 +34645,45 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "longStubs",
+      "path": [
+        "highways",
+        "longStubs"
+      ],
+      "description": "This function gives the routes of `result` with a longer stub at each plug where a bundle has no length for its arcs. A stub is the first or the last leg of a route. A router makes it as long as its margin, so the room of the board (`makeRoom`) cannot make it longer.",
+      "params": [
+        "result",
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/Result"
+          },
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "$ref": "#/$defs/LongStubOptions"
+          }
+        },
+        "required": [
+          "result",
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "madeUpPairs",
       "path": [
         "highways",
@@ -24250,6 +35018,92 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "marketRoom",
+      "path": [
+        "highways",
+        "marketRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `market`. The function `runMarket` tells how the prices move.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "rounds": {
+                "type": "number",
+                "description": "The number of rounds. The first round has no price, and each later round routes the links at the prices of the round before it. The default is 4."
+              },
+              "eta": {
+                "type": "number",
+                "description": "The step of the prices in a round. The default is 0.5."
+              },
+              "alpha": {
+                "type": "number",
+                "description": "The worth of a length of one mean box side, as a share of the area of one mean box. A larger value gives shorter ways and a larger board. The default is 1."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "matchHighways",
       "path": [
         "highways",
@@ -24389,10 +35243,12 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "d": {
-            "type": "number"
+            "type": "number",
+            "description": "The mean distance of the points."
           },
           "flip": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "This value is `true` when the opposite direction is smaller."
           }
         },
         "required": [
@@ -24450,6 +35306,63 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "measureBadges",
+      "path": [
+        "highways",
+        "measureBadges"
+      ],
+      "description": "This function counts the badges that cover a box, another badge or a crossing. A badge that only touches one of them is no fault.",
+      "params": [
+        "lines",
+        "boxes",
+        "badges"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/BadgeLine"
+            }
+          },
+          "boxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Box"
+            }
+          },
+          "badges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "box": {
+                  "$ref": "#/$defs/Box"
+                }
+              },
+              "required": [
+                "box"
+              ]
+            }
+          }
+        },
+        "required": [
+          "lines",
+          "boxes",
+          "badges"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/BadgeFaults"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "measureBoard",
       "path": [
         "highways",
@@ -24487,13 +35400,13 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "object",
         "properties": {
-          "crossings": {
-            "type": "number",
-            "description": "The crossings of the links of the far view (`measureQuality`)."
-          },
           "detour": {
             "type": "number",
             "description": "The mean detour of the links of the far view."
+          },
+          "crossings": {
+            "type": "number",
+            "description": "The crossings of the links of the far view (`measureQuality`)."
           },
           "ink": {
             "type": "number",
@@ -24509,8 +35422,8 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "crossings",
           "detour",
+          "crossings",
           "ink",
           "faults",
           "laneThrough"
@@ -24764,7 +35677,33 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/Level"
           },
           "options": {
-            "$ref": "#/$defs/LinkFaultOptions"
+            "type": "object",
+            "properties": {
+              "slack": {
+                "type": "number",
+                "description": "A link that goes farther than this distance outside the bounding box of all the boxes counts in `outside`. The default is 24."
+              },
+              "shapes": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/Region"
+                    }
+                  ],
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "x-procedures-codec": "map",
+                "description": "The true shape of each box that has one, relative to the top-left corner of the box. The shape lies inside the box. A link goes through a box with a shape only when `segmentThroughShape` of the contract says so. Two boxes with a shape overlap only when `shapesOverlap` of the contract says so."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.onThrough: it is not JSON."
           }
         },
         "required": [
@@ -24775,6 +35714,9 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/LevelFaults"
       },
+      "omitted": [
+        "options.onThrough"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -24798,7 +35740,33 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/Result"
           },
           "options": {
-            "$ref": "#/$defs/LinkFaultOptions"
+            "type": "object",
+            "properties": {
+              "slack": {
+                "type": "number",
+                "description": "A link that goes farther than this distance outside the bounding box of all the boxes counts in `outside`. The default is 24."
+              },
+              "shapes": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/Region"
+                    }
+                  ],
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "x-procedures-codec": "map",
+                "description": "The true shape of each box that has one, relative to the top-left corner of the box. The shape lies inside the box. A link goes through a box with a shape only when `segmentThroughShape` of the contract says so. Two boxes with a shape overlap only when `shapesOverlap` of the contract says so."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.onThrough: it is not JSON."
           }
         },
         "required": [
@@ -24812,6 +35780,9 @@ export const manifest: ExportsManifest = {
           "$ref": "#/$defs/LevelFaults"
         }
       },
+      "omitted": [
+        "options.onThrough"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -24856,7 +35827,33 @@ export const manifest: ExportsManifest = {
             }
           },
           "options": {
-            "$ref": "#/$defs/LinkFaultOptions"
+            "type": "object",
+            "properties": {
+              "slack": {
+                "type": "number",
+                "description": "A link that goes farther than this distance outside the bounding box of all the boxes counts in `outside`. The default is 24."
+              },
+              "shapes": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/Region"
+                    }
+                  ],
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "x-procedures-codec": "map",
+                "description": "The true shape of each box that has one, relative to the top-left corner of the box. The shape lies inside the box. A link goes through a box with a shape only when `segmentThroughShape` of the contract says so. Two boxes with a shape overlap only when `shapesOverlap` of the contract says so."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.onThrough: it is not JSON."
           }
         },
         "required": [
@@ -24867,6 +35864,65 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/LinkFaults"
+      },
+      "omitted": [
+        "options.onThrough"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "measureMerges",
+      "path": [
+        "highways",
+        "measureMerges"
+      ],
+      "description": "This function measures the distance between the lanes at the ends of the open bundles. Each sample is on one lane, and it reads the distance to the next lane of its bundle. The error is `max(0, 1 - distance / gap)`. Two lanes that go on together have two gaps: one in this bundle, and one in the next bundle. The smaller gap counts. Thus a pair that goes to a bundle with a smaller gap has no error from that change alone.",
+      "params": [
+        "graph",
+        "open",
+        "laneWidth",
+        "curves",
+        "maxWidth"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/SegmentGraph"
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "x-procedures-codec": "set"
+          },
+          "laneWidth": {
+            "type": "number"
+          },
+          "curves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LaneCurve"
+            }
+          },
+          "maxWidth": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "graph",
+          "open",
+          "laneWidth",
+          "curves"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/MergeMeasures"
       },
       "effects": {
         "reads": [],
@@ -24909,10 +35965,11 @@ export const manifest: ExportsManifest = {
         "highways",
         "measureQuality"
       ],
-      "description": "This function measures the quality of a result.",
+      "description": "This function measures the quality of a result. `options` selects the method of the count of the crossings above 20 000 segments.",
       "params": [
         "graph",
-        "result"
+        "result",
+        "options"
       ],
       "input": {
         "type": "object",
@@ -24922,6 +35979,9 @@ export const manifest: ExportsManifest = {
           },
           "result": {
             "$ref": "#/$defs/Result"
+          },
+          "options": {
+            "$ref": "#/$defs/CountCrossingsOptions"
           }
         },
         "required": [
@@ -24944,7 +36004,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "measureRouteFaults"
       ],
-      "description": "This function measures the faults of the routes of a result. The ends of a route are the nodes of its edge. The `shape` of each node goes to `measureLinks`, unless the options give `shapes`.",
+      "description": "This function measures the faults of the routes of a result. The ends of a route are the nodes of its edge. The `shape` of each node goes to `measureLinks`, unless the options give `shapes`. A frame that holds an end does not count.",
       "params": [
         "graph",
         "result",
@@ -24960,7 +36020,33 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/Result"
           },
           "options": {
-            "$ref": "#/$defs/LinkFaultOptions"
+            "type": "object",
+            "properties": {
+              "slack": {
+                "type": "number",
+                "description": "A link that goes farther than this distance outside the bounding box of all the boxes counts in `outside`. The default is 24."
+              },
+              "shapes": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/Region"
+                    }
+                  ],
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "x-procedures-codec": "map",
+                "description": "The true shape of each box that has one, relative to the top-left corner of the box. The shape lies inside the box. A link goes through a box with a shape only when `segmentThroughShape` of the contract says so. Two boxes with a shape overlap only when `shapesOverlap` of the contract says so."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.onThrough: it is not JSON."
           }
         },
         "required": [
@@ -24972,6 +36058,9 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/LinkFaults"
       },
+      "omitted": [
+        "options.onThrough"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -25006,6 +36095,125 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Stability"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "medoidLevels",
+      "path": [
+        "highways",
+        "medoidLevels"
+      ],
+      "description": "This function gives the zoom levels of the level strategy `medoid`. They are the levels of `depths`, and a link takes the way of one of its edges. The function clips the route of each edge to the outside of the two items (`clipBetween`). The link takes the medoid of these parts (`medoidOf`). A link with no such part, or with more edges than the option `most`, keeps the way of `depths`. The last level shows the routes, so it does not change.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "sample": {
+                "type": "number",
+                "description": "The most routes of one link that the strategy compares. The default is 16."
+              },
+              "clear": {
+                "type": "boolean",
+                "description": "With `true`, a link keeps the way of `depths` when its medoid goes through more boxes. The default is `true`."
+              },
+              "most": {
+                "type": "number",
+                "description": "The most edges of a link that takes the way of a route. With 0, each link takes one. The default is 0."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Level"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "medoidOf",
+      "path": [
+        "highways",
+        "medoidOf"
+      ],
+      "description": "This function gives the index of the medoid of the polylines: the one with the least sum of the Fréchet distances to the others. A tie goes to the first one.",
+      "params": [
+        "lines"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -25358,6 +36566,82 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "metricNodes",
+      "path": [
+        "highways",
+        "metricNodes"
+      ],
+      "description": "This function gives the nodes with their centers in the coordinates of a metric. Each box keeps its size, and the ranks have the mean node size as their step.",
+      "params": [
+        "nodes",
+        "metric"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Node"
+            }
+          },
+          "metric": {
+            "$ref": "#/$defs/VariantMetric"
+          }
+        },
+        "required": [
+          "nodes",
+          "metric"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Node"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "middleOfSide",
+      "path": [
+        "highways",
+        "middleOfSide"
+      ],
+      "description": "This function gives the point in the middle of a side of the box.",
+      "params": [
+        "box",
+        "side"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "box": {
+            "$ref": "#/$defs/Box"
+          },
+          "side": {
+            "$ref": "#/$defs/Side"
+          }
+        },
+        "required": [
+          "box",
+          "side"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Point"
       },
       "effects": {
         "reads": [],
@@ -25726,7 +37010,7 @@ export const manifest: ExportsManifest = {
           "near": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/Sample"
+              "$ref": "#/$defs/Sample_1"
             }
           },
           "r": {
@@ -25843,6 +37127,49 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "moatFloor",
+      "path": [
+        "highways",
+        "moatFloor"
+      ],
+      "description": "This function gives a floor for the ink of each drawing that joins the plug pairs of `pairs` (WILD-054). It grows moats around the plug points at one rate, as the primal-dual method of Goemans and Williamson (1995) does. A moat grows while it holds one end of a pair and not the other end. Two moats join when their discs touch. The floor is the sum of the growth of the active moats. Each drawing that joins the pairs crosses each active ring, so its ink is at least the floor. The boxes only make each drawing longer, so the floor holds with boxes too.",
+      "params": [
+        "pairs"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "pairs": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Point"
+                },
+                {
+                  "$ref": "#/$defs/Point"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "required": [
+          "pairs"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/InkFloor"
       },
       "effects": {
         "reads": [],
@@ -25976,12 +37303,142 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "monotoneShare",
+      "path": [
+        "highways",
+        "monotoneShare"
+      ],
+      "description": "This function gives the share of the monotone routes (W6, from WILD-059). Such a route does not go away from its target on an axis at any time. Each leg outside the plug stubs has `dx · sign(Δx) ≥ -ε` and `dy · sign(Δy) ≥ -ε`, with `Δ` from the first point of the route to its last. The stubs are the first and the last leg of a route with three legs or more. The scale is 0 to 1, and higher is better. No routes give 1.",
+      "params": [
+        "routes",
+        "slack"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "slack": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "morphLine",
+      "path": [
+        "highways",
+        "morphLine"
+      ],
+      "description": "This function gives the blend of two lines at a share `t` from 0 (the coarse line) to 1 (the fine line). The point of the blend at a share `s` of the length is `(1 - t) · coarse(s) + t · fine(s)`. The blend has a point at each corner of the two lines, so its two ends are the exact lines. With the option `clear`, each part of the blend in a box moves to the boundary of the box, away from its center.",
+      "params": [
+        "coarse",
+        "fine",
+        "t",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "coarse": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "fine": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "t": {
+            "type": "number"
+          },
+          "options": {
+            "$ref": "#/$defs/MorphOptions"
+          }
+        },
+        "required": [
+          "coarse",
+          "fine",
+          "t"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "morphShare",
+      "path": [
+        "highways",
+        "morphShare"
+      ],
+      "description": "This function gives the share of the blend at a scale. It is 0 at the scale `from` or less, 1 at the scale `to` or more, and a smooth step between them.",
+      "params": [
+        "scale",
+        "from",
+        "to"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "scale": {
+            "type": "number"
+          },
+          "from": {
+            "type": "number"
+          },
+          "to": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "scale",
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "moveResponse",
       "path": [
         "highways",
         "moveResponse"
       ],
-      "description": "This function measures the move response of a router (Z11 of MEAS0). `change` is a change of `changeGraph` with `edges: false`. It gives `undefined` when no node moved. Above `sample` routes, a seeded sample serves, and the sum scales to all the routes.",
+      "description": "This function measures the move response of a router (Z11 of MEAS0, and Z11b). `change` is a change of `changeGraph` with `edges: false`. It gives `undefined` when no node moved. Above `sample` routes, a seeded sample serves, and the sum scales to all the routes.",
       "params": [
         "graph",
         "change",
@@ -26063,6 +37520,86 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "multilevelRoutes",
+      "path": [
+        "highways",
+        "multilevelRoutes"
+      ],
+      "description": "This function relaxes the routes `start` with the forces of `relaxRoutes`, from coarse legs to fine legs (RULE-058). The ends of the routes stay. The level `k` before the last has legs of the length `leg * 2^k`. Each level starts from the routes of the level before it. A level takes fewer steps when `rounds` steps go over the limit `moves`. The limit counts points, so the result does not depend on the computer. The forces of a point are a sum of floats, so the routes first get the order of their edge ids. Thus the order of the edges does not change one bit of the result.",
+      "params": [
+        "graph",
+        "start",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "start": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "levels": {
+                "type": "number",
+                "description": "The number of the levels of legs. Each level before the last has legs of the double length. With 1, the legs have one length. The default is 3."
+              },
+              "rounds": {
+                "type": "number",
+                "description": "The largest number of the steps of the forces at each level. The default is 15."
+              },
+              "moves": {
+                "type": "number",
+                "description": "The work limit: the largest number of moves of a point, over all steps and levels. The default is 4,000,000."
+              },
+              "clearance": {
+                "type": "number",
+                "description": "The distance in units of the board up to which a box pushes a point."
+              },
+              "gap": {
+                "type": "number",
+                "description": "The distance in units of the board up to which a point of another route pushes a point."
+              },
+              "spring": {
+                "type": "number",
+                "description": "The weight of the spring that pulls each point to the middle of its two neighbors, from 0 to 1."
+              },
+              "leg": {
+                "type": "number",
+                "description": "The largest length of a leg after the resampling, in units of the board. A long route gets more legs, so it can go round a box."
+              },
+              "boxPush": {
+                "type": "number",
+                "description": "The weight of the push of the boxes. The value 0 turns it off."
+              },
+              "edgePush": {
+                "type": "number",
+                "description": "The weight of the push between the routes. The value 0 turns it off."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph",
+          "start"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/MultilevelResult"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "namedObjectives",
       "path": [
         "highways",
@@ -26137,6 +37674,41 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "nearestFree",
+      "path": [
+        "highways",
+        "nearestFree"
+      ],
+      "description": "This function gives the free cell nearest to a point, by rings of cells around its cell, or -1.",
+      "params": [
+        "s",
+        "p"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "s": {
+            "$ref": "#/$defs/Sheet"
+          },
+          "p": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "required": [
+          "s",
+          "p"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "nearestOnBoundary",
       "path": [
         "highways",
@@ -26177,7 +37749,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "nearestOnLine"
       ],
-      "description": "This function gives the point of a polyline nearest to `p`.",
+      "description": "This function gives the point of a polyline nearest to `p`. The first of two equal points wins.",
       "params": [
         "line",
         "p"
@@ -26594,6 +38166,64 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "networkLoops",
+      "path": [
+        "highways",
+        "networkLoops"
+      ],
+      "description": "This function gives the loops and the fault tolerance of the highway network (P2, from NAT-003 and NAT-020, after Tero 2010). The network has a line for each piece of a shared segment, and a junction for each of its points. A piece that two segments draw counts one time. A tree has 0 loops and a tolerance of 0. A ring has 1 loop and a tolerance of 1. It gives `undefined` for a result without a shared segment.",
+      "params": [
+        "graph"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/SegmentGraph"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/NetworkLoops"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "newSplitMemory",
+      "path": [
+        "highways",
+        "newSplitMemory"
+      ],
+      "description": "This function gives an empty memory.",
+      "params": [],
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SplitMemory"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "nextRow",
       "path": [
         "highways",
@@ -26804,7 +38434,7 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/Graph"
           },
           "scope": {
-            "$ref": "#/$defs/GapRule"
+            "$ref": "#/$defs/ConcaveKeys"
           }
         },
         "required": [
@@ -26817,6 +38447,93 @@ export const manifest: ExportsManifest = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/NodeLinks"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "nudgeLevels",
+      "path": [
+        "highways",
+        "nudgeLevels"
+      ],
+      "description": "This function gives the zoom levels of the level strategy `nudge` (RULE-061). They are the levels of `depths`, with even gaps between the parallel legs of the links. The items, the ends of the links and the last level do not change. A link that then goes through one more group keeps its own way (`moveLinks`).",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "most": {
+                "type": "number",
+                "description": "The work limit: a level with more links keeps the links of `depths`. The default is 2,000."
+              },
+              "reach": {
+                "type": "number",
+                "description": "Two parallel tracks are neighbors when their projections overlap and their distance is less than this value, in units of the board."
+              },
+              "lane": {
+                "type": "number",
+                "description": "The width of one lane of a track, in units of the board. A track of `k` edges has the width `k` times this value."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The smallest free gap between the lanes of two neighbor tracks, in units of the board."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Level"
         }
       },
       "effects": {
@@ -27282,7 +38999,8 @@ export const manifest: ExportsManifest = {
             "type": "array",
             "items": {
               "$ref": "#/$defs/Point"
-            }
+            },
+            "description": "The terminals, then the added points."
           },
           "links": {
             "type": "array",
@@ -27298,13 +39016,194 @@ export const manifest: ExportsManifest = {
               ],
               "minItems": 2,
               "maxItems": 2
-            }
+            },
+            "description": "The links of the tree, as pairs of indices of `points`."
           }
         },
         "required": [
           "points",
           "links"
         ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "openBoard",
+      "path": [
+        "highways",
+        "openBoard"
+      ],
+      "description": "This function opens the gaps of the board of a graph, and gives its nodes in the same sequence. `run` gives the gaps, for example from a room strategy. A frame is one box of the board, and each node in it moves with it. Thus a row stays in its card, at the same place. An edge of a node in a frame is a link of the outermost frame of that node. An edge in one frame is no link.",
+      "params": [
+        "graph",
+        "run",
+        "snap"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "run": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (input: { readonly items: readonly Node[]; readonly links: readonly RoomLink[]; }) => readonly Gap[]. It reads each parameter as {\"$ref\": \"<name>\"}: input.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "input"
+              ],
+              "inputs": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/Node"
+                      }
+                    },
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/RoomLink"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "links"
+                  ]
+                }
+              ],
+              "output": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Gap"
+                }
+              }
+            }
+          },
+          "snap": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "graph",
+          "run"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Node"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "openCut",
+      "path": [
+        "highways",
+        "openCut"
+      ],
+      "description": "This function gives the items of a zoom level that opens some sections of the tree. A section that is not open is one item, with the bounding box of its nodes. An open section shows its children, and an open leaf shows each of its nodes alone. The function `open` gets a section only when each section above it is open.",
+      "params": [
+        "nodes",
+        "root",
+        "open"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id of the node."
+                },
+                "box": {
+                  "$ref": "#/$defs/Box",
+                  "description": "The box of the node, in absolute coordinates."
+                }
+              },
+              "required": [
+                "id",
+                "box"
+              ]
+            }
+          },
+          "root": {
+            "$ref": "#/$defs/Section"
+          },
+          "open": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (s: Section) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: s.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "s"
+              ],
+              "inputs": [
+                {
+                  "$ref": "#/$defs/Section"
+                }
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "nodes",
+          "root",
+          "open"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/LevelCut"
       },
       "effects": {
         "reads": [],
@@ -27357,6 +39256,52 @@ export const manifest: ExportsManifest = {
       "generics": [
         "T"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "openGapsArea",
+      "path": [
+        "highways",
+        "openGapsArea"
+      ],
+      "description": "This function gives the growth of the area when each gap opens to the lanes of the routes (M1 with `openGaps`). It is the area of the opened board over the area of the board. `laneArea` keeps the boxes, so it only sees a lane that leaves the board. Here, a gap with a route along it opens to a gutter of 8 and one lane width for each route. The scale is a ratio of 1 or more, and lower is better. A board without area gives 1. A strategy that moves the boxes gives its own `board` for the gaps. The ratio is always against the area of `graph`.",
+      "params": [
+        "graph",
+        "routes",
+        "width",
+        "board"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "width": {
+            "type": "number"
+          },
+          "board": {
+            "$ref": "#/$defs/Graph"
+          }
+        },
+        "required": [
+          "graph",
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -27472,7 +39417,7 @@ export const manifest: ExportsManifest = {
             "type": "string"
           },
           "rule": {
-            "$ref": "#/$defs/GapRule"
+            "$ref": "#/$defs/ConcaveKeys"
           },
           "cap": {
             "type": "number"
@@ -27532,6 +39477,41 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "orderEdges",
+      "path": [
+        "highways",
+        "orderEdges"
+      ],
+      "description": "This function gives the graph with its edges in an order of `EdgeOrder`. The nodes and the edges do not change. The length of an edge is the distance between the centers of its two nodes. Edges with equal lengths keep the stable order, so the order of the input has no effect. An edge with an unknown node has the length 0.",
+      "params": [
+        "graph",
+        "order"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "order": {
+            "$ref": "#/$defs/EdgeOrder"
+          }
+        },
+        "required": [
+          "graph",
+          "order"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Graph"
       },
       "effects": {
         "reads": [],
@@ -27923,7 +39903,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "outputHash"
       ],
-      "description": "This function gives the hash of an output: the first 16 hex characters of the SHA-256 of its canonical form. Before the canonical form, each number goes to the nearest point of the grid, and `-0` becomes `0`. With the default grid, the rounding is `round3` of `packing`: `Math.round(x * 1000) / 1000`. The function throws a `RangeError` for `NaN` and for an infinite number. The fields of `options.skip` are out of the form.",
+      "description": "This function gives the hash of an output: the first 16 hex characters of the SHA-256 of its canonical form. Before the canonical form, each number goes to the nearest point of the grid, and `-0` becomes `0`. With the default grid, the rounding is `round3` of `packing`: `Math.round(x * 1000) / 1000`. The function throws a `RangeError` for `NaN` and for an infinite number, and a `TypeError` for a `Map`, a `Set`, a `Promise` or a cycle. The fields of `options.skip` are out of the form. A `Date` or another value with `toJSON` has the form of the result of that method.",
       "params": [
         "value",
         "options"
@@ -28066,6 +40046,40 @@ export const manifest: ExportsManifest = {
         "items": {
           "type": "number"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "packGroups",
+      "path": [
+        "highways",
+        "packGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `pack`: the packing of an R-tree from the bottom up (S4 and S5 of GRP-R). It fills leaves of `leaf · fill` nodes, then it puts each `fanout` groups of a level in one group of the level above. It stops when `fanout` groups or fewer stay. A board that fits in one leaf gives the root alone.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "$ref": "#/$defs/PackOptions"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
       },
       "effects": {
         "reads": [],
@@ -28429,6 +40443,43 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "partsOf",
+      "path": [
+        "highways",
+        "partsOf"
+      ],
+      "description": "This function gives the connected part of each free cell, by its four neighbours. A cell that does not conduct gets -1.",
+      "params": [
+        "s"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "s": {
+            "$ref": "#/$defs/Sheet"
+          }
+        },
+        "required": [
+          "s"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "x-procedures-codec": "typed-array",
+        "x-procedures-typed-array": "Int32Array"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "passThroughs",
       "path": [
         "highways",
@@ -28460,6 +40511,45 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "passesQ95",
+      "path": [
+        "highways",
+        "passesQ95"
+      ],
+      "description": "This function tells if the stretch `q95` of a run passes the guard: at most the stretch of the baseline, or at most `floor`. A `floor` of 1 gives the guard without a floor.",
+      "params": [
+        "q95",
+        "base",
+        "floor"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "q95": {
+            "type": "number"
+          },
+          "base": {
+            "type": "number"
+          },
+          "floor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "q95",
+          "base"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
       },
       "effects": {
         "reads": [],
@@ -28532,6 +40622,228 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "number"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "pegsCurve",
+      "path": [
+        "highways",
+        "pegsCurve"
+      ],
+      "description": "This function draws the curve `pegs`. Each corner of the route finds its box corner, and the band goes tight around these pegs (`bandAround`). A corner with no peg stays where it is. The arcs come from `arcCurve` with the clearance as the radius. With `space`, a band through a box that the route avoids is not used. Then the result is the curve `arc` of the route, with the same radius.",
+      "params": [
+        "points",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "startNormal": {
+                "$ref": "#/$defs/Point",
+                "description": "The outward normal of the plug at the first point. With it, the first leg stays."
+              },
+              "endNormal": {
+                "$ref": "#/$defs/Point",
+                "description": "The outward normal of the plug at the last point. With it, the last leg stays."
+              },
+              "clearance": {
+                "type": "number",
+                "description": "The radius of each peg: the distance from the band to a box corner. The default is 5."
+              },
+              "reach": {
+                "type": "number",
+                "description": "The largest distance from a corner of the route to its peg. The peg is the corner of a box on the inner side of the turn. The default is 16."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.space: it is not JSON."
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CurveSegment"
+        }
+      },
+      "omitted": [
+        "options.space"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "pickCurve",
+      "path": [
+        "highways",
+        "pickCurve"
+      ],
+      "description": "This function draws the curve `pick`: the curve of the type that `pickCurveType` gives.",
+      "params": [
+        "points",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "startNormal": {
+                "$ref": "#/$defs/Point",
+                "description": "The outward normal of the plug at the first point. Only the type `spline` reads it."
+              },
+              "endNormal": {
+                "$ref": "#/$defs/Point",
+                "description": "The outward normal of the plug at the last point. Only the type `spline` reads it."
+              },
+              "bend": {
+                "type": "number",
+                "description": "The weight of the bending energy (C3). The default is 1."
+              },
+              "variation": {
+                "type": "number",
+                "description": "The weight of the variation of the curvature (C4). The default is 0.5."
+              },
+              "deviation": {
+                "type": "number",
+                "description": "The weight of the distance from the route (C8). The default is 0.5."
+              },
+              "radius": {
+                "type": "number",
+                "description": "The largest radius of the corners of the types `arc`, `smooth` and `clothoid`. The default is 12."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.space: it is not JSON."
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CurveSegment"
+        }
+      },
+      "omitted": [
+        "options.space"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "pickCurveType",
+      "path": [
+        "highways",
+        "pickCurveType"
+      ],
+      "description": "This function gives the best curve type of a route, and its curve. Each measure divides by its largest value over the four types, so its share is from 0 to 1. The score is the weighted sum of these shares, and the lowest score wins. A tie goes to the cheaper type.",
+      "params": [
+        "points",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "startNormal": {
+                "$ref": "#/$defs/Point",
+                "description": "The outward normal of the plug at the first point. Only the type `spline` reads it."
+              },
+              "endNormal": {
+                "$ref": "#/$defs/Point",
+                "description": "The outward normal of the plug at the last point. Only the type `spline` reads it."
+              },
+              "bend": {
+                "type": "number",
+                "description": "The weight of the bending energy (C3). The default is 1."
+              },
+              "variation": {
+                "type": "number",
+                "description": "The weight of the variation of the curvature (C4). The default is 0.5."
+              },
+              "deviation": {
+                "type": "number",
+                "description": "The weight of the distance from the route (C8). The default is 0.5."
+              },
+              "radius": {
+                "type": "number",
+                "description": "The largest radius of the corners of the types `arc`, `smooth` and `clothoid`. The default is 12."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.space: it is not JSON."
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "arc",
+              "clothoid",
+              "smooth",
+              "spline"
+            ]
+          },
+          "curve": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/CurveSegment"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "curve"
+        ]
+      },
+      "omitted": [
+        "options.space"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -28765,6 +41077,105 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "pickRungs",
+      "path": [
+        "highways",
+        "pickRungs"
+      ],
+      "description": "This function picks the levels of a ladder from its candidates, which go up in their item counts. It gives the indices of the best path from the first to the last candidate. A step from `a` to `b` items has the error `x = b / (a * ratio)`, and it costs `((x - 1 / x) / 2)^2`. For a small error, this is the square of `log(x)`. A step that is too long costs as much as one that is too short. It has no logarithm, so the choice is the same on each platform. A level over the budget adds `over`. The last candidate is always in the ladder, so its budget does not count.",
+      "params": [
+        "rungs",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "rungs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Rung"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "ratio": {
+                "type": "number",
+                "description": "The target ratio of the item counts of two levels in a row. The default is 4."
+              },
+              "budget": {
+                "type": "number",
+                "description": "The most elements of a level: its items and its links. The default is 100."
+              },
+              "over": {
+                "type": "number",
+                "description": "The cost of a level over the budget. The default is 1."
+              }
+            }
+          }
+        },
+        "required": [
+          "rungs"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "placeBadges",
+      "path": [
+        "highways",
+        "placeBadges"
+      ],
+      "description": "This function gives each line with `minCount` edges or more a place for its badge (EDA-042). The place is the free point nearest to the middle of the line. A badge with no free place on its line moves a little to the side (`BADGE_SHIFTS`). The line with the shortest free part goes first, because the other lines have more places to go to. A badge covers no box, no crossing and no other badge. A line with no such place is in `missing`, and its host can show the count in a tooltip.",
+      "params": [
+        "lines",
+        "boxes",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/BadgeLine"
+            }
+          },
+          "boxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Box"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/BadgeOptions"
+          }
+        },
+        "required": [
+          "lines",
+          "boxes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/BadgePlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "placePlug",
       "path": [
         "highways",
@@ -28932,6 +41343,49 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "plugPairs",
+      "path": [
+        "highways",
+        "plugPairs"
+      ],
+      "description": "This function gives the plug pairs of a result: the first and the last point of each route.",
+      "params": [
+        "result"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "$ref": "#/$defs/Result"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "$ref": "#/$defs/Point"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "plugSpacing",
       "path": [
         "highways",
@@ -29001,6 +41455,58 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Point"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "pointAtFraction",
+      "path": [
+        "highways",
+        "pointAtFraction"
+      ],
+      "description": "This function gives the point at the share `t` of the length of a line, and the direction of the line at that point. The line is a polyline or the segments of a curve (`curveOf`). A share out of the range from 0 to 1 gives the nearest end.",
+      "params": [
+        "line",
+        "t",
+        "tolerance"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/CurveSegment"
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Point"
+                }
+              }
+            ]
+          },
+          "t": {
+            "type": "number"
+          },
+          "tolerance": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "line",
+          "t"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/PointAlong"
       },
       "effects": {
         "reads": [],
@@ -29359,10 +41865,11 @@ export const manifest: ExportsManifest = {
         "highways",
         "portfolioMeasures"
       ],
-      "description": "This function gives the three measures of the score of one output: the crossings, the median detour and the ink saved.",
+      "description": "This function gives the three measures of the score of one output: the crossings, the median detour and the ink saved. The value `kind` picks the count of the crossings.",
       "params": [
         "graph",
-        "result"
+        "result",
+        "kind"
       ],
       "input": {
         "type": "object",
@@ -29372,6 +41879,12 @@ export const manifest: ExportsManifest = {
           },
           "result": {
             "$ref": "#/$defs/Result"
+          },
+          "kind": {
+            "enum": [
+              "drawn",
+              "pairs"
+            ]
           }
         },
         "required": [
@@ -29384,13 +41897,16 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "crossings": {
-            "type": "number"
+            "type": "number",
+            "description": "The number of crossings."
           },
           "detour": {
-            "type": "number"
+            "type": "number",
+            "description": "The median detour of the routes."
           },
           "ink": {
-            "type": "number"
+            "type": "number",
+            "description": "The share of the ink that the shared ways save."
           }
         },
         "required": [
@@ -29534,7 +42050,7 @@ export const manifest: ExportsManifest = {
                 "description": "A power edge saves the number of its edges less 1. It becomes a highway when it saves this number of edges or more. The default is 2."
               },
               "scope": {
-                "$ref": "#/$defs/GapRule",
+                "$ref": "#/$defs/ConcaveKeys",
                 "description": "The edges of one power edge. With `collection`, a power edge holds the edges of one collection. The default is `all`."
               },
               "spine": {
@@ -29573,6 +42089,142 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/HighwayPlan"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "previousOf",
+      "path": [
+        "highways",
+        "previousOf"
+      ],
+      "description": "This function gives the value `previous` of the next run: the graph, the plan and the memory of the gate `split-hysteresis` in the plan.",
+      "params": [
+        "graph",
+        "plan"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "plan": {
+            "$ref": "#/$defs/HighwayPlan"
+          }
+        },
+        "required": [
+          "graph",
+          "plan"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "plan": {
+            "$ref": "#/$defs/HighwayPlan"
+          },
+          "splits": {
+            "$ref": "#/$defs/SplitState"
+          }
+        },
+        "required": [
+          "graph",
+          "plan"
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "pricesRoom",
+      "path": [
+        "highways",
+        "pricesRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `prices`. A round routes the links on the board with its open gaps and gives each gap its price. The gaps open in the order of their prices. Each one opens until its price is `tau`, or until the board has its largest area. The next round reads the open board, so a route that goes a new way changes the prices.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "tau": {
+                "type": "number",
+                "description": "The highest price that stays, from 0 to 1. With 0, each gap opens until its lanes fit. The default is 0.1."
+              },
+              "area": {
+                "type": "number",
+                "description": "The largest area of the board after the strategy, as a share of its area before. The default is 1.25."
+              },
+              "rounds": {
+                "type": "number",
+                "description": "The number of rounds. Each round routes the open board again, and gives new prices. The default is 2."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -29881,7 +42533,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "randomInt"
       ],
-      "description": "This function gives a whole number from `lo` to `hi`, both included.",
+      "description": "This function gives a whole number from `lo` to `hi`, both included. It is `int` of `Random` of `@mark1russell7/rigor-generators`. A bound that is not a whole number, and a `lo` above `hi`, give a `RangeError`.",
       "params": [
         "r",
         "lo",
@@ -30084,6 +42736,143 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "readCrossings",
+      "path": [
+        "highways",
+        "readCrossings"
+      ],
+      "description": "This function counts the crossings of a set of segments with a grid of buckets.",
+      "params": [
+        "segs",
+        "options",
+        "reader"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "segs": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Point"
+                },
+                {
+                  "$ref": "#/$defs/Point"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/CountCrossingsOptions"
+          },
+          "reader": {
+            "type": "object",
+            "properties": {
+              "cross": {
+                "type": "object",
+                "description": "One call of a pure procedure, as data, for the function (a: Point, b: Point, c: Point, d: Point) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: a, b, c, d.",
+                "required": [
+                  "$proc"
+                ],
+                "properties": {
+                  "$proc": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "input": {},
+                  "$when": {
+                    "const": "$never"
+                  }
+                },
+                "x-procedures-program": {
+                  "params": [
+                    "a",
+                    "b",
+                    "c",
+                    "d"
+                  ],
+                  "inputs": [
+                    {
+                      "$ref": "#/$defs/Point"
+                    },
+                    {
+                      "$ref": "#/$defs/Point"
+                    },
+                    {
+                      "$ref": "#/$defs/Point"
+                    },
+                    {
+                      "$ref": "#/$defs/Point"
+                    }
+                  ],
+                  "output": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "required": [
+              "cross"
+            ],
+            "additionalProperties": false,
+            "description": "The procedure does not take reader.begin, reader.read: they are not JSON."
+          }
+        },
+        "required": [
+          "segs"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/CrossingCount"
+      },
+      "omitted": [
+        "reader.begin",
+        "reader.read"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "recordEnv",
+      "path": [
+        "highways",
+        "recordEnv"
+      ],
+      "description": "This function gives the computer of a timing record in the form of a record. `cpus` is the count of the processors. A computer with no runner name is `local`.",
+      "params": [
+        "env"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "env": {
+            "$ref": "#/$defs/TimingEnv"
+          }
+        },
+        "required": [
+          "env"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/RunEnv"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "recordLines",
       "path": [
         "highways",
@@ -30143,6 +42932,130 @@ export const manifest: ExportsManifest = {
         "properties": {},
         "additionalProperties": {
           "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "recordZoom",
+      "path": [
+        "highways",
+        "recordZoom"
+      ],
+      "description": "This function records a zoom: the frame of each view.",
+      "params": [
+        "plan",
+        "path"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "graph": {
+                "$ref": "#/$defs/ZoomGraph"
+              },
+              "ladder": {
+                "$ref": "#/$defs/ZoomLadder"
+              },
+              "width": {
+                "type": "object",
+                "description": "One call of a pure procedure, as data, for the function TextWidth. It reads each parameter as {\"$ref\": \"<name>\"}: text, size.",
+                "required": [
+                  "$proc"
+                ],
+                "properties": {
+                  "$proc": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "input": {},
+                  "$when": {
+                    "const": "$never"
+                  }
+                },
+                "x-procedures-program": {
+                  "params": [
+                    "text",
+                    "size"
+                  ],
+                  "inputs": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "output": {
+                    "type": "number"
+                  }
+                }
+              },
+              "rules": {
+                "type": "object",
+                "properties": {
+                  "labels": {
+                    "enum": [
+                      "all",
+                      "each-scale",
+                      "ranges",
+                      "unranked"
+                    ]
+                  },
+                  "blend": {
+                    "enum": [
+                      "gap",
+                      "share"
+                    ]
+                  },
+                  "places": {
+                    "enum": [
+                      "merged",
+                      "true"
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "graph",
+              "ladder",
+              "width"
+            ],
+            "additionalProperties": false,
+            "description": "The input of zoomPlan: the procedure makes the ZoomPlan with zoomPlan(graph, ladder, width, rules) before the call.",
+            "x-procedures-construct": {
+              "function": "zoomPlan",
+              "params": [
+                "graph",
+                "ladder",
+                "width",
+                "rules"
+              ]
+            }
+          },
+          "path": {
+            "$ref": "#/$defs/ZoomPath"
+          }
+        },
+        "required": [
+          "plan",
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ZoomFrame"
         }
       },
       "effects": {
@@ -30386,6 +43299,92 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "remodelRoom",
+      "path": [
+        "highways",
+        "remodelRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `remodel`. It shares the growth of each axis evenly between its gaps at first. Then each pass counts the lanes on the open board, and `remodelStep` moves the room to the gaps with the highest load. The strategy uses the full budget, also on a board that needs less room. A board with no lane keeps its size.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "area": {
+                "type": "number",
+                "description": "The area of the board after the strategy, as a share of its area before. Each axis grows by the square root. The default is 1.25."
+              },
+              "rate": {
+                "type": "number",
+                "description": "The rate of the change of a gap in one pass. The default is 0.3."
+              },
+              "passes": {
+                "type": "number",
+                "description": "The number of passes. Each pass routes the open board again. The default is 3."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "repairResult",
       "path": [
         "highways",
@@ -30418,6 +43417,109 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/RepairReport"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "repelLevels",
+      "path": [
+        "highways",
+        "repelLevels"
+      ],
+      "description": "This function gives the zoom levels of the level strategy `repel`: the levels of `depths`, with the forces of `relaxRoutes` on the links (RULE-060). The items, the ends of the links and the last level do not change. A link that then goes through one more group keeps its own way (`moveLinks`).",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "moves": {
+                "type": "number",
+                "description": "The work limit: the largest number of moves of a point at each level. A level with more points takes fewer steps. The default is 1,000,000."
+              },
+              "iterations": {
+                "type": "number",
+                "description": "The number of the steps of the forces. The default of `repel` is 60."
+              },
+              "leg": {
+                "type": "number",
+                "description": "The largest length of a leg after the resampling, in units of the board. A long route gets more legs, so it can go round a box."
+              },
+              "clearance": {
+                "type": "number",
+                "description": "The distance in units of the board up to which a box pushes a point."
+              },
+              "boxPush": {
+                "type": "number",
+                "description": "The weight of the push of the boxes. The value 0 turns it off."
+              },
+              "gap": {
+                "type": "number",
+                "description": "The distance in units of the board up to which a point of another route pushes a point."
+              },
+              "edgePush": {
+                "type": "number",
+                "description": "The weight of the push between the routes. The value 0 turns it off."
+              },
+              "spring": {
+                "type": "number",
+                "description": "The weight of the spring that pulls each point to the middle of its two neighbors, from 0 to 1."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Level"
+        }
       },
       "effects": {
         "reads": [],
@@ -30558,7 +43660,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "resistanceClusters"
       ],
-      "description": "This function gives the clusters of the edges with the compatibility scaled by the resistance (HWY-021). The compatibility of a pair is `C (1 - weight R_e R_f)`. A pair of two bridges thus gets a lower value. Then the spectral clusters of `spectral` apply.",
+      "description": "This function gives the clusters of the edges with the compatibility scaled by the resistance (HWY-021). The compatibility of a pair is `C (1 - weight R_e R_f)`. A pair of two bridges thus gets a lower value. The group term is one more factor. Then the spectral clusters of `spectral` apply.",
       "params": [
         "input",
         "o"
@@ -30603,6 +43705,10 @@ export const manifest: ExportsManifest = {
               "spine": {
                 "$ref": "#/$defs/GroupSpine",
                 "description": "The spine of each cluster. The default is `trunk`: one trunk from one area to the other area."
+              },
+              "groupWeight": {
+                "type": "number",
+                "description": "The weight of the groups, from 0 to 1. The compatibility of two edges of two groups gets the factor `1 - groupWeight`. With 0, the groups change nothing. With 1, two edges of two groups do not make a pair. The group is the string `data.collection`. An edge without a group keeps its full compatibility with each edge. The default is 0."
               }
             },
             "required": [
@@ -30696,6 +43802,10 @@ export const manifest: ExportsManifest = {
               "spine": {
                 "$ref": "#/$defs/GroupSpine",
                 "description": "The spine of each cluster. The default is `trunk`: one trunk from one area to the other area."
+              },
+              "groupWeight": {
+                "type": "number",
+                "description": "The weight of the groups, from 0 to 1. The compatibility of two edges of two groups gets the factor `1 - groupWeight`. With 0, the groups change nothing. With 1, two edges of two groups do not make a pair. The group is the string `data.collection`. An edge without a group keeps its full compatibility with each edge. The default is 0."
               }
             },
             "required": [
@@ -30760,7 +43870,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "resultForm"
       ],
-      "description": "This function gives the highways form of a result of a router: the value that `resultHash` hashes.",
+      "description": "This function gives the highways form of a result of a router: the value that `resultHash` and the fingerprint hash. The form holds the routes in the order of the edge ids, and the levels, the bundles and the runs as the router gives them.",
       "params": [
         "result"
       ],
@@ -30790,7 +43900,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "resultHash"
       ],
-      "description": "This function gives the output hash of a result of a router, in the highways form. The form holds the routes in the order of the edge ids, and the levels, the bundles and the runs as the router gives them. Each number goes to the grid `RECORD_EPS`, as `round3` does.",
+      "description": "This function gives the output hash of a result of a router, in the highways form of `resultForm` (`src/fingerprint/form.ts`). The form holds the routes in the order of the edge ids, and the levels, the bundles and the runs as the router gives them. Each number goes to the grid `RECORD_EPS`, as `round3` does.",
       "params": [
         "result"
       ],
@@ -30982,6 +44092,44 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "ringBreaks",
+      "path": [
+        "highways",
+        "ringBreaks"
+      ],
+      "description": "This function counts the pairs of a route and a node where the route goes into the ring of the node (`Node.margin`). The stub of a plug does not count. It is the first or the last segment of the route, when it leaves the box at a right angle. A route that goes into the ring of its own node after the stub counts. The count is 0 for a graph without margins.",
+      "params": [
+        "graph",
+        "routes"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          }
+        },
+        "required": [
+          "graph",
+          "routes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "rng",
       "path": [
         "highways",
@@ -31069,6 +44217,81 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/HighwayPlan"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "rodCurve",
+      "path": [
+        "highways",
+        "rodCurve"
+      ],
+      "description": "This function draws the curve `rod`. The samples of the polyline between its two leads bend as an elastic rod (`bendRod`). Then a centripetal spline goes through the samples. `bandCurve` moves the rod back toward the polyline when the spline goes through a new box.",
+      "params": [
+        "points",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "startNormal": {
+                "$ref": "#/$defs/Point",
+                "description": "The outward normal of the plug at the first point."
+              },
+              "endNormal": {
+                "$ref": "#/$defs/Point",
+                "description": "The outward normal of the plug at the last point."
+              },
+              "step": {
+                "type": "number",
+                "description": "The distance between two samples of the rod. The default is 6."
+              },
+              "rounds": {
+                "type": "number",
+                "description": "The number of steps of the descent. 0 gives the fallback of `bandCurve`. The default is 80."
+              },
+              "bend": {
+                "type": "number",
+                "description": "The stiffness of the rod in each step, from 0 to 1. 1 is the largest stable step. The default is 0.8."
+              },
+              "clearance": {
+                "type": "number",
+                "description": "The least distance from a sample to a box, where the polyline has that distance. The default is 4."
+              },
+              "lead": {
+                "type": "number",
+                "description": "The length of the lead at each end, where the rod stays on the polyline. The default is 12."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.space: it is not JSON."
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CurveSegment"
+        }
+      },
+      "omitted": [
+        "options.space"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -31538,6 +44761,104 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "routeGaps",
+      "path": [
+        "highways",
+        "routeGaps"
+      ],
+      "description": "This function gives the need of each gap of a board for routes that are already there. It routes nothing and moves nothing. A gap with a route that goes along it needs `gutter + lanes × spacing`, and not less than its width. Another gap needs its width. Each way takes one lane. With `weight`, the way at the index `i` takes `weight(i)` lanes, and the value can have a fraction.",
+      "params": [
+        "items",
+        "ways",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "ways": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "weight": {
+                "type": "object",
+                "description": "One call of a pure procedure, as data, for the function (i: number) => number. It reads each parameter as {\"$ref\": \"<name>\"}: i.",
+                "required": [
+                  "$proc"
+                ],
+                "properties": {
+                  "$proc": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "input": {},
+                  "$when": {
+                    "const": "$never"
+                  }
+                },
+                "x-procedures-program": {
+                  "params": [
+                    "i"
+                  ],
+                  "inputs": [
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "output": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "items",
+          "ways"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "routeInStableOrder",
       "path": [
         "highways",
@@ -31775,7 +45096,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "routeStability"
       ],
-      "description": "This function measures the route stability of a router (Z10 of MEAS0) with `measureStability`. It compares the routes of the edges that both results have. Each distance is divided by the unit of the board. The cost is quadratic for each route, so a seeded sample serves above `sample` routes.",
+      "description": "This function measures the route stability of a router (Z10 of MEAS0) with `measureStability`. It compares the routes of the edges that both results have. Each distance is divided by the width `W` of `graph` (`boardWidth`). The cost is quadratic for each route, so a seeded sample serves above `sample` routes.",
       "params": [
         "graph",
         "before",
@@ -31904,6 +45225,115 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "rowGroups",
+      "path": [
+        "highways",
+        "rowGroups"
+      ],
+      "description": "This function breaks a row of `count` units into groups, and gives the start of each group. Each edge joins two places of the row. It has the least sum of the edges that leave each group and of `badness * ((size - target) / target)^2`. An edge between two groups counts two times. A group has from half of the target to two times the target. A row that is too short for one such group is one group.",
+      "params": [
+        "count",
+        "edges",
+        "target",
+        "badness"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "target": {
+            "type": "number"
+          },
+          "badness": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "edges",
+          "target",
+          "badness"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "rudyRoom",
+      "path": [
+        "highways",
+        "rudyRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `rudy`. A link spreads one wire along each axis evenly over the bounding box of its two boxes. A wire along a gap cannot go through a box, so a gap takes the wires of its catchment. The catchment goes from the middle of the column before the gap to the middle of the column after it. The lanes of a gap are the sum of these wires at its highest place. The function routes nothing, so its cost grows with the links times the gaps.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/RudyOptions"
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "ruleCounts",
       "path": [
         "highways",
@@ -32013,6 +45443,89 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "string"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "runMarket",
+      "path": [
+        "highways",
+        "runMarket"
+      ],
+      "description": "This function runs the market (WILD-018). The goal is the least area of the open board plus `alpha` times the length of the ways.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "rounds": {
+                "type": "number",
+                "description": "The number of rounds. The first round has no price, and each later round routes the links at the prices of the round before it. The default is 4."
+              },
+              "eta": {
+                "type": "number",
+                "description": "The step of the prices in a round. The default is 0.5."
+              },
+              "alpha": {
+                "type": "number",
+                "description": "The worth of a length of one mean box side, as a share of the area of one mean box. A larger value gives shorter ways and a larger board. The default is 1."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/MarketResult"
+      },
+      "omitted": [
+        "options.router"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -32190,13 +45703,15 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "report": {
-            "$ref": "#/$defs/SuiteReport"
+            "$ref": "#/$defs/SuiteReport",
+            "description": "The report of the suite."
           },
           "bench": {
             "type": "array",
             "items": {
               "$ref": "#/$defs/BenchRow"
-            }
+            },
+            "description": "The rows of the step `router` for the first seed."
           }
         },
         "required": [
@@ -32367,6 +45882,232 @@ export const manifest: ExportsManifest = {
         "items": {
           "$ref": "#/$defs/Point"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sandpileRoom",
+      "path": [
+        "highways",
+        "sandpileRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `sandpile`. It routes the links one time on the board with each gap open to the gutter. The gaps of the other axis cut each gap into places. The grains of a place are the lanes that go along the gap there. The places at one height of the parallel gaps make one row, and `stableRow` spreads the grains of each row. The lanes of a gap are the most grains of its places after that. So a gap with a peak gives lanes to the gaps next to it.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "capacity": {
+                "type": "number",
+                "description": "The number of lanes that a place holds in addition to the lanes that fit in its present width. The default is 2."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "savingsBundles",
+      "path": [
+        "highways",
+        "savingsBundles"
+      ],
+      "description": "This function gives the group of each edge after the merges of WILD-033. A heap holds the offers between near bundles. The key of an offer is its saving with straight lines, which is an upper bound of its true saving. The top offer gets the searches of the corner graph. It goes back with its true saving unless that saving still leads, so the largest true saving merges first. A straight test of `fairMerge` drops an offer before its searches, because longer lines only cost an edge more.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "pairs": {
+                "type": "number",
+                "description": "Each bundle offers a merge to this number of nearest bundles, from 4 to 16. The default is 8."
+              },
+              "detour": {
+                "type": "number",
+                "description": "The way of an edge along a bundle is this many times its way alone or less, from 1.1 to 2. The default is 1.5."
+              },
+              "share": {
+                "$ref": "#/$defs/SavingsShare",
+                "description": "The rule that divides the trunk among the edges. The default is `equal`."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A bundle with this number of edges or more gets a highway. The default is 2."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              }
+            },
+            "required": [
+              "pairs",
+              "detour",
+              "share",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/EdgeGroup"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "x-procedures-codec": "map"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "savingsPlan",
+      "path": [
+        "highways",
+        "savingsPlan"
+      ],
+      "description": "This function gives the highways of the bundles of `savingsBundles`. Each bundle with `minSize` edges or more gets one trunk through the corner graph.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "pairs": {
+                "type": "number",
+                "description": "Each bundle offers a merge to this number of nearest bundles, from 4 to 16. The default is 8."
+              },
+              "detour": {
+                "type": "number",
+                "description": "The way of an edge along a bundle is this many times its way alone or less, from 1.1 to 2. The default is 1.5."
+              },
+              "share": {
+                "$ref": "#/$defs/SavingsShare",
+                "description": "The rule that divides the trunk among the edges. The default is `equal`."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A bundle with this number of edges or more gets a highway. The default is 2."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              }
+            },
+            "required": [
+              "pairs",
+              "detour",
+              "share",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
       },
       "effects": {
         "reads": [],
@@ -32721,6 +46462,122 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "schematicCurve",
+      "path": [
+        "highways",
+        "schematicCurve"
+      ],
+      "description": "This function draws the curve `schematic`: the path of `schematicPath` as straight legs. When the path goes through a box that the route avoids, the function tries one half and one quarter of `delta`. Then it gives the route as it is. The step sees one route at a time. So the path keeps its side of the boxes, and it can change its side of another route.",
+      "params": [
+        "points",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "directions": {
+                "enum": [
+                  "4",
+                  "6",
+                  "8"
+                ],
+                "description": "The number of the directions. The default is `8`."
+              },
+              "delta": {
+                "type": "number",
+                "description": "The largest distance from a point of the route to its line, in units of the board. The default is 16."
+              },
+              "safe": {
+                "type": "boolean",
+                "description": "With `true`, the path goes through no box that the route avoids. The default is `true`."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.space: it is not JSON."
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CurveSegment"
+        }
+      },
+      "omitted": [
+        "options.space"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "schematicPath",
+      "path": [
+        "highways",
+        "schematicPath"
+      ],
+      "description": "This function gives the points of a path with few legs in the permitted directions, or `undefined` when no path is near enough. A leg takes a stretch of the points of the route. Each point of the stretch is at most `delta` from the line of the leg. Two legs in sequence meet at most `delta` from the point that their stretches share. The path keeps the two ends of the route. The program keeps one path for each point and each line: the one with the fewest legs, and then with the least error.",
+      "params": [
+        "points",
+        "directions",
+        "delta"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "directions": {
+            "$ref": "#/$defs/SchematicDirections"
+          },
+          "delta": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "points",
+          "directions",
+          "delta"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "screen",
       "path": [
         "highways",
@@ -32763,6 +46620,13 @@ export const manifest: ExportsManifest = {
                 "type": "boolean",
                 "description": "With `true`, the screen also runs each built-in strategy of the step, and the front compares the new strategies with them. With `false`, it runs only the strategies of the call. The default is `true`."
               },
+              "baselines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The names of the built-in strategies that the screen runs as the baseline, in place of each built-in strategy of the step (SCREEN-FILTER). A narrow rerun of one strategy then runs only the baselines of its verdict. A name that is not a built-in strategy of the step is an error. With `baseline: false`, the screen does not read it."
+              },
               "options": {
                 "type": "object",
                 "properties": {},
@@ -32799,7 +46663,7 @@ export const manifest: ExportsManifest = {
               },
               "edits": {
                 "type": "number",
-                "description": "The number of seeded edits of the step `highway` (BUILD-W2A). Each highway strategy runs again after each edit of `highwayEdits`, with its plan before the edit. The records then get `Z10.edits.*`, the churn of the highways and the share of the highways that keep their id. The default is 0: no edits. The other steps and the base routers do not read it."
+                "description": "The number of seeded edits of the step `highway` (BUILD-W2A). Each highway strategy runs again after each edit of `highwayEdits`, with its plan before the edit. The records then get `Z10.edits.*`, the churn of the highways and the share of the highways that keep their id. They also get the flicker `Z13.flicker`: the mean count of the joins and the leaves of each edge. The default is 0: no edits. The other steps and the base routers do not read it."
               },
               "commit": {
                 "type": "string",
@@ -32863,7 +46727,7 @@ export const manifest: ExportsManifest = {
               },
               "env": {
                 "$ref": "#/$defs/TimingEnv",
-                "description": "The computer and the mode of the times (MEASURE-ISOLATE). The summary keeps it. The records do not get it."
+                "description": "The computer and the mode of the times (MEASURE-ISOLATE). The summary keeps it, and each record that ran gets it as `env`."
               }
             },
             "additionalProperties": false,
@@ -32959,6 +46823,96 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "seamRoom",
+      "path": [
+        "highways",
+        "seamRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `seams`. Each axis has its own seams, and each gap has the moves of its own boxes (`Gap.moves`). A seam can end beside the board, so a part of a column can open alone.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "insert": {
+                "type": "number",
+                "description": "The width that goes in along one seam. The default is 4."
+              },
+              "seams": {
+                "type": "number",
+                "description": "The most seams of each axis. The default is 50."
+              },
+              "bend": {
+                "type": "number",
+                "description": "The price of one step of a seam to the next line of boxes, in units of width. With a high price, the seams are straight. The default is 0.5."
+              },
+              "area": {
+                "type": "number",
+                "description": "The largest area of the board after the strategy, as a share of its area before. Each axis grows by the square root or less. The default is 1.25."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "searchPlan",
       "path": [
         "highways",
@@ -33017,6 +46971,13 @@ export const manifest: ExportsManifest = {
                 "type": "number",
                 "description": "The weight of the crossings of the routes (R1), divided by the number of routes (SEARCH-OBJECTIVE). The default is 0. The counters of the work budget do not count this term. The record `terms` of `searchRun` counts it (SEARCH-CROSS)."
               },
+              "crossingCount": {
+                "enum": [
+                  "drawn",
+                  "pairs"
+                ],
+                "description": "The count of the crossings of the crossing term: the drawn crossings, or the pairs of routes that cross. The default is `drawn`."
+              },
               "turnWeight": {
                 "type": "number",
                 "description": "The weight of the total turn of the routes (R4): the mean over the routes, in half turns (SEARCH-CROSS). The default is 0, no turn term. The counters of the work budget do not count this term. The record `terms` of `searchRun` counts it."
@@ -33074,7 +47035,8 @@ export const manifest: ExportsManifest = {
       "params": [
         "input",
         "o",
-        "observe"
+        "observe",
+        "options"
       ],
       "input": {
         "type": "object",
@@ -33124,6 +47086,13 @@ export const manifest: ExportsManifest = {
                 "type": "number",
                 "description": "The weight of the crossings of the routes (R1), divided by the number of routes (SEARCH-OBJECTIVE). The default is 0. The counters of the work budget do not count this term. The record `terms` of `searchRun` counts it (SEARCH-CROSS)."
               },
+              "crossingCount": {
+                "enum": [
+                  "drawn",
+                  "pairs"
+                ],
+                "description": "The count of the crossings of the crossing term: the drawn crossings, or the pairs of routes that cross. The default is `drawn`."
+              },
               "turnWeight": {
                 "type": "number",
                 "description": "The weight of the total turn of the routes (R4): the mean over the routes, in half turns (SEARCH-CROSS). The default is 0, no turn term. The counters of the work budget do not count this term. The record `terms` of `searchRun` counts it."
@@ -33155,6 +47124,9 @@ export const manifest: ExportsManifest = {
               "angleWeight",
               "seed"
             ]
+          },
+          "options": {
+            "$ref": "#/$defs/SearchRunOptions"
           }
         },
         "required": [
@@ -33246,6 +47218,13 @@ export const manifest: ExportsManifest = {
               "crossingWeight": {
                 "type": "number",
                 "description": "The weight of the crossings of the routes (R1), divided by the number of routes (SEARCH-OBJECTIVE). The default is 0. The counters of the work budget do not count this term. The record `terms` of `searchRun` counts it (SEARCH-CROSS)."
+              },
+              "crossingCount": {
+                "enum": [
+                  "drawn",
+                  "pairs"
+                ],
+                "description": "The count of the crossings of the crossing term: the drawn crossings, or the pairs of routes that cross. The default is `drawn`."
               },
               "turnWeight": {
                 "type": "number",
@@ -33435,6 +47414,55 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/RouteSegment"
           }
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "segmentContact",
+      "path": [
+        "highways",
+        "segmentContact"
+      ],
+      "description": "This function gives the contact of two segments on the grid `EPS`. The contact is a shared end (`vertex`), an end of one on the other (`touch`), or none.",
+      "params": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/Point"
+          },
+          "b": {
+            "$ref": "#/$defs/Point"
+          },
+          "c": {
+            "$ref": "#/$defs/Point"
+          },
+          "d": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "enum": [
+          "touch",
+          "vertex",
+          null
+        ]
       },
       "effects": {
         "reads": [],
@@ -33840,6 +47868,72 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "sendBack",
+      "path": [
+        "highways",
+        "sendBack"
+      ],
+      "description": "This function sends back moved routes until the count of the board is not above the count of `first` (RENDER-RULES). It changes `points`. At each step it tries each moved route. It chooses the largest fall of the count, then the most crossings with other moved routes, then the lowest index. The second key serves a pair of routes, where no single route lowers the count. The loop ends, because all routes sent back equal `first`. A step tries each moved route. The count `drawn` then reads only the segments of that route (`SwapCrossings`), and the count `pairs` reads the board. `kind` selects the count of the crossings.",
+      "params": [
+        "points",
+        "first",
+        "kind"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          },
+          "first": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          },
+          "kind": {
+            "enum": [
+              "drawn",
+              "pairs"
+            ]
+          }
+        },
+        "required": [
+          "points",
+          "first"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "number"
+          },
+          "counts": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sent",
+          "counts"
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "setManifest",
       "path": [
         "highways",
@@ -34182,6 +48276,47 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "sideFlips",
+      "path": [
+        "highways",
+        "sideFlips"
+      ],
+      "description": "This function counts the links with a different side in two drawings of a board. It compares the levels with groups of the same depth. The last level shows the routes, so it does not count.",
+      "params": [
+        "before",
+        "after"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Level"
+            }
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Level"
+            }
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SideFlips"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "sideToward",
       "path": [
         "highways",
@@ -34210,6 +48345,80 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Side"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sidesOfLinks",
+      "path": [
+        "highways",
+        "sidesOfLinks"
+      ],
+      "description": "This function gives the sides of each link of a level, by the ids of its two items. A link with no points has no sides.",
+      "params": [
+        "level"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "object",
+            "properties": {
+              "links": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/LevelLink"
+                },
+                "description": "The links between the shown items."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/LevelItem"
+                },
+                "description": "The shown items of the level."
+              }
+            },
+            "required": [
+              "links",
+              "items"
+            ]
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Side"
+                },
+                {
+                  "$ref": "#/$defs/Side"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "x-procedures-codec": "map"
       },
       "effects": {
         "reads": [],
@@ -34296,23 +48505,30 @@ export const manifest: ExportsManifest = {
         "highways",
         "signTestPower"
       ],
-      "description": "This function gives the power of the sign test over `families` families at the level `level`. The power is the least count of families on one side that passes. A family set without ties and with that count or more on one side passes the two-sided exact sign test, with the p below `level`. The function gives `undefined` when no count passes, for example for 5 families or fewer at the level 0.05.",
+      "description": "The smallest number of wins out of `n` that the sign test calls significant at `level`. It is undefined when even n wins out of n are not enough. Use it before a run, to know how many inputs a claim needs.",
       "params": [
-        "families",
-        "level"
+        "n",
+        "level",
+        "sides"
       ],
       "input": {
         "type": "object",
         "properties": {
-          "families": {
+          "n": {
             "type": "number"
           },
           "level": {
             "type": "number"
+          },
+          "sides": {
+            "enum": [
+              1,
+              2
+            ]
           }
         },
         "required": [
-          "families"
+          "n"
         ],
         "additionalProperties": false
       },
@@ -34415,6 +48631,240 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "simplifyLevels",
+      "path": [
+        "highways",
+        "simplifyLevels"
+      ],
+      "description": "This function gives the zoom levels of the level strategy `simplify`: the levels of `depths` with fewer points in the links. The nearest level with groups has the tolerance `eps` times the unit of the board. Each farther level has two times the tolerance of the level after it. The last level shows the routes, so it does not change. The two ends of each link stay on the boundaries of its items.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/LevelInput"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "method": {
+                "enum": [
+                  "dp",
+                  "vw"
+                ],
+                "description": "The method. The default is `vw`."
+              },
+              "eps": {
+                "type": "number",
+                "description": "The tolerance of the nearest level with groups, in units of the board (`boardUnit`). It doubles with each level that is farther. The default is 0.5."
+              },
+              "safe": {
+                "type": "boolean",
+                "description": "With `true`, a point stays when its removal changes the side of a box or of a point of another link. The default is `true`."
+              },
+              "margin": {
+                "type": "number",
+                "description": "The distance from a box to the corners of the graph. The default is 5."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of visible neighbours of each corner. The default is 8."
+              },
+              "linkCost": {
+                "type": "number",
+                "description": "The cost of each link between two corners of a way, on top of its length. The default is 0. `CornerGraphOptions.linkCost` tells more."
+              },
+              "tightMargin": {
+                "type": "number",
+                "description": "The margin of the second corner graph. A gap between two boxes wider than approximately 1.5 times this margin lets a link through. The second graph uses the smaller of this value and `margin`. The default is 1."
+              },
+              "plugInset": {
+                "type": "number",
+                "description": "A plug stays at least this far from the corners of its side. The level links use the smaller of this value and `margin`. The default is 6."
+              },
+              "throughCost": {
+                "type": "number",
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
+              },
+              "levelJoinWork": {
+                "type": "number",
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+              },
+              "outSteps": {
+                "type": "boolean",
+                "description": "With `false`, a way keeps the whole margin, so a closed gap gives the straight line. The default is `true`, and a closed gap tries each step of `OUT_STEPS`."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Level"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "simplifyLine",
+      "path": [
+        "highways",
+        "simplifyLine"
+      ],
+      "description": "This function removes points from a polyline, one at a time. The two ends stay. A point goes only when `safe` permits it. The method `vw` removes the point whose triangle is the smallest, while the side of a square with its area is at most `eps`. The method `dp` removes the points that Douglas and Peucker drop at the tolerance `eps`, from the first one to the last one.",
+      "params": [
+        "points",
+        "method",
+        "eps",
+        "safe"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "method": {
+            "$ref": "#/$defs/SimplifyMethod"
+          },
+          "eps": {
+            "type": "number"
+          },
+          "safe": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function SafeRemoval. It reads each parameter as {\"$ref\": \"<name>\"}: a, v, b.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "a",
+                "v",
+                "b"
+              ],
+              "inputs": [
+                {
+                  "$ref": "#/$defs/Point"
+                },
+                {
+                  "$ref": "#/$defs/Point"
+                },
+                {
+                  "$ref": "#/$defs/Point"
+                }
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "required": [
+          "points",
+          "method",
+          "eps"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "skeletonBends",
+      "path": [
+        "highways",
+        "skeletonBends"
+      ],
+      "description": "This function moves the bends of the routes `start` to the skeleton of the free space (RULE-059). The ends of the routes stay. Each bend goes straight away from its nearest box to the point where a second box is equally near (`skeletonPoint`). A box that holds the bend is a frame, so it does not count. The function refuses a move that brings a leg too near to a box. A refused move becomes half as long, up to 3 times. The order of the bends is their order on the board, so the order of the edges does not change the result.",
+      "params": [
+        "graph",
+        "start",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "start": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "reach": {
+                "type": "number",
+                "description": "The largest move of a bend, in units of the board. A bend whose nearest box is farther than this value also stays. The default is 48."
+              },
+              "share": {
+                "type": "number",
+                "description": "The share of the way to the skeleton, from 0 to 1. The value 0 keeps the routes of `shared`. The default is 1."
+              },
+              "clearance": {
+                "type": "number",
+                "description": "The distance in units of the board from a moved leg to each box. A leg that starts nearer to a box can stay there. The default is 2."
+              },
+              "moves": {
+                "type": "number",
+                "description": "The work limit: the largest number of moves that the function tries, over all bends. The default is 100,000."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph",
+          "start"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SkeletonResult"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "skeletonGroups",
       "path": [
         "highways",
@@ -34490,6 +48940,56 @@ export const manifest: ExportsManifest = {
         "items": {
           "$ref": "#/$defs/Point"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "skeletonPoint",
+      "path": [
+        "highways",
+        "skeletonPoint"
+      ],
+      "description": "This function gives the point of the skeleton that `p` moves to: straight away from its nearest box, until a second box is equally near. The distance to the nearest box grows by the length of the move, and no distance to another box grows faster. Thus a bisection finds the first such point. The function gives `undefined` when `p` touches a box, when its nearest box is farther than `reach`, and when the move is longer than `reach`.",
+      "params": [
+        "boxes",
+        "p",
+        "reach"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "boxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Box"
+            }
+          },
+          "p": {
+            "$ref": "#/$defs/Point"
+          },
+          "reach": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "boxes",
+          "p",
+          "reach"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Point"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -35236,6 +49736,115 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "solveSheet",
+      "path": [
+        "highways",
+        "solveSheet"
+      ],
+      "description": "This function solves `(L + 1e-6 I) u = b` on the free cells of the sheet, with the conjugate gradient and the diagonal as preconditioner. `L` is the graph Laplacian of the free cells with their four neighbours. The boxes insulate, so the sheet has no flow across them.",
+      "params": [
+        "s",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "s": {
+            "$ref": "#/$defs/Sheet"
+          },
+          "b": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "x-procedures-codec": "typed-array",
+            "x-procedures-typed-array": "Float64Array"
+          }
+        },
+        "required": [
+          "s",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "x-procedures-codec": "typed-array",
+        "x-procedures-typed-array": "Float64Array"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sortingGroups",
+      "path": [
+        "highways",
+        "sortingGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `sorting`. Each split starts from `k` equal runs of a Hilbert curve (`equalRuns`), and `sortLabels` moves the nodes. The neighbours on the board are the links of the Gabriel graph of the centers. The start is fixed, so the rule needs no seed.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "cap": {
+                "type": "number",
+                "description": "A section with more nodes splits. The default is 8."
+              },
+              "maxDepth": {
+                "type": "number",
+                "description": "The tree stops at this depth. The default is 16."
+              },
+              "k": {
+                "type": "number",
+                "description": "The number of children of a section. The default is 4."
+              },
+              "adhesion": {
+                "type": "number",
+                "description": "The cost of two neighbours on the board with two different groups. The default is 1."
+              },
+              "edge": {
+                "type": "number",
+                "description": "The gain of an edge with its two ends in one group. The default is 1."
+              },
+              "size": {
+                "type": "number",
+                "description": "The cost of the squared distance of the count of a group from the mean count. The default is 0.1."
+              },
+              "sweeps": {
+                "type": "number",
+                "description": "The most sweeps over the nodes in each split. The default is 20."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "spanningTree",
       "path": [
         "highways",
@@ -35282,10 +49891,12 @@ export const manifest: ExportsManifest = {
               ],
               "minItems": 2,
               "maxItems": 2
-            }
+            },
+            "description": "The links of the tree, as pairs of indices of the points."
           },
           "cost": {
-            "type": "number"
+            "type": "number",
+            "description": "The sum of the lengths of the links."
           }
         },
         "required": [
@@ -35304,7 +49915,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "spectralClusters"
       ],
-      "description": "This function gives the spectral clusters of the edges (HWY-029). A pair of edges is in the graph when its compatibility of FDEB is `c0` or more.",
+      "description": "This function gives the spectral clusters of the edges (HWY-029). A pair of edges is in the graph when its compatibility of FDEB is `c0` or more. The group term then scales its weight.",
       "params": [
         "input",
         "o"
@@ -35337,6 +49948,10 @@ export const manifest: ExportsManifest = {
               "spine": {
                 "$ref": "#/$defs/GroupSpine",
                 "description": "The spine of each cluster. The default is `trunk`: one trunk from one area to the other area."
+              },
+              "groupWeight": {
+                "type": "number",
+                "description": "The weight of the groups, from 0 to 1. The compatibility of two edges of two groups gets the factor `1 - groupWeight`. With 0, the groups change nothing. With 1, two edges of two groups do not make a pair. The group is the string `data.collection`. An edge without a group keeps its full compatibility with each edge. The default is 0."
               }
             },
             "required": [
@@ -35481,6 +50096,10 @@ export const manifest: ExportsManifest = {
               "spine": {
                 "$ref": "#/$defs/GroupSpine",
                 "description": "The spine of each cluster. The default is `trunk`: one trunk from one area to the other area."
+              },
+              "groupWeight": {
+                "type": "number",
+                "description": "The weight of the groups, from 0 to 1. The compatibility of two edges of two groups gets the factor `1 - groupWeight`. With 0, the groups change nothing. With 1, two edges of two groups do not make a pair. The group is the string `data.collection`. An edge without a group keeps its full compatibility with each edge. The default is 0."
               }
             },
             "required": [
@@ -35501,6 +50120,78 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/HighwayPlan"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "spillEnds",
+      "path": [
+        "highways",
+        "spillEnds"
+      ],
+      "description": "This function gives the plugs of the plug strategy `spill`. It starts from the plugs of `facing`. A side holds at most `sideCapacity` plugs. The plugs at a fixed point take their place first. An end leaves a side that is too full, and the end with the least gain of angle leaves first. It goes only to a side that is less full after the move than its old side. Thus the sum of the plugs over the capacity goes down with each move, and the passes stop. A side that lost or got an end places its free plugs again, in the order of their angles and `slot` apart. Each other side keeps the plugs of `facing`.",
+      "params": [
+        "input",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "properties": {
+              "graph": {
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
+              }
+            },
+            "required": [
+              "graph"
+            ],
+            "additionalProperties": false,
+            "description": "The procedure does not take input.ways: it is not JSON."
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "slot": {
+                "type": "number",
+                "description": "The least distance between two plugs of a full side. It sets the capacity of each side. The default is 6."
+              },
+              "to": {
+                "enum": [
+                  "both",
+                  "near"
+                ],
+                "description": "The sides that an end can go to. The default is `both`."
+              },
+              "passes": {
+                "type": "number",
+                "description": "The most passes around each box, from 1 to 4. The default is 4."
+              },
+              "inset": {
+                "type": "number",
+                "description": "The distance from a plug to a corner of its box, or a quarter of the side when the side is short. The default is 6."
+              }
+            }
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PlugPair"
+        }
+      },
+      "omitted": [
+        "input.ways"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -35818,19 +50509,218 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "graph": {
-            "$ref": "#/$defs/Graph"
+            "$ref": "#/$defs/Graph",
+            "description": "The graph with its outer edges only."
           },
           "inner": {
             "type": "array",
             "items": {
               "$ref": "#/$defs/InnerEdge"
-            }
+            },
+            "description": "The inner edges, each with its frame."
           }
         },
         "required": [
           "graph",
           "inner"
         ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "splitFramesOf",
+      "path": [
+        "highways",
+        "splitFramesOf"
+      ],
+      "description": "This function gives the ids of the frames of a graph: the nodes that another node names as its parent.",
+      "params": [
+        "graph"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "x-procedures-codec": "set"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "splitHysteresisPlan",
+      "path": [
+        "highways",
+        "splitHysteresisPlan"
+      ],
+      "description": "This function applies the split and merge policy with hysteresis (HWY-061) to a plan. It does one evaluation for each run. A link joins each member edge to its highway. A split takes the edge out of the highway, and the edge routes alone. A merge puts the edge on the highway again.",
+      "params": [
+        "input",
+        "plan",
+        "options",
+        "way"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "plan": {
+            "$ref": "#/$defs/HighwayPlan"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "laneWidth": {
+                "type": "number",
+                "description": "The width of one lane, in units of the board. The default is 4."
+              },
+              "minLanes": {
+                "type": "number",
+                "description": "A gap narrower than this number of lanes is below its least size. The default is 2, the `minSize` of the router `trunks`."
+              },
+              "detourBudget": {
+                "type": "number",
+                "description": "An edge closes when its route along the plan is at most this number times its route alone, plus `detourPad`. The default is 1.2."
+              },
+              "detourPad": {
+                "type": "number",
+                "description": "The added length that each edge can use, in units of the board. The default is 0."
+              },
+              "pressEvaluations": {
+                "type": "number",
+                "description": "A split condition must hold for this count of evaluations in a row."
+              },
+              "mergeEvaluations": {
+                "type": "number",
+                "description": "The merge condition must hold for this count of evaluations in a row. This value must be more than `pressEvaluations`."
+              },
+              "mergeSize": {
+                "type": "number",
+                "description": "A merge needs each end at `mergeSize * restSize` or more."
+              },
+              "relief": {
+                "type": "number",
+                "description": "A merge needs each end below `relief * yieldPressure`."
+              },
+              "unclosed": {
+                "type": "number",
+                "description": "A link cannot close when its closure value is below `unclosed * need`. The value 0 tells that the ends do not touch."
+              },
+              "demandDrop": {
+                "type": "number",
+                "description": "The least drop of the demand that counts for a merge."
+              }
+            },
+            "required": [
+              "laneWidth",
+              "minLanes",
+              "detourBudget",
+              "detourPad",
+              "pressEvaluations",
+              "mergeEvaluations",
+              "mergeSize",
+              "relief",
+              "unclosed",
+              "demandDrop"
+            ]
+          },
+          "way": {
+            "$ref": "#/$defs/WayOptions"
+          }
+        },
+        "required": [
+          "input",
+          "plan",
+          "options"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "splitLinkId",
+      "path": [
+        "highways",
+        "splitLinkId"
+      ],
+      "description": "This function gives the id of the link that joins an edge to a highway. The id is stable while the highway keeps its id.",
+      "params": [
+        "highway",
+        "edge"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "highway": {
+            "type": "string"
+          },
+          "edge": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "highway",
+          "edge"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "splitMemoryOf",
+      "path": [
+        "highways",
+        "splitMemoryOf"
+      ],
+      "description": "This function gives the memory of the policy from its plain data.",
+      "params": [
+        "state"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/$defs/SplitState"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SplitMemory"
       },
       "effects": {
         "reads": [],
@@ -35951,6 +50841,41 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "splitStateOf",
+      "path": [
+        "highways",
+        "splitStateOf"
+      ],
+      "description": "This function gives the memory of the policy as plain data, with the plan before the gate. The next run reads it from `previous.splits`.",
+      "params": [
+        "memory",
+        "base"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "memory": {
+            "$ref": "#/$defs/SplitMemory"
+          },
+          "base": {
+            "$ref": "#/$defs/HighwayPlan"
+          }
+        },
+        "required": [
+          "memory",
+          "base"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SplitState"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "splitTargets",
       "path": [
         "highways",
@@ -36018,6 +50943,58 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "spotGroups",
+      "path": [
+        "highways",
+        "spotGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `spots`. Each section with more than `cap` nodes runs the reaction on its own box. Each of its nodes goes to the nearest spot, and the spot is the hub of the new section. A smaller section has smaller cells, so each depth has a smaller spacing. When all nodes go to one spot, the section splits into two halves along a Hilbert curve, and the halves have no hub.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "cap": {
+                "type": "number",
+                "description": "A section with more nodes splits. The default is 8."
+              },
+              "maxDepth": {
+                "type": "number",
+                "description": "The tree stops at this depth. The default is 16."
+              },
+              "ratio": {
+                "type": "number",
+                "description": "The spread of the inhibitor against that of the activator. A larger ratio gives fewer spots. The default is 40."
+              },
+              "steps": {
+                "type": "number",
+                "description": "The number of steps of the reaction in each section. The default is 150."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "spread",
       "path": [
         "highways",
@@ -36072,7 +51049,7 @@ export const manifest: ExportsManifest = {
         "highways",
         "spreadEnds"
       ],
-      "description": "This function gives the plugs of the plug strategy `spread`. A fixed plug stays at its point, and a plug with a side stays on that side. Each free plug goes on the side that faces the other end (`sideToward`). Then the free plugs of each wall share its room with at least `plugGap` between two of them. They keep the order of their far ends. The ends of one port share one plug.",
+      "description": "This function gives the plugs of the plug strategy `spread`. A fixed plug stays at its point, and a plug with a side stays on that side. Each free plug goes on the side that faces the other end (`sideToward`). Then the free plugs of each wall share its room with at least `plugGap` between two of them. They keep the order of their far ends. The ends of one port share one plug. On a box with rows, the plugs near a corner then move apart when the rows of two walls overlap (`clearCorners`).",
       "params": [
         "input",
         "options"
@@ -36084,7 +51061,8 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {
               "graph": {
-                "$ref": "#/$defs/Graph"
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
               }
             },
             "required": [
@@ -36122,11 +51100,12 @@ export const manifest: ExportsManifest = {
         "highways",
         "spreadWith"
       ],
-      "description": "This function does the work of `spreadEnds`, and of the strategy `leaders` with the argument `leader`. Without `leader`, it gives the plugs of `spread`.",
+      "description": "This function does the work of `spreadEnds`, and of the strategy `leaders` with the argument `leader`. Without `leader`, it gives the plugs of `spread`. With `clear` as `false`, the plugs near a corner stay where the rule of each wall puts them.",
       "params": [
         "input",
         "options",
-        "leader"
+        "leader",
+        "clear"
       ],
       "input": {
         "type": "object",
@@ -36135,7 +51114,8 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {
               "graph": {
-                "$ref": "#/$defs/Graph"
+                "$ref": "#/$defs/Graph",
+                "description": "The graph that needs plugs."
               }
             },
             "required": [
@@ -36152,6 +51132,9 @@ export const manifest: ExportsManifest = {
               "opo",
               "po"
             ]
+          },
+          "clear": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -36167,6 +51150,220 @@ export const manifest: ExportsManifest = {
       },
       "omitted": [
         "input.ways"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "springBalance",
+      "path": [
+        "highways",
+        "springBalance"
+      ],
+      "description": "This function gives the growth of each gap at the balance of the springs. A gap with the stiffness `s` pushes with `s * (demand - x)`. The board pulls with `tension * sum(x) / n` for `n` gaps, because `n` springs in one line are `n` times softer than one spring. At the balance, each gap that grows pushes with the pull of the board, and a gap that pushes less gets 0. A stiffness must be more than 0.",
+      "params": [
+        "demand",
+        "stiffness",
+        "tension"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "demand": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "stiffness": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "tension": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "demand",
+          "stiffness",
+          "tension"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "springRoom",
+      "path": [
+        "highways",
+        "springRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `springs`. The demand is the demand of `routes` with no limit, and the stiffness of a gap is its number of lanes. No option limits the growth. A gap with many lanes gets almost all of its need, and a gap with one lane gets a part of it.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "tension": {
+                "type": "number",
+                "description": "The stiffness of the board against that of one lane. The default is 1. With the value 0, each gap gets its need. With a large value, the board keeps its size."
+              },
+              "passes": {
+                "type": "number",
+                "description": "The number of passes of the demand. The default is 1. Each pass after the first finds the lanes again on the board that the passes before it opened, and adds the growth that it needs. The limit `maxGrowth` applies to the sum of the passes."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router, options.bends: they are not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router",
+        "options.bends"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "squeezeRoom",
+      "path": [
+        "highways",
+        "squeezeRoom"
+      ],
+      "description": "This function gives the gaps of the room strategy `squeeze`. The lanes come from one probe of the links, as in `routes`. The need of a gap is `gutter + lanes × floor`, and not less than its width. So a gap that holds its lanes at the floor does not open.",
+      "params": [
+        "items",
+        "links",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RoomLink"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "floor": {
+                "type": "number",
+                "description": "The least distance between two lanes of a gap that opens. It is at most `spacing`. The default is 2."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "lanes": {
+                "enum": [
+                  "count",
+                  "link"
+                ],
+                "description": "With `count`, a link takes one lane for each of its edges. With `link`, the default, a link takes one lane."
+              },
+              "maxGrowth": {
+                "type": "number",
+                "description": "The largest growth of the board on each axis, as a share of its size. The default is `Infinity`. When the lanes need more, each gap gets its gutter, and the lanes share the rest in proportion."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.router: it is not JSON."
+          }
+        },
+        "required": [
+          "items",
+          "links"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "omitted": [
+        "options.router"
       ],
       "effects": {
         "reads": [],
@@ -36253,6 +51450,50 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "stableRow",
+      "path": [
+        "highways",
+        "stableRow"
+      ],
+      "description": "This function gives the stable state of a row of places. A place with more grains than its limit topples: it loses 2 grains, and each place next to it gets one. A grain that leaves an end of the row is gone: its lane goes around the outside of the board. So the topples stop. The final state is the same for each order of the topples (Dhar, 1990), so the function needs no seed. The limit of a place is at least 1.",
+      "params": [
+        "grains",
+        "limits"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "grains": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "grains",
+          "limits"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "steinerPlan",
       "path": [
         "highways",
@@ -36315,6 +51556,41 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "stepFamily",
+      "path": [
+        "highways",
+        "stepFamily"
+      ],
+      "description": "The name of the family of the step `step` of the sequences of `family`: `<family>.step-0-base`, `<family>.step-1-resize` and so on.",
+      "params": [
+        "family",
+        "step"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "string"
+          },
+          "step": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "family",
+          "step"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
       },
       "effects": {
         "reads": [],
@@ -36386,6 +51662,69 @@ export const manifest: ExportsManifest = {
         "items": {
           "$ref": "#/$defs/CurveSegment"
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "straightRoutes",
+      "path": [
+        "highways",
+        "straightRoutes"
+      ],
+      "description": "This function gives one straight line for each edge, as `straightRouter`, without the marks `through` and `near`.",
+      "params": [
+        "graph"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "streetGraph",
+      "path": [
+        "highways",
+        "streetGraph"
+      ],
+      "description": "This function makes the street graph of a list of streets. Its nodes are the ends of the streets and the points where two streets cross.",
+      "params": [
+        "streets"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "streets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FreeLine"
+            }
+          }
+        },
+        "required": [
+          "streets"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/StreetGraph"
       },
       "effects": {
         "reads": [],
@@ -36527,6 +51866,66 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "stressBends",
+      "path": [
+        "highways",
+        "stressBends"
+      ],
+      "description": "This function moves the bends of the routes `start` by stress majorization (RULE-008). The ends of the routes stay. The stress is the sum of `weight * (distance - target)^2` over pairs of bends. The two bends of a pair are one or two legs apart on a route. The target of a pair is 0.75 of its distance on the straight line between the two ends of the route. Its weight is `target^exponent`. A target below the straight distance keeps the route taut. Two bends nearer than `gap` also have a pair with the target `gap`.",
+      "params": [
+        "graph",
+        "start",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "start": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "passes": {
+                "type": "number",
+                "description": "The number of passes over the bends. The value 0 keeps the routes of `shared`. The default is 20."
+              },
+              "exponent": {
+                "type": "number",
+                "description": "The exponent of the target distance in the weight of a pair, from -2 to 0. With -2, a short leg counts more than a long leg. The default is -2."
+              },
+              "gap": {
+                "type": "number",
+                "description": "The distance in units of the board that two bends keep, if the other terms let them. The value 0 turns the term off. The default is 4."
+              },
+              "clearance": {
+                "type": "number",
+                "description": "The distance in units of the board from a moved leg to each box. A leg that starts nearer to a box can stay there. The default is 2."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph",
+          "start"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/StressResult"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "stretchLaneOrders",
       "path": [
         "highways",
@@ -36636,6 +52035,132 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "strokeGaps",
+      "path": [
+        "highways",
+        "strokeGaps"
+      ],
+      "description": "This function gives the need of each gap of a board when one stroke draws each shared segment of a result. A segment of `k` edges takes `strokeLanes(k, exponent)` lanes of the width `spacing`. With the exponent 1, the need is the need of one lane for each edge. The function routes nothing and moves nothing. `openGaps` moves the boxes.",
+      "params": [
+        "items",
+        "result",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Boxed"
+            }
+          },
+          "result": {
+            "$ref": "#/$defs/Result"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "spacing": {
+                "type": "number",
+                "description": "The width of one lane: the distance between two lines that run side by side. The default is 4."
+              },
+              "snap": {
+                "type": "number",
+                "description": "Two box edges nearer than this distance make one boundary of the sweep. The default is 0.5."
+              },
+              "gutter": {
+                "type": "number",
+                "description": "The smallest width of each gap. The default is 8."
+              },
+              "exponent": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "required": [
+          "items",
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Gap"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "strokeLanes",
+      "path": [
+        "highways",
+        "strokeLanes"
+      ],
+      "description": "This function gives the width of a highway of `count` edges, in widths of one edge: `count^(1 / exponent)`. The exponent 1 gives one lane for each edge, and `Infinity` gives each highway the width of one edge. The default is `MURRAY_EXPONENT`.",
+      "params": [
+        "count",
+        "exponent"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "exponent": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "strokeShare",
+      "path": [
+        "highways",
+        "strokeShare"
+      ],
+      "description": "This function gives the share of a frame that shows a stroke. It is 1 for a full frame and 0 for an empty frame.",
+      "params": [
+        "frame"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "frame": {
+            "$ref": "#/$defs/ZoomFrame"
+          }
+        },
+        "required": [
+          "frame"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
       },
       "effects": {
         "reads": [],
@@ -36968,20 +52493,130 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "superellipseCorner",
+      "path": [
+        "highways",
+        "superellipseCorner"
+      ],
+      "description": "This function gives the cubic pieces of a superellipse corner from `a` to `b`, with the vertex `v` (F5 of the note CURVES). The curve leaves `a` along its leg and comes into `b` along the second leg. The two halves meet on the diagonal with one tangent and one curvature.",
+      "params": [
+        "a",
+        "v",
+        "b",
+        "exponent"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/Point"
+          },
+          "v": {
+            "$ref": "#/$defs/Point"
+          },
+          "b": {
+            "$ref": "#/$defs/Point"
+          },
+          "exponent": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "v",
+          "b",
+          "exponent"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CurveSegment"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "superellipseCurve",
+      "path": [
+        "highways",
+        "superellipseCurve"
+      ],
+      "description": "This function rounds each inner vertex of a polyline with a quarter of a superellipse. With the exponent 4, the corner is a squircle. With an exponent above 2, the curvature is 0 at each end of the corner, so the curve is G2 with its legs. A larger exponent keeps the curve nearer to the vertex.",
+      "params": [
+        "points",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "radius": {
+                "type": "number",
+                "description": "The distance from the vertex to each end of a corner. At a right angle with the exponent 2, it is the radius of the arc. The default is 12."
+              },
+              "exponent": {
+                "type": "number",
+                "description": "The exponent of the superellipse, from 2 to 8. The value 2 gives an arc of an ellipse, and 4 gives a squircle. The default is 4."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The procedure does not take options.space: it is not JSON."
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CurveSegment"
+        }
+      },
+      "omitted": [
+        "options.space"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "swarmScore",
       "path": [
         "highways",
         "swarmScore"
       ],
-      "description": "This function gives the score of an output on its board. A lower score is better. The score is `crossings / edges + (median detour - 1) - ink saved`. A break of a hard rule gives `Infinity`.",
+      "description": "This function gives the score of an output on its board. A lower score is better. The score is `crossings / edges + (median detour - 1) - ink saved`. A break of a hard rule gives `Infinity`. The value `kind` picks the count of the crossings.",
       "params": [
-        "output"
+        "output",
+        "kind"
       ],
       "input": {
         "type": "object",
         "properties": {
           "output": {
             "$ref": "#/$defs/WholeOutput"
+          },
+          "kind": {
+            "enum": [
+              "drawn",
+              "pairs"
+            ]
           }
         },
         "required": [
@@ -36992,6 +52627,99 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "number"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sweepGrid",
+      "path": [
+        "highways",
+        "sweepGrid"
+      ],
+      "description": "This function gives the settings of a grid of options: each combination of the values of the sweeps of the keys. The name of a setting joins the names of its values with commas, in the order of the keys.",
+      "params": [
+        "strategy",
+        "keys",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "strategy": {
+            "$ref": "#/$defs/DeclaredStrategy_O_string"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/SweepOptions"
+          }
+        },
+        "required": [
+          "strategy",
+          "keys"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/OptionSetting_O"
+        }
+      },
+      "generics": [
+        "O"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sweepOf",
+      "path": [
+        "highways",
+        "sweepOf"
+      ],
+      "description": "This function gives the settings of a sweep of one option of a strategy, from its declaration only. The name of each setting is the key and the value, for example `stretch 1.5`.",
+      "params": [
+        "strategy",
+        "key",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "strategy": {
+            "$ref": "#/$defs/DeclaredStrategy_O_string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/$defs/SweepOptions"
+          }
+        },
+        "required": [
+          "strategy",
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/OptionSetting_O"
+        }
+      },
+      "generics": [
+        "O"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -37012,7 +52740,90 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "declaration": {
-            "$ref": "#/$defs/AnyOption"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BooleanOption"
+              },
+              {
+                "$ref": "#/$defs/EnumOption_string"
+              },
+              {
+                "$ref": "#/$defs/NumberOption"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "function",
+                      "list",
+                      "object",
+                      "strategy"
+                    ]
+                  },
+                  "step": {
+                    "type": "string",
+                    "description": "The step of the strategy, for the type `strategy`. A control lists the strategies of this step of a registry."
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The kinds of strategy that the option takes, for the type `strategy`. Without them, the option takes each kind."
+                  },
+                  "optionsKey": {
+                    "type": "string",
+                    "description": "The key of the option that holds the options of the chosen strategy, for the type `strategy`."
+                  },
+                  "inlineOptions": {
+                    "type": "boolean",
+                    "description": "The value `true` lets a value hold its options: a key, or an object with the fields `strategy`, `options` and `id`. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "optIn": {
+                    "type": "boolean",
+                    "description": "The value `false` leaves out the opt-in strategies, because the option finds only the default set of the engine. This field is for the type `strategy`."
+                  },
+                  "needs": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "For each dimension of `supports`, the value that a chosen strategy must take. This field is for the type `strategy`, and also for an item of a list."
+                  },
+                  "min": {
+                    "type": "number",
+                    "description": "The smallest number of items, for the type `list`."
+                  },
+                  "max": {
+                    "type": "number",
+                    "description": "The largest number of items, for the type `list`."
+                  },
+                  "default": {
+                    "description": "The strategy uses this value when the caller and `defaults` give no value."
+                  },
+                  "describe": {
+                    "type": "string",
+                    "description": "One short sentence that tells what the option sets. The site and the documents show it."
+                  },
+                  "noDefault": {
+                    "$ref": "#/$defs/NoDefault",
+                    "description": "This field tells why the option has no default. The catalog of an engine has this field or a `default` on each option."
+                  },
+                  "when": {
+                    "$ref": "#/$defs/ParamWhen",
+                    "description": "The option is active only when an earlier option of the same strategy has one of these values."
+                  }
+                },
+                "required": [
+                  "type",
+                  "describe"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "The procedure does not take ValueOption.of: it is not JSON."
           },
           "options": {
             "$ref": "#/$defs/SweepOptions"
@@ -37027,6 +52838,9 @@ export const manifest: ExportsManifest = {
         "type": "array",
         "items": {}
       },
+      "omitted": [
+        "declaration.of"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -37073,7 +52887,8 @@ export const manifest: ExportsManifest = {
               "type": "number"
             },
             "x-procedures-codec": "typed-array",
-            "x-procedures-typed-array": "Float64Array"
+            "x-procedures-typed-array": "Float64Array",
+            "description": "The eigenvalues, in increasing order."
           },
           "vectors": {
             "type": "array",
@@ -37081,13 +52896,184 @@ export const manifest: ExportsManifest = {
               "type": "number"
             },
             "x-procedures-codec": "typed-array",
-            "x-procedures-typed-array": "Float64Array"
+            "x-procedures-typed-array": "Float64Array",
+            "description": "The eigenvectors: the column `j` is the unit vector of the value `j`."
           }
         },
         "required": [
           "values",
           "vectors"
         ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "tagWidth",
+      "path": [
+        "highways",
+        "tagWidth"
+      ],
+      "description": "This function gives the width of a tag with its two sides, in pixels.",
+      "params": [
+        "tag",
+        "size",
+        "width"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number"
+          },
+          "width": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function TextWidth. It reads each parameter as {\"$ref\": \"<name>\"}: text, size.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "text",
+                "size"
+              ],
+              "inputs": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "output": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "required": [
+          "tag",
+          "size",
+          "width"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "termiteGroups",
+      "path": [
+        "highways",
+        "termiteGroups"
+      ],
+      "description": "This function gives the tree of sections of `quadtree`, with a hub for each section of two nodes or more (NAT-010). The hub is the strongest peak in the cell of the section. A section with no peak in its cell keeps the rule of the router.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "$ref": "#/$defs/TermiteOptions"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "termitePeaks",
+      "path": [
+        "highways",
+        "termitePeaks"
+      ],
+      "description": "This function gives the peaks of the deposit of the straight edge lines of the graph.",
+      "params": [
+        "graph",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "steps": {
+                "type": "number",
+                "description": "The number of growth steps, from 10 to 100. The default is 30."
+              },
+              "radius": {
+                "type": "number",
+                "description": "The smallest distance between two peaks, in mean node sizes, from 2 to 10. The default is 4."
+              },
+              "cell": {
+                "type": "number",
+                "description": "The size of a grid cell, in mean node sizes, from 0.5 to 2. The default is 1."
+              },
+              "decay": {
+                "type": "number",
+                "description": "The share of the deposit that fades at each step, from 0.05 to 0.5. The default is 0.2."
+              }
+            },
+            "required": [
+              "steps",
+              "radius",
+              "cell",
+              "decay"
+            ]
+          }
+        },
+        "required": [
+          "graph",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TermitePeak"
+        }
       },
       "effects": {
         "reads": [],
@@ -37142,6 +53128,85 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "thinLanes",
+      "path": [
+        "highways",
+        "thinLanes"
+      ],
+      "description": "This function gives the share of the wide links whose lanes a reader cannot tell apart (W7, from WILD-060).",
+      "params": [
+        "levels",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Level"
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/ThinLaneOptions"
+          }
+        },
+        "required": [
+          "levels"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "toScreen",
+      "path": [
+        "highways",
+        "toScreen"
+      ],
+      "description": "This function gives the place of a point of the plane in a view, in pixels from the top left corner.",
+      "params": [
+        "view",
+        "p"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "$ref": "#/$defs/ZoomView"
+          },
+          "p": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "required": [
+          "view",
+          "p"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Point"
       },
       "effects": {
         "reads": [],
@@ -37397,12 +53462,51 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "trailsOf",
+      "path": [
+        "highways",
+        "trailsOf"
+      ],
+      "description": "This function joins tracks into trails. Each track is in one trail. At a point with two ends, the trail goes through. At a point with more ends, the straightest pairs go through first. Two ends that leave a junction to one side do not join there, so no trail turns back.",
+      "params": [
+        "tracks"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Point"
+              }
+            }
+          }
+        },
+        "required": [
+          "tracks"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Trail"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "treeCost",
       "path": [
         "highways",
         "treeCost"
       ],
-      "description": "This function gives the tree cost of the levels (G8 of MEAS0, Dasgupta, 2016): `D = Σ_(u,v) leaves(lca(u, v)) / (m n)`. The levels make the tree. `leaves(lca(u, v))` is the number of nodes of the deepest item that holds both ends. Without such an item, the value is `n`. The scale is 0 to 1, and lower is better. The cost is linear times the depth.",
+      "description": "This function gives the tree cost of the levels (G8 of MEAS0, Dasgupta, 2016): `D = Σ_(u,v) leaves(lca(u, v)) / (m n)`. The levels make the tree. `leaves(lca(u, v))` is the number of nodes of the deepest item that holds both ends. Without such an item, the value is `n`. The value of an item is at most `n`. The scale is 0 to 1, and lower is better. The cost is linear times the depth.",
       "params": [
         "graph",
         "levels"
@@ -37458,6 +53562,67 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "number"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "trunksOf",
+      "path": [
+        "highways",
+        "trunksOf"
+      ],
+      "description": "This function merges the tracks that go side by side nearer than `tolerance` into trunks. The trail with the most lines and length comes first and keeps its place. A later trail gives its lines to a trunk where it goes along it. Where the trail leaves the trunk, it is a trunk of its own, and it starts on the trunk. So the parts of the map stay joined.",
+      "params": [
+        "tracks",
+        "tolerance"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Point"
+                  },
+                  "description": "The points of the track."
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The ids of the lines on the track."
+                }
+              },
+              "required": [
+                "points",
+                "lines"
+              ]
+            }
+          },
+          "tolerance": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tracks",
+          "tolerance"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Trunk"
+        }
       },
       "effects": {
         "reads": [],
@@ -37659,6 +53824,132 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "vascularPlan",
+      "path": [
+        "highways",
+        "vascularPlan"
+      ],
+      "description": "This function gives the highways of the vascular trees (NAT-014), with one tree for each source node.",
+      "params": [
+        "input",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/$defs/HighwayInput"
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "order": {
+                "$ref": "#/$defs/VascularOrder",
+                "description": "The order of the targets by their distance from the root. The default is `near`."
+              },
+              "murray": {
+                "type": "number",
+                "description": "The exponent of the law of Murray, from 2 to 3: the flow goes as the radius to this power. The default is 3."
+              },
+              "near": {
+                "type": "number",
+                "description": "Each target tries this number of the nearest segments, from 1 to 50. The default is 10."
+              },
+              "detour": {
+                "type": "number",
+                "description": "An edge rides the tree only when its path in the tree is this many times its first route or less. The default is 1.5."
+              },
+              "minSize": {
+                "type": "number",
+                "description": "A stretch of a tree with fewer edges than this number is not a highway. The default is 2."
+              }
+            },
+            "required": [
+              "order",
+              "murray",
+              "near",
+              "detour",
+              "minSize"
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HighwayPlan"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "vascularTree",
+      "path": [
+        "highways",
+        "vascularTree"
+      ],
+      "description": "This function gives the vascular tree of a fan. The volume of a link is `load^(2 / murray) × length`, because its section goes as the square of its radius. A new target also makes each vessel up to the root wider, and that volume counts too. A target can take its own line from the root.",
+      "params": [
+        "root",
+        "goals",
+        "o"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/$defs/Point"
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Point"
+            }
+          },
+          "o": {
+            "type": "object",
+            "properties": {
+              "near": {
+                "type": "number",
+                "description": "Each target tries this number of the nearest segments, from 1 to 50. The default is 10."
+              },
+              "order": {
+                "$ref": "#/$defs/VascularOrder",
+                "description": "The order of the targets by their distance from the root. The default is `near`."
+              },
+              "murray": {
+                "type": "number",
+                "description": "The exponent of the law of Murray, from 2 to 3: the flow goes as the radius to this power. The default is 3."
+              }
+            },
+            "required": [
+              "near",
+              "order",
+              "murray"
+            ]
+          }
+        },
+        "required": [
+          "root",
+          "goals",
+          "o"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/FanTree"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "venationLevels",
       "path": [
         "highways",
@@ -37719,11 +54010,11 @@ export const manifest: ExportsManifest = {
               },
               "throughCost": {
                 "type": "number",
-                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. The value 0 turns the second way off and gives the links of version 0.1.5. The default is 8."
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
               },
               "levelJoinWork": {
                 "type": "number",
-                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items can go through a wall box, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
               },
               "outSteps": {
                 "type": "boolean",
@@ -37826,11 +54117,11 @@ export const manifest: ExportsManifest = {
               },
               "throughCost": {
                 "type": "number",
-                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. The value 0 turns the second way off and gives the links of version 0.1.5. The default is 8."
+                "description": "The cost of a level link through a far box, in units of the mean box size. A far box overlaps neither end of the link. A link through a far box gets a second way that can go through boxes (`SoftGraph`). The link keeps the way with fewer far boxes. A link that then still goes through a box takes a clear way, when the free space of the level has one. The value 0 turns both off and gives the links of version 0.1.5. The default is 8."
               },
               "levelJoinWork": {
                 "type": "number",
-                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items can go through a wall box, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
+                "description": "The limit of the work of the join of parts on the corner graphs of a level, in looks. The value goes to `joinWork` of `CornerGraph`. The shadows of the boxes keep this work small: less than 1 % of the sight work of a route. The default is 0, so the level graphs have no join. At `levelJoinWork` 0, a level link of walled items finds its clear way with `clearWay`, and no link is lost. A level link of a real router can also go through a box, with or without the join. The section \"Level links through boxes\" of `docs/research/GROUPING.md` has the counts."
               },
               "outSteps": {
                 "type": "boolean",
@@ -37856,6 +54147,115 @@ export const manifest: ExportsManifest = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/LevelLink"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "voteGroups",
+      "path": [
+        "highways",
+        "voteGroups"
+      ],
+      "description": "This function gives the tree of sections of the grouping rule `vote`. Each link of the Delaunay graph gets the share of the votes that put its two nodes in one group. A rule has one vote for each depth. The similarity of two groups is the mean vote over the links between them, and `mergeNeighbours` merges the best pair. The levels cut the merge tree at `n / ratio` groups, `n / ratio^2` groups and so on.",
+      "params": [
+        "graph",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          },
+          "options": {
+            "type": "object",
+            "properties": {
+              "quadtree": {
+                "type": "number",
+                "description": "The weight of the vote of the rule `quadtree`. The default is 1."
+              },
+              "kd": {
+                "type": "number",
+                "description": "The weight of the vote of the rule `kd`. The default is 1."
+              },
+              "cut": {
+                "type": "number",
+                "description": "The weight of the vote of the rule `cut`. The default is 1."
+              },
+              "keys": {
+                "type": "number",
+                "description": "The weight of the vote of the rule `keys`. It votes only when a node has a data group. The default is 1."
+              },
+              "levels": {
+                "type": "number",
+                "description": "The number of the depths of each tree that vote. The default is 3."
+              },
+              "ratio": {
+                "type": "number",
+                "description": "The level ratio: each level has this many times fewer groups than the level below it. The default is 4."
+              }
+            }
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Section"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "waterFill",
+      "path": [
+        "highways",
+        "waterFill"
+      ],
+      "description": "This function shares a budget between demands. It gives the amounts `x` with `0 <= x <= demand` and a sum of at most `budget`, with the least sum of `weight * (demand - x)^2`. At the least sum, each demand with an amount above 0 has the same `weight * (demand - x)`. The function finds that level exactly: it drops the demands below the level, from the smallest `weight * demand`. A weight must be more than 0.",
+      "params": [
+        "demand",
+        "weight",
+        "budget"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "demand": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "weight": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "budget": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "demand",
+          "weight",
+          "budget"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
         }
       },
       "effects": {
@@ -37985,6 +54385,76 @@ export const manifest: ExportsManifest = {
             "type": "null"
           }
         ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "wideLinkGrowth",
+      "path": [
+        "highways",
+        "wideLinkGrowth"
+      ],
+      "description": "This function gives the growth of the wide links with the zoom (P4): the mean of `log(links ratio) / log(items ratio)`. The mean is over each two levels in sequence. A wide link has two edges or more. It ties the count of the highways to the zoom level.",
+      "params": [
+        "levels"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Level"
+            }
+          }
+        },
+        "required": [
+          "levels"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "withNeighborEdges",
+      "path": [
+        "highways",
+        "withNeighborEdges"
+      ],
+      "description": "This function gives the graph with one more edge for each link of the Gabriel graph of the node centers. A pair of nodes with an edge gets no second edge.",
+      "params": [
+        "graph"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "graph": {
+            "$ref": "#/$defs/Graph"
+          }
+        },
+        "required": [
+          "graph"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Graph"
       },
       "effects": {
         "reads": [],
@@ -38322,6 +54792,190 @@ export const manifest: ExportsManifest = {
         "reads": [],
         "writes": []
       }
+    },
+    {
+      "name": "zoomFrame",
+      "path": [
+        "highways",
+        "zoomFrame"
+      ],
+      "description": "This function gives the frame of a view: only the strokes, the markers and the labels that the view shows. A part with its center outside the view stays while its width is in the view.",
+      "params": [
+        "plan",
+        "view"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "graph": {
+                "$ref": "#/$defs/ZoomGraph"
+              },
+              "ladder": {
+                "$ref": "#/$defs/ZoomLadder"
+              },
+              "width": {
+                "type": "object",
+                "description": "One call of a pure procedure, as data, for the function TextWidth. It reads each parameter as {\"$ref\": \"<name>\"}: text, size.",
+                "required": [
+                  "$proc"
+                ],
+                "properties": {
+                  "$proc": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "input": {},
+                  "$when": {
+                    "const": "$never"
+                  }
+                },
+                "x-procedures-program": {
+                  "params": [
+                    "text",
+                    "size"
+                  ],
+                  "inputs": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "output": {
+                    "type": "number"
+                  }
+                }
+              },
+              "rules": {
+                "type": "object",
+                "properties": {
+                  "labels": {
+                    "enum": [
+                      "all",
+                      "each-scale",
+                      "ranges",
+                      "unranked"
+                    ]
+                  },
+                  "blend": {
+                    "enum": [
+                      "gap",
+                      "share"
+                    ]
+                  },
+                  "places": {
+                    "enum": [
+                      "merged",
+                      "true"
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "graph",
+              "ladder",
+              "width"
+            ],
+            "additionalProperties": false,
+            "description": "The input of zoomPlan: the procedure makes the ZoomPlan with zoomPlan(graph, ladder, width, rules) before the call.",
+            "x-procedures-construct": {
+              "function": "zoomPlan",
+              "params": [
+                "graph",
+                "ladder",
+                "width",
+                "rules"
+              ]
+            }
+          },
+          "view": {
+            "$ref": "#/$defs/ZoomView"
+          }
+        },
+        "required": [
+          "plan",
+          "view"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ZoomFrame"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "zoomMarkControl",
+      "path": [
+        "highways",
+        "zoomMarkControl"
+      ],
+      "description": "This function gives the rules that turn the rule of a mark back to its older rule.",
+      "params": [
+        "kind"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/$defs/ZoomMarkKind"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/ZoomRules"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "zoomViews",
+      "path": [
+        "highways",
+        "zoomViews"
+      ],
+      "description": "This function gives the views of a zoom and of its way back. Each step multiplies the scale by the same number.",
+      "params": [
+        "path"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/ZoomPath"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ZoomView"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
     }
   ],
   "exempt": [
@@ -38329,6 +54983,16 @@ export const manifest: ExportsManifest = {
       "name": "adamRouter",
       "reason": "overlay",
       "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+    },
+    {
+      "name": "angleCrossRouter",
+      "reason": "overlay",
+      "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+    },
+    {
+      "name": "angleCrossWays",
+      "reason": "input-not-json",
+      "detail": "search: an object with the method link"
     },
     {
       "name": "annealWays",
@@ -38346,6 +55010,16 @@ export const manifest: ExportsManifest = {
       "detail": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
     },
     {
+      "name": "aroundRouter",
+      "reason": "overlay",
+      "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+    },
+    {
+      "name": "arrivalFamilies",
+      "reason": "output-not-json",
+      "detail": "make: a function"
+    },
+    {
       "name": "asRouter",
       "reason": "overlay",
       "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
@@ -38356,39 +55030,49 @@ export const manifest: ExportsManifest = {
       "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
     },
     {
+      "name": "axisGraph",
+      "reason": "output-not-json",
+      "detail": "roads: an instance of the class CornerGraph"
+    },
+    {
       "name": "benchBendRoom",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, annealingRouter, attractionRouter, canalRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
     },
     {
       "name": "benchCurveStrategies",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, annealingRouter, attractionRouter, canalRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
     },
     {
       "name": "benchCurves",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, annealingRouter, attractionRouter, canalRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
     },
     {
       "name": "benchHighways",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, annealingRouter, attractionRouter, canalRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
     },
     {
       "name": "benchOne",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, annealingRouter, attractionRouter, canalRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
     },
     {
       "name": "benchRun",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, annealingRouter, attractionRouter, canalRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
     },
     {
       "name": "boardPortfolio",
       "reason": "input-not-json",
       "detail": "list.pipeline.router: an object with the method run"
+    },
+    {
+      "name": "borderWalkRouter",
+      "reason": "overlay",
+      "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
     },
     {
       "name": "boxField",
@@ -38416,6 +55100,11 @@ export const manifest: ExportsManifest = {
       "detail": "options.group: an object with the method run"
     },
     {
+      "name": "changeFamilies",
+      "reason": "output-not-json",
+      "detail": "make: a function"
+    },
+    {
       "name": "channelWidth",
       "reason": "overlay",
       "detail": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
@@ -38426,19 +55115,14 @@ export const manifest: ExportsManifest = {
       "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
     },
     {
-      "name": "checkSchema",
-      "reason": "input-not-json",
-      "detail": "strategy: an object with the method run"
-    },
-    {
       "name": "choice",
       "reason": "input-not-json",
       "detail": "list.pipeline.router: an object with the method run"
     },
     {
-      "name": "clampOptions",
-      "reason": "input-not-json",
-      "detail": "strategy: an object with the method run"
+      "name": "compileRules",
+      "reason": "output-not-json",
+      "detail": "CompiledTerm"
     },
     {
       "name": "cornersRouter",
@@ -38481,6 +55165,11 @@ export const manifest: ExportsManifest = {
       "detail": "definition: an object with the method run"
     },
     {
+      "name": "discountedCorridorPlan",
+      "reason": "overlay",
+      "detail": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+    },
+    {
       "name": "distancesFrom",
       "reason": "overlay",
       "detail": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
@@ -38489,6 +55178,26 @@ export const manifest: ExportsManifest = {
       "name": "divideHighway",
       "reason": "overlay",
       "detail": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+    },
+    {
+      "name": "drainageEnergy",
+      "reason": "overlay",
+      "detail": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+    },
+    {
+      "name": "drainageNetwork",
+      "reason": "overlay",
+      "detail": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+    },
+    {
+      "name": "drainageTree",
+      "reason": "overlay",
+      "detail": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+    },
+    {
+      "name": "edgeOrderVariant",
+      "reason": "input-not-json",
+      "detail": "strategy: an object with the method run"
     },
     {
       "name": "exactFamily",
@@ -38529,6 +55238,16 @@ export const manifest: ExportsManifest = {
       "name": "getStrategy",
       "reason": "overlay",
       "detail": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+    },
+    {
+      "name": "glideCurve",
+      "reason": "overlay",
+      "detail": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+    },
+    {
+      "name": "groupFactor",
+      "reason": "output-not-json",
+      "detail": "(i: number, j: number) => number"
     },
     {
       "name": "groupRun",
@@ -38576,6 +55295,11 @@ export const manifest: ExportsManifest = {
       "detail": "an object with the method register"
     },
     {
+      "name": "imageRouter",
+      "reason": "overlay",
+      "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+    },
+    {
       "name": "kdeebLines",
       "reason": "overlay",
       "detail": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
@@ -38594,6 +55318,16 @@ export const manifest: ExportsManifest = {
       "name": "laneSettings",
       "reason": "output-not-json",
       "detail": "options.router: an object with the method route"
+    },
+    {
+      "name": "layers",
+      "reason": "input-not-json",
+      "detail": "list.pipeline.router: an object with the method run"
+    },
+    {
+      "name": "linkCurrents",
+      "reason": "overlay",
+      "detail": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
     },
     {
       "name": "listOptions",
@@ -38616,14 +55350,34 @@ export const manifest: ExportsManifest = {
       "detail": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
     },
     {
+      "name": "metricVariant",
+      "reason": "input-not-json",
+      "detail": "strategy: an object with the method run"
+    },
+    {
       "name": "mlsebLines",
       "reason": "overlay",
       "detail": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
     },
     {
+      "name": "moats",
+      "reason": "input-not-json",
+      "detail": "list.pipeline.router: an object with the method run"
+    },
+    {
+      "name": "neighborVariant",
+      "reason": "input-not-json",
+      "detail": "strategy: an object with the method run"
+    },
+    {
       "name": "nudgeRouter",
       "reason": "overlay",
       "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+    },
+    {
+      "name": "opticalCurve",
+      "reason": "overlay",
+      "detail": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
     },
     {
       "name": "optionDefaults",
@@ -38634,6 +55388,11 @@ export const manifest: ExportsManifest = {
       "name": "outOfBoxes",
       "reason": "overlay",
       "detail": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+    },
+    {
+      "name": "paintedCrossings",
+      "reason": "function-parameter",
+      "detail": "visit: (a: Point, b: Point, c: Point, d: Point) => void"
     },
     {
       "name": "passSettings",
@@ -38676,12 +55435,22 @@ export const manifest: ExportsManifest = {
       "detail": "list.pipeline.router: an object with the method run"
     },
     {
+      "name": "readEntry",
+      "reason": "input-not-json",
+      "detail": "entry.router: an object with the method run"
+    },
+    {
       "name": "register",
       "reason": "input-not-json",
       "detail": "registry.router: an object with the method run"
     },
     {
       "name": "repairStrategy",
+      "reason": "input-not-json",
+      "detail": "strategy: an object with the method run"
+    },
+    {
+      "name": "repairVariant",
       "reason": "input-not-json",
       "detail": "strategy: an object with the method run"
     },
@@ -38701,14 +55470,49 @@ export const manifest: ExportsManifest = {
       "detail": "search: an object with the method link"
     },
     {
+      "name": "ripUpRouter",
+      "reason": "overlay",
+      "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+    },
+    {
+      "name": "ripUpWays",
+      "reason": "input-not-json",
+      "detail": "search: an object with the method link"
+    },
+    {
+      "name": "riverCurve",
+      "reason": "overlay",
+      "detail": "It takes the graph of the corners of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
+    },
+    {
+      "name": "routeProbe",
+      "reason": "input-not-json",
+      "detail": "router: an object with the method run"
+    },
+    {
+      "name": "routerEntries",
+      "reason": "output-not-json",
+      "detail": "router: an object with the method run"
+    },
+    {
+      "name": "routerOfConfig",
+      "reason": "overlay",
+      "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+    },
+    {
       "name": "routerSession",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, annealingRouter, attractionRouter, canalRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
     },
     {
       "name": "routersOf",
       "reason": "overlay",
       "detail": "The hand-written procedure highways.strategies covers it: it gives the strategies as data."
+    },
+    {
+      "name": "rulesRouter",
+      "reason": "overlay",
+      "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
     },
     {
       "name": "runBenchmark",
@@ -38756,6 +55560,11 @@ export const manifest: ExportsManifest = {
       "detail": "options.group: an object with the method run"
     },
     {
+      "name": "solveRules",
+      "reason": "function-parameter",
+      "detail": "o.report: (outcome: SolverOutcome) => void"
+    },
+    {
       "name": "springsRouter",
       "reason": "overlay",
       "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
@@ -38796,16 +55605,6 @@ export const manifest: ExportsManifest = {
       "detail": "options.group: an object with the method run"
     },
     {
-      "name": "sweepGrid",
-      "reason": "input-not-json",
-      "detail": "strategy: an object with the method run"
-    },
-    {
-      "name": "sweepOf",
-      "reason": "input-not-json",
-      "detail": "strategy: an object with the method run"
-    },
-    {
       "name": "sweepRoom",
       "reason": "input-not-json",
       "detail": "settings.options.router: an object with the method route"
@@ -38836,6 +55635,11 @@ export const manifest: ExportsManifest = {
       "detail": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
     },
     {
+      "name": "variantsOf",
+      "reason": "input-not-json",
+      "detail": "strategy: an object with the method run"
+    },
+    {
       "name": "waySlacks",
       "reason": "input-not-json",
       "detail": "search: an object with the method link"
@@ -38851,6 +55655,21 @@ export const manifest: ExportsManifest = {
       "detail": "bends.router: an object with the method route"
     },
     {
+      "name": "withBoardGrid",
+      "reason": "input-not-json",
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+    },
+    {
+      "name": "withBoxMargins",
+      "reason": "input-not-json",
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+    },
+    {
+      "name": "withFrames",
+      "reason": "input-not-json",
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+    },
+    {
       "name": "withLaneRoom",
       "reason": "overlay",
       "detail": "It takes an index of the boxes, an instance of a class of the home, and no function of the home gives such an instance."
@@ -38858,12 +55677,17 @@ export const manifest: ExportsManifest = {
     {
       "name": "withRepair",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, annealingRouter, attractionRouter, canalRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
     },
     {
       "name": "withStableOrder",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, annealingRouter, attractionRouter, canalRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+    },
+    {
+      "name": "zoomPlan",
+      "reason": "output-not-json",
+      "detail": "an object with the method rungAt"
     }
   ],
   "others": {
@@ -38873,11 +55697,13 @@ export const manifest: ExportsManifest = {
       "Grid",
       "MinHeap",
       "Obstacles",
+      "SharedRunRule",
       "SoftGraph",
       "SplitTree",
+      "SwapCrossings",
       "WayFinder"
     ],
-    "values": 331,
-    "types": 532
+    "values": 532,
+    "types": 776
   }
 };

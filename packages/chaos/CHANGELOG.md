@@ -1,5 +1,21 @@
 # @procedures/chaos
 
+## 0.77.1
+
+### Patch Changes
+
+- 76bc920: The release workflow publishes the package from this version. The version before it was the first one on npm.
+- fbcc6f5: New versions of the home packages give new procedures: the due, the first and the last fire time of a schedule (`algebra.cron.dueFire`, `firstFire`, `lastFire`), the cycles of a directed graph (`collections.graph.directedCycles`, `cycleThrough`), the unique keys of a list (`collections.uniqueKeys`), and the facts, the check and the copy of the databases of a folder (`sqlite.databaseFacts`, `checkDatabases`, `copyDatabases`, `databaseNames`). The four sqlite procedures are not tools of the MCP server yet. The charts of `@procedures/pages` accept the field kind `json` and the field role `content` of splay.
+- Updated dependencies [2405872]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

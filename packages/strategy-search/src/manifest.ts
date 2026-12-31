@@ -1,16 +1,185 @@
-// The manifest of @mark1russell7/strategy-search 0.1.5, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/strategy-search 0.1.8, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/strategy-search",
-  "version": "0.1.5",
+  "version": "0.1.8",
   "entry": ".",
   "namespace": [
     "strategy",
     "search"
   ],
   "$defs": {
+    "Attempt": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id of the attempt, from its parent, its strategy, its seed and its start state."
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The id of the attempt that this attempt continues, or `null` for the first attempt of a tree."
+        },
+        "strategy": {
+          "type": "string",
+          "description": "The id of the strategy, for example from `configId`."
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            }
+          ],
+          "description": "The seed of the strategy, or `null` for a strategy with no seed."
+        },
+        "from": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The content hash of the start state, or `null` for the start of the problem."
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The content hash of the state at the end, or `null` while the attempt is open."
+        },
+        "values": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
+              }
+            ]
+          },
+          "description": "The value of each objective at the end. An open attempt has no value. A value that is not a finite number is `null`."
+        }
+      },
+      "required": [
+        "id",
+        "parent",
+        "strategy",
+        "seed",
+        "from",
+        "state",
+        "values"
+      ]
+    },
+    "AttemptChoice": {
+      "type": "object",
+      "properties": {
+        "strategy": {
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            }
+          ],
+          "description": "The seed of the strategy. The default is `null`."
+        }
+      },
+      "required": [
+        "strategy"
+      ]
+    },
+    "AttemptResult": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
     "EvaluationRow": {
       "type": "object",
       "properties": {
@@ -1143,6 +1312,356 @@ export const manifest: ExportsManifest = {
         "levels"
       ]
     },
+    "HalvingCell": {
+      "type": "object",
+      "properties": {
+        "loss": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The loss. A smaller loss is better."
+        },
+        "hash": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The hash of the output. Two candidates with the same hash on each input of a rung are copies. No hash means no output."
+        }
+      },
+      "required": [
+        "loss"
+      ]
+    },
+    "HalvingOptions": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The ids of the candidates."
+        },
+        "cell": {
+          "type": "object",
+          "description": "The result of a candidate on the input with an index from 0. The halving uses it one time for each cell.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "id",
+              "input"
+            ],
+            "inputs": [
+              {
+                "type": "string"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
+              }
+            ],
+            "output": {
+              "$ref": "#/$defs/HalvingCell"
+            }
+          }
+        },
+        "schedule": {
+          "$ref": "#/$defs/HalvingSchedule"
+        }
+      },
+      "required": [
+        "ids",
+        "cell",
+        "schedule"
+      ]
+    },
+    "HalvingRound": {
+      "type": "object",
+      "properties": {
+        "rung": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
+        },
+        "inputs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
+        },
+        "live": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The count of the candidates that the rung compares."
+        },
+        "cells": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The count of the new cells that the rung measured."
+        }
+      },
+      "required": [
+        "rung",
+        "inputs",
+        "live",
+        "cells"
+      ]
+    },
+    "HalvingRun": {
+      "type": "object",
+      "properties": {
+        "live": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HalvingStanding"
+          },
+          "description": "The candidates that finished the last rung, from the best to the worst."
+        },
+        "drops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HalvingStanding"
+          },
+          "description": "The dropped candidates, in the order of the drops."
+        },
+        "rounds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HalvingRound"
+          },
+          "description": "The cost of each rung."
+        },
+        "cells": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The count of the measured cells: the sum over the rounds."
+        }
+      },
+      "required": [
+        "live",
+        "drops",
+        "rounds",
+        "cells"
+      ]
+    },
+    "HalvingSchedule": {
+      "type": "object",
+      "properties": {
+        "rungs": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
+          },
+          "description": "The count of the inputs of each rung. The counts increase."
+        },
+        "eta": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "Each rung keeps one of `eta` candidates."
+        },
+        "keep": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "A rung keeps this count of candidates or more. The default is 1."
+        }
+      },
+      "required": [
+        "rungs",
+        "eta"
+      ]
+    },
+    "HalvingStanding": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "rung": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The index of the last rung that measured the candidate."
+        },
+        "inputs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
+          "description": "The count of the inputs of that rung."
+        },
+        "mean": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
+        },
+        "sameAs": {
+          "type": "string",
+          "description": "The id of a candidate with a better place and the same output on each input of that rung."
+        }
+      },
+      "required": [
+        "id",
+        "rung",
+        "inputs",
+        "mean"
+      ]
+    },
     "Measure": {
       "type": "object",
       "properties": {
@@ -2035,6 +2554,125 @@ export const manifest: ExportsManifest = {
   },
   "procedures": [
     {
+      "name": "attemptLeaves",
+      "path": [
+        "strategy",
+        "search",
+        "attemptLeaves"
+      ],
+      "description": "This function gives the attempts with no fork, in the order of the list. They are the ends of the work at this time.",
+      "params": [
+        "attempts"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            }
+          }
+        },
+        "required": [
+          "attempts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Attempt"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "attemptPath",
+      "path": [
+        "strategy",
+        "search",
+        "attemptPath"
+      ],
+      "description": "This function gives the path of an attempt: the first attempt of its tree, then each fork, then the attempt. The strategies of the path in this order tell how the work came to its state.",
+      "params": [
+        "attempts",
+        "id"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            },
+            "description": "The attempts of the tree"
+          },
+          "id": {
+            "type": "string",
+            "description": "The id of the attempt"
+          }
+        },
+        "required": [
+          "attempts",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Attempt"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "attemptProblems",
+      "path": [
+        "strategy",
+        "search",
+        "attemptProblems"
+      ],
+      "description": "This function gives the problems of a list of attempts, for example a list that a store gave back.",
+      "params": [
+        "attempts"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            },
+            "description": "The attempts, each parent before its children"
+          }
+        },
+        "required": [
+          "attempts"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "crowdingDistances",
       "path": [
         "strategy",
@@ -2177,6 +2815,56 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "endAttempt",
+      "path": [
+        "strategy",
+        "search",
+        "endAttempt"
+      ],
+      "description": "This function ends an open attempt with its last state and its values.",
+      "params": [
+        "attempts",
+        "id",
+        "result"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            },
+            "description": "The attempts of the tree"
+          },
+          "id": {
+            "type": "string",
+            "description": "The id of the attempt"
+          },
+          "result": {
+            "$ref": "#/$defs/AttemptResult",
+            "description": "The content hash of the last state, and the value of each objective"
+          }
+        },
+        "required": [
+          "attempts",
+          "id",
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Attempt"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "evolve",
       "path": [
         "strategy",
@@ -2242,6 +2930,56 @@ export const manifest: ExportsManifest = {
         "type": "array",
         "items": {
           "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "forkAttempt",
+      "path": [
+        "strategy",
+        "search",
+        "forkAttempt"
+      ],
+      "description": "This function forks an attempt that ended: the new attempt starts from its last state. The new attempt is the last of the list, and it is open. The attempt that it forks does not change, so it can have many forks.",
+      "params": [
+        "attempts",
+        "parent",
+        "choice"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            },
+            "description": "The attempts of the tree"
+          },
+          "parent": {
+            "type": "string",
+            "description": "The id of the attempt to continue"
+          },
+          "choice": {
+            "$ref": "#/$defs/AttemptChoice",
+            "description": "The strategy and the seed of the new attempt"
+          }
+        },
+        "required": [
+          "attempts",
+          "parent",
+          "choice"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Attempt"
         }
       },
       "effects": {
@@ -2358,6 +3096,90 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "halve",
+      "path": [
+        "strategy",
+        "search",
+        "halve"
+      ],
+      "description": "This function halves a list of candidates. It measures each cell one time, and each later rung uses the cell again.",
+      "params": [
+        "arg0"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "arg0": {
+            "$ref": "#/$defs/HalvingOptions",
+            "description": "The candidates, the loss of a cell and the schedule"
+          }
+        },
+        "required": [
+          "arg0"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/HalvingRun"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "halvingProblems",
+      "path": [
+        "strategy",
+        "search",
+        "halvingProblems"
+      ],
+      "description": "This function gives the problems of a schedule: rungs that do not increase, an `eta` of 1 or less, and a `keep` below 1.",
+      "params": [
+        "arg0",
+        "inputs"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "arg0": {
+            "$ref": "#/$defs/HalvingSchedule",
+            "description": "The schedule"
+          },
+          "inputs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ],
+            "description": "The count of the inputs that exist. Without it, the last rung has no limit."
+          }
+        },
+        "required": [
+          "arg0"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "isRead",
       "path": [
         "strategy",
@@ -2397,6 +3219,71 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "boolean"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "liveCounts",
+      "path": [
+        "strategy",
+        "search",
+        "liveCounts"
+      ],
+      "description": "This function gives the count of the live candidates at the start of each rung.",
+      "params": [
+        "n",
+        "arg1"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ],
+            "description": "The count of the candidates"
+          },
+          "arg1": {
+            "$ref": "#/$defs/HalvingSchedule",
+            "description": "The schedule"
+          }
+        },
+        "required": [
+          "n",
+          "arg1"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
+        }
       },
       "effects": {
         "reads": [],
@@ -2523,6 +3410,222 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "rankCells",
+      "path": [
+        "strategy",
+        "search",
+        "rankCells"
+      ],
+      "description": "This function ranks candidates that have cells on the same inputs.",
+      "params": [
+        "rows"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "cells": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/HalvingCell"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "cells"
+              ]
+            },
+            "description": "The candidates with their cells"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "mean": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
+            },
+            "sameAs": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "mean"
+          ]
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "startAttempt",
+      "path": [
+        "strategy",
+        "search",
+        "startAttempt"
+      ],
+      "description": "This function adds a first attempt, with no parent. The new attempt is the last of the list, and it is open.",
+      "params": [
+        "attempts",
+        "choice",
+        "from"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Attempt"
+            },
+            "description": "The attempts of the tree, or an empty list"
+          },
+          "choice": {
+            "$ref": "#/$defs/AttemptChoice",
+            "description": "The strategy and the seed"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "The content hash of the start state. The default is `null`, the start of the problem."
+          }
+        },
+        "required": [
+          "attempts",
+          "choice"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/Attempt"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "survivalBound",
+      "path": [
+        "strategy",
+        "search",
+        "survivalBound"
+      ],
+      "description": "This function gives a lower bound of the chance that the best candidate reaches the last rung.",
+      "params": [
+        "n",
+        "schedule",
+        "gap"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ],
+            "description": "The count of the candidates"
+          },
+          "schedule": {
+            "$ref": "#/$defs/HalvingSchedule",
+            "description": "The schedule"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ],
+            "description": "The smallest gap of the best candidate, in standard deviations of a paired difference"
+          }
+        },
+        "required": [
+          "n",
+          "schedule",
+          "gap"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "sweep",
       "path": [
         "strategy",
@@ -2565,6 +3668,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 3,
-    "types": 23
+    "types": 32
   }
 };

@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-apiReportManifest: dist/manifest.d.ts#manifest
-apiReportModule: dist/module.d.ts#apiReportModule
-registerApiReportProcedures: dist/module.d.ts#registerApiReportProcedures
+apiReportManifest: .:apiReportManifest#manifest
+apiReportModule: .#apiReportModule
+registerApiReportProcedures: .#registerApiReportProcedures
 
 ## ./module (dist/module.d.ts): names
 
-apiReportManifest: dist/manifest.d.ts#manifest
-apiReportModule: dist/module.d.ts#apiReportModule
-default: dist/module.d.ts#apiReportModule
-registerApiReportProcedures: dist/module.d.ts#registerApiReportProcedures
+apiReportManifest: .:apiReportManifest#manifest
+apiReportModule: .#apiReportModule
+default: .#apiReportModule
+registerApiReportProcedures: .#registerApiReportProcedures
 
 ## ./register (dist/register.d.ts): names
 
-apiReportManifest: dist/manifest.d.ts#manifest
-apiReportModule: dist/module.d.ts#apiReportModule
-registerApiReportProcedures: dist/module.d.ts#registerApiReportProcedures
+apiReportManifest: .:apiReportManifest#manifest
+apiReportModule: .#apiReportModule
+registerApiReportProcedures: .#registerApiReportProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#apiReportModule
+### .#apiReportModule
 export declare const apiReportModule: ProcedureModule;
 
-### dist/module.d.ts#registerApiReportProcedures
+### .#registerApiReportProcedures
 export declare function registerApiReportProcedures(registry?: ProcedureRegistry): void;
+
+### .:apiReportManifest#manifest
+export declare const manifest: ExportsManifest;

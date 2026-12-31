@@ -1868,6 +1868,44 @@ export const GitSharedTreeCheckOutputSchema: z.ZodType<GitSharedTreeCheckOutput>
   }),
 ]);
 
+export const GitChangeNotesInputSchema: z.ZodObject<{
+  ref: z.ZodOptional<z.ZodString>;
+  cwd: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  /** The branch or the commit to read (default: HEAD) */
+  ref: z.string().optional().describe("The branch or the commit to read, for example origin/main (default: HEAD). The call fetches nothing"),
+  /** Working directory (defaults to cwd) */
+  cwd: z.string().optional().describe("Working directory (defaults to cwd)"),
+});
+
+export type GitChangeNotesInput = z.infer<typeof GitChangeNotesInputSchema>;
+
+/** One change note of git.changeNotes */
+export interface GitChangeNote {
+  path: string;
+  addedAt: string;
+  packages: string[];
+}
+
+export interface GitChangeNotesOutput {
+  notes: GitChangeNote[];
+  oldest?: (GitChangeNote & { ageMs: number }) | undefined;
+}
+
+const CHANGE_NOTE_FIELDS = {
+  path: z.string().describe("The path of the note from the top of the repository"),
+  addedAt: z.string().describe("The time when the note came to the branch, in UTC"),
+  packages: z.array(z.string()).describe("The packages that get a new version from the note. An empty note has none"),
+};
+
+export const GitChangeNotesOutputSchema: z.ZodType<GitChangeNotesOutput> = z.looseObject({
+  notes: z.array(z.looseObject(CHANGE_NOTE_FIELDS)).describe("The change notes that wait for a release, also the empty ones"),
+  oldest: z
+    .looseObject({ ...CHANGE_NOTE_FIELDS, ageMs: z.number().describe("The wait of the note until now, in milliseconds") })
+    .optional()
+    .describe("The note with a package that waits the longest. No field: no note asks for a release"),
+});
+
 export const GitTreeWriteOutputSchema: z.ZodType<GitTreeWriteOutput> = z.looseObject({
   tree: z.string().describe("The hash of the new tree"),
   baseTree: z.string().optional().describe("The hash of the base tree. A call with no base has none"),

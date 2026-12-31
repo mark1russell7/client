@@ -1,0 +1,45 @@
+/**
+ * The entries under a folder, one by one. The caller can stop between two entries, and it decides
+ * which folders the walk opens. The walk of `@mark1russell7/files` has no such stop.
+ */
+
+import type { Dirent } from "node:fs";
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
+
+/** One entry of a walk. */
+export interface WalkEntry {
+  /** The path of the entry: the path of the walk and the names under it. */
+  readonly path: string;
+  /** The names from the folder of the walk to the entry, with `/`. */
+  readonly relative: string;
+  readonly entry: Dirent;
+}
+
+/** The options of `entriesUnder()`. */
+export interface WalkOptions {
+  /** This function tells if the walk opens a folder. Its argument is the relative path of the folder. */
+  readonly enter: (relative: string) => boolean;
+  /** With `true`, a folder that cannot be read has no entries. Without it, the walk fails. */
+  readonly skipUnreadable?: boolean;
+}
+
+/**
+ * This function gives each entry under a folder, depth first. A folder comes before its entries. The
+ * walk does not follow a symlink that it finds. It follows the path of the first folder.
+ */
+export async function* entriesUnder(folder: string, options: WalkOptions, above = ""): AsyncGenerator<WalkEntry, void, undefined> {
+  let entries: Dirent[];
+  try {
+    entries = await readdir(folder, { withFileTypes: true });
+  } catch (error) {
+    if (options.skipUnreadable === true) return;
+    throw error;
+  }
+  for (const entry of entries) {
+    const path = join(folder, entry.name);
+    const relative = above === "" ? entry.name : `${above}/${entry.name}`;
+    yield { path, relative, entry };
+    if (entry.isDirectory() && options.enter(relative)) yield* entriesUnder(path, options, relative);
+  }
+}

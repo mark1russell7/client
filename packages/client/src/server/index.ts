@@ -44,8 +44,11 @@ export type { ServerErrorPolicy, ExposedError, ErrorCall } from "./error-policy.
 export { exposeError, lastResortError, HIDDEN_ERROR_MESSAGE, DEFAULT_KEPT_METADATA } from "./error-policy.js";
 
 export { ProcedureServer, createProcedureServer } from "./procedure-server.js";
+// The engine of the server, for a bundle with no remote events and no collection procedures
+export { ServerEngine } from "./server-engine.js";
 export { STREAM_METADATA_KEY, isUnboundedStream } from "./stream-metadata.js";
-export type { PartitionsHandle, ProcedureServerOptions, RegisterProcedureOptions, StorageConfig, StopOptions, StopParts, StorageHandle, UseStorageOptions } from "./procedure-server.js";
+export type { ProcedureServerOptions } from "./procedure-server.js";
+export type { PartitionsHandle, RegisterProcedureOptions, ServerEngineOptions, ServerEvents, StorageConfig, StopOptions, StopParts, StorageHandle, UseStorageOptions } from "./server-engine.js";
 export { pathToMethod, methodToPath, methodName } from "./method.js";
 // The escape of a segment with a dot, for a method name, a key and a topic (roadmap CLI-75)
 export { encodeSegment, decodeSegment, segmentsToTopic, topicToSegments } from "../procedures/segments.js";

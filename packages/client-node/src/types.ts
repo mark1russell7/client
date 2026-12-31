@@ -33,12 +33,14 @@ export const NodeRunInputSchema: z.ZodObject<{
 export type NodeRunInput = z.infer<typeof NodeRunInputSchema>;
 
 export interface NodeRunOutput {
-  /** Exit code of the process */
+  /** Exit code of the process. It is 1 when a signal ended the process, and `signal` then names it */
   exitCode: number;
   /** Standard output */
   stdout: string;
   /** Standard error */
   stderr: string;
+  /** The signal that ended the process, for example `SIGKILL` */
+  signal?: string | undefined;
   /** True when an output stream was longer than `maxOutputBytes` */
   truncated?: boolean | undefined;
 }
@@ -153,6 +155,7 @@ export const NodeRunOutputSchema: z.ZodType<NodeRunOutput> = z.looseObject({
   exitCode: z.number().describe("The exit code of the script"),
   stdout: z.string().describe("The standard output"),
   stderr: z.string().describe("The standard error"),
+  signal: z.string().optional().describe("The signal that ended the process"),
   truncated: z.boolean().optional().describe("True when an output stream was longer than maxOutputBytes"),
 });
 

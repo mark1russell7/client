@@ -1,5 +1,15 @@
 # @procedures/restic
 
+## 0.77.1
+
+### Patch Changes
+
+- 0403197: The result tells how the program ended. `node.run` gives the field `signal`. The results of `restic` and `tailscale` have the fields of `CommandOutcome`, for example `timedOut` and `aborted`, and `success` is false for a stopped program, also when it exited with 0.
+- Updated dependencies
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/shell@0.78.0
+
 ## 0.77.0
 
 ### Patch Changes

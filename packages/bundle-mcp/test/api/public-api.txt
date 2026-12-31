@@ -6,80 +6,80 @@
 
 ## . (dist/index.d.ts): names
 
-bundleMcpModule: dist/module.d.ts#bundleMcpModule
-bundleMcpModules: dist/module.d.ts#bundleMcpModules
-mcpExclude: dist/module.d.ts#mcpExclude
-mcpNamespaces: dist/module.d.ts#mcpNamespaces
+bundleMcpModule: .#bundleMcpModule
+bundleMcpModules: .#bundleMcpModules
+mcpExclude: .#mcpExclude
+mcpNamespaces: .#mcpNamespaces
 
 ## ./module (dist/module.d.ts): names
 
-bundleMcpModule: dist/module.d.ts#bundleMcpModule
-bundleMcpModules: dist/module.d.ts#bundleMcpModules
-default: dist/module.d.ts#bundleMcpModule
-mcpExclude: dist/module.d.ts#mcpExclude
-mcpNamespaces: dist/module.d.ts#mcpNamespaces
-registerBundleMcpProcedures: dist/module.d.ts#registerBundleMcpProcedures
+bundleMcpModule: .#bundleMcpModule
+bundleMcpModules: .#bundleMcpModules
+default: .#bundleMcpModule
+mcpExclude: .#mcpExclude
+mcpNamespaces: .#mcpNamespaces
+registerBundleMcpProcedures: ./module#registerBundleMcpProcedures
 
 ## ./register (dist/register.d.ts): names
 
-bundleMcpModule: dist/module.d.ts#bundleMcpModule
-bundleMcpModules: dist/module.d.ts#bundleMcpModules
-mcpExclude: dist/module.d.ts#mcpExclude
-mcpNamespaces: dist/module.d.ts#mcpNamespaces
-registerBundleMcpProcedures: dist/module.d.ts#registerBundleMcpProcedures
+bundleMcpModule: .#bundleMcpModule
+bundleMcpModules: .#bundleMcpModules
+mcpExclude: .#mcpExclude
+mcpNamespaces: .#mcpNamespaces
+registerBundleMcpProcedures: ./module#registerBundleMcpProcedures
 
 ## ./register.js (dist/register.d.ts): names
 
-bundleMcpModule: dist/module.d.ts#bundleMcpModule
-bundleMcpModules: dist/module.d.ts#bundleMcpModules
-mcpExclude: dist/module.d.ts#mcpExclude
-mcpNamespaces: dist/module.d.ts#mcpNamespaces
-registerBundleMcpProcedures: dist/module.d.ts#registerBundleMcpProcedures
+bundleMcpModule: .#bundleMcpModule
+bundleMcpModules: .#bundleMcpModules
+mcpExclude: .#mcpExclude
+mcpNamespaces: .#mcpNamespaces
+registerBundleMcpProcedures: ./module#registerBundleMcpProcedures
 
 ## ./pnpm (dist/pnpm/index.d.ts): names
 
-bundlePnpmModule: dist/pnpm/module.d.ts#bundlePnpmModule
-bundlePnpmModules: dist/pnpm/module.d.ts#bundlePnpmModules
-mcpExclude: dist/pnpm/module.d.ts#mcpExclude
-mcpNamespaces: dist/pnpm/module.d.ts#mcpNamespaces
+bundlePnpmModule: ./pnpm#bundlePnpmModule
+bundlePnpmModules: ./pnpm#bundlePnpmModules
+mcpExclude: ./pnpm#mcpExclude
+mcpNamespaces: ./pnpm#mcpNamespaces
 
 ## ./pnpm/module (dist/pnpm/module.d.ts): names
 
-bundlePnpmModule: dist/pnpm/module.d.ts#bundlePnpmModule
-bundlePnpmModules: dist/pnpm/module.d.ts#bundlePnpmModules
-default: dist/pnpm/module.d.ts#bundlePnpmModule
-mcpExclude: dist/pnpm/module.d.ts#mcpExclude
-mcpNamespaces: dist/pnpm/module.d.ts#mcpNamespaces
-registerBundlePnpmProcedures: dist/pnpm/module.d.ts#registerBundlePnpmProcedures
+bundlePnpmModule: ./pnpm#bundlePnpmModule
+bundlePnpmModules: ./pnpm#bundlePnpmModules
+default: ./pnpm#bundlePnpmModule
+mcpExclude: ./pnpm#mcpExclude
+mcpNamespaces: ./pnpm#mcpNamespaces
+registerBundlePnpmProcedures: ./pnpm/module#registerBundlePnpmProcedures
 
 ## Declarations
 
-### dist/module.d.ts#bundleMcpModule
+### .#bundleMcpModule
 export declare const bundleMcpModule: ProcedureModule;
 
-### dist/module.d.ts#bundleMcpModules
+### .#bundleMcpModules
 export declare const bundleMcpModules: readonly ProcedureModule[];
 
-### dist/module.d.ts#mcpExclude
+### .#mcpExclude
 export declare const mcpExclude: readonly string[];
 
-### dist/module.d.ts#mcpNamespaces
+### .#mcpNamespaces
 export declare const mcpNamespaces: readonly string[];
 
-### dist/module.d.ts#registerBundleMcpProcedures
+### ./module#registerBundleMcpProcedures
 export declare const registerBundleMcpProcedures: PackageDefinition["register"];
 
-### dist/pnpm/module.d.ts#bundlePnpmModule
+### ./pnpm#bundlePnpmModule
 export declare const bundlePnpmModule: ProcedureModule;
 
-### dist/pnpm/module.d.ts#bundlePnpmModules
+### ./pnpm#bundlePnpmModules
 export declare const bundlePnpmModules: readonly ProcedureModule[];
 
-### dist/pnpm/module.d.ts#mcpExclude
+### ./pnpm#mcpExclude
 export declare const mcpExclude: readonly string[];
 
-### dist/pnpm/module.d.ts#mcpNamespaces
+### ./pnpm#mcpNamespaces
 export declare const mcpNamespaces: readonly string[];
 
-### dist/pnpm/module.d.ts#registerBundlePnpmProcedures
+### ./pnpm/module#registerBundlePnpmProcedures
 export declare const registerBundlePnpmProcedures: PackageDefinition["register"];

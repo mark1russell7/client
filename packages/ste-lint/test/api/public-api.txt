@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-registerSteLintProcedures: dist/module.d.ts#registerSteLintProcedures
-steLintManifest: dist/manifest.d.ts#manifest
-steLintModule: dist/module.d.ts#steLintModule
+registerSteLintProcedures: .#registerSteLintProcedures
+steLintManifest: .:steLintManifest#manifest
+steLintModule: .#steLintModule
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#steLintModule
-registerSteLintProcedures: dist/module.d.ts#registerSteLintProcedures
-steLintManifest: dist/manifest.d.ts#manifest
-steLintModule: dist/module.d.ts#steLintModule
+default: .#steLintModule
+registerSteLintProcedures: .#registerSteLintProcedures
+steLintManifest: .:steLintManifest#manifest
+steLintModule: .#steLintModule
 
 ## ./register (dist/register.d.ts): names
 
-registerSteLintProcedures: dist/module.d.ts#registerSteLintProcedures
-steLintManifest: dist/manifest.d.ts#manifest
-steLintModule: dist/module.d.ts#steLintModule
+registerSteLintProcedures: .#registerSteLintProcedures
+steLintManifest: .:steLintManifest#manifest
+steLintModule: .#steLintModule
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#registerSteLintProcedures
+### .#registerSteLintProcedures
 export declare function registerSteLintProcedures(registry?: ProcedureRegistry): void;
 
-### dist/module.d.ts#steLintModule
+### .#steLintModule
 export declare const steLintModule: ProcedureModule;
+
+### .:steLintManifest#manifest
+export declare const manifest: ExportsManifest;

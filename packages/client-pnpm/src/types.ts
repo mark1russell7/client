@@ -41,6 +41,11 @@ export const PnpmInstallInputSchema: z.ZodObject<{
   packages: z.ZodOptional<z.ZodArray<z.ZodString>>;
   dev: z.ZodOptional<z.ZodBoolean>;
   frozen: z.ZodOptional<z.ZodBoolean>;
+  noFrozen: z.ZodOptional<z.ZodBoolean>;
+  offline: z.ZodOptional<z.ZodBoolean>;
+  preferOffline: z.ZodOptional<z.ZodBoolean>;
+  ignoreScripts: z.ZodOptional<z.ZodBoolean>;
+  lockfileOnly: z.ZodOptional<z.ZodBoolean>;
   filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
   recursive: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
@@ -52,13 +57,23 @@ export const PnpmInstallInputSchema: z.ZodObject<{
   dev: z.boolean().optional().describe("Save as dev dependency"),
   /** Use frozen lockfile (--frozen-lockfile) */
   frozen: z.boolean().optional().describe("Use frozen lockfile (--frozen-lockfile)"),
+  /** Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile) */
+  noFrozen: z.boolean().optional().describe("Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile)"),
+  /** Read the packages from the store only, and fail for a package that is not there (--offline) */
+  offline: z.boolean().optional().describe("Read the packages from the store only, and fail for a package that is not there (--offline)"),
+  /** Ask the registry only for the data that the store does not have (--prefer-offline) */
+  preferOffline: z.boolean().optional().describe("Ask the registry only for the data that the store does not have (--prefer-offline)"),
+  /** Start no lifecycle script (--ignore-scripts) */
+  ignoreScripts: z.boolean().optional().describe("Start no lifecycle script (--ignore-scripts)"),
+  /** Write the lockfile, and change no node_modules (--lockfile-only) */
+  lockfileOnly: z.boolean().optional().describe("Write the lockfile, and change no node_modules (--lockfile-only)"),
   filter: FILTER,
   recursive: RECURSIVE,
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
   /** Timeout in milliseconds */
   timeout: z.number().optional().describe("Timeout in milliseconds"),
-});
+}).refine((input) => !(input.frozen === true && input.noFrozen === true), { message: "pnpm.install takes frozen or noFrozen, and not the two", path: ["noFrozen"] });
 
 export type PnpmInstallInput = z.infer<typeof PnpmInstallInputSchema>;
 

@@ -169,6 +169,13 @@ describe("the failures", () => {
   });
 });
 
+describe("a PowerShell that something stopped", () => {
+  it("gives the cause of the stop, and not the values of the script", async () => {
+    useShell({ ...ok([42]), exitCode: 0, timedOut: true, timeLimitMs: 50, signal: "SIGTERM" });
+    await expect(call(["powershell", "invoke"], { script: "42" })).rejects.toThrow("pwsh invoke failed (the time limit of 50 ms stopped it)");
+  });
+});
+
 describe("the refusals of an input", () => {
   it("refuse a program, an empty or long script, long parameters, a bad depth, a bad pid and an unknown edition, and start no program", async () => {
     for (const [path, input] of [

@@ -241,6 +241,16 @@ describe("the procedures", () => {
     await expect(call(["ics", "fetch"], { url: secret })).rejects.toThrow(/^(?!.*private).*HTTP 404/);
   });
 
+  it("fetchCalendar gives the fetch its time limit", async () => {
+    const limits: (number | undefined)[] = [];
+    const own = async (_url: string, init: { readonly timeoutMs?: number }) => {
+      limits.push(init.timeoutMs);
+      return { ok: true, status: 200, text: async () => "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n" };
+    };
+    await fetchCalendar("https://calendar.example.com/a.ics", 4_000, undefined, { fetch: own });
+    expect(limits).toEqual([4_000]);
+  });
+
   it("fetchCalendar uses the fetch of its option, with the accept header and a signal", async () => {
     const global = vi.fn(async () => new Response("not called", { status: 500 }));
     vi.stubGlobal("fetch", global);

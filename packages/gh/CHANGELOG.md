@@ -1,5 +1,90 @@
 # @procedures/gh
 
+## 0.78.3
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+
+## 0.78.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [7506b23]
+- Updated dependencies [7506b23]
+  - @procedures/client@0.77.4
+  - @procedures/fs@0.78.0
+
+## 0.78.1
+
+### Patch Changes
+
+- 0403197: The error of a failed `gh` command has the field `end`, which tells how the command ended, for example `end.timedOut`. The retry of a read uses this field. Before, it compared the duration with the time limit.
+- 965ab80: A read of the GitHub API survives a wrong first lookup of its name.
+  
+  - `@procedures/http`: the host policy has the new option `loopbackNames`. With `false`, a public name of `allow` does not keep a loopback address. The check looks the name up again, as it does for each other public name. The default is `true`, as before.
+  - `@procedures/gh`: `githubGet` uses this option, and it sends its GET through the procedure `http.request`. Thus the GET has a span, and each new lookup is an event of that span. A second parameter gives more hosts, a resolver, a clock and a random part.
+  
+  PATCH: new optional parameters, before 1.0.0.
+- Updated dependencies
+- Updated dependencies [965ab80]
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/http@0.77.2
+  - @procedures/shell@0.78.0
+
+## 0.78.0
+
+### Minor Changes
+
+- fd1ca96: One reader of a job log, one reader of a list with many pages, and one late read of a fact that GitHub gives after the event.
+  
+  The reader of a job log takes the log as a stream, and it finds the error lines:
+  
+  - `readJobLog(chunks, rule)` of `@procedures/gh/job-log` reads a log that comes in chunks of text or bytes. It gives the groups, the steps with their time stamps, and the error lines. A cut at any place gives the same result, and the function keeps no line. When the stream breaks, it throws the error of the stream.
+  - `jobLogErrors(lines, rule)` gives the error lines of a log, each one time, with its step. The echo of a script is not an error line. `JOB_LOG_ERROR_RULE` is the usual rule.
+  - `jobLogLineReader()` gives the lines of a stream.
+  - `gh.run.log` has the new outputs `errors` and `errorTotal`: at most 20 error lines, the lines with the mark of GitHub first in the choice, and the count of all of them. Its span has the count of the lines, the steps and the error lines.
+  
+  The readers of lists have one loop over the pages, also for the checks of a commit:
+  
+  - The new entry point `@procedures/gh/rollup` has `readRollupState(send, ref, options)` and `readRollup`. They read all the pages of the checks. Before, `effectiveRollupState` got one page of 100 checks, and a longer list with a replaced red run stayed red.
+  - `rollupPageRequest` and `extractRollupPage` are the request and the answer of one page. `ROLLUP_SELECTION` now also selects `pageInfo`.
+  - `restPageRequest`, `extractRestPage` and `extractAccountRepositories` do the same for a list of the REST API. `readPages` is the loop. It counts each list in the metric `gh.list.reads`.
+  - The new procedures are `gh.commit.rollup`, `gh.account.login` and `gh.account.repos`. A list that is not whole is an error.
+  - `urlTemplate` puts `{org}` and `{username}` in the paths of `/orgs` and `/users`, so a metric names no account.
+  
+  The late reads tell why GitHub gave no answer:
+  
+  - **Breaking for a check of each state:** `MergeableState`, the state of `CommitPullsRead`, `gh.pr.mergeable` and `gh.commit.pulls` have the new values `not-yet` and `incident`. A caller gets them only with the new options `limitMs` and `incident` (the input `incidents` of a procedure).
+  - `lateRead` gives its `state`, and `at`: the time of each read. `limitMs` is a time limit, and `ageMs` is the time from the event for a caller that reads one time in each round.
+  - The new entry points `@procedures/gh/late-reads` and `@procedures/gh/incidents` have the functions with no procedure. The late procedures have the inputs `limitMs`, `ageMs` and `incidents`.
+  - `urlTemplate` puts `{sha}` in place of a short SHA after `commits`, so a metric names no commit.
+  - `readHeadChecks` and `readPushRun` are late reads of the checks and of the run of a commit. Their procedures are `gh.commit.checks` and `gh.commit.run`.
+  - `readIncidents`, `openIncident`, `incidentAt` and `incidentLookup` read the incidents of GitHub from its status page. The procedure is `gh.status.incidents`.
+  - The metrics are `gh.late.duration` and `gh.incidents.reads`.
+
+### Patch Changes
+
+- 68695ef: The dependency `@mark1russell7/service` starts at 0.15.8. No export changes.
+- Updated dependencies [2405872]
+- Updated dependencies [28ba78a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [68695ef]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+  - @procedures/fs@0.77.1
+  - @procedures/http@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

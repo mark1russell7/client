@@ -24,7 +24,7 @@
 import { existsSync } from "node:fs";
 import { win32 } from "node:path";
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { CliToolError, defineCliTool, type CliTool } from "@procedures/shell/cli";
+import { answerCode, CliToolError, commandFailure, defineCliTool, type CliTool } from "@procedures/shell/cli";
 import * as z from "zod";
 import { changeArgs, createArgs, deleteArgs, endArgs, queryArgs, runArgs, schtasksOperation, TASK_FILE, TASK_FOLDER, TASK_NAME } from "./argv.js";
 import { parseQueryCsv, type ScheduledTaskRow } from "./parse.js";
@@ -241,10 +241,9 @@ export function createSchtasksProcedures(options: SchtasksProceduresOptions = {}
       const args = queryArgs({ name: input.name, verbose: input.verbose });
       const result = await tool.call(args, { timeout: input.timeout }, ctx);
       if (didNotStart(result)) throw new CliToolError(`schtasks did not start: ${result.stderr.trim()}`, result.exitCode, result.stderr);
-      if (schtasksAnswerExitCode(result.exitCode, args)) return { found: false, tasks: [], message: result.stderr.trim() };
-      if (result.exitCode !== 0) {
-        throw new CliToolError(`schtasks /Query failed (exit ${result.exitCode}): ${result.stderr.trim()}`, result.exitCode, result.stderr);
-      }
+      const code = answerCode(result);
+      if (code !== undefined && schtasksAnswerExitCode(code, args)) return { found: false, tasks: [], message: result.stderr.trim() };
+      if (!result.success) throw commandFailure("schtasks /Query failed", result);
       return { found: true, tasks: parseQueryCsv(result.stdout) };
     })
     .build();

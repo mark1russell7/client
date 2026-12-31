@@ -46,6 +46,18 @@ describe("CallScope", () => {
     expect(scope.error()).toMatchObject({ code: "TIMEOUT", message: expect.stringContaining("idleTimeoutMs") });
   });
 
+  it("gives the time until the first stop of a timer", () => {
+    expect(new CallScope(PATH, {}).remainingMs).toBe(Infinity);
+    const scope = new CallScope(PATH, { capability: { deadline: Date.now() + 500 } }, { timeoutMs: 1_000, idleTimeoutMs: 100 });
+    expect(scope.remainingMs).toBe(100);
+    vi.advanceTimersByTime(40);
+    expect(scope.remainingMs).toBe(60);
+    scope.pause();
+    expect(scope.remainingMs).toBe(460);
+    vi.advanceTimersByTime(600);
+    expect(scope.remainingMs).toBe(0);
+  });
+
   it("holds the idle time at pause() until the next touch()", () => {
     const scope = new CallScope(PATH, {}, { idleTimeoutMs: 100 });
     scope.pause();

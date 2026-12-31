@@ -5,7 +5,10 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fakeClock } from "@mark1russell7/algebra/clock";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { context } from "@opentelemetry/api";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { execProgramSync } from "@procedures/shell/command";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
@@ -167,6 +170,76 @@ test("the GET sends the token and gives the JSON, and a status that is not 2xx i
   } finally {
     server.close();
   }
+});
+
+// ---------- a wrong first lookup of the name of the API ----------
+
+/** This function runs the GET against a local server. A false resolver gives `answers` in turn, and then the last one again. */
+async function getWithAnswers(...answers: readonly string[]) {
+  let requests = 0;
+  const server: Server = createServer((_request, response) => {
+    requests++;
+    response.end('{"number":7}');
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const telemetry = captureTelemetry();
+  const stop = telemetry.register();
+  context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+  const clock = fakeClock(0);
+  const at: number[] = [];
+  try {
+    const get = githubGet(
+      { GITHUB_API_URL: `http://api.github.example:${(server.address() as AddressInfo).port}`, GITHUB_TOKEN: "zq-token" },
+      {
+        // The server has the address 127.0.0.1. This entry makes it the good address, and 127.0.0.2 stays the wrong one.
+        allow: ["127.0.0.1"],
+        clock,
+        random: () => 0,
+        resolve: async () => {
+          at.push(clock.now());
+          return [{ address: answers[Math.min(at.length, answers.length) - 1]!, family: 4 }];
+        },
+      },
+    );
+    let end: { body?: unknown; error?: unknown } | undefined;
+    void get("repos/o/r/pulls/7").then((body) => (end = { body }), (error: unknown) => (end = { error }));
+    while (!end && clock.now() < 60_000) {
+      if (clock.pending > 0) await clock.advance(100);
+      else await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    const spans = (await telemetry.spans()).filter((span) => span.name === "http.request");
+    const counts = (await telemetry.metricPoints()).filter((point) => point.name === "http.host.lookups");
+    return { ...end, at, requests, spans, counts: Object.fromEntries(counts.map((point) => [String(point.attributes["http.host.lookup.outcome"]), point.value])) };
+  } finally {
+    stop();
+    context.disable();
+    await telemetry.shutdown();
+    server.close();
+  }
+}
+
+test("a wrong first lookup of the API gets a second lookup, and the span of the GET tells it", async () => {
+  const { body, at, requests, spans, counts } = await getWithAnswers("127.0.0.2", "127.0.0.1");
+  expect({ body, at, requests }).toEqual({ body: { number: 7 }, at: [0, 1_000], requests: 1 });
+  expect(spans.flatMap((span) => span.events).map((event) => [event.name, event.attributes?.["http.host.lookup.outcome"], event.attributes?.["http.host.lookup.number"]])).toEqual([["http.host.lookup", "again", 1], ["http.host.lookup", "recovered", 2]]);
+  expect(counts).toEqual({ again: 1, recovered: 1 });
+  expect(JSON.stringify(spans.map((span) => [span.attributes, span.events]))).not.toContain("zq-token");
+});
+
+test("a good first lookup of the API has a span with no lookup event", async () => {
+  const { body, at, spans, counts } = await getWithAnswers("127.0.0.1");
+  expect({ body, at, counts }).toEqual({ body: { number: 7 }, at: [0], counts: {} });
+  expect(spans.length).toBeGreaterThan(0);
+  expect(spans.flatMap((span) => span.events)).toEqual([]);
+});
+
+test("the GET refuses a name whose lookups all give an address of the own computer, before its time limit, and sends nothing", async () => {
+  const { error, at, requests, counts } = await getWithAnswers("127.0.0.2");
+  expect(error).toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("127.0.0.2 is a loopback address") });
+  expect(at.length).toBeGreaterThan(2);
+  expect(at.at(-1)).toBeLessThan(30_000);
+  expect(requests).toBe(0);
+  expect(counts).toEqual({ again: at.length - 1, refused: 1 });
 });
 
 // ---------- the telemetry ----------

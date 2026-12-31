@@ -9,7 +9,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRegistry, invokePath, outputValue, type Effects, type ProcedureContext } from "@procedures/client";
-import { fakeShell as sharedFakeShell } from "@procedures/shell/testing";
+import { fakeShell as sharedFakeShell, type FakeShellResult } from "@procedures/shell/testing";
 import { pnpmModule } from "./module.js";
 import { pnpmAdd } from "./procedures/pnpm/add.js";
 import { pnpmExec } from "./procedures/pnpm/exec.js";
@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 /** A context whose shell.run gives `result` and records its input, with pnpm resolved to a fake script. */
-function fakeShell(result: { exitCode: number; stdout?: string; stderr?: string } = { exitCode: 0 }) {
+function fakeShell(result: FakeShellResult = {}) {
   const script = join(mkdtempSync(join(tmpdir(), "pnpm-")), "pnpm.cjs");
   writeFileSync(script, "");
   process.env["npm_execpath"] = script;
@@ -127,6 +127,11 @@ describe("pnpm.outdated", () => {
     const result = await pnpmOutdated({ packages: ["zod"], prod: true }, shell.ctx);
     expect(shell.args()).toEqual(["outdated", "--format", "json", "--prod", "zod"]);
     expect(result).toMatchObject({ exitCode: 1, success: true, data: JSON.parse(outdated) });
+  });
+
+  it("gives no success for a pnpm that something stopped, also after its whole list", async () => {
+    const shell = fakeShell({ stdout: '{"zod":{"current":"4.0.0"}}', timedOut: true, timeLimitMs: 50, signal: "SIGTERM" });
+    expect(await pnpmOutdated({}, shell.ctx)).toMatchObject({ exitCode: 1, success: false, timedOut: true, timeLimitMs: 50, signal: "SIGTERM" });
   });
 
   it("reports a failure without JSON", async () => {

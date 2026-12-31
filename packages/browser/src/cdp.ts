@@ -9,7 +9,7 @@
 
 import type { ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
-import { killTree, spawnProgram, startCommandSpan } from "@procedures/shell/command";
+import { END_GRACE_MS, endCommand, spawnProgram, startCommandSpan } from "@procedures/shell/command";
 
 /** The connection to one browser process. Each message is one JSON text. */
 export interface CdpTransport {
@@ -44,7 +44,7 @@ function running(child: ChildProcess): boolean {
 /**
  * This function starts a browser with `--remote-debugging-pipe` in `args`, and gives its pipe as a
  * transport. The browser starts through `spawnProgram` of `@procedures/shell`, with argv and no
- * shell. On POSIX, the browser gets its own process group, so `killTree` reaches its descendants.
+ * shell. On POSIX, the browser gets its own process group, so `endCommand` reaches its descendants.
  * With an SDK of OpenTelemetry, the browser is one command span, from its start to its exit. The span
  * has the program name, the process id and the exit code, and no argument.
  */
@@ -148,8 +148,10 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
       if (running(child)) await wait(grace);
       if (running(child)) {
         killed = true;
-        killTree(child);
+        // A browser that ignores SIGTERM gets SIGKILL after the grace time. Its exit then comes soon, and later on a busy machine
+        endCommand(child, { graceMs: grace });
         await wait(grace);
+        if (running(child)) await wait(END_GRACE_MS);
       }
       toBrowser.destroy();
       fromBrowser.destroy();

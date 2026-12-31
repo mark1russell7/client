@@ -10,6 +10,9 @@
  * The tests of a package do not use the tests of another package. Thus the packages run in the order
  * of the workspace (`--no-sort`), and no core waits for a dependency.
  *
+ * The first line of the output names the cores and the processor. The time of the step compares only
+ * between runs on the same processor.
+ *
  *   pnpm test                    the tests of each package
  *   pnpm test <arguments>        vitest gets the arguments
  *   VITEST_MAX_WORKERS=2         the workers of each package, for a computer with much memory
@@ -19,6 +22,7 @@ import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
+import { runnerContext } from "./bench-context.ts";
 import { root } from "./lib/workspace.ts";
 import { commandLine } from "./release-train-update.ts";
 
@@ -45,10 +49,16 @@ export function testArguments(budget: TestBudget, more: readonly string[]): stri
   return ["--recursive", `--workspace-concurrency=${budget.packages}`, "--no-sort", "run", "test", ...more];
 }
 
+/** This function gives the first line of the output: the budget, the cores and the processor. */
+export function budgetLine(budget: TestBudget, workers: string, cores: number, processor: string): string {
+  return `test: ${budget.packages} packages at a time, ${workers} workers for each package, ${cores} cores of ${processor}`;
+}
+
 function main(): number {
-  const budget = testBudget(availableParallelism());
+  const cores = availableParallelism();
+  const budget = testBudget(cores);
   const workers = process.env["VITEST_MAX_WORKERS"] ?? String(budget.workers);
-  console.log(`test: ${budget.packages} packages at a time, ${workers} workers for each package`);
+  console.log(budgetLine(budget, workers, cores, runnerContext().cpu));
   const step = { label: "the tests", command: "pnpm", args: testArguments(budget, process.argv.slice(2)) } as const;
   const line = commandLine(step, process.execPath, process.env["npm_execpath"], process.platform);
   const result = spawnSync(line.file, line.args, { cwd: root, stdio: "inherit", shell: line.shell, env: { ...process.env, VITEST_MAX_WORKERS: workers } });

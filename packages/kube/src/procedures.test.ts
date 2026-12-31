@@ -109,6 +109,11 @@ describe("the changes", () => {
     expect(await call(late, "kube.drain", { node: "lab" })).toEqual({ drained: false });
     await expect(call(fakeShell({ exitCode: 1, stderr: 'pods "web" not found' }), "kube.wait", { kind: "pod", name: "web" })).rejects.toThrow('kubectl wait failed (exit 1): pods "web" not found');
     await expect(call(fakeShell({ exitCode: 1, stderr: "cannot delete" }), "kube.drain", { node: "lab" })).rejects.toThrow("cannot delete");
+    // The time limit of the process is no answer of kubectl
+    const stopped = { stderr: "error: timed out waiting for the condition", timedOut: true, timeLimitMs: 50, signal: "SIGTERM" } as const;
+    await expect(call(fakeShell(stopped), "kube.wait", { kind: "pod", name: "web" })).rejects.toThrow("kubectl wait failed (the time limit of 50 ms stopped it)");
+    await expect(call(fakeShell({ ...stopped, exitCode: 0 }), "kube.wait", { kind: "pod", name: "web" })).rejects.toThrow("the time limit of 50 ms stopped it");
+    await expect(call(fakeShell(stopped), "kube.drain", { node: "lab" })).rejects.toThrow("kubectl drain failed (the time limit of 50 ms stopped it)");
   });
 });
 

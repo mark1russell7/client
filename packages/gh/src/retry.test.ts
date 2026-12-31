@@ -227,12 +227,8 @@ describe("the telemetry of a read", () => {
 });
 
 describe("gh.api with tries", () => {
-  function fake(results: readonly FakeShellResult[], slowMs = 0) {
-    const shell = fakeShell((_input, index) => {
-      const end = Date.now() + slowMs;
-      while (index === 0 && Date.now() < end);
-      return results[index] ?? {};
-    });
+  function fake(results: readonly FakeShellResult[]) {
+    const shell = fakeShell((_input, index) => results[index] ?? {});
     const registry = createRegistry(shell.module, ghModule);
     const path = ["gh", "api"];
     return { calls: shell.calls, api: async (input: unknown) => outputValue(await invokePath(path, input, { registry }), path) };
@@ -249,9 +245,11 @@ describe("gh.api with tries", () => {
     expect(one.calls).toHaveLength(1);
   });
 
-  it("reads again after its time limit, which gives no error text", async () => {
-    const f = fake([{ exitCode: 1, signal: "SIGTERM" }, good], 20);
-    expect(await f.api({ endpoint: "repos/o/r/pulls/7", tries: 2, timeoutMs: 20 })).toEqual({ data: { number: 7 } });
+  it("reads again after its time limit, with and without an error text of gh", async () => {
+    for (const stderr of ["", "half of a warning"]) {
+      const f = fake([{ timedOut: true, timeLimitMs: 20, signal: "SIGTERM", stderr }, good]);
+      expect(await f.api({ endpoint: "repos/o/r/pulls/7", tries: 2, timeoutMs: 20 })).toEqual({ data: { number: 7 } });
+    }
     const other = fake([{ exitCode: 1 }, good]);
     await expect(other.api({ endpoint: "repos/o/r/pulls/7", tries: 2, timeoutMs: 60_000 })).rejects.toThrow(/exit 1/);
     expect(other.calls).toHaveLength(1);

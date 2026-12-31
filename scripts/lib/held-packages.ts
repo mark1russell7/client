@@ -145,7 +145,8 @@ export function readHeldPackages(folder: string = root): HeldPackages {
 
 /**
  * This function gives the released packages and the held ones, with the dependencies first. The checks
- * of a package as a user gets it read them all, so a held package is ready when it comes back.
+ * of a package as a user gets it read them all, so a held package is ready when it comes back. The lock step reads
+ * them all too, because npm can have a held package.
  */
 export function groupPackages(): PublicPackage[] {
   const held = readHeldPackages();

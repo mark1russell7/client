@@ -15,6 +15,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HELD_FILE, neededBy, type HeldInput, type HeldPackages } from "./held-packages.ts";
+import { WORKFLOW, type TrustRead } from "./npm-trust.ts";
 import { root, type Manifest } from "./workspace.ts";
 
 /** The path of the order, from the root of the repository. */
@@ -166,6 +167,16 @@ export function takeBack(names: readonly string[], { manifests, held }: Pick<Hel
     freed: [...gone].filter((name) => held[name]?.reason === "needs-held").sort(),
     waiting: waits.filter((name) => !gone.has(name)),
   };
+}
+
+/**
+ * This function gives the line for a package that does not come back yet, with its cause. `trust` is absent when npm does not have the package.
+ * A refused read is not an absent trust: a new trust is then the wrong step.
+ */
+export function waitingLine(name: string, trust: TrustRead | undefined, group: string): string {
+  if (trust === undefined) return `wait  ${name}: npm does not have it`;
+  if (trust.state === "no-read") return `no read  ${name}: ${trust.why}`;
+  return `wait  ${name}: it does not trust ${WORKFLOW}. Start node scripts/npm-bootstrap.ts --group ${group} --trust`;
 }
 
 /** This function gives the text of the list of the held packages without some of them. */

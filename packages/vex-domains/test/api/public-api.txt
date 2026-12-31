@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-registerVexDomainsProcedures: dist/module.d.ts#registerVexDomainsProcedures
-vexDomainsManifest: dist/manifest.d.ts#manifest
-vexDomainsModule: dist/module.d.ts#vexDomainsModule
+registerVexDomainsProcedures: .#registerVexDomainsProcedures
+vexDomainsManifest: .:vexDomainsManifest#manifest
+vexDomainsModule: .#vexDomainsModule
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#vexDomainsModule
-registerVexDomainsProcedures: dist/module.d.ts#registerVexDomainsProcedures
-vexDomainsManifest: dist/manifest.d.ts#manifest
-vexDomainsModule: dist/module.d.ts#vexDomainsModule
+default: .#vexDomainsModule
+registerVexDomainsProcedures: .#registerVexDomainsProcedures
+vexDomainsManifest: .:vexDomainsManifest#manifest
+vexDomainsModule: .#vexDomainsModule
 
 ## ./register (dist/register.d.ts): names
 
-registerVexDomainsProcedures: dist/module.d.ts#registerVexDomainsProcedures
-vexDomainsManifest: dist/manifest.d.ts#manifest
-vexDomainsModule: dist/module.d.ts#vexDomainsModule
+registerVexDomainsProcedures: .#registerVexDomainsProcedures
+vexDomainsManifest: .:vexDomainsManifest#manifest
+vexDomainsModule: .#vexDomainsModule
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#registerVexDomainsProcedures
+### .#registerVexDomainsProcedures
 export declare function registerVexDomainsProcedures(registry?: ProcedureRegistry): void;
 
-### dist/module.d.ts#vexDomainsModule
+### .#vexDomainsModule
 export declare const vexDomainsModule: ProcedureModule;
+
+### .:vexDomainsManifest#manifest
+export declare const manifest: ExportsManifest;

@@ -50,9 +50,9 @@ afterEach(() => {
 });
 
 describe("the sqlite procedures under the root of a host", () => {
-  it("are confined procedures, but the three that can reach a file outside the root", () => {
+  it("are confined procedures, but the four that can reach a file outside the root", () => {
     const kinds = new Map(sqliteModule.procedures.map((procedure) => [procedure.path.join("."), rootDecisionOf(procedure)]));
-    const refusals = { "sqlite.quarantine": "folder", "sqlite.listRecoveries": "folder", "sqlite.ensureProjection": "SQL" };
+    const refusals = { "sqlite.quarantine": "folder", "sqlite.listRecoveries": "folder", "sqlite.ensureProjection": "SQL", "sqlite.databaseFacts": "name" };
     for (const [path, word] of Object.entries(refusals)) {
       expect(kinds.get(path), path).toMatchObject({ kind: "refused", reason: expect.stringContaining(word) });
       kinds.delete(path);

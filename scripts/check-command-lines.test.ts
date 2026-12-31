@@ -33,7 +33,7 @@ const SCRIPTS: Readonly<Record<string, { readonly before?: readonly string[]; re
   "scripts/coverage-spread.ts": { before: ["a"], values: ["out"] },
   "scripts/gate-plan.ts": { before: ["HEAD^1", "HEAD"], switches: ["list"] },
   "scripts/mark-call.ts": { values: ["base", "head", "base-ref", "head-ref", "repeats", "profile-repeats", "budget", "out"] },
-  "scripts/npm-bootstrap.ts": { values: ["otp", "only"], switches: ["dry-run", "publish", "approve", "trust", "deprecate-old", "lock"] },
+  "scripts/npm-bootstrap.ts": { values: ["otp", "only", "group", "lock-record"], switches: ["dry-run", "publish", "approve", "trust", "deprecate-old", "lock"] },
   "scripts/release-tags.ts": { values: ["commit", "latest"], switches: ["dry-run"] },
   "scripts/server-request.ts": {
     values: ["tree", "ref", "rounds", "out", "sample", "input", "warmup", "profile", "profile-calls", "profile-warmup", "profile-kind", "profile-out", "profile-file"],

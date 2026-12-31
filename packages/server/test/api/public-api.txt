@@ -6,62 +6,62 @@
 
 ## . (dist/index.d.ts): names
 
-HOST_PROFILES: dist/host.d.ts#HOST_PROFILES
-type HostIdle: dist/idle.d.ts#HostIdle
-type HostRunMode: dist/host.d.ts#HostRunMode
-type HostTelemetry: dist/host.d.ts#HostTelemetry
-type HostTelemetryOptions: dist/host.d.ts#HostTelemetryOptions
-IDLE_POLL_MS: dist/idle.d.ts#IDLE_POLL_MS
-type MarkServerSpawn: dist/procedures/server.start.d.ts#MarkServerSpawn
-type ProcedureHostRunConfig: dist/host.d.ts#ProcedureHostRunConfig
-type RunningHost: dist/host.d.ts#RunningHost
-type RunningServer: dist/run.d.ts#RunningServer
-type ServerConfig: dist/types.d.ts#ServerConfig
-type ServerCreateResult: dist/types.d.ts#ServerCreateResult
-type ServerRunOptions: dist/run.d.ts#ServerRunOptions
-type ServerSpawner: dist/procedures/server.start.d.ts#ServerSpawner
-type ServerStartInput: dist/types.d.ts#ServerStartInput
-type ServerStartOutput: dist/types.d.ts#ServerStartOutput
-ServerStartOutputSchema: dist/schemas.d.ts#ServerStartOutputSchema
-type ServerStatusInput: dist/types.d.ts#ServerStatusInput
-type ServerStatusOutput: dist/types.d.ts#ServerStatusOutput
-ServerStatusOutputSchema: dist/schemas.d.ts#ServerStatusOutputSchema
-type ServerStopInput: dist/types.d.ts#ServerStopInput
-type ServerStopOutput: dist/types.d.ts#ServerStopOutput
-ServerStopOutputSchema: dist/schemas.d.ts#ServerStopOutputSchema
-type SpawnedMarkServer: dist/procedures/server.start.d.ts#SpawnedMarkServer
-TELEMETRY_FLUSH_PHASE: dist/host.d.ts#TELEMETRY_FLUSH_PHASE
-type TransportConfig: dist/types.d.ts#TransportConfig
-hostProcedures: dist/module.d.ts#hostProcedures
-loadProcedureModule: dist/run.d.ts#loadProcedureModule
-parseAllowedHosts: dist/config.d.ts#parseAllowedHosts
-parseConfig: dist/config.d.ts#parseConfig
-parseTopicPatterns: dist/config.d.ts#parseTopicPatterns
-registerServerProcedures: dist/module.d.ts#registerServerProcedures
-runProcedureHost: dist/host.d.ts#runProcedureHost
-runServer: dist/run.d.ts#runServer
-serverModule: dist/module.d.ts#serverModule
-serverStartInputSchema: dist/schemas.d.ts#serverStartInputSchema
-serverStartProcedure: dist/procedures/server.start.d.ts#serverStartProcedure
-serverStatusInputSchema: dist/schemas.d.ts#serverStatusInputSchema
-serverStatusProcedure: dist/procedures/server.status.d.ts#serverStatusProcedure
-serverStopInputSchema: dist/schemas.d.ts#serverStopInputSchema
-serverStopProcedure: dist/procedures/server.stop.d.ts#serverStopProcedure
-spawnMarkServer: dist/procedures/server.start.d.ts#spawnMarkServer
-startServer: dist/run.d.ts#startServer
+HOST_PROFILES: .#HOST_PROFILES
+type HostIdle: .#HostIdle
+type HostRunMode: .#HostRunMode
+type HostTelemetry: .#HostTelemetry
+type HostTelemetryOptions: .#HostTelemetryOptions
+IDLE_POLL_MS: .#IDLE_POLL_MS
+type MarkServerSpawn: .#MarkServerSpawn
+type ProcedureHostRunConfig: .#ProcedureHostRunConfig
+type RunningHost: .#RunningHost
+type RunningServer: .#RunningServer
+type ServerConfig: .#ServerConfig
+type ServerCreateResult: .#ServerCreateResult
+type ServerRunOptions: .#ServerRunOptions
+type ServerSpawner: .#ServerSpawner
+type ServerStartInput: .#ServerStartInput
+type ServerStartOutput: .#ServerStartOutput
+ServerStartOutputSchema: .#ServerStartOutputSchema
+type ServerStatusInput: .#ServerStatusInput
+type ServerStatusOutput: .#ServerStatusOutput
+ServerStatusOutputSchema: .#ServerStatusOutputSchema
+type ServerStopInput: .#ServerStopInput
+type ServerStopOutput: .#ServerStopOutput
+ServerStopOutputSchema: .#ServerStopOutputSchema
+type SpawnedMarkServer: .#SpawnedMarkServer
+TELEMETRY_FLUSH_PHASE: .#TELEMETRY_FLUSH_PHASE
+type TransportConfig: .#TransportConfig
+hostProcedures: .#hostProcedures
+loadProcedureModule: .#loadProcedureModule
+parseAllowedHosts: .#parseAllowedHosts
+parseConfig: .#parseConfig
+parseTopicPatterns: .#parseTopicPatterns
+registerServerProcedures: .#registerServerProcedures
+runProcedureHost: .#runProcedureHost
+runServer: .#runServer
+serverModule: .#serverModule
+serverStartInputSchema: .#serverStartInputSchema
+serverStartProcedure: .#serverStartProcedure
+serverStatusInputSchema: .#serverStatusInputSchema
+serverStatusProcedure: .#serverStatusProcedure
+serverStopInputSchema: .#serverStopInputSchema
+serverStopProcedure: .#serverStopProcedure
+spawnMarkServer: .#spawnMarkServer
+startServer: .#startServer
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#serverModule
-hostProcedures: dist/module.d.ts#hostProcedures
-registerServerProcedures: dist/module.d.ts#registerServerProcedures
-serverModule: dist/module.d.ts#serverModule
+default: .#serverModule
+hostProcedures: .#hostProcedures
+registerServerProcedures: .#registerServerProcedures
+serverModule: .#serverModule
 
 ## ./register (dist/register.d.ts): names
 
-hostProcedures: dist/module.d.ts#hostProcedures
-registerServerProcedures: dist/module.d.ts#registerServerProcedures
-serverModule: dist/module.d.ts#serverModule
+hostProcedures: .#hostProcedures
+registerServerProcedures: .#registerServerProcedures
+serverModule: .#serverModule
 
 ## bin: 1 commands
 
@@ -69,32 +69,42 @@ procedure-server: ./dist/cli.js
 
 ## Declarations
 
-### dist/config.d.ts#parseAllowedHosts
-export declare function parseAllowedHosts(value: string): string[] | "*";
-
-### dist/config.d.ts#parseConfig
-export declare function parseConfig(argv: string[]): ServerConfig;
-
-### dist/config.d.ts#parseTopicPatterns
-export declare function parseTopicPatterns(value: string): string[];
-
-### dist/host.d.ts#HOST_PROFILES
+### .#HOST_PROFILES
 export declare const HOST_PROFILES: Readonly<Record<HostRunMode, Profile>>;
 
-### dist/host.d.ts#HostRunMode
+### .#HostIdle
+export interface HostIdle {
+    readonly after: Duration;
+    readonly poll?: Duration | undefined;
+}
+
+### .#HostRunMode
 export type HostRunMode = "foreground" | "background";
 
-### dist/host.d.ts#HostTelemetry
+### .#HostTelemetry
 export interface HostTelemetry {
     shutdown(): Promise<void>;
 }
 
-### dist/host.d.ts#HostTelemetryOptions
+### .#HostTelemetryOptions
 export interface HostTelemetryOptions {
     readonly stopOnSignals: false;
 }
 
-### dist/host.d.ts#ProcedureHostRunConfig
+### .#IDLE_POLL_MS
+export declare const IDLE_POLL_MS = 5000;
+
+### .#MarkServerSpawn
+export interface MarkServerSpawn {
+    readonly port: number;
+    readonly host: string;
+    readonly transport?: "http" | "websocket" | "both" | undefined;
+    readonly idleTimeoutMs?: number | undefined;
+    readonly fsRoot?: string | undefined;
+    readonly spawner?: ServerSpawner | undefined;
+}
+
+### .#ProcedureHostRunConfig
 export interface ProcedureHostRunConfig {
     readonly name: string;
     readonly host: ProcedureHostOptions;
@@ -109,7 +119,7 @@ export interface ProcedureHostRunConfig {
     readonly telemetry?: ((options: HostTelemetryOptions) => HostTelemetry) | undefined;
 }
 
-### dist/host.d.ts#RunningHost
+### .#RunningHost
 export interface RunningHost {
     readonly host: ProcedureHost;
     readonly service: ServiceBuilder;
@@ -117,79 +127,7 @@ export interface RunningHost {
     probes(): string[];
 }
 
-### dist/host.d.ts#TELEMETRY_FLUSH_PHASE
-export declare const TELEMETRY_FLUSH_PHASE = "flush the output";
-
-### dist/host.d.ts#runProcedureHost
-export declare function runProcedureHost(config: ProcedureHostRunConfig): Promise<RunningHost>;
-
-### dist/idle.d.ts#HostIdle
-export interface HostIdle {
-    readonly after: Duration;
-    readonly poll?: Duration | undefined;
-}
-
-### dist/idle.d.ts#IDLE_POLL_MS
-export declare const IDLE_POLL_MS = 5000;
-
-### dist/module.d.ts#hostProcedures
-export declare const hostProcedures: readonly AnyProcedure[];
-
-### dist/module.d.ts#registerServerProcedures
-export declare const registerServerProcedures: PackageDefinition["register"];
-
-### dist/module.d.ts#serverModule
-export declare const serverModule: ProcedureModule;
-
-### dist/procedures/server.start.d.ts#MarkServerSpawn
-export interface MarkServerSpawn {
-    readonly port: number;
-    readonly host: string;
-    readonly transport?: "http" | "websocket" | "both" | undefined;
-    readonly idleTimeoutMs?: number | undefined;
-    readonly fsRoot?: string | undefined;
-    readonly spawner?: ServerSpawner | undefined;
-}
-
-### dist/procedures/server.start.d.ts#ServerSpawner
-export type ServerSpawner = (command: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
-
-### dist/procedures/server.start.d.ts#SpawnedMarkServer
-export interface SpawnedMarkServer {
-    readonly child: ChildProcess;
-    readonly command: string;
-    readonly args: readonly string[];
-    readonly logFile: string;
-}
-
-### dist/procedures/server.start.d.ts#serverStartProcedure
-export declare const serverStartProcedure: Procedure<ServerStartInput, ServerStartOutput, {
-    description: string;
-    effects: Effects;
-    args: string[];
-    shorts: Record<string, string>;
-    fsRoot: FsRootRules;
-}>;
-
-### dist/procedures/server.start.d.ts#spawnMarkServer
-export declare function spawnMarkServer(options: MarkServerSpawn): SpawnedMarkServer;
-
-### dist/procedures/server.status.d.ts#serverStatusProcedure
-export declare const serverStatusProcedure: Procedure<ServerStatusInput, ServerStatusOutput, {
-    description: string;
-    effects: Effects;
-    output: string;
-    fsRoot: FsRootRules;
-}>;
-
-### dist/procedures/server.stop.d.ts#serverStopProcedure
-export declare const serverStopProcedure: Procedure<ServerStopInput, ServerStopOutput, {
-    description: string;
-    effects: Effects;
-    fsRoot: FsRootRules;
-}>;
-
-### dist/run.d.ts#RunningServer
+### .#RunningServer
 export interface RunningServer {
     peer: Peer;
     registry: ProcedureRegistry;
@@ -201,40 +139,7 @@ export interface RunningServer {
     refusedUnderRoot?: string[] | undefined;
 }
 
-### dist/run.d.ts#ServerRunOptions
-export interface ServerRunOptions {
-    resolveFrom?: readonly string[] | undefined;
-    run?: RunOptions | undefined;
-}
-
-### dist/run.d.ts#loadProcedureModule
-export declare function loadProcedureModule(spec: string, resolveFrom?: readonly string[]): Promise<ProcedureModule>;
-
-### dist/run.d.ts#runServer
-export declare function runServer(argv: string[], options?: ServerRunOptions): Promise<void>;
-
-### dist/run.d.ts#startServer
-export declare function startServer(config: ServerConfig, log?: (line: string) => void, options?: ServerRunOptions): Promise<RunningServer>;
-
-### dist/schemas.d.ts#ServerStartOutputSchema
-export declare const ServerStartOutputSchema: z.ZodType<ServerStartOutput>;
-
-### dist/schemas.d.ts#ServerStatusOutputSchema
-export declare const ServerStatusOutputSchema: z.ZodType<ServerStatusOutput>;
-
-### dist/schemas.d.ts#ServerStopOutputSchema
-export declare const ServerStopOutputSchema: z.ZodType<ServerStopOutput>;
-
-### dist/schemas.d.ts#serverStartInputSchema
-export declare const serverStartInputSchema: ZodLikeSchema<ServerStartInput>;
-
-### dist/schemas.d.ts#serverStatusInputSchema
-export declare const serverStatusInputSchema: ZodLikeSchema<ServerStatusInput>;
-
-### dist/schemas.d.ts#serverStopInputSchema
-export declare const serverStopInputSchema: ZodLikeSchema<ServerStopInput>;
-
-### dist/types.d.ts#ServerConfig
+### .#ServerConfig
 export interface ServerConfig {
     procedures: string[];
     transports: TransportConfig[];
@@ -247,7 +152,7 @@ export interface ServerConfig {
     allowedHosts?: string[] | "*" | undefined;
 }
 
-### dist/types.d.ts#ServerCreateResult
+### .#ServerCreateResult
 export interface ServerCreateResult {
     serverId: string;
     endpoints: Array<{
@@ -257,7 +162,16 @@ export interface ServerCreateResult {
     procedureCount: number;
 }
 
-### dist/types.d.ts#ServerStartInput
+### .#ServerRunOptions
+export interface ServerRunOptions {
+    resolveFrom?: readonly string[] | undefined;
+    run?: RunOptions | undefined;
+}
+
+### .#ServerSpawner
+export type ServerSpawner = (command: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
+
+### .#ServerStartInput
 export interface ServerStartInput {
     port?: number | undefined;
     host?: string | undefined;
@@ -265,7 +179,7 @@ export interface ServerStartInput {
     timeout?: number | undefined;
 }
 
-### dist/types.d.ts#ServerStartOutput
+### .#ServerStartOutput
 export interface ServerStartOutput {
     success: boolean;
     pid?: number | undefined;
@@ -275,12 +189,15 @@ export interface ServerStartOutput {
     message: string;
 }
 
-### dist/types.d.ts#ServerStatusInput
+### .#ServerStartOutputSchema
+export declare const ServerStartOutputSchema: z.ZodType<ServerStartOutput>;
+
+### .#ServerStatusInput
 export interface ServerStatusInput {
     port?: number | undefined;
 }
 
-### dist/types.d.ts#ServerStatusOutput
+### .#ServerStatusOutput
 export interface ServerStatusOutput {
     running: boolean;
     pid?: number | undefined;
@@ -293,19 +210,36 @@ export interface ServerStatusOutput {
     message: string;
 }
 
-### dist/types.d.ts#ServerStopInput
+### .#ServerStatusOutputSchema
+export declare const ServerStatusOutputSchema: z.ZodType<ServerStatusOutput>;
+
+### .#ServerStopInput
 export interface ServerStopInput {
     port?: number | undefined;
     force?: boolean | undefined;
 }
 
-### dist/types.d.ts#ServerStopOutput
+### .#ServerStopOutput
 export interface ServerStopOutput {
     success: boolean;
     message: string;
 }
 
-### dist/types.d.ts#TransportConfig
+### .#ServerStopOutputSchema
+export declare const ServerStopOutputSchema: z.ZodType<ServerStopOutput>;
+
+### .#SpawnedMarkServer
+export interface SpawnedMarkServer {
+    readonly child: ChildProcess;
+    readonly command: string;
+    readonly args: readonly string[];
+    readonly logFile: string;
+}
+
+### .#TELEMETRY_FLUSH_PHASE
+export declare const TELEMETRY_FLUSH_PHASE = "flush the output";
+
+### .#TransportConfig
 export interface TransportConfig {
     type: "http" | "websocket" | "local";
     port?: number;
@@ -315,3 +249,69 @@ export interface TransportConfig {
     corsOrigins?: string[];
     path?: string;
 }
+
+### .#hostProcedures
+export declare const hostProcedures: readonly AnyProcedure[];
+
+### .#loadProcedureModule
+export declare function loadProcedureModule(spec: string, resolveFrom?: readonly string[]): Promise<ProcedureModule>;
+
+### .#parseAllowedHosts
+export declare function parseAllowedHosts(value: string): string[] | "*";
+
+### .#parseConfig
+export declare function parseConfig(argv: string[]): ServerConfig;
+
+### .#parseTopicPatterns
+export declare function parseTopicPatterns(value: string): string[];
+
+### .#registerServerProcedures
+export declare const registerServerProcedures: PackageDefinition["register"];
+
+### .#runProcedureHost
+export declare function runProcedureHost(config: ProcedureHostRunConfig): Promise<RunningHost>;
+
+### .#runServer
+export declare function runServer(argv: string[], options?: ServerRunOptions): Promise<void>;
+
+### .#serverModule
+export declare const serverModule: ProcedureModule;
+
+### .#serverStartInputSchema
+export declare const serverStartInputSchema: ZodLikeSchema<ServerStartInput>;
+
+### .#serverStartProcedure
+export declare const serverStartProcedure: Procedure<ServerStartInput, ServerStartOutput, {
+    description: string;
+    effects: Effects;
+    args: string[];
+    shorts: Record<string, string>;
+    fsRoot: FsRootRules;
+}>;
+
+### .#serverStatusInputSchema
+export declare const serverStatusInputSchema: ZodLikeSchema<ServerStatusInput>;
+
+### .#serverStatusProcedure
+export declare const serverStatusProcedure: Procedure<ServerStatusInput, ServerStatusOutput, {
+    description: string;
+    effects: Effects;
+    output: string;
+    fsRoot: FsRootRules;
+}>;
+
+### .#serverStopInputSchema
+export declare const serverStopInputSchema: ZodLikeSchema<ServerStopInput>;
+
+### .#serverStopProcedure
+export declare const serverStopProcedure: Procedure<ServerStopInput, ServerStopOutput, {
+    description: string;
+    effects: Effects;
+    fsRoot: FsRootRules;
+}>;
+
+### .#spawnMarkServer
+export declare function spawnMarkServer(options: MarkServerSpawn): SpawnedMarkServer;
+
+### .#startServer
+export declare function startServer(config: ServerConfig, log?: (line: string) => void, options?: ServerRunOptions): Promise<RunningServer>;

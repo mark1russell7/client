@@ -132,8 +132,13 @@ The script starts `npm trust github <package> --file release.yml --repo mark1rus
 - After the first release from the workflow, set "Require two-factor authentication and disallow tokens" for each package. Start this command in a terminal. npm opens the browser for the 2FA:
 
   ```sh
+  node scripts/npm-bootstrap.ts --lock --dry-run   # Names each package with no lock, and counts the confirmations
   node scripts/npm-bootstrap.ts --lock
   ```
+
+  npm has no command that reads this setting. Thus the script writes the day of each lock into `.changeset/npm-locks.json`, and it skips the packages of that file. Commit the file after the sitting. If you locked a package on npmjs.com, add its line to `locked` by hand before the first `--lock`: `"<name>": "YYYY-MM-DD"`. The step also names each held package that npm has. For a package with the reason `first-publish`, it asks npm first.
+
+  npm asks for one confirmation for each package. The option to skip the second factor for 5 minutes is documented only for [`npm trust`](https://docs.npmjs.com/cli/v11/commands/npm-trust), in "Bulk Usage". [`npm access set`](https://docs.npmjs.com/cli/v12/commands/npm-access) takes one package.
 
 ### 6. Point the old packages to the new names
 
@@ -296,6 +301,10 @@ What each line prints:
 3. **The trust** prints `npm trust github <name> --file release.yml --repo mark1russell7/client --allow-publish --yes` for each package, and npm asks for the 2FA. The end is `Each package trusts the release workflow.` A line `wait  <name>: not on npm yet` tells that npm does not show the package yet. Start the same line again after 10 minutes.
 4. **The release step** prints `back  <name>` for each package that npm has and that trusts the workflow. For each other package it prints `wait  <name>` with the cause. It takes them off the list of the held packages, and it writes the day into the order. It also writes a changeset with a PATCH for each package.
 
+A line `no read  <name>` tells that npm refused the read, usually because it wants the second factor. The trust is then not known. In a dry run, do the step that the line gives, and start the same command again. With no `--dry-run`, the script sends the trust at once. npm refuses a second trust, so this is safe.
+
+Ctrl-C stops the whole script. At the prompt of npm, the script also prints the command for the rest of the work.
+
 When `The group 1 is not ready. Nothing was published.` comes, correct each line below it. The usual cause is a dependency whose new version waits for a release.
 
 **The next release must come in 48 hours.** npm deletes a new trusted publisher that has no successful publish in 48 hours. A publish from the workflow needs a new version, so the changeset of line 4 is necessary:
@@ -303,7 +312,7 @@ When `The group 1 is not ready. Nothing was published.` comes, correct each line
 1. Commit the files of line 4 on a branch, and merge the pull request.
 2. Start `gh workflow run release.yml --repo mark1russell7/client`. It opens the pull request "Version the packages".
 3. Merge that pull request. The run of the merge publishes each package of the group with OIDC.
-4. Start `node scripts/npm-bootstrap.ts --group 1 --lock`. The packages then refuse tokens.
+4. Start `node scripts/npm-bootstrap.ts --group 1 --lock`. The packages then refuse tokens. Commit `.changeset/npm-locks.json`.
 
 If the 48 hours went by, start the line with `--trust` again, and then the release.
 

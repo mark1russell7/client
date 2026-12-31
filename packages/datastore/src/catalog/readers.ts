@@ -1,6 +1,6 @@
 /** The readers of a record: the live views and formulas that read it. A drop of a record with a reader is refused. */
 
-import { programReads, queryReads } from "./reads.js";
+import { readsOfProgram, readsOfQuery } from "@mark1russell7/coeval/query";
 import { isLive, type Catalog } from "./records.js";
 
 /** A live view or formula that reads a record. */
@@ -20,14 +20,14 @@ export function readersOf(catalog: Catalog, records: Iterable<string>): Reader[]
   const readsOf = (reads: Iterable<{ readonly id: string }>): string[] => [...new Set(Array.from(reads, ({ id }) => id))].filter((id) => asked.has(id));
   const names = new Map(catalog.tables.map(({ id, name }) => [id, name]));
   const views = catalog.tables.map(
-    (table): Reader => ({ id: table.id, kind: "view", words: `the view "${table.name}"`, reads: isLive(table) && table.query !== undefined ? readsOf(queryReads(table.query)) : [] }),
+    (table): Reader => ({ id: table.id, kind: "view", words: `the view "${table.name}"`, reads: isLive(table) && table.query !== undefined ? readsOf(readsOfQuery(table.query)) : [] }),
   );
   const formulas = catalog.columns.map(
     (column): Reader => ({
       id: column.id,
       kind: "formula",
       words: `the formula "${column.name}" of "${names.get(column.table) ?? column.table}"`,
-      reads: isLive(column) && column.program !== undefined ? readsOf(programReads(column.program)) : [],
+      reads: isLive(column) && column.program !== undefined ? readsOf(readsOfProgram(column.program)) : [],
     }),
   );
   return [...views, ...formulas].filter(({ id, reads }) => reads.length > 0 && !asked.has(id));

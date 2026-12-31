@@ -25,8 +25,8 @@
     "undescribed": 6
   },
   "@mark1russell7/rigor-testkit/process-starts": {
-    "procedures": 9,
-    "functions": 11,
+    "procedures": 10,
+    "functions": 13,
     "undescribed": 2
   },
   "@mark1russell7/rigor-testkit/rigs": {
@@ -50,8 +50,8 @@
     "undescribed": 0
   },
   "@mark1russell7/rigor-testkit/test-plan": {
-    "procedures": 10,
-    "functions": 10,
+    "procedures": 12,
+    "functions": 12,
     "undescribed": 3
   },
   "@mark1russell7/rigor-testkit/tls": {

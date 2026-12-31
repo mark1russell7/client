@@ -113,6 +113,54 @@ describe("readCommandLine", () => {
   });
 });
 
+/** A character that means itself outside quotes. A digit, `=` and `#` have another meaning at some places. */
+const PLAIN = /^[A-Za-z_./:,@%+-]$/;
+
+/** The three forms that quote one character. A new line has no form with a backslash: the shell removes both. */
+const QUOTES: ReadonlyArray<(character: string) => string | undefined> = [
+  (character) => (character === "'" ? undefined : `'${character}'`),
+  (character) => `"${/["\\$`]/.test(character) ? "\\" : ""}${character}"`,
+  (character) => (character === "\n" ? undefined : `\\${character}`),
+];
+
+/** This function quotes a word: the form of each character comes from `forms`, and an empty word is a pair of quotes. */
+function quoteWord(word: string, forms: readonly number[]): string {
+  if (word === "") return "''";
+  return Array.from(word, (character, index) => {
+    const form = forms[index % forms.length]!;
+    // The first character always has quotes, so no word is a reserved word, a comment or an assignment
+    if (form === QUOTES.length && index > 0 && PLAIN.test(character)) return character;
+    return QUOTES[form % QUOTES.length]!(character) ?? QUOTES[1]!(character)!;
+  }).join("");
+}
+
+/** Any character that an argument of a program can hold: no NUL, no carriage return and no half of a pair. */
+const CHARACTER = fc.oneof(
+  fc.constantFrom(...Array.from("ab '\"\\$`*?[]{}~#=!&|;()<>\n\t")),
+  fc.string({ unit: "grapheme", minLength: 1, maxLength: 1 }).filter((text) => !/[\0\r]/.test(text) && text.isWellFormed()),
+);
+const QUOTED = fc.record({
+  word: fc.array(CHARACTER, { maxLength: 8 }).map((parts) => parts.join("")),
+  forms: fc.array(fc.nat({ max: QUOTES.length }), { minLength: 1, maxLength: 8 }),
+});
+
+describe("the round trip of a command line", () => {
+  it("gives the same words after a quote of each word and a join", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.array(QUOTED, { minLength: 1, maxLength: 5 }), { minLength: 1, maxLength: 4 }),
+        fc.constantFrom(" ", "\t", "  "),
+        fc.constantFrom("&&", " && "),
+        (commands, blank, and) => {
+          const line = commands.map((words) => words.map(({ word, forms }) => quoteWord(word, forms)).join(blank)).join(and);
+          expect(readCommandLine(line), line).toEqual({ read: true, commands: commands.map((words) => words.map(({ word }) => word)) });
+        },
+      ),
+      { numRuns: 1000 },
+    );
+  });
+});
+
 /** The parts of a generated line: each form that the reader knows, and each form that it must refuse. */
 const PART = fc.oneof(
   { weight: 6, arbitrary: fc.constantFrom("a", "b", "tmp", "é", "😀", "-x", "--k=v", "a:b", "%", "]", "^", "!", "@", "+", ",", ".", "/") },

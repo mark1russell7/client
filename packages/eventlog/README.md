@@ -218,6 +218,7 @@ if (step.kind === "reset") {
 - **Caught up.** When `caughtUp` is false, read the next step at once. When it is true, wait for the doorbell of the host or for a timer.
 - **Reset.** A cursor of another log, a cursor after the head and a bad text give a reset with the head. The reader then takes a new snapshot.
 - **Scope.** Each step applies the access rule of the reader (`readable`). A reader gets no event of a workspace that it cannot read, also when its topic names that workspace.
+- **Each backend.** `followBackendStep` gives the same step over the log of `openEventBackend`. It is a promise, because a broker answers over the network.
 - **Telemetry.** Each step is a span `eventlog.follow` and a point of the histogram `procedures.eventlog.follow.duration`, with the outcome `events`, `reset` or `error`. A failed step also gives a log record of severity ERROR. No signal holds a workspace, a cursor, a subject or data.
 
 ## The event type `db.document.changed`
@@ -507,7 +508,8 @@ CI starts the fault suite with the tests (`src/faults.test.ts`). It uses the pla
 - `src/matrix.test.ts` has each pair of values that the rules permit, with the fault plans of rigor-chaos, on each backend.
 - `bench/gates.ts` holds each block of the event loop to 250 ms of wall-clock time while the log in a thread appends, in nine reads. The first read of `openLog` has the same rule. No block of `openLog` can have more than 250 ms of CPU time in a read. The output also has each other read of `openLog` and of bare SQLite as evidence.
 - `bench/matrix.ts` is the speed gate of each cell: the cost of an event does not grow with the count of events that wait.
-- `src/broker-log.test.ts` compares each broker with the log on SQLite for random lists of calls. It also cuts the connections of a producer and a consumer.
+- `src/broker-log.test.ts` compares each broker with the log on SQLite for random lists of calls. It also cuts the connections of a producer.
+- `test/delivery-contract.ts` is the one contract of a delivery for each backend: no loss, the order of the log, and a position at the head. Seeded fault plans cut, delay and split the connection of each broker. A second test does the ack before the work, and each backend must then lose an event. `src/broker-log.test.ts` starts these tests.
 - `bench/backends.ts` measures the rate of appends, the CPU time of an event, and the delay from an append to a live follow, for each backend.
 - The workflow `event-brokers.yml` starts these tests and this bench on real servers of NATS and Redis. The tests and the bench also use a Kafka server when `EVENTLOG_KAFKA_PORT` has its port. The workflow does not start one yet.
 

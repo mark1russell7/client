@@ -41,7 +41,7 @@ describe("the procedures of the entries", () => {
 
   it("cover each entry of the home, with a manifest or a decision", () => {
     const decided = Object.entries(decisions.homes[HOME]);
-    expect(decided.length + Object.keys(serviceEntryManifests).length).toBe(39);
+    expect(decided.length + Object.keys(serviceEntryManifests).length).toBe(44);
     for (const [entry, { kind }] of decided) expect(["callback", "object-input", "object-output", "root-entry"], entry).toContain(kind);
   });
 

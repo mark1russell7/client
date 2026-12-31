@@ -6,145 +6,151 @@
 
 ## . (dist/index.d.ts): names
 
-DEFAULT_DPI: dist/procedures/ocr/page.d.ts#DEFAULT_DPI
-DEFAULT_LANGUAGE: dist/engine.d.ts#DEFAULT_LANGUAGE
-DEFAULT_TIMEOUT_MS: dist/run.d.ts#DEFAULT_TIMEOUT_MS
+DEFAULT_DPI: .#DEFAULT_DPI
+DEFAULT_LANGUAGE: .#DEFAULT_LANGUAGE
+DEFAULT_TIMEOUT_MS: .#DEFAULT_TIMEOUT_MS
 type FindProgramOptions: @procedures/shell/cli#FindProgramOptions (external)
-LANGUAGE_PATTERN: dist/engine.d.ts#LANGUAGE_PATTERN
-OCR_PROGRAMS: dist/programs.d.ts#OCR_PROGRAMS
-OCR_TURNS: dist/text.d.ts#OCR_TURNS
-OcrEngine: dist/engine.d.ts#OcrEngine
-OcrEngineOptions: dist/engine.d.ts#OcrEngineOptions
-type OcrHostOptions: dist/run.d.ts#OcrHostOptions
-OcrImageInput: dist/types.d.ts#OcrImageInput
-OcrImageInputSchema: dist/types.d.ts#OcrImageInputSchema
-OcrImageOutput: dist/types.d.ts#OcrImageOutput
-OcrImageOutputSchema: dist/types.d.ts#OcrImageOutputSchema
-OcrLine: dist/text.d.ts#OcrLine
-OcrOrientation: dist/osd.d.ts#OcrOrientation
-OcrOrientationStep: dist/engine.d.ts#OcrOrientationStep
-OcrPageCountInput: dist/types.d.ts#OcrPageCountInput
-OcrPageCountInputSchema: dist/types.d.ts#OcrPageCountInputSchema
-OcrPageCountOutput: dist/types.d.ts#OcrPageCountOutput
-OcrPageCountOutputSchema: dist/types.d.ts#OcrPageCountOutputSchema
-OcrPageInput: dist/types.d.ts#OcrPageInput
-OcrPageInputSchema: dist/types.d.ts#OcrPageInputSchema
-OcrPageMode: dist/types.d.ts#OcrPageMode
-OcrPageOutput: dist/types.d.ts#OcrPageOutput
-OcrPageOutputSchema: dist/types.d.ts#OcrPageOutputSchema
-type OcrRunner: dist/run.d.ts#OcrRunner
-OcrTable: dist/table.d.ts#OcrTable
-OcrTableCell: dist/table.d.ts#OcrTableCell
-OcrTableOptions: dist/table.d.ts#OcrTableOptions
-OcrTableRow: dist/table.d.ts#OcrTableRow
-OcrText: dist/text.d.ts#OcrText
-OcrToolMissingError: dist/programs.d.ts#OcrToolMissingError
-OcrTurn: dist/text.d.ts#OcrTurn
-OcrUnit: dist/text.d.ts#OcrUnit
-OcrWord: dist/text.d.ts#OcrWord
+LANGUAGE_PATTERN: .#LANGUAGE_PATTERN
+OCR_PROGRAMS: .#OCR_PROGRAMS
+OCR_TURNS: .#OCR_TURNS
+OcrEngine: .#OcrEngine
+OcrEngineOptions: .#OcrEngineOptions
+type OcrHostOptions: .#OcrHostOptions
+OcrImageInput: .#OcrImageInput
+OcrImageInputSchema: .#OcrImageInputSchema
+OcrImageOutput: .#OcrImageOutput
+OcrImageOutputSchema: .#OcrImageOutputSchema
+OcrLine: .#OcrLine
+OcrOrientation: .#OcrOrientation
+OcrOrientationStep: .#OcrOrientationStep
+OcrPageCountInput: .#OcrPageCountInput
+OcrPageCountInputSchema: .#OcrPageCountInputSchema
+OcrPageCountOutput: .#OcrPageCountOutput
+OcrPageCountOutputSchema: .#OcrPageCountOutputSchema
+OcrPageInput: .#OcrPageInput
+OcrPageInputSchema: .#OcrPageInputSchema
+OcrPageMode: .#OcrPageMode
+OcrPageOutput: .#OcrPageOutput
+OcrPageOutputSchema: .#OcrPageOutputSchema
+type OcrRunner: .#OcrRunner
+OcrTable: .#OcrTable
+OcrTableCell: .#OcrTableCell
+OcrTableOptions: .#OcrTableOptions
+OcrTableRow: .#OcrTableRow
+OcrText: .#OcrText
+OcrToolMissingError: .#OcrToolMissingError
+OcrTurn: .#OcrTurn
+OcrUnit: .#OcrUnit
+OcrWord: .#OcrWord
 type OtherProgram: @procedures/shell/cli#OtherProgram (external)
-PDFINFO: dist/programs.d.ts#PDFINFO
-PDFTOPPM: dist/programs.d.ts#PDFTOPPM
-PDFTOTEXT: dist/programs.d.ts#PDFTOTEXT
+PDFINFO: .#PDFINFO
+PDFTOPPM: .#PDFTOPPM
+PDFTOTEXT: .#PDFTOTEXT
 type ProgramEnv: @procedures/shell/cli#ProgramEnv (external)
 type ProgramSpec: @procedures/shell/cli#ProgramSpec (external)
 type Rect: @mark1russell7/layout-contract#Rect (external)
-TESSERACT: dist/programs.d.ts#TESSERACT
-TESSERACT_TSV_COLUMNS: dist/tsv.d.ts#TESSERACT_TSV_COLUMNS
-XPDF: dist/programs.d.ts#XPDF
-createOcrModule: dist/module.d.ts#createOcrModule
-createOcrProcedures: dist/module.d.ts#createOcrProcedures
-createOcrRunner: dist/run.d.ts#createOcrRunner
-decodeXmlText: dist/bbox.d.ts#decodeXmlText
+TESSERACT: .#TESSERACT
+TESSERACT_TSV_COLUMNS: .#TESSERACT_TSV_COLUMNS
+XPDF: .#XPDF
+createOcrModule: .#createOcrModule
+createOcrProcedures: .#createOcrProcedures
+createOcrRunner: .#createOcrRunner
+decodeXmlText: .#decodeXmlText
 findProgram: @procedures/shell/cli#findProgram (external)
-makeLine: dist/text.d.ts#makeLine
-makeText: dist/text.d.ts#makeText
-meanConfidence: dist/text.d.ts#meanConfidence
-ocrImage: dist/procedures/ocr/image.d.ts#ocrImage
-ocrModule: dist/module.d.ts#ocrModule
-ocrPage: dist/procedures/ocr/page.d.ts#ocrPage
-ocrPageCount: dist/procedures/ocr/pageCount.d.ts#ocrPageCount
-ocrProcedures: dist/module.d.ts#ocrProcedures
-parsePdfinfoPages: dist/pdfinfo.d.ts#parsePdfinfoPages
-parsePdftotextBbox: dist/bbox.d.ts#parsePdftotextBbox
-parseTesseractOsd: dist/osd.d.ts#parseTesseractOsd
-parseTesseractTsv: dist/tsv.d.ts#parseTesseractTsv
-pdfinfoArgs: dist/procedures/ocr/pageCount.d.ts#pdfinfoArgs
-pdftoppmArgs: dist/procedures/ocr/page.d.ts#pdftoppmArgs
-pdftotextArgs: dist/procedures/ocr/page.d.ts#pdftotextArgs
+makeLine: .#makeLine
+makeText: .#makeText
+meanConfidence: .#meanConfidence
+ocrImage: .#ocrImage
+ocrModule: .#ocrModule
+ocrPage: .#ocrPage
+ocrPageCount: .#ocrPageCount
+ocrProcedures: .#ocrProcedures
+parsePdfinfoPages: .#parsePdfinfoPages
+parsePdftotextBbox: .#parsePdftotextBbox
+parseTesseractOsd: .#parseTesseractOsd
+parseTesseractTsv: .#parseTesseractTsv
+pdfinfoArgs: .#pdfinfoArgs
+pdftoppmArgs: .#pdftoppmArgs
+pdftotextArgs: .#pdftotextArgs
 programCandidates: @procedures/shell/cli#programCandidates (external)
-registerOcrProcedures: dist/module.d.ts#registerOcrProcedures
-requireProgram: dist/programs.d.ts#requireProgram
-scaleText: dist/text.d.ts#scaleText
-tableOfText: dist/table.d.ts#tableOfText
-tesseractConfidence: dist/tsv.d.ts#tesseractConfidence
-tesseractEngine: dist/engine.d.ts#tesseractEngine
-turnBox: dist/text.d.ts#turnBox
-turnText: dist/text.d.ts#turnText
-unionBox: dist/text.d.ts#unionBox
+registerOcrProcedures: .#registerOcrProcedures
+requireProgram: .#requireProgram
+scaleText: .#scaleText
+tableOfText: .#tableOfText
+tesseractConfidence: .#tesseractConfidence
+tesseractEngine: .#tesseractEngine
+turnBox: .#turnBox
+turnText: .#turnText
+unionBox: .#unionBox
 
 ## ./module (dist/module.d.ts): names
 
-createOcrModule: dist/module.d.ts#createOcrModule
-createOcrProcedures: dist/module.d.ts#createOcrProcedures
-default: dist/module.d.ts#ocrModule
-ocrModule: dist/module.d.ts#ocrModule
-ocrProcedures: dist/module.d.ts#ocrProcedures
-registerOcrProcedures: dist/module.d.ts#registerOcrProcedures
+createOcrModule: .#createOcrModule
+createOcrProcedures: .#createOcrProcedures
+default: .#ocrModule
+ocrModule: .#ocrModule
+ocrProcedures: .#ocrProcedures
+registerOcrProcedures: .#registerOcrProcedures
 
 ## ./register (dist/register.d.ts): names
 
-createOcrModule: dist/module.d.ts#createOcrModule
-createOcrProcedures: dist/module.d.ts#createOcrProcedures
-ocrModule: dist/module.d.ts#ocrModule
-ocrProcedures: dist/module.d.ts#ocrProcedures
-registerOcrProcedures: dist/module.d.ts#registerOcrProcedures
+createOcrModule: .#createOcrModule
+createOcrProcedures: .#createOcrProcedures
+ocrModule: .#ocrModule
+ocrProcedures: .#ocrProcedures
+registerOcrProcedures: .#registerOcrProcedures
 
 ## ./parse (dist/parse.d.ts): names
 
-OCR_TURNS: dist/text.d.ts#OCR_TURNS
-OcrLine: dist/text.d.ts#OcrLine
-OcrOrientation: dist/osd.d.ts#OcrOrientation
-OcrTable: dist/table.d.ts#OcrTable
-OcrTableCell: dist/table.d.ts#OcrTableCell
-OcrTableOptions: dist/table.d.ts#OcrTableOptions
-OcrTableRow: dist/table.d.ts#OcrTableRow
-OcrText: dist/text.d.ts#OcrText
-OcrTurn: dist/text.d.ts#OcrTurn
-OcrUnit: dist/text.d.ts#OcrUnit
-OcrWord: dist/text.d.ts#OcrWord
+OCR_TURNS: .#OCR_TURNS
+OcrLine: .#OcrLine
+OcrOrientation: .#OcrOrientation
+OcrTable: .#OcrTable
+OcrTableCell: .#OcrTableCell
+OcrTableOptions: .#OcrTableOptions
+OcrTableRow: .#OcrTableRow
+OcrText: .#OcrText
+OcrTurn: .#OcrTurn
+OcrUnit: .#OcrUnit
+OcrWord: .#OcrWord
 type Rect: @mark1russell7/layout-contract#Rect (external)
-TESSERACT_TSV_COLUMNS: dist/tsv.d.ts#TESSERACT_TSV_COLUMNS
-decodeXmlText: dist/bbox.d.ts#decodeXmlText
-makeLine: dist/text.d.ts#makeLine
-makeText: dist/text.d.ts#makeText
-meanConfidence: dist/text.d.ts#meanConfidence
-parsePdfinfoPages: dist/pdfinfo.d.ts#parsePdfinfoPages
-parsePdftotextBbox: dist/bbox.d.ts#parsePdftotextBbox
-parseTesseractOsd: dist/osd.d.ts#parseTesseractOsd
-parseTesseractTsv: dist/tsv.d.ts#parseTesseractTsv
-scaleText: dist/text.d.ts#scaleText
-tableOfText: dist/table.d.ts#tableOfText
-tesseractConfidence: dist/tsv.d.ts#tesseractConfidence
-turnBox: dist/text.d.ts#turnBox
-turnText: dist/text.d.ts#turnText
-unionBox: dist/text.d.ts#unionBox
+TESSERACT_TSV_COLUMNS: .#TESSERACT_TSV_COLUMNS
+decodeXmlText: .#decodeXmlText
+makeLine: .#makeLine
+makeText: .#makeText
+meanConfidence: .#meanConfidence
+parsePdfinfoPages: .#parsePdfinfoPages
+parsePdftotextBbox: .#parsePdftotextBbox
+parseTesseractOsd: .#parseTesseractOsd
+parseTesseractTsv: .#parseTesseractTsv
+scaleText: .#scaleText
+tableOfText: .#tableOfText
+tesseractConfidence: .#tesseractConfidence
+turnBox: .#turnBox
+turnText: .#turnText
+unionBox: .#unionBox
 
 ## Declarations
 
-### dist/bbox.d.ts#decodeXmlText
-export declare function decodeXmlText(text: string): string;
+### .#DEFAULT_DPI
+export declare const DEFAULT_DPI = 300;
 
-### dist/bbox.d.ts#parsePdftotextBbox
-export declare function parsePdftotextBbox(xhtml: string): OcrText;
-
-### dist/engine.d.ts#DEFAULT_LANGUAGE
+### .#DEFAULT_LANGUAGE
 export declare const DEFAULT_LANGUAGE = "eng";
 
-### dist/engine.d.ts#LANGUAGE_PATTERN
+### .#DEFAULT_TIMEOUT_MS
+export declare const DEFAULT_TIMEOUT_MS = 120000;
+
+### .#LANGUAGE_PATTERN
 export declare const LANGUAGE_PATTERN: RegExp;
 
-### dist/engine.d.ts#OcrEngine
+### .#OCR_PROGRAMS
+export declare const OCR_PROGRAMS: readonly ProgramSpec[];
+
+### .#OCR_TURNS
+export declare const OCR_TURNS: readonly OcrTurn[];
+
+### .#OcrEngine
 export interface OcrEngine {
     readonly name: string;
     readonly program: ProgramSpec;
@@ -153,216 +159,21 @@ export interface OcrEngine {
     readonly orientation?: OcrOrientationStep | undefined;
 }
 
-### dist/engine.d.ts#OcrEngineOptions
+### .#OcrEngineOptions
 export interface OcrEngineOptions {
     readonly language?: string | undefined;
     readonly psm?: number | undefined;
     readonly dpi?: number | undefined;
 }
 
-### dist/engine.d.ts#OcrOrientationStep
-export interface OcrOrientationStep {
-    argv(image: string, options: Pick<OcrEngineOptions, "dpi">): string[];
-    parse(stdout: string): OcrOrientation;
-    readonly psm: number;
-}
-
-### dist/engine.d.ts#tesseractEngine
-export declare const tesseractEngine: OcrEngine;
-
-### dist/module.d.ts#createOcrModule
-export declare function createOcrModule(options?: OcrHostOptions): ProcedureModule;
-
-### dist/module.d.ts#createOcrProcedures
-export declare function createOcrProcedures(options?: OcrHostOptions): AnyProcedure[];
-
-### dist/module.d.ts#ocrModule
-export declare const ocrModule: ProcedureModule;
-
-### dist/module.d.ts#ocrProcedures
-export declare const ocrProcedures: AnyProcedure[];
-
-### dist/module.d.ts#registerOcrProcedures
-export declare const registerOcrProcedures: PackageDefinition["register"];
-
-### dist/osd.d.ts#OcrOrientation
-export interface OcrOrientation {
-    readonly turn: OcrTurn;
-    readonly confidence: number;
-}
-
-### dist/osd.d.ts#parseTesseractOsd
-export declare function parseTesseractOsd(output: string): OcrOrientation;
-
-### dist/pdfinfo.d.ts#parsePdfinfoPages
-export declare function parsePdfinfoPages(output: string): number;
-
-### dist/procedures/ocr/image.d.ts#ocrImage
-export declare function ocrImage(input: OcrImageInput, ctx: Pick<ProcedureContext, "client">, runner?: OcrRunner): Promise<OcrImageOutput>;
-
-### dist/procedures/ocr/page.d.ts#DEFAULT_DPI
-export declare const DEFAULT_DPI = 300;
-
-### dist/procedures/ocr/page.d.ts#ocrPage
-export declare function ocrPage(input: OcrPageInput, ctx: Pick<ProcedureContext, "client">, runner?: OcrRunner): Promise<OcrPageOutput>;
-
-### dist/procedures/ocr/page.d.ts#pdftoppmArgs
-export declare function pdftoppmArgs(file: string, page: number, dpi: number, prefix: string): string[];
-
-### dist/procedures/ocr/page.d.ts#pdftotextArgs
-export declare function pdftotextArgs(file: string, page: number): string[];
-
-### dist/procedures/ocr/pageCount.d.ts#ocrPageCount
-export declare function ocrPageCount(input: OcrPageCountInput, ctx: Pick<ProcedureContext, "client">, runner?: OcrRunner): Promise<OcrPageCountOutput>;
-
-### dist/procedures/ocr/pageCount.d.ts#pdfinfoArgs
-export declare function pdfinfoArgs(file: string): string[];
-
-### dist/programs.d.ts#OCR_PROGRAMS
-export declare const OCR_PROGRAMS: readonly ProgramSpec[];
-
-### dist/programs.d.ts#OcrToolMissingError
-export declare class OcrToolMissingError extends ProgramMissingError {
-    readonly code: "OCR_TOOL_MISSING";
-    readonly name: string;
-}
-
-### dist/programs.d.ts#PDFINFO
-export declare const PDFINFO: ProgramSpec;
-
-### dist/programs.d.ts#PDFTOPPM
-export declare const PDFTOPPM: ProgramSpec;
-
-### dist/programs.d.ts#PDFTOTEXT
-export declare const PDFTOTEXT: ProgramSpec;
-
-### dist/programs.d.ts#TESSERACT
-export declare const TESSERACT: ProgramSpec;
-
-### dist/programs.d.ts#XPDF
-export declare const XPDF: OtherProgram;
-
-### dist/programs.d.ts#requireProgram
-export declare function requireProgram(spec: ProgramSpec, options?: FindProgramOptions & {
-    readonly executable?: string | undefined;
-}): string;
-
-### dist/run.d.ts#DEFAULT_TIMEOUT_MS
-export declare const DEFAULT_TIMEOUT_MS = 120000;
-
-### dist/run.d.ts#OcrHostOptions
+### .#OcrHostOptions
 export interface OcrHostOptions extends FindProgramOptions {
     readonly executables?: Readonly<Record<string, string | undefined>> | undefined;
     readonly engine?: OcrEngine | undefined;
     readonly tempFolder?: string | undefined;
 }
 
-### dist/run.d.ts#OcrRunner
-export interface OcrRunner {
-    readonly engine: OcrEngine;
-    readonly tempFolder: string | undefined;
-    run(spec: ProgramSpec, args: readonly string[], timeout: number, ctx: Pick<ProcedureContext, "client">): Promise<string>;
-}
-
-### dist/run.d.ts#createOcrRunner
-export declare function createOcrRunner(options?: OcrHostOptions): OcrRunner;
-
-### dist/table.d.ts#OcrTable
-export interface OcrTable {
-    readonly columns: readonly number[];
-    readonly rows: readonly OcrTableRow[];
-}
-
-### dist/table.d.ts#OcrTableCell
-export interface OcrTableCell {
-    readonly text: string;
-    readonly confidence: number;
-    readonly box: Rect;
-    readonly words: readonly OcrWord[];
-}
-
-### dist/table.d.ts#OcrTableOptions
-export interface OcrTableOptions {
-    readonly rowTolerance?: number | undefined;
-    readonly cellGap?: number | undefined;
-    readonly columnTolerance?: number | undefined;
-    readonly minShare?: number | undefined;
-}
-
-### dist/table.d.ts#OcrTableRow
-export interface OcrTableRow {
-    readonly box: Rect;
-    readonly cells: readonly (OcrTableCell | null)[];
-}
-
-### dist/table.d.ts#tableOfText
-export declare function tableOfText(source: OcrText | readonly OcrWord[], options?: OcrTableOptions): OcrTable;
-
-### dist/text.d.ts#OCR_TURNS
-export declare const OCR_TURNS: readonly OcrTurn[];
-
-### dist/text.d.ts#OcrLine
-export interface OcrLine {
-    readonly text: string;
-    readonly confidence: number;
-    readonly box: Rect;
-    readonly words: readonly OcrWord[];
-}
-
-### dist/text.d.ts#OcrText
-export interface OcrText {
-    readonly unit: OcrUnit;
-    readonly width: number;
-    readonly height: number;
-    readonly text: string;
-    readonly confidence: number;
-    readonly lines: readonly OcrLine[];
-}
-
-### dist/text.d.ts#OcrTurn
-export type OcrTurn = 0 | 90 | 180 | 270;
-
-### dist/text.d.ts#OcrUnit
-export type OcrUnit = "px" | "pt";
-
-### dist/text.d.ts#OcrWord
-export interface OcrWord {
-    readonly text: string;
-    readonly confidence: number;
-    readonly box: Rect;
-}
-
-### dist/text.d.ts#makeLine
-export declare function makeLine(words: readonly OcrWord[], box?: Rect): OcrLine;
-
-### dist/text.d.ts#makeText
-export declare function makeText(lines: readonly OcrLine[], unit: OcrUnit, width: number, height: number): OcrText;
-
-### dist/text.d.ts#meanConfidence
-export declare function meanConfidence(words: readonly OcrWord[]): number;
-
-### dist/text.d.ts#scaleText
-export declare function scaleText(text: OcrText, factor: number, unit: OcrUnit): OcrText;
-
-### dist/text.d.ts#turnBox
-export declare function turnBox(box: Rect, turn: OcrTurn, width: number, height: number): Rect;
-
-### dist/text.d.ts#turnText
-export declare function turnText(text: OcrText, turn: OcrTurn): OcrText;
-
-### dist/text.d.ts#unionBox
-export declare function unionBox(boxes: readonly Rect[]): Rect;
-
-### dist/tsv.d.ts#TESSERACT_TSV_COLUMNS
-export declare const TESSERACT_TSV_COLUMNS: readonly string[];
-
-### dist/tsv.d.ts#parseTesseractTsv
-export declare function parseTesseractTsv(tsv: string): OcrText;
-
-### dist/tsv.d.ts#tesseractConfidence
-export declare function tesseractConfidence(conf: number): number;
-
-### dist/types.d.ts#OcrImageInput
+### .#OcrImageInput
 export interface OcrImageInput {
     file: string;
     language?: string | undefined;
@@ -372,36 +183,57 @@ export interface OcrImageInput {
     upright?: boolean | undefined;
 }
 
-### dist/types.d.ts#OcrImageInputSchema
+### .#OcrImageInputSchema
 export declare const OcrImageInputSchema: z.ZodType<OcrImageInput>;
 
-### dist/types.d.ts#OcrImageOutput
+### .#OcrImageOutput
 export interface OcrImageOutput extends OcrText {
     readonly engine: string;
     readonly orientation?: OcrOrientation | undefined;
 }
 
-### dist/types.d.ts#OcrImageOutputSchema
+### .#OcrImageOutputSchema
 export declare const OcrImageOutputSchema: z.ZodType<OcrImageOutput>;
 
-### dist/types.d.ts#OcrPageCountInput
+### .#OcrLine
+export interface OcrLine {
+    readonly text: string;
+    readonly confidence: number;
+    readonly box: Rect;
+    readonly words: readonly OcrWord[];
+}
+
+### .#OcrOrientation
+export interface OcrOrientation {
+    readonly turn: OcrTurn;
+    readonly confidence: number;
+}
+
+### .#OcrOrientationStep
+export interface OcrOrientationStep {
+    argv(image: string, options: Pick<OcrEngineOptions, "dpi">): string[];
+    parse(stdout: string): OcrOrientation;
+    readonly psm: number;
+}
+
+### .#OcrPageCountInput
 export interface OcrPageCountInput {
     file: string;
     timeout?: number | undefined;
 }
 
-### dist/types.d.ts#OcrPageCountInputSchema
+### .#OcrPageCountInputSchema
 export declare const OcrPageCountInputSchema: z.ZodType<OcrPageCountInput>;
 
-### dist/types.d.ts#OcrPageCountOutput
+### .#OcrPageCountOutput
 export interface OcrPageCountOutput {
     readonly pages: number;
 }
 
-### dist/types.d.ts#OcrPageCountOutputSchema
+### .#OcrPageCountOutputSchema
 export declare const OcrPageCountOutputSchema: z.ZodType<OcrPageCountOutput>;
 
-### dist/types.d.ts#OcrPageInput
+### .#OcrPageInput
 export interface OcrPageInput {
     file: string;
     page?: number | undefined;
@@ -413,13 +245,13 @@ export interface OcrPageInput {
     upright?: boolean | undefined;
 }
 
-### dist/types.d.ts#OcrPageInputSchema
+### .#OcrPageInputSchema
 export declare const OcrPageInputSchema: z.ZodType<OcrPageInput>;
 
-### dist/types.d.ts#OcrPageMode
+### .#OcrPageMode
 export type OcrPageMode = "auto" | "text" | "ocr";
 
-### dist/types.d.ts#OcrPageOutput
+### .#OcrPageOutput
 export interface OcrPageOutput extends OcrText {
     readonly page: number;
     readonly source: "text-layer" | "ocr";
@@ -427,5 +259,173 @@ export interface OcrPageOutput extends OcrText {
     readonly orientation?: OcrOrientation | undefined;
 }
 
-### dist/types.d.ts#OcrPageOutputSchema
+### .#OcrPageOutputSchema
 export declare const OcrPageOutputSchema: z.ZodType<OcrPageOutput>;
+
+### .#OcrRunner
+export interface OcrRunner {
+    readonly engine: OcrEngine;
+    readonly tempFolder: string | undefined;
+    run(spec: ProgramSpec, args: readonly string[], timeout: number, ctx: Pick<ProcedureContext, "client">): Promise<string>;
+}
+
+### .#OcrTable
+export interface OcrTable {
+    readonly columns: readonly number[];
+    readonly rows: readonly OcrTableRow[];
+}
+
+### .#OcrTableCell
+export interface OcrTableCell {
+    readonly text: string;
+    readonly confidence: number;
+    readonly box: Rect;
+    readonly words: readonly OcrWord[];
+}
+
+### .#OcrTableOptions
+export interface OcrTableOptions {
+    readonly rowTolerance?: number | undefined;
+    readonly cellGap?: number | undefined;
+    readonly columnTolerance?: number | undefined;
+    readonly minShare?: number | undefined;
+}
+
+### .#OcrTableRow
+export interface OcrTableRow {
+    readonly box: Rect;
+    readonly cells: readonly (OcrTableCell | null)[];
+}
+
+### .#OcrText
+export interface OcrText {
+    readonly unit: OcrUnit;
+    readonly width: number;
+    readonly height: number;
+    readonly text: string;
+    readonly confidence: number;
+    readonly lines: readonly OcrLine[];
+}
+
+### .#OcrToolMissingError
+export declare class OcrToolMissingError extends ProgramMissingError {
+    readonly code: "OCR_TOOL_MISSING";
+    readonly name: string;
+}
+
+### .#OcrTurn
+export type OcrTurn = 0 | 90 | 180 | 270;
+
+### .#OcrUnit
+export type OcrUnit = "px" | "pt";
+
+### .#OcrWord
+export interface OcrWord {
+    readonly text: string;
+    readonly confidence: number;
+    readonly box: Rect;
+}
+
+### .#PDFINFO
+export declare const PDFINFO: ProgramSpec;
+
+### .#PDFTOPPM
+export declare const PDFTOPPM: ProgramSpec;
+
+### .#PDFTOTEXT
+export declare const PDFTOTEXT: ProgramSpec;
+
+### .#TESSERACT
+export declare const TESSERACT: ProgramSpec;
+
+### .#TESSERACT_TSV_COLUMNS
+export declare const TESSERACT_TSV_COLUMNS: readonly string[];
+
+### .#XPDF
+export declare const XPDF: OtherProgram;
+
+### .#createOcrModule
+export declare function createOcrModule(options?: OcrHostOptions): ProcedureModule;
+
+### .#createOcrProcedures
+export declare function createOcrProcedures(options?: OcrHostOptions): AnyProcedure[];
+
+### .#createOcrRunner
+export declare function createOcrRunner(options?: OcrHostOptions): OcrRunner;
+
+### .#decodeXmlText
+export declare function decodeXmlText(text: string): string;
+
+### .#makeLine
+export declare function makeLine(words: readonly OcrWord[], box?: Rect): OcrLine;
+
+### .#makeText
+export declare function makeText(lines: readonly OcrLine[], unit: OcrUnit, width: number, height: number): OcrText;
+
+### .#meanConfidence
+export declare function meanConfidence(words: readonly OcrWord[]): number;
+
+### .#ocrImage
+export declare function ocrImage(input: OcrImageInput, ctx: Pick<ProcedureContext, "client">, runner?: OcrRunner): Promise<OcrImageOutput>;
+
+### .#ocrModule
+export declare const ocrModule: ProcedureModule;
+
+### .#ocrPage
+export declare function ocrPage(input: OcrPageInput, ctx: Pick<ProcedureContext, "client">, runner?: OcrRunner): Promise<OcrPageOutput>;
+
+### .#ocrPageCount
+export declare function ocrPageCount(input: OcrPageCountInput, ctx: Pick<ProcedureContext, "client">, runner?: OcrRunner): Promise<OcrPageCountOutput>;
+
+### .#ocrProcedures
+export declare const ocrProcedures: AnyProcedure[];
+
+### .#parsePdfinfoPages
+export declare function parsePdfinfoPages(output: string): number;
+
+### .#parsePdftotextBbox
+export declare function parsePdftotextBbox(xhtml: string): OcrText;
+
+### .#parseTesseractOsd
+export declare function parseTesseractOsd(output: string): OcrOrientation;
+
+### .#parseTesseractTsv
+export declare function parseTesseractTsv(tsv: string): OcrText;
+
+### .#pdfinfoArgs
+export declare function pdfinfoArgs(file: string): string[];
+
+### .#pdftoppmArgs
+export declare function pdftoppmArgs(file: string, page: number, dpi: number, prefix: string): string[];
+
+### .#pdftotextArgs
+export declare function pdftotextArgs(file: string, page: number): string[];
+
+### .#registerOcrProcedures
+export declare const registerOcrProcedures: PackageDefinition["register"];
+
+### .#requireProgram
+export declare function requireProgram(spec: ProgramSpec, options?: FindProgramOptions & {
+    readonly executable?: string | undefined;
+}): string;
+
+### .#scaleText
+export declare function scaleText(text: OcrText, factor: number, unit: OcrUnit): OcrText;
+
+### .#tableOfText
+export declare function tableOfText(source: OcrText | readonly OcrWord[], options?: OcrTableOptions): OcrTable;
+
+### .#tesseractConfidence
+export declare function tesseractConfidence(conf: number): number;
+
+### .#tesseractEngine
+export declare const tesseractEngine: OcrEngine;
+
+### .#turnBox
+export declare function turnBox(box: Rect, turn: OcrTurn, width: number, height: number): Rect;
+
+### .#turnText
+export declare function turnText(text: OcrText, turn: OcrTurn): OcrText;
+
+### .#unionBox
+export declare function unionBox(boxes: readonly Rect[]): Rect;

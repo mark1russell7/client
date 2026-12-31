@@ -2,22 +2,21 @@
  * The contract between the stored form of a query in coeval and the reader of saved queries of the datastore.
  *
  * - The procedures `datastore.query.bind`, `datastore.query.name` and `datastore.query.expand` wrap the functions of coeval.
- * - `queryReads` and the check C9 read the stored query of a view. They must find each id that coeval writes, and only ids.
+ * - `readsOfQuery` and the check C9 read the stored query of a view. They must find each id that coeval writes, and only ids.
  * - A saved query goes to ids and back with no change. After a rename of a table, a column and a link, it gives the same rows.
- * - `programReads` and the check C9 read the stored program of a formula. They must find exactly the places that coeval writes.
+ * - `readsOfProgram` and the check C9 read the stored program of a formula. They must find exactly the places that coeval writes.
  *
  * A change of the stored form in coeval, or of the reader here, makes one of these tests fail.
  */
 
-import { nameProgram } from "@mark1russell7/coeval/query";
+import { nameProgram, readsOfProgram, readsOfQuery, type QueryRead } from "@mark1russell7/coeval/query";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, describeRegistry, invokePath, outputValue } from "@procedures/client";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { schemaDocuments, WORKSPACE } from "../test/schema-documents.js";
 import { checkCatalog, readersOf, schemaAlgebra, type Catalog, type SchemaChange } from "./catalog/index.js";
-import { programReads, queryReads, type ReadKind } from "./catalog/reads.js";
-import { openDatastore, type Datastore, type DatastoreRow } from "./contract/index.js";
+import { openDatastore, type Datastore, type DatastoreRow, type StoreRead } from "./contract/index.js";
 import { memoryAdapter } from "./memory/index.js";
 import { createDatastoreModule, datastoreModule } from "./module.js";
 import { catalogOfSchemas } from "./move/index.js";
@@ -71,9 +70,25 @@ const SAVED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     joins: [{ table: "people", on: [{ left: "notes.person", right: "people._id" }] }],
     select: [{ column: "notes.text", as: "text" }, { column: "people.name", as: "who" }],
   },
+  "a union with a second query, which reads a different table": {
+    format: "query/1",
+    from: { table: "people" },
+    select: [{ column: "people.name", as: "text" }],
+    sets: [{ op: "union", query: { from: { table: "notes" }, where: { "notes.text": { $exists: true } }, select: [{ column: "notes.text", as: "text" }] } }],
+  },
 };
 
 const CASES = Object.entries(SAVED);
+
+const NAMES = { from: { table: "people" }, select: [{ column: "people.name", as: "name" }] };
+
+/** The parts of the language that the reader of the datastore does not read. The stored form holds ids in each one. */
+const UNREAD: Readonly<Record<string, readonly [parts: object, path: string]>> = {
+  "a window": [{ windows: [{ as: "n", fn: "rank", order: [{ column: "people.age" }] }] }, "/windows"],
+  "a named query": [{ with: [{ as: "all", query: NAMES }] }, "/with"],
+  "a query in the place of the first table": [{ from: { table: "all", query: NAMES }, select: [{ column: "all.name" }] }, "/from/query"],
+  "a query in a filter": [{ where: { "people.name": { $in: { query: NAMES } } } }, "/where/tbl-people0000.col-peopname00/$in/query"],
+};
 
 /** The three renames of the contract: a table, a column, and the end of a link. */
 const RENAMES: readonly SchemaChange[] = [
@@ -115,15 +130,15 @@ async function rowsOf(garden: Awaited<ReturnType<typeof openGarden>>, query: obj
 }
 
 /** The collection of each record of a catalog, by its id. */
-function kindsOf(catalog: Catalog): Map<string, ReadKind> {
-  return new Map((["tables", "columns", "links"] as const).flatMap((kind) => catalog[kind].map(({ id }): [string, ReadKind] => [id, kind])));
+function kindsOf(catalog: Catalog): Map<string, QueryRead["kind"]> {
+  return new Map((["tables", "columns", "links"] as const).flatMap((kind) => catalog[kind].map(({ id }): [string, QueryRead["kind"]] => [id, kind])));
 }
 
 /**
  * This function gives each id of a record that a document holds, with no knowledge of the form: a text that is an id, or that
  * ends with a dot and an id, as a value or as a key.
  */
-function idsIn(document: unknown, kinds: ReadonlyMap<string, ReadKind>): Set<string> {
+function idsIn(document: unknown, kinds: ReadonlyMap<string, QueryRead["kind"]>): Set<string> {
   const found = new Set<string>();
   const look = (text: string): void => {
     for (const id of kinds.keys()) if (text === id || text.endsWith(`.${id}`)) found.add(id);
@@ -190,7 +205,7 @@ describe("the contract of the stored form of coeval and the reader of the datast
     const garden = await openGarden();
     const stored = queryOf(await garden.call("bind", { store: "garden", query }));
     const kinds = kindsOf(CONTRACT_CATALOG);
-    const reads = [...queryReads(stored)];
+    const reads = [...readsOfQuery(stored)];
     for (const { kind, id } of reads) expect([id, kinds.get(id)]).toEqual([id, kind]);
     expect(new Set(reads.map(({ id }) => id))).toEqual(idsIn(stored, kinds));
     // The stored form holds no name of a table, a column or a link of the catalog where the reader looks for an id.
@@ -202,9 +217,34 @@ describe("the contract of the stored form of coeval and the reader of the datast
     const stored = queryOf(await garden.call("bind", { store: "garden", query }));
     expect(await garden.store.change([{ op: "add-view", id: "tbl-view000000", name: "saved", title: "Saved", query: stored }])).toMatchObject({ ok: true });
     expect(checkCatalog(garden.store.catalog).problems).toEqual([]);
-    const reads = new Set([...queryReads(stored)].map(({ id }) => id));
+    const reads = new Set([...readsOfQuery(stored)].map(({ id }) => id));
     expect(reads.size).toBeGreaterThan(0);
     for (const id of reads) expect(readersOf(garden.store.catalog, [id]).map(({ id: reader }) => reader)).toContain("tbl-view000000");
+  });
+
+  it.each(Object.entries(UNREAD))("a view with %s does not pass the check C9, because its reads are not complete", async (_case, [parts, path]) => {
+    const garden = await openGarden();
+    const stored = queryOf(await garden.call("bind", { store: "garden", query: { format: "query/1", ...NAMES, ...parts } }));
+    const answer = await garden.store.change([{ op: "add-view", id: "tbl-view000000", name: "saved", title: "Saved", query: stored }]);
+    expect(answer).toMatchObject({ ok: false });
+    expect(JSON.stringify(answer)).toContain(`the part \\"${path}\\"`);
+  });
+
+  it("gives an inner query all the rows of its table, also the rows that the filter of the outer query drops", async () => {
+    // This store gives only the rows that follow the conditions of a read.
+    const select = async ({ where }: StoreRead) => PEOPLE.filter(({ values }) => where.every(({ column, value }) => values[column] === value));
+    const store = openDatastore({ catalog: CONTRACT_CATALOG, adapter: { ...memoryAdapter(), select } });
+    // Three people are active. The filter of the outer query keeps only one of them.
+    const counts = { from: { table: "people" }, group: { by: ["people.active"], totals: [{ as: "n", fn: "count" }] }, select: [{ column: "people.active", as: "active" }, { column: "n" }] };
+    const query = {
+      format: "query/1",
+      from: { table: "people" },
+      joins: [{ table: "counts", query: counts, on: [{ left: "people.active", right: "counts.active" }] }],
+      where: { "people.age": 24 },
+      order: [{ column: "people.name" }],
+      select: [{ column: "people.name", as: "who" }, { column: "counts.n", as: "n" }],
+    };
+    expect(await store.query(query)).toMatchObject({ ok: true, rows: [{ who: "Ben", n: 1 }, { who: "Dan", n: 3 }] });
   });
 
   it.each(CASES)("%s: after a rename of a table, a column and a link, the stored query gives the same rows", async (_case, query) => {
@@ -255,7 +295,7 @@ describe("the contract of the stored program of a formula of coeval and the read
           if (program === undefined) continue;
           const named = nameProgram(program, table, catalog);
           expect(named).toMatchObject({ ok: true });
-          const own = Array.from(programReads(program), ({ path }) => path.join("/"));
+          const own = Array.from(readsOfProgram(program), ({ path }) => path.join("/"));
           reads += own.length;
           expect(changedPaths(program, (named as { program: unknown }).program).sort()).toEqual(own.sort());
         }

@@ -48,10 +48,12 @@ before(async () => {
     "packages/client/dist/server/index.js": "export const server = 1;\n",
     "packages/client/src/index.ts": `export { ProcedureServer } from "./server/procedure-server.js";\n`,
     "packages/client/src/server/procedure-server.ts": `import { methodName } from "./method.js";\nexport class ProcedureServer { name = methodName; }\n`,
+    "packages/client/src/server/server-engine.ts": `export class ServerEngine {}\n`,
     "packages/client/src/server/method.ts": `export const methodName = "m";\n`,
     "packages/client/src/server/stream-metadata.ts": `export const STREAM_METADATA_KEY = "stream";\n`,
     "packages/client/src/adapters/http/server/good.ts": `import { methodName } from "../../../server/method.js";\nimport { STREAM_METADATA_KEY } from "../../../server/stream-metadata.js";\nexport const both = [methodName, STREAM_METADATA_KEY];\n`,
     "packages/client/src/adapters/http/server/imports-server.ts": `import { ProcedureServer } from "../../../server/procedure-server.js";\nexport const server = ProcedureServer;\n`,
+    "packages/client/src/adapters/http/server/imports-engine.ts": `import { ServerEngine } from "../../../server/server-engine.js";\nexport const engine = ServerEngine;\n`,
     "packages/client/src/adapters/http/server/type-import.ts": `import type { ProcedureServer } from "../../../server/procedure-server.js";\nexport type Server = ProcedureServer;\n`,
     "packages/client/src/adapters/websocket/through-barrel.ts": `import { ProcedureServer } from "../../index.js";\nexport const server = ProcedureServer;\n`,
     "packages/client/src/adapters/websocket/server.test.ts": `import { ProcedureServer } from "../../server/procedure-server.js";\nexport const server = ProcedureServer;\n`,
@@ -141,6 +143,7 @@ describe("the import boundaries (I9, CLI-83)", () => {
       "transport-reaches-server: packages/client/src/adapters/http/server/imports-server.ts -> packages/client/src/server/procedure-server.ts",
     ]);
     assert.equal(of("packages/client/src/adapters/http/server/type-import.ts").length, 2);
+    assert.equal(of("packages/client/src/adapters/http/server/imports-engine.ts").length, 2);
   });
 
   it("a transport does not reach the server through a barrel", () => {

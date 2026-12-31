@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/rigor-testkit 0.3.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/rigor-testkit 0.3.10, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/rigor-testkit",
-  "version": "0.3.1",
+  "version": "0.3.10",
   "entry": "./http",
   "namespace": [
     "testkit",
@@ -337,7 +337,7 @@ export const manifest: ExportsManifest = {
         },
         "stopAfter": {
           "type": "number",
-          "description": "The server writes only this number of parts, and then it writes nothing more and keeps the connection open."
+          "description": "The server writes only this number of parts, and then it writes nothing more and keeps the connection open. It does not end the reply, also when the number is the count of the parts or more."
         }
       }
     },

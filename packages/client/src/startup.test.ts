@@ -8,6 +8,14 @@
  *
  * The same walk examines the server engine. The engine does not reach the texts of the error codes,
  * so a bundle of the engine does not get them (roadmap O95).
+ *
+ * The engine also does not reach the publisher of the remote events or the collection procedures
+ * (roadmap O121). Two checks keep it so: the walk of the imports, and a bundle of a small server
+ * from the browser entry after esbuild removes the unused code.
+ *
+ * Some modules load at their first use: the subscriber of the remote events, the routes, the rules
+ * of the narrowing, the search and the manifest. The engine reads the limits through an interface. The last group
+ * keeps them out of the static imports, because a browser worker pays for each static import.
  */
 
 import { readFileSync } from "node:fs";
@@ -73,9 +81,80 @@ describe("the start of @procedures/client (O50)", () => {
 });
 
 describe("the server engine (O95)", () => {
-  it.each(["src/server/procedure-server.ts", "src/procedures/interceptors.ts"])("%s does not reach the texts of the error codes", async (entry) => {
+  it.each(["src/server/server-engine.ts", "src/server/procedure-server.ts", "src/procedures/interceptors.ts"])("%s does not reach the texts of the error codes", async (entry) => {
     const { sources } = await staticImports(entry);
     expect([...sources], "the check follows the imports to the known codes").toContain("src/client/errors/known-codes.ts");
     expect([...sources].filter((file) => /client\/errors\/(http-errors|registry)\.ts$/.test(file))).toEqual([]);
+  });
+});
+
+/** This function gives the files with code in the bundle of a small server: the class comes from the browser entry. */
+async function serverBundle(server: "ServerEngine" | "ProcedureServer"): Promise<string[]> {
+  const contents = `import { ${server}, ProcedureRegistry } from "./src/browser.ts";
+export const server = new ${server}({ registry: new ProcedureRegistry(), autoRegister: true });`;
+  const { metafile } = await build({ absWorkingDir: PACKAGE, stdin: { contents, resolveDir: PACKAGE, loader: "ts" }, bundle: true, write: false, metafile: true, platform: "browser", format: "esm", packages: "external", logLevel: "silent" });
+  const [output] = Object.values(metafile.outputs);
+  return Object.entries(output!.inputs).filter(([, { bytesInOutput }]) => bytesInOutput > 0).map(([file]) => file);
+}
+
+/** The modules of the two folders that each call uses: the bus, its types, and the precondition of a call. */
+const EACH_SERVER = new Set(["src/events/bus.ts", "src/events/types.ts", "src/procedures/collection/precondition.ts"]);
+
+/** This function keeps the files of the remote events and of the collection procedures that only some servers use. */
+function optionalParts(files: Iterable<string>): string[] {
+  return [...files].filter((file) => /^src\/(events|procedures\/collection)\//.test(file) && !EACH_SERVER.has(file)).sort();
+}
+
+describe("a server with no remote events (O121)", () => {
+  it("the engine imports no module of the events other than the bus, and no collection procedure", async () => {
+    const { sources } = await staticImports("src/server/server-engine.ts");
+    expect([...sources], "the check follows the imports to the bus").toContain("src/events/bus.ts");
+    expect(optionalParts(sources)).toEqual([]);
+  });
+
+  it("the bundle of a small server from the browser entry has none of them", async () => {
+    const files = await serverBundle("ServerEngine");
+    expect(files, "the bundle has the engine").toContain("src/server/server-engine.ts");
+    expect(files, "the bundle has the bus").toContain("src/events/bus.ts");
+    expect(optionalParts(files)).toEqual([]);
+  });
+
+  it("the same checks find them in ProcedureServer, which takes the options of a publisher", async () => {
+    const expected = ["publisher", "live-state", "remote", "recheck", "rows"].map((name) => `src/events/${name}.ts`);
+    const { sources } = await staticImports("src/server/procedure-server.ts");
+    expect(optionalParts(sources)).toEqual(expect.arrayContaining(expected));
+    expect(optionalParts(await serverBundle("ProcedureServer"))).toEqual(expect.arrayContaining(expected));
+  });
+});
+
+/** The modules that load at their first use, and the module of the limits, which only a host with limits loads. */
+const ON_DEMAND = [
+  "src/client/batch-executor.ts",
+  "src/client/route-resolver.ts",
+  "src/client/routes.ts",
+  "src/events/remote.ts",
+  "src/procedures/manifest.ts",
+  "src/procedures/narrowing.ts",
+  "src/procedures/search.ts",
+  "src/server/limits.ts",
+];
+
+describe("the modules that load at their first use", () => {
+  it.each(["src/client/client.ts", "src/server/server-engine.ts", "src/procedures/define-procedure.ts"])("%s imports none of them", async (entry) => {
+    const { sources } = await staticImports(entry);
+    expect(sources.size, "the check follows the imports").toBeGreaterThan(5);
+    // The engine reaches the rules of the narrowing through one function of face-rules.ts. A bundler drops the rest of that module
+    const free = entry.endsWith("server-engine.ts") ? ON_DEMAND.filter((file) => file !== "src/procedures/narrowing.ts") : ON_DEMAND;
+    expect(free.filter((file) => sources.has(file))).toEqual([]);
+  });
+
+  it("the check finds the limits and the subscriber in ProcedureServer", async () => {
+    const { sources } = await staticImports("src/server/procedure-server.ts");
+    expect([...sources]).toEqual(expect.arrayContaining(["src/events/remote.ts", "src/server/limits.ts"]));
+  });
+
+  it("the bundle of a small server has no code of the limits", async () => {
+    expect(await serverBundle("ServerEngine")).not.toContain("src/server/limits.ts");
+    expect(await serverBundle("ProcedureServer")).toContain("src/server/limits.ts");
   });
 });

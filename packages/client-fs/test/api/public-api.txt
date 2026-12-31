@@ -6,130 +6,150 @@
 
 ## . (dist/index.d.ts): names
 
-ConfinedFs: dist/module.d.ts#ConfinedFs
-type ConfinedRegistry: dist/confine.d.ts#ConfinedRegistry
-type EditFileOptions: dist/files/edit.d.ts#EditFileOptions
-type EditFileResult: dist/files/edit.d.ts#EditFileResult
-type EditTransform: dist/files/edit.d.ts#EditTransform
-FsModuleOptions: dist/module.d.ts#FsModuleOptions
-type HealNdjsonTailOptions: dist/files/ndjson-tail.d.ts#HealNdjsonTailOptions
-KeyedLock: dist/files/lock.d.ts#KeyedLock
-type LockOutcome: dist/files/lock.d.ts#LockOutcome
-type LockRelease: dist/files/lock.d.ts#LockRelease
-type LockSkipOptions: dist/files/lock.d.ts#LockSkipOptions
-type LockWaitOptions: dist/files/lock.d.ts#LockWaitOptions
-NDJSON_LINE_TOO_LONG: dist/files/ndjson-tail.d.ts#NDJSON_LINE_TOO_LONG
-type NdjsonTailAction: dist/files/ndjson-tail.d.ts#NdjsonTailAction
-type NdjsonTailResult: dist/files/ndjson-tail.d.ts#NdjsonTailResult
-OUTSIDE_ROOT: dist/root.d.ts#OUTSIDE_ROOT
-type RootDecision: dist/confine.d.ts#RootDecision
-type RootKind: dist/confine.d.ts#RootKind
-type WriteFileAtomicOptions: dist/files/atomic.d.ts#WriteFileAtomicOptions
-confineFsProcedures: dist/module.d.ts#confineFsProcedures
-confineToRoot: dist/module.d.ts#confineToRoot
-copy: dist/procedures/fs/copy.d.ts#copy
-createFsModule: dist/module.d.ts#createFsModule
-editFile: dist/files/edit.d.ts#editFile
-exists: dist/procedures/fs/exists.d.ts#exists
-fsHash: dist/procedures/fs/hash.d.ts#fsHash
-fsModule: dist/module.d.ts#fsModule
-fsTemp: dist/procedures/fs/temp.d.ts#fsTemp
-fsWatch: dist/procedures/fs/watch.d.ts#fsWatch
-fsWriteJson: dist/procedures/fs/write-json.d.ts#fsWriteJson
-glob: dist/procedures/fs/glob.d.ts#glob
-healNdjsonTail: dist/files/ndjson-tail.d.ts#healNdjsonTail
-healNdjsonTailSync: dist/files/ndjson-tail.d.ts#healNdjsonTailSync
+ConfineOptions: .#ConfineOptions
+ConfinedFs: .#ConfinedFs
+type ConfinedRegistry: .#ConfinedRegistry
+type EditFileOptions: .#EditFileOptions
+type EditFileResult: .#EditFileResult
+type EditTransform: .#EditTransform
+FsModuleOptions: .#FsModuleOptions
+type HealNdjsonTailOptions: .#HealNdjsonTailOptions
+KeyedLock: .#KeyedLock
+type LockOutcome: .#LockOutcome
+type LockRelease: .#LockRelease
+type LockSkipOptions: .#LockSkipOptions
+type LockWaitOptions: .#LockWaitOptions
+NDJSON_LINE_TOO_LONG: .#NDJSON_LINE_TOO_LONG
+type NdjsonTailAction: .#NdjsonTailAction
+type NdjsonTailResult: .#NdjsonTailResult
+OUTSIDE_ROOT: .#OUTSIDE_ROOT
+type RootDecision: .#RootDecision
+type RootKind: .#RootKind
+type StopContext: .#StopContext
+type WriteFileAtomicOptions: @mark1russell7/files/atomic#WriteFileAtomicOptions (external)
+confineFsProcedures: .#confineFsProcedures
+confineToRoot: .#confineToRoot
+copy: .#copy
+createFsModule: .#createFsModule
+editFile: .#editFile
+exists: .#exists
+fsHash: .#fsHash
+fsModule: .#fsModule
+fsTemp: .#fsTemp
+fsWatch: .#fsWatch
+fsWriteJson: .#fsWriteJson
+glob: .#glob
+healNdjsonTail: .#healNdjsonTail
+healNdjsonTailSync: .#healNdjsonTailSync
 isInside: @mark1russell7/files#isInside (external)
-isOutsideRoot: dist/root.d.ts#isOutsideRoot
-mkdir: dist/procedures/fs/mkdir.d.ts#mkdir
-move: dist/procedures/fs/move.d.ts#move
-read: dist/procedures/fs/read.d.ts#read
-readJson: dist/procedures/fs/json.d.ts#readJson
-readdir: dist/procedures/fs/readdir.d.ts#readdir
-registerFsProcedures: dist/module.d.ts#registerFsProcedures
-rm: dist/procedures/fs/rm.d.ts#rm
-rootDecisionOf: dist/confine.d.ts#rootDecisionOf
-rootHoldOf: dist/confine.d.ts#rootHoldOf
-rootRulesOf: dist/confine.d.ts#rootRulesOf
-stat: dist/procedures/fs/stat.d.ts#stat
-withLock: dist/files/lock.d.ts#withLock
-write: dist/procedures/fs/write.d.ts#write
-writeFileAtomic: dist/files/atomic.d.ts#writeFileAtomic
-writeFileAtomicSync: dist/files/atomic.d.ts#writeFileAtomicSync
+isOutsideRoot: .#isOutsideRoot
+mkdir: .#mkdir
+move: .#move
+read: .#read
+readJson: .#readJson
+readdir: .#readdir
+registerFsProcedures: .#registerFsProcedures
+rm: .#rm
+rootDecisionOf: .#rootDecisionOf
+rootHoldOf: .#rootHoldOf
+rootRulesOf: .#rootRulesOf
+stat: .#stat
+withLock: .#withLock
+write: .#write
+writeFileAtomic: @mark1russell7/files/atomic#writeFileAtomic (external)
+writeFileAtomicSync: @mark1russell7/files/atomic#writeFileAtomicSync (external)
 
 ## ./module (dist/module.d.ts): names
 
-ConfinedFs: dist/module.d.ts#ConfinedFs
-type ConfinedRegistry: dist/confine.d.ts#ConfinedRegistry
-FsModuleOptions: dist/module.d.ts#FsModuleOptions
-type RootDecision: dist/confine.d.ts#RootDecision
-type RootKind: dist/confine.d.ts#RootKind
-confineFsProcedures: dist/module.d.ts#confineFsProcedures
-confineToRoot: dist/module.d.ts#confineToRoot
-createFsModule: dist/module.d.ts#createFsModule
-default: dist/module.d.ts#fsModule
-fsModule: dist/module.d.ts#fsModule
-registerFsProcedures: dist/module.d.ts#registerFsProcedures
-rootDecisionOf: dist/confine.d.ts#rootDecisionOf
-rootHoldOf: dist/confine.d.ts#rootHoldOf
-rootRulesOf: dist/confine.d.ts#rootRulesOf
+ConfineOptions: .#ConfineOptions
+ConfinedFs: .#ConfinedFs
+type ConfinedRegistry: .#ConfinedRegistry
+FsModuleOptions: .#FsModuleOptions
+type RootDecision: .#RootDecision
+type RootKind: .#RootKind
+confineFsProcedures: .#confineFsProcedures
+confineToRoot: .#confineToRoot
+createFsModule: .#createFsModule
+default: .#fsModule
+fsModule: .#fsModule
+registerFsProcedures: .#registerFsProcedures
+rootDecisionOf: .#rootDecisionOf
+rootHoldOf: .#rootHoldOf
+rootRulesOf: .#rootRulesOf
 
 ## ./register (dist/register.d.ts): names
 
-ConfinedFs: dist/module.d.ts#ConfinedFs
-type ConfinedRegistry: dist/confine.d.ts#ConfinedRegistry
-FsModuleOptions: dist/module.d.ts#FsModuleOptions
-type RootDecision: dist/confine.d.ts#RootDecision
-type RootKind: dist/confine.d.ts#RootKind
-confineFsProcedures: dist/module.d.ts#confineFsProcedures
-confineToRoot: dist/module.d.ts#confineToRoot
-createFsModule: dist/module.d.ts#createFsModule
-fsModule: dist/module.d.ts#fsModule
-registerFsProcedures: dist/module.d.ts#registerFsProcedures
-rootDecisionOf: dist/confine.d.ts#rootDecisionOf
-rootHoldOf: dist/confine.d.ts#rootHoldOf
-rootRulesOf: dist/confine.d.ts#rootRulesOf
+ConfineOptions: .#ConfineOptions
+ConfinedFs: .#ConfinedFs
+type ConfinedRegistry: .#ConfinedRegistry
+FsModuleOptions: .#FsModuleOptions
+type RootDecision: .#RootDecision
+type RootKind: .#RootKind
+confineFsProcedures: .#confineFsProcedures
+confineToRoot: .#confineToRoot
+createFsModule: .#createFsModule
+fsModule: .#fsModule
+registerFsProcedures: .#registerFsProcedures
+rootDecisionOf: .#rootDecisionOf
+rootHoldOf: .#rootHoldOf
+rootRulesOf: .#rootRulesOf
 
 ## ./root (dist/root.d.ts): names
 
-OUTSIDE_ROOT: dist/root.d.ts#OUTSIDE_ROOT
-ResolvedRoot: dist/root.d.ts#ResolvedRoot
-type RootHoldMode: dist/root-hold.d.ts#RootHoldMode
-holdRoots: dist/root-hold.d.ts#holdRoots
-inRoot: dist/root.d.ts#inRoot
+DEFAULT_ROOT_WAIT_MS: ./root#DEFAULT_ROOT_WAIT_MS
+type HoldOptions: ./root#HoldOptions
+HoldRootOptions: ./root#HoldRootOptions
+type HoldWaitOptions: ./root#HoldWaitOptions
+OUTSIDE_ROOT: .#OUTSIDE_ROOT
+ResolvedRoot: ./root#ResolvedRoot
+type RootHoldMode: ./root#RootHoldMode
+entryInRoot: ./root#entryInRoot
+holdRoot: ./root#holdRoot
+holdRoots: ./root#holdRoots
+inRoot: ./root#inRoot
 isInside: @mark1russell7/files#isInside (external)
-isOtherShare: dist/root.d.ts#isOtherShare
-isOutsideRoot: dist/root.d.ts#isOutsideRoot
-outsideRoot: dist/root.d.ts#outsideRoot
-realPathIsInside: dist/root.d.ts#realPathIsInside
-realPathOf: dist/root.d.ts#realPathOf
-resolveRoot: dist/root.d.ts#resolveRoot
+isOtherShare: ./root#isOtherShare
+isOutsideRoot: .#isOutsideRoot
+isSamePath: ./root#isSamePath
+outsideRoot: ./root#outsideRoot
+realPathIsInside: ./root#realPathIsInside
+realPathOf: ./root#realPathOf
+resolveRoot: ./root#resolveRoot
 
 ## ./files (dist/files/index.d.ts): names
 
-type EditFileOptions: dist/files/edit.d.ts#EditFileOptions
-type EditFileResult: dist/files/edit.d.ts#EditFileResult
-type EditTransform: dist/files/edit.d.ts#EditTransform
-type HealNdjsonTailOptions: dist/files/ndjson-tail.d.ts#HealNdjsonTailOptions
-KeyedLock: dist/files/lock.d.ts#KeyedLock
-type LockOutcome: dist/files/lock.d.ts#LockOutcome
-type LockRelease: dist/files/lock.d.ts#LockRelease
-type LockSkipOptions: dist/files/lock.d.ts#LockSkipOptions
-type LockWaitOptions: dist/files/lock.d.ts#LockWaitOptions
-NDJSON_LINE_TOO_LONG: dist/files/ndjson-tail.d.ts#NDJSON_LINE_TOO_LONG
-type NdjsonTailAction: dist/files/ndjson-tail.d.ts#NdjsonTailAction
-type NdjsonTailResult: dist/files/ndjson-tail.d.ts#NdjsonTailResult
-type WriteFileAtomicOptions: dist/files/atomic.d.ts#WriteFileAtomicOptions
-editFile: dist/files/edit.d.ts#editFile
-healNdjsonTail: dist/files/ndjson-tail.d.ts#healNdjsonTail
-healNdjsonTailSync: dist/files/ndjson-tail.d.ts#healNdjsonTailSync
-withLock: dist/files/lock.d.ts#withLock
-writeFileAtomic: dist/files/atomic.d.ts#writeFileAtomic
-writeFileAtomicSync: dist/files/atomic.d.ts#writeFileAtomicSync
+type EditFileOptions: .#EditFileOptions
+type EditFileResult: .#EditFileResult
+type EditTransform: .#EditTransform
+type HealNdjsonTailOptions: .#HealNdjsonTailOptions
+KeyedLock: .#KeyedLock
+type LockOutcome: .#LockOutcome
+type LockRelease: .#LockRelease
+type LockSkipOptions: .#LockSkipOptions
+type LockWaitOptions: .#LockWaitOptions
+NDJSON_LINE_TOO_LONG: .#NDJSON_LINE_TOO_LONG
+type NdjsonTailAction: .#NdjsonTailAction
+type NdjsonTailResult: .#NdjsonTailResult
+type WriteFileAtomicOptions: @mark1russell7/files/atomic#WriteFileAtomicOptions (external)
+editFile: .#editFile
+healNdjsonTail: .#healNdjsonTail
+healNdjsonTailSync: .#healNdjsonTailSync
+withLock: .#withLock
+writeFileAtomic: @mark1russell7/files/atomic#writeFileAtomic (external)
+writeFileAtomicSync: @mark1russell7/files/atomic#writeFileAtomicSync (external)
 
 ## Declarations
 
-### dist/confine.d.ts#ConfinedRegistry
+### .#ConfineOptions
+export type ConfineOptions = Pick<FsModuleOptions, "waitMs">;
+
+### .#ConfinedFs
+export interface ConfinedFs {
+    root: string;
+    procedures: string[];
+}
+
+### .#ConfinedRegistry
 export interface ConfinedRegistry {
     root: string;
     fs: string[];
@@ -139,61 +159,35 @@ export interface ConfinedRegistry {
     unchanged: string[];
 }
 
-### dist/confine.d.ts#RootDecision
-export interface RootDecision {
-    readonly kind: RootKind;
-    readonly reason?: string;
-}
-
-### dist/confine.d.ts#RootKind
-export type RootKind = "fs" | "confined" | "program" | "refused" | "unchanged";
-
-### dist/confine.d.ts#rootDecisionOf
-export declare function rootDecisionOf(procedure: Pick<AnyProcedure, "path" | "metadata" | "handler">): RootDecision;
-
-### dist/confine.d.ts#rootHoldOf
-export declare function rootHoldOf(procedure: Pick<AnyProcedure, "path" | "metadata">): RootHoldMode;
-
-### dist/confine.d.ts#rootRulesOf
-export declare function rootRulesOf(procedure: Pick<AnyProcedure, "path" | "metadata">): FsRootRules | undefined;
-
-### dist/files/atomic.d.ts#WriteFileAtomicOptions
-export interface WriteFileAtomicOptions {
-    encoding?: BufferEncoding | undefined;
-    mode?: number | undefined;
-    fsync?: boolean | undefined;
-    renameRetryMs?: number | undefined;
-    tempName?: ((target: string) => string) | undefined;
-}
-
-### dist/files/atomic.d.ts#writeFileAtomic
-export declare function writeFileAtomic(path: string, data: string | Uint8Array | AsyncIterable<Uint8Array>, options?: WriteFileAtomicOptions): Promise<void>;
-
-### dist/files/atomic.d.ts#writeFileAtomicSync
-export declare function writeFileAtomicSync(path: string, data: string | Uint8Array, options?: WriteFileAtomicOptions): void;
-
-### dist/files/edit.d.ts#EditFileOptions
+### .#EditFileOptions
 export interface EditFileOptions extends WriteFileAtomicOptions {
     initial?: string | undefined;
     signal?: AbortSignal | undefined;
 }
 
-### dist/files/edit.d.ts#EditFileResult
+### .#EditFileResult
 export interface EditFileResult {
     readonly changed: boolean;
     readonly content: string | undefined;
 }
 
-### dist/files/edit.d.ts#EditTransform
+### .#EditTransform
 export type EditTransform<Current> = (current: Current) => string | undefined | PromiseLike<string | undefined>;
 
-### dist/files/edit.d.ts#editFile
-export declare function editFile(path: string, transform: EditTransform<string>, options: EditFileOptions & {
-    initial: string;
-}): Promise<EditFileResult>;
-export declare function editFile(path: string, transform: EditTransform<string | undefined>, options?: EditFileOptions): Promise<EditFileResult>;
+### .#FsModuleOptions
+export interface FsModuleOptions {
+    root?: string | undefined;
+    waitMs?: number | undefined;
+}
 
-### dist/files/lock.d.ts#KeyedLock
+### .#HealNdjsonTailOptions
+export interface HealNdjsonTailOptions {
+    maxLineBytes?: number | undefined;
+    fsync?: boolean | undefined;
+    lastLine?: boolean | undefined;
+}
+
+### .#KeyedLock
 export declare class KeyedLock {
     get size(): number;
     isHeld(key: string): boolean;
@@ -205,7 +199,7 @@ export declare class KeyedLock {
     run<T>(key: string, fn: () => T | PromiseLike<T>, options: LockSkipOptions): Promise<LockOutcome<T>>;
 }
 
-### dist/files/lock.d.ts#LockOutcome
+### .#LockOutcome
 export type LockOutcome<T> = {
     readonly ran: true;
     readonly value: T;
@@ -213,38 +207,27 @@ export type LockOutcome<T> = {
     readonly ran: false;
 };
 
-### dist/files/lock.d.ts#LockRelease
+### .#LockRelease
 export type LockRelease = () => void;
 
-### dist/files/lock.d.ts#LockSkipOptions
+### .#LockSkipOptions
 export interface LockSkipOptions {
     ifHeld: "skip";
 }
 
-### dist/files/lock.d.ts#LockWaitOptions
+### .#LockWaitOptions
 export interface LockWaitOptions {
     ifHeld?: "wait" | undefined;
     signal?: AbortSignal | undefined;
 }
 
-### dist/files/lock.d.ts#withLock
-export declare function withLock<T>(key: string, fn: () => T | PromiseLike<T>, options?: LockWaitOptions): Promise<T>;
-export declare function withLock<T>(key: string, fn: () => T | PromiseLike<T>, options: LockSkipOptions): Promise<LockOutcome<T>>;
-
-### dist/files/ndjson-tail.d.ts#HealNdjsonTailOptions
-export interface HealNdjsonTailOptions {
-    maxLineBytes?: number | undefined;
-    fsync?: boolean | undefined;
-    lastLine?: boolean | undefined;
-}
-
-### dist/files/ndjson-tail.d.ts#NDJSON_LINE_TOO_LONG
+### .#NDJSON_LINE_TOO_LONG
 export declare const NDJSON_LINE_TOO_LONG = "ERR_NDJSON_LINE_TOO_LONG";
 
-### dist/files/ndjson-tail.d.ts#NdjsonTailAction
+### .#NdjsonTailAction
 export type NdjsonTailAction = "none" | "truncated" | "newline";
 
-### dist/files/ndjson-tail.d.ts#NdjsonTailResult
+### .#NdjsonTailResult
 export interface NdjsonTailResult {
     readonly action: NdjsonTailAction;
     readonly bytes: number;
@@ -252,115 +235,166 @@ export interface NdjsonTailResult {
     readonly lastLine?: string | undefined;
 }
 
-### dist/files/ndjson-tail.d.ts#healNdjsonTail
-export declare function healNdjsonTail(path: string, options?: HealNdjsonTailOptions): Promise<NdjsonTailResult>;
-
-### dist/files/ndjson-tail.d.ts#healNdjsonTailSync
-export declare function healNdjsonTailSync(path: string, options?: HealNdjsonTailOptions): NdjsonTailResult;
-
-### dist/module.d.ts#ConfinedFs
-export interface ConfinedFs {
-    root: string;
-    procedures: string[];
-}
-
-### dist/module.d.ts#FsModuleOptions
-export interface FsModuleOptions {
-    root?: string | undefined;
-}
-
-### dist/module.d.ts#confineFsProcedures
-export declare function confineFsProcedures(registry: ProcedureRegistry, root: string): ConfinedFs;
-
-### dist/module.d.ts#confineToRoot
-export declare function confineToRoot(registry: ProcedureRegistry, root: string): ConfinedRegistry;
-
-### dist/module.d.ts#createFsModule
-export declare function createFsModule(options?: FsModuleOptions): ProcedureModule;
-
-### dist/module.d.ts#fsModule
-export declare const fsModule: ProcedureModule;
-
-### dist/module.d.ts#registerFsProcedures
-export declare function registerFsProcedures(registry?: ProcedureRegistry, options?: FsModuleOptions): void;
-
-### dist/procedures/fs/copy.d.ts#copy
-export declare function copy(input: CopyInput): Promise<CopyOutput>;
-
-### dist/procedures/fs/exists.d.ts#exists
-export declare function exists(input: ExistsInput): Promise<ExistsOutput>;
-
-### dist/procedures/fs/glob.d.ts#glob
-export declare function glob(input: GlobInput): Promise<GlobOutput>;
-
-### dist/procedures/fs/hash.d.ts#fsHash
-export declare function fsHash(input: FsHashInput): Promise<FsHashOutput>;
-
-### dist/procedures/fs/json.d.ts#readJson
-export declare function readJson(input: ReadJsonInput): Promise<ReadJsonOutput>;
-
-### dist/procedures/fs/mkdir.d.ts#mkdir
-export declare function mkdir(input: MkdirInput): Promise<MkdirOutput>;
-
-### dist/procedures/fs/move.d.ts#move
-export declare function move(input: MoveInput): Promise<MoveOutput>;
-
-### dist/procedures/fs/read.d.ts#read
-export declare function read(input: ReadInput): Promise<ReadOutput>;
-
-### dist/procedures/fs/readdir.d.ts#readdir
-export declare function readdir(input: ReaddirInput): Promise<ReaddirOutput>;
-
-### dist/procedures/fs/rm.d.ts#rm
-export declare function rm(input: RmInput): Promise<RmOutput>;
-
-### dist/procedures/fs/stat.d.ts#stat
-export declare function stat(input: StatInput): Promise<StatOutput>;
-
-### dist/procedures/fs/temp.d.ts#fsTemp
-export declare function fsTemp(input: FsTempInput, base?: string): Promise<FsTempOutput>;
-
-### dist/procedures/fs/watch.d.ts#fsWatch
-export declare function fsWatch(input: FsWatchInput, signal?: AbortSignal): AsyncGenerator<FsWatchOutput, void, undefined>;
-
-### dist/procedures/fs/write-json.d.ts#fsWriteJson
-export declare function fsWriteJson(input: FsWriteJsonInput): Promise<FsWriteJsonOutput>;
-
-### dist/procedures/fs/write.d.ts#write
-export declare function write(input: WriteInput): Promise<WriteOutput>;
-
-### dist/root-hold.d.ts#RootHoldMode
-export type RootHoldMode = "shared" | "exclusive";
-
-### dist/root-hold.d.ts#holdRoots
-export declare function holdRoots<T>(mode: RootHoldMode, work: () => T | PromiseLike<T>): Promise<T>;
-
-### dist/root.d.ts#OUTSIDE_ROOT
+### .#OUTSIDE_ROOT
 export declare const OUTSIDE_ROOT = "outside-root";
 
-### dist/root.d.ts#ResolvedRoot
+### .#RootDecision
+export interface RootDecision {
+    readonly kind: RootKind;
+    readonly reason?: string;
+}
+
+### .#RootKind
+export type RootKind = "fs" | "confined" | "program" | "refused" | "unchanged";
+
+### .#StopContext
+export interface StopContext {
+    readonly signal?: AbortSignal | undefined;
+}
+
+### .#confineFsProcedures
+export declare function confineFsProcedures(registry: ProcedureRegistry, root: string, options?: ConfineOptions): ConfinedFs;
+
+### .#confineToRoot
+export declare function confineToRoot(registry: ProcedureRegistry, root: string, options?: ConfineOptions): ConfinedRegistry;
+
+### .#copy
+export declare function copy(input: CopyInput, ctx?: StopContext): Promise<CopyOutput>;
+
+### .#createFsModule
+export declare function createFsModule(options?: FsModuleOptions): ProcedureModule;
+
+### .#editFile
+export declare function editFile(path: string, transform: EditTransform<string>, options: EditFileOptions & {
+    initial: string;
+}): Promise<EditFileResult>;
+export declare function editFile(path: string, transform: EditTransform<string | undefined>, options?: EditFileOptions): Promise<EditFileResult>;
+
+### .#exists
+export declare function exists(input: ExistsInput, ctx?: StopContext): Promise<ExistsOutput>;
+
+### .#fsHash
+export declare function fsHash(input: FsHashInput, ctx?: StopContext): Promise<FsHashOutput>;
+
+### .#fsModule
+export declare const fsModule: ProcedureModule;
+
+### .#fsTemp
+export declare function fsTemp(input: FsTempInput, base?: string, ctx?: StopContext): Promise<FsTempOutput>;
+
+### .#fsWatch
+export declare function fsWatch(input: FsWatchInput, signal?: AbortSignal): AsyncGenerator<FsWatchOutput, void, undefined>;
+
+### .#fsWriteJson
+export declare function fsWriteJson(input: FsWriteJsonInput, ctx?: StopContext): Promise<FsWriteJsonOutput>;
+
+### .#glob
+export declare function glob(input: GlobInput, ctx?: StopContext): Promise<GlobOutput>;
+
+### .#healNdjsonTail
+export declare function healNdjsonTail(path: string, options?: HealNdjsonTailOptions): Promise<NdjsonTailResult>;
+
+### .#healNdjsonTailSync
+export declare function healNdjsonTailSync(path: string, options?: HealNdjsonTailOptions): NdjsonTailResult;
+
+### .#isOutsideRoot
+export declare function isOutsideRoot(error: unknown): boolean;
+
+### .#mkdir
+export declare function mkdir(input: MkdirInput, ctx?: StopContext): Promise<MkdirOutput>;
+
+### .#move
+export declare function move(input: MoveInput, ctx?: StopContext): Promise<MoveOutput>;
+
+### .#read
+export declare function read(input: ReadInput, ctx?: StopContext): Promise<ReadOutput>;
+
+### .#readJson
+export declare function readJson(input: ReadJsonInput, ctx?: StopContext): Promise<ReadJsonOutput>;
+
+### .#readdir
+export declare function readdir(input: ReaddirInput, ctx?: StopContext): Promise<ReaddirOutput>;
+
+### .#registerFsProcedures
+export declare function registerFsProcedures(registry?: ProcedureRegistry, options?: FsModuleOptions): void;
+
+### .#rm
+export declare function rm(input: RmInput, ctx?: StopContext): Promise<RmOutput>;
+
+### .#rootDecisionOf
+export declare function rootDecisionOf(procedure: Pick<AnyProcedure, "path" | "metadata" | "handler">): RootDecision;
+
+### .#rootHoldOf
+export declare function rootHoldOf(procedure: Pick<AnyProcedure, "path" | "metadata">): RootHoldMode;
+
+### .#rootRulesOf
+export declare function rootRulesOf(procedure: Pick<AnyProcedure, "path" | "metadata">): FsRootRules | undefined;
+
+### .#stat
+export declare function stat(input: StatInput, ctx?: StopContext): Promise<StatOutput>;
+
+### .#withLock
+export declare function withLock<T>(key: string, fn: () => T | PromiseLike<T>, options?: LockWaitOptions): Promise<T>;
+export declare function withLock<T>(key: string, fn: () => T | PromiseLike<T>, options: LockSkipOptions): Promise<LockOutcome<T>>;
+
+### .#write
+export declare function write(input: WriteInput, ctx?: StopContext): Promise<WriteOutput>;
+
+### ./root#DEFAULT_ROOT_WAIT_MS
+export declare const DEFAULT_ROOT_WAIT_MS = 60000;
+
+### ./root#HoldOptions
+export interface HoldOptions extends HoldWaitOptions {
+    readonly places?: readonly string[] | undefined;
+}
+
+### ./root#HoldRootOptions
+export interface HoldRootOptions extends HoldWaitOptions {
+    readonly owner?: string | undefined;
+}
+
+### ./root#HoldWaitOptions
+export interface HoldWaitOptions {
+    readonly signal?: AbortSignal | undefined;
+    readonly waitMs?: number | undefined;
+    readonly procedure?: ProcedurePath | undefined;
+}
+
+### ./root#ResolvedRoot
 export interface ResolvedRoot {
     folder: string;
     real: string;
 }
 
-### dist/root.d.ts#inRoot
+### ./root#RootHoldMode
+export type RootHoldMode = "shared" | "exclusive";
+
+### ./root#entryInRoot
+export declare function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath): Promise<string>;
+
+### ./root#holdRoot
+export declare function holdRoot<T>(root: string, mode: RootHoldMode, work: (root: ResolvedRoot) => T | PromiseLike<T>, options?: HoldRootOptions): Promise<T>;
+
+### ./root#holdRoots
+export declare function holdRoots<T>(mode: RootHoldMode, work: () => T | PromiseLike<T>, options?: HoldOptions): Promise<T>;
+
+### ./root#inRoot
 export declare function inRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, base?: string): Promise<string>;
 
-### dist/root.d.ts#isOtherShare
+### ./root#isOtherShare
 export declare function isOtherShare(root: ResolvedRoot, absolute: string, platform?: NodeJS.Platform): boolean;
 
-### dist/root.d.ts#isOutsideRoot
-export declare function isOutsideRoot(error: unknown): boolean;
+### ./root#isSamePath
+export declare function isSamePath(left: string, right: string): boolean;
 
-### dist/root.d.ts#outsideRoot
+### ./root#outsideRoot
 export declare function outsideRoot(procedure: ProcedurePath, message: string): InvocationError;
 
-### dist/root.d.ts#realPathIsInside
+### ./root#realPathIsInside
 export declare function realPathIsInside(root: ResolvedRoot, absolute: string): Promise<boolean>;
 
-### dist/root.d.ts#realPathOf
+### ./root#realPathOf
 export declare function realPathOf(path: string, links?: number): Promise<string>;
 
-### dist/root.d.ts#resolveRoot
+### ./root#resolveRoot
 export declare function resolveRoot(root: string, owner?: string): Promise<ResolvedRoot>;

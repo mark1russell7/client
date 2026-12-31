@@ -4,24 +4,33 @@
  * Write content to file
  */
 
-import { writeFile, appendFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import type { WriteInput, WriteOutput } from "../../types.js";
+import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { NO_WAIT, refusePipe } from "./open-file.js";
 
-/**
- * Write content to file
- */
-export async function write(input: WriteInput): Promise<WriteOutput> {
+/** The path of the procedure, for its errors. */
+const WRITE = ["fs", "write"];
+
+/** This function writes a file. The abort of the signal stops a long write between two parts, so the file can have a part of the content. */
+export async function writeContent(input: WriteInput, signal?: AbortSignal): Promise<WriteOutput> {
   const { path, content, encoding, mode } = input;
-  const writeOptions = { encoding: encoding as BufferEncoding };
-
-  if (mode === "append") {
-    await appendFile(path, content, writeOptions);
-  } else {
-    await writeFile(path, content, writeOptions);
-  }
+  await refusePipe(path, WRITE);
+  throwIfStopped(signal, WRITE);
+  // A pipe that comes after the check does not stop the open
+  const flag = constants.O_WRONLY | constants.O_CREAT | (mode === "append" ? constants.O_APPEND : constants.O_TRUNC) | NO_WAIT;
+  await writeFile(path, content, { encoding: encoding as BufferEncoding, flag, ...(signal !== undefined && { signal }) });
 
   return {
     path,
     bytesWritten: Buffer.byteLength(content, encoding as BufferEncoding),
   };
+}
+
+/**
+ * Write content to file
+ */
+export function write(input: WriteInput, ctx?: StopContext): Promise<WriteOutput> {
+  return endAtStop(ctx?.signal, WRITE, () => writeContent(input, ctx?.signal));
 }

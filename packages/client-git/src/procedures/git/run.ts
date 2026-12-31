@@ -6,7 +6,7 @@
  * not stop git. Now each call is async, the signal kills git, and the output has a limit.
  */
 
-import { runCommand } from "@procedures/shell/command";
+import { answerCode, runCommand } from "@procedures/shell/command";
 import { GIT_MAX_BUFFER } from "./args.js";
 import { currentGitLimits, limitedGitCommand } from "./limits.js";
 import { confinedGitCommand, currentGitRoot } from "./root.js";
@@ -68,6 +68,31 @@ export interface GitTryResult {
   readonly truncated: boolean;
   /** The error that kept git from starting, for example `spawn git ENOENT`. */
   readonly error?: string | undefined;
+  /** The signal that ended git, for example `SIGKILL`. Then the exit code 1 is no answer of git. */
+  readonly signal?: string | undefined;
+}
+
+/**
+ * This function gives the exit code of a git that ended by itself with its whole output, or `undefined`. A caller that reads
+ * an exit code as an answer uses it, because a git that something stopped has the exit code 1 too.
+ */
+export function gitAnswerCode(result: GitTryResult): number | undefined {
+  const { exitCode, aborted, timedOut, error, signal } = result;
+  return result.truncated ? undefined : answerCode({ exitCode, aborted, timedOut, error, signal });
+}
+
+/** This function makes the error of a git that failed: an `AbortError`, a `GitError` for an exit code, or an error that names the end. */
+export function gitFailure(args: readonly string[], result: GitTryResult, timeout?: number): Error {
+  if (result.aborted) {
+    const error = new Error(`git ${args[0]} was aborted`);
+    error.name = "AbortError";
+    return error;
+  }
+  if (result.timedOut) return new Error(`git ${args[0]} passed its time limit of ${timeout} ms`);
+  if (result.error !== undefined) return new Error(`git did not start: ${result.error}`);
+  if (result.truncated) return new Error(`The output of git ${args[0]} is longer than ${GIT_MAX_BUFFER} bytes`);
+  if (result.signal !== undefined) return new Error(`The signal ${result.signal} ended git ${args[0]}: ${result.stderr.trim()}`);
+  return new GitError(args, result.exitCode, result.stdout, result.stderr);
 }
 
 /**
@@ -109,6 +134,7 @@ export async function gitTry(args: string[], options: GitRunOptions = {}): Promi
     timedOut: result.timedOut === true,
     truncated: result.truncated?.stdout === true,
     ...(result.error === undefined ? {} : { error: result.error }),
+    ...(result.signal === undefined ? {} : { signal: result.signal }),
   };
 }
 
@@ -120,23 +146,7 @@ export async function gitTry(args: string[], options: GitRunOptions = {}): Promi
  */
 export async function git(args: string[], options: GitRunOptions = {}): Promise<string> {
   const result = await gitTry(args, options);
-  if (result.aborted) {
-    const error = new Error(`git ${args[0]} was aborted`);
-    error.name = "AbortError";
-    throw error;
-  }
-  if (result.timedOut) {
-    throw new Error(`git ${args[0]} passed its time limit of ${options.timeout} ms`);
-  }
-  if (result.error !== undefined) {
-    throw new Error(`git did not start: ${result.error}`);
-  }
-  if (result.truncated) {
-    throw new Error(`The output of git ${args[0]} is longer than ${GIT_MAX_BUFFER} bytes`);
-  }
-  if (!result.success) {
-    throw new GitError(args, result.exitCode, result.stdout, result.stderr);
-  }
+  if (!result.success) throw gitFailure(args, result, options.timeout);
   return result.stdout;
 }
 

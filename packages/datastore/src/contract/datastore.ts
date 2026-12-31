@@ -92,6 +92,12 @@ export interface Datastore<C = never> {
   readonly catalog: Catalog;
   /** The kind of the store, for example `sqlite`. */
   readonly system: string;
+  /**
+   * This method does the calls of one save or one delete of entries as one operation of the telemetry. `entries` is the count of the
+   * entries, and `isRefusal` tells a refusal from a failure. `saveEntries` and `deleteEntries` of the entry `./entries` use it, so a page
+   * loads no telemetry.
+   */
+  readonly observed: <T>(operation: "save-entries" | "delete-entries", entries: number, run: () => Promise<T>, isRefusal: (error: unknown) => boolean) => Promise<T>;
   /** The capability list of the store. */
   readonly capabilities: CapabilityList;
   /** The reason why the store is open for reads only. Without it, the store takes writes. */
@@ -965,6 +971,8 @@ export function openDatastore<C = never, P = unknown>(options: DatastoreOptions<
       return catalog;
     },
     system,
+    observed: (operation, entries, run, isRefusal) =>
+      datastoreTelemetry(system, isRefusal).operation(operation, run, () => ({ outcome: "ok", spanAttributes: { [DATASTORE_ATTRIBUTES.batchSize]: entries } })),
     capabilities,
     ...(adapter.readOnly !== undefined && { readOnly: adapter.readOnly }),
     readsDefinitions: adapter.definitions !== undefined,

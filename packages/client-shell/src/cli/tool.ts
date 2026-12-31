@@ -16,7 +16,9 @@
 import { context } from "@opentelemetry/api";
 import { jobLeaseOf, leasedCommand, type ProcedureContext } from "@procedures/client";
 import { cliArg, parseJsonDocument } from "./argv.js";
+import { endWords, outcomeOf, stopWords, type CommandOutcome } from "../command/outcome.js";
 import type { CliToolJsonOutput, CliToolOutput } from "./output.js";
+import { startErrorCode } from "../command/spawn.js";
 import { CLI_TOOL_ATTRIBUTES, startCliToolCommand, type CliToolAttributeValue } from "./telemetry.js";
 import type { CliProgram } from "./program.js";
 
@@ -30,7 +32,7 @@ export type CliToolContext = Pick<ProcedureContext, "client"> & Partial<Pick<Pro
 export interface CliRunOptions {
   /** The working folder of the program */
   cwd?: string | undefined;
-  /** The time limit, in milliseconds. At the limit, `shell.run` kills the process tree. */
+  /** The time limit, in milliseconds. At the limit, `shell.run` ends the process tree. 0 is no limit. */
   timeout?: number | undefined;
   /** The environment variables that the program gets in addition to the environment of the host */
   env?: Record<string, string> | undefined;
@@ -53,21 +55,34 @@ export interface CliShellInput {
 /** The exit codes that the runner asks `answerExitCode` about before the start. A larger code of Windows is a failure in the span of the program. */
 const ASKED_EXIT_CODES: readonly number[] = Array.from({ length: 255 }, (_, at) => at + 1);
 
-/** A failed command of a CLI tool: its exit code and its standard error. */
+/** A failed command of a CLI tool: its exit code, its standard error, and how it ended. */
 export class CliToolError extends Error {
+  /** The exit code. It is never 0 for a command that something stopped. */
   readonly exitCode: number;
   readonly stderr: string;
+  /** How the command ended (`CommandOutcome`), for example `timedOut`. A program that ended by itself has no field in it. */
+  readonly end: CommandOutcome;
 
   override readonly name: string = "CliToolError";
   constructor(
     message: string,
     exitCode: number,
     stderr: string,
+    end: CommandOutcome = {},
   ) {
     super(message);
     this.exitCode = exitCode;
     this.stderr = stderr;
+    this.end = end;
   }
+}
+
+/**
+ * This function makes the error of a failed command from its result. `what` starts the message, for example `ps failed`. The
+ * message then tells how the command ended (`endWords`), with the text of the failure (default: the standard error).
+ */
+export function commandFailure(what: string, result: CliToolOutput, text: string = result.stderr.trim()): CliToolError {
+  return new CliToolError(`${what} (${endWords(result)}): ${text}`.trim(), result.exitCode || 1, result.stderr, outcomeOf(result));
 }
 
 /** The definition of a CLI tool. */
@@ -79,8 +94,11 @@ export interface CliToolOptions {
    * arguments. A throw is the error of the command (the program was not found).
    */
   readonly resolve?: (() => CliProgram | string) | undefined;
-  /** This function makes the error of a failed command for `output()` and `json()` (default: `CliToolError`). */
-  readonly error?: ((message: string, exitCode: number, stderr: string) => Error) | undefined;
+  /**
+   * This function makes the error of a failed command for `output()` and `json()` (default: `CliToolError`). `end` tells how
+   * the command ended, for example `timedOut`.
+   */
+  readonly error?: ((message: string, exitCode: number, stderr: string, end: CommandOutcome) => Error) | undefined;
   /**
    * This function gives the operation of a command from its arguments, for example `install`. The
    * name of the span and each metric point get it, so it must come from a small set of words, and
@@ -90,7 +108,8 @@ export interface CliToolOptions {
   /**
    * This function gives true when an exit code other than 0 is an answer of the command, not a
    * failure. Example: `pnpm outdated` exits with 1 when a package is outdated. The telemetry then
-   * records no error. It does not change the result of the command.
+   * records no error. It does not change the result of the command. A program that something stopped gave no answer, so
+   * the runner does not ask about it.
    */
   readonly answerExitCode?: ((exitCode: number, args: readonly string[]) => boolean) | undefined;
   /**
@@ -112,9 +131,9 @@ export interface CliTool {
   call(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
   /** This function runs a command and gives its result. It does not throw: an error gives exit code 1 and its message as `stderr`. */
   run(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
-  /** This function runs a command that writes JSON, and gives `data` when `parse` reads the output. It does not throw. */
+  /** This function runs a command that writes JSON, and gives `data` when `parse` reads the output. A stopped command and a cut output give no `data`. It does not throw. */
   runJson(args: readonly string[], options: CliRunOptions, ctx: CliToolContext, parse?: (stdout: string) => unknown): Promise<CliToolJsonOutput>;
-  /** This function runs a command and gives its standard output. It throws the tool error for an exit code other than 0. */
+  /** This function runs a command and gives its standard output. It throws the tool error for an exit code other than 0, for a stopped command and for a cut output. */
   output(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<string>;
   /** This function runs a command that writes JSON and gives the parsed value. It throws the tool error for a failure or for output that is not JSON. */
   json<T>(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<T>;
@@ -132,7 +151,7 @@ function commandWords(name: string, args: readonly string[]): string {
  */
 export function defineCliTool(options: CliToolOptions): CliTool {
   const { name } = options;
-  const makeError = options.error ?? ((message: string, exitCode: number, stderr: string) => new CliToolError(message, exitCode, stderr));
+  const makeError = options.error ?? ((message: string, exitCode: number, stderr: string, end: CommandOutcome) => new CliToolError(message, exitCode, stderr, end));
 
   const shellInput = (args: readonly string[], run: CliRunOptions = {}): CliShellInput => {
     const resolved = options.resolve?.() ?? name;
@@ -150,24 +169,26 @@ export function defineCliTool(options: CliToolOptions): CliTool {
     const lease = jobLeaseOf(ctx.metadata);
     const attributes = lease === undefined ? options.attributes : { ...options.attributes, [CLI_TOOL_ATTRIBUTES.leased]: true };
     const telemetry = startCliToolCommand(name, options.operation?.(args), attributes);
-    let result: { exitCode: number; stdout: string; stderr: string };
+    let result: Omit<CliToolOutput, "success" | "duration"> & { success?: boolean };
     try {
       const direct = shellInput(args, run);
       const answers = ASKED_EXIT_CODES.filter((code) => options.answerExitCode?.(code, args) === true);
       const input: CliShellInput = { ...direct, ...leasedCommand(lease, direct.command, direct.args), ...(answers.length === 0 ? {} : { answerExitCodes: answers }) };
       telemetry.launched(input.command);
-      result = await context.with(telemetry.context, () => ctx.client.call<CliShellInput, { exitCode: number; stdout: string; stderr: string }>(["shell", "run"], input));
+      result = await context.with(telemetry.context, () => ctx.client.call<CliShellInput, typeof result>(["shell", "run"], input));
     } catch (error) {
       telemetry.failed(error);
       throw error;
     }
-    telemetry.exited(result.exitCode, result.exitCode !== 0 && options.answerExitCode?.(result.exitCode, args) === true);
+    const alone = stopWords(result) === undefined;
+    telemetry.exited(result, alone && result.exitCode !== 0 && options.answerExitCode?.(result.exitCode, args) === true);
     return {
       exitCode: result.exitCode,
       stdout: result.stdout,
       stderr: result.stderr,
-      success: result.exitCode === 0,
+      success: alone && result.exitCode === 0 && result.success !== false,
       duration: Date.now() - startTime,
+      ...outcomeOf(result),
     };
   };
 
@@ -176,21 +197,19 @@ export function defineCliTool(options: CliToolOptions): CliTool {
     try {
       return await call(args, run, ctx);
     } catch (error) {
-      return {
-        exitCode: 1,
-        stdout: "",
-        stderr: error instanceof Error ? error.message : String(error),
-        success: false,
-        duration: Date.now() - startTime,
-      };
+      const text = error instanceof Error ? error.message : String(error);
+      const errorCode = startErrorCode(error);
+      return { exitCode: 1, stdout: "", stderr: text, success: false, duration: Date.now() - startTime, error: text, ...(errorCode === undefined ? {} : { errorCode }) };
     }
   };
 
   const output = async (args: readonly string[], run: CliRunOptions, ctx: CliToolContext): Promise<string> => {
     const result = await call(args, run, ctx);
-    if (result.exitCode !== 0) {
-      const text = result.stderr.trim() || result.stdout.trim();
-      throw makeError(`${commandWords(name, args)} failed (exit ${result.exitCode}): ${text}`.trim(), result.exitCode, result.stderr);
+    const cut = result.truncated?.stdout === true;
+    if (!result.success || cut) {
+      const text = result.stderr.trim() || (cut ? "" : result.stdout.trim());
+      const why = result.success ? "its output is longer than the limit" : endWords(result);
+      throw makeError(`${commandWords(name, args)} failed (${why}): ${text}`.trim(), result.exitCode || 1, result.stderr, outcomeOf(result));
     }
     return result.stdout;
   };
@@ -203,7 +222,8 @@ export function defineCliTool(options: CliToolOptions): CliTool {
     run: runCommand,
     async runJson(args, run, ctx, parse = parseJsonDocument) {
       const result: CliToolJsonOutput = await runCommand(args, run, ctx);
-      const data = parse(result.stdout);
+      // The output of a stopped command, and a cut output, are not whole
+      const data = stopWords(result) === undefined && result.truncated?.stdout !== true ? parse(result.stdout) : undefined;
       if (data !== undefined) result.data = data;
       return result;
     },
@@ -213,7 +233,7 @@ export function defineCliTool(options: CliToolOptions): CliTool {
       try {
         return JSON.parse(stdout) as T;
       } catch {
-        throw makeError(`${commandWords(name, args)} gave no JSON: ${stdout.slice(0, 200)}`, 0, "");
+        throw makeError(`${commandWords(name, args)} gave no JSON: ${stdout.slice(0, 200)}`, 0, "", {});
       }
     },
   };

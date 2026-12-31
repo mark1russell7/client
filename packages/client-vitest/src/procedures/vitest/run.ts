@@ -87,6 +87,13 @@ export async function vitestRun(
   if (input.passWithNoTests) {
     args.push("--passWithNoTests");
   }
+  // Each value is in the word of its option, so vitest reads a value that starts with "-" as a value
+  for (const name of ["maxWorkers", "config", "root", "dir", "testNamePattern", "bail"] as const) {
+    if (input[name] !== undefined) args.push(`--${name}=${input[name]}`);
+  }
+  for (const project of input.projects ?? []) {
+    args.push(`--project=${project}`);
+  }
 
   const started = Date.now();
   // No shell: test patterns cannot inject commands. The signal kills vitest and its workers.

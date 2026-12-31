@@ -734,7 +734,16 @@ describe("readSinkAnswer", () => {
     expect(readSinkAnswer("errors", 200, JSON.stringify(BODIES.errors)).logs[0]).not.toHaveProperty("eventName");
   });
 
+  it("gives the resource of a point, so the points of two computers stay apart", () => {
+    const rows = [{ ...point, resource: { "host.name": "pc-1" } }, { ...point, resource: { "host.name": "pc-2" } }, { ...point, resource: null }, point];
+    const { points } = readSinkAnswer("points", 200, JSON.stringify(rows));
+    expect(points.map((row) => row.resource?.["host.name"])).toEqual(["pc-1", "pc-2", undefined, undefined]);
+    expect(points[2]).toHaveProperty("resource", null);
+    expect(points[3]).not.toHaveProperty("resource");
+  });
+
   it("throws for a body of a new route with an unknown shape", () => {
+    expect(() => readSinkAnswer("points", 200, JSON.stringify([{ ...point, resource: "pc-1" }]))).toThrow(/unknown shape/);
     expect(() => readSinkAnswer("points", 200, JSON.stringify([{ ...point, value: "high" }]))).toThrow(/unknown shape/);
     expect(() => readSinkAnswer("slo", 200, JSON.stringify({ budgets: [budget] }))).toThrow(SinkAnswerError);
     expect(() => readSinkAnswer("links", 200, JSON.stringify([{ ...linkRow, state: "late" }]))).toThrow(SinkAnswerError);
@@ -785,6 +794,36 @@ describe("the procedures", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("gives each procedure the words of its command: a description, JSON as the output and the order of its arguments", () => {
+    const args = {
+      "sink.trace": ["id"],
+      "sink.stitchedTrace": ["id"],
+      "sink.events": ["name"],
+      "sink.points": ["name"],
+      "sink.flameSpans": ["name"],
+      "sink.addNote": ["text"],
+      "sink.changeNote": ["id"],
+      "sink.deleteNote": ["id"],
+      "sink.retireService": ["service", "reason"],
+      "sink.endSilence": ["id"],
+    };
+    // The builder keeps the fields of a command, and the type of the metadata does not name them
+    type Words = { readonly description?: string; readonly output?: string; readonly args?: readonly string[] };
+    // A module that this test makes: the mutation run does not start a test for a mutant that only the load of `sinkModule` runs
+    const words = createSinkModule({ noteHeaders: () => ({}) }).procedures.map((procedure) => ({ path: procedure.path.join("."), ...(procedure.metadata as Words) }));
+    expect(words.map((one) => one.path)).toEqual(sinkModule.procedures.map((procedure) => procedure.path.join(".")));
+    for (const { path, description, output } of words) expect([path, description, output]).toEqual([path, expect.stringMatching(/^[A-Z].{20,}/u), "json"]);
+    expect(Object.fromEntries(words.filter((one) => one.args !== undefined).map((one) => [one.path, one.args]))).toEqual(args);
+  });
+
+  it("makes a new module only for a setting of the host", () => {
+    expect(createSinkModule()).toBe(sinkModule);
+    expect(createSinkModule({ fetch: undefined })).toBe(sinkModule);
+    const own = createSinkModule({ fetch: undefined, noteHeaders: () => ({}) });
+    expect(own).not.toBe(sinkModule);
+    expect(own.procedures).toHaveLength(sinkModule.procedures.length);
   });
 
   it("declares the same read-only network effects for each query procedure, and a network write for each note, silence and retire procedure", () => {

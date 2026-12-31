@@ -209,7 +209,7 @@ The three hosts start `confineToRoot(registry, root)` of `@procedures/fs` after 
 The declaration is `FsRootRules` of the core: `cwd`, `paths`, `names`, `required`, `values`, `refuse` and `program`. The guide [CAPABILITIES.md](../client/docs/CAPABILITIES.md#declare-the-paths-of-a-procedure) tells what each field does. These rules apply:
 
 - A path of `paths` starts at the root, and the handler gets the absolute path. A procedure in the process resolves a path against the working folder of the process, which is not the root.
-- A name of `names` starts at the working folder. The handler gets it as the caller gave it, because the procedure or its program resolves it in the same way.
+- A name of `names` starts at the working folder. The handler gets it as the caller gave it, because the procedure or its program resolves it. A program reads a `..` after a symbolic link from the target of the link. The root refuses a name when the two readings give two paths.
 - The check is the check of the `fs.*` procedures (`inRoot()` of `@procedures/fs/root`). It follows each symbolic link and junction.
 - A program procedure operates only for a confined caller. That caller chose the program and its arguments, and the root examined the paths of the caller. The core gives the caller to the handler as `ctx.caller`, so an input cannot give it. This is one level: a program procedure cannot start another one.
 - The context of the call holds the caller, so the rule also holds for a stream (`docker.logs` with `follow` starts `shell.stream`).
@@ -217,7 +217,7 @@ The declaration is `FsRootRules` of the core: `cwd`, `paths`, `names`, `required
 
 ### The hold of the roots
 
-The check of a path and the operation read the links of the path at two times. A hold of the roots (`holdRoots()` of `@procedures/fs/root`) keeps these links the same between the two reads, for the calls of the process:
+The check of a path and the operation read the links of the path at two times. A hold of the root (`holdRoot()` of `@procedures/fs/root`) keeps these links the same between the two reads, for the calls of the process:
 
 | Calls | Hold |
 | --- | --- |
@@ -230,9 +230,14 @@ The check of a path and the operation read the links of the path at two times. A
 
 - Shared holds start together. An exclusive hold starts alone. The calls get the hold in the order that they came.
 - A call holds from the check of its paths to the end of its operation. A walk (`fs.glob`, `fs.copy`, `fs.rm`) holds for the time of the walk.
+- `fs.read`, `fs.read.json` and `fs.hash` hold only until the file is open, because an open file stays the same file.
 - A nested call starts in the hold of its caller. A program procedure starts in the hold of its confined caller.
 - A stream holds until its handler gives the stream. `fs.watch` opens its watcher in the hold.
-- One hold covers all roots of the process. While a confined procedure that writes files works, for example `git.clone`, the other calls wait.
+- One hold covers one tree: the root, the folders in it, and the symlinks that its path goes through. Calls of two different folders do not wait for each other.
+- While a confined procedure that writes files works, for example `git.clone`, the other calls of the same tree wait.
+- Each wait has a limit: 60,000 milliseconds, or the option `waitMs` of `confineToRoot()`. At the limit, the call gives the code `TIMEOUT`.
+- An abort of the call ends its wait. The call gives the code `ABORTED`.
+- All loaded copies of `@procedures/fs` in the process share one lock.
 
 ### The default for a procedure without rules
 

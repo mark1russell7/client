@@ -26,7 +26,7 @@
  */
 
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { CliToolError, defineCliTool, findProgram, programNotFound, requireProgram, type CliTool, type CliToolOutput, type FindProgramOptions, type ProgramSpec } from "@procedures/shell/cli";
+import { answerCode, commandFailure, defineCliTool, findProgram, programNotFound, requireProgram, type CliTool, type CliToolError, type CliToolOutput, type FindProgramOptions, type ProgramSpec } from "@procedures/shell/cli";
 import * as z from "zod";
 import {
   applyArgs,
@@ -264,7 +264,7 @@ export function createKubeProcedures(options: KubeProceduresOptions = {}): AnyPr
   /** This function runs a program one time. The limit of the process is longer than the limit of the command, so the program tells its own timeout. */
   const runTool = (tool: CliTool, args: readonly string[], seconds: number, ctx: ProcedureContext, stdin?: string): Promise<CliToolOutput> =>
     tool.call(args, { timeout: (seconds + 10) * 1_000, ...(stdin === undefined ? {} : { stdin }) }, ctx);
-  const failure = (command: string, result: CliToolOutput): CliToolError => new CliToolError(`${command} failed (exit ${result.exitCode}): ${result.stderr.trim().slice(-2_000)}`, result.exitCode, result.stderr);
+  const failure = (command: string, result: CliToolOutput): CliToolError => commandFailure(`${command} failed`, result, result.stderr.trim().slice(-2_000));
 
   const contextOf = (asked: string | undefined): string | undefined => {
     if (contexts === undefined) return asked;
@@ -278,14 +278,14 @@ export function createKubeProcedures(options: KubeProceduresOptions = {}): AnyPr
   };
   const kube = async (verb: Verb, args: readonly string[], input: Connection, ctx: ProcedureContext, stdin?: string): Promise<string> => {
     const result = await tryKube(verb, args, input, ctx, stdin);
-    if (result.exitCode !== 0) throw failure(`kubectl ${verb}`, result);
+    if (!result.success) throw failure(`kubectl ${verb}`, result);
     return result.stdout;
   };
-  /** This function runs a command that waits. The end of the time limit is an answer, not an error. */
+  /** This function runs a command that waits. The end of the time limit of kubectl is an answer, not an error. A kubectl that something stopped gave no answer. */
   const waited = async (verb: Verb, args: readonly string[], input: Connection, ctx: ProcedureContext): Promise<{ met: boolean; stdout: string }> => {
     const result = await tryKube(verb, args, input, ctx);
-    if (result.exitCode === 0) return { met: true, stdout: result.stdout };
-    if (TIMED_OUT.test(result.stderr)) return { met: false, stdout: result.stdout };
+    if (result.success) return { met: true, stdout: result.stdout };
+    if (answerCode(result) !== undefined && TIMED_OUT.test(result.stderr)) return { met: false, stdout: result.stdout };
     throw failure(`kubectl ${verb}`, result);
   };
   const objectsOf = async (target: GetOptions, input: Connection, ctx: ProcedureContext): Promise<KubeObject[]> => parseObjects(await kube("get", getArgs(target), input, ctx));
@@ -293,7 +293,7 @@ export function createKubeProcedures(options: KubeProceduresOptions = {}): AnyPr
   const kindRun = async (verb: KindVerb, args: readonly string[], seconds: number, ctx: ProcedureContext, stdin?: string): Promise<string> => {
     const tool = defineCliTool({ name: "kind", resolve: () => requireProgram(KIND, kindSearch), operation: () => verb });
     const result = await runTool(tool, args, seconds, ctx, stdin);
-    if (result.exitCode !== 0) throw failure(`kind ${verb}`, result);
+    if (!result.success) throw failure(`kind ${verb}`, result);
     return result.stdout;
   };
 
@@ -409,8 +409,8 @@ export function createKubeProcedures(options: KubeProceduresOptions = {}): AnyPr
     .meta({ ...META, args: ["node"], description: "Move the pods of a node to other nodes, and stop new pods on it. The pods of daemon sets stay.", effects: CHANGES })
     .handler(async (input: z.infer<typeof DrainInputSchema>, ctx: ProcedureContext) => {
       const result = await tryKube("drain", drainArgs(input.node, input), input, ctx);
-      if (result.exitCode !== 0 && !/global timeout reached|timed out/.test(result.stderr)) throw failure("kubectl drain", result);
-      return { drained: result.exitCode === 0 };
+      if (!result.success && (answerCode(result) === undefined || !/global timeout reached|timed out/.test(result.stderr))) throw failure("kubectl drain", result);
+      return { drained: result.success };
     })
     .build();
 
@@ -424,7 +424,7 @@ export function createKubeProcedures(options: KubeProceduresOptions = {}): AnyPr
       if (findProgram(KUBECTL, kubectlSearch) === undefined) return { found: false };
       const result = await tryKube("version", ["version", ...(input.server ? [] : ["--client"]), "--output=json"], input, ctx);
       if (programNotFound(result)) return { found: false };
-      if (result.exitCode !== 0) throw failure("kubectl version", result);
+      if (!result.success) throw failure("kubectl version", result);
       return { found: true, ...parseKubectlVersion(result.stdout) };
     })
     .build();

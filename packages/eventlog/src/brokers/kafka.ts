@@ -48,7 +48,8 @@ const TOO_LATE = 7;
 const TOPIC_EXISTS = 36;
 /** The codes of a partition whose leader moves, or that has too few copies in sync. The caller can call again. */
 const NO_LEADER = 5;
-const MOVES: readonly number[] = [NO_TOPIC, NO_LEADER, 6, 9, 19, 20, 41];
+const NOT_THE_LEADER = 6;
+const MOVES: readonly number[] = [NO_TOPIC, NO_LEADER, NOT_THE_LEADER, 9, 19, 20, 41];
 
 /**
  * The settings of a topic. The compaction must not remove a record that a slow reader needs. Thus a new record stays for
@@ -86,9 +87,13 @@ interface KafkaSession extends WireSession {
   request<T>(api: Api, body: KafkaBytes, read: (reader: KafkaReader) => T): Promise<T>;
 }
 
+/** The error of a server that does not lead the partition. That server did nothing, so the same call can go to the leader. */
+class LeaderMoved extends BrokerError {}
+
 /** This function throws for a code of Kafka that is an error. The code 0 is no error. */
 function check(code: number, call: string): void {
   if (code === 0) return;
+  if (code === NO_LEADER || code === NOT_THE_LEADER) throw new LeaderMoved("DISCONNECTED", `The Kafka partition was not ready for ${call}: code ${String(code)}.`);
   if (code === TOO_LATE) throw new BrokerError("TIMEOUT", `Kafka gave no answer to ${call} in its time limit.`);
   if (MOVES.includes(code)) throw new BrokerError("DISCONNECTED", `The Kafka partition was not ready for ${call}: code ${String(code)}.`);
   throw new BrokerError("REFUSED", `Kafka refused ${call} with the code ${String(code)}.`);
@@ -306,15 +311,26 @@ export async function connectKafka(address: BrokerAddress): Promise<Broker> {
 
   /** The server that leads each topic. After an error, the next call asks for the leader again. */
   const leaders = new Map<string, Promise<Place>>();
-  /** This function does work on the server that leads a topic. */
+  /**
+   * This function does work on the server that leads a topic. When that server is not the leader, it asks for the leader and
+   * does the work again, up to the time limit. A new topic has this state for a short time, and a cluster has it after each move.
+   */
   const onLeader = async <T>(topic: string, work: (server: Place) => Promise<T>): Promise<T> => {
-    const known = leaders.get(topic) ?? leaderOf(topic);
-    leaders.set(topic, known);
-    try {
-      return await work(await known);
-    } catch (error) {
-      leaders.delete(topic);
-      throw error;
+    const end = performance.now() + timeoutMs;
+    for (;;) {
+      const known = leaders.get(topic) ?? leaderOf(topic);
+      leaders.set(topic, known);
+      const server = await known.catch((error: unknown) => {
+        leaders.delete(topic);
+        throw error;
+      });
+      try {
+        return await work(server);
+      } catch (error) {
+        leaders.delete(topic);
+        if (!(error instanceof LeaderMoved) || performance.now() > end) throw error;
+      }
+      await pause(PAUSE_MS);
     }
   };
 
