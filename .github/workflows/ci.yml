@@ -1075,7 +1075,9 @@ jobs:
       contents: read
     uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@39524e6593c93fe07035ed2f18caebf990a02a5d # main
     with:
-      timeout-minutes: 25
+      # The build draws 4,573 pages and one image for each page, 14 minutes of a check of 21 to 25 minutes
+      # (2026-12-30). GitHub cancelled a run of main at a limit of 25 minutes, and a release cannot start from it.
+      timeout-minutes: 45
 
   # The Windows code of the shell and file packages, on Node 26: the start of a program by its
   # name, the kill of a process tree, and the links and drives of a root. The shared CI runs on
