@@ -228,6 +228,19 @@
       },
       "gate": 94.8
     },
+    "access-rest": {
+      "dir": "packages/access",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/app-rights.ts"
+      ],
+      "notRead": {
+        "src/app-rights.test.ts": "it loads only src/app-rights.ts, and the lane access mutates that file"
+      }
+    },
     "pages": {
       "dir": "packages/pages",
       "mutate": [

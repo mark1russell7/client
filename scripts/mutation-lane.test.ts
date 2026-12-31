@@ -6,6 +6,7 @@
  * - Each lane has a gate, or its name is in `noGate` of that file. A gate comes from the scores of the nightly runs, and
  *   `node scripts/mutation-nights.ts floors --write` writes it. Thus a new lane has no gate before its first two nights. After
  *   the day `until` of `noGate`, a lane with no gate fails this test.
+ * - Each source file of a package with a lane is in a lane, or it has a reason in `notMutated` of that file.
  * - Each source file of a package with parts is in one part.
  * - Each test file starts for one selection, or it has a reason in `notRead` and is on the disk.
  * - No selection starts a test that measures the source in a new process (`bench/chain-step-heap-arm.ts`). The mutation tool adds
@@ -48,6 +49,8 @@ type Lane = ReturnType<typeof parseLane>;
 interface Gaps {
   /** Each group has one reason. With `maxLines`, a package that grows over that count of code lines needs a lane. */
   readonly noLane: readonly { readonly reason: string; readonly maxLines?: number; readonly packages: readonly string[] }[];
+  /** The source files that no lane mutates, by globs with one reason. */
+  readonly notMutated: readonly { readonly reason: string; readonly files: readonly string[] }[];
   /** The lanes that wait for the scores of the nightly runs. */
   readonly noGate: { readonly reason: string; readonly until: string; readonly lanes: readonly string[] };
   /** The minutes of each selection that is no numbered part of a cut. */
@@ -88,6 +91,27 @@ function laneGaps(lane: Lane, gaps: Pick<Gaps, "noLane"> & { readonly noGate: Pi
       ...(maxLines !== undefined && linesOf(dir) > maxLines ? [`${dir}: it has ${linesOf(dir)} code lines, and the reason in noLane holds for ${maxLines}. Give it a lane.`] : []),
     ]),
     ...gaps.noGate.lanes.filter((name) => lane.packages[name] === undefined || lane.packages[name].gate !== undefined).map((name) => `${name}: noGate names it, and it is not a lane with no gate`),
+  ];
+}
+
+/**
+ * This function gives each source file of a package with a lane that no lane mutates and that has no reason. It also gives each
+ * glob of `notMutated` that holds no such file, so a reason goes when a lane takes the file.
+ */
+function unmutatedFiles(lane: Lane, notMutated: Gaps["notMutated"], paths: readonly string[]): string[] {
+  const lanes = Object.values(lane.packages);
+  const mutated = (path: string): boolean =>
+    lanes.some(({ dir, mutate }) => {
+      if (!path.startsWith(`${dir}/`)) return false;
+      const holds = (glob: string): boolean => matchesGlob(path.slice(dir.length + 1), glob);
+      return mutate.some((glob) => !glob.startsWith("!") && holds(glob)) && !mutate.some((glob) => glob.startsWith("!") && holds(glob.slice(1)));
+    });
+  const dirs = [...new Set(lanes.map(({ dir }) => dir))];
+  const left = paths.filter((path) => dirs.some((dir) => path.startsWith(`${dir}/src/`) && !NO_LOGIC.test(path.slice(dir.length + 1))) && !path.endsWith(".d.ts") && !mutated(path));
+  const globs = notMutated.flatMap(({ files }) => files);
+  return [
+    ...left.filter((path) => !globs.some((glob) => matchesGlob(path, glob))).map((path) => `${path}: no lane mutates it, and notMutated does not give the reason`),
+    ...globs.filter((glob) => !left.some((path) => matchesGlob(path, glob))).map((glob) => `${glob}: notMutated names it, and it holds no file without a lane`),
   ];
 }
 
@@ -241,6 +265,22 @@ describe("the lane file of the mutation tests", () => {
     assert.deepEqual(laneGaps(laneOfDisk(), gapsOfDisk(), dirs, (dir) => codeLines(dir, files)), []);
   });
 
+  it("has a lane or a reason for each source file of a package with a lane", () => {
+    const paths = trackedFiles("packages/*.ts", "packages/*.tsx").map(({ path }) => path);
+    assert.deepEqual(unmutatedFiles(laneOfDisk(), gapsOfDisk().notMutated, paths), []);
+  });
+
+  it("shows a source file that no lane mutates, and a reason that holds no file", () => {
+    const lane = parseLane({ packages: { one: { dir: "packages/one", mutate: ["src/a.ts"] }, "one-rest": { dir: "packages/one", mutate: ["src/**/*.ts", "!src/a.ts", "!src/c.ts"] } } });
+    const paths = ["packages/one/src/a.ts", "packages/one/src/b.ts", "packages/one/src/b.test.ts", "packages/one/src/index.ts", "packages/one/src/c.ts", "packages/one/src/page.tsx", "packages/two/src/d.ts"];
+    const reason = (...files: string[]) => [{ reason: "a page", files }];
+    assert.deepEqual(unmutatedFiles(lane, reason("packages/one/src/*.tsx", "packages/one/src/c.ts"), paths), []);
+    assert.deepEqual(unmutatedFiles(lane, reason("packages/one/src/*.tsx", "packages/one/src/b.ts"), paths), [
+      "packages/one/src/c.ts: no lane mutates it, and notMutated does not give the reason",
+      "packages/one/src/b.ts: notMutated names it, and it holds no file without a lane",
+    ]);
+  });
+
   it("shows a package with no lane and no reason, and a reason that is not true now", () => {
     const lane = parseLane({ packages: { one: { dir: "packages/one", mutate: ["src/**/*.ts"], gate: 80 }, two: { dir: "packages/two", mutate: ["src/**/*.ts"] } } });
     const dirs = ["packages/one", "packages/two", "packages/wrap", "packages/new"];
@@ -337,6 +377,8 @@ describe("the lane file of the mutation tests", () => {
     assert.match(stdout, /compiler\.all\.1:[\s\S]*datastore\.all\.1:/);
     const parts = [...stdout.matchAll(/with an estimate of (\d+) minutes/g)].map(([, minutes]) => Number(minutes));
     const lane = laneOfDisk();
+    // A new text of the tool must not read as a time of zero
+    assert.equal(parts.length, runSelections(lane).filter((name) => select(lane, name).cut !== undefined).length);
     assert.deepEqual(minuteFaults(lane, gapsOfDisk().minutes.selections, parts), []);
   });
 
