@@ -31,7 +31,7 @@ jobs:
       security-events: write
       actions: read
     steps:
-      - uses: mark1russell7/template/.github/actions/security-scan@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/security-scan@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
 
   # The check of the scans that the ruleset of main names (template CI.md, "The check of the
   # ruleset"). The scans stay in this file, because they need security-events: write.
