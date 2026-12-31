@@ -33,7 +33,7 @@
 import { errorMessage } from "@mark1russell7/text";
 import { randomUUID } from "node:crypto";
 import type { CreateTaskOptions, TaskStore } from "@modelcontextprotocol/sdk/experimental/tasks/interfaces.js";
-import { ErrorCode, McpError, type Request, type RequestId, type Result, type Task } from "@modelcontextprotocol/sdk/types.js";
+import { ErrorCode, McpError, type Request, type RequestId, type Result, type Task, type Tool } from "@modelcontextprotocol/sdk/types.js";
 import { optionalMs, realClock, type Cancel, type Clock, type Duration, type Principal } from "@procedures/client";
 
 /** The limits of the tasks of one MCP host. */
@@ -142,6 +142,25 @@ export interface McpTaskStoreOptions {
 export interface McpTasksOptions extends McpTaskStoreOptions {
   /** The store of the tasks. Without it, the host makes a store with the other options. */
   readonly store?: McpTaskStore | undefined;
+  /**
+   * True: a tool with `taskSupport: "required"` also runs as a normal call, and the list gives
+   * `"optional"` for it. A host that loads the tools of others uses it, because its client possibly
+   * has no tasks. The default is false: such a tool refuses a normal call.
+   */
+  readonly normalCalls?: boolean | undefined;
+}
+
+/** The task support of a tool on a host with these options: undefined on a host without tasks. */
+export function taskSupportOn(tool: { readonly execution?: Tool["execution"] }, tasks: McpTasksOptions | undefined): "optional" | "required" | undefined {
+  const support = tasks === undefined ? undefined : tool.execution?.taskSupport;
+  if (support === "required") return tasks?.normalCalls === true ? "optional" : "required";
+  return support === "optional" ? "optional" : undefined;
+}
+
+/** This function gives a tool definition the task support of its host (`taskSupportOn`), in place of the support that the tool declares. */
+export function withTaskSupport<T extends object>(definition: T, support: "optional" | "required" | undefined): T {
+  const { execution: _declared, ...rest } = definition as T & { execution?: unknown };
+  return { ...rest, ...(support !== undefined ? { execution: { taskSupport: support } } : {}) } as T;
 }
 
 interface Entry {
