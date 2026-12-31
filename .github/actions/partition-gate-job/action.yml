@@ -1,18 +1,21 @@
 name: One job of the partition gate row
-description: This action starts one job of the suite tenant-partition for one case on MongoDB 7 and uploads the records of the job.
+description: This action compares the store of the head with the store of its base commit in one job on MongoDB 7, and uploads the record of the job.
 
 inputs:
   job:
     description: The number of the job. A second look has the number 2.
     required: true
   case:
-    description: The case of the job, from bench/partition-limits.ts.
+    description: The case of the job, from PARTITION_GATE_CASES in bench/partition-pairs.ts.
     required: true
   artifact:
     description: The name of the artifact that takes the records.
     required: true
   writes-in-flight:
     description: The bound of the writes in flight of each writer. An empty value is the default of the store.
+    default: ""
+  base:
+    description: The commit of the store before the change, for example HEAD^1. With an empty value, the job compares the store of this tree with itself.
     default: ""
 
 runs:
@@ -22,7 +25,16 @@ runs:
     - uses: ./.github/actions/store-gate-tools
     - shell: bash
       run: pnpm --filter "@procedures/mongo^..." run build
-    # The rounds and the cap are the values of the runs of the frozen limits: a job with other values has another spread
+    # The base arm imports the store from the folder base. Its packages are the packages of the head.
+    - name: Write the store before the change
+      if: inputs.base != ''
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+      run: |
+        mkdir packages/client-mongo/base
+        git archive "$BASE" packages/client-mongo/src | tar -x --strip-components=2 -C packages/client-mongo/base
+    # The option --rounds is the count of the rounds of one step. The job takes 12 rounds, and at most 24 rounds on a slow disk or with much noise.
     - name: Start the job
       shell: bash
       working-directory: packages/client-mongo

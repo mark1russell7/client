@@ -1,11 +1,10 @@
 name: Partition baseline
 
-# One job of the partition gate row for each case on main, each night. The records grow the baseline of
-# packages/client-mongo/bench/partition-limits.json: a CPU model gets a limit from 5 jobs. This workflow
-# changes no limit. The job candidates reads the records of the last 60 runs on main and shows the limit of
-# each CPU model that has 5 jobs. A person starts bench/partition-candidates.ts with --freeze and commits the file.
-# A runner has one of about six CPU models by chance, so one job a night needs months for the first limits. A person
-# can start a run with more jobs for each case: about 40 give each frequent CPU model its 5 jobs.
+# One job of the partition gate row for each case on main, each night. The job compares the store of main with itself,
+# so its records are the noise of the gate. This workflow changes no limit. The job candidates reads the records of the
+# last 60 runs on main and shows the limits that this noise gives. A person starts bench/partition-candidates.ts with
+# --freeze and commits the file. The gate gives a warning when the disk or the noise of a runner gives no read, and it is not red. So this
+# workflow is red when a case has no read in 7 days.
 on:
   schedule:
     - cron: "2 3 * * *"
@@ -27,7 +26,7 @@ jobs:
   plan:
     name: The numbers of the jobs
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       numbers: ${{ steps.numbers.outputs.numbers }}
     steps:
@@ -53,7 +52,7 @@ jobs:
       max-parallel: 3
       matrix:
         number: ${{ fromJSON(needs.plan.outputs.numbers) }}
-        # The cases of PARTITION_GATE_CASES in bench/partition-limits.ts
+        # The cases of PARTITION_GATE_CASES in bench/partition-pairs.ts
         case: ["200-p2", "200-p4"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,14 +88,27 @@ jobs:
           for run in "$GITHUB_RUN_ID" $(gh run list -R "$GITHUB_REPOSITORY" --workflow partition-baseline.yml --branch main --status completed --limit 60 --json databaseId --jq '.[].databaseId'); do
             gh run download "$run" -R "$GITHUB_REPOSITORY" --pattern 'partition-baseline-2*' --dir "$RUNNER_TEMP/baseline/$run" || echo "The run $run has no record."
           done
+      # A job that stopped leaves an artifact with no job, and the scripts refuse such a folder. So this step names it and leaves it out.
       - name: Show the candidates
         shell: bash
         working-directory: packages/client-mongo
         run: |
           jobs=()
-          for folder in "$RUNNER_TEMP"/baseline/*/*/; do jobs+=(--jobs "$folder"); done
-          node --import tsx bench/partition-candidates.ts "${jobs[@]}" --out "$RUNNER_TEMP/candidates.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          for folder in "$RUNNER_TEMP"/baseline/*/*/; do
+            if compgen -G "$folder"'job-*.json' > /dev/null; then jobs+=(--jobs "$folder"); else echo "The folder $folder has no job."; fi
+          done
+          printf '%s\n' "${jobs[@]}" > "$RUNNER_TEMP/jobs.txt"
+          node --import tsx bench/partition-candidates.ts --records bench/partition-records.json "${jobs[@]}" --out "$RUNNER_TEMP/candidates.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      # Only the nightly has a run each day. A run by hand on a branch says nothing about the last 7 days.
+      - name: Fail when 7 days gave no read
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        shell: bash
+        working-directory: packages/client-mongo
+        run: |
+          mapfile -t jobs < "$RUNNER_TEMP/jobs.txt"
+          node --import tsx bench/partition-awake.ts "${jobs[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: partition-candidates
           path: ${{ runner.temp }}/candidates.json
