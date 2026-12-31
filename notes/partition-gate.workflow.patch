@@ -148,7 +148,7 @@ index 0e5e2bf60..7aacc4266 100644
            if-no-files-found: warn
  
 diff --git a/.github/workflows/partition-baseline.yml b/.github/workflows/partition-baseline.yml
-index e99e4c097..a73f57053 100644
+index e99e4c097..e862b5f05 100644
 --- a/.github/workflows/partition-baseline.yml
 +++ b/.github/workflows/partition-baseline.yml
 @@ -1,11 +1,10 @@
@@ -168,6 +168,15 @@ index e99e4c097..a73f57053 100644
  on:
    schedule:
      - cron: "2 3 * * *"
+@@ -27,7 +26,7 @@ jobs:
+   plan:
+     name: The numbers of the jobs
+     runs-on: ubuntu-latest
+-    timeout-minutes: 5
++    timeout-minutes: 10
+     outputs:
+       numbers: ${{ steps.numbers.outputs.numbers }}
+     steps:
 @@ -53,7 +52,7 @@ jobs:
        max-parallel: 3
        matrix:
