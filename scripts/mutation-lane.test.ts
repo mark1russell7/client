@@ -5,27 +5,32 @@
  * - Each package has a lane, or a reason in `noLane` of `mutation-gaps.json`.
  * - Each lane has a gate, or its name is in `noGate` of that file. A gate comes from the scores of the nightly runs, and
  *   `node scripts/mutation-nights.ts floors --write` writes it. Thus a new lane has no gate before its first two nights. After
- *   the day `until` of `noGate`, a lane with no gate fails this test. The gates of `sink` and `optional-read` are the exception:
- *   they come from one run on a developer computer (90.13 % and 100 %), because their first nightly run was not there then.
+ *   the day `until` of `noGate`, a lane with no gate fails this test.
  * - Each source file of a package with parts is in one part.
  * - Each test file starts for one selection, or it has a reason in `notRead` and is on the disk.
- * - A selection takes 20 minutes or less, and the lane has 256 selections or fewer. That is the limit of one matrix. The cost
+ * - No selection starts a test that measures the source in a new process (`bench/chain-step-heap-arm.ts`). The mutation tool adds
+ *   code to the source, so such a test goes over its limit and the run stops before its first mutant.
+ * - A selection takes 30 minutes or less, and the lane has 256 selections or fewer. That is the limit of one matrix. The cost
  *   maps give the minutes of a numbered part, and `minutes` of `mutation-gaps.json` gives those of each other selection.
  * - The whole lane takes 22 hours or less with its three runners. The next nightly run starts after 24 hours.
+ *
+ * The counts of the cuts give parts of 22 minutes or less, and the limit is 30. The 8 minutes are for the code that comes later:
+ * with a limit of 20 minutes and no such space, the code of two days broke seven parts.
  *
  * A mutant outside a function starts each of the 4,071 tests of the datastore, and such mutants took 87 % of the planned
  * time. Thus the datastore has `ignoreStatic`, as `@procedures/client` has.
  *
- * The time of a part is the time of the clock in the nightly run of 2026-12-29, and not the planned time. In that run, a
+ * The time of a part is the time of the clock in the nightly run of 2026-12-31, and not the planned time. In the run of 2026-12-29, a
  * minute of the clock did 1.3 to 28 planned minutes. `node scripts/mutation-nights.ts clock` reads the time of each mutant
  * from the reports of a run, and `rigor-mutation costs` writes the cost maps from it. Thus `planPerClock` is 1. The cost
  * map of a package that had no lane then is an estimate: 0.2 seconds for each mutant, and 1/8 of its planned time. After
- * a nightly run with that package, write its map from the clock.
+ * a nightly run with that package, write its map from the clock. The run of 2026-12-31 stopped `shell`, `apps` and
+ * `datastore.rows` after 110 minutes. Their mutants that did not run have a part of the estimate of the tool: 176, 115 and 113 minutes.
  *
- * The tool cuts a file only after a function of the top level, and some functions take more than 20 minutes. An example is
+ * The tool cuts a file only after a function of the top level, and some functions take more than 30 minutes. An example is
  * `openDatastore`, a function of 744 lines. Thus `parts` divides such files by line ranges. A range can go through a changed
  * function, and the only loss is a mutant that crosses the end of a range. The runner changes the time of a part by a
- * factor of 1.8, so a part can take 36 minutes on the slowest runner. The run stops a part after 110 minutes.
+ * factor of 1.8, so a part can take 54 minutes on the slowest runner. The run stops a part after 110 minutes.
  */
 
 import assert from "node:assert/strict";
@@ -124,6 +129,8 @@ function folderAddresses(lane: Lane, files: readonly TrackedFile[], exists: (pat
 /** An address of any file or folder: `new URL("../page.ts", import.meta.url)`. The global flag is for `replaceAll`. */
 const ANY_ADDRESS = /new URL\((["'`])\.[^"'`]*\1, import\.meta\.url\)/g;
 const TEST_FILE = /\.(?:test|spec)\.[cm]?tsx?$/;
+/** The text of a test that starts a measuring process: the string "bench/chain-step-heap-arm.ts". */
+const MEASURING_PROCESS = /"[^"\n]*-arm\.ts"/;
 
 /** This function gives the files of each numbered part of a cut, by the cost maps, as the tool cuts them. */
 function cutterOf(lane: Lane, files: readonly TrackedFile[], costs: CostMaps): NonNullable<Parameters<typeof select>[2]> {
@@ -152,6 +159,8 @@ function cutterOf(lane: Lane, files: readonly TrackedFile[], costs: CostMaps): N
  * - The tool expects the test file in the report of a selection, and Vitest does not start it. The tool follows the
  *   address of a file, `new URL("./page.ts", import.meta.url)`, and the related mode of Vitest follows only imports.
  *   The Vitest config of the lane can also leave the file out (`includes`).
+ *
+ * It also gives each test file that starts and measures the source in a new process: that run stops before its first mutant.
  */
 function unreadTests(lane: Lane, files: readonly TrackedFile[], includes: (name: string, file: string) => boolean = () => true, costs: CostMaps = {}): string[] {
   const cutOf = cutterOf(lane, files, costs);
@@ -174,7 +183,10 @@ function unreadTests(lane: Lane, files: readonly TrackedFile[], includes: (name:
       const selected = (file: string): boolean => one.mutated.has(file);
       return { run: one.run, expected: relatedTestFiles(ownWalked, selected), started: new Set(relatedTestFiles(importsWalked, selected)) };
     });
-    return own
+    const measuring = own
+      .filter(({ file, text }) => TEST_FILE.test(file) && started.has(file) && includes(name, file) && MEASURING_PROCESS.test(text))
+      .map(({ file }) => `${dir}/${file}: it measures the source in a new process, and ${name} starts it. Move the measure to a test file that imports no source`);
+    const unread = own
       .map(({ file }) => file)
       .filter((file) => TEST_FILE.test(file) && notRead[file] === undefined)
       .flatMap((file) => {
@@ -183,6 +195,7 @@ function unreadTests(lane: Lane, files: readonly TrackedFile[], includes: (name:
         if (lost.length > 0) return [`${dir}/${file}: ${lost.join(", ")} expects it for the address of a file, and Vitest does not start it. Use join(import.meta.dirname, ...)`];
         return started.has(file) ? [] : [`${dir}/${file}: no selection of ${name} starts it, and "notRead" does not give the reason`];
       });
+    return [...measuring, ...unread];
   });
 }
 
@@ -286,6 +299,11 @@ describe("the lane file of the mutation tests", () => {
     // A numbered part has only its own files, so the same fault shows for the second part of a cut
     const cut = unreadTests(laneOf({ gateOver: "package", cuts: { all: { files: ["src/**/*.ts"], count: 2 } } }), files);
     assert.match(cut.join("\n"), /page\.test\.ts: one\.all\.2 expects it for the address of a file/);
+    // A test of the bytes of the source reads the code that the mutation tool adds, also when "notRead" names it
+    const heap = (text: string): TrackedFile[] => [...files.filter(({ path }) => !path.endsWith("page.test.ts")), { path: "packages/one/src/heap.test.ts", text }];
+    const notRead = { "src/text.test.ts": "it reads only text", "src/heap.test.ts": "it counts bytes" };
+    assert.deepEqual(unreadTests(laneOf({ notRead }), heap('const ARM = "bench/heap-arm.ts";')), []);
+    assert.match(unreadTests(laneOf({ notRead }), heap('import { a } from "./a.js";\nconst ARM = "bench/heap-arm.ts";')).join("\n"), /^packages\/one\/src\/heap\.test\.ts: it measures the source in a new process/);
     // With `related: false`, the run starts each test file
     assert.deepEqual(unreadTests(laneOf({ stryker: { vitest: { related: false } } }), files), []);
   });

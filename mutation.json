@@ -1,6 +1,6 @@
 {
   "costs": "mutation-costs.json",
-  "targetMinutes": 20,
+  "targetMinutes": 30,
   "planPerClock": 1,
   "packages": {
     "compiler": {
@@ -22,7 +22,7 @@
           "files": [
             "src/**/*.ts"
           ],
-          "count": 15
+          "count": 13
         }
       }
     },
@@ -58,14 +58,14 @@
         "!src/index.ts",
         "!src/register.ts"
       ],
-      "gate": 63,
+      "gate": 68.8,
       "gateOver": "package",
       "cuts": {
         "all": {
           "files": [
             "src/**/*.ts"
           ],
-          "count": 4
+          "count": 9
         }
       }
     },
@@ -116,57 +116,57 @@
             "src/document/!(form).ts",
             "src/document/*/**/*.ts"
           ],
-          "count": 46
+          "count": 44
         }
       },
       "parts": {
         "open-1": [
-          "src/contract/datastore.ts:1-296"
+          "src/contract/datastore.ts:1-323"
         ],
         "open-2": [
-          "src/contract/datastore.ts:297-348"
+          "src/contract/datastore.ts:324-352"
         ],
         "open-3": [
-          "src/contract/datastore.ts:349-351"
+          "src/contract/datastore.ts:353-361"
         ],
         "open-4": [
-          "src/contract/datastore.ts:352-395"
+          "src/contract/datastore.ts:362-402"
         ],
         "open-5": [
-          "src/contract/datastore.ts:396-430"
+          "src/contract/datastore.ts:403-435"
         ],
         "open-6": [
-          "src/contract/datastore.ts:431-517"
+          "src/contract/datastore.ts:436-448"
         ],
         "open-7": [
-          "src/contract/datastore.ts:518-737"
+          "src/contract/datastore.ts:449-540"
         ],
         "open-8": [
-          "src/contract/datastore.ts:738-855"
+          "src/contract/datastore.ts:541-692"
         ],
         "open-9": [
-          "src/contract/datastore.ts:856-9999"
+          "src/contract/datastore.ts:693-828"
+        ],
+        "open-10": [
+          "src/contract/datastore.ts:829-9999"
         ],
         "suite-1": [
           "src/testing/contract.ts:1-262"
         ],
         "suite-2": [
-          "src/testing/contract.ts:263-354"
+          "src/testing/contract.ts:263-335"
         ],
         "suite-3": [
-          "src/testing/contract.ts:355-9999"
+          "src/testing/contract.ts:336-9999"
         ],
-        "define-proofs-1": [
-          "src/testing/define-proofs.ts:1-179"
-        ],
-        "define-proofs-2": [
-          "src/testing/define-proofs.ts:180-9999"
+        "define-proofs": [
+          "src/testing/define-proofs.ts"
         ],
         "shape-proofs-1": [
-          "src/testing/shape-proofs.ts:1-191"
+          "src/testing/shape-proofs.ts:1-153"
         ],
         "shape-proofs-2": [
-          "src/testing/shape-proofs.ts:192-9999"
+          "src/testing/shape-proofs.ts:154-9999"
         ],
         "shape-refs-1": [
           "src/catalog/shape-refs.ts:1-37"
@@ -174,20 +174,14 @@
         "shape-refs-2": [
           "src/catalog/shape-refs.ts:38-9999"
         ],
-        "document-proofs-1": [
-          "src/testing/document-proofs.ts:1-207"
-        ],
-        "document-proofs-2": [
-          "src/testing/document-proofs.ts:208-9999"
+        "document-proofs": [
+          "src/testing/document-proofs.ts"
         ],
         "document-form-1": [
-          "src/document/form.ts:1-152"
+          "src/document/form.ts:1-160"
         ],
         "document-form-2": [
-          "src/document/form.ts:153-169"
-        ],
-        "document-form-3": [
-          "src/document/form.ts:170-9999"
+          "src/document/form.ts:161-9999"
         ]
       }
     },
@@ -202,7 +196,7 @@
       "notRead": {
         "src/engine/second-host.test.ts": "it starts its bundle in a new process, so it finds no mutant"
       },
-      "gate": 77.4,
+      "gate": 80,
       "gateOver": "package",
       "cuts": {
         "all": {
@@ -232,7 +226,7 @@
         "src/workspaces/roles.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/workspaces.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests"
       },
-      "gate": 94.5
+      "gate": 94.8
     },
     "pages": {
       "dir": "packages/pages",
@@ -242,7 +236,7 @@
         "!src/index.ts",
         "!src/register.ts"
       ],
-      "gate": 75.9,
+      "gate": 76.3,
       "gateOver": "package",
       "cuts": {
         "all": {
@@ -269,7 +263,7 @@
           "files": [
             "src/**/*.ts"
           ],
-          "count": 2
+          "count": 3
         }
       }
     },
@@ -303,7 +297,7 @@
         "!src/manifest.ts",
         "!src/manifests/**"
       ],
-      "gate": 71
+      "gate": 74.1
     },
     "copilot": {
       "dir": "packages/copilot",
@@ -319,7 +313,7 @@
           "files": [
             "src/**/*.ts"
           ],
-          "count": 9
+          "count": 8
         }
       }
     },
@@ -334,14 +328,14 @@
       "stryker": {
         "ignoreStatic": true
       },
-      "gate": 87,
+      "gate": 90.1,
       "gateOver": "package",
       "cuts": {
         "all": {
           "files": [
             "src/**/*.ts"
           ],
-          "count": 3
+          "count": 2
         }
       }
     },
@@ -354,7 +348,7 @@
         "!src/register.ts",
         "!src/manifest.ts"
       ],
-      "gate": 97
+      "gate": 100
     },
     "store": {
       "dir": "packages/client-store",
@@ -373,7 +367,7 @@
           "files": [
             "src/**/*.ts"
           ],
-          "count": 12
+          "count": 10
         }
       }
     },
@@ -463,7 +457,7 @@
             "src/!(log).ts",
             "src/*/**/*.ts"
           ],
-          "count": 15
+          "count": 12
         }
       },
       "parts": {
@@ -1439,6 +1433,7 @@
       "notRead": {
         "bench/block-steps-read.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
         "bench/call-work.test.ts": "it starts the source in a new process, so it finds no mutant",
+        "bench/chain-step-heap.test.ts": "it counts the bytes of the source in a new process, and the mutation tool adds bytes",
         "bench/fan-out-budget.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
         "bench/fan-out-gc.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
         "bench/fan-out-growth.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
@@ -1458,7 +1453,7 @@
           "files": [
             "src/**/*.ts"
           ],
-          "count": 10
+          "count": 8
         }
       }
     },
