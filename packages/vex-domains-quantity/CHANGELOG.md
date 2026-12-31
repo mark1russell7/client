@@ -1,5 +1,12 @@
 # @procedures/vex-domains-quantity
 
+## 0.77.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.4
+
 ## 0.77.3
 
 ### Patch Changes

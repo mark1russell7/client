@@ -1,5 +1,34 @@
 # @procedures/mark
 
+## 0.77.4
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [7506b23]
+- Updated dependencies [7506b23]
+  - @procedures/client@0.77.4
+  - @procedures/fs@0.78.0
+  - @procedures/crawler@0.77.4
+  - @procedures/highways@0.77.4
+  - @procedures/ireko@0.77.4
+  - @procedures/layout-contract@0.77.4
+  - @procedures/market-sources@0.77.4
+  - @procedures/optional-schema@0.77.4
+  - @procedures/packing@0.77.4
+  - @procedures/render-dsl@0.77.4
+  - @procedures/typeset@0.77.4
+  - @procedures/vex@0.77.4
+  - @procedures/vex-compiler@0.77.4
+  - @procedures/lib@0.77.3
+  - @procedures/pnpm@0.77.2
+  - @procedures/procedure@0.77.0
+  - @procedures/peer@0.77.0
+  - @procedures/shell@0.78.1
+  - @procedures/files@0.77.1
+  - @procedures/mcp-dev-tools@0.77.2
+  - @procedures/server@0.77.3
+
 ## 0.77.3
 
 ### Patch Changes
