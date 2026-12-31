@@ -1,5 +1,15 @@
 # @procedures/mcp-dev-tools
 
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [7506b23]
+- Updated dependencies [7506b23]
+  - @procedures/client@0.77.4
+  - @procedures/fs@0.78.0
+
 ## 0.77.1
 
 ### Patch Changes
