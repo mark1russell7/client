@@ -551,8 +551,10 @@ export class ViewMaterializer {
   private readonly dirty = new Map<string, Set<string>>();
   /** The time of the first change of each partition in `dirty`: the start of the delay of its pass. */
   private readonly dirtySince = new Map<string, number>();
-  /** The time of the first change that is not in a view because its run gave way, by the key of the view. */
+  /** The time of the first change of a run that gave way, by the key of the view, until a pass records its delay. */
   private readonly owedSince = new Map<string, number>();
+  /** The keys of the views that gave way, and that no run wrote since then: only these views run again after `rewatch`. */
+  private readonly behind = new Set<string>();
   private readonly timers = new Map<string, Cancel>();
   /** The time of the last change of each partition with a timer: the end of the wait of the pass. */
   private readonly lastChange = new Map<string, number>();
@@ -733,6 +735,7 @@ export class ViewMaterializer {
     this.dirty.clear();
     this.dirtySince.clear();
     this.owedSince.clear();
+    this.behind.clear();
   }
 
   /**
@@ -948,6 +951,7 @@ export class ViewMaterializer {
     this.running.delete(key);
     this.storageClaims.delete(key);
     this.owedSince.delete(key);
+    this.behind.delete(key);
     this.passes.forget(view.partition, view.view._id);
   }
 
@@ -1347,14 +1351,14 @@ export class ViewMaterializer {
       if (result.changed) dirty.add(view.targetCollection);
     }
     if (gaveWay.length === 0) observed.ended(this.clock.now() - since);
-    // The change is not in a view that gave way: the next run of the view that ends measures the delay from the same time
+    // The change is not in a view that gave way: the next run of the view measures the delay from the same time
     for (const key of gaveWay) if (this.owedSince.has(key)) this.owedSince.set(key, Math.min(since, this.owedSince.get(key)!));
   }
 
   /**
    * This method runs a view, and writes its status. A failed view does not make its target dirty, and it gives the class of its failure.
    * A run that `limitMs` stopped writes no status, because the view runs again. A run that gives way comes back later, if no other pass ran the
-   * view before. The result of a run that ends has the time `since` of its first change, with the changes of the runs that gave way before it.
+   * view before. The result of a run that ends or fails has the time `since` of its first change, with the changes of the runs that gave way before it.
    */
   private async runAndWriteStatus(view: MaterializedView, partition: string, since: number, limitMs?: number): Promise<{ changed: boolean; since?: number; failed?: string; stopped?: boolean; gaveWay?: boolean }> {
     const key = this.keyOf(partition, view._id);
@@ -1363,6 +1367,7 @@ export class ViewMaterializer {
       const changed = await this.timed(view, partition, limitMs);
       await this.writeStatus(view, partition, { state: "ok", at: Date.now() });
       this.owedSince.delete(key);
+      this.behind.delete(key);
       return { changed, since: first };
     } catch (error) {
       if (error instanceof RunStopped) return { changed: error.wrote, stopped: true };
@@ -1370,16 +1375,21 @@ export class ViewMaterializer {
         // Not an error of the view: another process builds it now. A pass comes back after `rewatch`
         this.log("info", "The pass gave way: the view runs again later", { view: view._id, partition, reason: error.message }, `${view._id}: ${error.message}: the view runs again later`);
         // A view whose document changed during the run has a rebalance that runs its new form
-        if (this.running.get(key)?.view === view) this.owedSince.set(key, first);
+        if (this.running.get(key)?.view === view) {
+          this.owedSince.set(key, first);
+          this.behind.add(key);
+        }
         this.later(() => {
-          if (this.owedSince.has(key)) this.schedule(partition, view.collections[0]!);
+          if (this.behind.delete(key)) this.schedule(partition, view.collections[0]!);
         });
         return { changed: false, gaveWay: true };
       }
       const message = String((error as Error)?.message ?? error);
       this.log("error", "The view failed", { view: view._id, partition, error }, `${view._id}: ${message}`);
       await this.writeStatus(view, partition, { state: "errored", lastError: message, at: Date.now() });
-      return { changed: false, failed: failureOf(error) };
+      // The delay of this failed pass has the time of the change. The view stays in `behind`, so it still runs again
+      this.owedSince.delete(key);
+      return { changed: false, since: first, failed: failureOf(error) };
     }
   }
 

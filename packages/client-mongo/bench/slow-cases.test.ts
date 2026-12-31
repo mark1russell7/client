@@ -1,7 +1,7 @@
 /** The tests of the cases and the ratios of the slow partition bench. The times are data, so the tests do not depend on the computer. */
 
 import { describe, expect, it } from "vitest";
-import { NEW_CASES, parseSlowCase, parseTimedCase, PARTITIONS, PROBES, SLOW_CASES, SLOW_MS, slowRatios, slowStages, START_SLOW_MS, TIMED_CASES } from "./slow-cases.js";
+import { checkSlowInputs, NEW_CASES, parseSlowCase, parseTimedCase, PARTITIONS, PROBES, SLOW_CASES, SLOW_MS, slowRatios, slowStages, START_SLOW_MS, TIMED_CASES } from "./slow-cases.js";
 import { SLOW_RUN_MS } from "../src/storage/pass-slots.js";
 
 describe("the cases of the slow partition bench", () => {
@@ -15,6 +15,12 @@ describe("the cases of the slow partition bench", () => {
     expect(SLOW_CASES.map((id) => parseTimedCase(id).isNew)).toEqual([false, false, false, false]);
     expect(TIMED_CASES).toEqual([...SLOW_CASES, ...NEW_CASES]);
     for (const id of ["new-", "new-1", "new-slow-32"]) expect(() => parseTimedCase(id)).toThrow(RangeError);
+  });
+
+  it("refuses the inputs with which a job loses its cases, for example the default inputs of the workflow", () => {
+    expect(() => checkSlowInputs(1, 240)).not.toThrow();
+    expect(() => checkSlowInputs(3, 240)).toThrow("needs rounds 1");
+    for (const cap of [90, Number.NaN]) expect(() => checkSlowInputs(1, cap)).toThrow("needs cap_seconds 240 or more");
   });
 
   it("refuses a case that the bench does not have", () => {

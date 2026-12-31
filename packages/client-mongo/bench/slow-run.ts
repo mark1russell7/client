@@ -7,13 +7,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { benchEnv, freshRun } from "@mark1russell7/rigor-bench/fresh";
-import { TIMED_CASES } from "./slow-cases.js";
+import { checkSlowInputs, TIMED_CASES } from "./slow-cases.js";
 
 const { values } = parseArgs({ options: { job: { type: "string" }, rounds: { type: "string" }, cap: { type: "string" }, out: { type: "string" } } });
 const job = Number(values.job);
 const rounds = Number(values.rounds);
 const cap = values.cap;
 if (!Number.isInteger(job) || !Number.isInteger(rounds) || cap === undefined || values.out === undefined) throw new RangeError("this job needs --job, --rounds, --cap and --out");
+checkSlowInputs(rounds, Number(cap));
 
 const counts = `${values.out}.counts.jsonl`;
 mkdirSync(dirname(values.out), { recursive: true });

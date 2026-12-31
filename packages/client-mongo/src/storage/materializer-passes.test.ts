@@ -358,6 +358,45 @@ describe("the telemetry of a pass", () => {
     expect(point.max).toBeCloseTo((views.runs.at(-1)!.end - began) / 1000, 6);
   });
 
+  it("gives the pass that fails after a view gave way the time of the change, and a later change has only its own time", async () => {
+    let error: Error | undefined = new PassSuperseded("a pass of another process holds the view");
+    const views = await fakeViews({ views: new Map([["a", ["v0"]]]), runMs: () => 20, outcome: () => {
+      if (error) throw error;
+      return true;
+    } });
+    views.change("a");
+    await settle(views);
+    error = new RangeError("the view fails");
+    await views.clock.advance(1_000);
+    await settle(views);
+    error = undefined;
+    await views.clock.advance(60_000);
+    views.change("a");
+    await settle(views);
+    await views.end();
+    const points = (await capture.metricPoints()).filter((each) => each.name === CHANGE_DELAY);
+    const read = points.map((point) => [point.attributes["error.type"], Number((point.value as { sum: number }).sum.toFixed(3))]);
+    expect(read.sort()).toEqual([[undefined, 0.12], ["RangeError", 1.24]]);
+  });
+
+  it("runs a view again after it gave way, also when another pass of it failed before", async () => {
+    let error: Error | undefined = new PassSuperseded("a pass of another process holds the view");
+    const views = await fakeViews({ views: new Map([["a", ["v0"]]]), runMs: () => 20, outcome: () => {
+      if (error) throw error;
+      return true;
+    } });
+    views.change("a");
+    await settle(views);
+    error = new RangeError("the server had a short fault");
+    views.change("a");
+    await settle(views);
+    error = undefined;
+    await views.clock.advance(1_500);
+    await settle(views);
+    await views.end();
+    expect(views.runs).toHaveLength(3);
+  });
+
   it("keeps no time of a view that is deleted while its run gives way", async () => {
     const views = await fakeViews({ views: new Map([["a", ["v0"]]]), runMs: () => 20, outcome: () => {
       throw new PassSuperseded("a pass of another process holds the view");
@@ -366,7 +405,7 @@ describe("the telemetry of a pass", () => {
     await views.clock.advance(DEBOUNCE_MS + 10);
     views.materializer["tearDown"]("a::v0");
     await settle(views);
-    expect(views.materializer["owedSince"].size).toBe(0);
+    expect([views.materializer["owedSince"].size, views.materializer["behind"].size]).toEqual([0, 0]);
     await views.end();
   });
 

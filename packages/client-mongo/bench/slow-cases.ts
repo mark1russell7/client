@@ -21,6 +21,18 @@ export const SLOW_MS = 5_000;
  */
 export const START_SLOW_MS = 1_200;
 
+/** The least cap of one child, in seconds. The start of `slow-100` alone runs 100 views of `START_SLOW_MS`. */
+const LEAST_CAP_S = 240;
+
+/** The most rounds of one CI job. One round of all cases is approximately 25 minutes, and the job has 60 minutes. */
+const MOST_ROUNDS = 1;
+
+/** This function refuses the inputs with which a job loses its cases: the default inputs of the workflow are for the shorter suites. */
+export function checkSlowInputs(rounds: number, capSeconds: number): void {
+  if (rounds > MOST_ROUNDS) throw new RangeError(`the suite slow needs rounds ${MOST_ROUNDS}, not ${rounds}: use more jobs`);
+  if (!(capSeconds >= LEAST_CAP_S)) throw new RangeError(`the suite slow needs cap_seconds ${LEAST_CAP_S} or more, not ${capSeconds}`);
+}
+
 /** The changes in normal partitions, one each `PROBE_EVERY_MS`, and the time that they cover. */
 export const PROBES = 40;
 
