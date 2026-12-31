@@ -4159,12 +4159,12 @@ importers:
 
   packages/json:
     dependencies:
+      '@mark1russell7/optional':
+        specifier: ^1.12.0
+        version: 1.12.0
       '@procedures/client':
         specifier: workspace:^
         version: link:../client
-      '@procedures/compiler':
-        specifier: workspace:^
-        version: link:../compiler
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -4175,6 +4175,9 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.1
         version: 2.1.9
+      '@mark1russell7/rigor-bench':
+        specifier: ^0.3.36
+        version: 0.3.38(esbuild@0.28.2)
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
         version: 0.3.10(@mark1russell7/rigor-chaos@0.5.2)(@mark1russell7/rigor-proxy@0.5.5(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
@@ -9461,6 +9464,10 @@ packages:
     resolution: {integrity: sha512-APKLnMtuxmr/7anhUdYN/U0PPQWR7HvLkwQJwg+aZllNJzRKe7O+QMOFKv0jxOx39SPJQtPnf9N3X0nhX2qrGw==}
     engines: {node: '>=22.12'}
 
+  '@mark1russell7/optional@1.12.0':
+    resolution: {integrity: sha512-YbmkL+FKFcujqrhm7UDFrLJXcc5SWp9vXVLFM25XNzxjR1CalMb+HD93wvNmMoPOJtNhwayHP++J0IbZSb1wwA==}
+    engines: {node: '>=22.12'}
+
   '@mark1russell7/otel-sink@0.7.12':
     resolution: {integrity: sha512-hUq7QyddmG40pllUR7KZveJEdQJOO1RCOzpL3F/+pOmNuvBTifGP0e4VsCfqgvQfiEnrx85+aZ1/I1U9f8+dPA==}
     engines: {node: '>=22.15.0'}
@@ -13984,7 +13991,7 @@ snapshots:
   '@mark1russell7/coeval@0.39.7(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/collections': 0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-generators': 0.2.13
       '@mark1russell7/rigor-statistics': 0.2.51
       '@opentelemetry/api': 1.10.0
@@ -14091,7 +14098,7 @@ snapshots:
   '@mark1russell7/collections@0.11.6(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.8.10(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-statistics': 0.2.51
     transitivePeerDependencies:
       - zod
@@ -14099,7 +14106,7 @@ snapshots:
   '@mark1russell7/collections@0.12.5(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.9.24(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-statistics': 0.2.51
     transitivePeerDependencies:
       - zod
@@ -14107,7 +14114,7 @@ snapshots:
   '@mark1russell7/collections@0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.9.24(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/otel-ts': 0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)
       '@mark1russell7/rigor-statistics': 0.2.51
     transitivePeerDependencies:
@@ -14139,7 +14146,7 @@ snapshots:
   '@mark1russell7/collections@0.13.6(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.9.24(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/otel-ts': 0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)
       '@mark1russell7/rigor-statistics': 0.2.51
     transitivePeerDependencies:
@@ -14187,7 +14194,7 @@ snapshots:
       '@mark1russell7/code-shape': 0.0.4
       '@mark1russell7/collections': 0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@mark1russell7/files': 0.0.13
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-generators': 0.2.13
       '@mark1russell7/service': 0.13.9(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5))(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(pg@8.23.1)(ws@8.23.4)(zod@4.6.7)
       '@mark1russell7/text': 0.0.40
@@ -14235,7 +14242,7 @@ snapshots:
       '@mark1russell7/code-shape': 0.0.4
       '@mark1russell7/collections': 0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@mark1russell7/files': 0.0.13
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-generators': 0.2.13
       '@mark1russell7/service': 0.13.9(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5))(@opentelemetry/api@1.10.0)(mongodb@7.10.1(socks@2.8.11))(pg@8.23.1)(ws@8.23.4)(zod@4.6.7)
       '@mark1russell7/text': 0.0.40
@@ -14334,7 +14341,7 @@ snapshots:
   '@mark1russell7/geo@0.5.33(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/collections': 0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/predicates': 0.1.9
     transitivePeerDependencies:
       - '@grafana/faro-web-sdk'
@@ -14464,7 +14471,7 @@ snapshots:
   '@mark1russell7/layout-contract@0.13.4(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/collections': 0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/predicates': 0.1.9
       '@mark1russell7/rigor-generators': 0.2.13
       '@mark1russell7/rigor-statistics': 0.2.51
@@ -14544,7 +14551,7 @@ snapshots:
       '@mark1russell7/algebra': 0.9.24(zod@4.6.7)
       '@mark1russell7/geo': 0.5.33(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@mark1russell7/guidebook': 0.5.2
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
       '@mark1russell7/strategy-search': 0.1.8
       '@mark1russell7/strategy-space': 0.1.4
@@ -14581,7 +14588,7 @@ snapshots:
       '@mark1russell7/algebra': 0.9.24(zod@4.6.7)
       '@mark1russell7/geo': 0.5.33(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@mark1russell7/guidebook': 0.5.2
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
       '@mark1russell7/strategy-search': 0.1.8
       '@mark1russell7/strategy-space': 0.1.4
@@ -14616,7 +14623,7 @@ snapshots:
   '@mark1russell7/netdiag@0.13.7(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.8.10(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-statistics': 0.2.51
       '@mark1russell7/text': 0.0.6
       '@opentelemetry/api': 1.10.0
@@ -14625,11 +14632,13 @@ snapshots:
 
   '@mark1russell7/optional@1.10.1': {}
 
+  '@mark1russell7/optional@1.12.0': {}
+
   '@mark1russell7/otel-sink@0.7.12(@lezer/highlight@1.2.5)(@lezer/lr@1.4.10)(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(page-lifecycle-tracker@0.1.5)':
     dependencies:
       '@grafana/lezer-logql': 0.4.2(@lezer/lr@1.4.10)
       '@grafana/lezer-traceql': 1.0.3(@lezer/lr@1.4.10)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/otel-ts': 0.21.10(8cde46aa1396aade8a6992ec2aa954a8)
       '@mark1russell7/rigor-generators': 0.2.13
       '@mark1russell7/rigor-statistics': 0.2.51
@@ -14708,7 +14717,7 @@ snapshots:
   '@mark1russell7/package-id@0.1.4(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/collections': 0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-generators': 0.2.13
       yaml: 2.9.1
     transitivePeerDependencies:
@@ -14917,7 +14926,7 @@ snapshots:
 
   '@mark1russell7/rigor-mutation@0.4.10(vitest@5.1.2)':
     dependencies:
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-statistics': 0.2.51
       '@mark1russell7/text': 0.0.52
     optionalDependencies:
@@ -14936,12 +14945,12 @@ snapshots:
 
   '@mark1russell7/rigor-statistics@0.2.48':
     dependencies:
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-generators': 0.2.13
 
   '@mark1russell7/rigor-statistics@0.2.51':
     dependencies:
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-generators': 0.2.13
 
   '@mark1russell7/rigor-testkit@0.2.23(@mark1russell7/rigor-chaos@0.5.2)(@mark1russell7/rigor-proxy@0.5.5(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)':
@@ -14965,7 +14974,7 @@ snapshots:
   '@mark1russell7/rigor-testkit@0.3.10(@mark1russell7/rigor-chaos@0.5.2)(@mark1russell7/rigor-proxy@0.5.5(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)':
     dependencies:
       '@mark1russell7/files': 0.0.15
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-generators': 0.2.13
       '@mark1russell7/rigor-statistics': 0.2.51
       '@mark1russell7/text': 0.0.52
@@ -14986,7 +14995,7 @@ snapshots:
     dependencies:
       '@mark1russell7/collections': 0.11.6(zod@4.6.7)
       '@mark1russell7/layout-contract': 0.11.5(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
       '@mark1russell7/rigor-statistics': 0.2.51
       '@mark1russell7/visuals': 0.3.12(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
@@ -15039,7 +15048,7 @@ snapshots:
       '@mark1russell7/algebra': 0.9.24(zod@4.6.7)
       '@mark1russell7/collections': 0.12.5(zod@4.6.7)
       '@mark1russell7/files': 0.0.3
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/quantity': 0.6.2(zod@4.6.7)
       '@mark1russell7/rational': 0.1.8
       '@mark1russell7/rigor-generators': 0.1.19
@@ -15351,7 +15360,7 @@ snapshots:
     dependencies:
       '@mark1russell7/coeval': 0.39.7(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
       '@mark1russell7/collections': 0.12.8(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/rigor-generators': 0.2.13
     transitivePeerDependencies:
       - '@grafana/faro-web-sdk'
@@ -15726,7 +15735,7 @@ snapshots:
       '@mark1russell7/algebra': 0.9.24(zod@4.6.7)
       '@mark1russell7/coeval': 0.38.3(zod@4.6.7)
       '@mark1russell7/collections': 0.13.6(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/instrumentation@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-node@0.303.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(page-lifecycle-tracker@0.1.5)(zod@4.6.7)
-      '@mark1russell7/optional': 1.10.1
+      '@mark1russell7/optional': 1.12.0
       '@mark1russell7/quantity': 0.6.2(zod@4.6.7)
       '@mark1russell7/rigor-generators': 0.2.14
       '@mark1russell7/service': 0.15.8(c62220a7de8c669f5af06095f344cee8)

@@ -1,12 +1,11 @@
 /**
- * YAML to JSON and back, and the JSON Schema check. A property test with fast-check: the parse of
+ * YAML to JSON and back. A property test with fast-check: the parse of
  * the text of a JSON value gives the value again.
  */
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { parse } from "yaml";
-import { validateJson } from "./schema.js";
 import { hasOwn, jsonEqual, type JsonValue } from "./value.js";
 import { parseYaml, stringifyYaml } from "./yaml.js";
 
@@ -50,9 +49,28 @@ describe("parseYaml", () => {
     expect(() => parseYaml("zq-private: [1")).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: expect.stringMatching(/^yaml\.parse: (?!.*zq-private).* at line 1, column \d+$/s) }));
   });
 
-  it("refuses an alias attack", () => {
-    const bomb = ["a: &a [x,x,x,x,x,x,x,x,x]", ...["b", "c", "d", "e"].map((name, index) => `${name}: &${name} [${Array(9).fill(`*${"abcd"[index]}`).join(",")}]`)].join("\n");
-    expect(() => parseYaml(bomb)).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: expect.stringContaining("alias") }));
+  it.each([
+    ["a: 1\nb: 2\na: 3\n", "yaml.parse: Map keys must be unique at line 3, column 1"],
+    ["{1: x, '1': y}", "yaml.parse: Map keys must be unique at line 1, column 8"],
+    ["a: &k 1\nb: {1: x, *k : y}", "yaml.parse: Map keys must be unique at line 2, column 11"],
+    ["a: *none\n", "yaml.parse: The alias names an anchor that is not before it at line 1, column 4"],
+    ["- *late\n- &late 1\n", "yaml.parse: The alias names an anchor that is not before it at line 1, column 3"],
+    ["a: &a\n  b: *a\n", "yaml.parse: The alias is in the node of its own anchor at line 2, column 6"],
+    ["&k [1]: x\n", 'yaml.parse: a key at "" is a map or a list, which JSON does not have at line 1, column 4'],
+    ["a:\n  b: .nan\n", 'yaml.parse: the value at "/a/b" is NaN, which JSON does not have at line 2, column 6'],
+  ])("names the line and the column of the problem of %j", (text, message) => {
+    expect(() => parseYaml(text)).toThrow(expect.objectContaining({ code: "INVALID_YAML", message }));
+  });
+
+  it("reads aliases as a YAML reader does: the last anchor before the alias, a scalar alias as a key, and one set of anchors for each document", () => {
+    expect(parseYaml("- &a 1\n- *a\n- &a 2\n- *a\n")).toEqual([1, 1, 2, 2]);
+    expect(parseYaml("k: &k name\n*k : 1\n")).toEqual({ k: "name", name: 1 });
+    expect(parseYaml("- &a { b: &b [x] }\n- *a\n- *b\n")).toEqual([{ b: ["x"] }, { b: ["x"] }, ["x"]]);
+    expect(() => parseYaml("- &a 1\n---\n- *a\n", { all: true })).toThrow(/document 1: The alias names an anchor/);
+  });
+
+  it("reads .inf, .nan and an empty key as names", () => {
+    expect(parseYaml("{.inf: 1, .nan: 2, -.inf: 3, ? : 4}")).toEqual({ Infinity: 1, NaN: 2, "-Infinity": 3, null: 4 });
   });
 
   it("keeps a key __proto__ as data", () => {
@@ -124,49 +142,5 @@ describe("stringifyYaml", () => {
       }),
       { numRuns: 500 },
     );
-  });
-});
-
-describe("validateJson", () => {
-  const schema = {
-    type: "object",
-    properties: {
-      name: { type: "string", minLength: 1 },
-      age: { type: "integer", minimum: 0 },
-      tags: { type: "array", items: { enum: ["a", "b"] }, maxItems: 2 },
-      kind: { $ref: "#/$defs/kind" },
-    },
-    required: ["name"],
-    additionalProperties: false,
-    $defs: { kind: { anyOf: [{ const: "x" }, { type: "number" }] } },
-  };
-
-  it("finds no problem in a valid value, and says that the verdict is complete", () => {
-    expect(validateJson({ name: "n", age: 3, tags: ["a"], kind: "x" }, schema)).toEqual({ valid: true, errors: [], unchecked: [] });
-    expect(validateJson("anything", true)).toEqual({ valid: true, errors: [], unchecked: [] });
-  });
-
-  it("gives each problem with the JSON Pointer of the part", () => {
-    const result = validateJson({ age: -1.5, tags: ["a", "c", "b"], kind: "y", extra: 1 }, schema);
-    expect(result.valid).toBe(false);
-    expect(result.errors.map((error) => error.pointer).sort()).toEqual(["", "/age", "/extra", "/kind", "/tags", "/tags/1"]);
-    expect(result.errors.find((error) => error.pointer === "/age")?.message).toBe("expected integer, got number");
-    expect(validateJson(1, false)).toMatchObject({ valid: false, errors: [{ pointer: "", message: "no value is valid here" }] });
-  });
-
-  it("lists the keywords that the check does not examine", () => {
-    const partial = {
-      type: "object",
-      not: { required: ["x"] },
-      properties: { list: { type: "array", uniqueItems: true }, choice: { oneOf: [{ type: "string" }, { type: "number" }] } },
-      $defs: { remote: { $ref: "https://example.com/schema.json" } },
-      minProperties: 1,
-    };
-    expect(validateJson({ list: [1, 1] }, partial).unchecked).toEqual(["$ref https://example.com/schema.json", "minProperties", "not", "oneOf (examined as anyOf)", "uniqueItems"]);
-  });
-
-  it("refuses a schema that is not an object or a boolean", () => {
-    expect(() => validateJson(1, "string")).toThrow(expect.objectContaining({ code: "INVALID_SCHEMA" }));
-    expect(() => validateJson(1, [{}])).toThrow(expect.objectContaining({ code: "INVALID_SCHEMA" }));
   });
 });

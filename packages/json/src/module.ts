@@ -18,6 +18,7 @@ import { yamlParse } from "./procedures/yaml/parse.js";
 import { yamlStringify } from "./procedures/yaml/stringify.js";
 import { csvParse } from "./procedures/csv/parse.js";
 import { csvStringify } from "./procedures/csv/stringify.js";
+import { DEFAULT_CHECK_STEPS, DEFAULT_PATCH_STEPS, DEFAULT_QUERY_STEPS, DEFAULT_YAML_STEPS } from "./limits.js";
 import type {
   CsvParseInput,
   CsvParseOutput,
@@ -46,6 +47,13 @@ import type {
 /** A JSON value. The handler examines it, so a key `__proto__` of the data reaches the check. */
 const json = (description: string) => z.unknown().describe(description);
 
+/** The limit of work of one call. The default is the maximum, so a caller can only make the limit smaller. */
+const steps = (byDefault: number, unit: string, over: string) =>
+  z.number().int().min(1).max(byDefault).optional().describe(`The most steps of the call (default and maximum: ${byDefault}). ${unit}. ${over}`);
+
+/** The end of a call that needs more steps. */
+const OVER = "A call that needs more is an error with the code LIMIT";
+
 const operation = z.object({
   op: z.enum(["add", "remove", "replace", "move", "copy", "test"]).describe("The operation"),
   path: z.string().describe("The JSON Pointer of the location"),
@@ -57,6 +65,7 @@ const JsonQueryInputSchema = z.object({
   value: json("The JSON value to search"),
   pointer: z.string().optional().describe("A JSON Pointer (RFC 6901), for example /items/0/name. Give pointer or path"),
   path: z.string().optional().describe("A path query, for example items[*].name or $..id. Give pointer or path"),
+  maxSteps: steps(DEFAULT_QUERY_STEPS, "Each value that a step of the path reaches is one step", OVER),
 });
 
 const JsonQueryOutputSchema: z.ZodType<JsonQueryOutput> = z.object({
@@ -68,6 +77,7 @@ const JsonQueryOutputSchema: z.ZodType<JsonQueryOutput> = z.object({
 const JsonPatchInputSchema = z.object({
   value: json("The JSON value to change"),
   patch: z.array(operation).describe("The operations of the JSON Patch (RFC 6902), in order"),
+  maxSteps: steps(DEFAULT_PATCH_STEPS, "Each value that copy or test reads is one step", OVER),
 });
 
 const JsonPatchOutputSchema: z.ZodType<JsonPatchOutput> = z.object({ value: json("The value after the patch") });
@@ -90,18 +100,22 @@ const JsonMergeOutputSchema: z.ZodType<JsonMergeOutput> = z.object({ value: json
 
 const JsonValidateInputSchema = z.object({
   value: json("The JSON value to examine"),
-  schema: json("The JSON Schema: an object or a boolean"),
+  schema: json("The JSON Schema of draft 2020-12: an object or a boolean. Each pattern must have a linear time"),
+  schemas: z.record(z.string(), z.unknown()).optional().describe("More schema documents, each at its address. A $ref of the schema can refer to them"),
+  maxSteps: steps(DEFAULT_CHECK_STEPS, "One schema on one part of the value is one step", "A check that needs more gives valid: false, with maxSteps in unchecked"),
 });
 
 const JsonValidateOutputSchema = z.object({
   valid: z.boolean().describe("True when the check found no problem"),
   errors: z.array(z.object({ pointer: z.string().describe("The JSON Pointer of the part"), message: z.string().describe("The problem") })).describe("Each problem"),
-  unchecked: z.array(z.string()).describe("The keywords of the schema that the check does not examine. Empty: the verdict is complete"),
+  unchecked: z.array(z.string()).describe("The words of the schema that are not keywords, and the limit that stopped the check. Empty: the verdict is complete"),
+  stoppedAt: z.enum(["maxSteps", "maxDepth"]).optional().describe("The limit that stopped the check before it had a verdict"),
 });
 
 const YamlParseInputSchema = z.object({
   text: z.string().describe("The YAML text"),
   all: z.boolean().optional().describe("True: the text can have more than one document, and value is the list of documents"),
+  maxSteps: steps(DEFAULT_YAML_STEPS, "Each value that an alias copies is one step", OVER),
 });
 
 const YamlParseOutputSchema: z.ZodType<YamlParseOutput> = z.object({ value: json("The JSON value of the text") });

@@ -61,6 +61,7 @@ describe("applyPatch: the examples of RFC 6902, appendix A", () => {
     ["an index with a leading zero", "[1,2]", '[{"op":"replace","path":"/01","value":0}]', "INVALID_PATCH"],
     ["a remove of the whole value", "[1]", '[{"op":"remove","path":""}]', "INVALID_PATCH"],
     ["a remove of a key that does not exist", "{}", '[{"op":"remove","path":"/a"}]', "INVALID_PATCH"],
+    ["a move of a key that does not exist to the same location", "{}", '[{"op":"move","from":"/a","path":"/a"}]', "INVALID_PATCH"],
     ["a replace of a key that does not exist", "{}", '[{"op":"replace","path":"/a","value":1}]', "INVALID_PATCH"],
     ["a move into itself", '{"a":{"b":1}}', '[{"op":"move","from":"/a","path":"/a/c"}]', "INVALID_PATCH"],
     ["an add without a value", "{}", '[{"op":"add","path":"/a"}]', "INVALID_PATCH"],

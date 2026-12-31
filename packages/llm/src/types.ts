@@ -169,7 +169,7 @@ export interface LlmStructuredOutput {
   attempts: number;
   /** The tokens of all the calls. */
   usage: LlmUsage;
-  /** The keywords of the schema that the check does not examine, or examines only in part. */
+  /** The words of the schema that are not keywords of draft 2020-12. The check ignores them. */
   unchecked: string[];
 }
 

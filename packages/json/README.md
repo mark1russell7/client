@@ -83,16 +83,27 @@ mergeThreeWay({ a: 1 }, { a: 2 }, { a: 3 });
 
 ## The schema check
 
-`json.validate` uses the validator of [`@procedures/compiler`](../compiler), the validator that `program.check` uses. It examines a subset of JSON Schema:
+`json.validate` uses the checker of [`@mark1russell7/optional/schema`](https://www.npmjs.com/package/@mark1russell7/optional). It examines each keyword of draft 2020-12. The official JSON Schema Test Suite runs in the CI of this package.
 
-- `type`, `enum`, `const` and `$ref` to the same schema
-- `allOf`, `anyOf` and `oneOf`. The check examines `oneOf` as `anyOf`, so a value that agrees with two branches passes.
-- `properties`, `required`, `additionalProperties` and `patternProperties`
-- `items`, `prefixItems`, `additionalItems`, `minItems` and `maxItems`
-- `minLength`, `maxLength` and `pattern`. The lengths count UTF-16 code units.
-- `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and `multipleOf`
+```ts
+import { validateJson } from "@procedures/json";
 
-The check ignores `format` and the other annotations, as the standard tells. The output field `unchecked` lists each keyword of the schema that the check does not examine. Examples are `not`, `if`, `uniqueItems`, `minProperties` and a `$ref` to another document. When `unchecked` is empty, the verdict is complete. A `oneOf` in the schema goes into `unchecked` too, because its check is not complete.
+validateJson({ name: "a" }, { type: "object", required: ["name", "email"] });
+// { valid: false, errors: [{ pointer: "/email", message: "the value has no such key, and the schema requires it" }], unchecked: [] }
+```
+
+- A verdict is complete when `unchecked` is empty.
+- `unchecked` lists each word of the schema that is not a keyword of the draft. Examples are a typing error (`minLenght`), `nullable` and the words of a vendor. The check ignores these words.
+- `format` and the other annotations refuse no value, as the standard tells. They are not in `unchecked`.
+- A schema that is not valid gives the error `INVALID_SCHEMA`. Examples are a `$ref` with no target, a pattern that is not a regular expression and a `$schema` of another draft.
+- The message of this error has the pointer of each problem, with `*` for each name of the schema. The field `problems` of the error has the full texts, for a program in the same process.
+- `schemas` gives more documents, each at its address. A `$ref` can refer to them. The check fetches nothing.
+- A length counts code points, so one emoji has the length 1. A pattern has the flag `u`.
+- The check refuses a pattern whose time can grow faster than the text. An example is a repeat in a repeat, or a pattern that starts with no `^` and has a repeat. The function has the option `patterns: "any"` for a schema that the program trusts.
+
+The check has limits: `maxSteps`, `maxDepth` and `maxErrors`. A check that stops before it has a verdict gives `valid: false`. The field `stoppedAt` names the limit, and the limit is in `unchecked` too.
+
+The check reads the keys in the order of the value. A union of records is fast when the first key of each record names its kind. When the kind is the last key, a value with many levels can stop at `maxSteps`.
 
 ## YAML
 
@@ -100,11 +111,32 @@ The check ignores `format` and the other annotations, as the standard tells. The
 - The parse gives only JSON values. `.inf` and `.nan` are errors. A map or a list as a key is an error.
 - A key that is a number, a boolean or null becomes its text.
 - The explicit YAML 1.1 tags (`!!binary`, `!!timestamp`) give their text.
-- The parse refuses more than 100 aliases, because many aliases can fill the memory. It also refuses a duplicate key.
+- The parse refuses two keys of a map that have the same name. The number `1` and the text `"1"` have the same name.
+- An alias gives a copy of the value of its anchor. The copies have a limit of work (see [Limits](#limits)).
+- The message of an error has the line and the column. It does not have the text of the caller.
 - `all: true` reads more than one document and gives the list of documents.
 - The text of `yaml.stringify` is YAML 1.2, and a YAML 1.1 reader reads the same value. A string that YAML 1.1 reads as another type is in double quotes, for example `yes`, `no`, `on`, a date or `0777`.
 - `yaml.parse` of the text of `yaml.stringify` gives the value again. A property test with random JSON values examines this rule.
 - A strict YAML 1.1 reader reads a number with an exponent and without a fraction as a string, for example `1e+21`.
+
+## Limits
+
+A small input can ask for much work. Thus each of these calls has a limit of steps, and the time of a call grows in proportion to its steps:
+
+| Call | A step | Default |
+|---|---|---|
+| `json.query` with `path` | A value that a step of the path reaches, or a token of the pointer of a match | 5,000,000 |
+| `json.patch` | A value that `copy` or `test` reads, or 1024 items that a change in an array moves | 1,000,000 |
+| `json.validate` | One schema on one part of the value | 3,000,000 |
+| `yaml.parse` | A value that an alias copies | 1,000,000 |
+
+- 16 characters of a text that a call copies are 1 step more.
+- The input `maxSteps` of a procedure makes the limit smaller. The functions `queryPath`, `applyPatch`, `validateJson` and `parseYaml` take each number of 1 or more, and `Infinity` removes the limit.
+- A call with more work throws `LIMIT`. The schema check gives a verdict with `stoppedAt`.
+- A value can have 1000 levels of arrays and objects. YAML can have 500 levels, because the `yaml` package calls itself for each level. More levels throw `LIMIT`.
+- The limits count work, and not the size of the input. A server limits the size of its requests itself.
+
+A growth test in CI measures the patch, the path query, the schema check and the YAML parse at four sizes. It fails when the time grows much faster than the size.
 
 ## CSV
 
@@ -160,11 +192,12 @@ Each error is a `JsonError`. A server sends it with its code and its message, an
 | `INVALID_PATCH` | An operation is not correct, or its location does not exist. |
 | `TEST_FAILED` | A `test` operation found another value. |
 | `INVALID_YAML` | The YAML text is not correct, or it has a value that JSON does not have. |
-| `INVALID_SCHEMA` | The schema is not an object or a boolean. |
+| `INVALID_SCHEMA` | The schema is not valid. The message has the pointer of each problem. |
+| `LIMIT` | A value or a schema has too many levels, or a call needs more steps than its limit. |
 | `INVALID_CSV` | The CSV text is not correct, for example a quote without its closing quote. A row, a field or a delimiter of the writer is not correct. The message tells the line or the row. |
 
 ## Related packages
 
 - [`@procedures/client`](../client): the core, with `PURE_EFFECTS`.
-- [`@procedures/compiler`](../compiler): the validator of the schema check.
+- [`@mark1russell7/optional`](https://github.com/mark1russell7/optional): the checker of JSON Schema.
 - [`@procedures/http`](../http): the HTTP procedures.
